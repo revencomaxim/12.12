@@ -1,0 +1,2719 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  Archive,
+  ArchiveRestore,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Clock,
+  ExternalLink,
+  FileText,
+  Flame,
+  Folder,
+  FolderPlus,
+  GripHorizontal,
+  History,
+  Instagram,
+  Keyboard,
+  LayoutGrid,
+  LayoutList,
+  LayoutTemplate,
+  Maximize2,
+  Menu,
+  Minimize2,
+  Moon,
+  Pin,
+  Plus,
+  Radar,
+  RotateCcw,
+  Search,
+  Share2,
+  Sparkles,
+  Star,
+  Sun,
+  Terminal,
+  Trash2,
+  Wand2,
+  X,
+} from 'lucide-react';
+import {
+  AGENT_TUTORIAL_COURSES,
+  BOARD_TEMPLATES,
+  STARTER_STUDIO_POSTS,
+  createStarterFiveStepAgentBoard,
+} from '../data/aiBoardTemplates';
+import type { PendingBoardImportRequest } from './BoardImportModal';
+import { placeImportedNodeIntoExistingBoard } from '../utils/boardImportUtils';
+import {
+  AiBoard,
+  AiBoardFolder,
+  AiBoardNode,
+  AiCustomSkill,
+  BoardChatToolMode,
+  BoardTemplate,
+  BoardThemeMode,
+  BoardWorkspaceSection,
+  BrandProfile,
+  CopilotSelectedContext,
+  CreatorProfileData,
+  MetaAdLibraryItem,
+  ReadyProjectPayload,
+  ReferenceVideoItem,
+  SlashPromptItem,
+  SocialPlatform,
+  StudioPostProject,
+  VaultItem,
+} from '../types/aiBoard';
+import {
+  BrainstormSession,
+  CalendarPlanItem,
+  IdeaNote,
+  ProductionFormat,
+  ScriptBlueprint,
+  VideoAnalysisResult,
+} from '../types/script';
+import type { TypedAgentScriptPayload } from '../utils/agentScriptPipelineUtils';
+import type {
+  CopilotNextMoveChip,
+  PulseOutlierInsight,
+} from '../utils/copilotAgentUtils';
+import { CarouselDeck } from '../utils/carouselUtils';
+import { buildWorkspaceMentionCatalog } from '../utils/workspaceMentionsUtils';
+import {
+  applyBoardArchiveToggle,
+  applyBoardPinToggle,
+  buildReferenceVideoPosterSvgDataUrl,
+  computeAgentMomentum,
+  convertBoardOutputToScriptBlueprint,
+  createCustomTemplateFromBoard,
+  createDedicatedBoardFromVaultItem,
+  createDefaultGuidedBoard,
+  exportBoardToMarkdown,
+  instantiateBoardFromTemplate,
+  recordBoardVersionSnapshot,
+  resolveVideoEmbedInfo,
+  restoreBoardVersionSnapshot,
+  sortStrategyBoardsForSidebar,
+} from '../utils/aiBoardUtils';
+import { LAYER_CLASS } from '../utils/layerScale';
+import { resolveFullscreenShortcutAction } from '../utils/viewportUtils';
+import type {
+  InstagramBoardSuggestion,
+  InstagramDailyPulseState,
+  InstagramPulseReminder,
+  PulseTimelineWindow,
+} from '../utils/instagramPulseUtils';
+import { AgentDiscoveryPanels, type RightDockPanelKind } from './AgentDiscoveryPanels';
+import { useLanguage } from '../i18n/LanguageContext';
+import {
+  AgentGuidedTourOverlay,
+  AgentHistoryDrawer,
+  AgentNotesDrawer,
+  AgentShortcutsModal,
+} from './AgentHistoryNotesModal';
+import {
+  AgentDeveloperModal,
+  AgentMomentumModal,
+  AgentQuickSwitcherModal,
+  AgentShareModal,
+} from './AgentModals';
+import { AiBoardCanvas } from './AiBoardCanvas';
+import { AiBoardContentStudioView } from './AiBoardContentStudioView';
+import { AiBoardPromptsView } from './AiBoardPromptsView';
+import { AiBoardTemplatesView } from './AiBoardTemplatesView';
+import { AiBoardVaultView } from './AiBoardVaultView';
+import { AiBoardVideoDatabaseView } from './AiBoardVideoDatabaseView';
+import { DailyInstagramPulsePanel } from './DailyInstagramPulsePanel';
+import { FilmingModeModal } from './FilmingModeModal';
+import type { DissectReelPayload, ReelWorkspaceTransferPayload } from '../types/reelsFeed';
+
+const LS_CUSTOM_PROMPTS = 'cutline_ai_board_custom_prompts_v1';
+const LS_PINNED_PROMPTS = 'cutline_ai_board_pinned_prompts_v1';
+const LS_CUSTOM_TEMPLATES = 'cutline_ai_board_custom_templates_v1';
+const LS_SCOUTED_VIDEOS = 'cutline_ai_board_scouted_videos_v1';
+const LS_STUDIO_POSTS = 'cutline_mr_agent_studio_posts_v1';
+
+function safeLoadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+interface AiBoardWorkspaceViewProps {
+  brands: BrandProfile[];
+  activeBrandId: string;
+  boards: AiBoard[];
+  activeBoardId: string;
+  folders: AiBoardFolder[];
+  vaultItems: VaultItem[];
+  themeMode: BoardThemeMode;
+  ultraEcoMode: boolean;
+  scripts: ScriptBlueprint[];
+  carouselDecks: CarouselDeck[];
+  brainstormSessions?: BrainstormSession[];
+  ideaNotes?: IdeaNote[];
+  calendarTasks: CalendarPlanItem[];
+  onChangeThemeMode: (mode: BoardThemeMode) => void;
+  onSelectBrand: (brandId: string) => void;
+  onSaveBrand: (brand: BrandProfile) => void;
+  onDeleteBrand: (brandId: string) => void;
+  onSelectBoard: (boardId: string) => void;
+  onCreateBoard: (board: AiBoard) => void;
+  onUpdateBoard: (boardId: string, updater: (prev: AiBoard) => AiBoard) => void;
+  onDeleteBoard: (boardId: string) => void;
+  onCreateFolder: (name: string) => void;
+  onAddVaultItem: (item: VaultItem) => void;
+  onDeleteVaultItem: (id: string) => void;
+  onSendToScriptStudio: (
+    title: string,
+    content: string,
+    options?: {
+      conversationContext?: string;
+      readyProject?: ReadyProjectPayload;
+      productionFormat?: ProductionFormat;
+      sourceChatNodeId?: string;
+      cameraGear?: string;
+      typedScript?: TypedAgentScriptPayload;
+    }
+  ) => void | Promise<void>;
+  onSelectedBoardNodeIdsChange?: (ids: string[]) => void;
+  onSendToCarouselStudio: (title: string, content: string) => void;
+  onScheduleCalendarPost: (params: { dateKey: string; title: string; notes: string }) => void;
+  onRescheduleCalendarTask?: (taskId: string, nextDateKey: string) => void;
+  onOpenExistingScript: (scriptId: string) => void;
+  onOpenExistingCarousel: (deckId: string) => void;
+  copilotOpen?: boolean;
+  onToggleCopilot?: () => void;
+  onSelectCopilotContext?: (ctx: CopilotSelectedContext) => void;
+  onAskCopilotAboutBlueprint?: (node: AiBoardNode) => void;
+  onActiveSectionChange?: (sectionLabel: string) => void;
+  customSkills?: AiCustomSkill[];
+  activeSkillId?: string | null;
+  onSelectSkill?: (skillId: string | null) => void;
+  onOpenSkillTrainer?: () => void;
+  igPulseState?: InstagramDailyPulseState;
+  isSyncingIgPulse?: boolean;
+  igPulseError?: string | null;
+  onChangeIgPulseUrl?: (nextUrl: string) => void;
+  onToggleIgPulseAutoSync?: (enabled: boolean) => void;
+  onChangeIgPulseTimelineWindow?: (timelineWindow: PulseTimelineWindow) => void;
+  onSyncIgPulseNow?: (overrideUrl?: string, options?: { forceRefresh?: boolean }) => Promise<void>;
+  onScheduleIgPulseReminder?: (reminder: InstagramPulseReminder) => void;
+  onScheduleAllIgPulseReminders?: (reminders: InstagramPulseReminder[]) => void;
+  onDropIgPulseSuggestion?: (suggestion: InstagramBoardSuggestion) => void;
+  onDropAllIgPulseSuggestions?: (suggestions: InstagramBoardSuggestion[]) => void;
+  onUpdateIgPostVerifiedViews?: (shortcode: string, exactViews: number | null) => void;
+  onApplyBulkVerifiedViews?: (viewsMap: Record<string, number>) => void;
+  savedAnalyses?: VideoAnalysisResult[];
+  onTriggerPulseOutlierAction?: (chip: CopilotNextMoveChip) => void;
+  onDissectOutlierInsight?: (insight: PulseOutlierInsight) => void;
+  customPrompts?: SlashPromptItem[];
+  onSaveCustomPrompt?: (prompt: SlashPromptItem) => void;
+  onDeleteCustomPrompt?: (id: string) => void;
+  externalPendingPrompt?: { text: string; toolMode?: BoardChatToolMode; id: number } | null;
+  onConsumeExternalPendingPrompt?: () => void;
+  activeSection?: BoardWorkspaceSection;
+  onChangeSection?: (section: BoardWorkspaceSection) => void;
+  customTemplates?: BoardTemplate[];
+  onSaveCustomTemplate?: (tpl: BoardTemplate) => void;
+  onDeleteCustomTemplate?: (id: string) => void;
+  studioPosts?: StudioPostProject[];
+  onSaveStudioPost?: (post: StudioPostProject) => void;
+  onUpdateStudioPostStatus?: (id: string, status: StudioPostProject['status']) => void;
+  onDeleteStudioPost?: (id: string) => void;
+  scoutedVideos?: ReferenceVideoItem[];
+  onChangeScoutedVideos?: React.Dispatch<React.SetStateAction<ReferenceVideoItem[]>>;
+  onRequestBoardImport?: (req: PendingBoardImportRequest) => void;
+  externalFocusNodeRequest?: { nodeId: string; id: number } | null;
+  cameraGear?: string;
+  onStartFilmingFromReadyPost?: (readyProject: ReadyProjectPayload) => void;
+  onDissectReelIntoScript?: (payload: DissectReelPayload) => void;
+  onSendReelToVideoAnalyzer?: (payload: ReelWorkspaceTransferPayload) => void;
+  onSendReelToBoardAgent?: (payload: ReelWorkspaceTransferPayload) => void;
+  externalMobileTabRequest?: { tab: 'canvas' | 'sources' | 'chat'; id: number } | null;
+  onConsumeExternalMobileTabRequest?: () => void;
+  renderEmbeddedAgentChat?: () => React.ReactNode;
+  desktopAgentOpen?: boolean;
+  onChangeDesktopAgentOpen?: (next: boolean) => void;
+  onRetryInspirationAnalysis?: () => void;
+}
+
+export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
+  brands,
+  activeBrandId,
+  boards,
+  activeBoardId,
+  folders,
+  vaultItems,
+  themeMode,
+  ultraEcoMode,
+  scripts,
+  carouselDecks,
+  brainstormSessions = [],
+  ideaNotes = [],
+  calendarTasks,
+  onChangeThemeMode,
+  onSelectBrand,
+  onSaveBrand,
+  onDeleteBrand,
+  onSelectBoard,
+  onCreateBoard,
+  onUpdateBoard,
+  onDeleteBoard,
+  onCreateFolder,
+  onAddVaultItem,
+  onDeleteVaultItem,
+  onSendToScriptStudio,
+  onSelectedBoardNodeIdsChange,
+  onSendToCarouselStudio,
+  onScheduleCalendarPost,
+  onRescheduleCalendarTask,
+  onOpenExistingScript,
+  onOpenExistingCarousel,
+  copilotOpen = false,
+  onToggleCopilot,
+  onSelectCopilotContext,
+  onAskCopilotAboutBlueprint,
+  onActiveSectionChange,
+  customSkills = [],
+  activeSkillId = null,
+  onSelectSkill,
+  onOpenSkillTrainer,
+  igPulseState,
+  isSyncingIgPulse = false,
+  igPulseError = null,
+  onChangeIgPulseUrl,
+  onToggleIgPulseAutoSync,
+  onChangeIgPulseTimelineWindow,
+  onSyncIgPulseNow,
+  onScheduleIgPulseReminder,
+  onScheduleAllIgPulseReminders,
+  onDropIgPulseSuggestion,
+  onDropAllIgPulseSuggestions,
+  onUpdateIgPostVerifiedViews,
+  onApplyBulkVerifiedViews,
+  savedAnalyses = [],
+  onTriggerPulseOutlierAction,
+  onDissectOutlierInsight,
+  customPrompts: externalCustomPrompts,
+  onSaveCustomPrompt: externalSaveCustomPrompt,
+  onDeleteCustomPrompt: externalDeleteCustomPrompt,
+  externalPendingPrompt = null,
+  onConsumeExternalPendingPrompt,
+  activeSection: externalActiveSection,
+  onChangeSection: externalChangeSection,
+  customTemplates: externalCustomTemplates,
+  onSaveCustomTemplate: externalSaveCustomTemplate,
+  onDeleteCustomTemplate: externalDeleteCustomTemplate,
+  studioPosts: externalStudioPosts,
+  onSaveStudioPost: externalSaveStudioPost,
+  onUpdateStudioPostStatus: externalUpdateStudioPostStatus,
+  onDeleteStudioPost: externalDeleteStudioPost,
+  scoutedVideos: externalScoutedVideos,
+  onChangeScoutedVideos: externalSetScoutedVideos,
+  onRequestBoardImport,
+  externalFocusNodeRequest,
+  cameraGear,
+  onStartFilmingFromReadyPost,
+  onDissectReelIntoScript,
+  onSendReelToVideoAnalyzer,
+  onSendReelToBoardAgent,
+  externalMobileTabRequest = null,
+  onConsumeExternalMobileTabRequest,
+  renderEmbeddedAgentChat,
+  desktopAgentOpen: controlledDesktopAgentOpen,
+  onChangeDesktopAgentOpen,
+  onRetryInspirationAnalysis,
+}) => {
+  const { language } = useLanguage();
+  const [localSection, setLocalSection] = useState<BoardWorkspaceSection>('canvas');
+  const rawSection = externalActiveSection ?? localSection;
+  const section: BoardWorkspaceSection =
+    (rawSection as string) === 'brands' ? 'boards' : rawSection;
+  const setSection = (nextSec: BoardWorkspaceSection) => {
+    const safeSec: BoardWorkspaceSection =
+      (nextSec as string) === 'brands' ? 'boards' : nextSec;
+    if (externalChangeSection) {
+      externalChangeSection(safeSec);
+    } else {
+      setLocalSection(safeSec);
+    }
+  };
+  const [isMdViewport, setIsMdViewport] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth >= 768
+  );
+  const [internalDesktopAgentOpen, setInternalDesktopAgentOpen] = useState<boolean>(true);
+  const desktopAgentOpen =
+    controlledDesktopAgentOpen !== undefined
+      ? controlledDesktopAgentOpen
+      : internalDesktopAgentOpen;
+  const setDesktopAgentOpen = (updater: boolean | ((prev: boolean) => boolean)) => {
+    const nextValue =
+      typeof updater === 'function' ? updater(desktopAgentOpen) : updater;
+    if (onChangeDesktopAgentOpen) {
+      onChangeDesktopAgentOpen(nextValue);
+    } else {
+      setInternalDesktopAgentOpen(nextValue);
+    }
+  };
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const sync = () => setIsMdViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  useEffect(() => {
+    if (externalMobileTabRequest?.tab === 'chat') {
+      if (onChangeDesktopAgentOpen) {
+        onChangeDesktopAgentOpen(true);
+      } else {
+        setInternalDesktopAgentOpen(true);
+      }
+    }
+  }, [externalMobileTabRequest, onChangeDesktopAgentOpen]);
+  const [sidebarCollapsed] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [functionsExpanded, setFunctionsExpanded] = useState(true);
+  const functionsSwipeStartYRef = useRef<number | null>(null);
+  const swipeHandledRef = useRef(false);
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [addingFolder, setAddingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const handleFunctionsSwipeStart = (clientY: number) => {
+    functionsSwipeStartYRef.current = clientY;
+    swipeHandledRef.current = false;
+  };
+  const handleFunctionsSwipeEnd = (clientY: number) => {
+    const startY = functionsSwipeStartYRef.current;
+    functionsSwipeStartYRef.current = null;
+    if (startY === null) return;
+    const deltaY = clientY - startY;
+    if (deltaY <= -20) {
+      swipeHandledRef.current = true;
+      setFunctionsExpanded(false);
+    } else if (deltaY >= 20) {
+      swipeHandledRef.current = true;
+      setFunctionsExpanded(true);
+    }
+  };
+  const handleFunctionsToggleClick = () => {
+    if (swipeHandledRef.current) {
+      swipeHandledRef.current = false;
+      return;
+    }
+    setFunctionsExpanded((v) => !v);
+  };
+  const [repurposeSeed, setRepurposeSeed] = useState<{ title: string; content: string } | null>(null);
+  const [pendingPrompt, setPendingPrompt] = useState<{
+    text: string;
+    toolMode?: BoardChatToolMode;
+    id: number;
+  } | null>(null);
+
+  // New MR Agent drawers, modals & discovery state
+  const [rightDockPanel, setRightDockPanel] = useState<RightDockPanelKind | null>(null);
+  const [notesDrawerOpen, setNotesDrawerOpen] = useState(false);
+  const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [guidedTourOpen, setGuidedTourOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [devModalState, setDevModalState] = useState<{
+    open: boolean;
+    tab: 'open-in' | 'mcp' | 'keys' | 'tester';
+    chatNodeId?: string;
+  }>({ open: false, tab: 'open-in' });
+  const [momentumOpen, setMomentumOpen] = useState(false);
+  const [quickSwitcherOpen, setQuickSwitcherOpen] = useState(false);
+  const [focusNodeRequest, setFocusNodeRequest] = useState<{ nodeId: string; id: number } | null>(null);
+  useEffect(() => {
+    if (externalFocusNodeRequest) {
+      setFocusNodeRequest(externalFocusNodeRequest);
+    }
+  }, [externalFocusNodeRequest]);
+  const [hasUsedDiscovery, setHasUsedDiscovery] = useState(false);
+  const [hasSharedBoard, setHasSharedBoard] = useState(false);
+  const [teleprompterDraft, setTeleprompterDraft] = useState<ScriptBlueprint | null>(null);
+
+  // Boards Dashboard controls
+  const [boardsSearchQuery, setBoardsSearchQuery] = useState('');
+  const [boardsFilter, setBoardsFilter] = useState<'all' | 'pinned' | 'archived'>('all');
+  const [boardsLayout, setBoardsLayout] = useState<'grid' | 'list'>('grid');
+  const [showLearnRow, setShowLearnRow] = useState(true);
+  const [isBoardFullscreen, setIsBoardFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const blocked =
+        shortcutsOpen ||
+        shareModalOpen ||
+        quickSwitcherOpen ||
+        devModalState.open ||
+        momentumOpen ||
+        guidedTourOpen ||
+        Boolean(teleprompterDraft);
+      const action = resolveFullscreenShortcutAction(
+        {
+          key: event.key,
+          metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
+          altKey: event.altKey,
+          shiftKey: event.shiftKey,
+          targetTagName: target?.tagName,
+          targetIsContentEditable: target?.isContentEditable,
+        },
+        isBoardFullscreen,
+        blocked
+      );
+      if (event.key === 'Escape' && mobileSidebarOpen) {
+        event.preventDefault();
+        setMobileSidebarOpen(false);
+        return;
+      }
+      if (action === 'enter') {
+        event.preventDefault();
+        setIsBoardFullscreen(true);
+      } else if (action === 'exit') {
+        event.preventDefault();
+        setIsBoardFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    isBoardFullscreen,
+    mobileSidebarOpen,
+    shortcutsOpen,
+    shareModalOpen,
+    quickSwitcherOpen,
+    devModalState.open,
+    momentumOpen,
+    guidedTourOpen,
+    teleprompterDraft,
+  ]);
+
+  useEffect(() => {
+    if (!externalPendingPrompt) return;
+    setPendingPrompt(externalPendingPrompt);
+    setSection('canvas');
+    onConsumeExternalPendingPrompt?.();
+  }, [externalPendingPrompt, onConsumeExternalPendingPrompt]);
+
+  // Persisted library + Studio Posts
+  const [localCustomPrompts, setLocalCustomPrompts] = useState<SlashPromptItem[]>(() =>
+    safeLoadJson<SlashPromptItem[]>(LS_CUSTOM_PROMPTS, [])
+  );
+  const customPrompts = externalCustomPrompts ?? localCustomPrompts;
+  const setCustomPrompts = (updater: (prev: SlashPromptItem[]) => SlashPromptItem[]) => {
+    setLocalCustomPrompts((prev) => updater(prev));
+  };
+  const [pinnedPromptIds, setPinnedPromptIds] = useState<string[]>(() =>
+    safeLoadJson<string[]>(LS_PINNED_PROMPTS, [])
+  );
+  const [localCustomTemplates, setLocalCustomTemplates] = useState<BoardTemplate[]>(() =>
+    safeLoadJson<BoardTemplate[]>(LS_CUSTOM_TEMPLATES, [])
+  );
+  const customTemplates = externalCustomTemplates ?? localCustomTemplates;
+  const saveCustomTemplate = (tpl: BoardTemplate) => {
+    if (externalSaveCustomTemplate) {
+      externalSaveCustomTemplate(tpl);
+    } else {
+      setLocalCustomTemplates((prev) => [tpl, ...prev.filter((p) => p.id !== tpl.id)]);
+    }
+  };
+  const deleteCustomTemplate = (id: string) => {
+    if (externalDeleteCustomTemplate) {
+      externalDeleteCustomTemplate(id);
+    } else {
+      setLocalCustomTemplates((prev) => prev.filter((t) => t.id !== id));
+    }
+  };
+  const [localScoutedVideos, setLocalScoutedVideos] = useState<ReferenceVideoItem[]>(() =>
+    safeLoadJson<ReferenceVideoItem[]>(LS_SCOUTED_VIDEOS, [])
+  );
+  const scoutedVideos = externalScoutedVideos ?? localScoutedVideos;
+  const setScoutedVideos = externalSetScoutedVideos ?? setLocalScoutedVideos;
+  const [localStudioPosts, setLocalStudioPosts] = useState<StudioPostProject[]>(() =>
+    safeLoadJson<StudioPostProject[]>(LS_STUDIO_POSTS, STARTER_STUDIO_POSTS)
+  );
+  const studioPosts = externalStudioPosts ?? localStudioPosts;
+  const saveStudioPost = (post: StudioPostProject) => {
+    if (externalSaveStudioPost) {
+      externalSaveStudioPost(post);
+    } else {
+      setLocalStudioPosts((prev) => [post, ...prev.filter((p) => p.id !== post.id)]);
+    }
+  };
+  const updateStudioPostStatus = (id: string, status: StudioPostProject['status']) => {
+    if (externalUpdateStudioPostStatus) {
+      externalUpdateStudioPostStatus(id, status);
+    } else {
+      setLocalStudioPosts((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, status, updatedAt: new Date().toISOString() } : p))
+      );
+    }
+  };
+  const deleteStudioPost = (id: string) => {
+    if (externalDeleteStudioPost) {
+      externalDeleteStudioPost(id);
+    } else {
+      setLocalStudioPosts((prev) => prev.filter((p) => p.id !== id));
+    }
+  };
+
+  useEffect(() => {
+    if (externalCustomPrompts) return;
+    try {
+      localStorage.setItem(LS_CUSTOM_PROMPTS, JSON.stringify(localCustomPrompts));
+    } catch {
+      // ignore storage quota
+    }
+  }, [externalCustomPrompts, localCustomPrompts]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_PINNED_PROMPTS, JSON.stringify(pinnedPromptIds));
+    } catch {
+      // ignore storage quota
+    }
+  }, [pinnedPromptIds]);
+
+  useEffect(() => {
+    if (externalCustomTemplates) return;
+    try {
+      localStorage.setItem(LS_CUSTOM_TEMPLATES, JSON.stringify(localCustomTemplates));
+    } catch {
+      // ignore storage quota
+    }
+  }, [externalCustomTemplates, localCustomTemplates]);
+
+  useEffect(() => {
+    if (externalScoutedVideos) return;
+    try {
+      localStorage.setItem(LS_SCOUTED_VIDEOS, JSON.stringify(localScoutedVideos.slice(0, 60)));
+    } catch {
+      // ignore storage quota
+    }
+  }, [externalScoutedVideos, localScoutedVideos]);
+
+  useEffect(() => {
+    if (externalStudioPosts) return;
+    try {
+      localStorage.setItem(LS_STUDIO_POSTS, JSON.stringify(localStudioPosts.slice(0, 80)));
+    } catch {
+      // ignore storage quota
+    }
+  }, [externalStudioPosts, localStudioPosts]);
+
+  const activeBrand = useMemo(
+    () => brands.find((b) => b.id === activeBrandId) || brands[0],
+    [brands, activeBrandId]
+  );
+
+  const activeBoards = useMemo(() => boards.filter((b) => !b.deletedAt), [boards]);
+  const trashedBoards = useMemo(() => boards.filter((b) => Boolean(b.deletedAt)), [boards]);
+
+  const activeBoard = useMemo(
+    () =>
+      activeBoards.find((b) => b.id === activeBoardId) ||
+      activeBoards[0] ||
+      boards[0],
+    [activeBoards, boards, activeBoardId]
+  );
+
+  const momentum = useMemo(
+    () =>
+      computeAgentMomentum({
+        boards: activeBoards,
+        vaultItems,
+        studioPosts,
+        hasUsedDiscovery,
+        hasShared: hasSharedBoard,
+      }),
+    [activeBoards, vaultItems, studioPosts, hasUsedDiscovery, hasSharedBoard]
+  );
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 2600);
+  };
+
+  // Global workspace shortcuts (Cmd/Ctrl + K Quick Switcher, ? Shortcuts, N Notes, D Discover)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const isMod = e.metaKey || e.ctrlKey;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      const isEditing =
+        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable;
+
+      if (isMod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickSwitcherOpen((o) => !o);
+        return;
+      }
+
+      if (isEditing) return;
+
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+      } else if (e.key.toLowerCase() === 'd' && !isMod && section === 'canvas') {
+        e.preventDefault();
+        setHasUsedDiscovery(true);
+        setRightDockPanel((cur) => (cur === 'discover' ? null : 'discover'));
+      } else if (e.key.toLowerCase() === 'n' && !isMod && section === 'canvas') {
+        e.preventDefault();
+        setHistoryDrawerOpen(false);
+        setRightDockPanel(null);
+        setNotesDrawerOpen((o) => !o);
+      } else if (e.key === 'Escape') {
+        setQuickSwitcherOpen(false);
+        setShortcutsOpen(false);
+        setNotesDrawerOpen(false);
+        setHistoryDrawerOpen(false);
+        setRightDockPanel(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [section]);
+
+  const handleCreateBlankBoard = (folderId?: string) => {
+    const newBoard = createDefaultGuidedBoard({
+      brand: activeBrand,
+      boardCount: activeBoards.length + 1,
+      folderId,
+    });
+    onCreateBoard(newBoard);
+    setSection('canvas');
+    setMobileSidebarOpen(false);
+    showToast(`Created "${newBoard.title}" with Inspiration + My Business`);
+  };
+
+  const handleLaunchFiveStepSystem = () => {
+    const starter = createStarterFiveStepAgentBoard(
+      activeBrand?.name || 'MR',
+      activeBrand?.id || 'brand-ottercrew'
+    );
+    onCreateBoard(starter);
+    setSection('canvas');
+    setMobileSidebarOpen(false);
+    showToast('Launched 5-Step Short-Form Content System');
+  };
+
+  const handleLaunchTemplate = (tpl: BoardTemplate) => {
+    const created = instantiateBoardFromTemplate({
+      template: tpl,
+      brandId: activeBrand.id,
+      folderId: selectedFolderId || undefined,
+    });
+    onCreateBoard(created);
+    setSection('canvas');
+    showToast(`Launched template: ${tpl.title}`);
+  };
+
+  const handleSaveBoardAsTemplate = () => {
+    if (!activeBoard) return;
+    const tpl = createCustomTemplateFromBoard(activeBoard);
+    saveCustomTemplate(tpl);
+    showToast(`Saved "${tpl.title}" to Custom Templates`);
+  };
+
+  const computeGroupDropLayout = (
+    prev: AiBoard,
+    cardHeight: number
+  ): {
+    spawnX: number;
+    spawnY: number;
+    nextGroups: AiBoard['groups'];
+    nextEdges: AiBoard['edges'];
+  } => {
+    const inspGroup =
+      prev.groups.find((g) => g.title.toLowerCase().includes('inspir')) || prev.groups[0];
+    if (!inspGroup) {
+      return {
+        spawnX: 80,
+        spawnY: 120 + (prev.nodes.length % 4) * 32,
+        nextGroups: prev.groups,
+        nextEdges: prev.edges,
+      };
+    }
+    const members = prev.nodes.filter((n) => {
+      if (n.kind === 'chat') return false;
+      const cx = n.x + n.width / 2;
+      const cy = n.y + n.height / 2;
+      return (
+        cx >= inspGroup.x &&
+        cx <= inspGroup.x + inspGroup.width &&
+        cy >= inspGroup.y &&
+        cy <= inspGroup.y + inspGroup.height
+      );
+    });
+    const maxBottom = members.reduce((m, n) => Math.max(m, n.y + n.height), inspGroup.y + 60);
+    const spawnX = inspGroup.x + 20;
+    const spawnY = members.length > 0 ? maxBottom + 18 : inspGroup.y + 72;
+    const requiredHeight = Math.max(inspGroup.height, spawnY + cardHeight + 24 - inspGroup.y);
+    const nextGroups = prev.groups.map((g) =>
+      g.id === inspGroup.id ? { ...g, height: requiredHeight } : g
+    );
+
+    let nextEdges = prev.edges;
+    const primaryChat = prev.nodes.find((n) => n.kind === 'chat');
+    if (primaryChat) {
+      const alreadyWired = prev.edges.some(
+        (e) =>
+          e.sourceType === 'group' &&
+          e.sourceId === inspGroup.id &&
+          e.targetId === primaryChat.id
+      );
+      if (!alreadyWired) {
+        nextEdges = [
+          ...prev.edges,
+          {
+            id: `edge-auto-${Date.now()}`,
+            sourceId: inspGroup.id,
+            sourceType: 'group',
+            targetId: primaryChat.id,
+            label: inspGroup.title || 'Inspiration',
+          },
+        ];
+      }
+    }
+
+    return { spawnX, spawnY, nextGroups, nextEdges };
+  };
+
+  const handleDropStudioItemToBoard = (payload: {
+    title: string;
+    content: string;
+    kind: 'note' | 'output' | 'carousel' | 'calendar';
+  }) => {
+    const nodeSpec = {
+      kind: (payload.kind === 'output' ? 'output' : 'note') as AiBoardNode['kind'],
+      title: payload.title,
+      content: payload.content,
+      width: 340,
+      height: 220,
+      accentColor: '#D6A662',
+    };
+    if (onRequestBoardImport) {
+      onRequestBoardImport({ sourceLabel: 'Studio', nodeSpec });
+      return;
+    }
+    if (!activeBoard) return;
+    let placedNodeId = '';
+    onUpdateBoard(activeBoard.id, (prev) => {
+      const placed = placeImportedNodeIntoExistingBoard(prev, nodeSpec);
+      placedNodeId = placed.importedNodeId;
+      return placed.board;
+    });
+    if (placedNodeId) setFocusNodeRequest({ nodeId: placedNodeId, id: Date.now() });
+    showToast(`Added "${payload.title}" to board`);
+  };
+
+  const handleDropCreatorProfileFromDock = (
+    creator: CreatorProfileData,
+    title: string,
+    sourceUrl: string
+  ) => {
+    if (!activeBoard) return;
+    const nowIso = new Date().toISOString();
+    let placedNodeId = '';
+    onUpdateBoard(activeBoard.id, (prev) => {
+      const placed = placeImportedNodeIntoExistingBoard(prev, {
+        kind: 'creator-profile',
+        title,
+        content: creator.posts.map((p) => `${p.title} (${p.viewsLabel}, ${p.outlierMultiplier})`).join('\n'),
+        platform: creator.platform,
+        sourceUrl,
+        width: 350,
+        height: 290,
+        accentColor: '#D6A662',
+      });
+      placedNodeId = placed.importedNodeId;
+      return {
+        ...placed.board,
+        updatedAt: nowIso,
+        nodes: placed.board.nodes.map((n) =>
+          n.id === placed.importedNodeId ? { ...n, creatorProfileData: creator } : n
+        ),
+      };
+    });
+    if (placedNodeId) setFocusNodeRequest({ nodeId: placedNodeId, id: Date.now() });
+    setHasUsedDiscovery(true);
+    showToast(`Added creator tracker ${creator.handle} to board`);
+  };
+
+  const handleDropTopPostFromDock = (post: {
+    title: string;
+    content: string;
+    platform: SocialPlatform;
+    sourceUrl?: string;
+  }) => {
+    const nodeSpec = {
+      kind: 'link' as const,
+      title: post.title,
+      content: post.content,
+      platform: post.platform,
+      ...(post.sourceUrl ? { sourceUrl: post.sourceUrl } : {}),
+      width: 345,
+      height: 230,
+      accentColor: '#D6A662',
+    };
+    if (onRequestBoardImport) {
+      onRequestBoardImport({ sourceLabel: 'Discovery', nodeSpec });
+      setHasUsedDiscovery(true);
+      return;
+    }
+    if (!activeBoard) return;
+    let placedNodeId = '';
+    onUpdateBoard(activeBoard.id, (prev) => {
+      const placed = placeImportedNodeIntoExistingBoard(prev, nodeSpec);
+      placedNodeId = placed.importedNodeId;
+      return placed.board;
+    });
+    if (placedNodeId) setFocusNodeRequest({ nodeId: placedNodeId, id: Date.now() });
+    setHasUsedDiscovery(true);
+    showToast(`Added "${post.title}" to board`);
+  };
+
+  const handleDropMetaAdFromDock = (ad: MetaAdLibraryItem) => {
+    const nodeSpec = {
+      kind: 'link' as const,
+      title: `${ad.brandName}: ${ad.headline}`,
+      content: `${ad.primaryText}\n\nHook Angle: ${ad.hookAngle}\nWhy It Converts: ${ad.whyItConverts}\nCTA: ${ad.ctaLabel}`,
+      platform: ad.platform,
+      ...(ad.landingUrl ? { sourceUrl: ad.landingUrl } : {}),
+      highlights: [ad.hookAngle, ad.whyItConverts, `${ad.activeDays}d active`],
+      width: 350,
+      height: 240,
+      accentColor: '#D6A662',
+    };
+    if (onRequestBoardImport) {
+      onRequestBoardImport({ sourceLabel: 'Ad Library', nodeSpec });
+      setHasUsedDiscovery(true);
+      return;
+    }
+    if (!activeBoard) return;
+    let placedNodeId = '';
+    onUpdateBoard(activeBoard.id, (prev) => {
+      const placed = placeImportedNodeIntoExistingBoard(prev, nodeSpec);
+      placedNodeId = placed.importedNodeId;
+      return placed.board;
+    });
+    if (placedNodeId) setFocusNodeRequest({ nodeId: placedNodeId, id: Date.now() });
+    setHasUsedDiscovery(true);
+    showToast(`Added "${ad.headline}" to board`);
+  };
+
+  const handleDropVideoOnBoard = (video: ReferenceVideoItem, openChatWithRemix = false) => {
+    const embedInfo = resolveVideoEmbedInfo(video.sourceUrl);
+    const liveThumb = video.thumbnailUrl || embedInfo.thumbnailUrl;
+    const posterDataUrl = buildReferenceVideoPosterSvgDataUrl(video);
+    const body = [
+      `Creator: ${video.creatorHandle} (${video.platform} · ${video.formatStyle})`,
+      `0-3s Hook: ${video.openingHook}`,
+      `Visual Formula: ${video.visualFormula}`,
+      `Why It Trends: ${video.whyItTrends}`,
+      `${activeBrand.name} Voice Fit: ${video.voiceFitReason}`,
+      `Remake Blueprint:\n${video.remakeBlueprint}`,
+    ].join('\n\n');
+
+    const nodeSpec = {
+      kind: 'link' as const,
+      title: video.title,
+      content: body,
+      platform: video.platform,
+      creatorHandle: video.creatorHandle,
+      ...(video.sourceUrl ? { sourceUrl: video.sourceUrl } : {}),
+      ...(liveThumb ? { thumbnailUrl: liveThumb } : { imageDataUrl: posterDataUrl }),
+      ...(video.viewsLabel ? { viewsLabel: video.viewsLabel } : {}),
+      highlights: [video.openingHook, video.visualFormula, video.voiceFitReason].filter(Boolean),
+      width: 355,
+      height: 300,
+      accentColor: '#D6A662',
+    };
+
+    if (!openChatWithRemix && onRequestBoardImport) {
+      onRequestBoardImport({
+        sourceLabel: 'Video Radar',
+        nodeSpec,
+        defaultBoardTitle: video.title,
+      });
+      return;
+    }
+
+    if (!activeBoard) return;
+    let placedNodeId = '';
+    onUpdateBoard(activeBoard.id, (prev) => {
+      const placed = placeImportedNodeIntoExistingBoard(prev, nodeSpec);
+      placedNodeId = placed.importedNodeId;
+      return placed.board;
+    });
+    if (placedNodeId) setFocusNodeRequest({ nodeId: placedNodeId, id: Date.now() });
+
+    if (openChatWithRemix) {
+      setPendingPrompt({
+        id: Date.now(),
+        toolMode: 'short-script',
+        text: `Remix the reference video "${video.title}" (${video.creatorHandle}) into a shot-by-shot ${video.formatStyle} script strictly in ${activeBrand.name}'s Brand Voice DNA. Keep the retention structure ("${video.visualFormula}") and deliver a fresh 0-3s visual+spoken hook, beat-by-beat shots, and closing CTA.`,
+      });
+      setSection('canvas');
+    }
+
+    showToast(
+      openChatWithRemix
+        ? `Wired "${video.title}" into YouTuMax Agent Chat`
+        : `Added "${video.title}" to board`
+    );
+  };
+
+  const handleTurnVideoIntoScript = (video: ReferenceVideoItem) => {
+    const content = [
+      `REFERENCE VIDEO: ${video.title} (${video.creatorHandle})`,
+      video.sourceUrl ? `URL: ${video.sourceUrl}` : '',
+      `\n0-3S OPENING HOOK:\n${video.openingHook}`,
+      `\nVISUAL & PACING FORMULA:\n${video.visualFormula}`,
+      `\nWHY THIS FITS ${activeBrand.name.toUpperCase()}:\n${video.voiceFitReason}`,
+      `\nREMAKE BLUEPRINT:\n${video.remakeBlueprint}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    onSendToScriptStudio(`${video.title} (${activeBrand.name} Remake)`, content);
+  };
+
+  const handleDropVaultItemOnBoard = (item: VaultItem) => {
+    const nodeSpec = {
+      kind: (item.sourceUrl ? 'link' : 'note') as AiBoardNode['kind'],
+      title: item.title,
+      content: `${item.content}${item.whyItWorks ? `\n\nWhy it works: ${item.whyItWorks}` : ''}`,
+      platform: item.platform,
+      ...(item.sourceUrl ? { sourceUrl: item.sourceUrl } : {}),
+      width: 345,
+      height: 220,
+      accentColor: '#D6A662',
+    };
+    if (onRequestBoardImport) {
+      onRequestBoardImport({
+        sourceLabel: 'Saved Vault',
+        nodeSpec,
+        defaultBoardTitle: item.title,
+      });
+      return;
+    }
+    if (!activeBoard) return;
+    let placedNodeId = '';
+    onUpdateBoard(activeBoard.id, (prev) => {
+      const placed = placeImportedNodeIntoExistingBoard(prev, nodeSpec);
+      placedNodeId = placed.importedNodeId;
+      return placed.board;
+    });
+    if (placedNodeId) setFocusNodeRequest({ nodeId: placedNodeId, id: Date.now() });
+    setSection('canvas');
+    showToast(`Added "${item.title}" to board`);
+  };
+
+  const handleOpenVaultItemAsDedicatedBoard = (item: VaultItem) => {
+    const dedicated = createDedicatedBoardFromVaultItem({
+      item,
+      brand: activeBrand,
+      folderId: selectedFolderId || undefined,
+    });
+    onCreateBoard(dedicated);
+    setSection('canvas');
+    showToast(`Opened dedicated board for "${item.title}"`);
+  };
+
+  const handleQuickSaveToVault = (params: {
+    title: string;
+    content: string;
+    kind: 'video' | 'hook' | 'script' | 'carousel' | 'note' | 'group';
+    sourceUrl?: string;
+    platform?: VaultItem['platform'];
+  }) => {
+    const nowIso = new Date().toISOString();
+    onAddVaultItem({
+      id: `vault-${Date.now()}`,
+      brandId: activeBrand.id,
+      kind: params.kind,
+      title: params.title || 'Saved Board Item',
+      platform: params.platform || 'other',
+      ...(params.sourceUrl ? { sourceUrl: params.sourceUrl } : {}),
+      creatorHandle: activeBrand.handle,
+      content: params.content,
+      whyItWorks: `Saved from ${activeBoard?.title || 'YouTuMax Agent'}`,
+      tags: [params.kind, activeBrand.name.toLowerCase()],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    showToast('Saved to Swipe Vault');
+  };
+
+  const handleOpenTeleprompter = (title: string, content: string) => {
+    const bp = convertBoardOutputToScriptBlueprint({
+      title: title || 'Teleprompter Script',
+      content: content || title || 'Ready to record.',
+      brandName: activeBrand?.name || 'YouTuMax',
+    });
+    setTeleprompterDraft(bp);
+  };
+
+  const handleRunPromptInChat = (prompt: SlashPromptItem) => {
+    setPendingPrompt({
+      id: Date.now(),
+      text: prompt.promptText,
+      toolMode: prompt.toolMode,
+    });
+    setSection('canvas');
+    showToast(`Loaded /${prompt.command} in YouTuMax Agent Chat`);
+  };
+
+  const handleAddFolderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFolderName.trim()) return;
+    onCreateFolder(newFolderName.trim());
+    setNewFolderName('');
+    setAddingFolder(false);
+  };
+
+  const handleTogglePinBoard = (board: AiBoard) => {
+    const nowIso = new Date().toISOString();
+    let nextPinned = false;
+    onUpdateBoard(board.id, (prev) => {
+      const res = applyBoardPinToggle(prev, nowIso);
+      nextPinned = res.nextPinned;
+      return res.board;
+    });
+    showToast(nextPinned ? `Pinned "${board.title}"` : `Unpinned "${board.title}"`);
+  };
+
+  const handleToggleArchiveBoard = (board: AiBoard) => {
+    const nowIso = new Date().toISOString();
+    let nextArchived = false;
+    onUpdateBoard(board.id, (prev) => {
+      const res = applyBoardArchiveToggle(prev, nowIso);
+      nextArchived = res.nextArchived;
+      return res.board;
+    });
+    if (nextArchived && activeBoard?.id === board.id && section === 'canvas') {
+      const fallback = activeBoards.find((b) => b.id !== board.id && !b.archived);
+      if (fallback) onSelectBoard(fallback.id);
+    }
+    showToast(nextArchived ? `Archived "${board.title}"` : `Restored "${board.title}" from archive`);
+  };
+
+  const handleSoftDeleteBoard = (boardId: string) => {
+    const target = activeBoards.find((b) => b.id === boardId);
+    const nowIso = new Date().toISOString();
+    onUpdateBoard(boardId, (prev) => ({ ...prev, deletedAt: nowIso, updatedAt: nowIso }));
+    if (activeBoard?.id === boardId) {
+      const next = activeBoards.find((b) => b.id !== boardId && !b.archived) || activeBoards.find((b) => b.id !== boardId);
+      if (next) {
+        onSelectBoard(next.id);
+      } else {
+        setSection('deleted');
+      }
+    }
+    showToast(`Moved "${target?.title || 'board'}" to Deleted Boards (Trash)`);
+  };
+
+  const handleRestoreBoard = (boardId: string) => {
+    onUpdateBoard(boardId, (prev) => {
+      const { deletedAt: _removed, ...rest } = prev;
+      return { ...rest, updatedAt: new Date().toISOString() };
+    });
+    onSelectBoard(boardId);
+    setSection('canvas');
+    showToast('Restored board from Trash');
+  };
+
+  const visibleDashboardBoards = useMemo(() => {
+    const q = boardsSearchQuery.trim().toLowerCase();
+    return activeBoards
+      .filter((b) => {
+        if (selectedFolderId && b.folderId !== selectedFolderId) return false;
+        const isArchived = Boolean(b.archived);
+        const isPinned = Boolean(b.pinned || b.starred);
+        if (boardsFilter === 'archived') {
+          if (!isArchived) return false;
+        } else if (boardsFilter === 'pinned') {
+          if (isArchived || !isPinned) return false;
+        } else {
+          if (isArchived) return false;
+        }
+        if (q && !b.title.toLowerCase().includes(q) && !b.description.toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const aPin = a.pinned || a.starred ? 1 : 0;
+        const bPin = b.pinned || b.starred ? 1 : 0;
+        if (aPin !== bPin) return bPin - aPin;
+        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+      });
+  }, [activeBoards, selectedFolderId, boardsFilter, boardsSearchQuery]);
+
+  const sectionLabelMap: Record<BoardWorkspaceSection, string> = {
+    canvas: 'AI Agent Board',
+    boards: 'Boards',
+    deleted: 'Deleted Boards',
+    videos: 'Video Radar',
+    'ig-pulse': 'Daily IG Pulse',
+    prompts: 'Prompts',
+    vault: 'Vault',
+    studio: 'Content Studio',
+    templates: 'Templates',
+  };
+
+  useEffect(() => {
+    onActiveSectionChange?.(sectionLabelMap[section] || section);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section]);
+
+  const markdownContext = useMemo(
+    () => (activeBoard ? exportBoardToMarkdown(activeBoard) : ''),
+    [activeBoard]
+  );
+
+  return (
+    <div
+      data-testid="mr-board-workspace-root"
+      data-fullscreen={isBoardFullscreen ? 'true' : 'false'}
+      data-board-theme={themeMode}
+      className={
+        isBoardFullscreen
+          ? `ab-workspace fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} w-screen h-[100dvh] pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0px,env(safe-area-inset-bottom))] px-safe flex overflow-hidden`
+          : 'ab-workspace relative flex-1 min-h-0 flex overflow-hidden'
+      }
+      style={{ backgroundColor: 'var(--ab-canvas-bg)', color: 'var(--ab-text)' }}
+    >
+      {mobileSidebarOpen && (
+        <div
+          className={`fixed inset-0 ${LAYER_CLASS.MODAL_BACKDROP} bg-black/55`}
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+      )}
+
+      {/* Slide-Over Boards & Workspace Drawer (Collapsed by default on Desktop & Mobile) */}
+      <aside
+        data-testid="ai-board-boards-drawer"
+        className={`h-full border-r border-[var(--ab-border)] flex-col shrink-0 transition-all duration-200 ${
+          mobileSidebarOpen
+            ? `fixed inset-y-0 left-0 md:left-32 ${LAYER_CLASS.MODAL_DIALOG} w-[272px] shadow-2xl flex pb-[max(0.75rem,env(safe-area-inset-bottom))]`
+            : 'hidden'
+        }`}
+        style={{ backgroundColor: 'var(--ab-sidebar-bg)' }}
+      >
+        {/* Brand Switcher */}
+        <div className="px-3 py-3 border-b border-[var(--ab-border)] flex items-center justify-between gap-2">
+          {activeBrand && (
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <span
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
+                style={{ backgroundColor: activeBrand.avatarColor }}
+              >
+                {activeBrand.name.slice(0, 2).toUpperCase()}
+              </span>
+              <select
+                aria-label="Active Brand Workspace"
+                value={activeBrand.id}
+                onChange={(e) => onSelectBrand(e.target.value)}
+                className="bg-transparent text-base md:text-xs font-semibold text-[var(--ab-text)] focus:outline-none truncate flex-1 cursor-pointer"
+              >
+                {brands.map((b) => (
+                  <option key={b.id} value={b.id} style={{ color: '#0F172A' }}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <button
+            type="button"
+            aria-label="Close boards drawer"
+            onClick={() => setMobileSidebarOpen(false)}
+            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Unified Smooth Scrollable Sidebar Body: Actions -> Momentum -> Swipeable Functions -> Folders -> Recent Boards */}
+        <div
+          data-testid="ai-board-sidebar-scroll"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-3"
+        >
+          {/* New Board + 5-Step Agent System CTAs */}
+          <div className="p-2.5 space-y-1.5">
+            <button
+              type="button"
+              data-testid="ai-board-new-btn"
+              onClick={() => handleCreateBlankBoard(selectedFolderId || undefined)}
+              className={`w-full min-h-[42px] md:min-h-0 inline-flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold text-white cursor-pointer whitespace-nowrap ${
+                sidebarCollapsed && !mobileSidebarOpen ? 'px-0' : 'px-3'
+              }`}
+              style={{ backgroundColor: 'var(--ab-accent)' }}
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              {(!sidebarCollapsed || mobileSidebarOpen) && (
+                <span>{language === 'ro' ? 'Tablă Nouă' : 'New Board'}</span>
+              )}
+            </button>
+            {(!sidebarCollapsed || mobileSidebarOpen) && (
+              <button
+                type="button"
+                data-testid="mr-agent-5step-btn"
+                onClick={handleLaunchFiveStepSystem}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl py-1.5 px-2.5 text-[11px] font-semibold border border-[var(--ab-border)] hover:border-cyan-400 text-cyan-300 cursor-pointer whitespace-nowrap"
+                style={{ backgroundColor: 'var(--ab-surface)' }}
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>{language === 'ro' ? 'Sistem Agent în 5 Pași' : '5-Step Agent System'}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Clickable Momentum Progress Pill */}
+          {(!sidebarCollapsed || mobileSidebarOpen) && (
+            <div className="px-2.5 pb-2">
+              <button
+                type="button"
+                data-testid="sidebar-momentum-btn"
+                onClick={() => setMomentumOpen(true)}
+                className="w-full rounded-xl border border-[var(--ab-border)] px-2.5 py-2 text-left hover:border-amber-400/50 cursor-pointer space-y-1.5"
+                style={{ backgroundColor: 'var(--ab-surface)' }}
+              >
+                <div className="flex items-center justify-between text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1 text-amber-400">
+                    <Flame className="w-3.5 h-3.5" /> {language === 'ro' ? 'Ritm' : 'Momentum'}
+                  </span>
+                  <span className="font-mono tabular-nums text-[var(--ab-muted)]">
+                    {momentum.completedCount}/{momentum.totalCount}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-black/30 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all"
+                    style={{ width: `${momentum.percent}%` }}
+                  />
+                </div>
+              </button>
+            </div>
+          )}
+
+          {/* Swipe-Shrinkable & Collapsible Workspace Functions Section */}
+          {(() => {
+            const navItems = [
+              { id: 'canvas', label: language === 'ro' ? 'Tablă AI Agent' : 'AI Agent Board', icon: Sparkles },
+              {
+                id: 'boards',
+                label: `${language === 'ro' ? 'Table' : 'Boards'} (${activeBoards.filter((b) => !b.archived).length})`,
+                icon: LayoutGrid,
+              },
+              { id: 'prompts', label: language === 'ro' ? 'Prompturi' : 'Prompts', icon: Terminal },
+              {
+                id: 'vault',
+                label: `${language === 'ro' ? 'Arhivă' : 'Vault'} (${vaultItems.length})`,
+                icon: Archive,
+              },
+              { id: 'templates', label: language === 'ro' ? 'Șabloane' : 'Templates', icon: LayoutTemplate },
+              { id: 'studio', label: language === 'ro' ? 'Studio Conținut' : 'Content Studio', icon: Wand2 },
+              { id: 'videos', label: language === 'ro' ? 'Radar Video' : 'Video Radar', icon: Radar },
+              { id: 'ig-pulse', label: language === 'ro' ? 'Puls IG' : 'IG Pulse', icon: Instagram },
+              {
+                id: 'deleted',
+                label: `${language === 'ro' ? 'Șterse' : 'Deleted Boards'} (${trashedBoards.length})`,
+                icon: Trash2,
+              },
+            ] as const;
+
+            const activeItem = navItems.find((i) => i.id === section) || navItems[0];
+            const ActiveIcon = activeItem.icon;
+            const showExpandedSidebar = !sidebarCollapsed || mobileSidebarOpen;
+
+            return (
+              <div
+                className="px-2"
+                onTouchStart={(e) => {
+                  if (e.touches[0]) handleFunctionsSwipeStart(e.touches[0].clientY);
+                }}
+                onTouchEnd={(e) => {
+                  if (e.changedTouches[0]) handleFunctionsSwipeEnd(e.changedTouches[0].clientY);
+                }}
+              >
+                {showExpandedSidebar && (
+                  <button
+                    type="button"
+                    data-testid="sidebar-functions-toggle"
+                    onClick={handleFunctionsToggleClick}
+                    onPointerDown={(e) => handleFunctionsSwipeStart(e.clientY)}
+                    onPointerUp={(e) => handleFunctionsSwipeEnd(e.clientY)}
+                    title={
+                      language === 'ro'
+                        ? 'Apasă sau glisează sus/jos pentru a restrânge funcțiile'
+                        : 'Click or swipe up/down to shrink or expand functions'
+                    }
+                    className="w-full flex items-center justify-between gap-2 px-1.5 py-1.5 mb-1 rounded-lg text-[10px] font-mono uppercase tracking-wider text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] transition-colors cursor-ns-resize select-none"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <GripHorizontal className="w-3.5 h-3.5 text-[var(--ab-muted)]" />
+                      <span>{language === 'ro' ? 'Funcții' : 'Functions'}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[9px] opacity-80">
+                      <span>{functionsExpanded ? (language === 'ro' ? 'Restrânge' : 'Shrink') : (language === 'ro' ? 'Extinde' : 'Expand')}</span>
+                      {functionsExpanded ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </span>
+                  </button>
+                )}
+
+                {showExpandedSidebar && !functionsExpanded ? (
+                  <button
+                    type="button"
+                    data-testid="sidebar-functions-compact-pill"
+                    onClick={handleFunctionsToggleClick}
+                    onPointerDown={(e) => handleFunctionsSwipeStart(e.clientY)}
+                    onPointerUp={(e) => handleFunctionsSwipeEnd(e.clientY)}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[var(--ab-accent-soft)] text-[var(--ab-accent)] text-xs font-semibold cursor-pointer transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <ActiveIcon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{activeItem.label}</span>
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                  </button>
+                ) : (
+                  <nav className="space-y-0.5" aria-label="YouTuMax Agent Navigation">
+                    {navItems.map((item) => {
+                      const Icon = item.icon;
+                      const active = section === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          data-testid={`ai-board-nav-${item.id}`}
+                          title={item.label}
+                          onClick={() => {
+                            setSection(item.id);
+                            setMobileSidebarOpen(false);
+                          }}
+                          className={`w-full min-h-[38px] md:min-h-0 flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                            active
+                              ? 'bg-[var(--ab-accent-soft)] text-[var(--ab-accent)] font-semibold'
+                              : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)]'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" />
+                          {showExpandedSidebar && <span className="truncate">{item.label}</span>}
+                        </button>
+                      );
+                    })}
+                  </nav>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Folders + Recent Boards (always reachable via scroll & immediately visible when Functions are shrunk) */}
+          {(!sidebarCollapsed || mobileSidebarOpen) && (
+            <div className="px-3 pt-4 pb-2 space-y-4 border-t border-[var(--ab-border)] mt-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[var(--ab-muted)]">
+                  <span>
+                    {language === 'ro' ? 'Dosare' : 'Folders'} ({folders.length})
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={language === 'ro' ? 'Dosar nou' : 'New folder'}
+                    onClick={() => setAddingFolder((v) => !v)}
+                    className="hover:text-[var(--ab-text)] cursor-pointer p-1"
+                  >
+                    <FolderPlus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {addingFolder && (
+                  <form onSubmit={handleAddFolderSubmit} className="flex items-center gap-1">
+                    <input
+                      autoFocus
+                      value={newFolderName}
+                      onChange={(e) => setNewFolderName(e.target.value)}
+                      placeholder={language === 'ro' ? 'Nume dosar...' : 'Folder name...'}
+                      className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-base md:text-xs focus:outline-none focus:border-[var(--ab-accent)]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-white cursor-pointer"
+                      style={{ backgroundColor: 'var(--ab-accent)' }}
+                    >
+                      {language === 'ro' ? 'Adaugă' : 'Add'}
+                    </button>
+                  </form>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFolderId(null);
+                    setSection('boards');
+                    setMobileSidebarOpen(false);
+                  }}
+                  className={`w-full min-h-[34px] md:min-h-0 flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs cursor-pointer ${
+                    selectedFolderId === null
+                      ? 'text-[var(--ab-text)] font-medium'
+                      : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
+                  }`}
+                >
+                  <Folder className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{language === 'ro' ? 'Toate Tablele' : 'All Boards'}</span>
+                </button>
+                {folders.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedFolderId(f.id);
+                      setSection('boards');
+                      setMobileSidebarOpen(false);
+                    }}
+                    className={`w-full min-h-[34px] md:min-h-0 flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs cursor-pointer ${
+                      selectedFolderId === f.id
+                        ? 'bg-[var(--ab-accent-soft)] text-[var(--ab-accent)] font-medium'
+                        : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
+                    }`}
+                  >
+                    <Folder className="w-3.5 h-3.5 shrink-0" style={{ color: f.color }} />
+                    <span className="truncate">{f.name}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--ab-muted)]">
+                  {language === 'ro' ? 'Table Recente' : 'Recent Boards'}
+                </div>
+                {sortStrategyBoardsForSidebar(activeBoards)
+                  .slice(0, 8)
+                  .map((b) => {
+                    const isPinned = Boolean(b.pinned || b.starred);
+                    const isCurrent = activeBoard?.id === b.id && section === 'canvas';
+                    return (
+                      <div
+                        key={b.id}
+                        className={`group/rb flex items-center gap-1 rounded-lg px-1.5 py-1 transition-colors ${
+                          isCurrent
+                            ? 'bg-[var(--ab-surface-elevated)] text-[var(--ab-text)] font-medium'
+                            : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-white/[0.03]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectBoard(b.id);
+                            setSection('canvas');
+                            setMobileSidebarOpen(false);
+                          }}
+                          className="flex-1 min-w-0 min-h-[28px] md:min-h-0 text-left text-xs truncate cursor-pointer flex items-center gap-1.5"
+                        >
+                          {isPinned && (
+                            <Pin className="w-3 h-3 shrink-0 text-[#D6A662] fill-[#D6A662]" />
+                          )}
+                          <span className="truncate">{b.title}</span>
+                        </button>
+                        <div className="hidden group-hover/rb:flex group-focus-within/rb:flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            title={isPinned ? 'Unpin board' : 'Pin board'}
+                            aria-label={isPinned ? `Unpin ${b.title}` : `Pin ${b.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleTogglePinBoard(b);
+                            }}
+                            className={`p-1 rounded hover:bg-white/[0.08] cursor-pointer ${
+                              isPinned ? 'text-[#D6A662]' : 'text-[var(--ab-muted)] hover:text-[#D6A662]'
+                            }`}
+                          >
+                            <Pin className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            title="Archive board"
+                            aria-label={`Archive ${b.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleArchiveBoard(b);
+                            }}
+                            className="p-1 rounded text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-white/[0.08] cursor-pointer"
+                          >
+                            <Archive className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            title="Move board to Trash"
+                            aria-label={`Delete ${b.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSoftDeleteBoard(b.id);
+                            }}
+                            className="p-1 rounded text-[var(--ab-muted)] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Actions: API/MCP + Theme Toggle */}
+        <div className="p-2.5 border-t border-[var(--ab-border)] space-y-1.5 shrink-0">
+          {(!sidebarCollapsed || mobileSidebarOpen) && (
+            <button
+              type="button"
+              data-testid="sidebar-api-mcp-btn"
+              onClick={() => setDevModalState({ open: true, tab: 'mcp' })}
+              className="w-full flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs font-medium text-cyan-300 hover:border-cyan-400 cursor-pointer whitespace-nowrap"
+              style={{ backgroundColor: 'var(--ab-surface)' }}
+            >
+              <Terminal className="w-3.5 h-3.5 shrink-0" />
+              <span>Workspace API &amp; MCP</span>
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="ai-board-theme-toggle"
+            onClick={() => onChangeThemeMode(themeMode === 'dark' ? 'light' : 'dark')}
+            className="w-full min-h-[42px] md:min-h-0 flex items-center justify-center gap-2 px-2.5 py-2 rounded-xl border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap"
+            style={{ backgroundColor: 'var(--ab-surface)' }}
+          >
+            {themeMode === 'dark' ? (
+              <>
+                <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                {(!sidebarCollapsed || mobileSidebarOpen) && <span>Light Whiteboard</span>}
+              </>
+            ) : (
+              <>
+                <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                {(!sidebarCollapsed || mobileSidebarOpen) && <span>Dark Studio</span>}
+              </>
+            )}
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Container */}
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+        {/* Sub-Header */}
+        <header
+          className="h-13 md:h-12 px-3 sm:px-4 border-b border-[var(--ab-border)] flex items-center justify-between gap-2 shrink-0"
+          style={{ backgroundColor: 'var(--ab-surface)' }}
+        >
+          <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto no-scrollbar text-xs">
+            <button
+              type="button"
+              data-testid="ai-board-mobile-menu-btn"
+              aria-label="Toggle Boards drawer"
+              aria-expanded={mobileSidebarOpen}
+              onClick={() => setMobileSidebarOpen((open) => !open)}
+              className="min-h-[36px] md:min-h-[30px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Menu className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Boards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('boards')}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--ab-border)] text-[11px] font-semibold text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              All Boards
+            </button>
+            <ChevronRight className="hidden sm:inline w-3.5 h-3.5 text-[var(--ab-muted)] shrink-0" />
+            {section === 'canvas' && activeBoard ? (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <input
+                  aria-label="Board title"
+                  value={activeBoard.title}
+                  onChange={(e) =>
+                    onUpdateBoard(activeBoard.id, (prev) => ({
+                      ...prev,
+                      title: e.target.value,
+                      updatedAt: new Date().toISOString(),
+                    }))
+                  }
+                  className="bg-transparent font-semibold text-base sm:text-sm text-[var(--ab-text)] focus:outline-none truncate w-[110px] sm:w-[155px] lg:w-[190px] shrink-0"
+                />
+                <div className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-lg border border-white/[0.08] bg-[#121417] shrink-0">
+                  <button
+                    type="button"
+                    data-testid="strategy-board-header-pin-btn"
+                    title={activeBoard.pinned || activeBoard.starred ? 'Unpin board' : 'Pin board'}
+                    aria-label={activeBoard.pinned || activeBoard.starred ? `Unpin ${activeBoard.title}` : `Pin ${activeBoard.title}`}
+                    aria-pressed={Boolean(activeBoard.pinned || activeBoard.starred)}
+                    onClick={() => handleTogglePinBoard(activeBoard)}
+                    className={`p-1 rounded-md transition-colors cursor-pointer ${
+                      activeBoard.pinned || activeBoard.starred
+                        ? 'text-[#D6A662] bg-[#D6A662]/10'
+                        : 'text-[var(--ab-muted)] hover:text-[#D6A662]'
+                    }`}
+                  >
+                    <Pin className={`w-3.5 h-3.5 ${activeBoard.pinned || activeBoard.starred ? 'fill-[#D6A662]' : ''}`} />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="strategy-board-header-archive-btn"
+                    title={activeBoard.archived ? 'Restore board from archive' : 'Archive board'}
+                    aria-label={activeBoard.archived ? `Restore ${activeBoard.title}` : `Archive ${activeBoard.title}`}
+                    aria-pressed={Boolean(activeBoard.archived)}
+                    onClick={() => handleToggleArchiveBoard(activeBoard)}
+                    className={`p-1 rounded-md transition-colors cursor-pointer ${
+                      activeBoard.archived
+                        ? 'text-[#D6A662] bg-[#D6A662]/10'
+                        : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
+                    }`}
+                  >
+                    {activeBoard.archived ? (
+                      <ArchiveRestore className="w-3.5 h-3.5" />
+                    ) : (
+                      <Archive className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="strategy-board-header-delete-btn"
+                    title="Move board to Trash"
+                    aria-label={`Delete ${activeBoard.title}`}
+                    onClick={() => handleSoftDeleteBoard(activeBoard.id)}
+                    className="p-1 rounded-md text-[var(--ab-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <span className="font-semibold text-sm truncate">{sectionLabelMap[section] || section}</span>
+            )}
+            {/* Sliding Quick Sub-Section Tabs when Left Sidebar is Collapsed */}
+            {sidebarCollapsed && (
+              <div
+                role="tablist"
+                aria-label="AI Agent Board sections"
+                data-testid="aiboard-section-tabs"
+                className="hidden lg:inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-white/[0.08] bg-[#0B0E11]/85 shrink-0 ml-2"
+              >
+                {(
+                  [
+                    { id: 'canvas', label: 'Canvas' },
+                    { id: 'boards', label: 'Boards' },
+                    { id: 'prompts', label: 'Prompts' },
+                    { id: 'vault', label: 'Vault' },
+                    { id: 'templates', label: 'Templates' },
+                  ] as const
+                ).map((tab) => {
+                  const isActive = section === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      data-testid={`aiboard-subtab-${tab.id}`}
+                      onClick={() => setSection(tab.id)}
+                      className={`relative px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap active:scale-[0.97] ${
+                        isActive
+                          ? 'text-[#F3F5F7]'
+                          : 'text-[#8D99A6] hover:text-[#F3F5F7]'
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="aiboard-section-pill"
+                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                          className="absolute inset-0 rounded-md bg-[#123138] border border-[#1D4D57]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {section === 'canvas' && activeBoard && (
+              <span className="hidden 2xl:inline text-[11px] font-mono tabular-nums text-[var(--ab-muted)] whitespace-nowrap shrink-0">
+                · {activeBoard.nodes.length} nodes · {activeBoard.groups.length} groups · {activeBoard.edges.length} wires
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+
+            <button
+              type="button"
+              data-testid="mr-header-studio-btn"
+              onClick={() => setSection(section === 'studio' ? 'canvas' : 'studio')}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+              style={{ backgroundColor: 'var(--ab-accent)' }}
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              <span>Content Studio</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="mr-header-share-btn"
+              onClick={() => setShareModalOpen(true)}
+              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap"
+              style={{ backgroundColor: 'var(--ab-surface-elevated)' }}
+            >
+              <Share2 className="w-3.5 h-3.5 text-amber-400" />
+              <span>Share</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="mr-header-open-in-btn"
+              onClick={() => setDevModalState({ open: true, tab: 'open-in' })}
+              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-cyan-400 cursor-pointer whitespace-nowrap"
+              style={{ backgroundColor: 'var(--ab-surface-elevated)' }}
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Open in…</span>
+            </button>
+
+            {section === 'canvas' && (
+              <>
+                <button
+                  type="button"
+                  data-testid="mr-header-notes-btn"
+                  title="Board Notes Drawer (N)"
+                  onClick={() => {
+                    setHistoryDrawerOpen(false);
+                    setRightDockPanel(null);
+                    setNotesDrawerOpen((o) => !o);
+                  }}
+                  className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer whitespace-nowrap ${
+                    notesDrawerOpen
+                      ? 'border-amber-400 text-amber-300 bg-amber-500/15'
+                      : 'border-[var(--ab-border)] text-[var(--ab-text)]'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline">Notes</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="mr-header-history-btn"
+                  title="Version History Drawer"
+                  onClick={() => {
+                    setNotesDrawerOpen(false);
+                    setRightDockPanel(null);
+                    setHistoryDrawerOpen((o) => !o);
+                  }}
+                  className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer whitespace-nowrap ${
+                    historyDrawerOpen
+                      ? 'border-indigo-400 text-indigo-300 bg-indigo-500/15'
+                      : 'border-[var(--ab-border)] text-[var(--ab-text)]'
+                  }`}
+                >
+                  <History className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline">History</span>
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              data-testid="mr-header-search-k-btn"
+              title="Global Quick Switcher (⌘K)"
+              onClick={() => setQuickSwitcherOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-[var(--ab-border)] text-[11px] font-mono text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
+            >
+              <Search className="w-3 h-3" /> ⌘K
+            </button>
+
+            <button
+              type="button"
+              data-testid="mr-header-shortcuts-btn"
+              title="Keyboard Shortcuts (?)"
+              onClick={() => setShortcutsOpen(true)}
+              className="hidden md:inline-flex p-1.5 rounded-lg border border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+            >
+              <Keyboard className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              data-testid="mr-board-fullscreen-btn"
+              aria-pressed={isBoardFullscreen}
+              onClick={() => setIsBoardFullscreen((v) => !v)}
+              title={isBoardFullscreen ? 'Exit Fullscreen Board (Esc / F)' : 'Fullscreen Board (F)'}
+              className={`min-h-[38px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl sm:rounded-lg text-xs font-semibold border cursor-pointer whitespace-nowrap transition-colors ${
+                isBoardFullscreen
+                  ? 'border-[#2BB3C0] text-[#7DE3ED] bg-[#0F242C]'
+                  : 'border-[var(--ab-border)] text-[var(--ab-text)] hover:border-[#2BB3C0]'
+              }`}
+              style={
+                isBoardFullscreen
+                  ? undefined
+                  : { backgroundColor: 'var(--ab-surface-elevated)' }
+              }
+            >
+              {isBoardFullscreen ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Exit Full</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Full</span>
+                </>
+              )}
+            </button>
+
+            {renderEmbeddedAgentChat && (
+              <button
+                type="button"
+                data-testid="ai-board-desktop-agent-btn"
+                aria-pressed={desktopAgentOpen}
+                onClick={() => setDesktopAgentOpen((v) => !v)}
+                className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer whitespace-nowrap transition-colors active:scale-[0.97] ${
+                  desktopAgentOpen
+                    ? 'border-[var(--ab-accent)] text-[#0B0E11]'
+                    : 'border-[var(--ab-border)] text-[var(--ab-text)] hover:border-[var(--ab-accent)]'
+                }`}
+                style={
+                  desktopAgentOpen
+                    ? { backgroundColor: 'var(--ab-accent)' }
+                    : { backgroundColor: 'var(--ab-surface-elevated)' }
+                }
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>AI Agent</span>
+              </button>
+            )}
+
+            {isBoardFullscreen && !renderEmbeddedAgentChat && (
+              <button
+                type="button"
+                data-testid="ai-board-copilot-btn"
+                onClick={() => onToggleCopilot?.()}
+                className={`min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl sm:rounded-lg text-xs font-semibold border cursor-pointer whitespace-nowrap transition-colors active:scale-[0.97] ${
+                  copilotOpen
+                    ? 'border-[var(--ab-accent)] text-[#0B0E11]'
+                    : 'border-[var(--ab-border)] text-[var(--ab-text)] hover:border-[var(--ab-accent)]'
+                }`}
+                style={
+                  copilotOpen
+                    ? { backgroundColor: 'var(--ab-accent)' }
+                    : { backgroundColor: 'var(--ab-surface-elevated)' }
+                }
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">AI Agent</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Workspace Sections */}
+        <div className="flex-1 min-h-0 flex overflow-hidden relative">
+          {toastMsg && (
+            <div
+              role="status"
+              className={`pointer-events-none fixed bottom-16 right-4 ${LAYER_CLASS.TOAST_TOOLTIP} px-3.5 py-1.5 rounded-full border border-[var(--ab-accent)] shadow-lg text-xs font-medium whitespace-nowrap`}
+              style={{ backgroundColor: 'var(--ab-surface)', color: 'var(--ab-accent)' }}
+            >
+              {toastMsg}
+            </div>
+          )}
+          <div
+            data-tour="strategy-board-stage"
+            className="flex-1 min-w-0 min-h-0 flex overflow-hidden"
+          >
+          {section === 'canvas' && activeBoard && activeBrand && (
+            <AiBoardCanvas
+              board={activeBoard}
+              brands={brands}
+              activeBrand={activeBrand}
+              customPrompts={customPrompts}
+              pinnedPromptIds={pinnedPromptIds}
+              ultraEcoMode={ultraEcoMode}
+              pendingPrompt={pendingPrompt}
+              onConsumePendingPrompt={() => setPendingPrompt(null)}
+              onChangeBoard={(updater) => onUpdateBoard(activeBoard.id, updater)}
+              onSaveToVault={handleQuickSaveToVault}
+              onSaveAsTemplate={handleSaveBoardAsTemplate}
+              onNotify={showToast}
+              onSendToScriptStudio={onSendToScriptStudio}
+              onSendToCarouselStudio={onSendToCarouselStudio}
+              onOpenRepurposeWithText={(title, content) => {
+                setRepurposeSeed({ title, content });
+                setSection('studio');
+              }}
+              onDropVideoOnBoard={handleDropVideoOnBoard}
+              onSelectCopilotContext={onSelectCopilotContext}
+              onSelectedNodeIdsChange={onSelectedBoardNodeIdsChange}
+              activeRightPanel={rightDockPanel}
+              onToggleRightPanel={(panel) => {
+                setNotesDrawerOpen(false);
+                setHistoryDrawerOpen(false);
+                setHasUsedDiscovery(true);
+                setRightDockPanel((cur) => (cur === panel ? null : panel));
+              }}
+              onOpenApiModal={(cid) => setDevModalState({ open: true, tab: 'tester', chatNodeId: cid })}
+              onOpenShortcuts={() => setShortcutsOpen(true)}
+              focusNodeRequest={focusNodeRequest}
+              onConsumeFocusNode={() => setFocusNodeRequest(null)}
+              copilotOpen={copilotOpen}
+              onToggleCopilot={onToggleCopilot}
+              customSkills={customSkills}
+              activeSkillId={activeSkillId}
+              onSelectSkill={onSelectSkill}
+              onOpenSkillTrainer={onOpenSkillTrainer}
+              onOpenTeleprompter={handleOpenTeleprompter}
+              onAskCopilotAboutBlueprint={onAskCopilotAboutBlueprint}
+              workspaceMentionCatalog={buildWorkspaceMentionCatalog({
+                board: activeBoard,
+                scripts,
+                brainstormSessions,
+                carouselDecks,
+                ideaNotes,
+                vaultItems,
+              })}
+              cameraGear={cameraGear}
+              onStartFilmingFromReadyPost={onStartFilmingFromReadyPost}
+              externalMobileTabRequest={externalMobileTabRequest}
+              onConsumeExternalMobileTabRequest={onConsumeExternalMobileTabRequest}
+              embeddedAgentChat={
+                !isMdViewport && renderEmbeddedAgentChat ? renderEmbeddedAgentChat() : undefined
+              }
+              usingEmbeddedAgentPane={Boolean(isMdViewport && desktopAgentOpen && renderEmbeddedAgentChat)}
+              onFocusEmbeddedAgent={() => {
+                setDesktopAgentOpen(true);
+                if (typeof window !== 'undefined') {
+                  window.requestAnimationFrame(() => {
+                    const el = document.querySelector<HTMLTextAreaElement>(
+                      '[data-testid="studio-embedded-ai-agent-pane"] textarea'
+                    );
+                    el?.focus();
+                  });
+                }
+              }}
+              onRetryInspirationAnalysis={onRetryInspirationAnalysis}
+            />
+          )}
+
+          {section === 'videos' && activeBrand && (
+            <AiBoardVideoDatabaseView
+              activeBrand={activeBrand}
+              vaultItems={vaultItems}
+              scoutedVideos={scoutedVideos}
+              onAddScoutedVideos={(vids) => {
+                setScoutedVideos((prev) => {
+                  const seen = new Set(vids.map((v) => v.title.toLowerCase()));
+                  return [...vids, ...prev.filter((p) => !seen.has(p.title.toLowerCase()))].slice(0, 60);
+                });
+                showToast(`Loaded ${vids.length} live playable reference videos`);
+              }}
+              onSaveVideoToVault={(item) => {
+                onAddVaultItem(item);
+                showToast(`Saved "${item.title}" to Reference Database`);
+              }}
+              onDeleteSavedVideo={(vaultId) => {
+                onDeleteVaultItem(vaultId);
+                showToast('Removed video from saved database');
+              }}
+              onDropVideoOnBoard={handleDropVideoOnBoard}
+              onTurnVideoIntoScript={handleTurnVideoIntoScript}
+              onSelectCopilotContext={onSelectCopilotContext}
+              onDissectReelIntoScript={onDissectReelIntoScript}
+              onSendReelToVideoAnalyzer={onSendReelToVideoAnalyzer}
+              onSendReelToBoardAgent={onSendReelToBoardAgent}
+            />
+          )}
+
+          {section === 'ig-pulse' && igPulseState && onChangeIgPulseUrl && onToggleIgPulseAutoSync && onSyncIgPulseNow && onScheduleIgPulseReminder && onScheduleAllIgPulseReminders && onDropIgPulseSuggestion && onDropAllIgPulseSuggestions && (
+            <div
+              data-testid="ai-board-ig-pulse-view"
+              className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 pb-20 lg:pb-8"
+              style={{ backgroundColor: 'var(--ab-canvas-bg)' }}
+            >
+              <div className="max-w-6xl mx-auto">
+                <DailyInstagramPulsePanel
+                  pulseState={igPulseState}
+                  isSyncing={isSyncingIgPulse}
+                  error={igPulseError}
+                  onChangeInstagramUrl={onChangeIgPulseUrl}
+                  onToggleAutoSyncDaily={onToggleIgPulseAutoSync}
+                  onChangeTimelineWindow={onChangeIgPulseTimelineWindow}
+                  onSyncNow={onSyncIgPulseNow}
+                  onScheduleReminder={(rem) => {
+                    onScheduleIgPulseReminder(rem);
+                    showToast(`Scheduled reminder: ${rem.title}`);
+                  }}
+                  onScheduleAllReminders={(rems) => {
+                    onScheduleAllIgPulseReminders(rems);
+                    showToast(`Scheduled ${rems.length} IG Pulse reminders`);
+                  }}
+                  onDropSuggestionToBoard={(sug) => {
+                    onDropIgPulseSuggestion(sug);
+                    setSection('canvas');
+                    showToast(`Wired "${sug.title}" onto board`);
+                  }}
+                  onDropAllSuggestionsToBoard={(sugs) => {
+                    onDropAllIgPulseSuggestions(sugs);
+                    setSection('canvas');
+                    showToast(`Dropped ${sugs.length} IG Pulse ideas onto board`);
+                  }}
+                  onOpenBoardTab={() => setSection('canvas')}
+                  onUpdatePostVerifiedViews={onUpdateIgPostVerifiedViews}
+                  onApplyBulkVerifiedViews={onApplyBulkVerifiedViews}
+                  vaultScripts={scripts}
+                  savedAnalyses={savedAnalyses}
+                  onTriggerOutlierNextMove={onTriggerPulseOutlierAction}
+                  onDissectOutlierInsight={onDissectOutlierInsight}
+                />
+              </div>
+            </div>
+          )}
+
+          {section === 'prompts' && activeBrand && (
+            <AiBoardPromptsView
+              activeBrand={activeBrand}
+              customPrompts={customPrompts}
+              pinnedPromptIds={pinnedPromptIds}
+              ultraEcoMode={ultraEcoMode}
+              onSaveCustomPrompt={(prompt) => {
+                if (externalSaveCustomPrompt) {
+                  externalSaveCustomPrompt(prompt);
+                } else {
+                  setCustomPrompts((prev) => [prompt, ...prev.filter((p) => p.id !== prompt.id)]);
+                }
+                showToast(`Saved /${prompt.command} to Prompt Library`);
+              }}
+              onDeleteCustomPrompt={(id) => {
+                if (externalDeleteCustomPrompt) {
+                  externalDeleteCustomPrompt(id);
+                } else {
+                  setCustomPrompts((prev) => prev.filter((p) => p.id !== id));
+                }
+                showToast('Deleted custom prompt');
+              }}
+              onTogglePinPrompt={(id) => {
+                setPinnedPromptIds((prev) =>
+                  prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev]
+                );
+              }}
+              onRunPromptInChat={handleRunPromptInChat}
+            />
+          )}
+
+          {section === 'boards' && (
+            <div
+              data-testid="ai-board-boards-view"
+              className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 pb-20 lg:pb-8"
+              style={{ backgroundColor: 'var(--ab-canvas-bg)' }}
+            >
+              <div className="max-w-6xl mx-auto space-y-5">
+                {/* Learn How to Use MR Agent Onboarding Row */}
+                <div
+                  className="rounded-2xl border border-[var(--ab-border)] p-4 space-y-3"
+                  style={{ backgroundColor: 'var(--ab-surface)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-amber-400" />
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                        Learn How to Use YouTuMax Agent ({AGENT_TUTORIAL_COURSES.length} Interactive Workflows)
+                      </h2>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setGuidedTourOpen(true)}
+                        className="text-xs font-semibold text-cyan-400 hover:underline cursor-pointer"
+                      >
+                        Start Guided Tour
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowLearnRow((v) => !v)}
+                        className="text-xs text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+                      >
+                        {showLearnRow ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
+                  </div>
+                  {showLearnRow && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                      {AGENT_TUTORIAL_COURSES.map((course) => (
+                        <div
+                          key={course.id}
+                          className="rounded-xl border border-[var(--ab-border)] p-3 flex flex-col justify-between gap-2"
+                          style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[10px] font-mono text-[var(--ab-muted)]">
+                              <span>{course.level}</span>
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="w-2.5 h-2.5" /> {course.duration}
+                              </span>
+                            </div>
+                            <h3 className="text-xs font-bold leading-snug">{course.title}</h3>
+                            <p className="text-[11px] text-[var(--ab-muted)] line-clamp-2">{course.summary}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const match = BOARD_TEMPLATES.find((t) => t.id === course.targetTemplateId);
+                              if (match) handleLaunchTemplate(match);
+                              else handleLaunchFiveStepSystem();
+                            }}
+                            className="text-left text-[11px] font-semibold text-[var(--ab-accent)] hover:underline cursor-pointer"
+                          >
+                            {course.actionLabel} →
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Boards Header & Controls */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">
+                      Your Strategy Boards ({visibleDashboardBoards.length})
+                    </h1>
+                    <p className="text-xs text-[var(--ab-muted)] mt-0.5">
+                      Spatial strategy workspaces synced across your YouTuMax account.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleLaunchFiveStepSystem}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 text-cyan-300 text-xs font-semibold cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" /> 5-Step System
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCreateBlankBoard(selectedFolderId || undefined)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                      style={{ backgroundColor: 'var(--ab-accent)' }}
+                    >
+                      <Plus className="w-4 h-4" /> New Board
+                    </button>
+                  </div>
+                </div>
+
+                {/* Filter + Search + Grid/List Toggle */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--ab-border)]" style={{ backgroundColor: 'var(--ab-surface)' }}>
+                    {(
+                      [
+                        { id: 'all', label: `Active (${activeBoards.filter((b) => !b.archived).length})` },
+                        { id: 'pinned', label: `Pinned (${activeBoards.filter((b) => !b.archived && (b.pinned || b.starred)).length})` },
+                        { id: 'archived', label: `Archived (${activeBoards.filter((b) => Boolean(b.archived)).length})` },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        data-testid={`boards-filter-${f.id}`}
+                        onClick={() => setBoardsFilter(f.id)}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap ${
+                          boardsFilter === f.id ? 'text-white' : 'text-[var(--ab-muted)]'
+                        }`}
+                        style={boardsFilter === f.id ? { backgroundColor: 'var(--ab-accent)' } : undefined}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
+                    <Search className="w-3.5 h-3.5 text-[var(--ab-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      value={boardsSearchQuery}
+                      onChange={(e) => setBoardsSearchQuery(e.target.value)}
+                      placeholder="Filter boards by title or topic..."
+                      className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs focus:outline-none focus:border-[var(--ab-accent)]"
+                    />
+                  </div>
+                  <div className="ml-auto inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--ab-border)]" style={{ backgroundColor: 'var(--ab-surface)' }}>
+                    <button
+                      type="button"
+                      aria-label="Grid view"
+                      onClick={() => setBoardsLayout('grid')}
+                      className={`p-1.5 rounded-lg cursor-pointer ${
+                        boardsLayout === 'grid' ? 'bg-[var(--ab-accent-soft)] text-[var(--ab-accent)]' : 'text-[var(--ab-muted)]'
+                      }`}
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="List view"
+                      onClick={() => setBoardsLayout('list')}
+                      className={`p-1.5 rounded-lg cursor-pointer ${
+                        boardsLayout === 'list' ? 'bg-[var(--ab-accent-soft)] text-[var(--ab-accent)]' : 'text-[var(--ab-muted)]'
+                      }`}
+                    >
+                      <LayoutList className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Boards Grid or List */}
+                <div
+                  className={
+                    boardsLayout === 'grid'
+                      ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'
+                      : 'space-y-2.5'
+                  }
+                >
+                  {visibleDashboardBoards.map((b) => {
+                    const bBrand = brands.find((br) => br.id === b.brandId) || activeBrand;
+                    return (
+                      <div
+                        key={b.id}
+                        className="rounded-2xl border border-[var(--ab-border)] p-4 flex flex-col justify-between gap-3 hover:border-[var(--ab-accent)] transition-colors"
+                        style={{ backgroundColor: 'var(--ab-surface)' }}
+                      >
+                        {boardsLayout === 'grid' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectBoard(b.id);
+                              setSection('canvas');
+                            }}
+                            className="w-full h-24 rounded-xl border border-[var(--ab-border)] overflow-hidden relative cursor-pointer"
+                            style={{ backgroundColor: 'var(--ab-canvas-bg)' }}
+                          >
+                            <svg viewBox="0 0 320 120" className="w-full h-full">
+                              {b.groups.slice(0, 6).map((g, gi) => (
+                                <rect
+                                  key={g.id}
+                                  x={16 + (gi % 3) * 72}
+                                  y={16 + Math.floor(gi / 3) * 44}
+                                  width="60"
+                                  height="36"
+                                  rx="4"
+                                  fill={`${g.accentColor}22`}
+                                  stroke={g.accentColor}
+                                  strokeWidth="1"
+                                  strokeDasharray="3 2"
+                                />
+                              ))}
+                              {b.nodes.slice(0, 8).map((n, ni) => (
+                                <rect
+                                  key={n.id}
+                                  x={n.kind === 'chat' ? 236 : 22 + (ni % 3) * 68}
+                                  y={n.kind === 'chat' ? 16 : 22 + Math.floor(ni / 3) * 28}
+                                  width={n.kind === 'chat' ? 68 : 48}
+                                  height={n.kind === 'chat' ? 88 : 18}
+                                  rx="3"
+                                  fill={n.kind === 'chat' ? '#6366F144' : `${n.accentColor}33`}
+                                  stroke={n.accentColor}
+                                  strokeWidth="1"
+                                />
+                              ))}
+                            </svg>
+                          </button>
+                        )}
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSelectBoard(b.id);
+                                setSection('canvas');
+                              }}
+                              className="text-left text-sm font-semibold hover:text-[var(--ab-accent)] cursor-pointer"
+                            >
+                              {b.title}
+                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                title={b.pinned || b.starred ? 'Unpin board' : 'Pin board to top'}
+                                aria-label={b.pinned || b.starred ? `Unpin ${b.title}` : `Pin ${b.title}`}
+                                onClick={() => handleTogglePinBoard(b)}
+                                className="p-1 text-[var(--ab-muted)] hover:text-[#D6A662] cursor-pointer"
+                              >
+                                <Pin
+                                  className={`w-3.5 h-3.5 ${b.pinned || b.starred ? 'fill-[#D6A662] text-[#D6A662]' : ''}`}
+                                />
+                              </button>
+                              <button
+                                type="button"
+                                title={b.archived ? 'Unarchive board' : 'Archive board'}
+                                aria-label={b.archived ? `Unarchive ${b.title}` : `Archive ${b.title}`}
+                                onClick={() => handleToggleArchiveBoard(b)}
+                                className={`p-1 cursor-pointer ${
+                                  b.archived
+                                    ? 'text-[#D6A662] hover:text-[#E8C184]'
+                                    : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
+                                }`}
+                              >
+                                {b.archived ? (
+                                  <ArchiveRestore className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Archive className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                title="Save board as reusable template"
+                                aria-label={`Save ${b.title} as template`}
+                                onClick={() => {
+                                  const tpl = createCustomTemplateFromBoard(b);
+                                  saveCustomTemplate(tpl);
+                                  showToast(`Saved "${b.title}" to Custom Templates`);
+                                }}
+                                className="p-1 text-[var(--ab-muted)] hover:text-emerald-400 cursor-pointer"
+                              >
+                                <Star className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Move board to Trash"
+                                aria-label={`Move ${b.title} to Trash`}
+                                onClick={() => handleSoftDeleteBoard(b.id)}
+                                className="p-1 text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-xs text-[var(--ab-muted)] line-clamp-2">{b.description}</p>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-[var(--ab-border)] text-[11px] font-mono text-[var(--ab-muted)]">
+                          <span>
+                            {bBrand?.name || 'MR'} · {b.nodes.length} nodes · {b.groups.length} groups
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectBoard(b.id);
+                              setSection('canvas');
+                            }}
+                            className="text-[var(--ab-accent)] font-semibold hover:underline cursor-pointer"
+                          >
+                            Open →
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {section === 'deleted' && (
+            <div
+              data-testid="ai-board-deleted-view"
+              className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6"
+              style={{ backgroundColor: 'var(--ab-canvas-bg)' }}
+            >
+              <div className="max-w-4xl mx-auto space-y-4">
+                <div>
+                  <h1 className="text-xl font-display font-bold">Deleted Boards ({trashedBoards.length})</h1>
+                  <p className="text-xs text-[var(--ab-muted)] mt-0.5">
+                    Restore accidentally trashed boards or purge them permanently.
+                  </p>
+                </div>
+                {trashedBoards.length === 0 ? (
+                  <div
+                    className="rounded-2xl border border-dashed border-[var(--ab-border)] p-8 text-center text-xs text-[var(--ab-muted)]"
+                    style={{ backgroundColor: 'var(--ab-surface)' }}
+                  >
+                    Trash is empty. Any board moved to Trash from the Boards dashboard appears here.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {trashedBoards.map((b) => (
+                      <div
+                        key={b.id}
+                        className="rounded-xl border border-[var(--ab-border)] px-4 py-3 flex items-center justify-between gap-3"
+                        style={{ backgroundColor: 'var(--ab-surface)' }}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold truncate">{b.title}</div>
+                          <div className="text-[11px] text-[var(--ab-muted)] font-mono">
+                            {b.nodes.length} nodes · Deleted {b.deletedAt ? new Date(b.deletedAt).toLocaleDateString() : 'recently'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleRestoreBoard(b.id)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 text-xs font-semibold cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" /> Restore
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteBoard(b.id)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 text-rose-300 text-xs font-semibold cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Purge
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {section === 'vault' && activeBrand && (
+            <AiBoardVaultView
+              items={vaultItems}
+              activeBrand={activeBrand}
+              onAddVaultItem={onAddVaultItem}
+              onDeleteVaultItem={onDeleteVaultItem}
+              onDropVaultItemOnBoard={handleDropVaultItemOnBoard}
+              onOpenVaultItemAsDedicatedBoard={handleOpenVaultItemAsDedicatedBoard}
+              onSelectCopilotContext={onSelectCopilotContext}
+            />
+          )}
+
+          {section === 'templates' && activeBrand && (
+            <AiBoardTemplatesView
+              activeBrand={activeBrand}
+              customTemplates={customTemplates}
+              onDeleteCustomTemplate={(id) => {
+                deleteCustomTemplate(id);
+                showToast('Removed custom template');
+              }}
+              onLaunchTemplate={handleLaunchTemplate}
+              onStartGuidedTour={() => setGuidedTourOpen(true)}
+              onSelectCopilotContext={onSelectCopilotContext}
+            />
+          )}
+
+
+
+          {section === 'studio' && activeBrand && (
+            <AiBoardContentStudioView
+              activeBrand={activeBrand}
+              boards={activeBoards}
+              activeBoardId={activeBoard?.id}
+              scripts={scripts}
+              carouselDecks={carouselDecks}
+              calendarTasks={calendarTasks}
+              ultraEcoMode={ultraEcoMode}
+              studioPosts={studioPosts}
+              onSaveStudioPost={saveStudioPost}
+              onUpdateStudioPostStatus={updateStudioPostStatus}
+              onDeleteStudioPost={deleteStudioPost}
+              onOpenBoardById={(bid) => {
+                onSelectBoard(bid);
+                setSection('canvas');
+              }}
+              initialRepurposeSeed={repurposeSeed}
+              onConsumeRepurposeSeed={() => setRepurposeSeed(null)}
+              onSendToScriptStudio={onSendToScriptStudio}
+              onSendToCarouselStudio={onSendToCarouselStudio}
+              onScheduleCalendarPost={onScheduleCalendarPost}
+              onRescheduleCalendarTask={onRescheduleCalendarTask}
+              onDropItemToBoard={handleDropStudioItemToBoard}
+              onSelectCopilotContext={onSelectCopilotContext}
+              onOpenExistingScript={onOpenExistingScript}
+              onOpenExistingCarousel={onOpenExistingCarousel}
+            />
+          )}
+          </div>
+          {section === 'canvas' && (
+            <AgentDiscoveryPanels
+              activePanel={rightDockPanel}
+              onClose={() => setRightDockPanel(null)}
+              vaultItems={vaultItems}
+              brandName={activeBrand?.name || 'MR'}
+              activeBrandId={activeBrand?.id}
+              onDropCreatorProfile={handleDropCreatorProfileFromDock}
+              onDropTopPost={handleDropTopPostFromDock}
+              onDropVaultItem={handleDropVaultItemOnBoard}
+              onDropMetaAd={handleDropMetaAdFromDock}
+              onSaveToVault={(item) => {
+                onAddVaultItem(item);
+                showToast('Saved to Swipe Vault');
+              }}
+              theme={themeMode}
+            />
+          )}
+          {isMdViewport && desktopAgentOpen && renderEmbeddedAgentChat && (
+            <aside
+              data-testid="studio-embedded-ai-agent-pane"
+              aria-label="Studio AI Agent"
+              className="hidden md:flex w-[390px] xl:w-[430px] shrink-0 border-l border-white/[0.08] bg-[#0B0E11] flex-col min-h-0 overflow-hidden"
+            >
+              {renderEmbeddedAgentChat()}
+            </aside>
+          )}
+        </div>
+      </div>
+
+      {/* Drawers & Modals */}
+
+      {activeBoard && (
+        <>
+          <AgentNotesDrawer
+            open={notesDrawerOpen}
+            onClose={() => setNotesDrawerOpen(false)}
+            boardTitle={activeBoard.title}
+            notes={activeBoard.notes || ''}
+            onChangeNotes={(next) =>
+              onUpdateBoard(activeBoard.id, (prev) => ({
+                ...prev,
+                notes: next,
+                updatedAt: new Date().toISOString(),
+              }))
+            }
+            theme={themeMode}
+          />
+
+          <AgentHistoryDrawer
+            open={historyDrawerOpen}
+            onClose={() => setHistoryDrawerOpen(false)}
+            snapshots={activeBoard.versionHistory || []}
+            onCreateSnapshot={(summary) => {
+              onUpdateBoard(activeBoard.id, (prev) =>
+                recordBoardVersionSnapshot(prev, summary, activeBrand?.name || 'MR Creator')
+              );
+              showToast('Saved board checkpoint to Version History');
+            }}
+            onRestoreSnapshot={(snapshotId) => {
+              onUpdateBoard(activeBoard.id, (prev) =>
+                restoreBoardVersionSnapshot(prev, snapshotId)
+              );
+              showToast('Restored board snapshot');
+            }}
+            theme={themeMode}
+          />
+
+          <AgentShareModal
+            open={shareModalOpen}
+            onClose={() => setShareModalOpen(false)}
+            board={activeBoard}
+            onUpdateShareMode={(mode) => {
+              setHasSharedBoard(true);
+              onUpdateBoard(activeBoard.id, (prev) => ({
+                ...prev,
+                shareMode: mode,
+                shareSlug: prev.shareSlug || prev.id,
+                updatedAt: new Date().toISOString(),
+              }));
+            }}
+            onPublishTemplate={(payload) => {
+              const base = createCustomTemplateFromBoard(activeBoard);
+              saveCustomTemplate({
+                ...base,
+                title: payload.title,
+                category: payload.category,
+                tags: payload.tags,
+                description: payload.description,
+                isOfficial: payload.isOfficial,
+              });
+              showToast(`Published "${payload.title}" to Template Gallery`);
+            }}
+            onNotify={(msg) => {
+              setHasSharedBoard(true);
+              showToast(msg);
+            }}
+            theme={themeMode}
+          />
+
+          <AgentDeveloperModal
+            open={devModalState.open}
+            onClose={() => setDevModalState((s) => ({ ...s, open: false }))}
+            initialTab={devModalState.tab}
+            board={activeBoard}
+            chatNodeId={devModalState.chatNodeId}
+            markdownContext={markdownContext}
+            onNotify={showToast}
+            theme={themeMode}
+          />
+        </>
+      )}
+
+      <AgentShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        theme={themeMode}
+      />
+
+      <AgentGuidedTourOverlay
+        open={guidedTourOpen}
+        onClose={() => setGuidedTourOpen(false)}
+        onComplete={() => {
+          setGuidedTourOpen(false);
+          handleLaunchFiveStepSystem();
+        }}
+        theme={themeMode}
+      />
+
+      <AgentMomentumModal
+        open={momentumOpen}
+        onClose={() => setMomentumOpen(false)}
+        tasks={momentum.tasks}
+        completedCount={momentum.completedCount}
+        totalCount={momentum.totalCount}
+        streakDays={momentum.streakDays}
+        onJumpSection={(sec) => setSection(sec)}
+        theme={themeMode}
+      />
+
+      <AgentQuickSwitcherModal
+        open={quickSwitcherOpen}
+        onClose={() => setQuickSwitcherOpen(false)}
+        boards={boards}
+        onSelectBoard={(bid, focusNodeId) => {
+          onSelectBoard(bid);
+          setSection('canvas');
+          if (focusNodeId) {
+            setFocusNodeRequest({ nodeId: focusNodeId, id: Date.now() });
+          }
+        }}
+        onCreateNewBoard={() => handleCreateBlankBoard()}
+        onLaunchFiveStepSystem={handleLaunchFiveStepSystem}
+        onNavigateSection={(sec) => setSection(sec)}
+        theme={themeMode}
+      />
+
+      {teleprompterDraft && (
+        <FilmingModeModal
+          script={teleprompterDraft}
+          seriesModeEnabled={false}
+          onClose={() => setTeleprompterDraft(null)}
+          onMarkShot={() => {
+            setTeleprompterDraft(null);
+            showToast('Completed Teleprompter recording session');
+          }}
+        />
+      )}
+    </div>
+  );
+};

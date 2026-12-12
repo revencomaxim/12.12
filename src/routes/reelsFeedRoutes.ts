@@ -1,0 +1,1446 @@
+import { Readable } from 'node:stream';
+import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
+import express, { type Response } from 'express';
+import {
+  getTrustedClientIp,
+  requireVerifiedUserOrGuest,
+  type AuthRequest,
+} from '../middleware/auth.ts';
+import { buildDnaEnvelope } from '../services/dnaEnvelopeService.ts';
+import {
+  analyzeOnboardingRadarProfile,
+  analyzeReelWithAi,
+  batchMoreNicheReels,
+  bootstrapUserVideoRadar,
+  checkReelsServiceHealth,
+  DEFAULT_DISCOVERY_MIN_VIEWS,
+  ensureReelTranscript,
+  ensureReelVideoCached,
+  extractExactInstagramShortcode,
+  getDashboardOutlierWinner,
+  getNicheScoutCooldownStatus,
+  getScrapeCreatorsApiKey,
+  getScrapeCreatorsTelemetrySnapshot,
+  getSupabaseConfig,
+  getUserRadarStatus,
+  ingestReelByUrl,
+  listTrackedCreators,
+  loadMoreReelsFromApi,
+  normalizeInstagramHandle,
+  normalizeInterestTagsList,
+  normalizeNicheKey,
+  previewCreatorReels,
+  queryReelsFeed,
+  recordReelImpressions,
+  refreshSingleReelStats,
+  removeUserVaultReel,
+  repairMissingThumbnails,
+  resolveInstagramShortcode,
+  resolveReelStreamSource,
+  resolveReelThumbSource,
+  runUniversalReelSearch,
+  saveUserVaultReel,
+  scoutNicheReels,
+  syncCreatorChannel,
+  toggleReelVaultSaved,
+  trackUserChannel,
+  untrackUserChannel,
+  upsertUserRadarProfile,
+  type OnboardingRadarAnalysisInput,
+  type ReelsFeedQueryParams,
+  type ReelsFeedSortBy,
+  type ReelsFeedTab,
+  type UniversalSearchLaneState,
+  type UniversalSearchScope,
+} from '../services/reelsDatabaseService.ts';
+import { normalizeReelInteraction } from '../utils/freshMixUtils.ts';
+import { normalizeUniversalSearchScope } from '../utils/universalSearchUtils.ts';
+import { getR2Config, isAllowedMediaSourceHost, MAX_IMAGE_BYTES } from '../services/r2Media.ts';
+import { readResponseBufferWithLimit, safeFetchPublicUrl } from '../utils/ssrfGuard.ts';
+import { getDopplerStatus } from '../../server/loadDoppler.ts';
+
+const STREAM_RATE_WINDOW_MS = 60_000;
+const STREAM_RATE_MAX_PER_IP = 120;
+const streamRateByIp = new Map<string, { count: number; resetAt: number }>();
+
+function checkStreamRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = streamRateByIp.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    streamRateByIp.set(ip, { count: 1, resetAt: now + STREAM_RATE_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= STREAM_RATE_MAX_PER_IP) return false;
+  entry.count += 1;
+  return true;
+}
+
+function getAuthenticatedUserId(req: AuthRequest): string {
+  return String(req.verifiedActor?.id || req.user?.uid || '').trim();
+}
+
+function parseOptionalNumber(
+  raw: unknown,
+  opts?: { min?: number; max?: number }
+): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const str = String(raw).trim();
+  if (!str) return undefined;
+  const num = Number(str);
+  if (!Number.isFinite(num)) return undefined;
+  if (opts?.min !== undefined && num < opts.min) return opts.min;
+  if (opts?.max !== undefined && num > opts.max) return opts.max;
+  return num;
+}
+
+function parseChannelsParam(raw: unknown): string[] | undefined {
+  if (!raw) return undefined;
+  const parts = Array.isArray(raw)
+    ? raw.flatMap((entry) => String(entry).split(','))
+    : String(raw).split(',');
+  const cleaned = Array.from(
+    new Set(parts.map((p) => normalizeInstagramHandle(p)).filter(Boolean))
+  ).slice(0, 50);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function parseSortBy(raw: unknown): ReelsFeedSortBy {
+  const val = String(raw || '').trim().toLowerCase();
+  if (!val || val === 'fresh_mix') return 'fresh_mix';
+  if (val === 'views' || val === 'top_views') return 'views';
+  if (val === 'posted_at' || val === 'newest') return 'posted_at';
+  if (val === 'engagement_rate' || val === 'engagement') return 'engagement_rate';
+  if (val === 'outlier_score' || val === 'highest_outlier') return 'outlier_score';
+  return 'fresh_mix';
+}
+
+function parseFeedTab(rawTab: unknown, vaultOnlyRaw: unknown): ReelsFeedTab {
+  const val = String(rawTab || '').trim().toLowerCase();
+  if (val === 'vault' || vaultOnlyRaw === 'true' || vaultOnlyRaw === '1') return 'vault';
+  if (val === 'tracked' || val === 'tracked_channels') return 'tracked';
+  return 'all';
+}
+
+function classifyReelsRouteError(err: unknown): { status: number; error: string; code: string } {
+  const raw = err instanceof Error ? err.message : String(err || 'Unexpected server error.');
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes('supabase_secret_key') ||
+    lower.includes('scrapecreators_api_key') ||
+    lower.includes('r2_access_key_id') ||
+    lower.includes('not configured')
+  ) {
+    return { status: 503, error: raw, code: 'REELS_BACKEND_UNCONFIGURED' };
+  }
+  if (
+    lower.includes('invalid instagram') ||
+    lower.includes('could not find a valid instagram') ||
+    lower.includes('provide a valid') ||
+    lower.includes('only valid https://instagram.com/share')
+  ) {
+    return { status: 400, error: raw, code: 'INVALID_INPUT' };
+  }
+  if (lower.includes('scrapecreators') && lower.includes('429')) {
+    return {
+      status: 429,
+      error: 'ScrapeCreators rate limit reached. Please wait a moment and try again.',
+      code: 'RATE_LIMITED',
+    };
+  }
+  if (lower.includes('r2 mp4 upload failed') || lower.includes('could not download instagram mp4')) {
+    return {
+      status: 502,
+      error: raw.slice(0, 320),
+      code: 'R2_MEDIA_MIRROR_FAILED',
+    };
+  }
+  return {
+    status: 500,
+    error: raw.slice(0, 320),
+    code: 'REELS_OPERATION_FAILED',
+  };
+}
+
+export function createReelsFeedRouter() {
+  const router = express.Router();
+
+  /**
+   * GET /api/reels/health
+   * Verifies Supabase connectivity, R2 configuration, and ScrapeCreators configuration in one call.
+   * Never exposes secret values.
+   */
+  router.get(
+    '/api/reels/health',
+    requireVerifiedUserOrGuest,
+    async (_req: AuthRequest, res: Response) => {
+      try {
+        const health = await checkReelsServiceHealth();
+        const doppler = getDopplerStatus();
+        return res.json({
+          ...health,
+          doppler: {
+            status: doppler.status,
+            loaded_count: doppler.loadedCount,
+          },
+          scrapeCreatorsTelemetry: getScrapeCreatorsTelemetrySnapshot(),
+        });
+      } catch (err) {
+        const r2Cfg = getR2Config();
+        const doppler = getDopplerStatus();
+        return res.json({
+          supabaseOk: false,
+          r2Ok: false,
+          r2Mode: r2Cfg.mode,
+          r2Bucket: r2Cfg.bucketName,
+          r2Error: err instanceof Error ? err.message : 'Health check failed.',
+          r2Configured: r2Cfg.configured,
+          scrapeCreatorsConfigured: Boolean(getScrapeCreatorsApiKey()),
+          doppler: {
+            status: doppler.status,
+            loaded_count: doppler.loadedCount,
+          },
+        });
+      }
+    }
+  );
+
+  /**
+   * GET /api/reels/status (legacy alias alongside /api/reels/health)
+   */
+  router.get('/api/reels/status', requireVerifiedUserOrGuest, (_req: AuthRequest, res: Response) => {
+    const supabaseCfg = getSupabaseConfig();
+    const r2Cfg = getR2Config();
+    const scrapeConfigured = Boolean(getScrapeCreatorsApiKey());
+    return res.json({
+      supabaseConfigured: supabaseCfg.configured,
+      scrapeCreatorsConfigured: scrapeConfigured,
+      r2Configured: r2Cfg.configured,
+      ready: supabaseCfg.configured && scrapeConfigured && r2Cfg.configured,
+    });
+  });
+
+  /**
+   * GET /api/reels/creators
+   * Lists tracked creators in `public.global_creators`, annotated with the signed-in user's `is_tracked` flag.
+   */
+  router.get(
+    '/api/reels/creators',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const creators = await listTrackedCreators(userId);
+        return res.json({ creators });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * GET /api/reels/outlier-winner
+   * Returns the top Outlier Winner Reel from Supabase `global_reels` for the Home Dashboard banner,
+   * prioritizing the user's own synced Instagram handle -> Vault -> Tracked channels -> Global top winner.
+   */
+  router.get(
+    '/api/reels/outlier-winner',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const ownHandle =
+          typeof req.query.ownHandle === 'string' ? req.query.ownHandle.slice(0, 120) : undefined;
+        const result = await getDashboardOutlierWinner({ userId, ownHandle });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * GET /api/reels/feed
+   * Instant multi-filtered read-through query against `public.global_reels` (0 API credits).
+   * Resolves `tab=tracked` and `tab=vault` directly on the server from Supabase per-user tables.
+   */
+  router.get('/api/reels/feed', requireVerifiedUserOrGuest, async (req: AuthRequest, res: Response) => {
+    try {
+      const q = req.query;
+      const userId = getAuthenticatedUserId(req);
+      const tab = parseFeedTab(q.tab, q.vaultOnly);
+      const rawNiche =
+        typeof q.nicheKey === 'string'
+          ? q.nicheKey
+          : typeof q.niche === 'string'
+            ? q.niche
+            : '';
+      const nicheKey = normalizeNicheKey(rawNiche) || undefined;
+
+      const perspectiveRaw = String(q.perspective || '').trim().toLowerCase();
+      const perspective =
+        perspectiveRaw === 'for_you'
+          ? ('for_you' as const)
+          : perspectiveRaw === 'discover'
+            ? ('discover' as const)
+            : undefined;
+      const dnaKeywords =
+        typeof q.dnaKeywords === 'string'
+          ? q.dnaKeywords
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .slice(0, 12)
+          : undefined;
+
+      const params: ReelsFeedQueryParams = {
+        userId,
+        tab,
+        perspective,
+        nicheKey,
+        dnaKeywords,
+        includeAllNiches:
+          q.includeAllNiches === 'true' || q.includeAllNiches === '1' || perspective === 'discover',
+        channels: parseChannelsParam(q.channels),
+        minOutlier: parseOptionalNumber(q.minOutlier, { min: 0, max: 10000 }),
+        maxOutlier: parseOptionalNumber(q.maxOutlier, { min: 0, max: 10000 }),
+        minViews:
+          String(q.minViews || '')
+            .trim()
+            .toLowerCase() === 'all'
+            ? 0
+            : parseOptionalNumber(q.minViews, { min: 0, max: 10_000_000_000 }),
+        maxViews: parseOptionalNumber(q.maxViews, { min: 0, max: 10_000_000_000 }),
+        minEngagement: parseOptionalNumber(q.minEngagement, { min: 0, max: 100 }),
+        maxEngagement: parseOptionalNumber(q.maxEngagement, { min: 0, max: 100 }),
+        postedWithinDays: parseOptionalNumber(q.postedWithinDays, { min: 1, max: 3650 }),
+        keyword: typeof q.keyword === 'string' ? q.keyword.slice(0, 120) : undefined,
+        sortBy: parseSortBy(q.sort ?? q.sortBy),
+        seed: typeof q.seed === 'string' ? q.seed.trim().slice(0, 80) : undefined,
+        allowBackgroundUnseenRotation: true,
+        vaultOnly: tab === 'vault',
+        limit: parseOptionalNumber(q.limit, { min: 1, max: 200 }),
+        offset: parseOptionalNumber(q.offset, { min: 0, max: 10_000 }),
+      };
+
+      const result = await queryReelsFeed(params);
+      return res.json(result);
+    } catch (err) {
+      const { status, error, code } = classifyReelsRouteError(err);
+      return res.status(status).json({ error, code });
+    }
+  });
+
+  /**
+   * POST /api/reels/impressions
+   * Records batched Reel impressions ("viewed" | "played" | "skipped" | "saved") in
+   * public.user_reel_impressions using the server-side Supabase service_role client.
+   */
+  router.post(
+    '/api/reels/impressions',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req) || 'guest';
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        if (!Array.isArray(body.items)) {
+          return res.status(400).json({
+            error: 'Provide an items array of { shortcode, interaction }.',
+            code: 'INVALID_IMPRESSIONS_PAYLOAD',
+          });
+        }
+        const sanitizedItems = body.items
+          .slice(0, 100)
+          .map((entry) => {
+            if (!entry || typeof entry !== 'object') return null;
+            const rec = entry as Record<string, unknown>;
+            const shortcode = typeof rec.shortcode === 'string' ? rec.shortcode.trim() : '';
+            const interaction = normalizeReelInteraction(rec.interaction);
+            if (!shortcode || !interaction) return null;
+            return { shortcode, interaction };
+          })
+          .filter((x): x is { shortcode: string; interaction: NonNullable<ReturnType<typeof normalizeReelInteraction>> } => Boolean(x));
+
+        const result = await recordReelImpressions({ userId, items: sanitizedItems });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/universal-search
+   * Live-First (80–90% Live / 10–20% DB) 4-Lane Waterfall search across any topic, brand, @creator,
+   * #hashtag, or audio link. Pulls up to 3 ScrapeCreators calls per request (`cache_max_age=7d`),
+   * unless `localOnly: true` (0-credit preview while typing).
+   */
+  router.post(
+    '/api/reels/universal-search',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req) || 'guest';
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const query = typeof body.query === 'string' ? body.query.trim().slice(0, 240) : '';
+        if (!query) {
+          return res.status(400).json({
+            error: 'Provide a search query (topic, @creator, #hashtag, or audio link).',
+            code: 'INVALID_SEARCH_QUERY',
+          });
+        }
+        const scope: UniversalSearchScope = normalizeUniversalSearchScope(body.scope);
+        const sort = parseSortBy(body.sort ?? body.sortBy);
+        const seed = typeof body.seed === 'string' ? body.seed.trim().slice(0, 80) : undefined;
+        const offset = parseOptionalNumber(body.offset, { min: 0, max: 10_000 }) ?? 0;
+        const localOnly = body.localOnly === true || body.previewOnly === true;
+        const explicitDisableLive = body.force_live === false || body.live === false;
+        const liveFirst = !localOnly && !explicitDisableLive;
+        const forceLive = body.force_live === true || body.live === true || liveFirst;
+        const allowAutoLive = !localOnly && !explicitDisableLive;
+        const minViews = parseOptionalNumber(body.min_views ?? body.minViews, {
+          min: 0,
+          max: 10_000_000_000,
+        });
+        const limit = parseOptionalNumber(body.limit, { min: 1, max: 48 }) ?? 20;
+        const livePage = parseOptionalNumber(body.live_page ?? body.cursor, { min: 1, max: 11 });
+        const cursor =
+          typeof body.cursor === 'number' || typeof body.cursor === 'string' ? body.cursor : undefined;
+        const excludeShortcodes = Array.isArray(body.exclude_shortcodes)
+          ? body.exclude_shortcodes
+              .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+              .map((c) => c.trim().slice(0, 48))
+              .slice(0, 500)
+          : undefined;
+        const laneState =
+          body.lane_state && typeof body.lane_state === 'object'
+            ? (body.lane_state as UniversalSearchLaneState)
+            : undefined;
+
+        const result = await runUniversalReelSearch({
+          userId,
+          query,
+          scope,
+          sort,
+          seed,
+          offset,
+          live: explicitDisableLive ? false : forceLive,
+          forceLive: explicitDisableLive ? false : forceLive,
+          liveFirst,
+          localOnly,
+          autoLiveIfUnder8: allowAutoLive,
+          minViews,
+          livePage,
+          cursor,
+          limit,
+          excludeShortcodes,
+          laneState,
+        });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/creator-preview
+   * Preview Reels for a matched creator from Universal Search (`<= 1` API call with cache_max_age=7d, or 0 if cached).
+   */
+  router.post(
+    '/api/reels/creator-preview',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req) || 'guest';
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const handle = normalizeInstagramHandle(typeof body.handle === 'string' ? body.handle : '');
+        if (!handle) {
+          return res.status(400).json({
+            error: 'Provide a valid Instagram creator handle.',
+            code: 'INVALID_HANDLE',
+          });
+        }
+        const limit = parseOptionalNumber(body.limit, { min: 1, max: 24 });
+        const result = await previewCreatorReels({ userId, handle, limit });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/load-more
+   * Predictive API expansion for infinite scroll (Outcome 4):
+   * Fetches the next unseen page of Reels from ScrapeCreators (pages 1..11 for niche search,
+   * or next_max_id for tracked creators), mirrors covers in parallel batches of 6 via R2 Worker Bridge,
+   * safe-merge-upserts into Supabase, and returns the newly saved Reels.
+   */
+  router.post(
+    '/api/reels/load-more',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const tab = parseFeedTab(body.tab, body.vaultOnly);
+        const nicheLabel =
+          typeof body.nicheLabel === 'string'
+            ? body.nicheLabel.trim().slice(0, 120)
+            : typeof body.niche === 'string'
+              ? body.niche.trim().slice(0, 120)
+              : undefined;
+        const nicheKey =
+          normalizeNicheKey(
+            typeof body.nicheKey === 'string' ? body.nicheKey : nicheLabel || ''
+          ) || undefined;
+        const channels = parseChannelsParam(body.channels);
+        const page = parseOptionalNumber(body.page, { min: 1, max: 20 }) ?? 2;
+        const minViews =
+          parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ??
+          DEFAULT_DISCOVERY_MIN_VIEWS;
+
+        const result = await loadMoreReelsFromApi({
+          userId,
+          tab,
+          nicheKey,
+          nicheLabel,
+          channels,
+          page,
+          minViews,
+        });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/batch-more
+   * Explicitly batches the next wave of high-view viral Reels for the active niche using
+   * Popular Search cursor pagination, harvested `suggested_terms`, and High-Reach Creator Snowballing,
+   * strictly enforcing `minViews` (default 25,000) before R2 upload and Supabase upsert.
+   */
+  router.post(
+    '/api/reels/batch-more',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const nicheLabel =
+          typeof body.nicheLabel === 'string'
+            ? body.nicheLabel.trim().slice(0, 120)
+            : typeof body.niche === 'string'
+              ? body.niche.trim().slice(0, 120)
+              : undefined;
+        const nicheKey =
+          normalizeNicheKey(
+            typeof body.nicheKey === 'string' ? body.nicheKey : nicheLabel || ''
+          ) || undefined;
+        const minViews =
+          parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ??
+          DEFAULT_DISCOVERY_MIN_VIEWS;
+
+        const dnaEnvelope = await buildDnaEnvelope(userId || 'guest').catch(() => null);
+        const result = await batchMoreNicheReels({
+          userId,
+          nicheLabel,
+          nicheKey,
+          minViews,
+          dnaEnvelopeBlock: dnaEnvelope?.promptBlock || undefined,
+        });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/radar/analyze-profile
+   * Runs ONE structured server-side Gemini analysis on onboarding inputs, persists
+   * niche_label, niche_key, voice_summary, and interest_tags to `public.user_radar_profiles`
+   * scoped strictly to the verified authenticated user.
+   */
+  router.post(
+    '/api/radar/analyze-profile',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        if (!userId) {
+          return res.status(401).json({
+            error: 'Authentication required to analyze profile.',
+            code: 'AUTH_REQUIRED',
+          });
+        }
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const toStringArray = (val: unknown, max = 8): string[] =>
+          Array.isArray(val)
+            ? val
+                .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+                .map((item) => item.trim().slice(0, 80))
+                .slice(0, max)
+            : [];
+
+        const analysisInput: OnboardingRadarAnalysisInput = {
+          niche: typeof body.niche === 'string' ? body.niche.trim().slice(0, 180) : undefined,
+          niches: toStringArray(body.niches),
+          customNiches: toStringArray(body.customNiches),
+          occupationsSkills: toStringArray(body.occupationsSkills),
+          businessModels: toStringArray(body.businessModels, 6),
+          brandVoices: toStringArray(body.brandVoices, 6),
+          speakingCadence:
+            typeof body.speakingCadence === 'string'
+              ? body.speakingCadence.trim().slice(0, 160)
+              : undefined,
+          targetAudience:
+            typeof body.targetAudience === 'string'
+              ? body.targetAudience.trim().slice(0, 400)
+              : undefined,
+          coreOffer:
+            typeof body.coreOffer === 'string' ? body.coreOffer.trim().slice(0, 400) : undefined,
+          primaryGrowthObjective:
+            typeof body.primaryGrowthObjective === 'string'
+              ? body.primaryGrowthObjective.trim().slice(0, 80)
+              : undefined,
+          instagramHandle:
+            typeof body.instagramHandle === 'string'
+              ? body.instagramHandle.trim().slice(0, 80)
+              : undefined,
+          voiceDnaSummary:
+            typeof body.voiceDnaSummary === 'string'
+              ? body.voiceDnaSummary.trim().slice(0, 400)
+              : undefined,
+          writingSample:
+            typeof body.writingSample === 'string'
+              ? body.writingSample.trim().slice(0, 600)
+              : undefined,
+        };
+
+        const analyzed = await analyzeOnboardingRadarProfile(analysisInput);
+        await upsertUserRadarProfile({
+          user_id: userId,
+          niche_key: analyzed.niche_key,
+          niche_label: analyzed.niche_label,
+          voice_summary: analyzed.voice_summary,
+          interest_tags: analyzed.interest_tags,
+        });
+
+        let bootstrap: Awaited<ReturnType<typeof bootstrapUserVideoRadar>> | null = null;
+        if (body.triggerBootstrap === true) {
+          bootstrap = await bootstrapUserVideoRadar({
+            userId,
+            nicheKey: analyzed.niche_key,
+            nicheLabel: analyzed.niche_label,
+            interestTags: analyzed.interest_tags,
+            voiceSummary: analyzed.voice_summary,
+            awaitBackground: false,
+          });
+        }
+
+        return res.json({
+          ...analyzed,
+          ...(bootstrap ? { bootstrap } : {}),
+        });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/radar/bootstrap
+   * Smart DB-first VideoRadar seeding engine:
+   * - Serves immediately from shared Supabase `global_reels` if >= 16 matching Reels exist (0 credits).
+   * - Otherwise triggers ONE non-blocking background batch seed (guarded by 7-day niche_sync_log + inFlightBootstraps lock).
+   */
+  router.post(
+    '/api/radar/bootstrap',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        if (!userId) {
+          return res.status(401).json({
+            error: 'Authentication required to bootstrap VideoRadar.',
+            code: 'AUTH_REQUIRED',
+          });
+        }
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const nicheLabel = String(body.nicheLabel || body.niche_label || body.nicheKey || body.niche_key || '').trim().slice(0, 90);
+        const nicheKey = normalizeNicheKey(
+          String(body.nicheKey || body.niche_key || nicheLabel || '')
+        );
+        if (!nicheKey) {
+          return res.status(400).json({
+            error: 'Provide a valid nicheKey or nicheLabel to bootstrap VideoRadar.',
+            code: 'INVALID_NICHE',
+          });
+        }
+        const interestTags = normalizeInterestTagsList(
+          body.interestTags ?? body.interest_tags,
+          6
+        );
+        const voiceSummary =
+          typeof body.voiceSummary === 'string'
+            ? body.voiceSummary.trim().slice(0, 400)
+            : typeof body.voice_summary === 'string'
+              ? body.voice_summary.trim().slice(0, 400)
+              : undefined;
+
+        const dnaEnvelope = await buildDnaEnvelope(userId).catch(() => null);
+        const result = await bootstrapUserVideoRadar({
+          userId,
+          nicheKey,
+          nicheLabel: nicheLabel || nicheKey,
+          interestTags,
+          voiceSummary,
+          awaitBackground: false,
+          dnaEnvelopeBlock: dnaEnvelope?.promptBlock || undefined,
+        });
+
+        return res.status(result.source === 'seeding' ? 202 : 200).json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * GET /api/radar/status
+   * Returns the authenticated user's VideoRadar seeding status, niche metadata, and manual scout cooldown.
+   * Always scopes to the server-verified userId (never trusts a spoofed query ?userId).
+   */
+  router.get(
+    '/api/radar/status',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        if (!userId) {
+          return res.status(401).json({
+            error: 'Authentication required to check VideoRadar status.',
+            code: 'AUTH_REQUIRED',
+          });
+        }
+        const status = await getUserRadarStatus(userId);
+        return res.json(status);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/scout-niche
+   * Manual "Scout Fresh Batch" action: discovers trending Reels for a canonical `niche_key`,
+   * strictly guarded by a 12-hour per-niche cooldown so credits cannot be spammed.
+   */
+  router.post(
+    '/api/reels/scout-niche',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const nicheLabel = String(body.nicheLabel || body.niche || body.nicheKey || '').trim();
+        if (!normalizeNicheKey(nicheLabel)) {
+          return res.status(400).json({
+            error: 'Provide a niche label (e.g., "Cinematic Filmmaking").',
+            code: 'INVALID_NICHE',
+          });
+        }
+
+        const cooldown = await getNicheScoutCooldownStatus(nicheLabel);
+        if (cooldown.cooldownRemainingMs > 0) {
+          const hoursLeft = Math.max(1, Math.ceil(cooldown.cooldownRemainingMs / (60 * 60 * 1000)));
+          return res.status(429).json({
+            error: `Fresh batch for "${nicheLabel}" is on cooldown (${hoursLeft}h remaining). Existing library videos are already ready below.`,
+            code: 'SCOUT_COOLDOWN_ACTIVE',
+            cooldownRemainingMs: cooldown.cooldownRemainingMs,
+            nextScoutAllowedAt: cooldown.nextScoutAllowedAt,
+          });
+        }
+
+        const minViews =
+          parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ??
+          DEFAULT_DISCOVERY_MIN_VIEWS;
+
+        const result = await scoutNicheReels({ nicheLabel, force: false, minViews });
+        const nextCooldown = await getNicheScoutCooldownStatus(result.nicheKey);
+        return res.json({
+          ...result,
+          cooldownRemainingMs: nextCooldown.cooldownRemainingMs,
+          nextScoutAllowedAt: nextCooldown.nextScoutAllowedAt,
+        });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/track-channel
+   * Persists the creator handle in `public.user_tracked_channels` and syncs their Reels via 12h cache.
+   */
+  router.post(
+    '/api/reels/track-channel',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const handle = normalizeInstagramHandle(typeof body.handle === 'string' ? body.handle : '');
+        if (!handle) {
+          return res.status(400).json({
+            error: 'Provide a valid Instagram handle (e.g., @kallaway).',
+            code: 'INVALID_HANDLE',
+          });
+        }
+        const force = body.force === true;
+        const result = await trackUserChannel({ userId, handle, force });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * DELETE /api/reels/track-channel (accepts handle in body, query, or :handle path param)
+   */
+  const handleUntrackChannel = async (req: AuthRequest, res: Response) => {
+    try {
+      const userId = getAuthenticatedUserId(req);
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+        string,
+        unknown
+      >;
+      const rawHandle =
+        req.params.handle ||
+        (typeof body.handle === 'string' ? body.handle : '') ||
+        (typeof req.query.handle === 'string' ? req.query.handle : '');
+      const handle = normalizeInstagramHandle(rawHandle);
+      if (!handle) {
+        return res.status(400).json({
+          error: 'Provide a valid Instagram handle to untrack.',
+          code: 'INVALID_HANDLE',
+        });
+      }
+      const result = await untrackUserChannel({ userId, handle });
+      return res.json(result);
+    } catch (err) {
+      const { status, error, code } = classifyReelsRouteError(err);
+      return res.status(status).json({ error, code });
+    }
+  };
+  router.delete('/api/reels/track-channel', requireVerifiedUserOrGuest, handleUntrackChannel);
+  router.delete('/api/reels/track-channel/:handle', requireVerifiedUserOrGuest, handleUntrackChannel);
+
+  /**
+   * POST /api/reels/sync-channel
+   * Tracks & syncs an Instagram creator handle (persists in user_tracked_channels when authenticated).
+   */
+  router.post(
+    '/api/reels/sync-channel',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const handle = normalizeInstagramHandle(typeof body.handle === 'string' ? body.handle : '');
+        if (!handle) {
+          return res.status(400).json({
+            error:
+              'Provide a valid Instagram handle (e.g., @kallaway or https://instagram.com/kallaway).',
+            code: 'INVALID_HANDLE',
+          });
+        }
+        const force = body.force === true;
+        const result = userId
+          ? await trackUserChannel({ userId, handle, force })
+          : await syncCreatorChannel({ handle, force });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/vault & DELETE /api/reels/vault
+   * Per-user saved Vault Reels stored in `public.user_vault_reels`.
+   */
+  router.post(
+    '/api/reels/vault',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const shortcode = typeof body.shortcode === 'string' ? body.shortcode.trim() : undefined;
+        const url = typeof body.url === 'string' ? body.url.trim() : undefined;
+        const savedFrom =
+          typeof body.savedFrom === 'string' && body.savedFrom.trim()
+            ? body.savedFrom.trim().slice(0, 40)
+            : 'manual';
+        const result = await saveUserVaultReel({ userId, shortcode, url, savedFrom });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  const handleDeleteVaultReel = async (req: AuthRequest, res: Response) => {
+    try {
+      const userId = getAuthenticatedUserId(req);
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+        string,
+        unknown
+      >;
+      const rawCode =
+        req.params.shortcode ||
+        (typeof body.shortcode === 'string' ? body.shortcode : '') ||
+        (typeof req.query.shortcode === 'string' ? req.query.shortcode : '');
+      const shortcode = extractExactInstagramShortcode(rawCode);
+      if (!shortcode) {
+        return res.status(400).json({
+          error: 'Invalid Instagram Reel shortcode.',
+          code: 'INVALID_SHORTCODE',
+        });
+      }
+      const result = await removeUserVaultReel({ userId, shortcode });
+      return res.json(result);
+    } catch (err) {
+      const { status, error, code } = classifyReelsRouteError(err);
+      return res.status(status).json({ error, code });
+    }
+  };
+  router.delete('/api/reels/vault', requireVerifiedUserOrGuest, handleDeleteVaultReel);
+  router.delete('/api/reels/vault/:shortcode', requireVerifiedUserOrGuest, handleDeleteVaultReel);
+
+  /**
+   * POST /api/reels/ingest-url
+   * Ingests a single Instagram Reel URL (including mobile `/share/` redirect links).
+   * Mirrors BOTH thumbnail and MP4 immediately to R2, saves to Supabase `global_reels`,
+   * and records it in `public.user_vault_reels` for the signed-in user.
+   */
+  router.post(
+    '/api/reels/ingest-url',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const url = typeof body.url === 'string' ? body.url.trim() : '';
+        const shortcodeInput = typeof body.shortcode === 'string' ? body.shortcode.trim() : '';
+
+        const resolved =
+          (url ? await resolveInstagramShortcode(url) : null) ||
+          (shortcodeInput ? await resolveInstagramShortcode(shortcodeInput) : null);
+
+        if (!resolved) {
+          return res.status(400).json({
+            error:
+              'Paste a valid Instagram Reel link (supports /reel/, /reels/, /p/, and mobile /share/ links).',
+            code: 'INVALID_REEL_URL',
+          });
+        }
+        const markVaultSaved = body.markVaultSaved !== false;
+        const savedFrom =
+          typeof body.savedFrom === 'string' && body.savedFrom.trim()
+            ? body.savedFrom.trim().slice(0, 40)
+            : 'add_url';
+        const result = await ingestReelByUrl({
+          url: resolved.permalink,
+          shortcode: resolved.shortcode,
+          userId,
+          markVaultSaved,
+          savedFrom,
+        });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/repair-thumbnails
+   * Repairs missing thumbnails (`thumb_r2_url === null`) by fetching fresh post covers and mirroring to R2.
+   */
+  router.post(
+    '/api/reels/repair-thumbnails',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const shortcodes = Array.isArray(body.shortcodes)
+          ? body.shortcodes.map((s) => String(s || '').trim()).filter(Boolean)
+          : undefined;
+        const limit = parseOptionalNumber(body.limit, { min: 1, max: 24 });
+        const result = await repairMissingThumbnails({ shortcodes, limit });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, details: error, code });
+      }
+    }
+  );
+
+  /**
+   * GET /api/reels/:shortcode/stream
+   * Instant stream-through playback endpoint:
+   * - If permanently cached in R2 -> immediate 302 redirect to `reel.video_r2_url` (0ms server work).
+   * - If not cached yet -> resolves a fresh upstream MP4 via ScrapeCreators (or in-memory cache),
+   *   streams directly to the browser with full HTTP Range support (<1s start), AND fires off
+   *   a non-blocking background R2 upload so future replays serve straight from R2.
+   */
+  router.get('/api/reels/:shortcode/stream', async (req: AuthRequest, res: Response) => {
+    const ip = getTrustedClientIp(req);
+    if (!checkStreamRateLimit(ip)) {
+      return res.status(429).json({
+        error: 'Too many video stream requests. Please wait a moment.',
+        code: 'RATE_LIMITED',
+      });
+    }
+
+    const shortcode = extractExactInstagramShortcode(req.params.shortcode);
+    if (!shortcode) {
+      return res.status(400).json({
+        error: 'Invalid Instagram Reel shortcode.',
+        code: 'INVALID_SHORTCODE',
+      });
+    }
+
+    try {
+      const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
+      let resolved = await resolveReelStreamSource(shortcode, {
+        requireExistingInDb: false,
+        triggerBackgroundR2Cache: true,
+        forceFresh,
+      });
+
+      if (resolved.mode === 'redirect') {
+        res.setHeader('Cache-Control', 'private, max-age=300');
+        return res.redirect(302, resolved.redirectUrl);
+      }
+
+      const rawRange = typeof req.headers.range === 'string' ? req.headers.range.trim() : '';
+      const safeRange = /^bytes=\d*-\d*(,\s*\d*-\d*)*$/i.test(rawRange) ? rawRange : '';
+
+      const upstreamHeaders: Record<string, string> = {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Accept: '*/*',
+      };
+      if (safeRange) {
+        upstreamHeaders.Range = safeRange;
+      }
+
+      let { response: upstreamRes } = await safeFetchPublicUrl(resolved.upstreamVideoUrl, {
+        method: 'GET',
+        headers: upstreamHeaders,
+        maxRedirects: 5,
+        timeoutMs: 25_000,
+        allowedHostCheck: isAllowedMediaSourceHost,
+      });
+
+      const isValidVideoResponse = (resp: globalThis.Response) => {
+        if (!resp.ok && resp.status !== 206) return false;
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        return !ct || ct.startsWith('video/') || ct.includes('octet-stream');
+      };
+
+      if (!isValidVideoResponse(upstreamRes) && resolved.fromEphemeralCache && !forceFresh) {
+        try {
+          await upstreamRes.body?.cancel();
+        } catch {
+          // ignore
+        }
+        const refreshed = await resolveReelStreamSource(shortcode, {
+          requireExistingInDb: false,
+          triggerBackgroundR2Cache: false,
+          forceFresh: true,
+        });
+        if (refreshed.mode === 'redirect') {
+          res.setHeader('Cache-Control', 'private, max-age=300');
+          return res.redirect(302, refreshed.redirectUrl);
+        }
+        resolved = refreshed;
+        ({ response: upstreamRes } = await safeFetchPublicUrl(resolved.upstreamVideoUrl, {
+          method: 'GET',
+          headers: upstreamHeaders,
+          maxRedirects: 5,
+          timeoutMs: 25_000,
+          allowedHostCheck: isAllowedMediaSourceHost,
+        }));
+      }
+
+      if (!isValidVideoResponse(upstreamRes)) {
+        try {
+          await upstreamRes.body?.cancel();
+        } catch {
+          // ignore
+        }
+        console.warn(
+          `[ReelsStream] Upstream MP4 proxy failed for ${shortcode}: HTTP ${upstreamRes.status}`
+        );
+        return res.status(502).json({
+          error: `Upstream video stream returned HTTP ${upstreamRes.status}.`,
+          details: `Upstream Instagram CDN returned HTTP ${upstreamRes.status} for ${shortcode}.`,
+          code: 'UPSTREAM_STREAM_FAILED',
+        });
+      }
+
+      const upstreamCt = (upstreamRes.headers.get('content-type') || '').toLowerCase();
+      res.status(upstreamRes.status === 206 ? 206 : 200);
+      res.setHeader(
+        'Content-Type',
+        upstreamCt.startsWith('video/') ? upstreamCt : 'video/mp4'
+      );
+      const contentLength = upstreamRes.headers.get('content-length');
+      if (contentLength) res.setHeader('Content-Length', contentLength);
+      const contentRange = upstreamRes.headers.get('content-range');
+      if (contentRange) res.setHeader('Content-Range', contentRange);
+      res.setHeader(
+        'Accept-Ranges',
+        upstreamRes.headers.get('accept-ranges') || 'bytes'
+      );
+      res.setHeader('Cache-Control', 'private, max-age=300');
+
+      if (!upstreamRes.body) {
+        return res.end();
+      }
+
+      const nodeStream = Readable.fromWeb(
+        upstreamRes.body as unknown as NodeWebReadableStream<Uint8Array>
+      );
+      const cleanup = () => {
+        if (!nodeStream.destroyed) nodeStream.destroy();
+      };
+      res.on('close', () => {
+        if (!res.writableFinished) cleanup();
+      });
+      nodeStream.on('error', (streamErr) => {
+        console.warn(
+          `[ReelsStream] Stream pipe error for ${shortcode}:`,
+          streamErr instanceof Error ? streamErr.message : streamErr
+        );
+        if (!res.headersSent) {
+          res.status(502).end();
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+      });
+      nodeStream.pipe(res);
+      return;
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err || 'Video stream failed.');
+      console.warn(`[ReelsStream] Failed to stream ${shortcode}:`, detail);
+      if (res.headersSent) {
+        if (!res.writableEnded) res.end();
+        return;
+      }
+      const lower = detail.toLowerCase();
+      if (lower.includes('not found')) {
+        return res.status(404).json({ error: detail, details: detail, code: 'REEL_NOT_FOUND' });
+      }
+      const { status, error, code } = classifyReelsRouteError(err);
+      return res.status(status).json({ error, details: detail, code });
+    }
+  });
+
+  /**
+   * GET /api/reels/:shortcode/thumb
+   * Fast fallback cover endpoint (Outcome 1):
+   * - If `thumb_r2_url` exists in Supabase -> immediate 302 redirect to `thumb_r2_url`.
+   * - If `thumb_r2_url` is missing -> fetches a fresh cover URL from ScrapeCreators
+   *   `/v1/instagram/post?url=${permalink}&cache_max_age=7d&download_media=false`,
+   *   streams the image bytes back to the browser immediately, and mirrors to R2 + updates Supabase in background.
+   */
+  router.get('/api/reels/:shortcode/thumb', async (req: AuthRequest, res: Response) => {
+    const ip = getTrustedClientIp(req);
+    if (!checkStreamRateLimit(ip)) {
+      return res.status(429).json({ error: 'Rate limit reached.', code: 'RATE_LIMITED' });
+    }
+    const shortcode = extractExactInstagramShortcode(req.params.shortcode);
+    if (!shortcode) {
+      return res.status(400).json({ error: 'Invalid shortcode.', code: 'INVALID_SHORTCODE' });
+    }
+
+    try {
+      const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
+      let resolved = await resolveReelThumbSource(shortcode, { forceFresh });
+      if (!resolved) {
+        return res.status(404).end();
+      }
+      if (resolved.mode === 'redirect') {
+        res.setHeader('Cache-Control', 'private, max-age=3600');
+        return res.redirect(302, resolved.redirectUrl);
+      }
+
+      const fetchThumbUpstream = async (url: string) =>
+        safeFetchPublicUrl(url, {
+          method: 'GET',
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            Accept: '*/*',
+          },
+          maxRedirects: 5,
+          timeoutMs: 12_000,
+          allowedHostCheck: isAllowedMediaSourceHost,
+        });
+
+      let { response: imgRes } = await fetchThumbUpstream(resolved.upstreamThumbUrl);
+      if (!imgRes.ok && !forceFresh) {
+        resolved = await resolveReelThumbSource(shortcode, { forceFresh: true });
+        if (!resolved) {
+          return res.status(404).end();
+        }
+        if (resolved.mode === 'redirect') {
+          res.setHeader('Cache-Control', 'private, max-age=3600');
+          return res.redirect(302, resolved.redirectUrl);
+        }
+        ({ response: imgRes } = await fetchThumbUpstream(resolved.upstreamThumbUrl));
+      }
+
+      if (!imgRes.ok) {
+        return res.status(404).end();
+      }
+      const buf = await readResponseBufferWithLimit(imgRes, MAX_IMAGE_BYTES);
+      if (!buf || buf.byteLength === 0) {
+        return res.status(404).end();
+      }
+      res.setHeader('Content-Type', imgRes.headers.get('content-type') || 'image/jpeg');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      return res.send(buf);
+    } catch {
+      return res.status(404).end();
+    }
+  });
+
+  /**
+   * POST /api/reels/:shortcode/ensure-video
+   * Resolves / caches MP4 video, falling back cleanly to direct stream proxy when R2 S3 is unavailable.
+   */
+  router.post(
+    '/api/reels/:shortcode/ensure-video',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const shortcode = extractExactInstagramShortcode(req.params.shortcode);
+        if (!shortcode) {
+          return res.status(400).json({
+            error: 'Invalid Instagram Reel shortcode.',
+            details: 'Invalid Instagram Reel shortcode.',
+            code: 'INVALID_SHORTCODE',
+          });
+        }
+        const result = await ensureReelVideoCached(shortcode, {
+          allowStreamProxyFallback: true,
+        });
+        return res.json(result);
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err || 'Unable to cache video.');
+        console.warn(`[ReelsEnsureVideo] Failed for ${req.params.shortcode}:`, detail);
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, details: detail, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/:shortcode/vault (backward-compatible per-shortcode toggle backed by user_vault_reels)
+   */
+  router.post(
+    '/api/reels/:shortcode/vault',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const shortcode = extractExactInstagramShortcode(req.params.shortcode);
+        if (!shortcode) {
+          return res.status(400).json({
+            error: 'Invalid Instagram Reel shortcode.',
+            code: 'INVALID_SHORTCODE',
+          });
+        }
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const saved = body.saved !== false;
+        const reel = await toggleReelVaultSaved(shortcode, saved, {
+          userId,
+          savedFrom: 'manual',
+        });
+        if (!reel) {
+          return res.status(404).json({
+            error: 'Reel not found in database.',
+            code: 'REEL_NOT_FOUND',
+          });
+        }
+        return res.json({ reel });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/:shortcode/refresh-stats
+   * Pulls fresh live Instagram stats (`include_play_count=true`, omitting `cache_max_age` by default).
+   */
+  router.post(
+    '/api/reels/:shortcode/refresh-stats',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const shortcode = extractExactInstagramShortcode(req.params.shortcode);
+        if (!shortcode) {
+          return res.status(400).json({
+            error: 'Invalid Instagram Reel shortcode.',
+            code: 'INVALID_SHORTCODE',
+          });
+        }
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const useCachedWindow = body.live === false || req.query.live === '0' || req.query.live === 'false';
+        const reel = await refreshSingleReelStats(
+          shortcode,
+          useCachedWindow ? { cacheMaxAge: '1d', live: false } : { cacheMaxAge: null, live: true }
+        );
+        return res.json({ reel });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/:shortcode/transcript
+   */
+  router.post(
+    '/api/reels/:shortcode/transcript',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const shortcode = extractExactInstagramShortcode(req.params.shortcode);
+        if (!shortcode) {
+          return res.status(400).json({
+            error: 'Invalid Instagram Reel shortcode.',
+            code: 'INVALID_SHORTCODE',
+          });
+        }
+        const result = await ensureReelTranscript(shortcode);
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/:shortcode/analyze
+   * In-Popup AI Video Breakdown (Outcome 5):
+   * - If `ai_breakdown` already exists in Supabase and `force !== true`, returns it immediately (0 AI tokens).
+   * - Otherwise gathers transcript + caption + outlier metrics, generates a structured 6-part creator breakdown,
+   *   saves to `global_reels.ai_breakdown`, and returns `{ breakdown, reel, cached }`.
+   */
+  router.post(
+    '/api/reels/:shortcode/analyze',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const shortcode = extractExactInstagramShortcode(req.params.shortcode);
+        if (!shortcode) {
+          return res.status(400).json({
+            error: 'Invalid Instagram Reel shortcode.',
+            code: 'INVALID_SHORTCODE',
+          });
+        }
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const force = body.force === true;
+        const userId = getAuthenticatedUserId(req);
+        const dnaEnvelope = await buildDnaEnvelope(userId).catch(() => null);
+        const result = await analyzeReelWithAi(shortcode, {
+          force,
+          dnaEnvelopeBlock: dnaEnvelope?.promptBlock,
+        });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  return router;
+}

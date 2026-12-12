@@ -1,0 +1,3397 @@
+import crypto from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GeminiKeyPool, parseGeminiApiKeyPool } from '../utils/aiCostOptimization.ts';
+import { registerAiCacheRoutingProfileResolver } from '../db/aiCacheRepo.ts';
+
+export const TIER_1_HEAVY_MODEL = 'gemini-4-hydrogen' as const;
+export const TIER_2_CREATIVE_MODEL = 'gemini-3.8-flash' as const;
+export const TIER_3_UTILITY_MODEL = 'gemini-3.5-flash-lite' as const;
+
+export type AiRoutingProfile = 'vertex_power' | 'lean';
+
+export type AiRouterModel =
+  | typeof TIER_1_HEAVY_MODEL
+  | typeof TIER_2_CREATIVE_MODEL
+  | typeof TIER_3_UTILITY_MODEL;
+
+export type AiRouterTier = 'heavy' | 'creative' | 'utility';
+
+export type AiThinkingLevelInput = 'minimal' | 'low' | 'medium' | 'high';
+
+export type AiRouterTask =
+  // Tier 1: Heavy multimodal & deep synthesis (primary: gemini-4-hydrogen)
+  | 'video-analyze'
+  | 'voice-dna-analyze'
+  | 'director-audit'
+  | 'director-vision'
+  | 'director-polish'
+  | 'board-synthesis'
+  | 'scene-scan'
+  | 'style-analyze'
+  // Tier 2: Creative writing & ideation (primary: gemini-3.8-flash)
+  | 'copilot-chat'
+  | 'board-chat'
+  | 'chat'
+  | 'script-generate'
+  | 'script-revise'
+  | 'script-from-chat'
+  | 'rewrite-beat'
+  | 'ig-stories'
+  | 'voice-dna-preview'
+  | 'carousel'
+  | 'questions'
+  | 'ideas'
+  | 'flop-rescue'
+  | 'banger-remix'
+  | 'location-story'
+  | 'note-cluster'
+  | 'script-learning'
+  | 'scene-director'
+  | 'scene-plan'
+  | 'storyboard-plan'
+  | 'storyboard-art'
+  | 'director-tool'
+  | 'sparks'
+  | 'hook-battle'
+  | 'daily-pulse'
+  | 'text-hooks'
+  | 'soundtrack'
+  | 'voice-turn'
+  | 'onboarding-viral'
+  | 'onboarding-synthesis'
+  | 'research-skill'
+  | 'general'
+  // Tier 3: Invisible mechanical utility plumbing (primary: gemini-3.5-flash-lite)
+  | 'chat-summarize'
+  | 'json-cleanup'
+  | 'creator-memory-merge'
+  | 'shot-list-parse'
+  | 'title-tag-extract'
+  | 'query-extract'
+  | 'storyboard-organize'
+  | 'transcribe'
+  | 'byok-validate';
+
+export const USER_FRIENDLY_EXHAUSTED_MESSAGE =
+  'High traffic right now—please try again in 20 seconds or add your own free Gemini key in Settings';
+
+export const BYOK_GEMINI_KEY_HEADER = 'x-user-gemini-key';
+export const DEEP_REASONING_HEADER = 'x-ai-deep-reasoning';
+export const FORCE_REFRESH_HEADER = 'x-ai-force-refresh';
+
+export const DEFAULT_MODEL_COOLDOWN_MS = 50_000; // 50 seconds (inside 45-60s range)
+export const DEFAULT_VERTEX_LOCATION = 'global' as const;
+// Raw binary cap chosen so ~33% base64 inflation + JSON envelope stays safely under Vertex AI's 20 MB inline request ceiling
+export const MAX_VERTEX_INLINE_MEDIA_BYTES = 14 * 1024 * 1024; // 14 MB binary (~18.67 MB base64)
+export const MAX_VERTEX_INLINE_BASE64_BYTES = Math.floor(19.2 * 1024 * 1024); // 19.2 MB encoded base64 ceiling
+export const LIVE_API_MODEL = 'gemini-4-live' as const;
+
+export type AiProviderMode = 'ai_studio' | 'vertex_ai';
+
+export interface CascadeStep {
+  model: AiRouterModel;
+  thinkingLevel: AiThinkingLevelInput;
+}
+
+export interface TaskRouteResolution {
+  task: AiRouterTask;
+  tier: AiRouterTier;
+  routingProfile: AiRoutingProfile;
+  creativeFast?: boolean;
+  primaryModel: AiRouterModel;
+  primaryThinking: AiThinkingLevelInput;
+  cascade: CascadeStep[];
+}
+
+export interface AiRouterRequestContext {
+  provider?: AiProviderMode;
+  vertexPowerMode?: boolean;
+  byokApiKey?: string;
+  deepReasoning?: boolean;
+  forceRefresh?: boolean;
+  taskHint?: AiRouterTask;
+  staticSystemPrefix?: string;
+  creatorProfilePrefix?: string;
+  voiceDnaPrefix?: string;
+  creatorMemoryPrefix?: string;
+  highDetailVideo?: boolean;
+}
+
+export const aiRouterContextStorage = new AsyncLocalStorage<AiRouterRequestContext>();
+
+export function getActiveAiRouterContext(): AiRouterRequestContext {
+  return aiRouterContextStorage.getStore() ?? {};
+}
+
+const TIER_1_HEAVY_TASKS = new Set<AiRouterTask>([
+  'video-analyze',
+  'voice-dna-analyze',
+  'director-audit',
+  'director-vision',
+  'director-polish',
+  'board-synthesis',
+  'scene-scan',
+  'style-analyze',
+]);
+
+const TIER_3_UTILITY_TASKS = new Set<AiRouterTask>([
+  'chat-summarize',
+  'json-cleanup',
+  'creator-memory-merge',
+  'shot-list-parse',
+  'title-tag-extract',
+  'query-extract',
+  'storyboard-organize',
+  'transcribe',
+  'byok-validate',
+]);
+
+const TIER_2_LIGHT_IDEATION_TASKS = new Set<AiRouterTask>([
+  'sparks',
+  'hook-battle',
+  'daily-pulse',
+  'text-hooks',
+  'soundtrack',
+  'voice-turn',
+  'onboarding-viral',
+]);
+
+const TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
+  // Tier 1 heavy
+  'video-analyze': 6144,
+  'voice-dna-analyze': 3072,
+  'director-audit': 4608,
+  'director-vision': 4608,
+  'director-polish': 6144,
+  'board-synthesis': 6144,
+  'scene-scan': 3072,
+  'style-analyze': 3072,
+  // Tier 2 creative writing & ideation
+  'copilot-chat': 3600,
+  'board-chat': 3600,
+  chat: 3600,
+  'script-generate': 8192,
+  'script-revise': 8192,
+  'script-from-chat': 8192,
+  'rewrite-beat': 2048,
+  'ig-stories': 2400,
+  'voice-dna-preview': 1800,
+  carousel: 5120,
+  questions: 2000,
+  ideas: 2600,
+  'flop-rescue': 2600,
+  'banger-remix': 3000,
+  'location-story': 3000,
+  'note-cluster': 2000,
+  'script-learning': 3000,
+  'scene-director': 3200,
+  'scene-plan': 3200,
+  'storyboard-plan': 3200,
+  'storyboard-art': 2400,
+  'director-tool': 2800,
+  sparks: 1800,
+  'hook-battle': 1800,
+  'daily-pulse': 2000,
+  'text-hooks': 1400,
+  soundtrack: 1400,
+  'voice-turn': 1200,
+  'onboarding-viral': 1800,
+  'onboarding-synthesis': 2800,
+  'research-skill': 4096,
+  general: 3600,
+  // Tier 3 utility plumbing
+  'chat-summarize': 520,
+  'json-cleanup': 2048,
+  'creator-memory-merge': 1200,
+  'shot-list-parse': 1200,
+  'title-tag-extract': 384,
+  'query-extract': 256,
+  'storyboard-organize': 1800,
+  transcribe: 2400,
+  'byok-validate': 32,
+};
+
+const VERTEX_POWER_TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
+  // Tier 1 heavy (generous caps so HIGH thinking never truncates JSON/scripts)
+  'video-analyze': 12288,
+  'voice-dna-analyze': 6144,
+  'director-audit': 8192,
+  'director-vision': 8192,
+  'director-polish': 10240,
+  'board-synthesis': 10240,
+  'scene-scan': 6144,
+  'style-analyze': 6144,
+  // Tier 2 creative (Hydrogen MEDIUM -> 6K-10K)
+  'copilot-chat': 8192,
+  'board-chat': 8192,
+  chat: 8192,
+  'script-generate': 10240,
+  'script-revise': 10240,
+  'script-from-chat': 10240,
+  'rewrite-beat': 6144,
+  'ig-stories': 6144,
+  'voice-dna-preview': 4096,
+  carousel: 10240,
+  questions: 6144,
+  ideas: 6144,
+  'flop-rescue': 6144,
+  'banger-remix': 6144,
+  'location-story': 6144,
+  'note-cluster': 6144,
+  'script-learning': 6144,
+  'scene-director': 8192,
+  'scene-plan': 8192,
+  'storyboard-plan': 8192,
+  'storyboard-art': 6144,
+  'director-tool': 6144,
+  // Tier 2 Fast (Hydrogen LOW)
+  sparks: 4096,
+  'hook-battle': 4096,
+  'daily-pulse': 4096,
+  'text-hooks': 4096,
+  soundtrack: 4096,
+  'voice-turn': 4096,
+  'onboarding-viral': 4096,
+  'onboarding-synthesis': 6144,
+  'research-skill': 8192,
+  general: 8192,
+  // Tier 3 utility (3.8 Flash LOW)
+  'chat-summarize': 1024,
+  'json-cleanup': 3072,
+  'creator-memory-merge': 2048,
+  'shot-list-parse': 2048,
+  'title-tag-extract': 768,
+  'query-extract': 512,
+  'storyboard-organize': 2560,
+  transcribe: 3072,
+  'byok-validate': 64,
+};
+
+export function resolveMaxOutputTokensForTask(
+  task: AiRouterTask = 'general',
+  routingProfile: AiRoutingProfile = 'lean'
+): number {
+  if (routingProfile === 'vertex_power') {
+    return VERTEX_POWER_TASK_MAX_OUTPUT_TOKENS[task] ?? 8192;
+  }
+  return TASK_MAX_OUTPUT_TOKENS[task] ?? 3200;
+}
+
+export interface ResolveTaskRouteOptions {
+  deepReasoning?: boolean;
+  reasoningOverride?: AiThinkingLevelInput | string | null;
+  routingProfile?: AiRoutingProfile;
+  provider?: AiProviderMode;
+  byokApiKey?: string | null;
+  vertexPowerMode?: boolean;
+}
+
+function normalizeThinkingInput(
+  raw: unknown,
+  fallback: AiThinkingLevelInput
+): AiThinkingLevelInput {
+  if (typeof raw === 'string') {
+    const lower = raw.trim().toLowerCase();
+    if (lower === 'minimal' || lower === 'low' || lower === 'medium' || lower === 'high') {
+      return lower;
+    }
+  }
+  return fallback;
+}
+
+/**
+ * Resolves the active routing profile:
+ * - `"vertex_power"` ONLY when `activeProvider === "vertex_ai"`, NOT overridden by BYOK, and `vertexPowerMode === true`.
+ * - `"lean"` for `"ai_studio"`, all personal BYOK keys, or when `vertexPowerMode` is disabled.
+ */
+export function resolveActiveAiRoutingProfile(options?: {
+  provider?: AiProviderMode;
+  byokApiKey?: string | null;
+  vertexPowerMode?: boolean;
+}): AiRoutingProfile {
+  const ctx = getActiveAiRouterContext();
+  const { provider, usedByok } = resolveEffectiveProviderAndKey({
+    provider: options?.provider,
+    byokApiKey: options?.byokApiKey,
+  });
+  const powerEnabled =
+    options?.vertexPowerMode ?? ctx.vertexPowerMode ?? serverVertexPowerMode;
+  if (!usedByok && provider === 'vertex_ai' && powerEnabled) {
+    return 'vertex_power';
+  }
+  return 'lean';
+}
+
+registerAiCacheRoutingProfileResolver(() => resolveActiveAiRoutingProfile());
+
+/**
+ * Resolves the 3-tier routing plan and fallback cascade for a given task and routing profile.
+ */
+export function resolveTaskTierAndCascade(
+  task: AiRouterTask = 'general',
+  options: ResolveTaskRouteOptions = {}
+): TaskRouteResolution {
+  const ctx = getActiveAiRouterContext();
+  const deepReasoning = Boolean(options.deepReasoning ?? ctx.deepReasoning);
+  const routingProfile: AiRoutingProfile =
+    options.routingProfile ??
+    resolveActiveAiRoutingProfile({
+      provider: options.provider,
+      byokApiKey: options.byokApiKey,
+      vertexPowerMode: options.vertexPowerMode,
+    });
+
+  if (routingProfile === 'vertex_power') {
+    if (TIER_1_HEAVY_TASKS.has(task)) {
+      const cascade: CascadeStep[] = [
+        { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'high' },
+        { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'medium' },
+        { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'low' },
+      ];
+      return {
+        task,
+        tier: 'heavy',
+        routingProfile,
+        primaryModel: TIER_1_HEAVY_MODEL,
+        primaryThinking: 'high',
+        cascade,
+      };
+    }
+
+    if (TIER_3_UTILITY_TASKS.has(task)) {
+      const cascade: CascadeStep[] = [
+        { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+        { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'low' },
+      ];
+      return {
+        task,
+        tier: 'utility',
+        routingProfile,
+        primaryModel: TIER_2_CREATIVE_MODEL,
+        primaryThinking: 'low',
+        cascade,
+      };
+    }
+
+    const isLightIdeation = TIER_2_LIGHT_IDEATION_TASKS.has(task);
+    const primaryThinking: AiThinkingLevelInput = isLightIdeation ? 'low' : 'medium';
+    const cascade: CascadeStep[] = [
+      { model: TIER_1_HEAVY_MODEL, thinkingLevel: primaryThinking },
+      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'medium' },
+      { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'low' },
+    ];
+    return {
+      task,
+      tier: 'creative',
+      routingProfile,
+      creativeFast: isLightIdeation,
+      primaryModel: TIER_1_HEAVY_MODEL,
+      primaryThinking,
+      cascade,
+    };
+  }
+
+  // Lean Prompt A routing (AI Studio / personal BYOK / Vertex Power OFF)
+  if (TIER_1_HEAVY_TASKS.has(task)) {
+    // Tier 1 (heavy -> primary gemini-4-hydrogen)
+    // Explicitly 'low' by default (except 'director-polish' which runs 'medium' on lean);
+    // escalates to 'medium' or 'high' when Deep Reasoning is enabled.
+    let primaryThinking: AiThinkingLevelInput = task === 'director-polish' ? 'medium' : 'low';
+    if (deepReasoning) {
+      const requested = normalizeThinkingInput(options.reasoningOverride, 'medium');
+      primaryThinking = requested === 'high' ? 'high' : 'medium';
+    }
+
+    const cascade: CascadeStep[] = [
+      { model: TIER_1_HEAVY_MODEL, thinkingLevel: primaryThinking },
+      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'medium' },
+      { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'low' },
+    ];
+
+    return {
+      task,
+      tier: 'heavy',
+      routingProfile,
+      primaryModel: TIER_1_HEAVY_MODEL,
+      primaryThinking,
+      cascade,
+    };
+  }
+
+  if (TIER_3_UTILITY_TASKS.has(task)) {
+    // Tier 3 (utility -> primary gemini-3.5-flash-lite)
+    // Strictly invisible mechanical plumbing only
+    const cascade: CascadeStep[] = [
+      { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
+      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+    ];
+
+    return {
+      task,
+      tier: 'utility',
+      routingProfile,
+      primaryModel: TIER_3_UTILITY_MODEL,
+      primaryThinking: 'minimal',
+      cascade,
+    };
+  }
+
+  // Tier 2 (creative -> primary gemini-3.8-flash)
+  // 'medium' for creative writing (Scripts, Stories, Carousels, Copilot chat, Brainstorm Interviews, Flop Rescue)
+  // 'low' for lighter ideation (Sparks, Hook Battle, Daily Pulse)
+  const isLightIdeation = TIER_2_LIGHT_IDEATION_TASKS.has(task);
+  const primaryThinking: AiThinkingLevelInput = isLightIdeation ? 'low' : 'medium';
+
+  const cascade: CascadeStep[] = [
+    { model: TIER_2_CREATIVE_MODEL, thinkingLevel: primaryThinking },
+    { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+    { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'low' },
+  ];
+
+  return {
+    task,
+    tier: 'creative',
+    routingProfile,
+    creativeFast: isLightIdeation,
+    primaryModel: TIER_2_CREATIVE_MODEL,
+    primaryThinking,
+    cascade,
+  };
+}
+
+/**
+ * Maps normalized thinking level to the `@google/genai` `ThinkingLevel` enum value,
+ * enforcing model-specific constraints (`gemini-4-hydrogen` does not support `MINIMAL`).
+ */
+export function toSdkThinkingLevel(
+  model: AiRouterModel | string,
+  level: AiThinkingLevelInput
+): ThinkingLevel {
+  if (model === TIER_1_HEAVY_MODEL) {
+    if (level === 'high') return ThinkingLevel.HIGH;
+    if (level === 'medium') return ThinkingLevel.MEDIUM;
+    return ThinkingLevel.LOW;
+  }
+
+  if (level === 'minimal') {
+    return ThinkingLevel.MINIMAL ?? ThinkingLevel.LOW;
+  }
+  if (level === 'high') {
+    return ThinkingLevel.HIGH;
+  }
+  if (level === 'medium') {
+    return ThinkingLevel.MEDIUM;
+  }
+  return ThinkingLevel.LOW;
+}
+
+export const DIRECTOR_QUALITY_GATE_TASKS = new Set<AiRouterTask>([
+  'script-generate',
+  'script-revise',
+  'script-from-chat',
+  'rewrite-beat',
+  'hook-battle',
+  'text-hooks',
+  'carousel',
+  'ideas',
+  'ig-stories',
+  'banger-remix',
+  'director-polish',
+]);
+
+export function shouldAttachDirectorQualityGate(task: AiRouterTask = 'general'): boolean {
+  return DIRECTOR_QUALITY_GATE_TASKS.has(task);
+}
+
+/**
+ * Static, zero-round-trip Creative Director quality checklist appended to the cacheable prefix
+ * ONLY for creative generation tasks. Never includes volatile timestamps or IDs.
+ */
+export function buildDirectorQualityGatePrefix(): string {
+  return [
+    '=== DIRECTOR QUALITY GATE (SELF-CHECK BEFORE OUTPUTTING) ===',
+    '- Eliminate generic AI throat-clearing and cliches ("Have you ever wondered", "In today\'s fast-paced world", "Game-changer", "Unlock your potential", "Here\'s why").',
+    '- Enforce active Voice DNA cadence, tone, and banned-phrase exclusions strictly across spoken lines and captions.',
+    '- Cross-check Creator Brain Memory (Proven Patterns + Avoid List) and Active Camera Gear so every shot cue, lens move, and pacing beat fits the creator\'s real gear and winning patterns.',
+    '- Verify tight narrative tension, sharp visual contrast in the first 3 seconds, and specific concrete proof rather than vague advice.',
+    '=== END DIRECTOR QUALITY GATE ===',
+  ].join('\n');
+}
+
+export interface PrefixCacheBlockInput {
+  staticSystemInstruction?: string;
+  creatorProfileBlock?: string;
+  voiceDnaBlock?: string;
+  creatorMemoryBlock?: string;
+  directorQualityGateBlock?: string;
+  dynamicInstructions?: string;
+}
+
+/**
+ * Prefix-cache optimization: always places static system instructions, creator profile,
+ * Voice DNA, Creator Brain memory, and static Director Quality Gate at the VERY BEGINNING
+ * of every prompt/systemInstruction so Gemini's implicit context caching stays hot across repeat turns.
+ */
+export function buildPrefixCachedSystemInstruction(input: PrefixCacheBlockInput): string {
+  const orderedBlocks = [
+    input.staticSystemInstruction?.trim(),
+    input.creatorProfileBlock?.trim(),
+    input.voiceDnaBlock?.trim(),
+    input.creatorMemoryBlock?.trim(),
+    input.directorQualityGateBlock?.trim(),
+    input.dynamicInstructions?.trim(),
+  ].filter((block): block is string => Boolean(block && block.length > 0));
+
+  return orderedBlocks.join('\n\n');
+}
+
+function hasMultimodalVideoPayload(contents: unknown): boolean {
+  if (!contents) return false;
+  try {
+    const serialized = typeof contents === 'string' ? contents : JSON.stringify(contents);
+    return /"mimeType"\s*:\s*"video\//i.test(serialized);
+  } catch {
+    return false;
+  }
+}
+
+export interface SanitizeModelConfigOptions {
+  model: AiRouterModel;
+  thinkingLevel: AiThinkingLevelInput;
+  rawConfig?: Record<string, unknown>;
+  task?: AiRouterTask;
+  routingProfile?: AiRoutingProfile;
+  highDetailVideo?: boolean;
+  hasVideoPayload?: boolean;
+  prefixBlocks?: {
+    staticSystemPrefix?: string;
+    creatorProfilePrefix?: string;
+    voiceDnaPrefix?: string;
+    creatorMemoryPrefix?: string;
+    directorQualityGateBlock?: string;
+  };
+}
+
+export interface VideoSamplingStrategy {
+  fps: 1 | 2 | 3;
+  mediaResolution: 'MEDIA_RESOLUTION_HIGH' | 'MEDIA_RESOLUTION_LOW';
+}
+
+/**
+ * Resolves optimal Gemini video sampling FPS and mediaResolution without
+ * relaxing any Vertex inline payload guards (<= 12 MB / 19.2 MB encoded):
+ * - Clips <= 30s on `vertex_power` or High Detail ON -> 3 fps + MEDIA_RESOLUTION_HIGH
+ * - Clips 31–60s on `vertex_power` or High Detail ON -> 2 fps + MEDIA_RESOLUTION_HIGH
+ * - Longer clips (> 60s) -> 1 fps (HIGH on vertex_power/highDetail, else LOW)
+ * - Lean mode with High Detail OFF -> 1 fps + MEDIA_RESOLUTION_LOW
+ */
+export function resolveVideoSamplingStrategy(params: {
+  durationSec?: number | null;
+  routingProfile?: AiRoutingProfile;
+  highDetail?: boolean;
+}): VideoSamplingStrategy {
+  const dur = Number(params.durationSec || 0);
+  const boost = params.routingProfile === 'vertex_power' || params.highDetail === true;
+  if (!boost) {
+    return { fps: 1, mediaResolution: 'MEDIA_RESOLUTION_LOW' };
+  }
+  if (dur <= 0 || dur <= 30) {
+    return { fps: 3, mediaResolution: 'MEDIA_RESOLUTION_HIGH' };
+  }
+  if (dur <= 60) {
+    return { fps: 2, mediaResolution: 'MEDIA_RESOLUTION_HIGH' };
+  }
+  return { fps: 1, mediaResolution: 'MEDIA_RESOLUTION_HIGH' };
+}
+
+/**
+ * Enforces strict model parameter discipline:
+ * 1. Always sets `thinkingConfig: { thinkingLevel }` (never legacy `thinking_budget` / `thinkingBudget`).
+ * 2. Strips custom `temperature`, `topP`, and `topK` sampling parameters when model is `gemini-4-hydrogen`.
+ * 3. Sets `mediaResolution: "MEDIA_RESOLUTION_HIGH"` on `vertex_power` video requests and `"MEDIA_RESOLUTION_LOW"` by default on `lean`.
+ * 4. Prepends static prefix-cache blocks to `systemInstruction` when provided.
+ */
+export function buildSanitizedModelConfig(
+  options: SanitizeModelConfigOptions
+): Record<string, unknown> {
+  const nextConfig: Record<string, unknown> = {
+    ...(options.rawConfig || {}),
+  };
+
+  // Strip any legacy thinking_budget / thinkingBudget fields
+  delete nextConfig.thinking_budget;
+  delete nextConfig.thinkingBudget;
+
+  const existingThinkingConfig =
+    nextConfig.thinkingConfig && typeof nextConfig.thinkingConfig === 'object'
+      ? { ...(nextConfig.thinkingConfig as Record<string, unknown>) }
+      : {};
+  delete existingThinkingConfig.thinking_budget;
+  delete existingThinkingConfig.thinkingBudget;
+
+  nextConfig.thinkingConfig = {
+    ...existingThinkingConfig,
+    thinkingLevel: toSdkThinkingLevel(options.model, options.thinkingLevel),
+  };
+
+  // Strip custom sampling parameters for gemini-4-hydrogen
+  if (options.model === TIER_1_HEAVY_MODEL) {
+    delete nextConfig.temperature;
+    delete nextConfig.topP;
+    delete nextConfig.topK;
+  }
+
+  // Enforce per-task maxOutputTokens cap (generous on vertex_power so HIGH/MEDIUM thinking never truncates JSON/scripts)
+  const effectiveProfile = options.routingProfile ?? 'lean';
+  const taskName = options.task || 'general';
+  const taskMaxTokens = resolveMaxOutputTokensForTask(taskName, effectiveProfile);
+  const requestedMax = Number(nextConfig.maxOutputTokens);
+  if (Number.isFinite(requestedMax) && requestedMax > 0) {
+    if (taskName === 'json-cleanup') {
+      // Allow self-repair passes to scale up to the original structured payload's output budget
+      nextConfig.maxOutputTokens = Math.min(Math.max(Math.round(requestedMax), taskMaxTokens), 12288);
+    } else if (
+      taskName === 'script-generate' ||
+      taskName === 'script-revise' ||
+      taskName === 'script-from-chat'
+    ) {
+      // Never starve full-script structured JSON (thinking + multi-beat output requires >= 8192)
+      nextConfig.maxOutputTokens = Math.min(
+        Math.max(Math.round(requestedMax), taskMaxTokens, 8192),
+        12288
+      );
+    } else if (
+      effectiveProfile === 'vertex_power' &&
+      !TIER_3_UTILITY_TASKS.has(taskName) &&
+      requestedMax > 128
+    ) {
+      nextConfig.maxOutputTokens = Math.max(Math.round(requestedMax), taskMaxTokens);
+    } else {
+      nextConfig.maxOutputTokens = Math.min(Math.round(requestedMax), taskMaxTokens);
+    }
+  } else {
+    nextConfig.maxOutputTokens = taskMaxTokens;
+  }
+
+  // Enforce mediaResolution shield on video requests
+  const isVideoTask =
+    options.task === 'video-analyze' || Boolean(options.hasVideoPayload);
+  if (isVideoTask) {
+    const requestedRes = nextConfig.mediaResolution;
+    if (
+      effectiveProfile === 'vertex_power' ||
+      options.highDetailVideo ||
+      requestedRes === 'MEDIA_RESOLUTION_HIGH'
+    ) {
+      nextConfig.mediaResolution = 'MEDIA_RESOLUTION_HIGH';
+    } else {
+      nextConfig.mediaResolution = 'MEDIA_RESOLUTION_LOW';
+    }
+  }
+
+  // Ensure static system prefixes are at the very beginning of systemInstruction without duplication
+  if (options.prefixBlocks && !nextConfig.__skipCreatorContext) {
+    const existingSys =
+      typeof nextConfig.systemInstruction === 'string'
+        ? nextConfig.systemInstruction
+        : '';
+    const alreadyContainsBlock = (block?: string): boolean => {
+      const trimmed = typeof block === 'string' ? block.trim() : '';
+      if (!trimmed || !existingSys) return false;
+      if (existingSys.includes(trimmed)) return true;
+      const firstLine = trimmed.split('\n').map((l) => l.trim()).find((l) => l.length >= 24);
+      if (firstLine && existingSys.includes(firstLine)) return true;
+      return false;
+    };
+
+    const combined = buildPrefixCachedSystemInstruction({
+      staticSystemInstruction: alreadyContainsBlock(options.prefixBlocks.staticSystemPrefix)
+        ? undefined
+        : options.prefixBlocks.staticSystemPrefix,
+      creatorProfileBlock: alreadyContainsBlock(options.prefixBlocks.creatorProfilePrefix)
+        ? undefined
+        : options.prefixBlocks.creatorProfilePrefix,
+      voiceDnaBlock: alreadyContainsBlock(options.prefixBlocks.voiceDnaPrefix)
+        ? undefined
+        : options.prefixBlocks.voiceDnaPrefix,
+      creatorMemoryBlock: alreadyContainsBlock(options.prefixBlocks.creatorMemoryPrefix)
+        ? undefined
+        : options.prefixBlocks.creatorMemoryPrefix,
+      directorQualityGateBlock: alreadyContainsBlock(options.prefixBlocks.directorQualityGateBlock)
+        ? undefined
+        : options.prefixBlocks.directorQualityGateBlock,
+      dynamicInstructions: existingSys,
+    });
+    if (combined) {
+      nextConfig.systemInstruction = combined;
+    }
+  }
+  delete nextConfig.__skipCreatorContext;
+
+  return nextConfig;
+}
+
+/**
+ * In-memory per-model cooldown circuit breaker isolated between the shared server
+ * key pool (`shared`) and each user's BYOK key (`byok:<hash>`).
+ */
+export class ModelCooldownTracker {
+  private readonly cooldowns = new Map<string, number>();
+  private readonly defaultCooldownMs: number;
+
+  constructor(defaultCooldownMs = DEFAULT_MODEL_COOLDOWN_MS) {
+    this.defaultCooldownMs = Math.max(45_000, Math.min(60_000, defaultCooldownMs));
+  }
+
+  static getKeyScope(byokApiKey?: string | null): string {
+    const trimmed = typeof byokApiKey === 'string' ? byokApiKey.trim() : '';
+    if (!trimmed) return 'shared';
+    const digest = crypto.createHash('sha256').update(trimmed).digest('hex').slice(0, 12);
+    return `byok:${digest}`;
+  }
+
+  private toBucketKey(scope: string, model: string): string {
+    return `${scope}::${model}`;
+  }
+
+  isCoolingDown(scope: string, model: string, now = Date.now()): boolean {
+    const key = this.toBucketKey(scope, model);
+    const until = this.cooldowns.get(key);
+    if (!until) return false;
+    if (until <= now) {
+      this.cooldowns.delete(key);
+      return false;
+    }
+    return true;
+  }
+
+  getRemainingCooldownMs(scope: string, model: string, now = Date.now()): number {
+    const key = this.toBucketKey(scope, model);
+    const until = this.cooldowns.get(key) ?? 0;
+    return Math.max(0, until - now);
+  }
+
+  markRateLimited(
+    scope: string,
+    model: string,
+    cooldownMs = this.defaultCooldownMs,
+    now = Date.now()
+  ): void {
+    const clamped = Math.max(45_000, Math.min(60_000, cooldownMs));
+    this.cooldowns.set(this.toBucketKey(scope, model), now + clamped);
+  }
+
+  clear(scope?: string, model?: string): void {
+    if (!scope) {
+      this.cooldowns.clear();
+      return;
+    }
+    if (model) {
+      this.cooldowns.delete(this.toBucketKey(scope, model));
+      return;
+    }
+    const prefix = `${scope}::`;
+    for (const k of this.cooldowns.keys()) {
+      if (k.startsWith(prefix)) {
+        this.cooldowns.delete(k);
+      }
+    }
+  }
+}
+
+export const globalModelCooldownTracker = new ModelCooldownTracker(DEFAULT_MODEL_COOLDOWN_MS);
+
+export interface UpstreamErrorInfo {
+  statusCode: number | null;
+  grpcStatus: string | null;
+  rawMessage: string;
+  cleanSummary: string;
+  isAuthOrConfigError: boolean;
+  isBillingSpendCapError: boolean;
+}
+
+function scrubSecretFragments(text: string): string {
+  return text
+    .replace(/AIza[0-9A-Za-z_-]{16,}/g, '[REDACTED_KEY]')
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '[REDACTED_KEY]')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractUpstreamErrorInfo(err: unknown): UpstreamErrorInfo {
+  const rawMessage = String((err as any)?.message || err || 'AI request failed.');
+  let parsedMessage = rawMessage;
+  let statusCode: number | null = null;
+  let grpcStatus: string | null = null;
+
+  const candidateCodes = [
+    (err as any)?.status,
+    (err as any)?.statusCode,
+    (err as any)?.code,
+    (err as any)?.response?.status,
+  ];
+  for (const cand of candidateCodes) {
+    const n = Number(cand);
+    if (Number.isInteger(n) && n >= 400 && n <= 599) {
+      statusCode = n;
+      break;
+    }
+    if (typeof cand === 'string' && !grpcStatus && /^[A-Z_]+$/.test(cand.trim())) {
+      grpcStatus = cand.trim();
+    }
+  }
+
+  // Extract structured JSON error fields when SDK embeds JSON inside err.message
+  const jsonStart = rawMessage.indexOf('{');
+  if (jsonStart >= 0) {
+    try {
+      const parsed = JSON.parse(rawMessage.slice(jsonStart)) as {
+        error?: { code?: number; status?: string; message?: string };
+      };
+      if (parsed?.error) {
+        if (typeof parsed.error.message === 'string' && parsed.error.message.trim()) {
+          parsedMessage = parsed.error.message.trim();
+        }
+        if (
+          statusCode === null &&
+          typeof parsed.error.code === 'number' &&
+          parsed.error.code >= 400 &&
+          parsed.error.code <= 599
+        ) {
+          statusCode = parsed.error.code;
+        }
+        if (!grpcStatus && typeof parsed.error.status === 'string' && parsed.error.status.trim()) {
+          grpcStatus = parsed.error.status.trim();
+        }
+      }
+    } catch {
+      // rawMessage is not trailing JSON
+    }
+  }
+
+  if (!grpcStatus) {
+    const grpcMatch = rawMessage.match(
+      /\b(INVALID_ARGUMENT|FAILED_PRECONDITION|UNAUTHENTICATED|PERMISSION_DENIED|NOT_FOUND|RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED)\b/
+    );
+    if (grpcMatch) {
+      grpcStatus = grpcMatch[1];
+    }
+  }
+
+  if (statusCode === null) {
+    const httpMatch =
+      rawMessage.match(/\b(?:http|status|code)\s*[:=]?\s*(400|401|403|404|429|500|502|503|504)\b/i) ??
+      rawMessage.match(/^\[?(400|401|403|404|429|500|502|503|504)\b/);
+    if (httpMatch) {
+      statusCode = Number(httpMatch[1]);
+    } else if (grpcStatus === 'INVALID_ARGUMENT' || grpcStatus === 'FAILED_PRECONDITION') {
+      statusCode = 400;
+    } else if (grpcStatus === 'UNAUTHENTICATED') {
+      statusCode = 401;
+    } else if (grpcStatus === 'PERMISSION_DENIED') {
+      statusCode = 403;
+    } else if (grpcStatus === 'NOT_FOUND') {
+      statusCode = 404;
+    } else if (grpcStatus === 'RESOURCE_EXHAUSTED') {
+      statusCode = 429;
+    } else if (grpcStatus === 'UNAVAILABLE') {
+      statusCode = 503;
+    }
+  }
+
+  const isAuthOrConfigStatus =
+    statusCode === 400 || statusCode === 401 || statusCode === 403 || statusCode === 404;
+  const isAuthOrConfigGrpc =
+    grpcStatus === 'INVALID_ARGUMENT' ||
+    grpcStatus === 'FAILED_PRECONDITION' ||
+    grpcStatus === 'UNAUTHENTICATED' ||
+    grpcStatus === 'PERMISSION_DENIED' ||
+    grpcStatus === 'NOT_FOUND';
+  const isAuthOrConfigText =
+    /API_KEY_INVALID|invalid api key|PERMISSION_DENIED|UNAUTHENTICATED|INVALID_ARGUMENT|NOT_FOUND|billing account|billing has not been enabled|has not been used in project|is disabled|Vertex AI API has not been used|could not load the default credentials|Could not refresh access token|invalid_grant|GOOGLE_CLOUD_PROJECT|GOOGLE_VERTEX_CREDENTIALS_JSON/i.test(
+      rawMessage
+    );
+
+  const isBillingSpendCapError =
+    /exceeded its monthly spending cap|monthly spending cap|project spend cap|ai\.studio\/spend/i.test(
+      rawMessage
+    );
+
+  const isExplicitRateOrOverload =
+    statusCode === 429 ||
+    statusCode === 503 ||
+    grpcStatus === 'RESOURCE_EXHAUSTED' ||
+    grpcStatus === 'UNAVAILABLE';
+
+  const isAuthOrConfigError =
+    !isExplicitRateOrOverload &&
+    (isAuthOrConfigStatus || isAuthOrConfigGrpc || isAuthOrConfigText);
+
+  const scrubbed = scrubSecretFragments(parsedMessage);
+  const cleanSummary = scrubbed.length > 280 ? `${scrubbed.slice(0, 277)}...` : scrubbed;
+
+  return {
+    statusCode,
+    grpcStatus,
+    rawMessage,
+    cleanSummary,
+    isAuthOrConfigError,
+    isBillingSpendCapError,
+  };
+}
+
+export function isRateLimitOrTransientOverloadError(err: unknown): {
+  is429: boolean;
+  isTransient503: boolean;
+  shouldCascade: boolean;
+  statusCode: number | null;
+} {
+  const info = extractUpstreamErrorInfo(err);
+  if (info.isAuthOrConfigError) {
+    return {
+      is429: false,
+      isTransient503: false,
+      shouldCascade: false,
+      statusCode: info.statusCode,
+    };
+  }
+
+  if (info.isBillingSpendCapError) {
+    // Project-wide spend cap applies across every model on the project — stop immediately instead of cascading
+    return {
+      is429: true,
+      isTransient503: false,
+      shouldCascade: false,
+      statusCode: info.statusCode ?? 429,
+    };
+  }
+
+  const is429 =
+    info.statusCode === 429 ||
+    info.grpcStatus === 'RESOURCE_EXHAUSTED' ||
+    /\b429\b|\bRESOURCE_EXHAUSTED\b|rate.?limit|too many requests|free-tier quota/i.test(
+      info.rawMessage
+    );
+  const isTransient503 =
+    info.statusCode === 503 ||
+    info.grpcStatus === 'UNAVAILABLE' ||
+    /\b503\b|\bUNAVAILABLE\b|model is overloaded|temporarily unavailable|high demand/i.test(
+      info.rawMessage
+    );
+
+  return {
+    is429,
+    isTransient503,
+    shouldCascade: is429 || isTransient503,
+    statusCode: info.statusCode,
+  };
+}
+
+export class AllModelsExhaustedError extends Error {
+  readonly status = 429;
+  readonly code = 429;
+  readonly attemptedModels: string[];
+
+  constructor(attemptedModels: string[], message = USER_FRIENDLY_EXHAUSTED_MESSAGE) {
+    super(message);
+    this.name = 'AllModelsExhaustedError';
+    this.attemptedModels = attemptedModels;
+  }
+}
+
+export function formatAdminDiagnosticError(err: unknown): {
+  code: number | null;
+  summary: string;
+} {
+  const info = extractUpstreamErrorInfo(err);
+  const prefix = info.statusCode ? `HTTP ${info.statusCode}: ` : '';
+  const summary = info.cleanSummary.startsWith('HTTP ')
+    ? info.cleanSummary
+    : `${prefix}${info.cleanSummary}`;
+  return {
+    code: info.statusCode,
+    summary,
+  };
+}
+
+/**
+ * Sanitizes any AI error message for creator-facing responses so raw internal
+ * strings like "Gemini 4 Hydrogen" or "switch Reasoning to LOW" never leak to the UI,
+ * while ensuring auth/config errors (400/401/403/404) are NOT masked as "High traffic".
+ */
+export function sanitizeAiErrorMessageForUi(err: unknown): string {
+  if (err instanceof AllModelsExhaustedError) {
+    return USER_FRIENDLY_EXHAUSTED_MESSAGE;
+  }
+  const check = isRateLimitOrTransientOverloadError(err);
+  if (check.is429 || check.isTransient503) {
+    return USER_FRIENDLY_EXHAUSTED_MESSAGE;
+  }
+  const info = extractUpstreamErrorInfo(err);
+  if (info.isAuthOrConfigError) {
+    if (info.statusCode === 401 || info.statusCode === 403 || /API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED|billing/i.test(info.rawMessage)) {
+      return 'AI authentication or billing permission failed. Check Settings > AI Engine & Quota.';
+    }
+    if (info.statusCode === 404 || info.grpcStatus === 'NOT_FOUND') {
+      return 'The configured AI model or endpoint could not be found. Check Settings > AI Engine & Quota.';
+    }
+    if (info.statusCode === 400 || info.grpcStatus === 'INVALID_ARGUMENT') {
+      return 'The AI request parameters were rejected. Try simplifying your request.';
+    }
+    return 'AI configuration error. Check Settings > AI Engine & Quota.';
+  }
+  return info.cleanSummary
+    .replace(/gemini-4-hydrogen|Gemini 4 Hydrogen/gi, 'AI engine')
+    .replace(/switch Reasoning to LOW/gi, 'try again');
+}
+
+/**
+ * Heuristically infers the `AiRouterTask` from `generateContent` parameters when a caller
+ * invokes `ai.models.generateContent` through the smart client proxy without an explicit task tag.
+ */
+export function inferTaskFromGenerateParams(params: Record<string, any>): AiRouterTask {
+  const explicitTask = params?.__aiTask as AiRouterTask | undefined;
+  if (explicitTask) return explicitTask;
+
+  const ctx = getActiveAiRouterContext();
+  if (ctx.taskHint) return ctx.taskHint;
+
+  if (hasMultimodalVideoPayload(params?.contents)) {
+    return 'video-analyze';
+  }
+
+  const sysText = String(params?.config?.systemInstruction || '');
+  const contentPreview =
+    typeof params?.contents === 'string'
+      ? params.contents.slice(0, 600)
+      : JSON.stringify(params?.contents || '').slice(0, 600);
+  const combined = `${sysText}\n${contentPreview}`;
+
+  if (/Extract 1 to 3 concise web search queries/i.test(combined)) {
+    return 'query-extract';
+  }
+  if (/Voice DNA|spoken-language analyst|fillerHabits/i.test(combined)) {
+    return /inlineData|audio\//i.test(combined) ? 'voice-dna-analyze' : 'voice-dna-preview';
+  }
+  if (/Director Audit|retention audit|audit the creator's open script/i.test(combined)) {
+    return 'director-audit';
+  }
+  if (/Instagram Story|4-frame|Story sequence/i.test(combined)) {
+    return 'ig-stories';
+  }
+  if (/Carousel|slide deck|7-slide/i.test(combined)) {
+    return 'carousel';
+  }
+  if (/Hook Battle|score each hook/i.test(combined)) {
+    return 'hook-battle';
+  }
+  if (/Daily Pulse|recent outlier|format performance/i.test(combined)) {
+    return 'daily-pulse';
+  }
+  if (/Sparks|fast content sparks/i.test(combined)) {
+    return 'sparks';
+  }
+
+  return 'general';
+}
+
+export interface ExecuteRoutedGenerateContentOptions {
+  task?: AiRouterTask;
+  params: Record<string, any>;
+  provider?: AiProviderMode;
+  vertexPowerMode?: boolean;
+  routingProfile?: AiRoutingProfile;
+  singleModelProbe?: CascadeStep;
+  byokApiKey?: string;
+  deepReasoning?: boolean;
+  highDetailVideo?: boolean;
+  cooldownTracker?: ModelCooldownTracker;
+  backoffDelayMs?: number;
+  nowFn?: () => number;
+  /** Internal guard to prevent recursive cross-provider failover loops. */
+  disableCrossProviderFailover?: boolean;
+  /** Optional custom SDK invoke hook for deterministic unit testing without network calls. */
+  invokeModelFn?: (args: {
+    provider: AiProviderMode;
+    apiKey: string;
+    model: AiRouterModel;
+    thinkingLevel: AiThinkingLevelInput;
+    requestParams: Record<string, any>;
+  }) => Promise<any>;
+}
+
+export interface RoutedGenerateResult<T = any> {
+  response: T;
+  provider: AiProviderMode;
+  routingProfile: AiRoutingProfile;
+  modelUsed: AiRouterModel;
+  thinkingLevelUsed: AiThinkingLevelInput;
+  tier: AiRouterTier;
+  task: AiRouterTask;
+  attemptedModels: AiRouterModel[];
+  usedByok: boolean;
+}
+
+export interface AiRouterTelemetryEvent {
+  timestampIso: string;
+  task: AiRouterTask;
+  model: string;
+  tier: AiRouterTier | 'cache';
+  cachedHit: boolean;
+  promptTokens: number;
+  cachedContentTokens: number;
+  outputTokens: number;
+  thoughtsTokens: number;
+}
+
+export interface AiRouterSessionTelemetry {
+  keyScope: 'shared' | 'byok';
+  calls: number;
+  cacheHits: number;
+  cacheMisses: number;
+  totalPromptTokens: number;
+  totalCachedContentTokens: number;
+  totalOutputTokens: number;
+  totalThoughtsTokens: number;
+  lastModelUsed: string | null;
+  lastTier: AiRouterTier | 'cache' | null;
+  lastUpdatedAtIso: string | null;
+  updatedAt: number | null;
+  lastErrorCode: number | null;
+  lastErrorMessage: string | null;
+  lastErrorProvider: AiProviderMode | null;
+  lastErrorModel: string | null;
+  lastErrorAtIso: string | null;
+  structuredRepairCount: number;
+  structuredFallbackCount: number;
+  lastStructuredFailure: string | null;
+  lastStructuredFailureAtIso: string | null;
+  recentEvents: AiRouterTelemetryEvent[];
+}
+
+const MAX_RECENT_TELEMETRY_EVENTS = 25;
+const telemetryByScope = new Map<string, AiRouterSessionTelemetry>();
+
+function getOrCreateTelemetryBucket(keyScope: string): AiRouterSessionTelemetry {
+  let bucket = telemetryByScope.get(keyScope);
+  if (!bucket) {
+    bucket = {
+      keyScope: keyScope.startsWith('byok:') ? 'byok' : 'shared',
+      calls: 0,
+      cacheHits: 0,
+      cacheMisses: 0,
+      totalPromptTokens: 0,
+      totalCachedContentTokens: 0,
+      totalOutputTokens: 0,
+      totalThoughtsTokens: 0,
+      lastModelUsed: null,
+      lastTier: null,
+      lastUpdatedAtIso: null,
+      updatedAt: null,
+      lastErrorCode: null,
+      lastErrorMessage: null,
+      lastErrorProvider: null,
+      lastErrorModel: null,
+      lastErrorAtIso: null,
+      structuredRepairCount: 0,
+      structuredFallbackCount: 0,
+      lastStructuredFailure: null,
+      lastStructuredFailureAtIso: null,
+      recentEvents: [],
+    };
+    telemetryByScope.set(keyScope, bucket);
+  }
+  return bucket;
+}
+
+export function extractUsageMetadataTokens(response: unknown): {
+  promptTokens: number;
+  cachedContentTokens: number;
+  outputTokens: number;
+  thoughtsTokens: number;
+} {
+  const usage = ((response as any)?.usageMetadata ?? (response as any)?.usage_metadata ?? {}) as Record<
+    string,
+    unknown
+  >;
+  const toNonNegInt = (val: unknown): number => {
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+  };
+  return {
+    promptTokens: toNonNegInt(usage.promptTokenCount ?? usage.prompt_token_count),
+    cachedContentTokens: toNonNegInt(
+      usage.cachedContentTokenCount ?? usage.cached_content_token_count
+    ),
+    outputTokens: toNonNegInt(usage.candidatesTokenCount ?? usage.candidates_token_count),
+    thoughtsTokens: toNonNegInt(usage.thoughtsTokenCount ?? usage.thoughts_token_count),
+  };
+}
+
+function recordAiRouterUsage(params: {
+  keyScope: string;
+  task: AiRouterTask;
+  model: string;
+  tier: AiRouterTier;
+  response: unknown;
+}): void {
+  const bucket = getOrCreateTelemetryBucket(params.keyScope);
+  const tokens = extractUsageMetadataTokens(params.response);
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  bucket.calls += 1;
+  bucket.cacheMisses += 1;
+  bucket.totalPromptTokens += tokens.promptTokens;
+  bucket.totalCachedContentTokens += tokens.cachedContentTokens;
+  bucket.totalOutputTokens += tokens.outputTokens;
+  bucket.totalThoughtsTokens += tokens.thoughtsTokens;
+  bucket.lastModelUsed = params.model;
+  bucket.lastTier = params.tier;
+  bucket.lastUpdatedAtIso = nowIso;
+  bucket.updatedAt = nowMs;
+  bucket.lastErrorCode = null;
+  bucket.lastErrorMessage = null;
+  bucket.lastErrorProvider = null;
+  bucket.lastErrorModel = null;
+  bucket.lastErrorAtIso = null;
+  bucket.recentEvents.unshift({
+    timestampIso: nowIso,
+    task: params.task,
+    model: params.model,
+    tier: params.tier,
+    cachedHit: false,
+    ...tokens,
+  });
+  if (bucket.recentEvents.length > MAX_RECENT_TELEMETRY_EVENTS) {
+    bucket.recentEvents.length = MAX_RECENT_TELEMETRY_EVENTS;
+  }
+}
+
+export function recordAiRouterError(params: {
+  keyScope: string;
+  provider: AiProviderMode;
+  model: string;
+  err: unknown;
+}): void {
+  const bucket = getOrCreateTelemetryBucket(params.keyScope);
+  const diag = formatAdminDiagnosticError(params.err);
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  bucket.lastErrorCode = diag.code;
+  bucket.lastErrorMessage = diag.summary;
+  bucket.lastErrorProvider = params.provider;
+  bucket.lastErrorModel = params.model;
+  bucket.lastErrorAtIso = nowIso;
+  bucket.lastUpdatedAtIso = nowIso;
+  bucket.updatedAt = nowMs;
+}
+
+export function recordAiRouterCacheHit(params: {
+  byokApiKey?: string | null;
+  task: AiRouterTask;
+  modelUsed?: string;
+}): void {
+  const keyScope = ModelCooldownTracker.getKeyScope(params.byokApiKey);
+  const bucket = getOrCreateTelemetryBucket(keyScope);
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const model = params.modelUsed || 'cache';
+
+  bucket.cacheHits += 1;
+  bucket.lastTier = 'cache';
+  bucket.lastUpdatedAtIso = nowIso;
+  bucket.updatedAt = nowMs;
+  bucket.recentEvents.unshift({
+    timestampIso: nowIso,
+    task: params.task,
+    model,
+    tier: 'cache',
+    cachedHit: true,
+    promptTokens: 0,
+    cachedContentTokens: 0,
+    outputTokens: 0,
+    thoughtsTokens: 0,
+  });
+  if (bucket.recentEvents.length > MAX_RECENT_TELEMETRY_EVENTS) {
+    bucket.recentEvents.length = MAX_RECENT_TELEMETRY_EVENTS;
+  }
+}
+
+export function recordAiRouterStructuredRepair(params?: {
+  byokApiKey?: string | null;
+}): void {
+  const keyScope = ModelCooldownTracker.getKeyScope(params?.byokApiKey);
+  const bucket = getOrCreateTelemetryBucket(keyScope);
+  const nowMs = Date.now();
+  bucket.structuredRepairCount += 1;
+  bucket.lastUpdatedAtIso = new Date(nowMs).toISOString();
+  bucket.updatedAt = nowMs;
+}
+
+export function recordAiRouterStructuredFailure(params: {
+  byokApiKey?: string | null;
+  task: AiRouterTask;
+  reason: string;
+}): void {
+  const keyScope = ModelCooldownTracker.getKeyScope(params.byokApiKey);
+  const bucket = getOrCreateTelemetryBucket(keyScope);
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  bucket.structuredFallbackCount += 1;
+  bucket.lastStructuredFailure = `[${params.task}] ${scrubSecretFragments(params.reason).slice(0, 240)}`;
+  bucket.lastStructuredFailureAtIso = nowIso;
+  bucket.lastUpdatedAtIso = nowIso;
+  bucket.updatedAt = nowMs;
+}
+
+export function getAiRouterSessionTelemetry(byokApiKey?: string | null): AiRouterSessionTelemetry {
+  const keyScope = ModelCooldownTracker.getKeyScope(byokApiKey);
+  const bucket = getOrCreateTelemetryBucket(keyScope);
+  return {
+    ...bucket,
+    recentEvents: [...bucket.recentEvents],
+  };
+}
+
+export function clearAiRouterSessionTelemetryForTests(): void {
+  telemetryByScope.clear();
+}
+
+const sharedKeyPool = new GeminiKeyPool(
+  parseGeminiApiKeyPool(process.env as Record<string, string | undefined>)
+);
+const sdkClientCache = new Map<string, GoogleGenAI>();
+
+export function normalizeAiProviderMode(raw: unknown): AiProviderMode | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim().toLowerCase();
+  if (cleaned === 'ai_studio' || cleaned === 'vertex_ai') {
+    return cleaned;
+  }
+  return null;
+}
+
+export function getAiProviderDefaultFromEnv(
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>
+): AiProviderMode {
+  return normalizeAiProviderMode(env.AI_PROVIDER_DEFAULT) ?? 'ai_studio';
+}
+
+let activeServerAiProvider: AiProviderMode | null = null;
+let serverVertexPowerMode = true;
+
+export function getActiveServerAiProvider(
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>
+): AiProviderMode {
+  if (activeServerAiProvider) return activeServerAiProvider;
+  return getAiProviderDefaultFromEnv(env);
+}
+
+export function setServerAiProvider(provider: AiProviderMode): AiProviderMode {
+  const normalized = normalizeAiProviderMode(provider);
+  if (!normalized) {
+    throw new Error('Invalid AI provider mode. Expected "ai_studio" or "vertex_ai".');
+  }
+  activeServerAiProvider = normalized;
+  return activeServerAiProvider;
+}
+
+export function getVertexPowerMode(): boolean {
+  return serverVertexPowerMode;
+}
+
+export function setServerVertexPowerMode(enabled: boolean): boolean {
+  serverVertexPowerMode = Boolean(enabled);
+  return serverVertexPowerMode;
+}
+
+export function clearServerAiProviderForTests(): void {
+  activeServerAiProvider = null;
+  serverVertexPowerMode = true;
+  sdkClientCache.clear();
+}
+
+export function parseVertexCredentialsJson(raw?: string | null): Record<string, unknown> | null {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  if (!trimmed) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    throw new Error('GOOGLE_VERTEX_CREDENTIALS_JSON is not valid JSON.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('GOOGLE_VERTEX_CREDENTIALS_JSON must be a JSON service account object.');
+  }
+  const obj = parsed as Record<string, unknown>;
+  if (typeof obj.client_email !== 'string' || typeof obj.private_key !== 'string') {
+    throw new Error(
+      'GOOGLE_VERTEX_CREDENTIALS_JSON is missing required service account fields (client_email, private_key).'
+    );
+  }
+  const normalizedPrivateKey = obj.private_key
+    .replace(/\\r\\n/g, '\n')
+    .replace(/\\n/g, '\n');
+  return {
+    ...obj,
+    private_key: normalizedPrivateKey,
+  };
+}
+
+export function normalizeValidGcpProjectId(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  // GCP project IDs are lowercase alphanumeric/hyphens without spaces, or numeric project numbers
+  if (/^[a-z][a-z0-9-]{1,62}[a-z0-9]$/.test(trimmed) || /^\d{5,20}$/.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+
+export interface AiProviderReadiness {
+  aiStudio: {
+    ready: boolean;
+    keyCount: number;
+    missingEnvVars: string[];
+  };
+  vertexAi: {
+    ready: boolean;
+    projectConfigured: boolean;
+    projectSource: 'env' | 'credentials_json' | 'missing';
+    projectWarning?: string;
+    location: string;
+    authSource: 'service_account_json' | 'adc' | 'missing';
+    missingEnvVars: string[];
+    checklist: string[];
+  };
+}
+
+export function inspectAiProviderReadiness(
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>
+): AiProviderReadiness {
+  const pool = new GeminiKeyPool(parseGeminiApiKeyPool(env));
+  const fallbackKey = (env.GEMINI_API_KEY || '').trim();
+  const hasStudioKey = pool.hasKeys() || (Boolean(fallbackKey) && fallbackKey !== 'MY_GEMINI_API_KEY');
+  const keyCount = pool.size() || (hasStudioKey ? 1 : 0);
+
+  const location = (env.GOOGLE_CLOUD_LOCATION || DEFAULT_VERTEX_LOCATION).trim() || DEFAULT_VERTEX_LOCATION;
+
+  const rawCreds = (env.GOOGLE_VERTEX_CREDENTIALS_JSON || '').trim();
+  let parsedCreds: Record<string, unknown> | null = null;
+  let credentialsJsonValid = false;
+  let credentialsJsonError = false;
+  if (rawCreds) {
+    try {
+      parsedCreds = parseVertexCredentialsJson(rawCreds);
+      credentialsJsonValid = Boolean(parsedCreds);
+    } catch {
+      credentialsJsonError = true;
+    }
+  }
+
+  const rawEnvProject = (env.GOOGLE_CLOUD_PROJECT || env.GCLOUD_PROJECT || '').trim();
+  const validEnvProject = normalizeValidGcpProjectId(rawEnvProject);
+  const credsProjectId = normalizeValidGcpProjectId(parsedCreds?.project_id);
+  const resolvedProject = validEnvProject || credsProjectId;
+  const projectConfigured = Boolean(resolvedProject);
+  const projectSource: 'env' | 'credentials_json' | 'missing' = validEnvProject
+    ? 'env'
+    : credsProjectId
+      ? 'credentials_json'
+      : 'missing';
+  const projectWarning =
+    rawEnvProject && !validEnvProject
+      ? `GOOGLE_CLOUD_PROJECT="${rawEnvProject}" looks like a display name, not a valid lowercase GCP Project ID (e.g. gen-lang-client-...).`
+      : undefined;
+
+  const hasAdcRuntime = Boolean(
+    (env.K_SERVICE || '').trim() ||
+      (env.CLOUD_RUN_JOB || '').trim() ||
+      (env.GOOGLE_APPLICATION_CREDENTIALS || '').trim() ||
+      (env.FUNCTION_TARGET || '').trim()
+  );
+
+  const authSource: 'service_account_json' | 'adc' | 'missing' = credentialsJsonValid
+    ? 'service_account_json'
+    : hasAdcRuntime
+      ? 'adc'
+      : 'missing';
+
+  const vertexMissingEnvVars: string[] = [];
+  if (!projectConfigured) {
+    if (projectWarning) {
+      vertexMissingEnvVars.push(
+        `${projectWarning} Set GOOGLE_CLOUD_PROJECT to your lowercase Project ID or include project_id inside GOOGLE_VERTEX_CREDENTIALS_JSON.`
+      );
+    } else {
+      vertexMissingEnvVars.push(
+        'GOOGLE_CLOUD_PROJECT (or project_id inside GOOGLE_VERTEX_CREDENTIALS_JSON)'
+      );
+    }
+  }
+  if (credentialsJsonError) {
+    vertexMissingEnvVars.push('GOOGLE_VERTEX_CREDENTIALS_JSON (invalid JSON)');
+  } else if (authSource === 'missing') {
+    vertexMissingEnvVars.push('GOOGLE_VERTEX_CREDENTIALS_JSON or Cloud Run ADC');
+  }
+
+  return {
+    aiStudio: {
+      ready: hasStudioKey,
+      keyCount,
+      missingEnvVars: hasStudioKey ? [] : ['GEMINI_API_KEY'],
+    },
+    vertexAi: {
+      ready: projectConfigured && authSource !== 'missing' && !credentialsJsonError,
+      projectConfigured,
+      projectSource,
+      ...(projectWarning ? { projectWarning } : {}),
+      location,
+      authSource,
+      missingEnvVars: vertexMissingEnvVars,
+      checklist: [
+        'GOOGLE_CLOUD_PROJECT (lowercase Project ID, or project_id inside GOOGLE_VERTEX_CREDENTIALS_JSON)',
+        'GOOGLE_CLOUD_LOCATION=global',
+        'GOOGLE_VERTEX_CREDENTIALS_JSON or Cloud Run ADC',
+      ],
+    },
+  };
+}
+
+export function resolveEffectiveProviderAndKey(options?: {
+  provider?: AiProviderMode;
+  byokApiKey?: string | null;
+}): {
+  provider: AiProviderMode;
+  usedByok: boolean;
+  byokApiKey: string;
+} {
+  const ctx = getActiveAiRouterContext();
+  const byokKey = String(options?.byokApiKey ?? ctx.byokApiKey ?? '').trim();
+  if (byokKey) {
+    // BYOK Precedence: always honor user's personal Gemini key via AI Studio
+    return {
+      provider: 'ai_studio',
+      usedByok: true,
+      byokApiKey: byokKey,
+    };
+  }
+  return {
+    provider: options?.provider ?? ctx.provider ?? getActiveServerAiProvider(),
+    usedByok: false,
+    byokApiKey: '',
+  };
+}
+
+export interface GetGenAIClientOptions {
+  provider?: AiProviderMode;
+  apiKey?: string;
+  apiVersion?: string;
+  project?: string;
+  location?: string;
+  credentialsJson?: string;
+  env?: Record<string, string | undefined>;
+}
+
+export interface BuiltGenAIClientConfig {
+  provider: AiProviderMode;
+  cacheKey: string;
+  sdkOptions: {
+    vertexai: boolean;
+    apiKey?: string;
+    project?: string;
+    location?: string;
+    apiVersion?: string;
+    googleAuthOptions?: { credentials: Record<string, unknown> };
+    httpOptions: { headers: Record<string, string> };
+  };
+}
+
+export function buildGenAIClientConfig(options: GetGenAIClientOptions = {}): BuiltGenAIClientConfig {
+  const env = options.env ?? (process.env as Record<string, string | undefined>);
+  const explicitApiKey = typeof options.apiKey === 'string' ? options.apiKey.trim() : '';
+  const ctx = getActiveAiRouterContext();
+  const contextByok = (ctx.byokApiKey || '').trim();
+  const suppliedUserKey = explicitApiKey || contextByok;
+
+  // BYOK Precedence: any personal user key always uses AI Studio mode
+  const effectiveProvider: AiProviderMode = suppliedUserKey
+    ? 'ai_studio'
+    : options.provider ?? ctx.provider ?? getActiveServerAiProvider(env);
+
+  if (effectiveProvider === 'vertex_ai') {
+    const rawCreds = options.credentialsJson ?? env.GOOGLE_VERTEX_CREDENTIALS_JSON;
+    const parsedCredentials = parseVertexCredentialsJson(rawCreds);
+    const credsProjectId = normalizeValidGcpProjectId(parsedCredentials?.project_id);
+    const rawProjectInput =
+      (options.project || '').trim() ||
+      (env.GOOGLE_CLOUD_PROJECT || '').trim() ||
+      (env.GCLOUD_PROJECT || '').trim();
+    const validExplicitOrEnvProject =
+      normalizeValidGcpProjectId(options.project) ||
+      normalizeValidGcpProjectId(env.GOOGLE_CLOUD_PROJECT) ||
+      normalizeValidGcpProjectId(env.GCLOUD_PROJECT);
+    const project = validExplicitOrEnvProject || credsProjectId;
+    if (!project) {
+      if (rawProjectInput) {
+        throw new Error(
+          `Vertex AI requires GOOGLE_CLOUD_PROJECT to be a lowercase GCP Project ID (got display name "${rawProjectInput}"), or provide project_id inside GOOGLE_VERTEX_CREDENTIALS_JSON.`
+        );
+      }
+      throw new Error(
+        'Vertex AI requires GOOGLE_CLOUD_PROJECT (or project_id inside GOOGLE_VERTEX_CREDENTIALS_JSON).'
+      );
+    }
+    const location =
+      (options.location || '').trim() ||
+      (env.GOOGLE_CLOUD_LOCATION || '').trim() ||
+      DEFAULT_VERTEX_LOCATION;
+    const credHash = parsedCredentials
+      ? crypto
+          .createHash('sha256')
+          .update(String(parsedCredentials.client_email || '') + String(parsedCredentials.private_key_id || ''))
+          .digest('hex')
+          .slice(0, 12)
+      : 'adc';
+
+    // Never pass apiKey in Vertex mode so GoogleGenAI uses OAuth (service account JSON or ADC) cleanly
+    return {
+      provider: 'vertex_ai',
+      cacheKey: `vertex_ai::${project}::${location}::${credHash}::${options.apiVersion || 'default'}`,
+      sdkOptions: {
+        vertexai: true,
+        project,
+        location,
+        ...(parsedCredentials ? { googleAuthOptions: { credentials: parsedCredentials } } : {}),
+        ...(options.apiVersion ? { apiVersion: options.apiVersion } : {}),
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      },
+    };
+  }
+
+  const effectiveApiKey = suppliedUserKey || resolveSharedApiKey(new Set(), env);
+  const keyHash = crypto.createHash('sha256').update(effectiveApiKey).digest('hex').slice(0, 12);
+  return {
+    provider: 'ai_studio',
+    cacheKey: `ai_studio::${keyHash}::${options.apiVersion || 'default'}`,
+    sdkOptions: {
+      vertexai: false,
+      apiKey: effectiveApiKey,
+      ...(options.apiVersion ? { apiVersion: options.apiVersion } : {}),
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    },
+  };
+}
+
+export function getGenAIClient(options: GetGenAIClientOptions = {}): GoogleGenAI {
+  const built = buildGenAIClientConfig(options);
+  let client = sdkClientCache.get(built.cacheKey);
+  if (!client) {
+    client = new GoogleGenAI(built.sdkOptions as any);
+    sdkClientCache.set(built.cacheKey, client);
+  }
+  return client;
+}
+
+export function getOrCreateRawSdkClient(apiKey: string, apiVersion?: string): GoogleGenAI {
+  return getGenAIClient({
+    provider: 'ai_studio',
+    apiKey,
+    apiVersion,
+  });
+}
+
+function resolveSharedApiKey(
+  exclude = new Set<string>(),
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>
+): string {
+  const pool =
+    env === (process.env as Record<string, string | undefined>)
+      ? sharedKeyPool
+      : new GeminiKeyPool(parseGeminiApiKeyPool(env));
+  const fromPool = pool.pickKey(Date.now(), exclude);
+  if (fromPool) return fromPool;
+  const fallback = (env.GEMINI_API_KEY || '').trim();
+  if (fallback && fallback !== 'MY_GEMINI_API_KEY') return fallback;
+  throw new Error('GEMINI_API_KEY is not configured on the server.');
+}
+
+export function estimateBase64ByteLength(rawByteSize: number): number {
+  if (!Number.isFinite(rawByteSize) || rawByteSize <= 0) return 0;
+  return Math.ceil(rawByteSize / 3) * 4;
+}
+
+export function validateVertexInlineMediaBytes(
+  byteSize: number,
+  mediaLabel = 'media file',
+  encodedBase64Bytes?: number
+): { valid: boolean; error?: string; estimatedBase64Bytes?: number } {
+  if (!Number.isFinite(byteSize) || byteSize <= 0) {
+    return { valid: false, error: `Invalid ${mediaLabel} payload.` };
+  }
+  const estimatedB64 =
+    typeof encodedBase64Bytes === 'number' && Number.isFinite(encodedBase64Bytes)
+      ? encodedBase64Bytes
+      : estimateBase64ByteLength(byteSize);
+
+  if (byteSize > MAX_VERTEX_INLINE_MEDIA_BYTES || estimatedB64 > MAX_VERTEX_INLINE_BASE64_BYTES) {
+    const rawMb = (byteSize / (1024 * 1024)).toFixed(1);
+    const b64Mb = (estimatedB64 / (1024 * 1024)).toFixed(1);
+    return {
+      valid: false,
+      estimatedBase64Bytes: estimatedB64,
+      error: `This ${mediaLabel} (${rawMb} MB binary, ~${b64Mb} MB base64-encoded) exceeds Vertex AI's 20 MB inline payload limit (max 14 MB binary / 19.2 MB base64). Compress or trim it under 12 MB, or switch AI Provider to AI Studio in Developer Mode.`,
+    };
+  }
+  return { valid: true, estimatedBase64Bytes: estimatedB64 };
+}
+
+export interface LiveSessionClientResolution {
+  client: GoogleGenAI;
+  model: typeof LIVE_API_MODEL;
+  provider: 'ai_studio';
+  usedByok: boolean;
+  notice?: string;
+}
+
+/**
+ * Centralized Gemini Live API client factory (`apiVersion: 'v1beta'`, `gemini-4-live`).
+ * Uses cached SDK instances via `getGenAIClient` with `'User-Agent': 'aistudio-build'`,
+ * honors BYOK keys, and gracefully handles Vertex AI mode by falling back to the AI Studio
+ * key pool (or surfacing a clear banner when no AI Studio key is configured).
+ */
+export function createLiveSessionClient(options?: {
+  byokApiKey?: string | null;
+  env?: Record<string, string | undefined>;
+}): LiveSessionClientResolution {
+  const env = options?.env ?? (process.env as Record<string, string | undefined>);
+  const { provider: activeProvider, usedByok, byokApiKey } = resolveEffectiveProviderAndKey({
+    byokApiKey: options?.byokApiKey,
+  });
+
+  let apiKey = byokApiKey;
+  let notice: string | undefined;
+
+  if (!apiKey) {
+    try {
+      apiKey = resolveSharedApiKey(new Set(), env);
+      if (activeProvider === 'vertex_ai') {
+        notice =
+          'Live Voice Co-Director routed via Gemini Live v1beta (AI Studio channel) while Vertex AI is active.';
+      }
+    } catch {
+      if (activeProvider === 'vertex_ai') {
+        throw new Error(
+          'Live Voice Co-Director requires Gemini Live v1beta (AI Studio key or personal BYOK key in Settings). Vertex AI direct Live streaming is not enabled on this server.'
+        );
+      }
+      throw new Error('GEMINI_API_KEY is not configured on the server for Live Voice.');
+    }
+  }
+
+  const client = getGenAIClient({
+    provider: 'ai_studio',
+    apiKey,
+    apiVersion: 'v1beta',
+    env,
+  });
+
+  // Record session start in router telemetry
+  const keyScope = ModelCooldownTracker.getKeyScope(usedByok ? byokApiKey : undefined);
+  const bucket = getOrCreateTelemetryBucket(keyScope);
+  const nowMs = Date.now();
+  bucket.calls += 1;
+  bucket.lastModelUsed = LIVE_API_MODEL;
+  bucket.lastTier = 'creative';
+  bucket.lastUpdatedAtIso = new Date(nowMs).toISOString();
+  bucket.updatedAt = nowMs;
+  bucket.recentEvents.unshift({
+    timestampIso: bucket.lastUpdatedAtIso,
+    task: 'voice-turn',
+    model: LIVE_API_MODEL,
+    tier: 'creative',
+    cachedHit: false,
+    promptTokens: 0,
+    cachedContentTokens: 0,
+    outputTokens: 0,
+    thoughtsTokens: 0,
+  });
+  if (bucket.recentEvents.length > MAX_RECENT_TELEMETRY_EVENTS) {
+    bucket.recentEvents.length = MAX_RECENT_TELEMETRY_EVENTS;
+  }
+
+  return {
+    client,
+    model: LIVE_API_MODEL,
+    provider: 'ai_studio',
+    usedByok,
+    ...(notice ? { notice } : {}),
+  };
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Centralized execution engine for ALL Gemini calls across YouTuMax.
+ * Routes by task tier (`heavy` -> `gemini-4-hydrogen`, `creative` -> `gemini-3.8-flash`,
+ * `utility` -> `gemini-3.5-flash-lite`), enforces thinkingConfig & sampling rules,
+ * isolates per-provider 50s cooldowns, and automatically cascades across models on 429 / 503.
+ */
+export async function executeRoutedGenerateContent<T = any>(
+  options: ExecuteRoutedGenerateContentOptions
+): Promise<RoutedGenerateResult<T>> {
+  const ctx = getActiveAiRouterContext();
+  const task = options.task || inferTaskFromGenerateParams(options.params);
+  const {
+    provider: effectiveProvider,
+    usedByok,
+    byokApiKey: byokKey,
+  } = resolveEffectiveProviderAndKey({
+    provider: options.provider,
+    byokApiKey: options.byokApiKey,
+  });
+
+  const keyScope = ModelCooldownTracker.getKeyScope(byokKey || undefined);
+  const cooldownScope = `${effectiveProvider}::${keyScope}`;
+  const deepReasoning = Boolean(options.deepReasoning ?? ctx.deepReasoning);
+  const highDetailVideo = Boolean(
+    options.highDetailVideo ??
+      ctx.highDetailVideo ??
+      options.params?.__highDetailVideo
+  );
+  const tracker = options.cooldownTracker ?? globalModelCooldownTracker;
+  const nowFn = options.nowFn ?? Date.now;
+  const backoffDelayMs = options.backoffDelayMs ?? 350;
+  const routingProfile: AiRoutingProfile =
+    options.routingProfile ??
+    resolveActiveAiRoutingProfile({
+      provider: effectiveProvider,
+      byokApiKey: byokKey,
+      vertexPowerMode: options.vertexPowerMode,
+    });
+
+  const route = resolveTaskTierAndCascade(task, {
+    deepReasoning,
+    routingProfile,
+    provider: effectiveProvider,
+    byokApiKey: byokKey,
+    vertexPowerMode: options.vertexPowerMode,
+  });
+  const hasVideo = hasMultimodalVideoPayload(options.params?.contents);
+
+  const attemptedModels: AiRouterModel[] = [];
+  let lastError: unknown = null;
+
+  // Diagnostic single-model probes ('byok-validate' or explicit singleModelProbe) run 1 attempt without cascading
+  const isSingleModelProbe = task === 'byok-validate' || Boolean(options.singleModelProbe);
+  const activeCascade = isSingleModelProbe
+    ? [options.singleModelProbe ?? route.cascade[0]]
+    : route.cascade.filter(
+        (step) => !tracker.isCoolingDown(cooldownScope, step.model, nowFn())
+      );
+
+  // If every single model in the cascade is currently in cooldown, try the last fallback step once
+  const stepsToRun: CascadeStep[] =
+    activeCascade.length > 0
+      ? activeCascade
+      : [route.cascade[route.cascade.length - 1]];
+
+  for (let stepIndex = 0; stepIndex < stepsToRun.length; stepIndex++) {
+    const step = stepsToRun[stepIndex];
+    const hasMoreStepsInCascade = stepIndex < stepsToRun.length - 1;
+    attemptedModels.push(step.model);
+
+    const sanitizedConfig = buildSanitizedModelConfig({
+      model: step.model,
+      thinkingLevel: step.thinkingLevel,
+      rawConfig: options.params?.config,
+      task,
+      routingProfile,
+      highDetailVideo,
+      hasVideoPayload: hasVideo,
+      prefixBlocks: {
+        staticSystemPrefix: ctx.staticSystemPrefix,
+        creatorProfilePrefix: ctx.creatorProfilePrefix,
+        voiceDnaPrefix: ctx.voiceDnaPrefix,
+        creatorMemoryPrefix: ctx.creatorMemoryPrefix,
+        directorQualityGateBlock: shouldAttachDirectorQualityGate(task)
+          ? buildDirectorQualityGatePrefix()
+          : undefined,
+      },
+    });
+
+    const cleanParams: Record<string, any> = {
+      ...options.params,
+      model: step.model,
+      config: sanitizedConfig,
+    };
+    delete cleanParams.__aiTask;
+    delete cleanParams.__highDetailVideo;
+
+    const triedSharedKeys = new Set<string>();
+    const maxAttempts = isSingleModelProbe ? 1 : 2;
+
+    // Max 1 short backoff retry per fallback step (never infinite loops)
+    for (let stepAttempt = 0; stepAttempt < maxAttempts; stepAttempt++) {
+      let apiKey = '';
+      if (effectiveProvider === 'ai_studio') {
+        apiKey = usedByok ? byokKey : resolveSharedApiKey(triedSharedKeys);
+        if (!usedByok) {
+          triedSharedKeys.add(apiKey);
+        }
+      }
+
+      try {
+        const response = options.invokeModelFn
+          ? await options.invokeModelFn({
+              provider: effectiveProvider,
+              apiKey,
+              model: step.model,
+              thinkingLevel: step.thinkingLevel,
+              requestParams: cleanParams,
+            })
+          : await getGenAIClient({
+              provider: effectiveProvider,
+              apiKey: effectiveProvider === 'ai_studio' ? apiKey : undefined,
+            }).models.generateContent(cleanParams as any);
+
+        recordAiRouterUsage({
+          keyScope,
+          task,
+          model: step.model,
+          tier: route.tier,
+          response,
+        });
+
+        return {
+          response: response as T,
+          provider: effectiveProvider,
+          routingProfile,
+          modelUsed: step.model,
+          thinkingLevelUsed: step.thinkingLevel,
+          tier: route.tier,
+          task,
+          attemptedModels,
+          usedByok,
+        };
+      } catch (err) {
+        lastError = err;
+        const diag = formatAdminDiagnosticError(err);
+        recordAiRouterError({
+          keyScope,
+          provider: effectiveProvider,
+          model: step.model,
+          err,
+        });
+
+        const classification = isRateLimitOrTransientOverloadError(err);
+        const isFallbackStepNotFound =
+          stepIndex > 0 && hasMoreStepsInCascade && diag.code === 404;
+
+        if (!classification.shouldCascade && !isFallbackStepNotFound) {
+          // Stop immediately on 400/401/403/404 or non-rate-limit errors instead of retrying all 3 models
+          console.error(
+            `[aiRouter] Upstream error provider=${effectiveProvider} model=${step.model} task=${task} status=${diag.code ?? 'unknown'}: ${diag.summary}`
+          );
+          throw err;
+        }
+
+        if (isFallbackStepNotFound) {
+          console.warn(
+            `[aiRouter] Fallback model unavailable (${diag.code}) provider=${effectiveProvider} model=${step.model} task=${task}; continuing cascade.`
+          );
+          break;
+        }
+
+        if (isSingleModelProbe) {
+          console.error(
+            `[aiRouter] Upstream error provider=${effectiveProvider} model=${step.model} task=${task} status=${diag.code ?? 'unknown'}: ${diag.summary}`
+          );
+          break;
+        }
+
+        // Recoverable 429 / 503 during cascade: log as warning (not fatal error) while retrying or failing over
+        console.warn(
+          `[aiRouter] Transient upstream ${diag.code ?? 'overload'} provider=${effectiveProvider} model=${step.model} task=${task} — retrying/cascading: ${diag.summary}`
+        );
+
+        if (classification.is429) {
+          if (effectiveProvider === 'ai_studio' && !usedByok) {
+            sharedKeyPool.markRateLimited(apiKey, DEFAULT_MODEL_COOLDOWN_MS, nowFn());
+            // If the shared key pool has another healthy key not yet tried on this step, allow 1 fast retry
+            if (stepAttempt === 0 && sharedKeyPool.size() > triedSharedKeys.size) {
+              if (backoffDelayMs > 0) await sleep(backoffDelayMs);
+              continue;
+            }
+          }
+          // Mark this model in cooldown for 50s under this provider + keyScope and cascade after brief jittered backoff
+          tracker.markRateLimited(cooldownScope, step.model, DEFAULT_MODEL_COOLDOWN_MS, nowFn());
+          if (effectiveProvider === 'vertex_ai' && backoffDelayMs > 0) {
+            const jitterMs = Math.floor(Math.random() * 200);
+            await sleep(Math.min(600, backoffDelayMs) + jitterMs);
+          }
+          break;
+        }
+
+        // Transient 503/overload: allow 1 short backoff on the current model before cascading
+        if (stepAttempt === 0) {
+          if (backoffDelayMs > 0) await sleep(backoffDelayMs);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  // Only wrap as AllModelsExhaustedError when failure was genuinely rate-limit / 503 overload
+  const failureCheck = isRateLimitOrTransientOverloadError(lastError);
+  if (failureCheck.shouldCascade) {
+    // Automatic cross-provider failover: if Vertex AI exhausts all cascade models on 429/503
+    // and the server also has an AI Studio key configured, seamlessly fail over once to AI Studio.
+    if (
+      effectiveProvider === 'vertex_ai' &&
+      !usedByok &&
+      !isSingleModelProbe &&
+      !options.disableCrossProviderFailover &&
+      inspectAiProviderReadiness().aiStudio.ready
+    ) {
+      console.warn(
+        `[aiRouter] Vertex AI exhausted (${attemptedModels.join(' -> ')}) on task=${task}; failing over automatically to ai_studio.`
+      );
+      try {
+        const failoverResult = await executeRoutedGenerateContent<T>({
+          ...options,
+          provider: 'ai_studio',
+          routingProfile: 'lean',
+          disableCrossProviderFailover: true,
+        });
+        return {
+          ...failoverResult,
+          attemptedModels: [...attemptedModels, ...failoverResult.attemptedModels],
+        };
+      } catch (failoverErr) {
+        lastError = failoverErr;
+      }
+    }
+
+    const finalDiag = formatAdminDiagnosticError(lastError);
+    console.error(
+      `[aiRouter] Exhausted all models provider=${effectiveProvider} task=${task} attempted=${attemptedModels.join(',')} status=${finalDiag.code ?? 429}: ${finalDiag.summary}`
+    );
+    throw new AllModelsExhaustedError(attemptedModels, USER_FRIENDLY_EXHAUSTED_MESSAGE);
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError || 'AI request failed.'));
+}
+
+/**
+ * Creates a drop-in `GoogleGenAI`-compatible proxy client whose `.models.generateContent`
+ * automatically routes through `executeRoutedGenerateContent` (Tier 1 / Tier 2 / Tier 3 + 429 cascade).
+ */
+export function createRoutedGenAIClient(defaultTask?: AiRouterTask): GoogleGenAI {
+  const { provider, byokApiKey } = resolveEffectiveProviderAndKey();
+  let baseClient: GoogleGenAI;
+  try {
+    baseClient = getGenAIClient({
+      provider,
+      apiKey: provider === 'ai_studio' ? byokApiKey || undefined : undefined,
+    });
+  } catch {
+    baseClient = getGenAIClient({
+      provider: 'ai_studio',
+      apiKey: 'ROUTED_CLIENT_PLACEHOLDER',
+    });
+  }
+
+  const routedModels = new Proxy(baseClient.models, {
+    get(target, prop, receiver) {
+      if (prop === 'generateContent') {
+        return async (params: Record<string, any>) => {
+          const result = await executeRoutedGenerateContent({
+            task: (params?.__aiTask as AiRouterTask | undefined) || defaultTask,
+            params,
+          });
+          return result.response;
+        };
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+
+  return new Proxy(baseClient, {
+    get(target, prop, receiver) {
+      if (prop === 'models') return routedModels;
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+export interface ValidateByokKeyResult {
+  valid: boolean;
+  modelTested: typeof TIER_3_UTILITY_MODEL;
+  error?: string;
+}
+
+/**
+ * Runs a tiny 1-token validation call on `gemini-3.5-flash-lite` (`Tier 3 utility`)
+ * to verify a user's BYOK Google AI Studio key before saving.
+ */
+export async function validateUserGeminiApiKey(
+  rawApiKey: string,
+  invokeFn?: (apiKey: string) => Promise<unknown>
+): Promise<ValidateByokKeyResult> {
+  const trimmed = String(rawApiKey || '').trim();
+  if (!trimmed || trimmed.length < 16) {
+    return {
+      valid: false,
+      modelTested: TIER_3_UTILITY_MODEL,
+      error: 'Please enter a valid Google AI Studio API key.',
+    };
+  }
+
+  try {
+    if (invokeFn) {
+      await invokeFn(trimmed);
+    } else {
+      const client = getGenAIClient({ provider: 'ai_studio', apiKey: trimmed });
+      await client.models.generateContent({
+        model: TIER_3_UTILITY_MODEL,
+        contents: 'Reply with OK',
+        config: {
+          maxOutputTokens: 16,
+          thinkingConfig: {
+            thinkingLevel: toSdkThinkingLevel(TIER_3_UTILITY_MODEL, 'minimal'),
+          },
+        },
+      });
+    }
+    return {
+      valid: true,
+      modelTested: TIER_3_UTILITY_MODEL,
+    };
+  } catch (err) {
+    const rawMsg = String((err as any)?.message || err || '');
+    if (/API_KEY_INVALID|invalid api key|400|401|403|PERMISSION_DENIED/i.test(rawMsg)) {
+      return {
+        valid: false,
+        modelTested: TIER_3_UTILITY_MODEL,
+        error: 'API key was rejected by Google AI Studio. Double-check the key and try again.',
+      };
+    }
+    return {
+      valid: false,
+      modelTested: TIER_3_UTILITY_MODEL,
+      error: sanitizeAiErrorMessageForUi(err),
+    };
+  }
+}
+
+export interface TestActiveProviderResult {
+  ok: boolean;
+  provider: AiProviderMode;
+  routingProfile: AiRoutingProfile;
+  activeRoutingProfileLabel: string;
+  providerLabel: string;
+  location?: string;
+  modelResponded: AiRouterModel;
+  status: 'Connected' | 'Error';
+  latencyMs: number;
+  errorCode?: number | null;
+  error?: string;
+}
+
+/**
+ * Runs a lightweight diagnostic request against the active server provider:
+ * - On `vertex_power`: pings `gemini-4-hydrogen` (`LOW`)
+ * - On `lean` (`ai_studio` or lean Vertex): pings `gemini-3.5-flash-lite` (`MINIMAL`)
+ */
+export async function testActiveAiProvider(options?: {
+  provider?: AiProviderMode;
+  vertexPowerMode?: boolean;
+  env?: Record<string, string | undefined>;
+  invokeModelFn?: ExecuteRoutedGenerateContentOptions['invokeModelFn'];
+}): Promise<TestActiveProviderResult> {
+  const env = options?.env ?? (process.env as Record<string, string | undefined>);
+  const targetProvider = options?.provider ?? getActiveServerAiProvider(env);
+  const routingProfile = resolveActiveAiRoutingProfile({
+    provider: targetProvider,
+    byokApiKey: '',
+    vertexPowerMode: options?.vertexPowerMode,
+  });
+  const activeRoutingProfileLabel =
+    routingProfile === 'vertex_power' ? 'Vertex Max Power' : 'AI Studio Lean';
+  const probeStep: CascadeStep =
+    routingProfile === 'vertex_power'
+      ? { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' }
+      : { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' };
+  const probeMaxTokens = routingProfile === 'vertex_power' ? 64 : 16;
+
+  const vertexLocation =
+    (env.GOOGLE_CLOUD_LOCATION || DEFAULT_VERTEX_LOCATION).trim() || DEFAULT_VERTEX_LOCATION;
+  const providerLabel =
+    targetProvider === 'vertex_ai' ? `Vertex AI — ${vertexLocation}` : 'AI Studio';
+  const startedAt = Date.now();
+
+  try {
+    const result = await executeRoutedGenerateContent({
+      task: 'byok-validate',
+      provider: targetProvider,
+      routingProfile,
+      vertexPowerMode: options?.vertexPowerMode,
+      singleModelProbe: probeStep,
+      byokApiKey: '',
+      backoffDelayMs: 0,
+      invokeModelFn: options?.invokeModelFn,
+      params: {
+        contents: 'Reply with OK',
+        config: {
+          maxOutputTokens: probeMaxTokens,
+        },
+      },
+    });
+
+    return {
+      ok: true,
+      provider: targetProvider,
+      routingProfile,
+      activeRoutingProfileLabel,
+      providerLabel,
+      ...(targetProvider === 'vertex_ai' ? { location: vertexLocation } : {}),
+      modelResponded: result.modelUsed,
+      status: 'Connected',
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      errorCode: null,
+    };
+  } catch (err) {
+    const diag = formatAdminDiagnosticError(err);
+    return {
+      ok: false,
+      provider: targetProvider,
+      routingProfile,
+      activeRoutingProfileLabel,
+      providerLabel,
+      ...(targetProvider === 'vertex_ai' ? { location: vertexLocation } : {}),
+      modelResponded: probeStep.model,
+      status: 'Error',
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      errorCode: diag.code,
+      error: diag.summary,
+    };
+  }
+}
+
+export function stripMarkdownCodeFences(raw: string): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+
+  const fencedMatch = trimmed.match(/```(?:json|JSON)?\s*([\s\S]*?)```/);
+  if (fencedMatch && fencedMatch[1]) {
+    return fencedMatch[1].trim();
+  }
+
+  let cleaned = trimmed
+    .replace(/^```(?:json|JSON)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  if (!cleaned.startsWith('{') && !cleaned.startsWith('[')) {
+    const firstObj = cleaned.indexOf('{');
+    const firstArr = cleaned.indexOf('[');
+    const candidates = [firstObj, firstArr].filter((i) => i >= 0);
+    if (candidates.length > 0) {
+      const start = Math.min(...candidates);
+      const endObj = cleaned.lastIndexOf('}');
+      const endArr = cleaned.lastIndexOf(']');
+      const end = Math.max(endObj, endArr);
+      if (end > start) {
+        cleaned = cleaned.slice(start, end + 1).trim();
+      }
+    }
+  }
+
+  return cleaned;
+}
+
+function extractResponseTextFromRouted(response: any): string {
+  if (!response) return '';
+  if (typeof response.text === 'string') return response.text;
+  if (typeof response.text === 'function') {
+    try {
+      return String(response.text() || '');
+    } catch {
+      return '';
+    }
+  }
+  const partText = response.candidates?.[0]?.content?.parts
+    ?.map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+    .join('');
+  return typeof partText === 'string' ? partText : '';
+}
+
+function extractFinishReasonFromRouted(response: any): string {
+  return String(
+    response?.candidates?.[0]?.finishReason ??
+      response?.candidates?.[0]?.finish_reason ??
+      ''
+  ).toUpperCase();
+}
+
+export interface SafeStructuredValidationResult {
+  ok: boolean;
+  errors?: string[];
+}
+
+export interface SafeStructuredCallOptions<T> {
+  task: AiRouterTask;
+  contents: any;
+  systemInstruction?: string;
+  responseSchema: Record<string, unknown>;
+  validate?: (parsed: unknown) => SafeStructuredValidationResult;
+  buildFallback: (reason: string) => T;
+  provider?: AiProviderMode;
+  vertexPowerMode?: boolean;
+  routingProfile?: AiRoutingProfile;
+  byokApiKey?: string;
+  deepReasoning?: boolean;
+  highDetailVideo?: boolean;
+  maxOutputTokens?: number;
+  skipCreatorContext?: boolean;
+  throwOnQuotaOrAuthError?: boolean;
+  cooldownTracker?: ModelCooldownTracker;
+  backoffDelayMs?: number;
+  invokeModelFn?: ExecuteRoutedGenerateContentOptions['invokeModelFn'];
+}
+
+export interface SafeStructuredCallResult<T> {
+  ok: boolean;
+  usedFallback: boolean;
+  repaired: boolean;
+  data: T;
+  modelUsed: string;
+  routingProfile: AiRoutingProfile;
+  failureReason?: string;
+  retryable: boolean;
+}
+
+function evaluateStructuredCandidate<T>(
+  rawText: string,
+  finishReason: string,
+  validate?: (parsed: unknown) => SafeStructuredValidationResult
+): {
+  valid: boolean;
+  parsed?: T;
+  errors: string[];
+  clippedByTokens: boolean;
+} {
+  const clippedByTokens = finishReason === 'MAX_TOKENS';
+  const stripped = stripMarkdownCodeFences(rawText);
+  if (!stripped) {
+    return {
+      valid: false,
+      errors: [clippedByTokens ? 'Output clipped mid-generation (MAX_TOKENS).' : 'Empty JSON payload returned.'],
+      clippedByTokens,
+    };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stripped);
+  } catch (err) {
+    return {
+      valid: false,
+      errors: [
+        clippedByTokens
+          ? `Output clipped at MAX_TOKENS: ${(err as Error)?.message || 'SyntaxError'}`
+          : `JSON syntax error: ${(err as Error)?.message || 'Invalid JSON'}`,
+      ],
+      clippedByTokens,
+    };
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    return {
+      valid: false,
+      errors: ['Parsed JSON root must be a non-null object or array.'],
+      clippedByTokens,
+    };
+  }
+
+  if (validate) {
+    const check = validate(parsed);
+    if (!check.ok) {
+      return {
+        valid: false,
+        errors: check.errors && check.errors.length > 0 ? check.errors : ['Schema validation failed.'],
+        clippedByTokens,
+      };
+    }
+  }
+
+  if (clippedByTokens) {
+    return {
+      valid: false,
+      errors: ['Response hit MAX_TOKENS limit and may be truncated.'],
+      clippedByTokens: true,
+    };
+  }
+
+  return {
+    valid: true,
+    parsed: parsed as T,
+    errors: [],
+    clippedByTokens: false,
+  };
+}
+
+/**
+ * Zero-error self-healing structured JSON execution wrapper:
+ * 1. Calls `executeRoutedGenerateContent` enforcing `responseMimeType: "application/json"` + `responseSchema`.
+ * 2. Strips markdown fences, parses JSON, and runs deterministic validation + `finishReason !== "MAX_TOKENS"`.
+ * 3. On malformed/clipped/invalid payload, triggers ONE invisible self-repair call (`task: "json-cleanup"`)
+ *    sending ONLY the malformed payload + exact errors + target schema.
+ * 4. If even repair fails, logs `lastStructuredFailure` in telemetry and returns typed fallback cleanly.
+ */
+export async function safeStructuredCall<T = Record<string, unknown>>(
+  options: SafeStructuredCallOptions<T>
+): Promise<SafeStructuredCallResult<T>> {
+  const ctx = getActiveAiRouterContext();
+  const effectiveByok = options.byokApiKey ?? ctx.byokApiKey;
+  const fallbackProfile =
+    options.routingProfile ??
+    resolveActiveAiRoutingProfile({
+      provider: options.provider,
+      byokApiKey: effectiveByok,
+      vertexPowerMode: options.vertexPowerMode,
+    });
+
+  let primaryRawText = '';
+  let primaryModelUsed: string = TIER_2_CREATIVE_MODEL;
+  let primaryRoutingProfile: AiRoutingProfile = fallbackProfile;
+  let primaryErrors: string[] = [];
+
+  try {
+    const routed = await executeRoutedGenerateContent({
+      task: options.task,
+      provider: options.provider,
+      vertexPowerMode: options.vertexPowerMode,
+      routingProfile: options.routingProfile,
+      byokApiKey: effectiveByok,
+      deepReasoning: options.deepReasoning,
+      highDetailVideo: options.highDetailVideo,
+      cooldownTracker: options.cooldownTracker,
+      backoffDelayMs: options.backoffDelayMs,
+      invokeModelFn: options.invokeModelFn,
+      params: {
+        contents: options.contents,
+        config: {
+          ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+          ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
+          ...(options.skipCreatorContext ? { __skipCreatorContext: true } : {}),
+          responseMimeType: 'application/json',
+          responseSchema: options.responseSchema,
+        },
+      },
+    });
+
+    primaryModelUsed = routed.modelUsed;
+    primaryRoutingProfile = routed.routingProfile;
+    primaryRawText = extractResponseTextFromRouted(routed.response);
+    const finishReason = extractFinishReasonFromRouted(routed.response);
+
+    const evaluated = evaluateStructuredCandidate<T>(
+      primaryRawText,
+      finishReason,
+      options.validate
+    );
+
+    if (evaluated.valid && evaluated.parsed !== undefined) {
+      return {
+        ok: true,
+        usedFallback: false,
+        repaired: false,
+        data: evaluated.parsed,
+        modelUsed: primaryModelUsed,
+        routingProfile: primaryRoutingProfile,
+        retryable: false,
+      };
+    }
+
+    primaryErrors = evaluated.errors;
+  } catch (err) {
+    const info = extractUpstreamErrorInfo(err);
+    const overload = isRateLimitOrTransientOverloadError(err);
+    if (
+      options.throwOnQuotaOrAuthError &&
+      (err instanceof AllModelsExhaustedError ||
+        overload.is429 ||
+        overload.isTransient503 ||
+        info.isAuthOrConfigError ||
+        info.statusCode === 400 ||
+        info.statusCode === 401 ||
+        info.statusCode === 403 ||
+        info.statusCode === 404)
+    ) {
+      throw err;
+    }
+    const diag = formatAdminDiagnosticError(err);
+    const reason = diag.summary || sanitizeAiErrorMessageForUi(err);
+    recordAiRouterStructuredFailure({
+      byokApiKey: effectiveByok,
+      task: options.task,
+      reason,
+    });
+    return {
+      ok: false,
+      usedFallback: true,
+      repaired: false,
+      data: options.buildFallback(reason),
+      modelUsed: primaryModelUsed,
+      routingProfile: primaryRoutingProfile,
+      failureReason: reason,
+      retryable: true,
+    };
+  }
+
+  // Invisible 1-shot self-repair pass on `json-cleanup`: send ONLY malformed payload + errors + schema
+  const repairPrompt = [
+    'Repair this malformed or clipped JSON response so it strictly validates against the target JSON schema.',
+    'Do not add commentary or markdown fences. Return ONLY valid JSON matching every required field.',
+    `VALIDATION ERRORS: ${primaryErrors.join(' | ')}`,
+    `TARGET JSON SCHEMA: ${JSON.stringify(options.responseSchema)}`,
+    'MALFORMED / CLIPPED PAYLOAD:',
+    primaryRawText.slice(0, 14000) || '(empty)',
+  ].join('\n\n');
+
+  try {
+    const repairResult = await executeRoutedGenerateContent({
+      task: 'json-cleanup',
+      provider: options.provider,
+      vertexPowerMode: options.vertexPowerMode,
+      routingProfile: options.routingProfile,
+      byokApiKey: effectiveByok,
+      cooldownTracker: options.cooldownTracker,
+      backoffDelayMs: options.backoffDelayMs,
+      invokeModelFn: options.invokeModelFn,
+      params: {
+        contents: repairPrompt,
+        config: {
+          __skipCreatorContext: true,
+          maxOutputTokens: Math.max(
+            options.maxOutputTokens || 0,
+            resolveMaxOutputTokensForTask(options.task, primaryRoutingProfile),
+            resolveMaxOutputTokensForTask('json-cleanup', primaryRoutingProfile),
+            4096
+          ),
+          responseMimeType: 'application/json',
+          responseSchema: options.responseSchema,
+        },
+      },
+    });
+
+    const repairRawText = extractResponseTextFromRouted(repairResult.response);
+    const repairFinishReason = extractFinishReasonFromRouted(repairResult.response);
+    const repairedEval = evaluateStructuredCandidate<T>(
+      repairRawText,
+      repairFinishReason,
+      options.validate
+    );
+
+    if (repairedEval.valid && repairedEval.parsed !== undefined) {
+      recordAiRouterStructuredRepair({ byokApiKey: effectiveByok });
+      return {
+        ok: true,
+        usedFallback: false,
+        repaired: true,
+        data: repairedEval.parsed,
+        modelUsed: repairResult.modelUsed,
+        routingProfile: repairResult.routingProfile,
+        retryable: false,
+      };
+    }
+
+    const combinedReason = `Self-repair validation failed: ${repairedEval.errors.join(' | ')} (initial: ${primaryErrors.join(' | ')})`;
+    recordAiRouterStructuredFailure({
+      byokApiKey: effectiveByok,
+      task: options.task,
+      reason: combinedReason,
+    });
+    return {
+      ok: false,
+      usedFallback: true,
+      repaired: false,
+      data: options.buildFallback(combinedReason),
+      modelUsed: repairResult.modelUsed,
+      routingProfile: repairResult.routingProfile,
+      failureReason: combinedReason,
+      retryable: true,
+    };
+  } catch (repairErr) {
+    const repairDiag = formatAdminDiagnosticError(repairErr);
+    const combinedReason = `Self-repair failed (${repairDiag.summary}); initial error: ${primaryErrors.join(' | ')}`;
+    recordAiRouterStructuredFailure({
+      byokApiKey: effectiveByok,
+      task: options.task,
+      reason: combinedReason,
+    });
+    return {
+      ok: false,
+      usedFallback: true,
+      repaired: false,
+      data: options.buildFallback(combinedReason),
+      modelUsed: primaryModelUsed,
+      routingProfile: primaryRoutingProfile,
+      failureReason: combinedReason,
+      retryable: true,
+    };
+  }
+}
+
+export interface AgentToolExecutionOutcome {
+  ok?: boolean;
+  label?: string;
+  requiresConfirmation?: boolean;
+  assetLink?: {
+    kind:
+      | 'script'
+      | 'carousel'
+      | 'stories'
+      | 'visual-blueprint'
+      | 'filming-mode'
+      | 'board'
+      | 'creator-memory';
+    id?: string;
+    label: string;
+    targetView: string;
+  };
+  [key: string]: unknown;
+}
+
+export interface CopilotAgentStepRecord {
+  id: string;
+  stepIndex: number;
+  toolName: string;
+  label: string;
+  status: 'running' | 'completed' | 'failed' | 'blocked' | 'requires_confirmation';
+  assetLink?: AgentToolExecutionOutcome['assetLink'];
+  errorHint?: string;
+}
+
+export interface RunCrossAppCopilotAgentTurnOptions {
+  task?: AiRouterTask;
+  systemInstruction: string;
+  initialContents: any[];
+  functionDeclarations: any[];
+  maxSteps?: number;
+  toolTimeoutMs?: number;
+  abortSignal?: AbortSignal;
+  provider?: AiProviderMode;
+  vertexPowerMode?: boolean;
+  routingProfile?: AiRoutingProfile;
+  byokApiKey?: string;
+  deepReasoning?: boolean;
+  describeToolStep?: (toolName: string, args: Record<string, unknown>) => string;
+  executeTool: (
+    toolName: string,
+    args: Record<string, unknown>,
+    stepIndex: number
+  ) => Promise<AgentToolExecutionOutcome> | AgentToolExecutionOutcome;
+  onStepEvent?: (step: CopilotAgentStepRecord) => void;
+  invokeModelFn?: ExecuteRoutedGenerateContentOptions['invokeModelFn'];
+}
+
+export interface RunCrossAppCopilotAgentTurnResult {
+  replyText: string;
+  steps: CopilotAgentStepRecord[];
+  lockedModel: AiRouterModel;
+  lockedProvider: AiProviderMode;
+  lockedThinkingLevel: AiThinkingLevelInput;
+  circuitBreakerTripped: boolean;
+  aborted: boolean;
+  contentsHistory: any[];
+}
+
+function extractFunctionCallsFromResponse(response: any): Array<{
+  id?: string;
+  name: string;
+  args: Record<string, unknown>;
+}> {
+  const direct = Array.isArray(response?.functionCalls) ? response.functionCalls : [];
+  if (direct.length > 0) {
+    return direct
+      .filter((fc: any) => fc && typeof fc.name === 'string')
+      .map((fc: any) => ({
+        ...(fc.id ? { id: String(fc.id) } : {}),
+        name: String(fc.name),
+        args: fc.args && typeof fc.args === 'object' ? (fc.args as Record<string, unknown>) : {},
+      }));
+  }
+  const parts = response?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return [];
+  const extracted: Array<{ id?: string; name: string; args: Record<string, unknown> }> = [];
+  for (const part of parts) {
+    if (part?.functionCall && typeof part.functionCall.name === 'string') {
+      extracted.push({
+        ...(part.functionCall.id ? { id: String(part.functionCall.id) } : {}),
+        name: String(part.functionCall.name),
+        args:
+          part.functionCall.args && typeof part.functionCall.args === 'object'
+            ? (part.functionCall.args as Record<string, unknown>)
+            : {},
+      });
+    }
+  }
+  return extracted;
+}
+
+function stableToolCallSignature(toolName: string, args: Record<string, unknown>): string {
+  const normalize = (val: unknown): unknown => {
+    if (val === null || val === undefined) return null;
+    if (Array.isArray(val)) return val.map(normalize);
+    if (typeof val === 'object') {
+      const sorted = Object.keys(val as Record<string, unknown>).sort();
+      const out: Record<string, unknown> = {};
+      for (const k of sorted) {
+        out[k] = normalize((val as Record<string, unknown>)[k]);
+      }
+      return out;
+    }
+    if (typeof val === 'string') return val.trim().toLowerCase();
+    return val;
+  };
+  return `${toolName.trim()}::${JSON.stringify(normalize(args))}`;
+}
+
+/**
+ * Isolated Google Search grounding helper for the `search_live_web_trends` agent tool.
+ * Runs in a separate routed call so `googleSearch` never conflicts with custom `functionDeclarations`.
+ */
+export async function executeIsolatedGoogleSearchGrounding(params: {
+  query: string;
+  nicheContext?: string;
+  byokApiKey?: string;
+  provider?: AiProviderMode;
+  invokeModelFn?: ExecuteRoutedGenerateContentOptions['invokeModelFn'];
+}): Promise<{
+  summary: string;
+  citations: Array<{ title: string; uri: string }>;
+  modelUsed: AiRouterModel;
+}> {
+  const cleanQuery = String(params.query || '').trim().slice(0, 300);
+  if (!cleanQuery) {
+    return {
+      summary: 'No search query provided.',
+      citations: [],
+      modelUsed: TIER_2_CREATIVE_MODEL,
+    };
+  }
+
+  const prompt = [
+    `Search live web trends and current creator examples for: "${cleanQuery}"`,
+    params.nicheContext ? `Creator Niche Context: ${params.nicheContext.slice(0, 400)}` : '',
+    'Provide a concise, factual 3-5 bullet summary of current hooks, angles, and trends with verified public sources.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const routed = await executeRoutedGenerateContent({
+    task: 'research-skill',
+    provider: params.provider,
+    byokApiKey: params.byokApiKey,
+    invokeModelFn: params.invokeModelFn,
+    params: {
+      contents: prompt,
+      config: {
+        __skipCreatorContext: true,
+        tools: [{ googleSearch: {} }],
+      },
+    },
+  });
+
+  const summary = extractResponseTextFromRouted(routed.response) || 'Completed live web trend lookup.';
+  const rawChunks = routed.response?.candidates?.[0]?.groundingMetadata?.groundingChunks;
+  const citations: Array<{ title: string; uri: string }> = [];
+  const seenUris = new Set<string>();
+  if (Array.isArray(rawChunks)) {
+    for (const chunk of rawChunks) {
+      const uri = typeof chunk?.web?.uri === 'string' ? chunk.web.uri.trim() : '';
+      const title =
+        typeof chunk?.web?.title === 'string' && chunk.web.title.trim()
+          ? chunk.web.title.trim()
+          : uri;
+      if (uri && /^https?:\/\//i.test(uri) && !seenUris.has(uri)) {
+        seenUris.add(uri);
+        citations.push({ title: title.slice(0, 120), uri });
+      }
+    }
+  }
+
+  return {
+    summary,
+    citations: citations.slice(0, 8),
+    modelUsed: routed.modelUsed,
+  };
+}
+
+/**
+ * Multi-step Cross-App Agent loop for YouTuMax Copilot (Pass C2):
+ * - Enforces Thought-Signature integrity by appending the exact unmodified model `Content` object (`candidates[0].content`)
+ * - Locks the resolved model + provider on Step 0 for the entire multi-step turn (never switches models mid-loop)
+ * - Supports parallel and sequential tool execution (max 6 steps per turn, 25s timeout per tool)
+ * - Self-corrects tool errors by returning `{ ok: false, error, hint }` inside `functionResponse`
+ * - Blocks duplicate `(toolName + normalizedArgs)` loops via a per-turn Circuit Breaker
+ */
+export async function runCrossAppCopilotAgentTurn(
+  options: RunCrossAppCopilotAgentTurnOptions
+): Promise<RunCrossAppCopilotAgentTurnResult> {
+  const task = options.task ?? 'copilot-chat';
+  const maxSteps = Math.min(Math.max(options.maxSteps ?? 6, 1), 6);
+  const toolTimeoutMs = options.toolTimeoutMs ?? 25_000;
+  const workingContents: any[] = [...options.initialContents];
+  const recordedSteps: CopilotAgentStepRecord[] = [];
+  const callSignatureCounts = new Map<string, number>();
+
+  let lockedModel: AiRouterModel = TIER_2_CREATIVE_MODEL;
+  let lockedProvider: AiProviderMode =
+    options.provider ?? resolveEffectiveProviderAndKey({ byokApiKey: options.byokApiKey }).provider;
+  let lockedThinkingLevel: AiThinkingLevelInput = 'medium';
+  let isModelLocked = false;
+  let circuitBreakerTripped = false;
+  let latestReplyText = '';
+  let stepCounter = 0;
+
+  for (let turnIdx = 0; turnIdx <= maxSteps; turnIdx++) {
+    if (options.abortSignal?.aborted) {
+      return {
+        replyText: latestReplyText || 'Stopped by you.',
+        steps: recordedSteps,
+        lockedModel,
+        lockedProvider,
+        lockedThinkingLevel,
+        circuitBreakerTripped,
+        aborted: true,
+        contentsHistory: workingContents,
+      };
+    }
+
+    const allowToolsThisTurn =
+      turnIdx < maxSteps &&
+      !circuitBreakerTripped &&
+      Array.isArray(options.functionDeclarations) &&
+      options.functionDeclarations.length > 0;
+
+    const routedStep: RoutedGenerateResult = await executeRoutedGenerateContent({
+      task,
+      provider: isModelLocked ? lockedProvider : options.provider,
+      vertexPowerMode: options.vertexPowerMode,
+      routingProfile: options.routingProfile,
+      byokApiKey: options.byokApiKey,
+      deepReasoning: options.deepReasoning,
+      // Lock the exact model & thinkingLevel after Step 0 so thoughtSignature stays 100% valid across turns
+      ...(isModelLocked
+        ? {
+            singleModelProbe: {
+              model: lockedModel,
+              thinkingLevel: lockedThinkingLevel,
+            },
+          }
+        : {}),
+      invokeModelFn: options.invokeModelFn,
+      params: {
+        contents: workingContents,
+        config: {
+          __skipCreatorContext: true,
+          systemInstruction: options.systemInstruction,
+          ...(allowToolsThisTurn
+            ? {
+                tools: [{ functionDeclarations: options.functionDeclarations }],
+              }
+            : {}),
+        },
+      },
+    });
+
+    if (!isModelLocked) {
+      lockedModel = routedStep.modelUsed;
+      lockedProvider = routedStep.provider;
+      lockedThinkingLevel = routedStep.thinkingLevelUsed;
+      isModelLocked = true;
+    }
+
+    const stepText = extractResponseTextFromRouted(routedStep.response);
+    if (stepText) {
+      latestReplyText = stepText;
+    }
+
+    const functionCalls = allowToolsThisTurn
+      ? extractFunctionCallsFromResponse(routedStep.response)
+      : [];
+
+    if (functionCalls.length === 0) {
+      break;
+    }
+
+    // MANDATORY THOUGHT-SIGNATURE INTEGRITY:
+    // Append the exact unmodified model Content object (preserving all parts and thoughtSignature fields)
+    const exactModelContent = routedStep.response?.candidates?.[0]?.content ?? {
+      role: 'model',
+      parts: functionCalls.map((fc) => ({
+        functionCall: {
+          ...(fc.id ? { id: fc.id } : {}),
+          name: fc.name,
+          args: fc.args,
+        },
+      })),
+    };
+    workingContents.push(exactModelContent);
+
+    // Execute all requested tool calls in parallel (up to remaining step budget)
+    const remainingBudget = Math.max(0, maxSteps - stepCounter);
+    const callsToRun = functionCalls.slice(0, Math.max(1, remainingBudget));
+
+    const functionResponseParts = await Promise.all(
+      callsToRun.map(async (fc, parallelIdx) => {
+        const currentStepIndex = stepCounter + parallelIdx + 1;
+        const stepId = `step-${currentStepIndex}-${fc.name}`;
+        const initialLabel =
+          options.describeToolStep?.(fc.name, fc.args) ||
+          `Running ${fc.name.replace(/_/g, ' ')}...`;
+
+        const sig = stableToolCallSignature(fc.name, fc.args);
+        const callCount = (callSignatureCounts.get(sig) ?? 0) + 1;
+        callSignatureCounts.set(sig, callCount);
+
+        // Loop Circuit Breaker: block if exact same (toolName + normalizedArgs) repeats twice
+        if (callCount >= 2) {
+          circuitBreakerTripped = true;
+          const blockedRecord: CopilotAgentStepRecord = {
+            id: stepId,
+            stepIndex: currentStepIndex,
+            toolName: fc.name,
+            label: `Circuit breaker: skipped duplicate ${fc.name.replace(/_/g, ' ')}`,
+            status: 'blocked',
+          };
+          recordedSteps.push(blockedRecord);
+          options.onStepEvent?.(blockedRecord);
+
+          return {
+            functionResponse: {
+              ...(fc.id ? { id: fc.id } : {}),
+              name: fc.name,
+              response: {
+                ok: false,
+                circuitBreakerTripped: true,
+                error: `Duplicate call to "${fc.name}" with identical arguments was blocked by the Loop Circuit Breaker.`,
+                hint: 'Do not call this tool again. Summarize clearly for the user using the results you already have.',
+              },
+            },
+          };
+        }
+
+        const runningRecord: CopilotAgentStepRecord = {
+          id: stepId,
+          stepIndex: currentStepIndex,
+          toolName: fc.name,
+          label: initialLabel,
+          status: 'running',
+        };
+        recordedSteps.push(runningRecord);
+        options.onStepEvent?.(runningRecord);
+
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        try {
+          if (options.abortSignal?.aborted) {
+            throw new Error('COPILOT_RUN_ABORTED');
+          }
+
+          const timeoutPromise = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => {
+              reject(
+                new Error(
+                  `Tool "${fc.name}" timed out after ${Math.round(toolTimeoutMs / 1000)}s.`
+                )
+              );
+            }, toolTimeoutMs);
+          });
+
+          const outcome = await Promise.race([
+            Promise.resolve(options.executeTool(fc.name, fc.args, currentStepIndex)),
+            timeoutPromise,
+          ]);
+
+          const isOk = outcome?.ok !== false;
+          const status: CopilotAgentStepRecord['status'] = outcome?.requiresConfirmation
+            ? 'requires_confirmation'
+            : isOk
+              ? 'completed'
+              : 'failed';
+
+          const updatedRecord: CopilotAgentStepRecord = {
+            id: stepId,
+            stepIndex: currentStepIndex,
+            toolName: fc.name,
+            label: outcome?.label || initialLabel,
+            status,
+            ...(outcome?.assetLink ? { assetLink: outcome.assetLink } : {}),
+            ...(typeof outcome?.hint === 'string' ? { errorHint: outcome.hint } : {}),
+          };
+
+          const existingIdx = recordedSteps.findIndex((r) => r.id === stepId);
+          if (existingIdx >= 0) {
+            recordedSteps[existingIdx] = updatedRecord;
+          }
+          options.onStepEvent?.(updatedRecord);
+
+          return {
+            functionResponse: {
+              ...(fc.id ? { id: fc.id } : {}),
+              name: fc.name,
+              response: {
+                ok: isOk,
+                ...outcome,
+              },
+            },
+          };
+        } catch (toolErr) {
+          const errMessage =
+            toolErr instanceof Error ? toolErr.message : String(toolErr || 'Tool execution error');
+          if (errMessage === 'COPILOT_RUN_ABORTED') {
+            throw toolErr;
+          }
+          const hint = `Check parameter types/required fields for "${fc.name}" and retry with corrected parameters, or answer using activeViewContext.`;
+          const failedRecord: CopilotAgentStepRecord = {
+            id: stepId,
+            stepIndex: currentStepIndex,
+            toolName: fc.name,
+            label: `${initialLabel} (self-correcting)`,
+            status: 'failed',
+            errorHint: hint,
+          };
+          const existingIdx = recordedSteps.findIndex((r) => r.id === stepId);
+          if (existingIdx >= 0) {
+            recordedSteps[existingIdx] = failedRecord;
+          }
+          options.onStepEvent?.(failedRecord);
+
+          return {
+            functionResponse: {
+              ...(fc.id ? { id: fc.id } : {}),
+              name: fc.name,
+              response: {
+                ok: false,
+                error: errMessage,
+                hint,
+              },
+            },
+          };
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      })
+    );
+
+    stepCounter += callsToRun.length;
+
+    workingContents.push({
+      role: 'user',
+      parts: functionResponseParts,
+    });
+
+    if (stepCounter >= maxSteps) {
+      // Force one final synthesis turn without tools
+      circuitBreakerTripped = true;
+    }
+  }
+
+  return {
+    replyText: latestReplyText,
+    steps: recordedSteps,
+    lockedModel,
+    lockedProvider,
+    lockedThinkingLevel,
+    circuitBreakerTripped,
+    aborted: Boolean(options.abortSignal?.aborted),
+    contentsHistory: workingContents,
+  };
+}
+
+export interface SynthesizeCopilotFinalReplyOptions {
+  task?: AiRouterTask;
+  userPrompt: string;
+  systemInstruction?: string;
+  isDiscoveryMode?: boolean;
+  steps?: CopilotAgentStepRecord[];
+  toolOutputsSummary?: string;
+  videoSearchOutcome?: {
+    requested: boolean;
+    matchedCount: number;
+    platformLabel?: string;
+  };
+  lockedModel?: AiRouterModel;
+  provider?: AiProviderMode;
+  vertexPowerMode?: boolean;
+  byokApiKey?: string;
+  invokeModelFn?: ExecuteRoutedGenerateContentOptions['invokeModelFn'];
+}
+
+/**
+ * Lightweight routed final synthesis pass triggered automatically whenever an agent turn
+ * finishes with empty or minimal (< 30 char) text after tool execution, guaranteeing a
+ * substantive, domain-useful response instead of a blank bubble or ghost placeholder.
+ */
+export async function synthesizeCopilotFinalReply(
+  options: SynthesizeCopilotFinalReplyOptions
+): Promise<string> {
+  const stepLines = (options.steps || [])
+    .slice(0, 8)
+    .map((s) => `- ${s.toolName}: ${s.status} (${s.label})`)
+    .join('\n');
+
+  const noVideosRule =
+    options.videoSearchOutcome?.requested && (options.videoSearchOutcome.matchedCount ?? 0) === 0
+      ? `LIVE VIDEO SEARCH STATUS: Pass 1 + Pass 2 searches ran for ${options.videoSearchOutcome.platformLabel || 'short-form videos'} and 0 verified high-relevance clips survived quality filtering.
+MANDATORY STRUCTURE:
+1. Open with 1 crisp, honest sentence: "No verified high-relevance ${options.videoSearchOutcome.platformLabel || 'videos'} matched this exact filter right now." (NEVER invent fake URLs, handles, or view counts.)
+2. Immediately deliver actionable creative value tailored strictly to the user's topic using ### headings and concise bullets: 3 distinct format/pacing formulas, 3 concrete 0-3s spoken/visual hook angles (with > "..." quote blocks), and shoot/edit execution tips.`
+      : '';
+
+  const discoveryIsolation = options.isDiscoveryMode
+    ? 'PURE DISCOVERY ISOLATION: Answer strictly about the topic requested. Do NOT mention personal handles, active workspace scripts, or unrelated brand gear.'
+    : '';
+
+  const prompt = [
+    `USER REQUEST:\n${String(options.userPrompt || '').slice(0, 1200)}`,
+    stepLines ? `COMPLETED AGENT TOOL STEPS:\n${stepLines}` : '',
+    options.toolOutputsSummary ? `GATHERED CONTEXT & TOOL RESULTS:\n${options.toolOutputsSummary.slice(0, 3500)}` : '',
+    noVideosRule,
+    discoveryIsolation,
+    'Write a crisp, high-signal markdown response (at least 3-5 structured points with ### headings and concise * **Label:** bullets) directly answering the user.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const routed = await executeRoutedGenerateContent({
+    task: options.task ?? 'copilot-chat',
+    provider: options.provider,
+    vertexPowerMode: options.vertexPowerMode,
+    byokApiKey: options.byokApiKey,
+    ...(options.lockedModel
+      ? {
+          singleModelProbe: {
+            model: options.lockedModel,
+            thinkingLevel: 'low',
+          },
+        }
+      : {}),
+    invokeModelFn: options.invokeModelFn,
+    params: {
+      contents: prompt,
+      config: {
+        __skipCreatorContext: true,
+        ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+      },
+    },
+  });
+
+  return extractResponseTextFromRouted(routed.response).trim();
+}
+
+export const TTS_API_MODEL = 'gemini-3.8-flash-lite-tts';
+const ALLOWED_TTS_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
+
+export interface ExecuteTtsCallOptions {
+  text: string;
+  voiceName?: string;
+  style?: string;
+  provider?: AiProviderMode;
+  byokApiKey?: string | null;
+  cooldownTracker?: ModelCooldownTracker;
+  /** Optional test hook to mock TTS SDK invocation without real network calls */
+  invokeTtsFn?: (args: {
+    model: string;
+    provider: AiProviderMode;
+    apiVersion: string;
+    apiKey: string;
+    contents: unknown;
+    config: unknown;
+  }) => Promise<any>;
+}
+
+export interface ExecuteTtsCallResult {
+  ok: boolean;
+  audioBase64?: string;
+  mimeType?: string;
+  voiceName: string;
+  modelUsed: string;
+  providerUsed: AiProviderMode | 'browser_speech';
+  fallbackToBrowserSpeech: boolean;
+  reason?: string;
+}
+
+/**
+ * Routes Studio Voice TTS strictly through `aiRouter` with BYOK support, router telemetry,
+ * cooldown handling, and explicit AI Studio key-pool / browser Web Speech fallback when
+ * Vertex AI is active (since `gemini-3.8-flash-lite-tts` audio modality requires AI Studio `v1beta`).
+ */
+export async function executeTtsCall(
+  options: ExecuteTtsCallOptions
+): Promise<ExecuteTtsCallResult> {
+  const ctx = getActiveAiRouterContext();
+  const resolved = resolveEffectiveProviderAndKey({
+    provider: options.provider ?? ctx.provider,
+    byokApiKey: options.byokApiKey !== undefined ? options.byokApiKey : ctx.byokApiKey,
+  });
+
+  const cleanText = typeof options.text === 'string' ? options.text.trim().slice(0, 1200) : '';
+  const selectedVoice =
+    typeof options.voiceName === 'string' && ALLOWED_TTS_VOICES.has(options.voiceName)
+      ? options.voiceName
+      : 'Fenrir';
+  const safeStyle =
+    typeof options.style === 'string' && options.style.trim()
+      ? options.style.trim().slice(0, 120)
+      : 'Confident, concise film director on set, warm and natural';
+
+  if (!cleanText) {
+    return {
+      ok: false,
+      voiceName: selectedVoice,
+      modelUsed: TTS_API_MODEL,
+      providerUsed: 'browser_speech',
+      fallbackToBrowserSpeech: true,
+      reason: 'Text is required for studio voice playback.',
+    };
+  }
+
+  // Resolve an AI Studio key (honoring BYOK first, then server AI Studio key pool even when Vertex AI is primary)
+  const serverAiStudioKeys = parseGeminiApiKeyPool(
+    process.env as Record<string, string | undefined>
+  );
+  const ttsApiKey = resolved.byokApiKey || serverAiStudioKeys[0] || '';
+  const keyScope = ModelCooldownTracker.getKeyScope(resolved.byokApiKey);
+  const tracker = options.cooldownTracker ?? globalModelCooldownTracker;
+
+  if (!ttsApiKey) {
+    return {
+      ok: false,
+      voiceName: selectedVoice,
+      modelUsed: TTS_API_MODEL,
+      providerUsed: 'browser_speech',
+      fallbackToBrowserSpeech: true,
+      reason:
+        resolved.provider === 'vertex_ai'
+          ? 'Vertex AI is active without an AI Studio TTS fallback key; using browser Web Speech.'
+          : 'GEMINI_API_KEY is not configured; using browser Web Speech.',
+    };
+  }
+
+  if (tracker.isCoolingDown(keyScope, TTS_API_MODEL)) {
+    return {
+      ok: false,
+      voiceName: selectedVoice,
+      modelUsed: TTS_API_MODEL,
+      providerUsed: 'browser_speech',
+      fallbackToBrowserSpeech: true,
+      reason: 'Studio voice TTS is temporarily cooling down; using browser Web Speech.',
+    };
+  }
+
+  const contents = [
+    {
+      role: 'user',
+      parts: [
+        {
+          text: cleanText,
+          speechMetadata: {
+            style: safeStyle,
+          },
+        },
+      ],
+    },
+  ];
+  const config = {
+    responseModalities: ['AUDIO'],
+    speechConfig: {
+      voiceConfig: {
+        prebuiltVoiceConfig: { voiceName: selectedVoice },
+      },
+    },
+  };
+
+  try {
+    const response = options.invokeTtsFn
+      ? await options.invokeTtsFn({
+          model: TTS_API_MODEL,
+          provider: 'ai_studio',
+          apiVersion: 'v1beta',
+          apiKey: ttsApiKey,
+          contents,
+          config,
+        })
+      : await getGenAIClient({
+          provider: 'ai_studio',
+          apiKey: ttsApiKey,
+          apiVersion: 'v1beta',
+        }).models.generateContent({
+          model: TTS_API_MODEL,
+          contents: contents as never,
+          config: config as never,
+        });
+
+    const base64Audio = response?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    if (!base64Audio || typeof base64Audio !== 'string') {
+      return {
+        ok: false,
+        voiceName: selectedVoice,
+        modelUsed: TTS_API_MODEL,
+        providerUsed: 'browser_speech',
+        fallbackToBrowserSpeech: true,
+        reason: 'No audio stream returned from Gemini TTS; falling back to browser Web Speech.',
+      };
+    }
+
+    recordAiRouterUsage({
+      keyScope,
+      task: 'voice-turn',
+      model: TTS_API_MODEL,
+      tier: 'utility',
+      response,
+    });
+
+    return {
+      ok: true,
+      audioBase64: base64Audio,
+      mimeType: 'audio/wav',
+      voiceName: selectedVoice,
+      modelUsed: TTS_API_MODEL,
+      providerUsed: 'ai_studio',
+      fallbackToBrowserSpeech: false,
+    };
+  } catch (err) {
+    const overload = isRateLimitOrTransientOverloadError(err);
+    if (overload.is429 || overload.isTransient503) {
+      tracker.markRateLimited(keyScope, TTS_API_MODEL, DEFAULT_MODEL_COOLDOWN_MS);
+    }
+    recordAiRouterError({
+      keyScope,
+      provider: 'ai_studio',
+      model: TTS_API_MODEL,
+      err,
+    });
+    const diag = formatAdminDiagnosticError(err);
+    return {
+      ok: false,
+      voiceName: selectedVoice,
+      modelUsed: TTS_API_MODEL,
+      providerUsed: 'browser_speech',
+      fallbackToBrowserSpeech: true,
+      reason: diag.summary || sanitizeAiErrorMessageForUi(err),
+    };
+  }
+}
+
+
+

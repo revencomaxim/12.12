@@ -1,0 +1,667 @@
+import React, { useEffect, useState } from 'react';
+import {
+  BarChart3,
+  Brain,
+  Check,
+  ExternalLink,
+  Flame,
+  Link2,
+  Loader2,
+  RefreshCw,
+  Sparkles,
+  ThumbsDown,
+  TrendingUp,
+} from 'lucide-react';
+import type {
+  PerformanceOutcome,
+  ScriptBlueprint,
+  ScriptLearningInsight,
+  ScriptPerformanceLog,
+} from '../types/script';
+import { formatCompactMetric, hasVerifiedPerformanceMetrics } from '../utils/workflowUtils';
+import { aiFetch } from '../utils/aiClientUtils';
+
+interface PerformanceLogCardProps {
+  script: ScriptBlueprint;
+  onSavePerformanceLog: (log: ScriptPerformanceLog) => void;
+  existingLearning?: ScriptLearningInsight | null;
+  onAnalyzeWithAI?: (log: ScriptPerformanceLog) => Promise<void>;
+  isAnalyzingWithAI?: boolean;
+  analyzeError?: string | null;
+}
+
+export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
+  script,
+  onSavePerformanceLog,
+  existingLearning = null,
+  onAnalyzeWithAI,
+  isAnalyzingWithAI = false,
+  analyzeError = null,
+}) => {
+  const existing = script.performanceLog;
+  const existingHasMetrics = hasVerifiedPerformanceMetrics(existing);
+  const [outcome, setOutcome] = useState<PerformanceOutcome>(
+    existingHasMetrics && existing?.outcome ? existing.outcome : 'untested'
+  );
+  const [reelUrlInput, setReelUrlInput] = useState<string>(existing?.publishedReelUrl ?? '');
+  const [viewsInput, setViewsInput] = useState<string>(
+    existingHasMetrics && typeof existing?.views === 'number' ? String(existing.views) : ''
+  );
+  const [likesInput, setLikesInput] = useState<string>(
+    existingHasMetrics && typeof existing?.likes === 'number' ? String(existing.likes) : ''
+  );
+  const [commentsInput, setCommentsInput] = useState<string>(
+    existingHasMetrics && typeof existing?.comments === 'number' ? String(existing.comments) : ''
+  );
+  const [savesInput, setSavesInput] = useState<string>(
+    existingHasMetrics && typeof existing?.saves === 'number' ? String(existing.saves) : ''
+  );
+  const [followersInput, setFollowersInput] = useState<string>(
+    existingHasMetrics && typeof existing?.followersGained === 'number'
+      ? String(existing.followersGained)
+      : ''
+  );
+  const [lesson, setLesson] = useState<string>(existing?.lesson ?? '');
+  const [savedFeedback, setSavedFeedback] = useState(false);
+  const [isFetchingLive, setIsFetchingLive] = useState(false);
+  const [fetchStatus, setFetchStatus] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const log = script.performanceLog;
+    const hasMetrics = hasVerifiedPerformanceMetrics(log);
+    setOutcome(hasMetrics && log?.outcome ? log.outcome : 'untested');
+    setReelUrlInput(log?.publishedReelUrl ?? '');
+    setViewsInput(hasMetrics && typeof log?.views === 'number' ? String(log.views) : '');
+    setLikesInput(hasMetrics && typeof log?.likes === 'number' ? String(log.likes) : '');
+    setCommentsInput(hasMetrics && typeof log?.comments === 'number' ? String(log.comments) : '');
+    setSavesInput(hasMetrics && typeof log?.saves === 'number' ? String(log.saves) : '');
+    setFollowersInput(
+      hasMetrics && typeof log?.followersGained === 'number' ? String(log.followersGained) : ''
+    );
+    setLesson(log?.lesson ?? '');
+    setSavedFeedback(false);
+    setFetchStatus(null);
+  }, [script.id, script.performanceLog?.loggedAt]);
+
+  const parseMetricField = (raw: string): number | undefined => {
+    const cleaned = raw.trim();
+    if (!cleaned) return undefined;
+    const parsed = Math.max(0, Math.round(Number(cleaned)));
+    return Number.isFinite(parsed) ? parsed : undefined;
+  };
+
+  const currentDraftMetrics = {
+    views: parseMetricField(viewsInput),
+    likes: parseMetricField(likesInput),
+    comments: parseMetricField(commentsInput),
+    saves: parseMetricField(savesInput),
+    followersGained: parseMetricField(followersInput),
+  };
+  const draftHasVerifiedMetrics = hasVerifiedPerformanceMetrics(currentDraftMetrics);
+
+  const buildCurrentLog = (overrides?: Partial<ScriptPerformanceLog>): ScriptPerformanceLog => {
+    const views = overrides?.views ?? currentDraftMetrics.views;
+    const likes = overrides?.likes ?? currentDraftMetrics.likes;
+    const comments = overrides?.comments ?? currentDraftMetrics.comments;
+    const saves = overrides?.saves ?? currentDraftMetrics.saves;
+    const followersGained = overrides?.followersGained ?? currentDraftMetrics.followersGained;
+    const publishedReelUrl = (overrides?.publishedReelUrl ?? reelUrlInput).trim() || undefined;
+
+    const draftMetrics = {
+      ...(typeof views === 'number' && Number.isFinite(views) ? { views } : {}),
+      ...(typeof likes === 'number' && Number.isFinite(likes) ? { likes } : {}),
+      ...(typeof comments === 'number' && Number.isFinite(comments) ? { comments } : {}),
+      ...(typeof saves === 'number' && Number.isFinite(saves) ? { saves } : {}),
+      ...(typeof followersGained === 'number' && Number.isFinite(followersGained)
+        ? { followersGained }
+        : {}),
+    };
+
+    const chosenOutcome = overrides?.outcome ?? outcome;
+    const safeOutcome: PerformanceOutcome =
+      (chosenOutcome === 'banger' || chosenOutcome === 'solid') &&
+      !hasVerifiedPerformanceMetrics(draftMetrics)
+        ? 'untested'
+        : chosenOutcome;
+
+    return {
+      ...draftMetrics,
+      ...(publishedReelUrl ? { publishedReelUrl } : {}),
+      ...(overrides?.metricsFetchedAt
+        ? { metricsFetchedAt: overrides.metricsFetchedAt }
+        : existing?.metricsFetchedAt
+          ? { metricsFetchedAt: existing.metricsFetchedAt }
+          : {}),
+      metricsSource: overrides?.metricsSource ?? existing?.metricsSource ?? 'manual',
+      outcome: safeOutcome,
+      lesson: lesson.trim().slice(0, 400),
+      loggedAt: new Date().toISOString(),
+    };
+  };
+
+  const handleFetchLiveResults = async () => {
+    const cleanedUrl = reelUrlInput.trim();
+    if (!cleanedUrl) {
+      setFetchStatus({
+        kind: 'error',
+        text: 'Paste your published Instagram Reel URL first (e.g. https://www.instagram.com/reel/...).',
+      });
+      return;
+    }
+
+    setIsFetchingLive(true);
+    setFetchStatus(null);
+    try {
+      const resp = await aiFetch('/api/instagram/videos/fetch-single', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: cleanedUrl }),
+      });
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        url?: string;
+        views?: number | null;
+        likes?: number | null;
+        comments?: number | null;
+        viewsUpdatedAt?: string;
+        fromCache?: boolean;
+        message?: string;
+        error?: string;
+      };
+
+      if (!resp.ok) {
+        throw new Error(data.error || 'Could not fetch live Reel results.');
+      }
+
+      const nextViews = typeof data.views === 'number' && data.views > 0 ? data.views : undefined;
+      const nextLikes = typeof data.likes === 'number' && data.likes > 0 ? data.likes : undefined;
+      const nextComments =
+        typeof data.comments === 'number' && data.comments > 0 ? data.comments : undefined;
+
+      if (nextViews !== undefined) setViewsInput(String(nextViews));
+      if (nextLikes !== undefined) setLikesInput(String(nextLikes));
+      if (nextComments !== undefined) setCommentsInput(String(nextComments));
+
+      const fetchedHasMetrics = hasVerifiedPerformanceMetrics({
+        views: nextViews ?? currentDraftMetrics.views,
+        likes: nextLikes ?? currentDraftMetrics.likes,
+        comments: nextComments ?? currentDraftMetrics.comments,
+        saves: currentDraftMetrics.saves,
+        followersGained: currentDraftMetrics.followersGained,
+      });
+
+      const autoOutcome: PerformanceOutcome = fetchedHasMetrics
+        ? outcome === 'untested'
+          ? (nextViews ?? 0) >= 10000
+            ? 'banger'
+            : 'solid'
+          : outcome
+        : 'untested';
+      setOutcome(autoOutcome);
+
+      const updatedLog = buildCurrentLog({
+        views: nextViews ?? currentDraftMetrics.views,
+        likes: nextLikes ?? currentDraftMetrics.likes,
+        comments: nextComments ?? currentDraftMetrics.comments,
+        publishedReelUrl: data.url || cleanedUrl,
+        metricsFetchedAt: data.viewsUpdatedAt || new Date().toISOString(),
+        metricsSource: fetchedHasMetrics ? 'brightdata' : 'manual',
+        outcome: autoOutcome,
+      });
+      onSavePerformanceLog(updatedLog);
+
+      setFetchStatus({
+        kind: fetchedHasMetrics ? 'success' : 'error',
+        text:
+          data.message ||
+          (fetchedHasMetrics
+            ? 'Live Reel metrics attached — Learning Lab is now unlocked for this script.'
+            : 'No public metrics returned yet. You can still enter your views/likes/saves manually.'),
+      });
+    } catch (err) {
+      setFetchStatus({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Unable to fetch live Reel results.',
+      });
+    } finally {
+      setIsFetchingLive(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSavePerformanceLog(buildCurrentLog());
+    setSavedFeedback(true);
+    window.setTimeout(() => setSavedFeedback(false), 2600);
+  };
+
+  const handleDeepAnalyze = async () => {
+    if (!onAnalyzeWithAI || isAnalyzingWithAI || !draftHasVerifiedMetrics) return;
+    const log = buildCurrentLog();
+    onSavePerformanceLog(log);
+    await onAnalyzeWithAI(log);
+  };
+
+  return (
+    <section
+      id="script-performance-log"
+      aria-label="Post-publish performance log"
+      data-testid="performance-log-card"
+      className="pt-4 border-t border-[#1A2830] space-y-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
+            <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
+            4. Published Reel Results (Closes Loop → AI Learning Lab)
+          </div>
+          <p className="text-xs text-[#8CA0AB] mt-0.5">
+            Paste your published Instagram Reel URL to pull live views, likes &amp; comments—or log results manually to unlock proven rules in AI Memory.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {existing?.outcome === 'banger' && existingHasMetrics && (
+            <span
+              data-testid="performance-vaulted-banger-badge"
+              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono text-[#34D399] bg-[#0B221B] border border-[#34D399]/50 rounded"
+            >
+              <Flame className="w-3 h-3" aria-hidden="true" />
+              Auto-Vaulted Banger
+            </span>
+          )}
+          {existingLearning && (
+            <span
+              data-testid="performance-ai-analyzed-badge"
+              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono text-[#34D399] bg-[#0B221B] border border-[#34D399]/40 rounded"
+            >
+              <Brain className="w-3 h-3" aria-hidden="true" />
+              In AI Learning DB ({existingLearning.reusableRulesForAI.length} rules)
+            </span>
+          )}
+          {existing && (
+            <div data-testid="performance-logged-summary" className="text-xs font-mono tabular-nums text-[#A2B3BC]">
+              Status:{' '}
+              <span
+                className={
+                  existing.outcome === 'banger'
+                    ? 'text-[#34D399] font-semibold'
+                    : existing.outcome === 'flop'
+                      ? 'text-[#FCA5A5] font-semibold'
+                      : existing.outcome === 'solid'
+                        ? 'text-[#F28C28] font-semibold'
+                        : 'text-[#7DE3ED] font-semibold'
+                }
+              >
+                {existing.outcome.toUpperCase()}
+              </span>
+              {existing.views ? ` · ${formatCompactMetric(existing.views)} views` : ''}
+              {existing.likes ? ` · ${formatCompactMetric(existing.likes)} likes` : ''}
+              {existing.comments ? ` · ${formatCompactMetric(existing.comments)} comments` : ''}
+              {existing.saves ? ` · ${formatCompactMetric(existing.saves)} saves` : ''}
+              {existing.followersGained ? (
+                <span className="text-[#34D399] font-semibold">
+                  {' '}
+                  · +{formatCompactMetric(existing.followersGained)} followers
+                </span>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        className="bg-[#090F13] border border-[#1E2E37] rounded-lg p-4 space-y-4"
+      >
+        {/* Link Published Instagram Reel URL + Fetch Live Results */}
+        <div className="p-3 rounded-md bg-[#0D151B] border border-[#1E313B] space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="perf-reel-url"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E2EBEE]"
+            >
+              <Link2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+              Link Published Instagram Reel URL
+            </label>
+            {existing?.publishedReelUrl && (
+              <a
+                href={existing.publishedReelUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-mono text-[#2BB3C0] hover:underline"
+              >
+                Open Reel <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              id="perf-reel-url"
+              data-testid="perf-reel-url-input"
+              type="url"
+              value={reelUrlInput}
+              onChange={(e) => {
+                setReelUrlInput(e.target.value);
+                if (fetchStatus) setFetchStatus(null);
+              }}
+              placeholder="https://www.instagram.com/reel/SHORTCODE/"
+              className="flex-1 px-3 py-2 text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#080D11] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+            />
+            <button
+              type="button"
+              data-testid="perf-fetch-live-results-btn"
+              disabled={isFetchingLive}
+              onClick={() => void handleFetchLiveResults()}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              {isFetchingLive ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  Fetching Live Results...
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Fetch Live Results
+                </>
+              )}
+            </button>
+          </div>
+          {fetchStatus && (
+            <p
+              data-testid="perf-fetch-live-status"
+              role={fetchStatus.kind === 'error' ? 'alert' : 'status'}
+              className={`text-[11px] leading-snug ${
+                fetchStatus.kind === 'success' ? 'text-[#34D399]' : 'text-[#FCA5A5]'
+              }`}
+            >
+              {fetchStatus.text}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          {/* Outcome Selector */}
+          <div className="md:col-span-5 space-y-1.5">
+            <span className="block text-xs font-medium text-[#A2B3BC]">How did it perform?</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="group" aria-label="Post outcome rating">
+              <button
+                type="button"
+                onClick={() => setOutcome('untested')}
+                aria-pressed={outcome === 'untested'}
+                className={`inline-flex items-center justify-center gap-1 py-2 px-2 text-xs font-semibold rounded-md border transition-colors cursor-pointer ${
+                  outcome === 'untested'
+                    ? 'bg-[#10242D] text-[#7DE3ED] border-[#2BB3C0]'
+                    : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
+                }`}
+              >
+                Untested
+              </button>
+              <button
+                type="button"
+                disabled={!draftHasVerifiedMetrics}
+                title={
+                  draftHasVerifiedMetrics
+                    ? 'Mark as Banger'
+                    : 'Enter or fetch real numeric metrics first'
+                }
+                onClick={() => setOutcome('banger')}
+                aria-pressed={outcome === 'banger'}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-semibold rounded-md border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  outcome === 'banger'
+                    ? 'bg-[#0B221B] text-[#34D399] border-[#34D399]'
+                    : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+                Banger
+              </button>
+              <button
+                type="button"
+                disabled={!draftHasVerifiedMetrics}
+                title={
+                  draftHasVerifiedMetrics
+                    ? 'Mark as Solid'
+                    : 'Enter or fetch real numeric metrics first'
+                }
+                onClick={() => setOutcome('solid')}
+                aria-pressed={outcome === 'solid'}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-semibold rounded-md border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  outcome === 'solid'
+                    ? 'bg-[#1D170E] text-[#F28C28] border-[#F28C28]'
+                    : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
+                }`}
+              >
+                <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
+                Solid
+              </button>
+              <button
+                type="button"
+                onClick={() => setOutcome('flop')}
+                aria-pressed={outcome === 'flop'}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-semibold rounded-md border transition-colors cursor-pointer ${
+                  outcome === 'flop'
+                    ? 'bg-[#261215] text-[#FCA5A5] border-[#EF4444]/70'
+                    : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
+                }`}
+              >
+                <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
+                Flop
+              </button>
+            </div>
+          </div>
+
+          {/* Numeric Metrics Grid */}
+          <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="space-y-1">
+              <label htmlFor="perf-views" className="block text-[11px] font-medium text-[#A2B3BC]">
+                Views
+              </label>
+              <input
+                id="perf-views"
+                data-testid="perf-views-input"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={viewsInput}
+                onChange={(e) => setViewsInput(e.target.value)}
+                placeholder="12500"
+                className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="perf-likes" className="block text-[11px] font-medium text-[#A2B3BC]">
+                Likes
+              </label>
+              <input
+                id="perf-likes"
+                data-testid="perf-likes-input"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={likesInput}
+                onChange={(e) => setLikesInput(e.target.value)}
+                placeholder="840"
+                className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="perf-comments" className="block text-[11px] font-medium text-[#A2B3BC]">
+                Comments
+              </label>
+              <input
+                id="perf-comments"
+                data-testid="perf-comments-input"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={commentsInput}
+                onChange={(e) => setCommentsInput(e.target.value)}
+                placeholder="42"
+                className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="perf-saves" className="block text-[11px] font-medium text-[#A2B3BC]">
+                Saves
+              </label>
+              <input
+                id="perf-saves"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={savesInput}
+                onChange={(e) => setSavesInput(e.target.value)}
+                placeholder="320"
+                className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="perf-followers"
+                className={`block text-[11px] font-medium ${
+                  outcome === 'banger' ? 'text-[#34D399]' : 'text-[#A2B3BC]'
+                }`}
+              >
+                + Followers
+              </label>
+              <input
+                id="perf-followers"
+                data-testid="perf-followers-input"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={followersInput}
+                onChange={(e) => setFollowersInput(e.target.value)}
+                placeholder="145"
+                className={`w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border rounded-md focus:outline-none ${
+                  outcome === 'banger'
+                    ? 'border-[#34D399]/60 focus:border-[#34D399]'
+                    : 'border-[#24353F] focus:border-[#2BB3C0]'
+                }`}
+              />
+            </div>
+          </div>
+        </div>
+
+        {!draftHasVerifiedMetrics && (
+          <p className="text-[11px] text-[#8CA0AB]">
+            Unpublished drafts stay <strong className="text-[#7DE3ED]">Untested</strong> and cannot write winning rules to AI Memory until real numeric metrics are fetched or logged.
+          </p>
+        )}
+
+        {outcome === 'banger' && draftHasVerifiedMetrics && (
+          <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-[#0B221B]/70 border border-[#34D399]/30 text-xs text-[#A7F3D0]">
+            <Flame className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
+            <span>
+              Saving as <strong className="text-[#34D399]">Banger</strong> automatically vaults this script and ranks it by{' '}
+              <strong className="text-[#F1F5F6]">Followers Gained</strong>—feeding verified wins back into AI Memory.
+            </span>
+          </div>
+        )}
+
+        {/* 1-Line Lesson + Action Buttons */}
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-end gap-2.5">
+          <div className="flex-1 space-y-1.5">
+            <label htmlFor="perf-lesson" className="block text-xs font-medium text-[#A2B3BC]">
+              1-Line Lesson (What hooked viewers or lost them?)
+            </label>
+            <input
+              id="perf-lesson"
+              type="text"
+              maxLength={400}
+              value={lesson}
+              onChange={(e) => setLesson(e.target.value)}
+              placeholder="e.g. Showing the finished proof in the first 2s drove high replays and comments"
+              className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#F1F5F6] bg-[#15242C] hover:bg-[#1E333E] border border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {savedFeedback ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+                  Saved Log
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                  Save Log
+                </>
+              )}
+            </button>
+
+            {onAnalyzeWithAI && (
+              <button
+                type="button"
+                data-testid="performance-ai-analyze-btn"
+                disabled={isAnalyzingWithAI || !draftHasVerifiedMetrics}
+                title={
+                  draftHasVerifiedMetrics
+                    ? 'Analyze verified metrics and save proven rules into AI Memory'
+                    : 'Fetch live Reel results or log numeric metrics to unlock Learning Lab'
+                }
+                onClick={() => void handleDeepAnalyze()}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FFA142] rounded-md transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                {isAnalyzingWithAI ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    AI Analyzing Script...
+                  </>
+                ) : (
+                  <>
+                    <Brain className="w-3.5 h-3.5" aria-hidden="true" />
+                    AI Analyze &amp; Teach DB
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {analyzeError && (
+          <div
+            role="alert"
+            className="text-xs text-[#FCA5A5] bg-[#261215] border border-[#EF4444]/40 rounded-md px-3 py-2"
+          >
+            {analyzeError}
+          </div>
+        )}
+
+        {existingLearning && (
+          <div className="pt-2.5 border-t border-[#18252C] space-y-1.5">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
+              Latest AI Learning Stored for This Script
+            </div>
+            <p className="text-xs text-[#D6E1E7] leading-relaxed">{existingLearning.verdictSummary}</p>
+            {existingLearning.reusableRulesForAI.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {existingLearning.reusableRulesForAI.slice(0, 3).map((rule, idx) => (
+                  <span
+                    key={idx}
+                    className="text-[11px] text-[#A2B3BC] bg-[#0D1418] border border-[#1E2E37] rounded px-2 py-1"
+                  >
+                    {idx + 1}. {rule}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </form>
+    </section>
+  );
+};

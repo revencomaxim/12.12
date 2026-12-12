@@ -1,0 +1,6 @@
+{
+  "name": "Cutline Studio",
+  "description": "AI Instagram Growth & Content Operating System for any niche—personalized Voice DNA onboarding, viral script & hook studio, retention pacing, Instagram Daily Pulse, storyboards, and Google Docs export.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

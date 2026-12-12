@@ -1,0 +1,669 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTuMax — VideoRadar</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'obsidian-slate': '#0B0E11',
+        'dot-grid': '#1A222B',
+        'elevated-charcoal': '#13181E',
+        'hairline-border': '#222B35',
+        'petrol-teal-deep': '#123138',
+        'petrol-teal': '#1D4D57',
+        'tungsten-amber': '#E89D3C',
+        'on-tungsten-amber': '#0B0E11',
+        'sage-emerald': '#38B27A',
+        'rec-crimson': '#E04F4F',
+        'text-primary': '#F3F5F7',
+        'text-secondary': '#8D99A6',
+        'surface': '#0B0E11',
+        'on-surface': '#F3F5F7',
+        'surface-elevated': '#13181E',
+        'on-surface-elevated': '#F3F5F7',
+        'on-surface-variant': '#8D99A6',
+        'primary': '#E89D3C',
+        'on-primary': '#0B0E11',
+        'secondary': '#1D4D57',
+        'on-secondary': '#F3F5F7',
+        'secondary-container': '#123138',
+        'on-secondary-container': '#F3F5F7',
+        'outline': '#222B35',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'card': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'label': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'label-condensed-lg': ['16px', { lineHeight: '20px', letterSpacing: '1.2px', fontWeight: '700' }],
+        'label-condensed-sm': ['12px', { lineHeight: '16px', letterSpacing: '1px', fontWeight: '700' }],
+        'label-condensed-xs': ['11px', { lineHeight: '14px', letterSpacing: '0.9px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-slide': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-obsidian-slate text-text-primary font-body antialiased selection:bg-tungsten-amber selection:text-on-tungsten-amber">
+  <div class="min-h-[1024px] flex flex-col bg-obsidian-slate" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Unified Top Bar (56px height) -->
+    <header class="h-14 shrink-0 bg-elevated-charcoal border-b border-hairline-border px-gutter-lg flex items-center justify-between gap-gutter-md relative z-30">
+      <!-- Left: Hamburger + Back Link + Page Title -->
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open navigation menu" class="inline-flex items-center justify-center w-8 h-8 rounded-sm text-text-secondary hover:text-text-primary hover:bg-obsidian-slate transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tungsten-amber">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+        </button>
+
+        <a href="../strategy-board/StrategyBoard.html" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm text-text-secondary hover:text-text-primary hover:bg-obsidian-slate font-body text-label-sm transition-colors duration-state-change ease-state-change whitespace-nowrap">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+          <span data-design-text-token="label-sm">Strategy Board</span>
+        </a>
+
+        <span class="text-hairline-border select-none" aria-hidden="true">/</span>
+
+        <h1 class="font-label text-label-condensed-lg uppercase text-text-primary whitespace-nowrap" data-design-text-token="label-condensed-lg">VIDEORADAR</h1>
+      </div>
+
+      <!-- Center: Slim ⌘K Quick-Jump Bar -->
+      <div class="hidden sm:flex flex-1 justify-center max-w-md">
+        <label data-component-id="input-field-search" data-component-type="input-field" data-component-variant="search" class="w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-obsidian-slate border border-hairline-border focus-within:border-tungsten-amber transition-colors duration-state-change ease-state-change">
+          <span class="flex items-center gap-gutter-sm flex-1 min-w-0">
+            <span class="material-symbols-outlined text-title-md text-text-secondary" aria-hidden="true">search</span>
+            <input type="search" placeholder="Search Reels, creators, or hooks..." aria-label="Search Reels, creators, or hooks" class="w-full bg-transparent border-0 p-0 text-body-sm text-text-primary placeholder:text-text-secondary focus:ring-0">
+          </span>
+          <kbd class="px-gutter-sm py-gutter-xs rounded-sm bg-elevated-charcoal border border-hairline-border font-mono text-mono-sm text-text-secondary shrink-0" data-design-text-token="mono-sm">⌘K</kbd>
+        </label>
+      </div>
+
+      <!-- Right: System Health Dot + AI Agent Pill -->
+      <div class="flex items-center gap-gutter-md shrink-0">
+        <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="hidden md:inline-flex items-center gap-gutter-xs text-text-secondary font-mono text-mono-sm">
+          <span class="w-2 h-2 rounded-full bg-sage-emerald" aria-hidden="true"></span>
+          <span data-design-text-token="mono-sm">Systems OK</span>
+        </span>
+
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-tungsten-amber text-on-tungsten-amber font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tungsten-amber">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">auto_awesome</span>
+          <span data-design-text-token="label-sm">AI Agent</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. Slim Optional Status Strip (36px height, Deep Petrol Teal, dismissible) -->
+    <div id="radar-status-strip" class="h-9 shrink-0 bg-petrol-teal-deep border-b border-petrol-teal px-gutter-lg flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-sage-emerald border-t-transparent shrink-0" aria-hidden="true"></span>
+        <p class="font-body text-label-sm text-text-primary truncate" data-design-text-token="label-sm">
+          VideoRadar library ready · Cinematic Filmmaking (3 batches cached · 0 tokens browsing)
+        </p>
+      </div>
+      <button id="dismiss-status-strip" type="button" aria-label="Dismiss status strip" class="inline-flex items-center justify-center w-6 h-6 rounded-sm text-text-secondary hover:text-text-primary transition-colors duration-state-change ease-state-change shrink-0">
+        <span class="material-symbols-outlined text-title-sm" aria-hidden="true">close</span>
+      </button>
+    </div>
+
+    <!-- Main Cinema Monitoring Workspace -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
+
+      <!-- 3. Clean Two-Part Control Area -->
+      <section aria-label="VideoRadar filters and actions" class="flex flex-col xl:flex-row xl:items-center justify-between gap-gutter-lg pb-gutter-lg border-b border-hairline-border">
+
+        <!-- Left Side: View Switcher Tabs + Active Niche Switcher + New Topic -->
+        <div class="flex flex-wrap items-center gap-gutter-lg">
+          <div class="flex items-center gap-gutter-lg border-b border-transparent" role="tablist" aria-label="Library view">
+            <button type="button" role="tab" aria-selected="true" data-radar-tab="winners" class="pb-gutter-sm border-b-2 border-tungsten-amber font-body text-label-md text-text-primary transition-colors duration-state-change ease-state-change whitespace-nowrap">
+              <span data-design-text-token="label-md">All Niche Winners</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-radar-tab="tracked" class="pb-gutter-sm border-b-2 border-transparent font-body text-label-md text-text-secondary hover:text-text-primary transition-colors duration-state-change ease-state-change whitespace-nowrap">
+              <span data-design-text-token="label-md">Tracked Channels</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-radar-tab="vault" class="pb-gutter-sm border-b-2 border-transparent font-body text-label-md text-text-secondary hover:text-text-primary transition-colors duration-state-change ease-state-change whitespace-nowrap">
+              <span data-design-text-token="label-md">My Vault</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm">
+            <button type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-elevated-charcoal border border-hairline-border hover:border-petrol-teal text-text-primary font-body text-label-sm transition-colors duration-state-change ease-state-change whitespace-nowrap">
+              <span class="material-symbols-outlined text-title-sm text-text-secondary" aria-hidden="true">history</span>
+              <span data-design-text-token="label-sm">Cinematic Filmmaking · 3 batches</span>
+              <span class="material-symbols-outlined text-title-sm text-text-secondary" aria-hidden="true">keyboard_arrow_down</span>
+            </button>
+
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-obsidian-slate border border-hairline-border hover:border-tungsten-amber text-text-secondary hover:text-text-primary font-body text-label-sm transition-colors duration-state-change ease-state-change whitespace-nowrap">
+              <span data-design-text-token="label-sm">+ New Topic</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Side: Segmented View-Floor Pills + Outline Actions + Primary CTA -->
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <!-- Segmented View-Floor Filter Pills -->
+          <div class="inline-flex items-center p-gutter-xs rounded-sm bg-elevated-charcoal border border-hairline-border gap-gutter-xs" role="group" aria-label="Minimum view floor">
+            <button type="button" data-floor-btn="10k" class="px-gutter-sm py-gutter-xs rounded-sm font-mono text-mono-sm text-text-secondary hover:text-text-primary transition-colors duration-state-change ease-state-change tabular-nums">10K+</button>
+            <button type="button" data-floor-btn="25k" aria-pressed="true" class="px-gutter-sm py-gutter-xs rounded-sm bg-petrol-teal-deep border border-petrol-teal font-mono text-mono-sm text-text-primary tabular-nums">25K+</button>
+            <button type="button" data-floor-btn="100k" class="px-gutter-sm py-gutter-xs rounded-sm font-mono text-mono-sm text-text-secondary hover:text-text-primary transition-colors duration-state-change ease-state-change tabular-nums">100K+</button>
+            <button type="button" data-floor-btn="500k" class="px-gutter-sm py-gutter-xs rounded-sm font-mono text-mono-sm text-text-secondary hover:text-text-primary transition-colors duration-state-change ease-state-change tabular-nums">500K+</button>
+          </div>
+
+          <!-- Compact Secondary Outline Buttons -->
+          <div class="flex items-center gap-gutter-xs">
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center px-gutter-md py-gutter-sm rounded-sm bg-elevated-charcoal border border-hairline-border hover:border-petrol-teal text-text-primary font-body text-label-sm transition-colors duration-state-change ease-state-change whitespace-nowrap">
+              <span data-design-text-token="label-sm">+ Add URL</span>
+            </button>
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center px-gutter-md py-gutter-sm rounded-sm bg-elevated-charcoal border border-hairline-border hover:border-petrol-teal text-text-primary font-body text-label-sm transition-colors duration-state-change ease-state-change whitespace-nowrap">
+              <span data-design-text-token="label-sm">+ Track Channel</span>
+            </button>
+            <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" title="Repair Covers" aria-label="Repair Covers" class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-elevated-charcoal border border-hairline-border hover:border-petrol-teal text-text-secondary hover:text-text-primary transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">autorenew</span>
+            </button>
+          </div>
+
+          <!-- Primary Tungsten Amber Button -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-sm bg-tungsten-amber text-on-tungsten-amber font-body text-label-md hover:opacity-90 transition-opacity duration-state-change ease-state-change whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tungsten-amber">
+            <span data-design-text-token="label-md">Batch New Videos</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. 4-Column 9:16 Video Grid (20px gap) -->
+      <section aria-label="Outlier Reels Grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+
+        <!-- Card 1 (Hovered Preview State with Center Play Button) -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="group bg-elevated-charcoal border border-hairline-border hover:border-tungsten-amber rounded-card overflow-hidden flex flex-col transition-colors duration-state-change ease-state-change">
+          <div class="relative aspect-[9/16] bg-obsidian-slate overflow-hidden">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCI8rpm0lsX9_0kspHyvV1iDMCBSmH3IAjqeLfutFfXDIsc52v7nP7hzidk0BnlGiRAAlWt2SHcZxcIVtH2ou6OGyNYMF7dUGD_tdCGyDkuXcNnEzp6O2riRCIESnJapTWdW3Ttc93kYorLKB6mznNc_eXq7DeC5ZBC-Mo7O7wXdxjzgKhYvJNtYOTW31u6fUkTThf2eiy9RzuyabXPGI1T40AgSMUXlLivcp4qqpWGEAi-ECz12Tzp96I" alt="Why Cheap Lights Look Like Cinema thumbnail" class="w-full h-full object-cover">
+            <!-- Top-left Tungsten Amber Outlier Badge -->
+            <span class="absolute top-gutter-md left-gutter-md px-gutter-sm py-gutter-xs rounded-full bg-tungsten-amber text-on-tungsten-amber font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">4.8x OUTLIER</span>
+
+            <!-- Top-right Glass Action Buttons -->
+            <div class="absolute top-gutter-md right-gutter-md flex items-center gap-gutter-xs">
+              <button type="button" aria-label="Save to Vault" class="inline-flex items-center justify-center w-7 h-7 rounded-sm bg-obsidian-slate/80 border border-hairline-border text-text-primary hover:border-tungsten-amber transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">bookmark_border</span>
+              </button>
+              <button type="button" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-obsidian-slate/80 border border-hairline-border text-text-primary hover:border-tungsten-amber font-mono text-mono-sm transition-colors duration-state-change ease-state-change">+ Board</button>
+            </div>
+
+            <!-- Center Dark-Glass Play Button (visible on hovered card) -->
+            <button type="button" aria-label="Play Reel" class="absolute inset-0 m-auto w-12 h-12 rounded-full bg-obsidian-slate/80 border border-hairline-border text-text-primary flex items-center justify-center hover:border-tungsten-amber transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+            </button>
+          </div>
+
+          <!-- Clean Dark Footer -->
+          <div class="p-gutter-md flex flex-col gap-gutter-sm">
+            <h2 class="font-body text-title-sm text-text-primary truncate" data-design-text-token="title-sm">Why Cheap Lights Look Like Cinema</h2>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-label-sm text-text-secondary truncate" data-design-text-token="label-sm">@blake.ridder · 2w ago</span>
+              <button type="button" class="px-gutter-sm py-gutter-xs rounded-full bg-obsidian-slate border border-hairline-border hover:border-petrol-teal font-body text-label-sm text-text-primary shrink-0">+ Track</button>
+            </div>
+            <div class="pt-gutter-sm border-t border-hairline-border grid grid-cols-3 gap-gutter-xs font-mono text-mono-sm tabular-nums">
+              <div class="flex flex-col">
+                <span class="text-text-secondary">VIEWS</span>
+                <span class="text-text-primary">1.2M</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="text-text-secondary">ENG</span>
+                <span class="text-text-primary">12.9%</span>
+              </div>
+              <div class="flex flex-col text-right">
+                <span class="text-text-secondary">OUTLIER</span>
+                <span class="text-tungsten-amber">4.8x</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 2 -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="group bg-elevated-charcoal border border-hairline-border hover:border-tungsten-amber rounded-card overflow-hidden flex flex-col transition-colors duration-state-change ease-state-change">
+          <div class="relative aspect-[9/16] bg-obsidian-slate overflow-hidden">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC8je7WusuoxajBz4fZRnSRelK28aajikxkCKQ-mHPYR75WA3Qupfq82JI8h51wTMjNNwWkz6Nw2gePtYib3hCO-g3foPqFT8atXhFEVI_Ud0GjOoqdRcWshQAF7NO4RK4AjuuzZvcNkylO3xWLIQ4gSX71sXyxjeAp9c5Q2-36H3zl7aR72kq-qK1SyGJaBQjEyNVaPlfvVMLz9h_KKmh5G9QuwEp4jR7b9A1yX89gNC4wk_1jWbhgmQ" alt="Stop Crushing Blacks in DaVinci thumbnail" class="w-full h-full object-cover">
+            <span class="absolute top-gutter-md left-gutter-md px-gutter-sm py-gutter-xs rounded-full bg-tungsten-amber text-on-tungsten-amber font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">3.9x OUTLIER</span>
+            <div class="absolute top-gutter-md right-gutter-md flex items-center gap-gutter-xs">
+              <button type="button" aria-label="Save to Vault" class="inline-flex items-center justify-center w-7 h-7 rounded-sm bg-obsidian-slate/80 border border-hairline-border text-text-primary hover:border-tungsten-amber">
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">bookmark_border</span>
+              </button>
+              <button type="button" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-obsidian-slate/80 border border-hairline-border text-text-primary hover:border-tungsten-amber font-mono text-mono-sm">+ Board</button>
+            </div>
+            <button type="button" aria-label="Play Reel" class="opacity-0 group-hover:opacity-100 absolute inset-0 m-auto w-12 h-12 rounded-full bg-obsidian-slate/80 border border-hairline-border text-text-primary flex items-center justify-center transition-opacity duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+            </button>
+          </div>
+          <div class="p-gutter-md flex flex-col gap-gutter-sm">
+            <h2 class="font-body text-title-sm text-text-primary truncate" data-design-text-token="title-sm">Stop Crushing Blacks in Resolve</h2>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-label-sm text-text-secondary truncate" data-design-text-token="label-sm">@kyle.grades · 5d ago</span>
+              <button type="button" class="px-gutter-sm py-gutter-xs rounded-full bg-obsidian-slate border border-hairline-border hover:border-petrol-teal font-body text-label-sm text-text-primary shrink-0">+ Track</button>
+            </div>
+            <div class="pt-gutter-sm border-t border-hairline-border grid grid-cols-3 gap-gutter-xs font-mono text-mono-sm tabular-nums">
+              <div class="flex flex-col">
+                <span class="text-text-secondary">VIEWS</span>
+                <span class="text-text-primary">640K</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="text-text-secondary">ENG</span>
+                <span class="text-text-primary">10.4%</span>
+              </div>
+              <div class="flex flex-col text-right">
+                <span class="text-text-secondary">OUTLIER</span>
+                <span class="text-tungsten-amber">3.9x</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 3 -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="group bg-elevated-charcoal border border-hairline-border hover:border-tungsten-amber rounded-card overflow-hidden flex flex-col transition-colors duration-state-change ease-state-change">
+          <div class="relative aspect-[9/16] bg-obsidian-slate overflow-hidden">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBoht3P6IVZT2MDOirFi6xDj4lwKjcpR4Vk1FTFYA2bRFsQBkzb6MhtJec8_vLMmeMvR9_WPDQTIeJQQFDPVfo4f4VYS-FPn1KZ23-eaGgdrMjPAc-raMdDRkF8IFFUC3CVoHPEknKYzIMFwJqvAxKwA1iTQcKXtuA9CwCO-aI7_oA9pRg3CFeoxqBs9m7vSeNV2sSPHjGKdjOiT0nJ6ApCferlz_jFifbY-Mg4nW1f7kdUSc-0OeWrOATeESTO" alt="One Vintage Anamorphic Adapter at Night thumbnail" class="w-full h-full object-cover">
+            <span class="absolute top-gutter-md left-gutter-md px-gutter-sm py-gutter-xs rounded-full bg-tungsten-amber text-on-tungsten-amber font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">3.4x OUTLIER</span>
+            <div class="absolute top-gutter-md right-gutter-md flex items-center gap-gutter-xs">
+              <button type="button" aria-label="Save to Vault" class="inline-flex items-center justify-center w-7 h-7 rounded-sm bg-obsidian-slate/80 border border-hairline-border text-text-primary hover:border-tungsten-amber">
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">bookmark_border</span>
+              </button>
+              <button type="button" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-obsidian-slate/80 border border-hairline-border text-text-primary hover:border-tungsten-amber font-mono text-mono-sm">+ Board</button>
+            </div>
+            <button type="button" aria-label="Play Reel" class="opacity-0 group-hover:opacity-100 absolute inset-0 m-auto w-12 h-12 rounded-full bg-obsidian-slate/80 border border-hairline-border text-text-primary flex items-center justify-center transition-opacity duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+            </button>
+          </div>
+          <div class="p-gutter-md flex flex-col gap-gutter-sm">
+            <h2 class="font-body text-title-sm text-text-primary truncate" data-design-text-token="title-sm">35mm Anamorphic Night Walk</h2>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-label-sm text-text-secondary truncate" data-design-text-token="label-sm">@sora.frames · 1w ago</span>
+              <button type="button" class="px-gutter-sm py-gutter-xs rounded-full bg-obsidian-slate border border-hairline-border hover:border-petrol-teal font-body text-label-sm text-text-primary shrink-0">+ Track</button>
+            </div>
+            <div class="pt-gutter-sm border-t border-hairline-border grid grid-cols-3 gap-gutter-xs font-mono text-mono-sm tabular-nums">
+              <div class="flex flex-col">
+                <span class="text-text-secondary">VIEWS</span>
+                <span class="text-text-primary">485K</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="text-text-secondary">ENG</span>
+                <span class="text-text-primary">9.8%</span>
+              </div>
+              <div class="flex flex-col text-right">
+                <span class="text-text-secondary">OUTLIER</span>
+                <span class="text-tungsten-amber">3.4x</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 4 -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="group bg-elevated-charcoal border border-hairline-border hover:border-tungsten-amber rounded-card overflow-hidden flex flex-col transition-colors duration-state-change ease-state-change">
+          <div class="relative aspect-[9/16] bg-obsidian-slate overflow-hidden">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBVSQQAVengsaMqFx552zr8Zv3sI_29FSdX90GoxYt0rG2uJNmFIUa7zgzbzAcCIRnQZQDvBGz-vTDnbY9p4ULCXP0BQx8rvtiXCLnhUz7Ha_kKxXLWKY97JG2UHmrXNkmIbExzuC4d-q1HHSvsDg9f-vQo4fV1hg5n-D4uD_DQY3k38eZekZ1x5XwS65o-e5qQoJQYF51sPjVcUzgck9Bh--7JUeGIETZBrYdaLRqQD9igICdlsYkb6X8" alt="Foley Layers That Hold Retention thumbnail" class="w-full h-full object-cover">
+            <span class="absolute top-gutter-md left-gutter-md px-gutter-sm py-gutter-xs rounded-full bg-tungsten-amber text-on-tungsten-amber font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">2.9x OUTLIER</span>
+            <div class="absolute top-gutter-md right-gutter-md flex items-center gap-gutter-xs">
+              <button type="button" aria-label="Save to Vault" class="inline-flex items-center justify-center w-7 h-7 rounded-sm bg-obsidian-slate/80 border border-hairline-border text-text-primary hover:border-tungsten-amber">
+                <span class="material-symbols-outlined text-title-sm" aria-hidden="true">bookmark_border</span>
+              </button>
+              <button type="button" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-obsidian-slate/80 border border-hairline-border text-text-primary hover:border-tungsten-amber font-mono text-mono-sm">+ Board</button>
+            </div>
+            <button type="button" aria-label="Play Reel" class="opacity-0 group-hover:opacity-100 absolute inset-0 m-auto w-12 h-12 rounded-full bg-obsidian-slate/80 border border-hairline-border text-text-primary flex items-center justify-center transition-opacity duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+            </button>
+          </div>
+          <div class="p-gutter-md flex flex-col gap-gutter-sm">
+            <h2 class="font-body text-title-sm text-text-primary truncate" data-design-text-token="title-sm">3 Foley Layers for First 2 Seconds</h2>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-label-sm text-text-secondary truncate" data-design-text-token="label-sm">@lena.cut · 3w ago</span>
+              <button type="button" class="px-gutter-sm py-gutter-xs rounded-full bg-obsidian-slate border border-hairline-border hover:border-petrol-teal font-body text-label-sm text-text-primary shrink-0">+ Track</button>
+            </div>
+            <div class="pt-gutter-sm border-t border-hairline-border grid grid-cols-3 gap-gutter-xs font-mono text-mono-sm tabular-nums">
+              <div class="flex flex-col">
+                <span class="text-text-secondary">VIEWS</span>
+                <span class="text-text-primary">310K</span>
+              </div>
+              <div class="flex flex-col">
+                <span class="text-text-secondary">ENG</span>
+                <span class="text-text-primary">8.6%</span>
+              </div>
+              <div class="flex flex-col text-right">
+                <span class="text-text-secondary">OUTLIER</span>
+                <span class="text-tungsten-amber">2.9x</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+      </section>
+
+      <!-- 5. Infinite-Scroll Footer -->
+      <footer class="pt-gutter-lg pb-gutter-md flex flex-wrap items-center justify-center gap-gutter-md text-center">
+        <span class="font-mono text-mono-sm text-text-secondary tabular-nums" data-design-text-token="mono-sm">
+          Loaded 24 high-view Reels from library · Scroll for more
+        </span>
+        <button type="button" class="font-body text-label-sm text-tungsten-amber hover:underline">
+          <span data-design-text-token="label-sm">Load More Videos</span>
+        </button>
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- Video Player & In-Popup Analyzer Modal Overlay -->
+  <div id="analyzer-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="analyzer-modal-title" class="fixed inset-0 z-50 bg-obsidian-slate/75 overflow-y-auto flex items-start lg:items-center justify-center p-gutter-md lg:p-gutter-xl">
+    <div class="w-full max-w-[1160px] min-h-[880px] bg-elevated-charcoal border border-hairline-border rounded-lg grid grid-cols-1 lg:grid-cols-12 overflow-hidden" data-stitch-vh="min-h-[880px]===min-h-[86vh]">
+
+      <!-- 1. Left Column (~42% width): Dark Cinema Screening Pane -->
+      <section aria-label="Reel video player" class="lg:col-span-5 bg-obsidian-slate border-b lg:border-b-0 lg:border-r border-hairline-border p-gutter-lg flex flex-col justify-between gap-gutter-md">
+        <!-- Top Bar Above Player -->
+        <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-tungsten-amber text-on-tungsten-amber font-mono text-mono-sm tabular-nums shrink-0" data-design-text-token="mono-sm">4.8x OUTLIER</span>
+            <span class="font-body text-label-sm text-text-primary truncate" data-design-text-token="label-sm">@blake.ridder</span>
+            <button type="button" class="px-gutter-sm py-gutter-xs rounded-full bg-elevated-charcoal border border-hairline-border hover:border-petrol-teal font-body text-label-sm text-text-primary shrink-0">+ Track</button>
+          </div>
+          <a href="#" class="inline-flex items-center gap-gutter-xs font-body text-label-sm text-text-secondary hover:text-text-primary transition-colors duration-state-change ease-state-change shrink-0">
+            <span data-design-text-token="label-sm">Instagram</span>
+            <span class="material-symbols-outlined text-title-sm" aria-hidden="true">open_in_new</span>
+          </a>
+        </div>
+
+        <!-- Full-Height 9:16 Vertical Video Player Frame -->
+        <div class="relative aspect-[9/16] w-full max-w-[300px] mx-auto rounded-card overflow-hidden border border-hairline-border bg-elevated-charcoal">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCI8rpm0lsX9_0kspHyvV1iDMCBSmH3IAjqeLfutFfXDIsc52v7nP7hzidk0BnlGiRAAlWt2SHcZxcIVtH2ou6OGyNYMF7dUGD_tdCGyDkuXcNnEzp6O2riRCIESnJapTWdW3Ttc93kYorLKB6mznNc_eXq7DeC5ZBC-Mo7O7wXdxjzgKhYvJNtYOTW31u6fUkTThf2eiy9RzuyabXPGI1T40AgSMUXlLivcp4qqpWGEAi-ECz12Tzp96I" alt="Playing Reel frame from @blake.ridder" class="w-full h-full object-cover">
+
+          <!-- Minimal Dark Transport Controls at Bottom -->
+          <div class="absolute inset-x-0 bottom-0 bg-obsidian-slate/90 border-t border-hairline-border px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+            <!-- Timeline Scrubber -->
+            <div class="w-full h-1 rounded-full bg-hairline-border overflow-hidden">
+              <div class="w-1/4 h-full bg-tungsten-amber rounded-full"></div>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <button type="button" aria-label="Pause video" class="inline-flex items-center justify-center w-7 h-7 rounded-sm text-text-primary hover:bg-elevated-charcoal">
+                  <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">pause</span>
+                </button>
+                <span class="font-mono text-mono-sm text-text-primary tabular-nums" data-design-text-token="mono-sm">0:08 / 0:34</span>
+              </div>
+              <button type="button" aria-label="Mute audio" class="inline-flex items-center justify-center w-7 h-7 rounded-sm text-text-secondary hover:text-text-primary hover:bg-elevated-charcoal">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">volume_up</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom 4-Column Metric Bar -->
+        <div class="pt-gutter-sm border-t border-hairline-border grid grid-cols-4 gap-gutter-xs font-mono text-mono-sm tabular-nums">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="text-text-secondary flex items-center gap-gutter-xs">
+              <span>VIEWS</span>
+              <button type="button" aria-label="Refresh live stats" class="text-text-secondary hover:text-tungsten-amber inline-flex items-center">
+                <span class="material-symbols-outlined text-label-sm" aria-hidden="true">refresh</span>
+              </button>
+            </span>
+            <span class="text-text-primary">1.2M</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="text-text-secondary">LIKES</span>
+            <span class="text-text-primary">142K</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="text-text-secondary">COMMENTS</span>
+            <span class="text-text-primary">3.4K</span>
+          </div>
+          <div class="flex flex-col gap-gutter-xs text-right">
+            <span class="text-text-secondary">ENG</span>
+            <span class="text-tungsten-amber">12.9%</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Right Column (~58% width): Structured Intelligence & Transfer Workspace -->
+      <section aria-label="In-popup Reel intelligence" class="lg:col-span-7 bg-elevated-charcoal flex flex-col justify-between">
+        <div>
+          <!-- Modal Header -->
+          <div class="px-gutter-xl pt-gutter-xl pb-gutter-md flex flex-col gap-gutter-sm">
+            <div class="flex items-start justify-between gap-gutter-md">
+              <h2 id="analyzer-modal-title" class="font-title text-title-lg text-text-primary text-balance" data-design-text-token="title-lg">
+                Why Cheap Lights Look Like Cinema (One-Light Roof Test)
+              </h2>
+              <button id="close-analyzer-modal" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Close Reel analyzer" class="inline-flex items-center justify-center w-8 h-8 rounded-sm text-text-secondary hover:text-text-primary hover:bg-obsidian-slate transition-colors duration-state-change ease-state-change shrink-0">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">close</span>
+              </button>
+            </div>
+            <p class="font-mono text-mono-sm text-text-secondary" data-design-text-token="mono-sm">
+              ←/→ Prev/Next · A Analyze · B Board · H Save Hook · E Copy Prompt
+            </p>
+          </div>
+
+          <!-- Clean Horizontal Tabs -->
+          <div class="px-gutter-xl border-b border-hairline-border flex items-center gap-gutter-xl" role="tablist" aria-label="Reel intelligence tabs">
+            <button type="button" role="tab" aria-selected="true" data-modal-tab="breakdown" class="pb-gutter-sm border-b-2 border-tungsten-amber font-body text-label-md text-text-primary transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-md">Breakdown</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-modal-tab="beats" class="pb-gutter-sm border-b-2 border-transparent font-body text-label-md text-text-secondary hover:text-text-primary transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-md">Visual Beat Sheet</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-modal-tab="transcript" class="pb-gutter-sm border-b-2 border-transparent font-body text-label-md text-text-secondary hover:text-text-primary transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-md">Transcript &amp; Caption</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable Content Body (Breakdown Tab Active) -->
+        <div id="tab-panel-breakdown" class="flex-1 p-gutter-xl flex flex-col gap-gutter-md">
+          <!-- Block 1: HOOK FORMULA -->
+          <div class="bg-obsidian-slate border border-hairline-border rounded-card p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-condensed-sm uppercase text-text-secondary" data-design-text-token="label-condensed-sm">HOOK FORMULA</span>
+              <button type="button" class="px-gutter-sm py-gutter-xs rounded-sm bg-elevated-charcoal border border-hairline-border hover:border-tungsten-amber font-body text-label-sm text-text-primary transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-sm">Save to Hook Vault</span>
+              </button>
+            </div>
+            <p class="font-body text-body-md text-text-primary" data-design-text-token="body-md">
+              Why <span class="px-gutter-xs py-0.5 rounded-sm bg-petrol-teal-deep border border-petrol-teal font-mono text-mono-sm text-text-primary">[90% of creators]</span> ruin their <span class="px-gutter-xs py-0.5 rounded-sm bg-petrol-teal-deep border border-petrol-teal font-mono text-mono-sm text-text-primary">[outcome]</span> before hitting record
+            </p>
+          </div>
+
+          <!-- Block 2: CONTRAST MECHANISM -->
+          <div class="bg-obsidian-slate border border-hairline-border rounded-card p-gutter-md flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-condensed-sm uppercase text-text-secondary" data-design-text-token="label-condensed-sm">CONTRAST MECHANISM</span>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-gutter-sm items-baseline pt-gutter-xs border-t border-hairline-border">
+              <span class="sm:col-span-4 font-label text-label-condensed-xs uppercase text-text-secondary" data-design-text-token="label-condensed-xs">COMMON BELIEF</span>
+              <span class="sm:col-span-8 font-body text-body-sm text-text-secondary" data-design-text-token="body-sm">You need a $1,200 COB LED and softbox to get clean skin tones.</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-gutter-sm items-baseline pt-gutter-xs border-t border-hairline-border">
+              <span class="sm:col-span-4 font-label text-label-condensed-xs uppercase text-tungsten-amber" data-design-text-token="label-condensed-xs">CONTRARIAN REALITY</span>
+              <span class="sm:col-span-8 font-body text-body-sm text-text-primary" data-design-text-token="body-sm">Killing ambient ceiling spill with a 4x4 floppy creates 80% of the contrast.</span>
+            </div>
+          </div>
+
+          <!-- Block 3: WHY IT OUTPERFORMED -->
+          <div class="bg-obsidian-slate border border-hairline-border rounded-card p-gutter-md flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-condensed-sm uppercase text-text-secondary" data-design-text-token="label-condensed-sm">WHY IT OUTPERFORMED</span>
+            <ul class="flex flex-col gap-gutter-xs font-body text-body-sm text-text-primary list-disc pl-gutter-lg">
+              <li>Pacing: Immediate 0:01 practical bulb switch-on interrupts the scroll before speech finishes.</li>
+              <li>Framing: Tight 35mm close-up keeps eyes locked on subject while background bokeh shifts.</li>
+              <li>Retention reset: A/B unflagged vs. flagged split at 0:11 triggers a second watch loop.</li>
+            </ul>
+          </div>
+
+          <!-- Block 4: REUSABLE TAKEAWAY -->
+          <div class="bg-obsidian-slate border border-hairline-border rounded-card p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-condensed-sm uppercase text-text-secondary" data-design-text-token="label-condensed-sm">REUSABLE TAKEAWAY</span>
+            <p class="font-body text-body-sm text-text-primary text-pretty" data-design-text-token="body-sm">
+              Film your next gear tip by physically turning off the &#34;wrong&#34; light in frame one, then hold the A/B comparison for 1.5 seconds without narration.
+            </p>
+          </div>
+        </div>
+
+        <!-- Hidden Tab Panels for Interactive Switching -->
+        <div id="tab-panel-beats" class="hidden flex-1 p-gutter-xl flex flex-col gap-gutter-sm">
+          <div class="bg-obsidian-slate border border-hairline-border rounded-card p-gutter-md flex justify-between gap-gutter-md font-mono text-mono-sm">
+            <span class="text-tungsten-amber">0:00–0:03</span>
+            <span class="font-body text-text-primary flex-1">Cold-open practical tungsten click + myth claim</span>
+          </div>
+          <div class="bg-obsidian-slate border border-hairline-border rounded-card p-gutter-md flex justify-between gap-gutter-md font-mono text-mono-sm">
+            <span class="text-tungsten-amber">0:03–0:14</span>
+            <span class="font-body text-text-primary flex-1">Negative fill setup with 4x4 black floppy</span>
+          </div>
+          <div class="bg-obsidian-slate border border-hairline-border rounded-card p-gutter-md flex justify-between gap-gutter-md font-mono text-mono-sm">
+            <span class="text-tungsten-amber">0:14–0:34</span>
+            <span class="font-body text-text-primary flex-1">DaVinci Resolve split-screen waveform + CTA</span>
+          </div>
+        </div>
+
+        <div id="tab-panel-transcript" class="hidden flex-1 p-gutter-xl">
+          <div class="bg-obsidian-slate border border-hairline-border rounded-card p-gutter-md font-body text-body-sm text-text-primary leading-relaxed">
+            &#34;Why 90% of creators ruin their lighting before hitting record—you&#39;re buying brighter keys when you should be killing your ceiling spill...&#34;
+          </div>
+        </div>
+
+        <!-- Pinned Transfer Action Footer (3 clean buttons in one row) -->
+        <footer class="px-gutter-xl py-gutter-lg border-t border-hairline-border bg-elevated-charcoal flex flex-wrap items-center justify-between gap-gutter-sm">
+          <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full sm:w-auto inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded-sm bg-obsidian-slate border border-hairline-border hover:border-petrol-teal text-text-primary font-body text-label-sm transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-sm">Send to Video Analyzer</span>
+          </button>
+
+          <div class="w-full sm:w-auto flex flex-wrap items-center gap-gutter-sm">
+            <button type="button" class="w-full sm:w-auto inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded-sm bg-petrol-teal-deep border border-petrol-teal hover:border-tungsten-amber text-text-primary font-body text-label-sm transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-sm">Send to Board Agent</span>
+            </button>
+
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full sm:w-auto inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-sm bg-tungsten-amber text-on-tungsten-amber font-body text-label-sm hover:opacity-90 transition-opacity duration-state-change ease-state-change">
+              <span data-design-text-token="label-sm">Dissect into New Script →</span>
+            </button>
+          </div>
+        </footer>
+      </section>
+
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const modalTabs = document.querySelectorAll('[data-modal-tab]');
+      const panels = {
+        breakdown: document.getElementById('tab-panel-breakdown'),
+        beats: document.getElementById('tab-panel-beats'),
+        transcript: document.getElementById('tab-panel-transcript')
+      };
+      modalTabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          const target = tab.getAttribute('data-modal-tab');
+          modalTabs.forEach(function (t) {
+            t.setAttribute('aria-selected', 'false');
+            t.classList.remove('border-tungsten-amber', 'text-text-primary');
+            t.classList.add('border-transparent', 'text-text-secondary');
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.classList.add('border-tungsten-amber', 'text-text-primary');
+          tab.classList.remove('border-transparent', 'text-text-secondary');
+          Object.keys(panels).forEach(function (key) {
+            if (panels[key]) panels[key].classList.toggle('hidden', key !== target);
+          });
+        });
+      });
+
+      const backdrop = document.getElementById('analyzer-modal-backdrop');
+      const closeBtn = document.getElementById('close-analyzer-modal');
+      if (backdrop && closeBtn) {
+        closeBtn.addEventListener('click', function () {
+          backdrop.classList.add('hidden');
+        });
+      }
+
+      const strip = document.getElementById('radar-status-strip');
+      const dismissBtn = document.getElementById('dismiss-status-strip');
+      if (strip && dismissBtn) {
+        dismissBtn.addEventListener('click', function () {
+          strip.classList.add('hidden');
+        });
+      }
+
+      const tabs = document.querySelectorAll('[data-radar-tab]');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          tabs.forEach(function (t) {
+            t.setAttribute('aria-selected', 'false');
+            t.classList.remove('border-tungsten-amber', 'text-text-primary');
+            t.classList.add('border-transparent', 'text-text-secondary');
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.classList.add('border-tungsten-amber', 'text-text-primary');
+          tab.classList.remove('border-transparent', 'text-text-secondary');
+        });
+      });
+
+      const floorBtns = document.querySelectorAll('[data-floor-btn]');
+      floorBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          floorBtns.forEach(function (b) {
+            b.setAttribute('aria-pressed', 'false');
+            b.classList.remove('bg-petrol-teal-deep', 'border', 'border-petrol-teal', 'text-text-primary');
+            b.classList.add('text-text-secondary');
+          });
+          btn.setAttribute('aria-pressed', 'true');
+          btn.classList.add('bg-petrol-teal-deep', 'border', 'border-petrol-teal', 'text-text-primary');
+          btn.classList.remove('text-text-secondary');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

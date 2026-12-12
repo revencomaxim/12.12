@@ -1,0 +1,240 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+export type DopplerLoadStatus = 'loaded' | 'skipped' | 'error';
+
+export interface DopplerStatusResult {
+  status: DopplerLoadStatus;
+  loadedCount: number;
+}
+
+export interface LoadDopplerOptions {
+  env?: Record<string, string | undefined>;
+  dotEnvPath?: string | null;
+  fetchFn?: typeof fetch;
+  silent?: boolean;
+}
+
+const DOPPLER_DOWNLOAD_URL =
+  'https://api.doppler.com/v3/configs/config/secrets/download?format=json';
+
+const DOPPLER_METADATA_KEYS = new Set([
+  'DOPPLER_PROJECT',
+  'DOPPLER_ENVIRONMENT',
+  'DOPPLER_CONFIG',
+]);
+
+let latestDopplerStatus: DopplerStatusResult = {
+  status: 'skipped',
+  loadedCount: 0,
+};
+
+const latestDopplerSecrets = new Map<string, string>();
+
+export function getDopplerStatus(): DopplerStatusResult {
+  return { ...latestDopplerStatus };
+}
+
+export function getDopplerSecret(key: string): string | undefined {
+  return latestDopplerSecrets.get(key);
+}
+
+function redactSecretSubstrings(text: string, token?: string): string {
+  let out = String(text || 'Unknown error');
+  if (token) {
+    out = out.split(token).join('[REDACTED]');
+  }
+  out = out.replace(/dp\.st\.[A-Za-z0-9._-]+/g, '[REDACTED]');
+  out = out.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]');
+  return out;
+}
+
+/**
+ * Lightweight `.env` parser that fills missing keys into `targetEnv` without
+ * overwriting any already-set environment variables.
+ */
+export function parseAndApplyDotEnvFile(
+  dotEnvPath: string,
+  targetEnv: Record<string, string | undefined>
+): number {
+  if (!dotEnvPath || !fs.existsSync(dotEnvPath)) return 0;
+  let content = '';
+  try {
+    content = fs.readFileSync(dotEnvPath, 'utf8');
+  } catch {
+    return 0;
+  }
+
+  let applied = 0;
+  const lines = content.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+
+    const line = trimmed.startsWith('export ') ? trimmed.slice(7).trim() : trimmed;
+    const eqIndex = line.indexOf('=');
+    if (eqIndex <= 0) continue;
+
+    const key = line.slice(0, eqIndex).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+
+    let value = line.slice(eqIndex + 1).trim();
+    const hasDoubleQuotes = value.startsWith('"') && value.endsWith('"') && value.length >= 2;
+    const hasSingleQuotes = value.startsWith("'") && value.endsWith("'") && value.length >= 2;
+    if (hasDoubleQuotes) {
+      value = value.slice(1, -1).replace(/\\n/g, '\n').replace(/\\r/g, '\r');
+    } else if (hasSingleQuotes) {
+      value = value.slice(1, -1);
+    } else {
+      const commentIdx = value.indexOf(' #');
+      if (commentIdx >= 0) {
+        value = value.slice(0, commentIdx).trim();
+      }
+    }
+
+    if (!targetEnv[key]) {
+      targetEnv[key] = value;
+      applied += 1;
+    }
+  }
+  return applied;
+}
+
+/**
+ * Ensures Supabase credential aliases stay aligned regardless of whether Doppler
+ * stores legacy (`SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_ANON_KEY`) or modern
+ * (`SUPABASE_SECRET_KEY` / `SUPABASE_PUBLISHABLE_KEY`) names.
+ */
+export function alignSupabaseEnvAliases(
+  targetEnv: Record<string, string | undefined>
+): void {
+  if (!targetEnv.SUPABASE_SERVICE_ROLE_KEY && targetEnv.SUPABASE_SECRET_KEY) {
+    targetEnv.SUPABASE_SERVICE_ROLE_KEY = targetEnv.SUPABASE_SECRET_KEY;
+  } else if (!targetEnv.SUPABASE_SECRET_KEY && targetEnv.SUPABASE_SERVICE_ROLE_KEY) {
+    targetEnv.SUPABASE_SECRET_KEY = targetEnv.SUPABASE_SERVICE_ROLE_KEY;
+  }
+
+  if (!targetEnv.SUPABASE_ANON_KEY && targetEnv.SUPABASE_PUBLISHABLE_KEY) {
+    targetEnv.SUPABASE_ANON_KEY = targetEnv.SUPABASE_PUBLISHABLE_KEY;
+  } else if (!targetEnv.SUPABASE_PUBLISHABLE_KEY && targetEnv.SUPABASE_ANON_KEY) {
+    targetEnv.SUPABASE_PUBLISHABLE_KEY = targetEnv.SUPABASE_ANON_KEY;
+  }
+}
+
+export async function loadDopplerSecrets(
+  options?: LoadDopplerOptions
+): Promise<DopplerStatusResult> {
+  const targetEnv: Record<string, string | undefined> =
+    options?.env ?? (process.env as Record<string, string | undefined>);
+  const useDefaultEnv = options?.env === undefined;
+
+  if (options?.dotEnvPath !== null) {
+    const resolvedDotEnv =
+      options?.dotEnvPath ?? path.resolve(process.cwd(), '.env');
+    if (useDefaultEnv && options?.dotEnvPath === undefined) {
+      try {
+        await import('dotenv/config');
+      } catch {
+        // Fallback parser below still runs cleanly when dotenv is unavailable
+      }
+    }
+    parseAndApplyDotEnvFile(resolvedDotEnv, targetEnv);
+  }
+
+  const token = targetEnv.DOPPLER_TOKEN?.trim() || '';
+  if (!token) {
+    alignSupabaseEnvAliases(targetEnv);
+    const skipped: DopplerStatusResult = { status: 'skipped', loadedCount: 0 };
+    if (useDefaultEnv) {
+      latestDopplerStatus = skipped;
+    }
+    return skipped;
+  }
+
+  const fetchImpl = options?.fetchFn ?? fetch;
+
+  try {
+    const response = await fetchImpl(DOPPLER_DOWNLOAD_URL, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      if (!options?.silent) {
+        console.warn(`[Doppler] Failed to hydrate secrets (HTTP ${response.status}).`);
+      }
+      alignSupabaseEnvAliases(targetEnv);
+      const errResult: DopplerStatusResult = { status: 'error', loadedCount: 0 };
+      if (useDefaultEnv) {
+        latestDopplerStatus = errResult;
+      }
+      return errResult;
+    }
+
+    const parsed = (await response.json()) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      if (!options?.silent) {
+        console.warn('[Doppler] Unexpected secrets payload format.');
+      }
+      alignSupabaseEnvAliases(targetEnv);
+      const errResult: DopplerStatusResult = { status: 'error', loadedCount: 0 };
+      if (useDefaultEnv) {
+        latestDopplerStatus = errResult;
+      }
+      return errResult;
+    }
+
+    let loadedCount = 0;
+    if (useDefaultEnv) {
+      latestDopplerSecrets.clear();
+    }
+    for (const [key, rawValue] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!key || DOPPLER_METADATA_KEYS.has(key)) continue;
+      if (
+        typeof rawValue !== 'string' &&
+        typeof rawValue !== 'number' &&
+        typeof rawValue !== 'boolean'
+      ) {
+        continue;
+      }
+      const value = String(rawValue);
+      if (useDefaultEnv) {
+        latestDopplerSecrets.set(key, value);
+      }
+      if (!targetEnv[key]) {
+        targetEnv[key] = value;
+        loadedCount += 1;
+      }
+    }
+
+    alignSupabaseEnvAliases(targetEnv);
+
+    if (!options?.silent) {
+      console.log(`[Doppler] Hydrated ${loadedCount} secrets into server runtime.`);
+    }
+
+    const loadedResult: DopplerStatusResult = { status: 'loaded', loadedCount };
+    if (useDefaultEnv) {
+      latestDopplerStatus = loadedResult;
+    }
+    return loadedResult;
+  } catch (err) {
+    const safeMsg = redactSecretSubstrings(
+      err instanceof Error ? err.message : String(err || 'Request failed'),
+      token
+    );
+    if (!options?.silent) {
+      console.warn(`[Doppler] Secrets hydration skipped due to error: ${safeMsg}`);
+    }
+    alignSupabaseEnvAliases(targetEnv);
+    const errResult: DopplerStatusResult = { status: 'error', loadedCount: 0 };
+    if (useDefaultEnv) {
+      latestDopplerStatus = errResult;
+    }
+    return errResult;
+  }
+}

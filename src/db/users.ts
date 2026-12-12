@@ -1,0 +1,43 @@
+import { db } from './index.ts';
+import { users } from './schema.ts';
+
+export async function getOrCreateUser(
+  uid: string,
+  email: string,
+  displayName = '',
+  photoUrl = ''
+) {
+  try {
+    const cleanUid = uid.trim().slice(0, 128);
+    const cleanEmail = (email || `${cleanUid}@users.local`).trim().slice(0, 320);
+    const cleanName = displayName.trim().slice(0, 160);
+    const cleanPhoto = photoUrl.trim().slice(0, 1024);
+
+    const result = await db
+      .insert(users)
+      .values({
+        uid: cleanUid,
+        email: cleanEmail,
+        displayName: cleanName,
+        photoUrl: cleanPhoto,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: users.uid,
+        set: {
+          email: cleanEmail,
+          displayName: cleanName,
+          photoUrl: cleanPhoto,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+
+    return result[0];
+  } catch (error) {
+    console.error('Failed to upsert Cloud SQL user:', error);
+    throw new Error('Could not synchronize user profile. Please try again later.', {
+      cause: error,
+    });
+  }
+}

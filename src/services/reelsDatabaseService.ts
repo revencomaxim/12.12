@@ -1,0 +1,8495 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { GoogleGenAI, Type } from '@google/genai';
+import {
+  getR2Config,
+  getR2TlsCircuitStatus,
+  isAllowedMediaSourceHost,
+  isR2TlsHandshakeError,
+  mirrorImageToR2,
+  mirrorImagesInBatches,
+  mirrorVideoToR2,
+  testR2WriteHealth,
+  type R2MirrorOptions,
+  type R2UploadMode,
+} from './r2Media.ts';
+import {
+  cleanCaptionHookLine,
+  isRawShortcodeTitle,
+} from '../utils/reelOutlierUtils.ts';
+import {
+  normalizeNicheKey,
+  unionDedupeTags,
+} from '../utils/nicheKeyUtils.ts';
+import {
+  isSafePublicUrl,
+  safeFetchPublicUrl,
+  type DnsLookupFn,
+} from '../utils/ssrfGuard.ts';
+import {
+  normalizeReelAiBreakdown,
+  type ReelAiBreakdown,
+} from '../types/reelsFeed.ts';
+import {
+  buildForYouPersonalizationOrder,
+  buildFreshMixOrder,
+  dedupeImpressionItems,
+  normalizeReelInteraction,
+  prioritizeInteraction,
+  type ReelImpressionRecord,
+  type ReelInteractionType,
+} from '../utils/freshMixUtils.ts';
+import {
+  buildFallbackSuggestedTerms,
+  clampScrapeCreatorsPageOrCursor,
+  createInitialUniversalLaneState,
+  detectUniversalSearchIntent,
+  mergeSearchTags,
+  normalizeHashtagTerm,
+  normalizeUniversalLaneState,
+  type DetectedSearchIntent,
+  type UniversalSearchCreatorMatch,
+  type UniversalSearchLaneState,
+  type UniversalSearchScope,
+} from '../utils/universalSearchUtils.ts';
+import {
+  extractAudioFromRawReel,
+  extractRawItemsFromScrapeCreatorsPayload,
+} from '../utils/audioLibraryUtils.ts';
+import { extractAndUpsertAudioToSupabase } from './audioExtractorCore.ts';
+import {
+  normalizeRadarSortOption,
+  sortSearchReels,
+} from '../utils/videoRadarStateUtils.ts';
+
+export { normalizeNicheKey, unionDedupeTags, normalizeReelAiBreakdown, type ReelAiBreakdown };
+export type {
+  ReelInteractionType,
+  UniversalSearchScope,
+  DetectedSearchIntent,
+  UniversalSearchCreatorMatch,
+  UniversalSearchLaneState,
+};
+
+export const DEFAULT_SUPABASE_URL = 'https://xlirqpvowubvczggdmdn.supabase.co';
+export const SCRAPECREATORS_BASE_URL = 'https://api.scrapecreators.com';
+
+export const CHANNEL_SYNC_FRESHNESS_MS = 12 * 60 * 60 * 1000; // 12 hours
+export const NICHE_SCOUT_FRESHNESS_MS = 12 * 60 * 60 * 1000; // 12 hours
+export const MANUAL_SCOUT_COOLDOWN_MS = 12 * 60 * 60 * 1000; // 12 hours
+export const BOOTSTRAP_MIN_READY_REELS = 16;
+export const BOOTSTRAP_NICHE_SCOUT_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+export const BOOTSTRAP_PRECACHE_TOP_N = 6;
+export const BOOTSTRAP_AUTO_LINK_CREATORS_MAX = 5;
+export const REEL_BACKGROUND_REFRESH_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+export const REEL_BACKGROUND_REFRESH_STALE_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const REEL_FREEZE_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+export const MAX_BACKGROUND_REFRESH_PER_FEED = 2;
+
+export const DEFAULT_DISCOVERY_MIN_VIEWS = 25_000;
+export const DEFAULT_FEED_DISCOVERY_MIN_VIEWS = 10_000;
+export const DISCOVERY_TARGET_FILL_REELS = 12;
+export const DISCOVERY_FALLBACK_THRESHOLD = 8;
+export const MAX_DISCOVERY_API_CALLS_PER_BATCH = 4;
+export const MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH = 3;
+export const MIN_HIGH_REACH_CREATOR_FOLLOWERS = 10_000;
+
+export type ReelsFeedSortBy =
+  | 'fresh_mix'
+  | 'outlier_score'
+  | 'views'
+  | 'posted_at'
+  | 'engagement_rate';
+
+export type ReelsFeedTab = 'all' | 'tracked' | 'vault';
+export type OutlierBasis = 'creator' | 'niche';
+export type ReelSourceType = 'channel_sync' | 'niche_trend' | 'direct_url' | 'instagram_dm';
+
+export interface GlobalCreatorRow {
+  handle: string;
+  display_name?: string | null;
+  full_name: string | null;
+  avatar_r2_url: string | null;
+  followers_count: number;
+  median_views: number;
+  last_synced_at: string | null;
+  niche_tags?: string[] | null;
+  trend_keywords?: string[] | null;
+  is_tracked?: boolean;
+  updated_at?: string | null;
+}
+
+export interface GlobalReelRow {
+  shortcode: string;
+  permalink: string;
+  creator_handle: string;
+  title: string;
+  caption: string | null;
+  thumb_r2_url: string | null;
+  thumb_proxy_url?: string | null;
+  video_r2_url: string | null;
+  video_cached: boolean;
+  media_unavailable?: boolean | null;
+  views: number | null;
+  likes: number;
+  comments: number;
+  outlier_score: number | null;
+  outlier_basis?: OutlierBasis | null;
+  source_type?: ReelSourceType | null;
+  engagement_rate: number;
+  posted_at: string | null;
+  last_stats_refresh_at: string | null;
+  niche_tags?: string[] | null;
+  trend_keywords?: string[] | null;
+  search_tags?: string[] | null;
+  transcript?: string | null;
+  ai_breakdown?: ReelAiBreakdown | Record<string, unknown> | string | null;
+  audio_id?: string | null;
+  vault_saved?: boolean;
+  saved_from?: string | null;
+  updated_at?: string | null;
+}
+
+export interface NicheSyncLogRow {
+  niche_key: string;
+  niche_label?: string | null;
+  generated_keywords?: string[] | null;
+  sub_tags?: string[] | null;
+  query_cursors?: Record<string, string> | null;
+  suggested_terms?: string[] | null;
+  used_queries?: string[] | null;
+  snowball_handles?: string[] | null;
+  synced_handles?: string[] | null;
+  last_synced_at?: string | null;
+  last_scouted_at?: string | null;
+  reels_discovered?: number | null;
+}
+
+export type RadarProfileStatus = 'idle' | 'seeding' | 'ready' | 'error';
+
+export interface UserRadarProfileRow {
+  user_id: string;
+  niche_key: string;
+  niche_label: string;
+  voice_summary: string | null;
+  interest_tags: string[];
+  radar_status: RadarProfileStatus;
+  radar_seeded_count: number;
+  seeded_at: string | null;
+  radar_last_error: string | null;
+  updated_at: string;
+}
+
+export interface OnboardingRadarAnalysisInput {
+  niche?: string;
+  niches?: string[];
+  customNiches?: string[];
+  occupationsSkills?: string[];
+  businessModels?: string[];
+  brandVoices?: string[];
+  speakingCadence?: string;
+  targetAudience?: string;
+  coreOffer?: string;
+  primaryGrowthObjective?: string;
+  instagramHandle?: string;
+  voiceDnaSummary?: string;
+  writingSample?: string;
+}
+
+export interface OnboardingRadarAnalysisResult {
+  niche_label: string;
+  niche_key: string;
+  voice_summary: string;
+  interest_tags: string[];
+}
+
+export interface RadarBootstrapResult {
+  source: 'database' | 'seeding' | 'cold_seed';
+  radarStatus: RadarProfileStatus;
+  count: number;
+  nicheKey: string;
+  nicheLabel: string;
+  interestTags: string[];
+  creditsUsed: number;
+  linkedCreatorsCount: number;
+  skippedRecentScout?: boolean;
+  lastError?: string | null;
+}
+
+export interface UserRadarStatusResult {
+  radarStatus: RadarProfileStatus;
+  nicheKey: string | null;
+  nicheLabel: string | null;
+  voiceSummary: string | null;
+  interestTags: string[];
+  seededCount: number;
+  seededAt: string | null;
+  lastError: string | null;
+  cooldownRemainingMs: number;
+  nextScoutAllowedAt: string | null;
+}
+
+export interface ReelsFeedQueryParams {
+  userId?: string | null;
+  tab?: ReelsFeedTab;
+  perspective?: 'discover' | 'for_you';
+  nicheKey?: string | null;
+  dnaKeywords?: string[];
+  includeAllNiches?: boolean;
+  channels?: string[];
+  minOutlier?: number;
+  maxOutlier?: number;
+  minViews?: number;
+  maxViews?: number;
+  minEngagement?: number;
+  maxEngagement?: number;
+  postedWithinDays?: number;
+  keyword?: string;
+  sortBy?: ReelsFeedSortBy;
+  seed?: string;
+  allowBackgroundUnseenRotation?: boolean;
+  vaultOnly?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface ReelsServiceDependencies {
+  supabase?: SupabaseClient | null;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+  dnsLookup?: DnsLookupFn;
+  mirrorImage?: typeof mirrorImageToR2;
+  mirrorVideo?: typeof mirrorVideoToR2;
+  r2Options?: R2MirrorOptions;
+  nowMs?: () => number;
+  scrapeTimeoutMs?: number;
+  scrapeMaxAttempts?: number;
+  universalSearchDeadlineMs?: number;
+  generateNicheKeywords?: (nicheLabel: string) => Promise<{
+    keywords: string[];
+    subTags: string[];
+  }>;
+  analyzeOnboardingProfile?: (
+    input: OnboardingRadarAnalysisInput
+  ) => Promise<OnboardingRadarAnalysisResult>;
+  analyzeReelBreakdown?: (input: {
+    shortcode: string;
+    title: string;
+    creatorHandle: string;
+    caption: string;
+    transcript: string;
+    views: number;
+    likes: number;
+    comments: number;
+    outlierScore: number | null;
+    engagementRate: number;
+  }) => Promise<ReelAiBreakdown>;
+  skipBackgroundWorkers?: boolean;
+  retryDelayMs?: number;
+}
+
+let cachedSupabaseSig = '';
+let cachedSupabaseClient: SupabaseClient | null = null;
+
+// In-memory in-flight locks to prevent React double-mounts or concurrent clicks
+// from double-billing ScrapeCreators API credits or duplicating R2 uploads.
+const inFlightSyncs = new Map<string, Promise<unknown>>();
+const inFlightScouts = new Map<string, Promise<unknown>>();
+const inFlightBootstraps = new Map<string, Promise<{ count: number; creditsUsed: number; error: string | null }>>();
+const radarProfileMemoryFallback = new Map<string, UserRadarProfileRow>();
+const inFlightVideoCaches = new Map<
+  string,
+  Promise<{
+    videoUrl: string;
+    cached: boolean;
+    reel: GlobalReelRow;
+    creditsUsed: number;
+    fallbackStreamUrl?: string | null;
+    r2Unavailable?: boolean;
+    r2Diagnostic?: string | null;
+  }>
+>();
+const inFlightThumbRepairs = new Set<string>();
+const recentThumbRepairAttempts = new Map<string, number>();
+const unavailableMediaShortcodes = new Set<string>();
+const inFlightLoadMore = new Map<string, Promise<unknown>>();
+const creatorPaginationCursors = new Map<
+  string,
+  { nextMaxId: string | null; page: number; exhausted: boolean }
+>();
+const nicheDiscoveryStateMemory = new Map<string, NicheSyncLogRow>();
+const impressionMemoryFallback = new Map<string, ReelImpressionRecord>();
+const recentUnseenRotationTriggers = new Map<string, number>();
+
+export interface ScrapeCreatorsTelemetrySnapshot {
+  api_calls_made: number;
+  cache_hits_count: number;
+  credits_saved_est: number;
+}
+
+const scrapeCreatorsTelemetry: ScrapeCreatorsTelemetrySnapshot = {
+  api_calls_made: 0,
+  cache_hits_count: 0,
+  credits_saved_est: 0,
+};
+
+export function getScrapeCreatorsTelemetrySnapshot(): ScrapeCreatorsTelemetrySnapshot {
+  return { ...scrapeCreatorsTelemetry };
+}
+
+export function recordScrapeCreatorsCacheHit(savedCredits = 1): void {
+  const delta = Number.isFinite(savedCredits) && savedCredits > 0 ? Math.round(savedCredits) : 1;
+  scrapeCreatorsTelemetry.cache_hits_count += 1;
+  scrapeCreatorsTelemetry.credits_saved_est += delta;
+}
+
+const EPHEMERAL_MEDIA_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const EPHEMERAL_MEDIA_MAX_ENTRIES = 500;
+const THUMB_REPAIR_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+const AUTO_PRECACHE_TOP_N = 8;
+const AUTO_PRECACHE_CONCURRENCY = 2;
+const MAX_BACKGROUND_THUMB_BACKFILL = 6;
+
+interface EphemeralMediaCacheEntry {
+  videoUrl?: string;
+  thumbUrl?: string;
+  expiresAt: number;
+}
+
+const ephemeralMediaUrlCache = new Map<string, EphemeralMediaCacheEntry>();
+
+export function rememberEphemeralMediaUrls(
+  shortcode: string,
+  urls: { videoUrl?: string | null; thumbUrl?: string | null },
+  nowMs = Date.now()
+): void {
+  const code = String(shortcode || '').trim();
+  if (!code) return;
+  const videoUrl = typeof urls.videoUrl === 'string' ? urls.videoUrl.trim() : '';
+  const thumbUrl = typeof urls.thumbUrl === 'string' ? urls.thumbUrl.trim() : '';
+  if (!videoUrl && !thumbUrl) return;
+
+  const existing = ephemeralMediaUrlCache.get(code);
+  ephemeralMediaUrlCache.set(code, {
+    videoUrl: videoUrl || existing?.videoUrl,
+    thumbUrl: thumbUrl || existing?.thumbUrl,
+    expiresAt: nowMs + EPHEMERAL_MEDIA_TTL_MS,
+  });
+
+  if (ephemeralMediaUrlCache.size > EPHEMERAL_MEDIA_MAX_ENTRIES) {
+    const oldestKey = ephemeralMediaUrlCache.keys().next().value;
+    if (oldestKey) ephemeralMediaUrlCache.delete(oldestKey);
+  }
+}
+
+export function getEphemeralMediaUrls(
+  shortcode: string,
+  nowMs = Date.now()
+): { videoUrl: string | null; thumbUrl: string | null } {
+  const code = String(shortcode || '').trim();
+  if (!code) return { videoUrl: null, thumbUrl: null };
+  const entry = ephemeralMediaUrlCache.get(code);
+  if (!entry) return { videoUrl: null, thumbUrl: null };
+  if (entry.expiresAt <= nowMs) {
+    ephemeralMediaUrlCache.delete(code);
+    return { videoUrl: null, thumbUrl: null };
+  }
+  return {
+    videoUrl: entry.videoUrl || null,
+    thumbUrl: entry.thumbUrl || null,
+  };
+}
+
+export function clearEphemeralMediaVideoUrl(shortcode: string): void {
+  const code = String(shortcode || '').trim();
+  if (!code) return;
+  const entry = ephemeralMediaUrlCache.get(code);
+  if (!entry) return;
+  if (entry.thumbUrl) {
+    ephemeralMediaUrlCache.set(code, {
+      thumbUrl: entry.thumbUrl,
+      expiresAt: entry.expiresAt,
+    });
+  } else {
+    ephemeralMediaUrlCache.delete(code);
+  }
+}
+
+export function clearReelsServiceCachesForTests(): void {
+  ephemeralMediaUrlCache.clear();
+  inFlightVideoCaches.clear();
+  inFlightThumbRepairs.clear();
+  recentThumbRepairAttempts.clear();
+  inFlightBootstraps.clear();
+  radarProfileMemoryFallback.clear();
+  unavailableMediaShortcodes.clear();
+  inFlightLoadMore.clear();
+  creatorPaginationCursors.clear();
+  nicheDiscoveryStateMemory.clear();
+  impressionMemoryFallback.clear();
+  recentUnseenRotationTriggers.clear();
+  scrapeCreatorsTelemetry.api_calls_made = 0;
+  scrapeCreatorsTelemetry.cache_hits_count = 0;
+  scrapeCreatorsTelemetry.credits_saved_est = 0;
+}
+
+export function isReelMediaUnavailable(shortcode: string): boolean {
+  return unavailableMediaShortcodes.has(String(shortcode || '').trim());
+}
+
+export function getInFlightLockCounts(): { syncs: number; scouts: number; bootstraps: number } {
+  return {
+    syncs: inFlightSyncs.size,
+    scouts: inFlightScouts.size,
+    bootstraps: inFlightBootstraps.size,
+  };
+}
+
+export function getSupabaseConfig(env: NodeJS.ProcessEnv = process.env): {
+  url: string;
+  secretKey: string;
+  configured: boolean;
+} {
+  const url = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, '');
+  const secretKey = (env.SUPABASE_SECRET_KEY || '').trim();
+  return {
+    url,
+    secretKey,
+    configured: Boolean(url && secretKey),
+  };
+}
+
+export function getSupabaseAdminClient(
+  env: NodeJS.ProcessEnv = process.env
+): SupabaseClient | null {
+  const cfg = getSupabaseConfig(env);
+  if (!cfg.configured) return null;
+  const sig = `${cfg.url}:${cfg.secretKey.length}`;
+  if (cachedSupabaseClient && cachedSupabaseSig === sig) {
+    return cachedSupabaseClient;
+  }
+  cachedSupabaseSig = sig;
+  cachedSupabaseClient = createClient(cfg.url, cfg.secretKey, {
+    auth: { persistSession: false },
+  });
+  return cachedSupabaseClient;
+}
+
+export function getScrapeCreatorsApiKey(env: NodeJS.ProcessEnv = process.env): string {
+  return (env.SCRAPECREATORS_API_KEY || '').trim();
+}
+
+/**
+ * Normalizes an Instagram handle (lowercase, strips leading @ and profile URL wrappers).
+ */
+export function normalizeInstagramHandle(raw: string | null | undefined): string {
+  let str = String(raw || '').trim();
+  if (!str) return '';
+  const urlMatch = str.match(/instagram\.com\/([A-Za-z0-9._]{1,30})(?:\/|\?|$)/i);
+  if (
+    urlMatch?.[1] &&
+    !['reel', 'reels', 'p', 'tv', 'stories', 'explore', 'share'].includes(
+      urlMatch[1].toLowerCase()
+    )
+  ) {
+    str = urlMatch[1];
+  }
+  str = str.replace(/^@+/, '').replace(/\/+$/, '').trim().toLowerCase();
+  if (!/^[a-z0-9._]{1,30}$/.test(str)) {
+    return '';
+  }
+  return str;
+}
+
+/**
+ * Extracts the EXACT case-sensitive Instagram shortcode from a Reel/Post URL or bare code.
+ * Handles `/reel/`, `/reels/`, `/p/`, `/tv/`, and `/{username}/reel/`.
+ * NEVER calls `.toUpperCase()` or `.toLowerCase()`.
+ */
+export function extractExactInstagramShortcode(raw: string | null | undefined): string | null {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return null;
+  // Ignore `/share/...` directly until redirects are resolved by resolveInstagramShortcode()
+  if (/instagram\.com\/share\//i.test(trimmed)) {
+    return null;
+  }
+  const pathMatch = trimmed.match(/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]{5,32})/i);
+  if (pathMatch?.[1]) {
+    return pathMatch[1];
+  }
+  if (/^[A-Za-z0-9_-]{5,32}$/.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+export function buildCanonicalReelPermalink(shortcode: string): string {
+  return `https://www.instagram.com/reel/${shortcode.trim()}/`;
+}
+
+export function isAllowedInstagramShareHost(hostname: string): boolean {
+  const clean = hostname.trim().toLowerCase().replace(/\.$/, '');
+  return (
+    clean === 'instagram.com' ||
+    clean === 'www.instagram.com' ||
+    clean === 'm.instagram.com' ||
+    clean === 'l.instagram.com' ||
+    clean === 'ig.me'
+  );
+}
+
+/**
+ * Full Instagram URL & Mobile `/share/` Redirect Resolver:
+ * - If URL contains `/share/` (iOS/Android mobile share link), safely follows redirects
+ *   server-side (restricted to Instagram hosts via SSRF guard) and reads final response.url.
+ * - Extracts exact case-sensitive shortcode using `/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/`.
+ * - Always returns canonical permalink `https://www.instagram.com/reel/${shortcode}/`.
+ */
+export async function resolveInstagramShortcode(
+  rawUrl: string | null | undefined,
+  deps?: Pick<ReelsServiceDependencies, 'fetchImpl' | 'dnsLookup'>
+): Promise<{
+  shortcode: string;
+  permalink: string;
+  resolvedFromShare: boolean;
+} | null> {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return null;
+
+  // Direct fast-path (non-share URL or bare shortcode)
+  if (!/\/share\//i.test(trimmed)) {
+    const directCode = extractExactInstagramShortcode(trimmed);
+    if (!directCode) return null;
+    return {
+      shortcode: directCode,
+      permalink: buildCanonicalReelPermalink(directCode),
+      resolvedFromShare: false,
+    };
+  }
+
+  // Mobile `/share/` URL — validate strictly against Instagram allowlist before fetching
+  const safeUrl = await isSafePublicUrl(trimmed, {
+    dnsLookup: deps?.dnsLookup,
+    allowedHostCheck: isAllowedInstagramShareHost,
+  });
+  if (!safeUrl) {
+    throw new Error('Only valid https://instagram.com/share/... links are supported.');
+  }
+
+  try {
+    const { response, finalUrl } = await safeFetchPublicUrl(trimmed, {
+      method: 'GET',
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+      maxRedirects: 6,
+      timeoutMs: 10_000,
+      fetchImpl: deps?.fetchImpl,
+      dnsLookup: deps?.dnsLookup,
+      allowedHostCheck: isAllowedInstagramShareHost,
+    });
+
+    const candidateUrl = String(response.url || finalUrl?.toString() || '').trim();
+    const resolvedCode = extractExactInstagramShortcode(candidateUrl);
+    if (resolvedCode) {
+      return {
+        shortcode: resolvedCode,
+        permalink: buildCanonicalReelPermalink(resolvedCode),
+        resolvedFromShare: true,
+      };
+    }
+
+    // Fallback: inspect canonical/og:url meta tag in HTML if Instagram returned a soft redirect page
+    const html = (await response.text().catch(() => '')).slice(0, 48_000);
+    const metaMatch = html.match(
+      /https?:\/\/(?:www\.)?instagram\.com\/(?:[^"'\s]+\/)?(?:reel|reels|p|tv)\/([A-Za-z0-9_-]{5,32})/i
+    );
+    if (metaMatch?.[1]) {
+      return {
+        shortcode: metaMatch[1],
+        permalink: buildCanonicalReelPermalink(metaMatch[1]),
+        resolvedFromShare: true,
+      };
+    }
+
+    return null;
+  } catch (err) {
+    console.warn(
+      '[ReelsShareResolver] Failed to follow Instagram /share/ redirect:',
+      err instanceof Error ? err.message : err
+    );
+    return null;
+  }
+}
+
+/**
+ * Derives a clean, human-readable title from the first sentence/hook line of a caption
+ * (trimmed to ~60 chars). Never returns a raw shortcode string.
+ */
+export function deriveHumanReadableReelTitle(
+  caption?: string | null,
+  postedAt?: string | null,
+  shortcode?: string | null
+): string {
+  const cleaned = cleanCaptionHookLine(caption, 60);
+  if (cleaned && !isRawShortcodeTitle(cleaned, shortcode)) {
+    return cleaned;
+  }
+  if (postedAt) {
+    const parsed = new Date(postedAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      const formatted = parsed.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+      return `Instagram Reel · ${formatted}`;
+    }
+  }
+  return 'Untitled Instagram Reel';
+}
+
+function isPlaceholderTitle(title: string | null | undefined, shortcode: string): boolean {
+  const trimmed = String(title || '').trim();
+  if (!trimmed) return true;
+  if (isRawShortcodeTitle(trimmed, shortcode)) return true;
+  if (trimmed.startsWith('Instagram Reel ·')) return true;
+  if (trimmed === 'Untitled Instagram Reel') return true;
+  return false;
+}
+
+export function computeMedianViews(
+  viewCounts: ReadonlyArray<number | null | undefined>
+): number {
+  const valid = viewCounts
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b);
+  if (valid.length === 0) return 0;
+  const mid = Math.floor(valid.length / 2);
+  if (valid.length % 2 === 1) {
+    return Math.round(valid[mid]);
+  }
+  return Math.round((valid[mid - 1] + valid[mid]) / 2);
+}
+
+export function computeOutlierScore(
+  views: number | null | undefined,
+  medianViews: number | null | undefined,
+  opts?: { allowNullWhenNoMedian?: boolean }
+): number | null {
+  if (typeof views !== 'number' || !Number.isFinite(views) || views <= 0) {
+    return null;
+  }
+  if (typeof medianViews !== 'number' || !Number.isFinite(medianViews) || medianViews <= 0) {
+    return opts?.allowNullWhenNoMedian ? null : 1.0;
+  }
+  return Number((views / medianViews).toFixed(1));
+}
+
+export function computeEngagementRate(
+  views: number | null | undefined,
+  likes: number | null | undefined,
+  comments: number | null | undefined
+): number {
+  if (typeof views !== 'number' || !Number.isFinite(views) || views <= 0) return 0;
+  const safeLikes = typeof likes === 'number' && Number.isFinite(likes) && likes > 0 ? likes : 0;
+  const safeComments =
+    typeof comments === 'number' && Number.isFinite(comments) && comments > 0 ? comments : 0;
+  return Number((((safeLikes + safeComments) / views) * 100).toFixed(2));
+}
+
+/**
+ * Sanitizes keyword input before inserting into PostgREST `.or()` ilike filters
+ * to prevent filter syntax injection.
+ */
+export function sanitizePostgrestKeyword(raw: string | null | undefined): string {
+  return String(raw || '')
+    .trim()
+    .slice(0, 100)
+    .replace(/[.,()\\*%_]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function isReelEligibleForBackgroundRefresh(
+  reel: Pick<GlobalReelRow, 'posted_at' | 'last_stats_refresh_at'>,
+  nowMs: number = Date.now()
+): boolean {
+  if (!reel.posted_at) return false;
+  const postedMs = Date.parse(reel.posted_at);
+  if (Number.isNaN(postedMs)) return false;
+  const ageMs = nowMs - postedMs;
+  if (ageMs < 0 || ageMs >= REEL_FREEZE_AGE_MS || ageMs >= REEL_BACKGROUND_REFRESH_MAX_AGE_MS) {
+    return false;
+  }
+  if (!reel.last_stats_refresh_at) return true;
+  const lastRefreshMs = Date.parse(reel.last_stats_refresh_at);
+  if (Number.isNaN(lastRefreshMs)) return true;
+  return nowMs - lastRefreshMs > REEL_BACKGROUND_REFRESH_STALE_MS;
+}
+
+/**
+ * Safe Merge-Upsert helper for `global_creators`:
+ * - Unions & deduplicates `niche_tags` and `trend_keywords`
+ * - Never wipes existing `avatar_r2_url`, `full_name`, `followers_count`, or `median_views`
+ */
+export function mergeCreatorRow(
+  existing: GlobalCreatorRow | null | undefined,
+  incoming: Partial<GlobalCreatorRow> & { handle: string },
+  opts?: { priorityNicheKey?: string | null; nowIso?: string }
+): GlobalCreatorRow {
+  const nowIso = opts?.nowIso || new Date().toISOString();
+  const handle = normalizeInstagramHandle(incoming.handle) || existing?.handle || incoming.handle;
+  const mergedNicheTags = unionDedupeTags(
+    existing?.niche_tags,
+    incoming.niche_tags,
+    opts?.priorityNicheKey
+  );
+  const mergedTrendKeywords = unionDedupeTags(
+    existing?.trend_keywords,
+    incoming.trend_keywords
+  );
+
+  const incomingFullName = (incoming.display_name || incoming.full_name || '').trim();
+  const existingFullName = (existing?.display_name || existing?.full_name || '').trim();
+  const fullName =
+    incomingFullName && incomingFullName.toLowerCase() !== handle
+      ? incomingFullName
+      : existingFullName || incomingFullName || handle;
+
+  const incomingFollowers =
+    typeof incoming.followers_count === 'number' && Number.isFinite(incoming.followers_count)
+      ? incoming.followers_count
+      : 0;
+  const incomingMedian =
+    typeof incoming.median_views === 'number' && Number.isFinite(incoming.median_views)
+      ? incoming.median_views
+      : 0;
+
+  return {
+    handle,
+    display_name: fullName,
+    full_name: fullName,
+    avatar_r2_url: incoming.avatar_r2_url || existing?.avatar_r2_url || null,
+    followers_count: incomingFollowers > 0 ? incomingFollowers : existing?.followers_count || 0,
+    median_views: incomingMedian > 0 ? incomingMedian : existing?.median_views || 0,
+    last_synced_at: incoming.last_synced_at ?? existing?.last_synced_at ?? null,
+    ...(mergedNicheTags.length > 0 ? { niche_tags: mergedNicheTags } : {}),
+    ...(mergedTrendKeywords.length > 0 ? { trend_keywords: mergedTrendKeywords } : {}),
+    updated_at: incoming.updated_at || nowIso,
+  };
+}
+
+/**
+ * Safe Merge-Upsert helper for `global_reels`:
+ * - Unions & deduplicates `niche_tags` and `trend_keywords` (never overwrites other users' niches)
+ * - Preserves existing non-empty `caption`, `title`, `video_r2_url`, `video_cached`, `thumb_r2_url`,
+ *   `transcript`, and `ai_breakdown` whenever an incoming payload omits them
+ * - Only overwrites `views`, `likes`, `comments` if incoming numbers are valid (> 0)
+ */
+export function mergeReelRow(
+  existing: GlobalReelRow | null | undefined,
+  incoming: Partial<GlobalReelRow> & { shortcode: string },
+  opts?: { priorityNicheKey?: string | null; nowIso?: string }
+): GlobalReelRow {
+  const nowIso = opts?.nowIso || new Date().toISOString();
+  const shortcode = incoming.shortcode.trim();
+  const permalink = buildCanonicalReelPermalink(shortcode);
+
+  const incomingViews =
+    typeof incoming.views === 'number' && Number.isFinite(incoming.views) && incoming.views >= 0
+      ? Math.round(incoming.views)
+      : null;
+  const existingViews =
+    typeof existing?.views === 'number' && Number.isFinite(existing.views) && existing.views >= 0
+      ? Math.round(existing.views)
+      : null;
+  const incomingLikes =
+    typeof incoming.likes === 'number' && Number.isFinite(incoming.likes) ? incoming.likes : 0;
+  const incomingComments =
+    typeof incoming.comments === 'number' && Number.isFinite(incoming.comments)
+      ? incoming.comments
+      : 0;
+
+  // Never overwrite an existing positive views count with null or 0; keep missing counts as null (never fake as 0)
+  const views: number | null =
+    incomingViews !== null && incomingViews > 0
+      ? incomingViews
+      : existingViews !== null && existingViews > 0
+        ? existingViews
+        : incomingViews ?? existingViews ?? null;
+  const likes = incomingLikes > 0 ? incomingLikes : existing?.likes || 0;
+  const comments = incomingComments > 0 ? incomingComments : existing?.comments || 0;
+
+  const incomingCaption = typeof incoming.caption === 'string' ? incoming.caption.trim() : '';
+  const existingCaption = typeof existing?.caption === 'string' ? existing.caption.trim() : '';
+  const caption =
+    incomingCaption && incomingCaption.length >= existingCaption.length
+      ? incomingCaption
+      : existingCaption || incomingCaption || null;
+
+  const postedAt = incoming.posted_at || existing?.posted_at || null;
+
+  const existingTitleValid =
+    existing?.title && !isPlaceholderTitle(existing.title, shortcode) ? existing.title.trim() : '';
+  const incomingTitleValid =
+    incoming.title && !isPlaceholderTitle(incoming.title, shortcode) ? incoming.title.trim() : '';
+  const title =
+    existingTitleValid ||
+    incomingTitleValid ||
+    deriveHumanReadableReelTitle(caption, postedAt, shortcode);
+
+  const thumbR2Url = incoming.thumb_r2_url || existing?.thumb_r2_url || null;
+  const videoR2Url = incoming.video_r2_url || existing?.video_r2_url || null;
+  const videoCached = Boolean(
+    (incoming.video_cached && incoming.video_r2_url) ||
+      (existing?.video_cached && existing?.video_r2_url) ||
+      videoR2Url
+  );
+
+  const transcript =
+    (typeof incoming.transcript === 'string' && incoming.transcript.trim()) ||
+    (typeof existing?.transcript === 'string' && existing.transcript.trim()) ||
+    null;
+
+  const aiBreakdown = incoming.ai_breakdown ?? existing?.ai_breakdown ?? null;
+
+  const mergedNicheTags = unionDedupeTags(
+    existing?.niche_tags,
+    incoming.niche_tags,
+    opts?.priorityNicheKey
+  );
+  const mergedTrendKeywords = unionDedupeTags(
+    existing?.trend_keywords,
+    incoming.trend_keywords
+  );
+  let mergedSearchTags: string[] = Array.isArray(existing?.search_tags)
+    ? [...existing.search_tags]
+    : [];
+  if (Array.isArray(incoming.search_tags)) {
+    for (const tag of incoming.search_tags) {
+      mergedSearchTags = mergeSearchTags(mergedSearchTags, tag);
+    }
+  }
+
+  const creatorHandle =
+    (incoming.creator_handle && incoming.creator_handle !== 'unknown'
+      ? incoming.creator_handle
+      : '') ||
+    existing?.creator_handle ||
+    incoming.creator_handle ||
+    'unknown';
+
+  const outlierScore =
+    incoming.outlier_score !== undefined
+      ? incoming.outlier_score
+      : existing?.outlier_score ?? null;
+
+  const outlierBasis: OutlierBasis | null =
+    incoming.outlier_basis ?? existing?.outlier_basis ?? (outlierScore !== null ? 'creator' : 'niche');
+
+  const sourceType: ReelSourceType | null =
+    incoming.source_type ?? existing?.source_type ?? null;
+
+  const computedEng = computeEngagementRate(views, likes, comments);
+  const engagementRate =
+    computedEng > 0
+      ? computedEng
+      : typeof incoming.engagement_rate === 'number' && incoming.engagement_rate > 0
+        ? incoming.engagement_rate
+        : existing?.engagement_rate ?? computedEng;
+
+  return {
+    shortcode,
+    permalink,
+    creator_handle: creatorHandle,
+    title,
+    caption,
+    thumb_r2_url: thumbR2Url,
+    video_r2_url: videoR2Url,
+    video_cached: videoCached,
+    views,
+    likes,
+    comments,
+    outlier_score: outlierScore,
+    outlier_basis: outlierBasis,
+    source_type: sourceType,
+    engagement_rate: engagementRate,
+    posted_at: postedAt,
+    last_stats_refresh_at:
+      incoming.last_stats_refresh_at || existing?.last_stats_refresh_at || nowIso,
+    ...(mergedNicheTags.length > 0 ? { niche_tags: mergedNicheTags } : {}),
+    ...(mergedTrendKeywords.length > 0 ? { trend_keywords: mergedTrendKeywords } : {}),
+    ...(mergedSearchTags.length > 0 ? { search_tags: mergedSearchTags } : {}),
+    ...(transcript !== null ? { transcript } : {}),
+    ...(aiBreakdown !== null ? { ai_breakdown: aiBreakdown } : {}),
+    ...(incoming.audio_id || existing?.audio_id
+      ? { audio_id: incoming.audio_id || existing?.audio_id || null }
+      : {}),
+    ...(incoming.media_unavailable !== undefined || existing?.media_unavailable !== undefined
+      ? { media_unavailable: incoming.media_unavailable ?? existing?.media_unavailable ?? false }
+      : {}),
+    ...(incoming.vault_saved !== undefined || existing?.vault_saved !== undefined
+      ? { vault_saved: incoming.vault_saved ?? existing?.vault_saved }
+      : {}),
+    updated_at: incoming.updated_at || nowIso,
+  };
+}
+
+function toSafeCount(val: unknown): number {
+  if (typeof val === 'number' && Number.isFinite(val)) return Math.max(0, Math.round(val));
+  if (typeof val === 'string' && val.trim()) {
+    const n = Number(val.replace(/,/g, '').trim());
+    if (Number.isFinite(n)) return Math.max(0, Math.round(n));
+  }
+  return 0;
+}
+
+function toNullableCount(val: unknown): number | null {
+  if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+    return Math.round(val);
+  }
+  if (typeof val === 'string' && val.trim()) {
+    const n = Number(val.replace(/,/g, '').trim());
+    if (Number.isFinite(n) && n >= 0) return Math.round(n);
+  }
+  return null;
+}
+
+function pickNullableCount(...candidates: unknown[]): number | null {
+  let firstExplicitZero: number | null = null;
+  for (const c of candidates) {
+    const n = toNullableCount(c);
+    if (n !== null) {
+      if (n > 0) return n;
+      if (firstExplicitZero === null) firstExplicitZero = n;
+    }
+  }
+  return firstExplicitZero;
+}
+
+function pickFirstPositiveCount(...candidates: unknown[]): number {
+  for (const c of candidates) {
+    const n = toSafeCount(c);
+    if (n > 0) return n;
+  }
+  return 0;
+}
+
+function toCleanIdString(val: unknown): string {
+  if (typeof val === 'string' && val.trim()) return val.trim();
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) return String(Math.trunc(val));
+  return '';
+}
+
+function toIsoTimestamp(val: unknown): string | null {
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+    const ms = val > 1e12 ? val : val * 1000;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  if (typeof val === 'string' && val.trim()) {
+    const numeric = Number(val.trim());
+    if (Number.isFinite(numeric) && numeric > 1_000_000_000) {
+      const ms = numeric > 1e12 ? numeric : numeric * 1000;
+      const d = new Date(ms);
+      return Number.isNaN(d.getTime()) ? null : d.toISOString();
+    }
+    const d = new Date(val.trim());
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  return null;
+}
+
+function pickFirstString(...candidates: unknown[]): string {
+  for (const c of candidates) {
+    if (typeof c === 'string' && c.trim().length > 0) {
+      return c.trim();
+    }
+  }
+  return '';
+}
+
+export interface ParsedScrapeCreatorsProfile {
+  handle: string;
+  fullName: string;
+  avatarUrl: string;
+  followersCount: number;
+  relatedAccounts: string[];
+}
+
+export function parseScrapeCreatorsProfilePayload(
+  payload: unknown,
+  fallbackHandle: string
+): ParsedScrapeCreatorsProfile {
+  const root = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+  const data = (root.data && typeof root.data === 'object' ? root.data : root) as Record<
+    string,
+    unknown
+  >;
+  const user = (data.user && typeof data.user === 'object' ? data.user : data) as Record<
+    string,
+    unknown
+  >;
+  const edgeFollowedBy = (
+    user.edge_followed_by && typeof user.edge_followed_by === 'object'
+      ? user.edge_followed_by
+      : {}
+  ) as Record<string, unknown>;
+
+  const handle =
+    normalizeInstagramHandle(pickFirstString(user.username, user.handle, fallbackHandle)) ||
+    normalizeInstagramHandle(fallbackHandle);
+
+  const fullName = pickFirstString(user.full_name, user.fullName, user.name, handle);
+  const avatarUrl = pickFirstString(
+    user.profile_pic_url_hd,
+    user.profile_pic_url,
+    user.profilePicUrl,
+    user.avatar_url
+  );
+  const followersCount = toSafeCount(
+    user.follower_count ??
+      user.followers_count ??
+      user.followersCount ??
+      edgeFollowedBy.count
+  );
+
+  // Extract related_accounts / edge_related_profiles / chaining_results for High-Reach Creator Snowballing
+  const edgeRelated =
+    user.edge_related_profiles && typeof user.edge_related_profiles === 'object'
+      ? (user.edge_related_profiles as Record<string, unknown>)
+      : data.edge_related_profiles && typeof data.edge_related_profiles === 'object'
+        ? (data.edge_related_profiles as Record<string, unknown>)
+        : null;
+
+  const candidateRelatedArrays: unknown[] = [
+    root.related_accounts,
+    data.related_accounts,
+    user.related_accounts,
+    root.chaining_results,
+    data.chaining_results,
+    user.chaining_results,
+    root.similar_accounts,
+    data.similar_accounts,
+    user.similar_accounts,
+    edgeRelated?.edges,
+  ];
+
+  const seenRelated = new Set<string>();
+  const relatedAccounts: string[] = [];
+  for (const arr of candidateRelatedArrays) {
+    if (!Array.isArray(arr)) continue;
+    for (const entry of arr) {
+      let candidateHandle = '';
+      if (typeof entry === 'string') {
+        candidateHandle = normalizeInstagramHandle(entry);
+      } else if (entry && typeof entry === 'object') {
+        const obj = entry as Record<string, unknown>;
+        const node =
+          obj.node && typeof obj.node === 'object'
+            ? (obj.node as Record<string, unknown>)
+            : obj.user && typeof obj.user === 'object'
+              ? (obj.user as Record<string, unknown>)
+              : obj;
+        if (node.is_private === true) continue;
+        candidateHandle = normalizeInstagramHandle(
+          pickFirstString(node.username, node.handle, obj.username, obj.handle)
+        );
+      }
+      if (!candidateHandle || candidateHandle === handle || seenRelated.has(candidateHandle)) {
+        continue;
+      }
+      seenRelated.add(candidateHandle);
+      relatedAccounts.push(candidateHandle);
+      if (relatedAccounts.length >= 12) break;
+    }
+    if (relatedAccounts.length >= 12) break;
+  }
+
+  return {
+    handle,
+    fullName,
+    avatarUrl,
+    followersCount,
+    relatedAccounts,
+  };
+}
+
+export interface ParsedScrapeCreatorsReel {
+  shortcode: string;
+  permalink: string;
+  creatorHandle: string;
+  creatorUserId?: string;
+  creatorFullName: string;
+  creatorAvatarUrl: string;
+  caption: string;
+  title: string;
+  thumbSourceUrl: string;
+  videoSourceUrl: string;
+  views: number | null;
+  likes: number;
+  comments: number;
+  engagementRate: number;
+  postedAt: string | null;
+  audioId?: string | null;
+}
+
+function extractCaptionText(rawItem: Record<string, unknown>): string {
+  if (rawItem.caption && typeof rawItem.caption === 'object') {
+    const capObj = rawItem.caption as Record<string, unknown>;
+    if (typeof capObj.text === 'string' && capObj.text.trim()) return capObj.text.trim();
+  }
+  const edgeCaption = rawItem.edge_media_to_caption as Record<string, unknown> | undefined;
+  if (edgeCaption && Array.isArray(edgeCaption.edges) && edgeCaption.edges.length > 0) {
+    const node = (edgeCaption.edges[0] as Record<string, unknown>)?.node as
+      | Record<string, unknown>
+      | undefined;
+    if (typeof node?.text === 'string' && node.text.trim()) return node.text.trim();
+  }
+  if (typeof rawItem.caption === 'string') return rawItem.caption.trim();
+  if (typeof rawItem.title === 'string') return rawItem.title.trim();
+  return '';
+}
+
+function unwrapScrapeCreatorsMediaNode(rawObj: Record<string, unknown>): {
+  media: Record<string, unknown>;
+  rawData: Record<string, unknown>;
+} {
+  const rawData = (
+    rawObj.data && typeof rawObj.data === 'object' && !Array.isArray(rawObj.data)
+      ? rawObj.data
+      : {}
+  ) as Record<string, unknown>;
+
+  const media = (
+    (rawData.xdt_shortcode_media && typeof rawData.xdt_shortcode_media === 'object'
+      ? rawData.xdt_shortcode_media
+      : null) ||
+    (rawObj.xdt_shortcode_media && typeof rawObj.xdt_shortcode_media === 'object'
+      ? rawObj.xdt_shortcode_media
+      : null) ||
+    (rawData.shortcode_media && typeof rawData.shortcode_media === 'object'
+      ? rawData.shortcode_media
+      : null) ||
+    (rawObj.shortcode_media && typeof rawObj.shortcode_media === 'object'
+      ? rawObj.shortcode_media
+      : null) ||
+    (rawObj.media && typeof rawObj.media === 'object' ? rawObj.media : null) ||
+    (rawObj.item && typeof rawObj.item === 'object' ? rawObj.item : null) ||
+    (rawData.media && typeof rawData.media === 'object' ? rawData.media : null) ||
+    (rawData.item && typeof rawData.item === 'object' ? rawData.item : null) ||
+    rawObj
+  ) as Record<string, unknown>;
+
+  return { media, rawData };
+}
+
+function extractThumbUrl(
+  media: Record<string, unknown>,
+  rawObj?: Record<string, unknown>,
+  rawData?: Record<string, unknown>
+): string {
+  const imageVersions = media.image_versions2 as Record<string, unknown> | undefined;
+  const candidateFirst =
+    imageVersions && Array.isArray(imageVersions.candidates) && imageVersions.candidates.length > 0
+      ? ((imageVersions.candidates[0] as Record<string, unknown>)?.url as string | undefined)
+      : undefined;
+
+  return pickFirstString(
+    media.display_url,
+    media.thumbnail_src,
+    media.thumbnail_url,
+    candidateFirst,
+    media.cover_frame_url,
+    rawObj?.display_url,
+    rawObj?.thumbnail_url,
+    rawData?.display_url,
+    rawData?.thumbnail_url,
+    media.image_url
+  );
+}
+
+function extractVideoUrl(
+  media: Record<string, unknown>,
+  rawObj?: Record<string, unknown>,
+  rawData?: Record<string, unknown>
+): string {
+  const videoVersionFirst =
+    Array.isArray(media.video_versions) && media.video_versions.length > 0
+      ? ((media.video_versions[0] as Record<string, unknown>)?.url as string | undefined)
+      : undefined;
+
+  return pickFirstString(
+    media.video_url,
+    videoVersionFirst,
+    rawObj?.video_url,
+    rawData?.video_url,
+    media.media_url
+  );
+}
+
+function extractOwnerInfo(
+  media: Record<string, unknown>,
+  rawObj: Record<string, unknown>
+): {
+  owner: Record<string, unknown>;
+  userId: string;
+  handle: string;
+  fullName: string;
+  avatarUrl: string;
+  followersCount: number;
+} {
+  const owner = (
+    (media.owner && typeof media.owner === 'object' ? media.owner : null) ||
+    (media.user && typeof media.user === 'object' ? media.user : null) ||
+    (rawObj.owner && typeof rawObj.owner === 'object' ? rawObj.owner : null) ||
+    (rawObj.user && typeof rawObj.user === 'object' ? rawObj.user : null) ||
+    {}
+  ) as Record<string, unknown>;
+
+  const userId =
+    toCleanIdString(owner.id) ||
+    toCleanIdString(owner.pk) ||
+    toCleanIdString(owner.pk_id) ||
+    toCleanIdString(owner.user_id) ||
+    toCleanIdString(media.owner_id) ||
+    toCleanIdString(media.user_id) ||
+    toCleanIdString(rawObj.owner_id) ||
+    toCleanIdString(rawObj.user_id);
+
+  const handle = normalizeInstagramHandle(
+    pickFirstString(
+      owner.username,
+      owner.handle,
+      media.owner_username,
+      media.username,
+      media.creator_handle,
+      rawObj.owner_username,
+      rawObj.username
+    )
+  );
+
+  const fullName = pickFirstString(owner.full_name, owner.name);
+  const avatarUrl = pickFirstString(owner.profile_pic_url_hd, owner.profile_pic_url);
+  const followersCount = toSafeCount(
+    owner.follower_count ??
+      owner.followers_count ??
+      owner.followersCount ??
+      rawObj.owner_followers_count ??
+      rawObj.followers_count
+  );
+
+  return { owner, userId, handle, fullName, avatarUrl, followersCount };
+}
+
+/**
+ * Defensive ScrapeCreators normalizer covering all Instagram GraphQL & REST field variants
+ * (`/v1/instagram/post`, `/v1/instagram/user/reels`, `/v2/instagram/reels/search`, `/v1/instagram/search/popular`).
+ * Checks all ScrapeCreators metric field names using `pickFirstPositiveCount` so a 0/null on one field
+ * never shadows a positive count on another field, and computes `engagementRate`.
+ */
+export function parseSingleReelObject(
+  rawObj: Record<string, unknown>,
+  fallbackHandle = '',
+  fallbackShortcode = ''
+): ParsedScrapeCreatorsReel | null {
+  const { media, rawData } = unwrapScrapeCreatorsMediaNode(rawObj);
+
+  const rawPermalink = pickFirstString(
+    media.permalink,
+    media.url,
+    media.link,
+    rawObj.permalink,
+    rawObj.url
+  );
+  const shortcode =
+    extractExactInstagramShortcode(
+      pickFirstString(
+        media.shortcode,
+        media.code,
+        rawObj.shortcode,
+        rawObj.code,
+        rawPermalink,
+        fallbackShortcode
+      )
+    ) || '';
+  if (!shortcode) return null;
+
+  const ownerInfo = extractOwnerInfo(media, rawObj);
+  const creatorHandle =
+    ownerInfo.handle || normalizeInstagramHandle(fallbackHandle) || 'unknown';
+  const creatorUserId = ownerInfo.userId;
+  const creatorFullName = ownerInfo.fullName;
+  const creatorAvatarUrl = ownerInfo.avatarUrl;
+
+  const caption = extractCaptionText(media) || extractCaptionText(rawObj);
+  const postedAt = toIsoTimestamp(
+    media.taken_at_timestamp ??
+      media.taken_at ??
+      media.timestamp ??
+      media.created_at ??
+      media.posted_at ??
+      rawObj.taken_at_timestamp ??
+      rawObj.taken_at
+  );
+  const title = deriveHumanReadableReelTitle(caption, postedAt, shortcode);
+
+  const rawNestedMedia = (
+    rawObj.media && typeof rawObj.media === 'object' ? rawObj.media : {}
+  ) as Record<string, unknown>;
+  const rawXdtMedia = (
+    rawData.xdt_shortcode_media && typeof rawData.xdt_shortcode_media === 'object'
+      ? rawData.xdt_shortcode_media
+      : {}
+  ) as Record<string, unknown>;
+
+  const edgeLiked = media.edge_media_preview_like as Record<string, unknown> | undefined;
+  const edgeLikedBy = media.edge_liked_by as Record<string, unknown> | undefined;
+  const rawEdgeLiked = rawObj.edge_media_preview_like as Record<string, unknown> | undefined;
+  const xdtEdgeLiked = rawXdtMedia.edge_media_preview_like as Record<string, unknown> | undefined;
+  const edgeParentComments = media.edge_media_to_parent_comment as
+    | Record<string, unknown>
+    | undefined;
+  const edgeComments = media.edge_media_to_comment as Record<string, unknown> | undefined;
+  const rawEdgeParentComments = rawObj.edge_media_to_parent_comment as
+    | Record<string, unknown>
+    | undefined;
+  const xdtEdgeParentComments = rawXdtMedia.edge_media_to_parent_comment as
+    | Record<string, unknown>
+    | undefined;
+  const clipsMeta = (
+    media.clips_metadata && typeof media.clips_metadata === 'object' ? media.clips_metadata : {}
+  ) as Record<string, unknown>;
+  const metricsObj = (
+    media.metrics && typeof media.metrics === 'object'
+      ? media.metrics
+      : rawObj.metrics && typeof rawObj.metrics === 'object'
+        ? rawObj.metrics
+        : {}
+  ) as Record<string, unknown>;
+
+  const views = pickNullableCount(
+    media.play_count,
+    media.video_play_count,
+    media.ig_play_count,
+    media.video_view_count,
+    media.view_count,
+    media.views,
+    rawNestedMedia.play_count,
+    rawNestedMedia.video_play_count,
+    rawNestedMedia.ig_play_count,
+    rawNestedMedia.video_view_count,
+    rawNestedMedia.view_count,
+    rawXdtMedia.video_play_count,
+    rawXdtMedia.play_count,
+    rawXdtMedia.ig_play_count,
+    rawXdtMedia.video_view_count,
+    rawObj.play_count,
+    rawObj.video_play_count,
+    rawObj.ig_play_count,
+    rawObj.video_view_count,
+    rawObj.view_count,
+    rawObj.views,
+    rawData.play_count,
+    rawData.video_play_count,
+    rawData.ig_play_count,
+    rawData.video_view_count,
+    rawData.view_count,
+    rawData.views,
+    clipsMeta.play_count,
+    metricsObj.play_count,
+    metricsObj.view_count,
+    metricsObj.views
+  );
+  const likes = pickFirstPositiveCount(
+    media.like_count,
+    media.likes,
+    edgeLiked?.count,
+    edgeLikedBy?.count,
+    media.likes_count,
+    rawNestedMedia.like_count,
+    xdtEdgeLiked?.count,
+    rawObj.like_count,
+    rawObj.likes,
+    rawEdgeLiked?.count,
+    rawObj.likes_count,
+    rawData.like_count,
+    rawData.likes,
+    metricsObj.like_count,
+    metricsObj.likes
+  );
+  const comments = pickFirstPositiveCount(
+    media.comment_count,
+    media.comments,
+    edgeParentComments?.count,
+    edgeComments?.count,
+    media.comments_count,
+    rawNestedMedia.comment_count,
+    xdtEdgeParentComments?.count,
+    rawObj.comment_count,
+    rawObj.comments,
+    rawEdgeParentComments?.count,
+    rawObj.comments_count,
+    rawData.comment_count,
+    rawData.comments,
+    metricsObj.comment_count,
+    metricsObj.comments
+  );
+  const engagementRate = computeEngagementRate(views, likes, comments);
+
+  const thumbSourceUrl = extractThumbUrl(media, rawObj, rawData);
+  const videoSourceUrl = extractVideoUrl(media, rawObj, rawData);
+
+  if (views === null || views === 0 || !thumbSourceUrl) {
+    console.warn(
+      `[ScrapeCreatorsParser] Missing ${[
+        views === null ? 'views(null)' : views === 0 ? 'views(0)' : '',
+        !thumbSourceUrl ? 'thumbUrl' : '',
+      ]
+        .filter(Boolean)
+        .join('&')} for ${shortcode}. Top-level keys:`,
+      Object.keys(media).slice(0, 25)
+    );
+  }
+
+  const audioCandidate = extractAudioFromRawReel(rawObj);
+
+  return {
+    shortcode,
+    permalink: buildCanonicalReelPermalink(shortcode),
+    creatorHandle,
+    ...(creatorUserId ? { creatorUserId } : {}),
+    creatorFullName,
+    creatorAvatarUrl,
+    caption,
+    title,
+    thumbSourceUrl,
+    videoSourceUrl,
+    views,
+    likes,
+    comments,
+    engagementRate,
+    postedAt,
+    ...(audioCandidate?.audio_id ? { audioId: audioCandidate.audio_id } : {}),
+  };
+}
+
+/**
+ * Returns true if the item is explicitly a static photo or carousel without a video URL.
+ */
+export function isExplicitNonVideoNode(rawObj: Record<string, unknown>): boolean {
+  const { media, rawData } = unwrapScrapeCreatorsMediaNode(rawObj);
+  const mediaTypeNum = Number(media.media_type ?? rawObj.media_type ?? rawData.media_type ?? 0);
+  const productType = pickFirstString(
+    media.product_type,
+    rawObj.product_type,
+    rawData.product_type
+  ).toLowerCase();
+  const typeVal = pickFirstString(
+    media.type,
+    rawObj.type,
+    rawData.type,
+    media.__typename,
+    rawObj.__typename
+  ).toLowerCase();
+  const videoUrl = extractVideoUrl(media, rawObj, rawData);
+
+  if (videoUrl) return false;
+
+  return (
+    mediaTypeNum === 1 ||
+    mediaTypeNum === 8 ||
+    typeVal === 'photo' ||
+    typeVal === 'image' ||
+    typeVal === 'carousel' ||
+    typeVal === 'graphimage' ||
+    typeVal === 'graphsidecar' ||
+    productType === 'carousel_container' ||
+    productType === 'feed'
+  );
+}
+
+/**
+ * Strict Video-Only Gatekeeper:
+ * Rejects static photo/carousel posts and requires at least one verified video/Reel indicator:
+ * `media_type === 2 || product_type === "clips" || type === "reel" || type === "video" || Boolean(videoUrl)`
+ * (or positive video play count `play_count / video_play_count / ig_play_count > 0` on non-photo nodes).
+ */
+export function isInstagramReelNode(rawObj: Record<string, unknown>): boolean {
+  if (isExplicitNonVideoNode(rawObj)) return false;
+
+  const { media, rawData } = unwrapScrapeCreatorsMediaNode(rawObj);
+  const mediaTypeNum = Number(media.media_type ?? rawObj.media_type ?? rawData.media_type ?? 0);
+  const productType = pickFirstString(
+    media.product_type,
+    rawObj.product_type,
+    rawData.product_type
+  ).toLowerCase();
+  const typeVal = pickFirstString(
+    media.type,
+    rawObj.type,
+    rawData.type,
+    media.__typename,
+    rawObj.__typename
+  ).toLowerCase();
+  const videoUrl = extractVideoUrl(media, rawObj, rawData);
+  const positiveVideoPlayCount = pickFirstPositiveCount(
+    media.play_count,
+    media.video_play_count,
+    media.ig_play_count,
+    media.video_view_count,
+    rawObj.play_count,
+    rawObj.video_play_count,
+    rawObj.ig_play_count,
+    rawObj.video_view_count
+  );
+
+  return (
+    mediaTypeNum === 2 ||
+    productType === 'clips' ||
+    typeVal === 'reel' ||
+    typeVal === 'video' ||
+    typeVal === 'graphvideo' ||
+    typeVal === 'xdtgraphvideo' ||
+    media.is_video === true ||
+    rawObj.is_video === true ||
+    Boolean(videoUrl) ||
+    positiveVideoPlayCount > 0
+  );
+}
+
+export function parseScrapeCreatorsUserReelsPayload(
+  payload: unknown,
+  fallbackHandle = '',
+  opts?: { strictVideoOnly?: boolean }
+): ParsedScrapeCreatorsReel[] {
+  const root = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+  const data = (
+    root.data && typeof root.data === 'object' && !Array.isArray(root.data) ? root.data : root
+  ) as Record<string, unknown>;
+
+  const rawArray =
+    (Array.isArray(root.items) && root.items) ||
+    (Array.isArray(data.items) && data.items) ||
+    (Array.isArray(root.reels) && root.reels) ||
+    (Array.isArray(data.reels) && data.reels) ||
+    (Array.isArray(root.medias) && root.medias) ||
+    (Array.isArray(data.medias) && data.medias) ||
+    (Array.isArray(root.posts) && root.posts) ||
+    (Array.isArray(data.posts) && data.posts) ||
+    (Array.isArray(root.data) && root.data) ||
+    [];
+
+  const seen = new Set<string>();
+  const out: ParsedScrapeCreatorsReel[] = [];
+  for (const item of rawArray) {
+    if (!item || typeof item !== 'object') continue;
+    const rawObj = item as Record<string, unknown>;
+    if (isExplicitNonVideoNode(rawObj)) continue;
+    if (opts?.strictVideoOnly && !isInstagramReelNode(rawObj)) continue;
+
+    const parsed = parseSingleReelObject(rawObj, fallbackHandle);
+    if (!parsed || seen.has(parsed.shortcode)) continue;
+    seen.add(parsed.shortcode);
+    out.push(parsed);
+  }
+  return out;
+}
+
+export interface ParsedPopularSearchCreatorCandidate {
+  handle: string;
+  userId?: string;
+  followersCount: number;
+  topViews: number;
+}
+
+export interface ParsedZeroViewCreatorLead {
+  userId: string;
+  handle: string;
+}
+
+export interface ParsedPopularSearchResult {
+  reels: ParsedScrapeCreatorsReel[];
+  cursor: string | null;
+  suggestedTerms: string[];
+  creatorCandidates: ParsedPopularSearchCreatorCandidate[];
+  zeroViewCreators: ParsedZeroViewCreatorLead[];
+  zeroViewStubCount: number;
+}
+
+/**
+ * Parses ScrapeCreators `GET /v1/instagram/search/popular?query=...&cursor=...`:
+ * - Rejects non-video/static photo posts (`isInstagramReelNode`)
+ * - HARD DROP on 0-view stubs (`views <= 0`): NEVER includes 0-view stubs in `reels`,
+ *   and instead harvests their `owner.id` / `owner.username` into `zeroViewCreators` (`creatorsToSync`)
+ *   so the discovery batch syncs that creator's verified Reels via `/v1/instagram/user/reels?require_play_counts=true`.
+ * - Extracts pagination `cursor`, `suggested_terms`, and high-reach `creatorCandidates`.
+ */
+export function parseScrapeCreatorsPopularSearchPayload(
+  payload: unknown
+): ParsedPopularSearchResult {
+  const root = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+  const data = (
+    root.data && typeof root.data === 'object' && !Array.isArray(root.data) ? root.data : root
+  ) as Record<string, unknown>;
+
+  const rawArray =
+    (Array.isArray(root.posts) && root.posts) ||
+    (Array.isArray(data.posts) && data.posts) ||
+    (Array.isArray(root.items) && root.items) ||
+    (Array.isArray(data.items) && data.items) ||
+    (Array.isArray(root.reels) && root.reels) ||
+    (Array.isArray(data.reels) && data.reels) ||
+    (Array.isArray(root.medias) && root.medias) ||
+    (Array.isArray(data.medias) && data.medias) ||
+    (Array.isArray(root.data) && root.data) ||
+    [];
+
+  const seenCodes = new Set<string>();
+  const reels: ParsedScrapeCreatorsReel[] = [];
+  const creatorMap = new Map<string, ParsedPopularSearchCreatorCandidate>();
+  const zeroViewCreators: ParsedZeroViewCreatorLead[] = [];
+  const seenZeroViewCreatorKeys = new Set<string>();
+  let zeroViewStubCount = 0;
+
+  for (const item of rawArray) {
+    if (!item || typeof item !== 'object') continue;
+    const rawObj = item as Record<string, unknown>;
+    if (isExplicitNonVideoNode(rawObj)) continue;
+
+    const { media } = unwrapScrapeCreatorsMediaNode(rawObj);
+    const ownerInfo = extractOwnerInfo(media, rawObj);
+    const isReelNode = isInstagramReelNode(rawObj);
+    const parsed = parseSingleReelObject(rawObj, ownerInfo.handle);
+
+    // If views === null or <= 0 (missing play_count from Instagram's topic page):
+    // 1) Do NOT save the missing/0-view stub row!
+    // 2) Add that creator (owner.id / owner.username) to zeroViewCreators (creatorsToSync queue)
+    if (!parsed || parsed.views === null || parsed.views <= 0) {
+      if (parsed && (parsed.views === null || parsed.views <= 0)) {
+        zeroViewStubCount += 1;
+      }
+      const leadUserId = ownerInfo.userId;
+      const leadHandle =
+        ownerInfo.handle && ownerInfo.handle !== 'unknown' ? ownerInfo.handle : '';
+      if (leadUserId || leadHandle) {
+        const key = `${leadUserId || '_'}:${leadHandle || '_'}`;
+        const alreadyByHandle =
+          Boolean(leadHandle) && zeroViewCreators.some((c) => c.handle === leadHandle);
+        const alreadyById =
+          Boolean(leadUserId) && zeroViewCreators.some((c) => c.userId === leadUserId);
+        if (!seenZeroViewCreatorKeys.has(key) && !alreadyByHandle && !alreadyById) {
+          seenZeroViewCreatorKeys.add(key);
+          zeroViewCreators.push({ userId: leadUserId, handle: leadHandle });
+        }
+      }
+      continue;
+    }
+
+    if (!isReelNode || seenCodes.has(parsed.shortcode)) continue;
+    seenCodes.add(parsed.shortcode);
+    reels.push(parsed);
+
+    const handle = normalizeInstagramHandle(parsed.creatorHandle);
+    if (handle && handle !== 'unknown') {
+      const existing = creatorMap.get(handle);
+      if (existing) {
+        existing.followersCount = Math.max(existing.followersCount, ownerInfo.followersCount);
+        existing.topViews = Math.max(existing.topViews, parsed.views);
+        if (!existing.userId && ownerInfo.userId) existing.userId = ownerInfo.userId;
+      } else {
+        creatorMap.set(handle, {
+          handle,
+          ...(ownerInfo.userId ? { userId: ownerInfo.userId } : {}),
+          followersCount: ownerInfo.followersCount,
+          topViews: parsed.views,
+        });
+      }
+    }
+  }
+
+  const pagingInfo =
+    (data.paging_info && typeof data.paging_info === 'object'
+      ? (data.paging_info as Record<string, unknown>)
+      : null) ||
+    (root.paging_info && typeof root.paging_info === 'object'
+      ? (root.paging_info as Record<string, unknown>)
+      : null);
+
+  const cursor =
+    pickFirstString(
+      root.cursor,
+      data.cursor,
+      root.next_cursor,
+      data.next_cursor,
+      root.end_cursor,
+      data.end_cursor,
+      root.next_max_id,
+      data.next_max_id,
+      pagingInfo?.cursor,
+      pagingInfo?.next_cursor,
+      pagingInfo?.max_id
+    ) || null;
+
+  const candidateSuggestedArrays: unknown[] = [
+    root.suggested_terms,
+    data.suggested_terms,
+    root.suggestedTerms,
+    data.suggestedTerms,
+    root.related_queries,
+    data.related_queries,
+    root.suggestions,
+    data.suggestions,
+  ];
+
+  const seenTerms = new Set<string>();
+  const suggestedTerms: string[] = [];
+  for (const arr of candidateSuggestedArrays) {
+    if (!Array.isArray(arr)) continue;
+    for (const entry of arr) {
+      let term = '';
+      if (typeof entry === 'string') {
+        term = entry.trim();
+      } else if (entry && typeof entry === 'object') {
+        const obj = entry as Record<string, unknown>;
+        term = pickFirstString(obj.term, obj.query, obj.keyword, obj.name, obj.text);
+      }
+      const cleaned = term.replace(/^#+/, '').trim();
+      const lower = cleaned.toLowerCase();
+      if (!cleaned || cleaned.length < 2 || seenTerms.has(lower)) continue;
+      seenTerms.add(lower);
+      suggestedTerms.push(cleaned);
+      if (suggestedTerms.length >= 16) break;
+    }
+    if (suggestedTerms.length >= 16) break;
+  }
+
+  return {
+    reels,
+    cursor,
+    suggestedTerms,
+    creatorCandidates: Array.from(creatorMap.values()),
+    zeroViewCreators,
+    zeroViewStubCount,
+  };
+}
+
+export function parseScrapeCreatorsPostPayload(
+  payload: unknown,
+  fallbackShortcode = ''
+): ParsedScrapeCreatorsReel | null {
+  const root = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+  const data = (
+    root.data && typeof root.data === 'object' && !Array.isArray(root.data) ? root.data : root
+  ) as Record<string, unknown>;
+
+  if (Array.isArray(data.items) && data.items[0] && typeof data.items[0] === 'object') {
+    return parseSingleReelObject(data.items[0] as Record<string, unknown>, '', fallbackShortcode);
+  }
+  return parseSingleReelObject(root, '', fallbackShortcode);
+}
+
+function ensureRequiredScrapeCreatorsParams(pathAndQuery: string): string {
+  if (
+    (pathAndQuery.includes('/v1/instagram/user/reels') ||
+      pathAndQuery.includes('/v2/instagram/user/posts')) &&
+    !pathAndQuery.includes('require_play_counts=')
+  ) {
+    return `${pathAndQuery}${pathAndQuery.includes('?') ? '&' : '?'}require_play_counts=true`;
+  }
+  return pathAndQuery;
+}
+
+async function fetchScrapeCreatorsJson(
+  pathAndQuery: string,
+  deps?: ReelsServiceDependencies
+): Promise<unknown> {
+  const env = deps?.env ?? process.env;
+  const apiKey = getScrapeCreatorsApiKey(env);
+  if (!apiKey) {
+    throw new Error(
+      'SCRAPECREATORS_API_KEY is not configured on the server. Add it in Settings > Secrets.'
+    );
+  }
+  const fetchFn = deps?.fetchImpl ?? fetch;
+  const normalizedPath = ensureRequiredScrapeCreatorsParams(pathAndQuery);
+  const retryDelayMs =
+    typeof deps?.retryDelayMs === 'number' && Number.isFinite(deps.retryDelayMs) && deps.retryDelayMs >= 0
+      ? deps.retryDelayMs
+      : 1500;
+  const timeoutMs =
+    typeof deps?.scrapeTimeoutMs === 'number' && Number.isFinite(deps.scrapeTimeoutMs) && deps.scrapeTimeoutMs > 0
+      ? Math.max(200, Math.round(deps.scrapeTimeoutMs))
+      : 12_000;
+  const maxAttempts =
+    typeof deps?.scrapeMaxAttempts === 'number' && Number.isFinite(deps.scrapeMaxAttempts) && deps.scrapeMaxAttempts >= 1
+      ? Math.min(3, Math.round(deps.scrapeMaxAttempts))
+      : 2;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        const err = new Error(`ScrapeCreators request timed out after ${timeoutMs}ms`);
+        err.name = 'TimeoutError';
+        reject(err);
+      }, timeoutMs);
+    });
+    try {
+      const resp = await Promise.race([
+        fetchFn(`${SCRAPECREATORS_BASE_URL}${normalizedPath}`, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            'x-api-key': apiKey,
+          },
+          signal: controller.signal,
+        }),
+        timeoutPromise,
+      ]);
+      const text = await resp.text();
+      let json: unknown = null;
+      try {
+        json = text ? JSON.parse(text) : {};
+      } catch {
+        json = { raw: text.slice(0, 300) };
+      }
+      if (!resp.ok) {
+        if (resp.status === 503 && attempt === 0 && maxAttempts > 1) {
+          console.warn(
+            `[ScrapeCreators] HTTP 503 missing play counts (0 credits charged) on ${normalizedPath}; retrying once after ${retryDelayMs}ms.`
+          );
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+          continue;
+        }
+        const errDetail =
+          json && typeof json === 'object' && 'message' in json
+            ? String((json as Record<string, unknown>).message)
+            : `HTTP ${resp.status}`;
+        throw new Error(`ScrapeCreators API error (${resp.status}): ${errDetail}`);
+      }
+      scrapeCreatorsTelemetry.api_calls_made += 1;
+      return json;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  throw new Error('ScrapeCreators API request exhausted retries.');
+}
+
+function requireSupabase(deps?: ReelsServiceDependencies): SupabaseClient {
+  const client =
+    deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient(deps?.env ?? process.env);
+  if (!client) {
+    throw new Error(
+      'SUPABASE_SECRET_KEY is not configured on the server. Add it in Settings > Secrets.'
+    );
+  }
+  return client;
+}
+
+const OPTIONAL_CREATOR_COLUMNS = [
+  'display_name',
+  'full_name',
+  'niche_tags',
+  'trend_keywords',
+  'updated_at',
+];
+const OPTIONAL_REEL_COLUMNS = [
+  'media_unavailable',
+  'vault_saved',
+  'transcript',
+  'ai_breakdown',
+  'audio_id',
+  'niche_tags',
+  'trend_keywords',
+  'search_tags',
+  'outlier_basis',
+  'source_type',
+  'updated_at',
+];
+
+function isScrapeCreatorsMediaUnavailableError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
+  return (
+    msg.includes('(404)') ||
+    msg.includes('http 404') ||
+    msg.includes('not found') ||
+    msg.includes('private') ||
+    msg.includes('media_unavailable') ||
+    msg.includes('unavailable') ||
+    msg.includes('deleted') ||
+    msg.includes('does not exist')
+  );
+}
+
+async function markReelMediaUnavailable(
+  supabase: SupabaseClient,
+  shortcode: string,
+  nowIso: string = new Date().toISOString()
+): Promise<void> {
+  const cleanCode = String(shortcode || '').trim();
+  if (!cleanCode) return;
+  unavailableMediaShortcodes.add(cleanCode);
+  try {
+    await safeMergeUpsertReels(
+      supabase,
+      [{ shortcode: cleanCode, media_unavailable: true, updated_at: nowIso }],
+      { nowIso }
+    );
+  } catch (err) {
+    console.warn(
+      `[ReelsMediaUnavailable] Could not persist media_unavailable for ${cleanCode}:`,
+      err instanceof Error ? err.message : err
+    );
+  }
+}
+
+export function extractScrapeCreatorsNextMaxId(payload: unknown): string | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const root = payload as Record<string, unknown>;
+  const data =
+    root.data && typeof root.data === 'object' && !Array.isArray(root.data)
+      ? (root.data as Record<string, unknown>)
+      : root;
+  const pagingInfo =
+    (data.paging_info && typeof data.paging_info === 'object'
+      ? (data.paging_info as Record<string, unknown>)
+      : null) ||
+    (root.paging_info && typeof root.paging_info === 'object'
+      ? (root.paging_info as Record<string, unknown>)
+      : null);
+
+  const candidate = pickFirstString(
+    root.next_max_id,
+    data.next_max_id,
+    root.next_cursor,
+    data.next_cursor,
+    root.cursor,
+    data.cursor,
+    pagingInfo?.max_id,
+    pagingInfo?.next_max_id,
+    pagingInfo?.next_cursor,
+    pagingInfo?.cursor,
+    root.max_id,
+    data.max_id,
+    root.end_cursor,
+    data.end_cursor
+  );
+  return candidate || null;
+}
+
+function stripUnknownColumnFromRows(
+  rows: Array<Record<string, unknown>>,
+  errorMessage: string,
+  optionalColumns: readonly string[]
+): { stripped: Array<Record<string, unknown>>; removedAny: boolean } {
+  const lower = errorMessage.toLowerCase();
+  const toRemove = optionalColumns.filter((col) => lower.includes(col));
+  if (toRemove.length === 0) {
+    return { stripped: rows, removedAny: false };
+  }
+  return {
+    removedAny: true,
+    stripped: rows.map((row) => {
+      const copy = { ...row };
+      for (const col of toRemove) delete copy[col];
+      return copy;
+    }),
+  };
+}
+
+/**
+ * Safe Merge-Upsert into `global_creators`:
+ * Always fetches existing creator rows first, merges tags/metadata in TypeScript,
+ * and gracefully strips optional columns if absent from the live schema.
+ */
+async function safeMergeUpsertCreators(
+  supabase: SupabaseClient,
+  incomingRows: Array<Partial<GlobalCreatorRow> & { handle: string }>,
+  opts?: { priorityNicheKey?: string | null; nowIso?: string }
+): Promise<GlobalCreatorRow[]> {
+  if (incomingRows.length === 0) return [];
+  const handles = Array.from(
+    new Set(incomingRows.map((r) => normalizeInstagramHandle(r.handle)).filter(Boolean))
+  );
+  const { data: existingRaw } = await supabase
+    .from('global_creators')
+    .select('*')
+    .in('handle', handles);
+  const existingMap = new Map<string, GlobalCreatorRow>(
+    ((existingRaw || []) as GlobalCreatorRow[]).map((c) => [c.handle, c])
+  );
+
+  const merged = incomingRows.map((inc) =>
+    mergeCreatorRow(existingMap.get(normalizeInstagramHandle(inc.handle)), inc, opts)
+  );
+
+  let payload = merged.map((row) => {
+    const clean = { ...(row as unknown as Record<string, unknown>) };
+    delete clean.is_tracked;
+    return clean;
+  });
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { error } = await supabase
+      .from('global_creators')
+      .upsert(payload, { onConflict: 'handle' });
+    if (!error) return merged;
+
+    const { stripped, removedAny } = stripUnknownColumnFromRows(
+      payload,
+      String(error.message || ''),
+      OPTIONAL_CREATOR_COLUMNS
+    );
+    if (!removedAny) {
+      throw new Error(`Supabase upsert global_creators failed: ${error.message}`);
+    }
+    payload = stripped;
+  }
+
+  return merged;
+}
+
+/**
+ * Safe Merge-Upsert into `global_reels`:
+ * Always fetches existing rows by shortcode first, merges in TypeScript so cached R2 MP4s,
+ * captions, transcripts, ai_breakdown, and other niches' tags are NEVER wiped,
+ * and gracefully handles optional columns.
+ */
+async function safeMergeUpsertReels(
+  supabase: SupabaseClient,
+  incomingRows: Array<Partial<GlobalReelRow> & { shortcode: string }>,
+  opts?: { priorityNicheKey?: string | null; nowIso?: string }
+): Promise<GlobalReelRow[]> {
+  if (incomingRows.length === 0) return [];
+  const codes = Array.from(new Set(incomingRows.map((r) => r.shortcode.trim()).filter(Boolean)));
+  const { data: existingRaw } = await supabase
+    .from('global_reels')
+    .select('*')
+    .in('shortcode', codes);
+  const existingMap = new Map<string, GlobalReelRow>(
+    ((existingRaw || []) as GlobalReelRow[]).map((r) => [r.shortcode, r])
+  );
+
+  const merged = incomingRows.map((inc) =>
+    mergeReelRow(existingMap.get(inc.shortcode.trim()), inc, opts)
+  );
+
+  let payload = merged.map((row) => {
+    const clean = { ...(row as unknown as Record<string, unknown>) };
+    delete clean.saved_from;
+    delete clean.thumb_proxy_url;
+    return clean;
+  });
+
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const { error } = await supabase
+      .from('global_reels')
+      .upsert(payload, { onConflict: 'shortcode' });
+    if (!error) return merged;
+
+    const errMsg = String(error.message || '');
+    const lowerErr = errMsg.toLowerCase();
+    // Graceful compatibility if an unmigrated live database column still has NOT NULL on views
+    if (lowerErr.includes('null value in column') && lowerErr.includes('views')) {
+      payload = payload.map((row) =>
+        row.views === null ? { ...row, views: 0 } : row
+      );
+      continue;
+    }
+
+    const { stripped, removedAny } = stripUnknownColumnFromRows(
+      payload,
+      errMsg,
+      OPTIONAL_REEL_COLUMNS
+    );
+    if (!removedAny) {
+      throw new Error(`Supabase upsert global_reels failed: ${error.message}`);
+    }
+    payload = stripped;
+  }
+
+  return merged;
+}
+
+/**
+ * Generates niche search keywords & sub-tags using server-side Gemini (`gemini-4-hydrogen`),
+ * with a crisp deterministic fallback if `GEMINI_API_KEY` is unavailable.
+ */
+async function generateNicheKeywordsWithGemini(
+  nicheLabel: string,
+  env: NodeJS.ProcessEnv = process.env,
+  dnaEnvelopeBlock?: string
+): Promise<{ keywords: string[]; subTags: string[] }> {
+  const nicheKey = normalizeNicheKey(nicheLabel);
+  const cleanLabel = nicheLabel.trim();
+  const baseWords = cleanLabel
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
+
+  const fallbackKeywords = Array.from(
+    new Set([cleanLabel, ...baseWords.slice(0, 2)].filter(Boolean))
+  ).slice(0, 3);
+  const fallbackSubTags = unionDedupeTags(baseWords.slice(0, 4), [], nicheKey);
+
+  const apiKey = (env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return { keywords: fallbackKeywords, subTags: fallbackSubTags };
+  }
+
+  try {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: { 'User-Agent': 'aistudio-build' },
+      },
+    });
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: `Given the creator niche "${cleanLabel}", return 3 concise Instagram Reels search queries (2-3 words each) that surface high-performing viral Reels in this niche, plus 4 short lowercase snake_case sub_tags.`,
+      config: {
+        ...(dnaEnvelopeBlock ? { systemInstruction: dnaEnvelopeBlock } : {}),
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            keywords: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+            subTags: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+          },
+          required: ['keywords', 'subTags'],
+        },
+      },
+    });
+    const rawText = (response.text || '').trim();
+    const parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+    const keywords = Array.isArray(parsed.keywords)
+      ? parsed.keywords
+          .map((k) => String(k || '').trim())
+          .filter((k) => k.length >= 2)
+          .slice(0, 3)
+      : fallbackKeywords;
+    const subTags = Array.isArray(parsed.subTags)
+      ? unionDedupeTags(
+          parsed.subTags.map((t) => normalizeNicheKey(String(t || ''))).filter(Boolean),
+          [],
+          nicheKey
+        )
+      : fallbackSubTags;
+
+    return {
+      keywords: keywords.length > 0 ? keywords : fallbackKeywords,
+      subTags: subTags.length > 0 ? subTags : fallbackSubTags,
+    };
+  } catch (err) {
+    console.warn(
+      '[ReelsNicheScout] Gemini keyword expansion fallback used:',
+      err instanceof Error ? err.message : err
+    );
+    return { keywords: fallbackKeywords, subTags: fallbackSubTags };
+  }
+}
+
+/**
+ * Health check verifying all 3 backend services (including a real R2 write test to health/ping.txt)
+ * without exposing any secrets.
+ */
+export async function checkReelsServiceHealth(
+  deps?: ReelsServiceDependencies
+): Promise<{
+  supabaseOk: boolean;
+  r2Ok: boolean;
+  r2Mode: R2UploadMode;
+  r2Bucket: string;
+  r2Error: string | null;
+  r2Configured: boolean;
+  scrapeCreatorsConfigured: boolean;
+}> {
+  const env = deps?.env ?? process.env;
+  const r2Cfg = getR2Config(env);
+  const r2Configured = r2Cfg.configured;
+  const scrapeCreatorsConfigured = Boolean(getScrapeCreatorsApiKey(env));
+
+  let supabaseOk = false;
+  try {
+    const client =
+      deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient(env);
+    if (client) {
+      const { error } = await client.from('global_creators').select('handle').limit(1);
+      supabaseOk = !error;
+    }
+  } catch {
+    supabaseOk = false;
+  }
+
+  const r2Health = await testR2WriteHealth({
+    client: deps?.r2Options?.client,
+    fetchImpl: deps?.r2Options?.fetchImpl ?? deps?.fetchImpl,
+    env,
+  });
+
+  return {
+    supabaseOk,
+    r2Ok: r2Health.r2Ok,
+    r2Mode: r2Health.r2Mode,
+    r2Bucket: r2Health.r2Bucket,
+    r2Error: r2Health.r2Error,
+    r2Configured,
+    scrapeCreatorsConfigured,
+  };
+}
+
+/**
+ * A) Track a competitor/creator handle with 12-hour Read-Through caching + in-flight dedupe lock.
+ */
+export async function syncCreatorChannel(
+  params: { handle: string; force?: boolean; nicheTags?: string[] },
+  deps?: ReelsServiceDependencies
+): Promise<{
+  creator: GlobalCreatorRow;
+  reels: GlobalReelRow[];
+  fromCache: boolean;
+  creditsUsed: number;
+}> {
+  const handle = normalizeInstagramHandle(params.handle);
+  if (!handle) {
+    throw new Error('Please provide a valid Instagram handle (e.g. @creatorhandle).');
+  }
+
+  const lockKey = `${handle}:${params.force ? 'force' : 'normal'}`;
+  const existingInFlight = inFlightSyncs.get(lockKey);
+  if (existingInFlight) {
+    return existingInFlight as Promise<{
+      creator: GlobalCreatorRow;
+      reels: GlobalReelRow[];
+      fromCache: boolean;
+      creditsUsed: number;
+    }>;
+  }
+
+  const work = (async () => {
+    const supabase = requireSupabase(deps);
+    const nowMs = (deps?.nowMs ?? Date.now)();
+    const nowIso = new Date(nowMs).toISOString();
+    const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+
+    // 1. Check global_creators first (12h freshness window -> 0 API credits!)
+    const { data: existingCreatorData } = await supabase
+      .from('global_creators')
+      .select('*')
+      .eq('handle', handle)
+      .maybeSingle();
+
+    const existingCreator = existingCreatorData as GlobalCreatorRow | null;
+    const lastSyncedMs = existingCreator?.last_synced_at
+      ? Date.parse(existingCreator.last_synced_at)
+      : Number.NaN;
+    const isFresh =
+      !params.force &&
+      Boolean(existingCreator) &&
+      Number.isFinite(lastSyncedMs) &&
+      nowMs - lastSyncedMs < CHANNEL_SYNC_FRESHNESS_MS;
+
+    if (isFresh && existingCreator) {
+      const { data: cachedReels } = await supabase
+        .from('global_reels')
+        .select('*')
+        .eq('creator_handle', handle)
+        .order('outlier_score', { ascending: false, nullsFirst: false })
+        .limit(100);
+      return {
+        creator: existingCreator,
+        reels: (cachedReels || []) as GlobalReelRow[],
+        fromCache: true,
+        creditsUsed: 0,
+      };
+    }
+
+    // 2. Call ScrapeCreators for user reels (+ profile once if new or missing avatar/followers)
+    let creditsUsed = 0;
+    let profileInfo: ParsedScrapeCreatorsProfile = {
+      handle,
+      fullName: existingCreator?.full_name || handle,
+      avatarUrl: '',
+      followersCount: existingCreator?.followers_count || 0,
+      relatedAccounts: [],
+    };
+
+    const needsProfileFetch =
+      !existingCreator ||
+      !existingCreator.avatar_r2_url ||
+      !existingCreator.followers_count;
+
+    if (needsProfileFetch) {
+      try {
+        const profilePayload = await fetchScrapeCreatorsJson(
+          `/v1/instagram/profile?handle=${encodeURIComponent(handle)}`,
+          deps
+        );
+        creditsUsed += 1;
+        profileInfo = parseScrapeCreatorsProfilePayload(profilePayload, handle);
+      } catch (err) {
+        console.warn(
+          `[ReelsSync] Profile lookup warning for @${handle}:`,
+          err instanceof Error ? err.message : err
+        );
+      }
+    }
+
+    const reelsPayload = await fetchScrapeCreatorsJson(
+      `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true`,
+      deps
+    );
+    creditsUsed += 1;
+
+    const fetchedReels = parseScrapeCreatorsUserReelsPayload(reelsPayload, handle);
+    const initialNextMaxId = extractScrapeCreatorsNextMaxId(reelsPayload);
+    creatorPaginationCursors.set(handle, {
+      nextMaxId: initialNextMaxId,
+      page: 1,
+      exhausted: !initialNextMaxId && fetchedReels.length === 0,
+    });
+
+    if (!profileInfo.avatarUrl && fetchedReels[0]?.creatorAvatarUrl) {
+      profileInfo.avatarUrl = fetchedReels[0].creatorAvatarUrl;
+    }
+    if ((!profileInfo.fullName || profileInfo.fullName === handle) && fetchedReels[0]?.creatorFullName) {
+      profileInfo.fullName = fetchedReels[0].creatorFullName;
+    }
+
+    // 3. Mirror avatar to R2 (skip if already mirrored)
+    let avatarR2Url = existingCreator?.avatar_r2_url || null;
+    if (!avatarR2Url && profileInfo.avatarUrl) {
+      avatarR2Url = await mirrorImg(
+        profileInfo.avatarUrl,
+        `avatars/${handle}.jpg`,
+        deps?.r2Options
+      );
+    }
+
+    // 4. Load existing stored Reels for this creator so we compute true median_views across ALL stored Reels
+    const { data: existingCreatorReelsRaw } = await supabase
+      .from('global_reels')
+      .select('*')
+      .eq('creator_handle', handle);
+    const existingReels = (existingCreatorReelsRaw || []) as GlobalReelRow[];
+    const existingByCode = new Map<string, GlobalReelRow>(
+      existingReels.map((r) => [r.shortcode, r])
+    );
+
+    // Mirror thumbnails in parallel batches of 6 via Promise.allSettled (NEVER download MP4s during bulk sync!)
+    const thumbByCode = await mirrorImagesInBatches(
+      fetchedReels.map((item) => ({
+        id: item.shortcode,
+        sourceUrl: item.thumbSourceUrl,
+        key: `thumbs/${item.shortcode}.jpg`,
+        existingUrl: existingByCode.get(item.shortcode)?.thumb_r2_url ?? null,
+      })),
+      {
+        ...deps?.r2Options,
+        batchSize: 6,
+        mirrorFn: mirrorImg,
+      }
+    );
+
+    // Combine positive views from all stored + newly fetched reels for true median_views (exclude null/0)
+    const mergedViewsByCode = new Map<string, number | null>();
+    for (const r of existingReels) {
+      mergedViewsByCode.set(r.shortcode, typeof r.views === 'number' && r.views > 0 ? r.views : null);
+    }
+    for (const r of fetchedReels) {
+      const prevViews = mergedViewsByCode.get(r.shortcode) ?? null;
+      if (r.views !== null && r.views > 0) {
+        mergedViewsByCode.set(r.shortcode, r.views);
+      } else if (prevViews === null) {
+        mergedViewsByCode.set(r.shortcode, null);
+      }
+    }
+    const medianViews = computeMedianViews(Array.from(mergedViewsByCode.values()));
+
+    const [savedCreator] = await safeMergeUpsertCreators(
+      supabase,
+      [
+        {
+          handle,
+          display_name: profileInfo.fullName || handle,
+          full_name: profileInfo.fullName || handle,
+          avatar_r2_url: avatarR2Url,
+          followers_count: profileInfo.followersCount || existingCreator?.followers_count || 0,
+          median_views: medianViews,
+          last_synced_at: nowIso,
+          niche_tags: params.nicheTags,
+          updated_at: nowIso,
+        },
+      ],
+      { nowIso }
+    );
+
+    const incomingReels: Array<Partial<GlobalReelRow> & { shortcode: string }> = [];
+    const fetchedCodes = new Set<string>();
+
+    for (const item of fetchedReels) {
+      fetchedCodes.add(item.shortcode);
+      const prev = existingByCode.get(item.shortcode);
+      const effectiveViews =
+        item.views !== null && item.views > 0
+          ? item.views
+          : prev?.views !== null && prev?.views !== undefined && prev.views > 0
+            ? prev.views
+            : null;
+
+      incomingReels.push({
+        shortcode: item.shortcode,
+        permalink: buildCanonicalReelPermalink(item.shortcode),
+        creator_handle: handle,
+        title: item.title,
+        caption: item.caption || null,
+        thumb_r2_url: thumbByCode.get(item.shortcode) ?? prev?.thumb_r2_url ?? null,
+        views: item.views,
+        likes: item.likes,
+        comments: item.comments,
+        outlier_score: computeOutlierScore(effectiveViews, medianViews),
+        outlier_basis: 'creator',
+        source_type: prev?.source_type ?? 'channel_sync',
+        posted_at: item.postedAt,
+        last_stats_refresh_at: nowIso,
+        niche_tags: params.nicheTags,
+        ...(item.audioId ? { audio_id: item.audioId } : {}),
+        updated_at: nowIso,
+      });
+    }
+
+    // Recalculate outlier_score on older stored reels for this creator when median changes
+    for (const prev of existingReels) {
+      if (fetchedCodes.has(prev.shortcode)) continue;
+      const nextOutlier = computeOutlierScore(prev.views, medianViews);
+      if (nextOutlier !== prev.outlier_score) {
+        incomingReels.push({
+          shortcode: prev.shortcode,
+          outlier_score: nextOutlier,
+          outlier_basis: 'creator',
+          updated_at: nowIso,
+        });
+      }
+    }
+
+    // Remember any temporary MP4/thumbnail URLs returned by ScrapeCreators so instant playback & pre-caching avoid a 2nd API call
+    for (const item of fetchedReels) {
+      rememberEphemeralMediaUrls(
+        item.shortcode,
+        { videoUrl: item.videoSourceUrl, thumbUrl: item.thumbSourceUrl },
+        nowMs
+      );
+    }
+
+    const mergedReels = await safeMergeUpsertReels(supabase, incomingReels, { nowIso });
+
+    await extractAndUpsertAudioToSupabase(
+      supabase,
+      extractRawItemsFromScrapeCreatorsPayload(reelsPayload),
+      [...(params.nicheTags || []), `@${handle}`],
+      false,
+      { nowIso }
+    ).catch(() => undefined);
+
+    const { data: finalReels } = await supabase
+      .from('global_reels')
+      .select('*')
+      .eq('creator_handle', handle)
+      .order('outlier_score', { ascending: false, nullsFirst: false })
+      .limit(100);
+
+    const outputReels = (finalReels || mergedReels) as GlobalReelRow[];
+
+    // Non-blocking background pre-cacher for top 8 uncached Reels (concurrency: 2)
+    scheduleBackgroundVideoPreCache(outputReels, deps);
+
+    return {
+      creator: savedCreator,
+      reels: outputReels,
+      fromCache: false,
+      creditsUsed,
+    };
+  })();
+
+  inFlightSyncs.set(lockKey, work);
+  try {
+    return await work;
+  } finally {
+    inFlightSyncs.delete(lockKey);
+  }
+}
+
+/**
+ * Unified High-View Native Discovery + Hard Ingestion View Floor Engine (Outcomes 1 & 2):
+ *
+ * Discovery Priority:
+ * 1. Primary Source — Instagram Native Popular Search (`GET /v1/instagram/search/popular?query=...&cursor=...`):
+ *    - Filters returned `posts` to Reels (`type === "reel"` or has `video_url` / `play_count`).
+ *    - Saves `cursor` inside `niche_sync_log.query_cursors` for pagination on future batches.
+ *    - Harvests `suggested_terms` as pre-vetted niche angles for subsequent batches (never repeating `used_queries`).
+ * 2. Secondary Source — High-Reach Creator Snowballing:
+ *    - Takes creators discovered from Popular Search AND `/v1/instagram/search/profiles?query=...`
+ *      filtering to creators with real reach (`followers_count >= 10000` or top Reels `>= minViews`).
+ *    - Syncs their Reels via `/v1/instagram/user/reels` and pulls `related_accounts` from `/v1/instagram/profile`
+ *      for top-performing niche creators so future batches automatically expand into peer accounts.
+ * 3. Fallback Only — `/v2/instagram/reels/search`:
+ *    - Only used if Popular Search + Creator Snowballing yields fewer than 8 qualifying Reels,
+ *      strictly enforcing `views >= minViews` on every result.
+ *
+ * Hard Ingestion View Floor & Target Fill Loop:
+ * - Pre-Upload Gatekeeper: Discards any Reel with `views < minViews` BEFORE mirroring thumbnails to Cloudflare R2
+ *   and BEFORE upserting into `global_reels`.
+ * - Target Fill Loop: If a single Popular Search page or creator sync yields fewer than 12 Reels passing
+ *   `views >= minViews`, automatically advances to the next `cursor`, `suggested_term`, or snowball creator
+ *   within the same batch request (capped at max 4 API calls per batch so credits stay protected).
+ */
+export interface HighViewDiscoveryBatchParams {
+  nicheLabel: string;
+  nicheKey?: string;
+  interestTags?: string[];
+  minViews?: number;
+  maxApiCalls?: number;
+  targetFillReels?: number;
+  requireUnseenForNiche?: boolean;
+  updateScoutTimestamp?: boolean;
+  page?: number;
+  dnaEnvelopeBlock?: string;
+}
+
+export interface HighViewDiscoveryBatchResult {
+  nicheKey: string;
+  nicheLabel: string;
+  keywords: string[];
+  subTags: string[];
+  reels: GlobalReelRow[];
+  creditsUsed: number;
+  apiCallsUsed: number;
+  discardedLowViewCount: number;
+  usedPopularSearch: boolean;
+  usedCreatorSnowball: boolean;
+  usedFallbackSearch: boolean;
+  exhausted: boolean;
+}
+
+async function getNicheSyncLogWithMemory(
+  supabase: SupabaseClient,
+  nicheKey: string
+): Promise<NicheSyncLogRow | null> {
+  const cleanKey = normalizeNicheKey(nicheKey);
+  if (!cleanKey) return null;
+  const mem = nicheDiscoveryStateMemory.get(cleanKey) || null;
+  let dbRow: NicheSyncLogRow | null = null;
+  try {
+    const { data: logRaw } = await supabase
+      .from('niche_sync_log')
+      .select('*')
+      .eq('niche_key', cleanKey)
+      .maybeSingle();
+    dbRow = (logRaw as NicheSyncLogRow | null) ?? null;
+  } catch {
+    dbRow = null;
+  }
+  if (!dbRow && !mem) return null;
+  const merged: NicheSyncLogRow = {
+    niche_key: cleanKey,
+    niche_label: dbRow?.niche_label || mem?.niche_label || cleanKey,
+    generated_keywords:
+      (Array.isArray(dbRow?.generated_keywords) && dbRow!.generated_keywords!.length > 0
+        ? dbRow!.generated_keywords
+        : mem?.generated_keywords) || [],
+    sub_tags:
+      (Array.isArray(dbRow?.sub_tags) && dbRow!.sub_tags!.length > 0
+        ? dbRow!.sub_tags
+        : mem?.sub_tags) || [],
+    query_cursors: {
+      ...(mem?.query_cursors && typeof mem.query_cursors === 'object' ? mem.query_cursors : {}),
+      ...(dbRow?.query_cursors && typeof dbRow.query_cursors === 'object'
+        ? dbRow.query_cursors
+        : {}),
+    },
+    suggested_terms: Array.from(
+      new Set([
+        ...(Array.isArray(mem?.suggested_terms) ? mem!.suggested_terms! : []),
+        ...(Array.isArray(dbRow?.suggested_terms) ? dbRow!.suggested_terms! : []),
+      ])
+    ),
+    used_queries: Array.from(
+      new Set([
+        ...(Array.isArray(mem?.used_queries) ? mem!.used_queries! : []),
+        ...(Array.isArray(dbRow?.used_queries) ? dbRow!.used_queries! : []),
+      ])
+    ),
+    snowball_handles: Array.from(
+      new Set([
+        ...(Array.isArray(mem?.snowball_handles) ? mem!.snowball_handles! : []),
+        ...(Array.isArray(dbRow?.snowball_handles) ? dbRow!.snowball_handles! : []),
+      ])
+    ),
+    synced_handles: Array.from(
+      new Set([
+        ...(Array.isArray(mem?.synced_handles) ? mem!.synced_handles! : []),
+        ...(Array.isArray(dbRow?.synced_handles) ? dbRow!.synced_handles! : []),
+      ])
+    ),
+    last_synced_at: dbRow?.last_synced_at || mem?.last_synced_at || null,
+    last_scouted_at: dbRow?.last_scouted_at || mem?.last_scouted_at || null,
+    reels_discovered: dbRow?.reels_discovered ?? mem?.reels_discovered ?? 0,
+  };
+  nicheDiscoveryStateMemory.set(cleanKey, merged);
+  return merged;
+}
+
+export async function runHighViewNicheDiscoveryBatch(
+  params: HighViewDiscoveryBatchParams,
+  deps?: ReelsServiceDependencies
+): Promise<HighViewDiscoveryBatchResult> {
+  const supabase = requireSupabase(deps);
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const nowIso = new Date(nowMs).toISOString();
+  const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+
+  const rawLabel = String(params.nicheLabel || params.nicheKey || '').trim();
+  const nicheKey = normalizeNicheKey(params.nicheKey || rawLabel);
+  if (!nicheKey) {
+    throw new Error('Provide a valid niche label to scout (e.g. "Cinematic Filmmaking").');
+  }
+  const nicheLabel = rawLabel || nicheKey.replace(/_/g, ' ');
+
+  const effectiveMinViews =
+    typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews >= 0
+      ? Math.max(0, Math.round(params.minViews))
+      : DEFAULT_DISCOVERY_MIN_VIEWS;
+  const maxApiCalls =
+    typeof params.maxApiCalls === 'number' && params.maxApiCalls > 0
+      ? Math.min(MAX_DISCOVERY_API_CALLS_PER_BATCH, Math.round(params.maxApiCalls))
+      : MAX_DISCOVERY_API_CALLS_PER_BATCH;
+  const targetFill =
+    typeof params.targetFillReels === 'number' && params.targetFillReels > 0
+      ? Math.round(params.targetFillReels)
+      : DISCOVERY_TARGET_FILL_REELS;
+
+  const existingLog = await getNicheSyncLogWithMemory(supabase, nicheKey);
+
+  // Resolve base keywords & sub-tags (reusing existing log keywords if available so batch-more / load-more costs 0 Gemini tokens)
+  let baseKeywords: string[] =
+    existingLog?.generated_keywords && existingLog.generated_keywords.length > 0
+      ? existingLog.generated_keywords.slice(0, 3)
+      : [];
+  let subTags: string[] =
+    existingLog?.sub_tags && existingLog.sub_tags.length > 0 ? existingLog.sub_tags : [];
+
+  if (baseKeywords.length === 0) {
+    const generated = deps?.generateNicheKeywords
+      ? await deps.generateNicheKeywords(nicheLabel)
+      : await generateNicheKeywordsWithGemini(
+          nicheLabel,
+          deps?.env ?? process.env,
+          params.dnaEnvelopeBlock
+        );
+    baseKeywords = generated.keywords.slice(0, 3);
+    subTags = generated.subTags;
+  }
+
+  const interestQueries = (params.interestTags || [])
+    .map((t) => String(t || '').replace(/[-_]+/g, ' ').trim())
+    .filter((t) => t.length >= 2);
+
+  const canonicalSubTags = unionDedupeTags(
+    [...subTags, ...(params.interestTags || [])],
+    [],
+    nicheKey
+  );
+
+  // Load discovery state (query_cursors, suggested_terms, used_queries, snowball_handles, synced_handles)
+  const queryCursors: Record<string, string> = {
+    ...(existingLog?.query_cursors && typeof existingLog.query_cursors === 'object'
+      ? existingLog.query_cursors
+      : {}),
+  };
+  const usedQueriesSet = new Set<string>(
+    (existingLog?.used_queries || []).map((q) => String(q || '').trim().toLowerCase()).filter(Boolean)
+  );
+  const suggestedTermsList: string[] = Array.from(
+    new Set(
+      (existingLog?.suggested_terms || [])
+        .map((t) => String(t || '').trim())
+        .filter((t) => t.length >= 2)
+    )
+  );
+  const snowballQueue: string[] = [];
+  const snowballSeen = new Set<string>();
+  const snowballUserIdByHandle = new Map<string, string>();
+  const syncedHandlesSet = new Set<string>(
+    (existingLog?.synced_handles || [])
+      .map((h) => normalizeInstagramHandle(h))
+      .filter(Boolean)
+  );
+  const syncedUserIdsSet = new Set<string>();
+
+  // Queue of creators discovered from 0-view Popular Search hits (Outcome 2)
+  const creatorsToSync: Array<{ userId: string; handle: string }> = [];
+  const creatorsToSyncSeen = new Set<string>();
+
+  const enqueueZeroViewCreator = (lead: { userId?: string | null; handle?: string | null }) => {
+    const userId = toCleanIdString(lead.userId);
+    const handle = normalizeInstagramHandle(lead.handle);
+    if ((!handle || handle === 'unknown') && !userId) return;
+    if (handle && syncedHandlesSet.has(handle)) return;
+    if (userId && syncedUserIdsSet.has(userId)) return;
+    if (handle && userId) snowballUserIdByHandle.set(handle, userId);
+
+    const dedupeKey = `${userId || '_'}:${handle || '_'}`;
+    if (creatorsToSyncSeen.has(dedupeKey)) return;
+    if (handle && creatorsToSync.some((c) => c.handle === handle)) return;
+    if (userId && creatorsToSync.some((c) => c.userId === userId)) return;
+
+    creatorsToSyncSeen.add(dedupeKey);
+    creatorsToSync.push({ userId, handle });
+  };
+
+  const enqueueSnowballHandle = (
+    rawHandle: string | null | undefined,
+    rawUserId?: string | null
+  ) => {
+    const h = normalizeInstagramHandle(rawHandle);
+    const uid = toCleanIdString(rawUserId);
+    if (h && uid) snowballUserIdByHandle.set(h, uid);
+    if (!h || h === 'unknown' || syncedHandlesSet.has(h) || snowballSeen.has(h)) return;
+    snowballSeen.add(h);
+    snowballQueue.push(h);
+  };
+
+  for (const h of existingLog?.snowball_handles || []) {
+    enqueueSnowballHandle(h);
+  }
+
+  // If requireUnseenForNiche is true (e.g. infinite scroll load-more), pre-load shortcodes already tagged with this nicheKey
+  const alreadyInNicheCodes = new Set<string>();
+  if (params.requireUnseenForNiche) {
+    try {
+      const { data: existingNicheRows } = await supabase
+        .from('global_reels')
+        .select('shortcode, niche_tags')
+        .limit(400);
+      for (const row of (existingNicheRows || []) as Array<
+        Pick<GlobalReelRow, 'shortcode' | 'niche_tags'>
+      >) {
+        const tags = Array.isArray(row.niche_tags)
+          ? row.niche_tags.map((t) => String(t || '').toLowerCase())
+          : [];
+        if (tags.includes(nicheKey.toLowerCase())) {
+          alreadyInNicheCodes.add(row.shortcode);
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  let apiCallsUsed = 0;
+  let discardedLowViewCount = 0;
+  let zeroViewCreatorsSynced = 0;
+  let usedPopularSearch = false;
+  let usedCreatorSnowball = false;
+  let usedFallbackSearch = false;
+  let profileSearchAttempted = false;
+
+  const qualifyingByCode = new Map<
+    string,
+    {
+      parsed: ParsedScrapeCreatorsReel;
+      matchedKeywords: Set<string>;
+      sourceType: ReelSourceType;
+      creatorMedianViews?: number;
+    }
+  >();
+
+  const snowballCreatorMedians = new Map<string, number>();
+  const snowballCreatorRows: Array<Partial<GlobalCreatorRow> & { handle: string }> = [];
+
+  const addQualifyingReel = (
+    item: ParsedScrapeCreatorsReel,
+    keywordOrSource: string,
+    sourceType: ReelSourceType,
+    creatorMedianViews?: number
+  ) => {
+    const itemViews = Number(item.views || 0);
+    // HARD PRE-UPLOAD GATEKEEPER: Discard any Reel with views <= 0 OR views < effectiveMinViews BEFORE R2 upload & DB upsert!
+    if (itemViews <= 0 || itemViews < effectiveMinViews) {
+      discardedLowViewCount += 1;
+      return false;
+    }
+    if (params.requireUnseenForNiche && alreadyInNicheCodes.has(item.shortcode)) {
+      return false;
+    }
+    const existing = qualifyingByCode.get(item.shortcode);
+    if (existing) {
+      if (keywordOrSource) existing.matchedKeywords.add(keywordOrSource);
+      return false;
+    }
+    qualifyingByCode.set(item.shortcode, {
+      parsed: item,
+      matchedKeywords: new Set(keywordOrSource ? [keywordOrSource] : []),
+      sourceType,
+      ...(creatorMedianViews && creatorMedianViews > 0 ? { creatorMedianViews } : {}),
+    });
+    return true;
+  };
+
+  // Helper to pick the next Popular Search query + cursor without repeating exhausted used_queries
+  const pickNextPopularQuery = (): { query: string; cursor: string | null } | null => {
+    // 1. Any query that already has an active pagination cursor from a previous call
+    for (const [qKey, cur] of Object.entries(queryCursors)) {
+      if (qKey.startsWith('v2_page:')) continue;
+      if (cur && typeof cur === 'string' && cur.trim()) {
+        return { query: qKey, cursor: cur.trim() };
+      }
+    }
+    // 2. Unvisited base keywords, interest queries, or harvested suggested_terms not in used_queries
+    const candidates = [
+      ...baseKeywords,
+      ...interestQueries,
+      ...suggestedTermsList,
+      nicheLabel,
+    ];
+    for (const rawQ of candidates) {
+      const cleaned = String(rawQ || '').trim();
+      const lower = cleaned.toLowerCase();
+      if (!cleaned || usedQueriesSet.has(lower)) continue;
+      return { query: cleaned, cursor: null };
+    }
+    return null;
+  };
+
+  const rawAudioHarvestItems: Record<string, unknown>[] = [];
+
+  // Run one Popular Search API call (`/v1/instagram/search/popular`)
+  const executePopularSearchStep = async (): Promise<boolean> => {
+    if (apiCallsUsed >= maxApiCalls) return false;
+    const nextQ = pickNextPopularQuery();
+    if (!nextQ) return false;
+
+    const qLower = nextQ.query.toLowerCase();
+    const cursorParam = nextQ.cursor ? `&cursor=${encodeURIComponent(nextQ.cursor)}` : '';
+    apiCallsUsed += 1;
+    usedPopularSearch = true;
+
+    try {
+      const payload = await fetchScrapeCreatorsJson(
+        `/v1/instagram/search/popular?query=${encodeURIComponent(nextQ.query)}${cursorParam}`,
+        deps
+      );
+      rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(payload));
+      const parsedPop = parseScrapeCreatorsPopularSearchPayload(payload);
+
+      discardedLowViewCount += parsedPop.zeroViewStubCount;
+
+      // Save or clear cursor & mark used_queries so we never repeat exhausted terms
+      if (
+        parsedPop.cursor &&
+        parsedPop.cursor !== nextQ.cursor &&
+        (parsedPop.reels.length > 0 || parsedPop.zeroViewCreators.length > 0)
+      ) {
+        queryCursors[qLower] = parsedPop.cursor;
+      } else {
+        delete queryCursors[qLower];
+      }
+      // Always record the query in used_queries once queried so fresh suggested_terms are prioritized
+      usedQueriesSet.add(qLower);
+
+      // Harvest suggested_terms (never repeating terms in used_queries)
+      for (const term of parsedPop.suggestedTerms) {
+        const termLower = term.toLowerCase();
+        if (usedQueriesSet.has(termLower)) continue;
+        if (!suggestedTermsList.some((existing) => existing.toLowerCase() === termLower)) {
+          suggestedTermsList.push(term);
+        }
+      }
+
+      // Outcome 2: Queue any creator whose Popular Search post had views <= 0 into `creatorsToSync`
+      // (never saving the 0-view stub row)
+      for (const zeroLead of parsedPop.zeroViewCreators) {
+        enqueueZeroViewCreator(zeroLead);
+      }
+
+      // Harvest high-reach creators from Popular Search (`followersCount >= 10000` or `topViews >= effectiveMinViews`)
+      for (const cand of parsedPop.creatorCandidates) {
+        if (
+          cand.followersCount >= MIN_HIGH_REACH_CREATOR_FOLLOWERS ||
+          cand.topViews >= Math.max(effectiveMinViews, MIN_HIGH_REACH_CREATOR_FOLLOWERS)
+        ) {
+          enqueueSnowballHandle(cand.handle, cand.userId);
+        }
+      }
+
+      // Apply Pre-Upload Gatekeeper (`views > 0 && views >= effectiveMinViews`) to every returned Reel
+      for (const reelItem of parsedPop.reels) {
+        addQualifyingReel(reelItem, nextQ.query, 'niche_trend');
+      }
+      return true;
+    } catch (err) {
+      delete queryCursors[qLower];
+      usedQueriesSet.add(qLower);
+      console.warn(
+        `[ReelsPopularSearch] Popular search warning for "${nextQ.query}":`,
+        err instanceof Error ? err.message : err
+      );
+      return false;
+    }
+  };
+
+  // Outcome 2: Sync a queued 0-view Popular Search creator lead via
+  // `GET /v1/instagram/user/reels?user_id=${id}&require_play_counts=true`
+  // (falling back to `handle=${username}&require_play_counts=true`)
+  const executeZeroViewCreatorSyncStep = async (): Promise<boolean> => {
+    if (
+      apiCallsUsed >= maxApiCalls ||
+      zeroViewCreatorsSynced >= MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH
+    ) {
+      return false;
+    }
+    const nextLead = creatorsToSync.shift();
+    if (!nextLead) return false;
+
+    if (nextLead.handle) syncedHandlesSet.add(nextLead.handle);
+    if (nextLead.userId) syncedUserIdsSet.add(nextLead.userId);
+    zeroViewCreatorsSynced += 1;
+
+    let creatorReels: ParsedScrapeCreatorsReel[] = [];
+    let primarySucceeded = false;
+
+    if (nextLead.userId && apiCallsUsed < maxApiCalls) {
+      apiCallsUsed += 1;
+      usedCreatorSnowball = true;
+      try {
+        const reelsPayloadById = await fetchScrapeCreatorsJson(
+          `/v1/instagram/user/reels?user_id=${encodeURIComponent(nextLead.userId)}&require_play_counts=true`,
+          deps
+        );
+        rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(reelsPayloadById));
+        creatorReels = parseScrapeCreatorsUserReelsPayload(reelsPayloadById, nextLead.handle);
+        primarySucceeded = creatorReels.length > 0;
+      } catch (err) {
+        console.warn(
+          `[ReelsZeroViewLead] user_id=${nextLead.userId} reels sync warning, trying handle fallback:`,
+          err instanceof Error ? err.message : err
+        );
+      }
+    }
+
+    if (!primarySucceeded && nextLead.handle && apiCallsUsed < maxApiCalls) {
+      apiCallsUsed += 1;
+      usedCreatorSnowball = true;
+      try {
+        const reelsPayloadByHandle = await fetchScrapeCreatorsJson(
+          `/v1/instagram/user/reels?handle=${encodeURIComponent(nextLead.handle)}&require_play_counts=true`,
+          deps
+        );
+        rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(reelsPayloadByHandle));
+        creatorReels = parseScrapeCreatorsUserReelsPayload(reelsPayloadByHandle, nextLead.handle);
+      } catch (err) {
+        console.warn(
+          `[ReelsZeroViewLead] handle=${nextLead.handle} reels sync warning:`,
+          err instanceof Error ? err.message : err
+        );
+        return false;
+      }
+    }
+
+    const resolvedHandle =
+      normalizeInstagramHandle(nextLead.handle || creatorReels[0]?.creatorHandle || '') ||
+      'unknown';
+    if (resolvedHandle !== 'unknown') {
+      syncedHandlesSet.add(resolvedHandle);
+    }
+
+    const positiveViewReels = creatorReels.filter(
+      (r) => typeof r.views === 'number' && r.views > 0
+    );
+    const medianViews = computeMedianViews(positiveViewReels.map((r) => r.views));
+
+    let addedFromCreator = 0;
+    for (const item of creatorReels) {
+      const normalizedItem: ParsedScrapeCreatorsReel =
+        resolvedHandle !== 'unknown' && (!item.creatorHandle || item.creatorHandle === 'unknown')
+          ? { ...item, creatorHandle: resolvedHandle }
+          : item;
+      if (addQualifyingReel(normalizedItem, `@${resolvedHandle}`, 'channel_sync', medianViews)) {
+        addedFromCreator += 1;
+      }
+    }
+
+    if (positiveViewReels.length > 0 && addedFromCreator > 0 && resolvedHandle !== 'unknown') {
+      snowballCreatorMedians.set(resolvedHandle, medianViews);
+      snowballCreatorRows.push({
+        handle: resolvedHandle,
+        display_name: creatorReels[0]?.creatorFullName || resolvedHandle,
+        full_name: creatorReels[0]?.creatorFullName || resolvedHandle,
+        followers_count: 0,
+        median_views: medianViews,
+        last_synced_at: nowIso,
+        niche_tags: canonicalSubTags,
+        trend_keywords: baseKeywords,
+        updated_at: nowIso,
+      });
+    }
+
+    return addedFromCreator > 0;
+  };
+
+  // Run one High-Reach Creator Snowballing step
+  const executeCreatorSnowballStep = async (): Promise<boolean> => {
+    if (apiCallsUsed >= maxApiCalls) return false;
+
+    // If no high-reach creators are queued yet, discover via `/v1/instagram/search/profiles`
+    if (snowballQueue.length === 0 && !profileSearchAttempted && apiCallsUsed < maxApiCalls) {
+      profileSearchAttempted = true;
+      const profileQuery = baseKeywords[0] || nicheLabel;
+      apiCallsUsed += 1;
+      try {
+        const profileSearchPayload = await fetchScrapeCreatorsJson(
+          `/v1/instagram/search/profiles?query=${encodeURIComponent(profileQuery)}`,
+          deps
+        );
+        const foundHandles = parseScrapeCreatorsProfileSearchPayload(
+          profileSearchPayload,
+          5,
+          MIN_HIGH_REACH_CREATOR_FOLLOWERS
+        );
+        for (const h of foundHandles) {
+          enqueueSnowballHandle(h);
+        }
+      } catch (err) {
+        console.warn(
+          `[ReelsSnowball] Profile search warning for "${profileQuery}":`,
+          err instanceof Error ? err.message : err
+        );
+      }
+    }
+
+    if (apiCallsUsed >= maxApiCalls) return false;
+    const nextHandle = snowballQueue.shift();
+    if (!nextHandle) return false;
+
+    syncedHandlesSet.add(nextHandle);
+    apiCallsUsed += 1;
+    usedCreatorSnowball = true;
+
+    try {
+      const reelsPayload = await fetchScrapeCreatorsJson(
+        `/v1/instagram/user/reels?handle=${encodeURIComponent(nextHandle)}&require_play_counts=true`,
+        deps
+      );
+      rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(reelsPayload));
+      const creatorReels = parseScrapeCreatorsUserReelsPayload(reelsPayload, nextHandle);
+      const medianViews = computeMedianViews(creatorReels.map((r) => r.views));
+      const topCreatorViews = creatorReels.reduce((max, r) => Math.max(max, r.views || 0), 0);
+
+      // Verify creator has real reach (top Reels >= effectiveMinViews or >= 10K)
+      const isTopPerformingCreator =
+        topCreatorViews >= Math.max(effectiveMinViews, MIN_HIGH_REACH_CREATOR_FOLLOWERS);
+
+      let addedFromCreator = 0;
+      for (const item of creatorReels) {
+        if (addQualifyingReel(item, `@${nextHandle}`, 'channel_sync', medianViews)) {
+          addedFromCreator += 1;
+        }
+      }
+
+      if (creatorReels.length > 0 && addedFromCreator > 0) {
+        snowballCreatorMedians.set(nextHandle, medianViews);
+        snowballCreatorRows.push({
+          handle: nextHandle,
+          display_name: creatorReels[0]?.creatorFullName || nextHandle,
+          full_name: creatorReels[0]?.creatorFullName || nextHandle,
+          followers_count: 0,
+          median_views: medianViews,
+          last_synced_at: nowIso,
+          niche_tags: canonicalSubTags,
+          trend_keywords: baseKeywords,
+          updated_at: nowIso,
+        });
+      }
+
+      // Pull `related_accounts` from `/v1/instagram/profile` for top-performing niche creators
+      // so future batches automatically expand into peer accounts inside the exact same niche
+      if (
+        isTopPerformingCreator &&
+        apiCallsUsed < maxApiCalls &&
+        (qualifyingByCode.size >= DISCOVERY_FALLBACK_THRESHOLD || apiCallsUsed < maxApiCalls - 1)
+      ) {
+        apiCallsUsed += 1;
+        try {
+          const profilePayload = await fetchScrapeCreatorsJson(
+            `/v1/instagram/profile?handle=${encodeURIComponent(nextHandle)}`,
+            deps
+          );
+          const parsedProfile = parseScrapeCreatorsProfilePayload(profilePayload, nextHandle);
+          if (parsedProfile.followersCount > 0) {
+            const creatorEntry = snowballCreatorRows.find((c) => c.handle === nextHandle);
+            if (creatorEntry) {
+              creatorEntry.followers_count = parsedProfile.followersCount;
+              creatorEntry.full_name = parsedProfile.fullName || creatorEntry.full_name;
+              creatorEntry.display_name = parsedProfile.fullName || creatorEntry.display_name;
+            }
+          }
+          for (const relatedHandle of parsedProfile.relatedAccounts) {
+            enqueueSnowballHandle(relatedHandle);
+          }
+        } catch (err) {
+          console.warn(
+            `[ReelsSnowball] Related accounts profile fetch warning for @${nextHandle}:`,
+            err instanceof Error ? err.message : err
+          );
+        }
+      }
+
+      return addedFromCreator > 0 || isTopPerformingCreator;
+    } catch (err) {
+      console.warn(
+        `[ReelsSnowball] User reels sync warning for @${nextHandle}:`,
+        err instanceof Error ? err.message : err
+      );
+      return false;
+    }
+  };
+
+  // =========================================================================
+  // STEP 1 (Primary): Instagram Native Popular Search (`/v1/instagram/search/popular`)
+  // =========================================================================
+  await executePopularSearchStep();
+
+  // Immediately convert up to 2–3 queued 0-view Popular Search creator leads into
+  // verified creator Reel syncs (`/v1/instagram/user/reels?user_id=...&require_play_counts=true`)
+  while (
+    creatorsToSync.length > 0 &&
+    zeroViewCreatorsSynced < MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH &&
+    apiCallsUsed < maxApiCalls
+  ) {
+    await executeZeroViewCreatorSyncStep();
+  }
+
+  // =========================================================================
+  // STEP 2 (Target Fill Loop): Advance through Popular Search cursors / suggested_terms
+  // and High-Reach Creator Snowballing until we collect >= 12 qualifying Reels
+  // (strictly capped at max 4 API calls per batch so credits stay protected)
+  // =========================================================================
+  while (qualifyingByCode.size < targetFill && apiCallsUsed < maxApiCalls) {
+    // If any 0-view Popular Search creator leads are queued, sync them first
+    if (
+      creatorsToSync.length > 0 &&
+      zeroViewCreatorsSynced < MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH
+    ) {
+      await executeZeroViewCreatorSyncStep();
+      if (qualifyingByCode.size >= targetFill || apiCallsUsed >= maxApiCalls) break;
+      continue;
+    }
+
+    // Reserve the final API call for the `/v2/instagram/reels/search` fallback if we still have < 8 qualifying Reels
+    // and both Popular Search and at least one Snowball step have already been attempted
+    const shouldReserveForFallback =
+      qualifyingByCode.size < DISCOVERY_FALLBACK_THRESHOLD &&
+      apiCallsUsed === maxApiCalls - 1 &&
+      usedPopularSearch &&
+      (usedCreatorSnowball || (profileSearchAttempted && snowballQueue.length === 0));
+    if (shouldReserveForFallback) {
+      break;
+    }
+
+    // Prefer High-Reach Creator Snowballing if we have high-reach creators ready or haven't snowball-expanded yet
+    if (snowballQueue.length > 0 || !profileSearchAttempted) {
+      const snowballed = await executeCreatorSnowballStep();
+      if (qualifyingByCode.size >= targetFill || apiCallsUsed >= maxApiCalls) break;
+      if (snowballed) continue;
+    }
+
+    // Otherwise advance to the next Popular Search `cursor` or harvested `suggested_term`
+    const advancedPopular = await executePopularSearchStep();
+    if (!advancedPopular && snowballQueue.length === 0 && creatorsToSync.length === 0) {
+      break;
+    }
+  }
+
+  // =========================================================================
+  // STEP 3 (Fallback Only): `/v2/instagram/reels/search`
+  // Only invoked if Popular Search + Creator Snowballing yielded fewer than 8 qualifying Reels!
+  // =========================================================================
+  if (qualifyingByCode.size < DISCOVERY_FALLBACK_THRESHOLD && apiCallsUsed < maxApiCalls) {
+    const fallbackQuery =
+      suggestedTermsList.find((t) => !usedQueriesSet.has(t.toLowerCase())) ||
+      baseKeywords.find((k) => !usedQueriesSet.has(k.toLowerCase())) ||
+      baseKeywords[0] ||
+      nicheLabel;
+    const v2PageKey = `v2_page:${fallbackQuery.toLowerCase()}`;
+    const prevStoredPage = Number.parseInt(String(queryCursors[v2PageKey] || '0'), 10);
+    const requestedPage =
+      typeof params.page === 'number' && Number.isFinite(params.page)
+        ? Math.max(1, Math.min(11, Math.round(params.page)))
+        : 1;
+    const nextFallbackPage =
+      Number.isFinite(prevStoredPage) && prevStoredPage > 0
+        ? prevStoredPage + 1
+        : requestedPage;
+
+    if (nextFallbackPage <= 11) {
+      apiCallsUsed += 1;
+      usedFallbackSearch = true;
+      try {
+        const fallbackPayload = await fetchScrapeCreatorsJson(
+          `/v2/instagram/reels/search?query=${encodeURIComponent(fallbackQuery)}&page=${nextFallbackPage}&cache_max_age=7d`,
+          deps
+        );
+        rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(fallbackPayload));
+        const parsedFallback = parseScrapeCreatorsUserReelsPayload(fallbackPayload, '', {
+          strictVideoOnly: true,
+        });
+        queryCursors[v2PageKey] = String(nextFallbackPage);
+        // Strictly enforce `views > 0 && views >= effectiveMinViews` on every fallback result
+        for (const item of parsedFallback) {
+          addQualifyingReel(item, fallbackQuery, 'niche_trend');
+        }
+      } catch (err) {
+        console.warn(
+          `[ReelsDiscoveryFallback] Fallback /v2/instagram/reels/search warning for "${fallbackQuery}":`,
+          err instanceof Error ? err.message : err
+        );
+      }
+    }
+  }
+
+  // Upsert any snowballed high-reach creators
+  if (snowballCreatorRows.length > 0) {
+    await safeMergeUpsertCreators(supabase, snowballCreatorRows, {
+      priorityNicheKey: nicheKey,
+      nowIso,
+    });
+  }
+
+  // Final hard pre-upload gatekeeper check: guarantee 0 Reels with views <= 0 or views < effectiveMinViews ever reach R2 or global_reels
+  const qualifyingList = Array.from(qualifyingByCode.values()).filter((entry) => {
+    const v = Number(entry.parsed.views || 0);
+    return v > 0 && v >= effectiveMinViews;
+  });
+
+  let savedReels: GlobalReelRow[] = [];
+
+  if (qualifyingList.length > 0) {
+    const handles = Array.from(
+      new Set(
+        qualifyingList
+          .map((d) => d.parsed.creatorHandle)
+          .filter((h) => h && h !== 'unknown')
+      )
+    );
+    const knownCreatorsMap = new Map<string, GlobalCreatorRow>();
+    if (handles.length > 0) {
+      const { data: creatorsRaw } = await supabase
+        .from('global_creators')
+        .select('*')
+        .in('handle', handles);
+      for (const c of (creatorsRaw || []) as GlobalCreatorRow[]) {
+        knownCreatorsMap.set(c.handle, c);
+      }
+    }
+
+    if (knownCreatorsMap.size > 0) {
+      await safeMergeUpsertCreators(
+        supabase,
+        Array.from(knownCreatorsMap.values()).map((c) => ({
+          handle: c.handle,
+          niche_tags: canonicalSubTags,
+          trend_keywords: baseKeywords,
+          updated_at: nowIso,
+        })),
+        { priorityNicheKey: nicheKey, nowIso }
+      );
+    }
+
+    const codes = qualifyingList.map((d) => d.parsed.shortcode);
+    const existingByCode = new Map<string, GlobalReelRow>();
+    if (codes.length > 0) {
+      const { data: existingReelsRaw } = await supabase
+        .from('global_reels')
+        .select('*')
+        .in('shortcode', codes);
+      for (const r of (existingReelsRaw || []) as GlobalReelRow[]) {
+        existingByCode.set(r.shortcode, r);
+      }
+    }
+
+    // Mirror thumbnails to R2 ONLY for Reels that passed the `views > 0 && views >= effectiveMinViews` gatekeeper
+    const thumbByCode = await mirrorImagesInBatches(
+      qualifyingList.map((d) => ({
+        id: d.parsed.shortcode,
+        sourceUrl: d.parsed.thumbSourceUrl,
+        key: `thumbs/${d.parsed.shortcode}.jpg`,
+        existingUrl: existingByCode.get(d.parsed.shortcode)?.thumb_r2_url ?? null,
+      })),
+      {
+        ...deps?.r2Options,
+        batchSize: 6,
+        mirrorFn: mirrorImg,
+      }
+    );
+
+    const nicheMedianViews = computeMedianViews(qualifyingList.map((d) => d.parsed.views));
+
+    const incomingReels: Array<Partial<GlobalReelRow> & { shortcode: string }> =
+      qualifyingList.map(({ parsed, matchedKeywords, sourceType, creatorMedianViews }) => {
+        const knownCreator = knownCreatorsMap.get(parsed.creatorHandle);
+        const resolvedCreatorMedian =
+          (creatorMedianViews && creatorMedianViews > 0 ? creatorMedianViews : 0) ||
+          (knownCreator && knownCreator.median_views > 0 ? knownCreator.median_views : 0) ||
+          snowballCreatorMedians.get(parsed.creatorHandle) ||
+          0;
+        const hasCreatorMedian = resolvedCreatorMedian > 0;
+        const outlierBasis: OutlierBasis = hasCreatorMedian ? 'creator' : 'niche';
+        const basisMedian = hasCreatorMedian ? resolvedCreatorMedian : nicheMedianViews;
+        const outlierScore = computeOutlierScore(parsed.views, basisMedian, {
+          allowNullWhenNoMedian: !hasCreatorMedian,
+        });
+        const engagementRate = computeEngagementRate(parsed.views, parsed.likes, parsed.comments);
+
+        return {
+          shortcode: parsed.shortcode,
+          permalink: buildCanonicalReelPermalink(parsed.shortcode),
+          creator_handle: parsed.creatorHandle,
+          title: parsed.title,
+          caption: parsed.caption || null,
+          thumb_r2_url: thumbByCode.get(parsed.shortcode) ?? null,
+          views: parsed.views,
+          likes: parsed.likes,
+          comments: parsed.comments,
+          engagement_rate: engagementRate,
+          outlier_score: outlierScore,
+          outlier_basis: outlierBasis,
+          source_type: hasCreatorMedian ? 'channel_sync' : sourceType,
+          posted_at: parsed.postedAt,
+          last_stats_refresh_at: nowIso,
+          niche_tags: canonicalSubTags,
+          trend_keywords: Array.from(matchedKeywords),
+          ...(parsed.audioId ? { audio_id: parsed.audioId } : {}),
+          updated_at: nowIso,
+        };
+      });
+
+    for (const d of qualifyingList) {
+      rememberEphemeralMediaUrls(
+        d.parsed.shortcode,
+        { videoUrl: d.parsed.videoSourceUrl, thumbUrl: d.parsed.thumbSourceUrl },
+        nowMs
+      );
+    }
+
+    savedReels = await safeMergeUpsertReels(supabase, incomingReels, {
+      priorityNicheKey: nicheKey,
+      nowIso,
+    });
+
+    scheduleBackgroundVideoPreCache(savedReels, deps);
+  }
+
+  if (rawAudioHarvestItems.length > 0) {
+    await extractAndUpsertAudioToSupabase(
+      supabase,
+      rawAudioHarvestItems,
+      canonicalSubTags,
+      false,
+      { nowIso }
+    ).catch(() => undefined);
+  }
+
+  // Carry over any remaining unsynced zero-view creator handles into snowballQueue for the next batch
+  for (const remainingLead of creatorsToSync) {
+    if (remainingLead.handle) {
+      enqueueSnowballHandle(remainingLead.handle, remainingLead.userId);
+    }
+  }
+
+  // Persist cursor pagination, harvested suggested_terms, used_queries, and snowball creator queue in niche_sync_log
+  const updatedLogRow: NicheSyncLogRow = {
+    niche_key: nicheKey,
+    niche_label: nicheLabel,
+    generated_keywords: baseKeywords,
+    sub_tags: canonicalSubTags,
+    query_cursors: queryCursors,
+    suggested_terms: suggestedTermsList.slice(0, 24),
+    used_queries: Array.from(usedQueriesSet).slice(-40),
+    snowball_handles: snowballQueue.slice(0, 24),
+    synced_handles: Array.from(syncedHandlesSet).slice(-40),
+    last_synced_at: nowIso,
+    last_scouted_at:
+      params.updateScoutTimestamp !== false
+        ? nowIso
+        : existingLog?.last_scouted_at || nowIso,
+    reels_discovered: (existingLog?.reels_discovered || 0) + savedReels.length,
+  };
+  await upsertNicheSyncLog(supabase, updatedLogRow);
+
+  const hasRemainingCursors = Object.entries(queryCursors).some(
+    ([key, c]) => !key.startsWith('v2_page:') && Boolean(c && c.trim())
+  );
+  const hasRemainingSuggested = suggestedTermsList.some(
+    (t) => !usedQueriesSet.has(t.toLowerCase())
+  );
+  const exhausted =
+    savedReels.length === 0 &&
+    !hasRemainingCursors &&
+    !hasRemainingSuggested &&
+    snowballQueue.length === 0;
+
+  return {
+    nicheKey,
+    nicheLabel,
+    keywords: baseKeywords,
+    subTags: canonicalSubTags,
+    reels: savedReels,
+    creditsUsed: apiCallsUsed,
+    apiCallsUsed,
+    discardedLowViewCount,
+    usedPopularSearch,
+    usedCreatorSnowball,
+    usedFallbackSearch,
+    exhausted,
+  };
+}
+
+/**
+ * Scouts high-view viral Reels across Instagram for a canonical `niche_key` using
+ * Popular Search (`/v1/instagram/search/popular`) + High-Reach Creator Snowballing +
+ * `/v2/instagram/reels/search` fallback, with a hard pre-upload `minViews` gatekeeper (default: 25,000).
+ * - Coalesces concurrent requests via `inFlightScouts` lock Map
+ * - Always places `niche_key` as index 0 of `niche_tags`
+ */
+export async function scoutNicheReels(
+  params: { nicheLabel: string; force?: boolean; minViews?: number },
+  deps?: ReelsServiceDependencies
+): Promise<{
+  nicheKey: string;
+  nicheLabel: string;
+  keywords: string[];
+  subTags: string[];
+  reels: GlobalReelRow[];
+  fromCache: boolean;
+  creditsUsed: number;
+  discardedLowViewCount?: number;
+}> {
+  const nicheLabel = String(params.nicheLabel || '').trim();
+  const nicheKey = normalizeNicheKey(nicheLabel);
+  if (!nicheKey) {
+    throw new Error('Provide a valid niche label to scout (e.g. "Cinematic Filmmaking").');
+  }
+  const effectiveMinViews =
+    typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews >= 0
+      ? Math.max(0, Math.round(params.minViews))
+      : DEFAULT_DISCOVERY_MIN_VIEWS;
+
+  const lockKey = `${nicheKey}:${params.force ? 'force' : 'normal'}:${effectiveMinViews}`;
+  const existingInFlight = inFlightScouts.get(lockKey);
+  if (existingInFlight) {
+    return existingInFlight as Promise<{
+      nicheKey: string;
+      nicheLabel: string;
+      keywords: string[];
+      subTags: string[];
+      reels: GlobalReelRow[];
+      fromCache: boolean;
+      creditsUsed: number;
+      discardedLowViewCount?: number;
+    }>;
+  }
+
+  const work = (async () => {
+    const supabase = requireSupabase(deps);
+    const nowMs = (deps?.nowMs ?? Date.now)();
+
+    // 1. Check niche_sync_log for 12h cache hit
+    const existingLog = await getNicheSyncLogWithMemory(supabase, nicheKey);
+    const lastSyncedMs = existingLog?.last_synced_at
+      ? Date.parse(existingLog.last_synced_at)
+      : Number.NaN;
+    const isFresh =
+      !params.force &&
+      Boolean(existingLog) &&
+      Number.isFinite(lastSyncedMs) &&
+      nowMs - lastSyncedMs < NICHE_SCOUT_FRESHNESS_MS;
+
+    if (isFresh && existingLog) {
+      const cachedFeed = await queryReelsFeed(
+        { nicheKey, tab: 'all', minViews: effectiveMinViews, limit: 60 },
+        deps
+      );
+      return {
+        nicheKey,
+        nicheLabel: existingLog.niche_label || nicheLabel,
+        keywords: existingLog.generated_keywords || [],
+        subTags: unionDedupeTags(existingLog.sub_tags, [], nicheKey),
+        reels: cachedFeed.reels,
+        fromCache: true,
+        creditsUsed: 0,
+        discardedLowViewCount: 0,
+      };
+    }
+
+    const batchRes = await runHighViewNicheDiscoveryBatch(
+      {
+        nicheLabel,
+        nicheKey,
+        minViews: effectiveMinViews,
+        maxApiCalls: MAX_DISCOVERY_API_CALLS_PER_BATCH,
+        targetFillReels: DISCOVERY_TARGET_FILL_REELS,
+        updateScoutTimestamp: true,
+      },
+      deps
+    );
+
+    return {
+      nicheKey: batchRes.nicheKey,
+      nicheLabel: batchRes.nicheLabel,
+      keywords: batchRes.keywords,
+      subTags: batchRes.subTags,
+      reels: batchRes.reels,
+      fromCache: false,
+      creditsUsed: batchRes.creditsUsed,
+      discardedLowViewCount: batchRes.discardedLowViewCount,
+    };
+  })();
+
+  inFlightScouts.set(lockKey, work);
+  try {
+    return await work;
+  } finally {
+    inFlightScouts.delete(lockKey);
+  }
+}
+
+/**
+ * Explicitly batches the next wave of high-view Reels (`POST /api/reels/batch-more`)
+ * advancing along saved Popular Search cursors, harvested `suggested_terms`, and snowballed
+ * high-reach creators while enforcing the hard `minViews` pre-upload gatekeeper.
+ */
+export async function batchMoreNicheReels(
+  params: {
+    userId?: string | null;
+    nicheLabel?: string | null;
+    nicheKey?: string | null;
+    minViews?: number;
+    dnaEnvelopeBlock?: string | null;
+  },
+  deps?: ReelsServiceDependencies
+): Promise<HighViewDiscoveryBatchResult> {
+  const userId = String(params.userId || '').trim();
+  let profile: UserRadarProfileRow | null = null;
+  if (userId && !params.nicheLabel && !params.nicheKey) {
+    profile = await getUserRadarProfile(userId, deps);
+  }
+  const nicheLabel =
+    String(params.nicheLabel || params.nicheKey || profile?.niche_label || 'viral reels').trim();
+  const nicheKey = normalizeNicheKey(params.nicheKey || nicheLabel) || 'creator_content';
+
+  return runHighViewNicheDiscoveryBatch(
+    {
+      nicheLabel,
+      nicheKey,
+      interestTags: profile?.interest_tags || [],
+      minViews: params.minViews,
+      maxApiCalls: MAX_DISCOVERY_API_CALLS_PER_BATCH,
+      targetFillReels: DISCOVERY_TARGET_FILL_REELS,
+      requireUnseenForNiche: true,
+      updateScoutTimestamp: false,
+      ...(params.dnaEnvelopeBlock ? { dnaEnvelopeBlock: params.dnaEnvelopeBlock } : {}),
+    },
+    deps
+  );
+}
+
+/**
+ * Per-user Supabase `public.user_tracked_channels` & `public.user_vault_reels` helpers
+ */
+export async function listUserTrackedHandles(
+  userId: string,
+  deps?: ReelsServiceDependencies
+): Promise<string[]> {
+  if (!userId) return [];
+  const supabase = requireSupabase(deps);
+  const { data, error } = await supabase
+    .from('user_tracked_channels')
+    .select('creator_handle')
+    .eq('user_id', userId);
+  if (error) {
+    console.warn('[ReelsUserTables] user_tracked_channels read skipped:', error.message);
+    return [];
+  }
+  return Array.from(
+    new Set(
+      ((data || []) as Array<{ creator_handle?: string }>)
+        .map((r) => normalizeInstagramHandle(r.creator_handle))
+        .filter(Boolean)
+    )
+  );
+}
+
+export async function listUserVaultShortcodes(
+  userId: string,
+  deps?: ReelsServiceDependencies
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  if (!userId) return map;
+  const supabase = requireSupabase(deps);
+  const { data, error } = await supabase
+    .from('user_vault_reels')
+    .select('shortcode, saved_from')
+    .eq('user_id', userId);
+  if (error) {
+    console.warn('[ReelsUserTables] user_vault_reels read skipped:', error.message);
+    return map;
+  }
+  for (const row of (data || []) as Array<{ shortcode?: string; saved_from?: string | null }>) {
+    if (row.shortcode) {
+      map.set(row.shortcode.trim(), row.saved_from || 'manual');
+    }
+  }
+  return map;
+}
+
+export async function trackUserChannel(
+  params: { userId: string; handle: string; force?: boolean },
+  deps?: ReelsServiceDependencies
+): Promise<{
+  creator: GlobalCreatorRow;
+  reels: GlobalReelRow[];
+  fromCache: boolean;
+  creditsUsed: number;
+}> {
+  const handle = normalizeInstagramHandle(params.handle);
+  if (!handle) {
+    throw new Error('Provide a valid Instagram handle.');
+  }
+  const supabase = requireSupabase(deps);
+  const syncResult = await syncCreatorChannel({ handle, force: params.force }, deps);
+
+  if (params.userId) {
+    const { error } = await supabase
+      .from('user_tracked_channels')
+      .upsert(
+        {
+          user_id: params.userId,
+          creator_handle: handle,
+        },
+        { onConflict: 'user_id,creator_handle' }
+      );
+    if (error) {
+      console.warn('[ReelsUserTables] user_tracked_channels upsert warning:', error.message);
+    }
+  }
+
+  return {
+    ...syncResult,
+    creator: { ...syncResult.creator, is_tracked: true },
+  };
+}
+
+export async function untrackUserChannel(
+  params: { userId: string; handle: string },
+  deps?: ReelsServiceDependencies
+): Promise<{ handle: string; removed: boolean }> {
+  const handle = normalizeInstagramHandle(params.handle);
+  if (!handle) {
+    throw new Error('Provide a valid Instagram handle.');
+  }
+  const supabase = requireSupabase(deps);
+  const { error } = await supabase
+    .from('user_tracked_channels')
+    .delete()
+    .eq('user_id', params.userId)
+    .eq('creator_handle', handle);
+  if (error) {
+    throw new Error(`Failed to untrack channel: ${error.message}`);
+  }
+  return { handle, removed: true };
+}
+
+export async function saveUserVaultReel(
+  params: {
+    userId: string;
+    shortcode?: string;
+    url?: string;
+    savedFrom?: string;
+  },
+  deps?: ReelsServiceDependencies
+): Promise<{ reel: GlobalReelRow; saved: boolean }> {
+  const resolved =
+    (params.url ? await resolveInstagramShortcode(params.url, deps) : null) ||
+    (params.shortcode ? await resolveInstagramShortcode(params.shortcode, deps) : null);
+  if (!resolved) {
+    throw new Error('Provide a valid Instagram Reel shortcode or URL.');
+  }
+  const supabase = requireSupabase(deps);
+  const shortcode = resolved.shortcode;
+
+  const { data: existingRaw } = await supabase
+    .from('global_reels')
+    .select('*')
+    .eq('shortcode', shortcode)
+    .maybeSingle();
+  let reel = existingRaw as GlobalReelRow | null;
+
+  if (!reel) {
+    const ingested = await ingestReelByUrl(
+      {
+        url: params.url,
+        shortcode,
+        userId: params.userId,
+        markVaultSaved: true,
+        savedFrom: params.savedFrom || 'manual',
+      },
+      deps
+    );
+    reel = ingested.reel;
+  } else {
+    // Best-effort lazy MP4 cache when saving to Vault
+    if (!reel.video_cached) {
+      try {
+        const ensured = await ensureReelVideoCached(shortcode, deps);
+        reel = ensured.reel;
+      } catch {
+        // Keep vault save even if MP4 caching cannot complete right now
+      }
+    }
+    const [updated] = await safeMergeUpsertReels(supabase, [
+      { shortcode, vault_saved: true },
+    ]);
+    reel = updated;
+  }
+
+  if (params.userId) {
+    const { error } = await supabase
+      .from('user_vault_reels')
+      .upsert(
+        {
+          user_id: params.userId,
+          shortcode,
+          saved_from: params.savedFrom || 'manual',
+        },
+        { onConflict: 'user_id,shortcode' }
+      );
+    if (error) {
+      console.warn('[ReelsUserTables] user_vault_reels upsert warning:', error.message);
+    }
+  }
+
+  return {
+    reel: { ...reel, vault_saved: true, saved_from: params.savedFrom || 'manual' },
+    saved: true,
+  };
+}
+
+export async function removeUserVaultReel(
+  params: { userId: string; shortcode: string },
+  deps?: ReelsServiceDependencies
+): Promise<{ shortcode: string; removed: boolean }> {
+  const shortcode = extractExactInstagramShortcode(params.shortcode);
+  if (!shortcode) {
+    throw new Error('Invalid Instagram Reel shortcode.');
+  }
+  const supabase = requireSupabase(deps);
+  if (params.userId) {
+    const { error } = await supabase
+      .from('user_vault_reels')
+      .delete()
+      .eq('user_id', params.userId)
+      .eq('shortcode', shortcode);
+    if (error) {
+      console.warn('[ReelsUserTables] user_vault_reels delete warning:', error.message);
+    }
+  }
+  return { shortcode, removed: true };
+}
+
+/**
+ * B) Ingest a single Instagram Reel URL ("Add video URL" button & @youtumaxapp DM bot):
+ * - Resolves `/share/` mobile links via `resolveInstagramShortcode`
+ * - Checks global_reels first (returns immediately if video_cached === true -> 0 credits)
+ * - Calls ScrapeCreators `/v1/instagram/post` with `download_media=false`
+ * - Mirrors BOTH thumbnail AND MP4 to Cloudflare R2 immediately
+ * - Inserts into `public.user_vault_reels` when `userId` and `markVaultSaved` are provided
+ */
+export async function ingestReelByUrl(
+  params: {
+    url?: string;
+    shortcode?: string;
+    userId?: string | null;
+    markVaultSaved?: boolean;
+    savedFrom?: string;
+  },
+  deps?: ReelsServiceDependencies
+): Promise<{
+  reel: GlobalReelRow;
+  fromCache: boolean;
+  creditsUsed: number;
+}> {
+  const resolved =
+    (params.url ? await resolveInstagramShortcode(params.url, deps) : null) ||
+    (params.shortcode ? await resolveInstagramShortcode(params.shortcode, deps) : null);
+
+  if (!resolved) {
+    throw new Error('Could not find a valid Instagram Reel or Post shortcode in that URL.');
+  }
+
+  const { shortcode, permalink } = resolved;
+  const supabase = requireSupabase(deps);
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const nowIso = new Date(nowMs).toISOString();
+  const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+  const mirrorVid = deps?.mirrorVideo ?? mirrorVideoToR2;
+
+  const recordUserVaultEntry = async () => {
+    if (!params.userId || !params.markVaultSaved) return;
+    try {
+      await supabase.from('user_vault_reels').upsert(
+        {
+          user_id: params.userId,
+          shortcode,
+          saved_from: params.savedFrom || 'manual',
+        },
+        { onConflict: 'user_id,shortcode' }
+      );
+    } catch {
+      // Non-fatal if user_vault_reels table is unavailable
+    }
+  };
+
+  // 1. Read-through check: if already cached with R2 MP4, return immediately (0 API credits)
+  const { data: existingRaw } = await supabase
+    .from('global_reels')
+    .select('*')
+    .eq('shortcode', shortcode)
+    .maybeSingle();
+  const existing = existingRaw as GlobalReelRow | null;
+
+  if (existing && existing.video_cached === true && existing.video_r2_url) {
+    await recordUserVaultEntry();
+    if (params.markVaultSaved && !existing.vault_saved) {
+      const [updated] = await safeMergeUpsertReels(
+        supabase,
+        [{ shortcode, vault_saved: true, updated_at: nowIso }],
+        { nowIso }
+      );
+      return {
+        reel: { ...updated, vault_saved: true, saved_from: params.savedFrom || 'manual' },
+        fromCache: true,
+        creditsUsed: 0,
+      };
+    }
+    return {
+      reel: {
+        ...existing,
+        vault_saved: params.markVaultSaved ? true : existing.vault_saved,
+        saved_from: params.savedFrom || existing.saved_from,
+      },
+      fromCache: true,
+      creditsUsed: 0,
+    };
+  }
+
+  // 2. Call ScrapeCreators single post endpoint (NEVER download_media=true!)
+  const postPayload = await fetchScrapeCreatorsJson(
+    `/v1/instagram/post?url=${encodeURIComponent(permalink)}&cache_max_age=7d&include_play_count=true&download_media=false`,
+    deps
+  );
+  const parsed = parseScrapeCreatorsPostPayload(postPayload, shortcode);
+  if (!parsed) {
+    throw new Error('ScrapeCreators did not return metadata for this Instagram Reel.');
+  }
+
+  // 3. Mirror BOTH thumbnail and MP4 to Cloudflare R2 immediately
+  const thumbPromise = existing?.thumb_r2_url
+    ? Promise.resolve(existing.thumb_r2_url)
+    : parsed.thumbSourceUrl
+      ? mirrorImg(parsed.thumbSourceUrl, `thumbs/${shortcode}.jpg`, deps?.r2Options)
+      : Promise.resolve(null);
+
+  const videoPromise = parsed.videoSourceUrl
+    ? mirrorVid(parsed.videoSourceUrl, shortcode, {
+        ...deps?.r2Options,
+        alreadyCached: Boolean(existing?.video_cached && existing?.video_r2_url),
+      }).catch((err) => {
+        if (!isR2TlsHandshakeError(err)) {
+          console.warn(
+            `[ReelsIngest] MP4 mirror warning for ${shortcode}:`,
+            err instanceof Error ? err.message : err
+          );
+        }
+        return existing?.video_r2_url ?? null;
+      })
+    : Promise.resolve(existing?.video_r2_url ?? null);
+
+  const [thumbR2Url, videoR2Url] = await Promise.all([thumbPromise, videoPromise]);
+
+  const creatorHandle = parsed.creatorHandle || existing?.creator_handle || 'unknown';
+  let creatorMedianViews = 0;
+
+  if (creatorHandle && creatorHandle !== 'unknown') {
+    const { data: creatorRaw } = await supabase
+      .from('global_creators')
+      .select('*')
+      .eq('handle', creatorHandle)
+      .maybeSingle();
+    const creatorRow = creatorRaw as GlobalCreatorRow | null;
+    creatorMedianViews = creatorRow?.median_views || 0;
+
+    if (!creatorRow) {
+      const avatarR2 = parsed.creatorAvatarUrl
+        ? await mirrorImg(parsed.creatorAvatarUrl, `avatars/${creatorHandle}.jpg`, deps?.r2Options)
+        : null;
+      await safeMergeUpsertCreators(
+        supabase,
+        [
+          {
+            handle: creatorHandle,
+            full_name: parsed.creatorFullName || creatorHandle,
+            avatar_r2_url: avatarR2,
+            followers_count: 0,
+            median_views: parsed.views ?? 0,
+            last_synced_at: null,
+            updated_at: nowIso,
+          },
+        ],
+        { nowIso }
+      );
+    }
+  }
+
+  const effectiveViews =
+    parsed.views !== null && parsed.views > 0
+      ? parsed.views
+      : existing?.views !== null && existing?.views !== undefined && existing.views > 0
+        ? existing.views
+        : null;
+  const sourceType: ReelSourceType =
+    params.savedFrom === 'instagram_dm' ? 'instagram_dm' : 'direct_url';
+
+  const [savedRow] = await safeMergeUpsertReels(
+    supabase,
+    [
+      {
+        shortcode,
+        permalink,
+        creator_handle: creatorHandle,
+        title: parsed.title,
+        caption: parsed.caption || null,
+        thumb_r2_url: thumbR2Url,
+        video_r2_url: videoR2Url,
+        video_cached: Boolean(videoR2Url),
+        views: parsed.views,
+        likes: parsed.likes,
+        comments: parsed.comments,
+        outlier_score: computeOutlierScore(effectiveViews, creatorMedianViews, {
+          allowNullWhenNoMedian: creatorMedianViews <= 0,
+        }),
+        outlier_basis: creatorMedianViews > 0 ? 'creator' : 'niche',
+        source_type: sourceType,
+        posted_at: parsed.postedAt,
+        last_stats_refresh_at: nowIso,
+        ...(parsed.audioId ? { audio_id: parsed.audioId } : {}),
+        vault_saved: params.markVaultSaved ? true : existing?.vault_saved,
+        updated_at: nowIso,
+      },
+    ],
+    { nowIso }
+  );
+
+  await extractAndUpsertAudioToSupabase(
+    supabase,
+    extractRawItemsFromScrapeCreatorsPayload(postPayload),
+    [],
+    false,
+    { nowIso }
+  ).catch(() => undefined);
+
+  await recordUserVaultEntry();
+
+  return {
+    reel: {
+      ...savedRow,
+      vault_saved: params.markVaultSaved ? true : savedRow.vault_saved,
+      saved_from: params.savedFrom || savedRow.saved_from,
+    },
+    fromCache: false,
+    creditsUsed: 1,
+  };
+}
+
+/**
+ * C) On-Demand / Background MP4 Caching with in-flight deduplication and ephemeral URL reuse.
+ * Throws a crisp diagnostic error if MP4 fetch or R2 upload fails so callers can surface the real cause.
+ */
+export async function ensureReelVideoCached(
+  rawShortcode: string,
+  deps?: ReelsServiceDependencies & {
+    preResolvedVideoUrl?: string | null;
+    preResolvedThumbUrl?: string | null;
+    allowStreamProxyFallback?: boolean;
+  }
+): Promise<{
+  videoUrl: string;
+  cached: boolean;
+  reel: GlobalReelRow;
+  creditsUsed: number;
+  fallbackStreamUrl?: string | null;
+  r2Unavailable?: boolean;
+  r2Diagnostic?: string | null;
+}> {
+  const resolved = await resolveInstagramShortcode(rawShortcode, deps);
+  if (!resolved) {
+    throw new Error('Invalid Instagram Reel shortcode.');
+  }
+  const { shortcode } = resolved;
+
+  const existingLock = inFlightVideoCaches.get(shortcode);
+  if (existingLock) {
+    return existingLock;
+  }
+
+  const allowProxyFallback = deps?.allowStreamProxyFallback === true;
+
+  const work = (async () => {
+    const supabase = requireSupabase(deps);
+    const env = deps?.env ?? process.env;
+    const r2Cfg = getR2Config(env);
+    const nowMs = (deps?.nowMs ?? Date.now)();
+    const nowIso = new Date(nowMs).toISOString();
+    const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+    const mirrorVid = deps?.mirrorVideo ?? mirrorVideoToR2;
+    const buildFallbackUrl = () => `/api/reels/${encodeURIComponent(shortcode)}/stream?fresh=1`;
+
+    const { data: existingRaw } = await supabase
+      .from('global_reels')
+      .select('*')
+      .eq('shortcode', shortcode)
+      .maybeSingle();
+    const existing = existingRaw as GlobalReelRow | null;
+
+    if (!existing) {
+      const ingested = await ingestReelByUrl({ shortcode }, deps);
+      if (!ingested.reel.video_r2_url) {
+        if (allowProxyFallback) {
+          const circuit = getR2TlsCircuitStatus(r2Cfg.endpoint);
+          const fallbackStreamUrl = buildFallbackUrl();
+          return {
+            videoUrl: fallbackStreamUrl,
+            fallbackStreamUrl,
+            cached: false,
+            r2Unavailable: true,
+            r2Diagnostic:
+              circuit.diagnostic ||
+              (r2Cfg.configured
+                ? `Cloudflare R2 MP4 mirror unavailable for bucket "${r2Cfg.bucketName}".`
+                : 'Cloudflare R2 credentials are not configured.'),
+            reel: ingested.reel,
+            creditsUsed: ingested.creditsUsed,
+          };
+        }
+        throw new Error('Could not cache MP4 video for this Reel into Cloudflare R2.');
+      }
+      return {
+        videoUrl: ingested.reel.video_r2_url,
+        cached: ingested.fromCache,
+        reel: ingested.reel,
+        creditsUsed: ingested.creditsUsed,
+      };
+    }
+
+    if (existing.video_cached === true && existing.video_r2_url) {
+      return {
+        videoUrl: existing.video_r2_url,
+        cached: true,
+        reel: existing,
+        creditsUsed: 0,
+      };
+    }
+
+    const permalink = existing.permalink || buildCanonicalReelPermalink(shortcode);
+    const ephemeral = getEphemeralMediaUrls(shortcode, nowMs);
+    let candidateVideoUrl = (deps?.preResolvedVideoUrl || ephemeral.videoUrl || '').trim();
+    let candidateThumbUrl = (deps?.preResolvedThumbUrl || ephemeral.thumbUrl || '').trim();
+    let parsed: ParsedScrapeCreatorsReel | null = null;
+    let creditsUsed = 0;
+
+    const fetchFreshFromScrapeCreators = async () => {
+      const postPayload = await fetchScrapeCreatorsJson(
+        `/v1/instagram/post?url=${encodeURIComponent(permalink)}&cache_max_age=7d&include_play_count=true&download_media=false`,
+        deps
+      );
+      creditsUsed += 1;
+      const freshParsed = parseScrapeCreatorsPostPayload(postPayload, shortcode);
+      if (!freshParsed || !freshParsed.videoSourceUrl) {
+        throw new Error(
+          `Instagram MP4 stream URL was not returned by ScrapeCreators for ${shortcode}.`
+        );
+      }
+      rememberEphemeralMediaUrls(
+        shortcode,
+        { videoUrl: freshParsed.videoSourceUrl, thumbUrl: freshParsed.thumbSourceUrl },
+        nowMs
+      );
+      parsed = freshParsed;
+      candidateVideoUrl = freshParsed.videoSourceUrl;
+      if (freshParsed.thumbSourceUrl) {
+        candidateThumbUrl = freshParsed.thumbSourceUrl;
+      }
+    };
+
+    if (!candidateVideoUrl || allowProxyFallback) {
+      await fetchFreshFromScrapeCreators();
+    }
+
+    const preCircuit = getR2TlsCircuitStatus(r2Cfg.endpoint, env);
+    if ((!r2Cfg.configured || (!r2Cfg.workerConfigured && preCircuit.tripped)) && allowProxyFallback) {
+      const fallbackStreamUrl = buildFallbackUrl();
+      return {
+        videoUrl: fallbackStreamUrl,
+        fallbackStreamUrl,
+        cached: false,
+        r2Unavailable: true,
+        r2Diagnostic:
+          preCircuit.diagnostic ||
+          'Cloudflare R2 credentials (R2_UPLOAD_WORKER_URL / R2_UPLOAD_SECRET) are not configured.',
+        reel: existing,
+        creditsUsed,
+      };
+    }
+
+    let videoR2Url: string | null = null;
+    try {
+      videoR2Url = await mirrorVid(candidateVideoUrl, shortcode, deps?.r2Options);
+    } catch (firstErr) {
+      const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+      const isCdnDownloadFailure = firstMsg.toLowerCase().includes('download instagram mp4');
+      // If an ephemeral CDN URL expired, retry once with a fresh ScrapeCreators post lookup
+      if (creditsUsed === 0 && isCdnDownloadFailure) {
+        await fetchFreshFromScrapeCreators();
+        try {
+          videoR2Url = await mirrorVid(candidateVideoUrl, shortcode, deps?.r2Options);
+        } catch (retryErr) {
+          if (allowProxyFallback) {
+            const fallbackStreamUrl = buildFallbackUrl();
+            return {
+              videoUrl: fallbackStreamUrl,
+              fallbackStreamUrl,
+              cached: false,
+              r2Unavailable: true,
+              r2Diagnostic: retryErr instanceof Error ? retryErr.message : String(retryErr),
+              reel: existing,
+              creditsUsed,
+            };
+          }
+          throw retryErr;
+        }
+      } else if (allowProxyFallback) {
+        const fallbackStreamUrl = buildFallbackUrl();
+        return {
+          videoUrl: fallbackStreamUrl,
+          fallbackStreamUrl,
+          cached: false,
+          r2Unavailable: true,
+          r2Diagnostic: firstMsg,
+          reel: existing,
+          creditsUsed,
+        };
+      } else {
+        throw firstErr;
+      }
+    }
+
+    const thumbR2Url = existing.thumb_r2_url
+      ? existing.thumb_r2_url
+      : candidateThumbUrl
+        ? await mirrorImg(candidateThumbUrl, `thumbs/${shortcode}.jpg`, deps?.r2Options)
+        : null;
+
+    if (!videoR2Url) {
+      const diagMsg = r2Cfg.configured
+        ? `Failed to mirror MP4 to Cloudflare R2 bucket "${r2Cfg.bucketName}".`
+        : 'Cloudflare R2 credentials (R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY) are not configured.';
+      if (allowProxyFallback) {
+        const fallbackStreamUrl = buildFallbackUrl();
+        return {
+          videoUrl: fallbackStreamUrl,
+          fallbackStreamUrl,
+          cached: false,
+          r2Unavailable: true,
+          r2Diagnostic: diagMsg,
+          reel: existing,
+          creditsUsed,
+        };
+      }
+      throw new Error(diagMsg);
+    }
+
+    const parsedRef = parsed as ParsedScrapeCreatorsReel | null;
+    const healedViews =
+      parsedRef?.views !== null &&
+      parsedRef?.views !== undefined &&
+      parsedRef.views > 0 &&
+      (existing.views === null || existing.views <= 0 || parsedRef.views > existing.views)
+        ? parsedRef.views
+        : existing.views;
+    const healedLikes =
+      parsedRef && parsedRef.likes > existing.likes ? parsedRef.likes : existing.likes;
+    const healedComments =
+      parsedRef && parsedRef.comments > existing.comments
+        ? parsedRef.comments
+        : existing.comments;
+    const [updatedRow] = await safeMergeUpsertReels(
+      supabase,
+      [
+        {
+          shortcode,
+          permalink,
+          caption: parsedRef?.caption || existing.caption || null,
+          title: parsedRef?.title || existing.title,
+          thumb_r2_url: thumbR2Url,
+          video_r2_url: videoR2Url,
+          video_cached: true,
+          views: healedViews,
+          likes: healedLikes,
+          comments: healedComments,
+          engagement_rate:
+            healedViews !== null && healedViews > 0
+              ? computeEngagementRate(healedViews, healedLikes, healedComments)
+              : existing.engagement_rate,
+          posted_at: parsedRef?.postedAt ?? existing.posted_at,
+          ...(parsedRef ? { last_stats_refresh_at: nowIso } : {}),
+          updated_at: nowIso,
+        },
+      ],
+      { nowIso }
+    );
+
+    return {
+      videoUrl: videoR2Url,
+      cached: false,
+      reel: updatedRow,
+      creditsUsed,
+    };
+  })();
+
+  inFlightVideoCaches.set(shortcode, work);
+  try {
+    return await work;
+  } finally {
+    inFlightVideoCaches.delete(shortcode);
+  }
+}
+
+/**
+ * Zero-credit self-healing helper: whenever `/v1/instagram/post?include_play_count=true`
+ * returns fresh positive views/likes/comments/caption during stream, thumb, repair, or AI
+ * analysis, patch `global_reels` immediately without overwriting stronger existing values.
+ */
+async function selfHealReelFromParsedPost(
+  supabase: SupabaseClient,
+  existing: GlobalReelRow,
+  parsed: ParsedScrapeCreatorsReel | null,
+  nowIso: string
+): Promise<GlobalReelRow> {
+  if (!parsed) return existing;
+
+  const hasFreshViews = parsed.views !== null && parsed.views > 0;
+  const shouldUpdateViews =
+    hasFreshViews && (existing.views === null || existing.views <= 0 || parsed.views! > existing.views);
+  const nextViews = shouldUpdateViews ? parsed.views! : existing.views;
+
+  const shouldUpdateLikes = parsed.likes > 0 && parsed.likes > (existing.likes || 0);
+  const nextLikes = shouldUpdateLikes ? parsed.likes : existing.likes || 0;
+
+  const shouldUpdateComments = parsed.comments > 0 && parsed.comments > (existing.comments || 0);
+  const nextComments = shouldUpdateComments ? parsed.comments : existing.comments || 0;
+
+  const nextCaption = !existing.caption && parsed.caption ? parsed.caption : existing.caption;
+  const shouldUpdateCaption = Boolean(nextCaption && nextCaption !== existing.caption);
+
+  if (!shouldUpdateViews && !shouldUpdateLikes && !shouldUpdateComments && !shouldUpdateCaption) {
+    return existing;
+  }
+
+  let creatorMedian: number | null = null;
+  if (existing.creator_handle && existing.creator_handle !== 'unknown' && nextViews !== null && nextViews > 0) {
+    const { data: creatorRaw } = await supabase
+      .from('global_creators')
+      .select('median_views')
+      .eq('handle', existing.creator_handle)
+      .maybeSingle();
+    const creatorRow = creatorRaw as { median_views?: number | null } | null;
+    if (creatorRow && typeof creatorRow.median_views === 'number' && creatorRow.median_views > 0) {
+      creatorMedian = creatorRow.median_views;
+    }
+  }
+
+  const nextEngagementRate =
+    nextViews !== null && nextViews > 0
+      ? computeEngagementRate(nextViews, nextLikes, nextComments)
+      : existing.engagement_rate;
+  const nextOutlierScore =
+    nextViews !== null && nextViews > 0 && creatorMedian && creatorMedian > 0
+      ? computeOutlierScore(nextViews, creatorMedian)
+      : existing.outlier_score ?? null;
+
+  try {
+    const [updated] = await safeMergeUpsertReels(
+      supabase,
+      [
+        {
+          shortcode: existing.shortcode,
+          permalink: existing.permalink || parsed.permalink || buildCanonicalReelPermalink(existing.shortcode),
+          views: nextViews,
+          likes: nextLikes,
+          comments: nextComments,
+          engagement_rate: nextEngagementRate,
+          outlier_score: nextOutlierScore,
+          ...(shouldUpdateCaption ? { caption: nextCaption } : {}),
+          last_stats_refresh_at: nowIso,
+          updated_at: nowIso,
+        },
+      ],
+      { nowIso }
+    );
+    return updated ?? existing;
+  } catch (err) {
+    console.warn(
+      `[ReelsSelfHeal] Non-fatal stats patch warning for ${existing.shortcode}:`,
+      err instanceof Error ? err.message : err
+    );
+    return existing;
+  }
+}
+
+/**
+ * Resolves the instant playback source for `GET /api/reels/:shortcode/stream`:
+ * - If already cached in R2 -> returns `{ mode: 'redirect', redirectUrl }` immediately (0ms).
+ * - If not cached yet -> resolves a fresh Instagram MP4 URL (reusing ephemeral cache unless `forceFresh`),
+ *   fires off non-blocking background R2 mirroring (when R2 is healthy), and returns `{ mode: 'proxy', upstreamVideoUrl }`
+ *   so `<video>` starts playing in < 1 second even if R2 upload is unavailable.
+ */
+export async function resolveReelStreamSource(
+  rawShortcode: string,
+  options?: {
+    requireExistingInDb?: boolean;
+    triggerBackgroundR2Cache?: boolean;
+    forceFresh?: boolean;
+  },
+  deps?: ReelsServiceDependencies
+): Promise<
+  | { mode: 'redirect'; redirectUrl: string; reel: GlobalReelRow }
+  | { mode: 'proxy'; upstreamVideoUrl: string; reel: GlobalReelRow; fromEphemeralCache: boolean }
+> {
+  const shortcode = extractExactInstagramShortcode(rawShortcode);
+  if (!shortcode) {
+    throw new Error('Invalid Instagram Reel shortcode.');
+  }
+
+  const supabase = requireSupabase(deps);
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const nowIso = new Date(nowMs).toISOString();
+
+  const { data: existingRaw } = await supabase
+    .from('global_reels')
+    .select('*')
+    .eq('shortcode', shortcode)
+    .maybeSingle();
+  let existing = existingRaw as GlobalReelRow | null;
+
+  if (!existing && options?.requireExistingInDb === true) {
+    throw new Error('Reel not found in database.');
+  }
+
+  if (!options?.forceFresh && existing && existing.video_cached === true && existing.video_r2_url) {
+    return {
+      mode: 'redirect',
+      redirectUrl: existing.video_r2_url,
+      reel: existing,
+    };
+  }
+
+  if (options?.forceFresh) {
+    clearEphemeralMediaVideoUrl(shortcode);
+  }
+
+  const permalink = existing?.permalink || buildCanonicalReelPermalink(shortcode);
+  const ephemeral = getEphemeralMediaUrls(shortcode, nowMs);
+  let upstreamVideoUrl = ephemeral.videoUrl || '';
+  let resolvedThumbUrl = ephemeral.thumbUrl || '';
+  const fromEphemeralCache = Boolean(upstreamVideoUrl);
+  let parsedFromPost: ParsedScrapeCreatorsReel | null = null;
+
+  if (!upstreamVideoUrl) {
+    const postPayload = await fetchScrapeCreatorsJson(
+      `/v1/instagram/post?url=${encodeURIComponent(permalink)}&cache_max_age=7d&include_play_count=true&download_media=false`,
+      deps
+    );
+    const parsed = parseScrapeCreatorsPostPayload(postPayload, shortcode);
+    if (!parsed || !parsed.videoSourceUrl) {
+      throw new Error(`Instagram MP4 stream URL was not returned for ${shortcode}.`);
+    }
+    parsedFromPost = parsed;
+    upstreamVideoUrl = parsed.videoSourceUrl;
+    resolvedThumbUrl = parsed.thumbSourceUrl || resolvedThumbUrl;
+    rememberEphemeralMediaUrls(
+      shortcode,
+      { videoUrl: upstreamVideoUrl, thumbUrl: resolvedThumbUrl },
+      nowMs
+    );
+
+    if (existing) {
+      existing = await selfHealReelFromParsedPost(supabase, existing, parsed, nowIso);
+    }
+  }
+
+  const safeUpstream = await isSafePublicUrl(upstreamVideoUrl, {
+    dnsLookup: deps?.dnsLookup,
+    allowedHostCheck: isAllowedMediaSourceHost,
+  });
+  if (!safeUpstream) {
+    throw new Error('Upstream MP4 URL failed media host validation.');
+  }
+
+  const fallbackReelRow: GlobalReelRow =
+    existing ||
+    mergeReelRow(null, {
+      shortcode,
+      permalink,
+      creator_handle: parsedFromPost?.creatorHandle || 'unknown',
+      title: parsedFromPost?.title || deriveHumanReadableReelTitle(null, null, shortcode),
+      caption: parsedFromPost?.caption || null,
+      views: parsedFromPost?.views ?? null,
+      likes: parsedFromPost?.likes || 0,
+      comments: parsedFromPost?.comments || 0,
+      posted_at: parsedFromPost?.postedAt || null,
+    });
+
+  // Fire-and-forget background R2 upload (Worker Bridge or S3 fallback); NEVER blocks live playback
+  const env = deps?.env ?? process.env;
+  const r2Cfg = getR2Config(env);
+  if (
+    options?.triggerBackgroundR2Cache !== false &&
+    !deps?.skipBackgroundWorkers &&
+    r2Cfg.configured &&
+    (r2Cfg.workerConfigured || !getR2TlsCircuitStatus(r2Cfg.endpoint, env).tripped)
+  ) {
+    void ensureReelVideoCached(shortcode, {
+      ...deps,
+      preResolvedVideoUrl: upstreamVideoUrl,
+      preResolvedThumbUrl: resolvedThumbUrl || null,
+    }).catch((err) => {
+      if (!isR2TlsHandshakeError(err)) {
+        console.warn(
+          `[ReelsStream] Background R2 mirror failed for ${shortcode} (live proxy unaffected):`,
+          err instanceof Error ? err.message : err
+        );
+      }
+    });
+  }
+
+  return {
+    mode: 'proxy',
+    upstreamVideoUrl,
+    reel: fallbackReelRow,
+    fromEphemeralCache,
+  };
+}
+
+/**
+ * Fast fallback cover resolver for `GET /api/reels/:shortcode/thumb`:
+ * - If `thumb_r2_url` exists in Supabase -> immediate `{ mode: 'redirect', redirectUrl }` (`302`).
+ * - If `media_unavailable === true` -> returns `null` (`404`) immediately without burning credits.
+ * - If `thumb_r2_url` is missing -> reuses fresh in-memory ephemeral cover URL if valid, or fetches
+ *   a fresh cover URL from ScrapeCreators `/v1/instagram/post?url=${permalink}&cache_max_age=7d&download_media=false`
+ *   (never retrying expired Instagram CDN URLs stored in DB), immediately returns `{ mode: 'proxy', upstreamThumbUrl }`
+ *   so the browser renders the image right away, and mirrors to Cloudflare R2 + updates Supabase in the background.
+ * - If Instagram/ScrapeCreators returns 404/private/no media -> sets `media_unavailable = true` in `global_reels`.
+ */
+export async function resolveReelThumbSource(
+  rawShortcode: string,
+  deps?: ReelsServiceDependencies & { forceFresh?: boolean }
+): Promise<
+  | { mode: 'redirect'; redirectUrl: string }
+  | { mode: 'proxy'; upstreamThumbUrl: string }
+  | null
+> {
+  const shortcode = extractExactInstagramShortcode(rawShortcode);
+  if (!shortcode) return null;
+  if (unavailableMediaShortcodes.has(shortcode)) return null;
+
+  const supabase = requireSupabase(deps);
+  const env = deps?.env ?? process.env;
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const nowIso = new Date(nowMs).toISOString();
+  const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+
+  const { data: existingRaw } = await supabase
+    .from('global_reels')
+    .select('*')
+    .eq('shortcode', shortcode)
+    .maybeSingle();
+  const existing = existingRaw as GlobalReelRow | null;
+
+  if (existing?.thumb_r2_url) {
+    return { mode: 'redirect', redirectUrl: existing.thumb_r2_url };
+  }
+
+  if (existing?.media_unavailable === true) {
+    unavailableMediaShortcodes.add(shortcode);
+    return null;
+  }
+
+  const triggerBackgroundThumbMirror = (
+    thumbSourceUrl: string,
+    parsedMeta?: ParsedScrapeCreatorsReel | null
+  ) => {
+    if (deps?.skipBackgroundWorkers || !getR2Config(env).configured) return;
+    if (inFlightThumbRepairs.has(shortcode)) return;
+    inFlightThumbRepairs.add(shortcode);
+    recentThumbRepairAttempts.set(shortcode, nowMs);
+    void (async () => {
+      try {
+        const mirrored = await mirrorImg(thumbSourceUrl, `thumbs/${shortcode}.jpg`, deps?.r2Options);
+        if (!mirrored) return;
+        await safeMergeUpsertReels(
+          supabase,
+          [
+            {
+              shortcode,
+              permalink: existing?.permalink || buildCanonicalReelPermalink(shortcode),
+              creator_handle: parsedMeta?.creatorHandle || existing?.creator_handle || 'unknown',
+              title: parsedMeta?.title || existing?.title || deriveHumanReadableReelTitle(null, null, shortcode),
+              caption: parsedMeta?.caption || existing?.caption || null,
+              thumb_r2_url: mirrored,
+              ...(parsedMeta?.views !== null && parsedMeta?.views !== undefined && parsedMeta.views > 0
+                ? { views: parsedMeta.views }
+                : {}),
+              ...(parsedMeta?.likes ? { likes: parsedMeta.likes } : {}),
+              ...(parsedMeta?.comments ? { comments: parsedMeta.comments } : {}),
+              ...(parsedMeta ? { last_stats_refresh_at: nowIso } : {}),
+              updated_at: nowIso,
+            },
+          ],
+          { nowIso }
+        );
+      } catch (err) {
+        console.warn(
+          `[ReelsThumbRoute] Background R2 thumb mirror warning for ${shortcode}:`,
+          err instanceof Error ? err.message : err
+        );
+      } finally {
+        inFlightThumbRepairs.delete(shortcode);
+      }
+    })();
+  };
+
+  if (!deps?.forceFresh) {
+    const ephemeral = getEphemeralMediaUrls(shortcode, nowMs);
+    if (ephemeral.thumbUrl) {
+      const safeEphemeral = await isSafePublicUrl(ephemeral.thumbUrl, {
+        dnsLookup: deps?.dnsLookup,
+        allowedHostCheck: isAllowedMediaSourceHost,
+      });
+      if (safeEphemeral) {
+        triggerBackgroundThumbMirror(ephemeral.thumbUrl, null);
+        return { mode: 'proxy', upstreamThumbUrl: ephemeral.thumbUrl };
+      }
+    }
+  }
+
+  if (!getScrapeCreatorsApiKey(env)) {
+    return null;
+  }
+
+  const permalink = existing?.permalink || buildCanonicalReelPermalink(shortcode);
+  try {
+    const postPayload = await fetchScrapeCreatorsJson(
+      `/v1/instagram/post?url=${encodeURIComponent(permalink)}&cache_max_age=7d&include_play_count=true&download_media=false`,
+      deps
+    );
+    const parsed = parseScrapeCreatorsPostPayload(postPayload, shortcode);
+    if (!parsed || !parsed.thumbSourceUrl) {
+      if (parsed && existing) {
+        await selfHealReelFromParsedPost(supabase, existing, parsed, nowIso);
+      }
+      await markReelMediaUnavailable(supabase, shortcode, nowIso);
+      return null;
+    }
+
+    rememberEphemeralMediaUrls(
+      shortcode,
+      { videoUrl: parsed.videoSourceUrl, thumbUrl: parsed.thumbSourceUrl },
+      nowMs
+    );
+
+    if (existing) {
+      await selfHealReelFromParsedPost(supabase, existing, parsed, nowIso);
+    }
+
+    const safeUpstream = await isSafePublicUrl(parsed.thumbSourceUrl, {
+      dnsLookup: deps?.dnsLookup,
+      allowedHostCheck: isAllowedMediaSourceHost,
+    });
+    if (!safeUpstream) {
+      return null;
+    }
+
+    triggerBackgroundThumbMirror(parsed.thumbSourceUrl, parsed);
+    return { mode: 'proxy', upstreamThumbUrl: parsed.thumbSourceUrl };
+  } catch (err) {
+    if (isScrapeCreatorsMediaUnavailableError(err)) {
+      await markReelMediaUnavailable(supabase, shortcode, nowIso);
+    } else {
+      console.warn(
+        `[ReelsThumbRoute] Fresh cover lookup failed for ${shortcode}:`,
+        err instanceof Error ? err.message : err
+      );
+    }
+    return null;
+  }
+}
+
+/**
+ * Non-blocking background worker (`concurrency: 2`) that pre-caches MP4s into R2
+ * for the top 8 uncached Reels right after channel sync or niche scout completes.
+ */
+export function scheduleBackgroundVideoPreCache(
+  reels: readonly GlobalReelRow[],
+  deps?: ReelsServiceDependencies
+): string[] {
+  if (deps?.skipBackgroundWorkers) return [];
+  const env = deps?.env ?? process.env;
+  const r2Cfg = getR2Config(env);
+  if (!r2Cfg.configured || (!r2Cfg.workerConfigured && getR2TlsCircuitStatus(r2Cfg.endpoint, env).tripped)) {
+    return [];
+  }
+
+  const sorted = [...reels]
+    .filter((r) => !r.video_cached || !r.video_r2_url)
+    .sort((a, b) => {
+      const ao = a.outlier_score ?? 0;
+      const bo = b.outlier_score ?? 0;
+      if (bo !== ao) return bo - ao;
+      return (b.views || 0) - (a.views || 0);
+    })
+    .slice(0, AUTO_PRECACHE_TOP_N);
+
+  const targets = sorted
+    .map((r) => r.shortcode)
+    .filter((code) => code && !inFlightVideoCaches.has(code));
+
+  if (targets.length === 0) return [];
+
+  void (async () => {
+    let cursor = 0;
+    const workerCount = Math.min(AUTO_PRECACHE_CONCURRENCY, targets.length);
+    const workers = Array.from({ length: workerCount }, async () => {
+      while (cursor < targets.length) {
+        if (!r2Cfg.workerConfigured && getR2TlsCircuitStatus(r2Cfg.endpoint, env).tripped) break;
+        const idx = cursor++;
+        const code = targets[idx];
+        try {
+          await ensureReelVideoCached(code, deps);
+        } catch (err) {
+          if (!isR2TlsHandshakeError(err)) {
+            console.warn(
+              `[ReelsPreCache] Background MP4 pre-cache skipped for ${code}:`,
+              err instanceof Error ? err.message : err
+            );
+          }
+        }
+      }
+    });
+    await Promise.allSettled(workers);
+  })();
+
+  return targets;
+}
+
+/**
+ * Repairs missing thumbnails (`thumb_r2_url === null`) in parallel batches of 6
+ * by fetching fresh post metadata via ScrapeCreators (`cache_max_age=7d`),
+ * mirroring covers to R2, and updating Supabase. Marks 404/private/dead Reels
+ * with `media_unavailable = true` so they never stall future cover reloads.
+ */
+export async function repairMissingThumbnails(
+  params?: { shortcodes?: string[]; limit?: number },
+  deps?: ReelsServiceDependencies
+): Promise<{
+  attemptedCount: number;
+  repairedCount: number;
+  reels: GlobalReelRow[];
+  unavailableShortcodes: string[];
+}> {
+  const supabase = requireSupabase(deps);
+  const env = deps?.env ?? process.env;
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const nowIso = new Date(nowMs).toISOString();
+  const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+  const maxItems = Math.max(1, Math.min(24, params?.limit ?? MAX_BACKGROUND_THUMB_BACKFILL));
+
+  let missingReels: GlobalReelRow[] = [];
+  const requestedCodes = Array.from(
+    new Set(
+      (params?.shortcodes || [])
+        .map((c) => extractExactInstagramShortcode(c) || '')
+        .filter(Boolean)
+    )
+  ).slice(0, maxItems);
+
+  if (requestedCodes.length > 0) {
+    const { data } = await supabase
+      .from('global_reels')
+      .select('*')
+      .in('shortcode', requestedCodes);
+    missingReels = ((data || []) as GlobalReelRow[]).filter(
+      (r) => !r.thumb_r2_url && !r.media_unavailable && !unavailableMediaShortcodes.has(r.shortcode)
+    );
+  } else {
+    const { data } = await supabase
+      .from('global_reels')
+      .select('*')
+      .is('thumb_r2_url', null)
+      .order('views', { ascending: false })
+      .limit(maxItems);
+    missingReels = ((data || []) as GlobalReelRow[]).filter(
+      (r) => !r.media_unavailable && !unavailableMediaShortcodes.has(r.shortcode)
+    );
+  }
+
+  if (missingReels.length === 0) {
+    return { attemptedCount: 0, repairedCount: 0, reels: [], unavailableShortcodes: [] };
+  }
+
+  if (!getR2Config(env).configured || !getScrapeCreatorsApiKey(env)) {
+    return { attemptedCount: 0, repairedCount: 0, reels: [], unavailableShortcodes: [] };
+  }
+
+  const candidates = missingReels
+    .slice(0, maxItems)
+    .filter((reel) => !inFlightThumbRepairs.has(reel.shortcode));
+
+  const repairedRows: GlobalReelRow[] = [];
+  const unavailableShortcodes: string[] = [];
+  let attemptedCount = 0;
+  const BATCH_SIZE = 6;
+
+  for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
+    const chunk = candidates.slice(i, i + BATCH_SIZE);
+    await Promise.allSettled(
+      chunk.map(async (reel) => {
+        inFlightThumbRepairs.add(reel.shortcode);
+        recentThumbRepairAttempts.set(reel.shortcode, nowMs);
+        attemptedCount += 1;
+
+        try {
+          const ephemeral = getEphemeralMediaUrls(reel.shortcode, nowMs);
+          let thumbSourceUrl = ephemeral.thumbUrl || '';
+          let parsed: ParsedScrapeCreatorsReel | null = null;
+
+          if (!thumbSourceUrl) {
+            const permalink = reel.permalink || buildCanonicalReelPermalink(reel.shortcode);
+            const postPayload = await fetchScrapeCreatorsJson(
+              `/v1/instagram/post?url=${encodeURIComponent(permalink)}&cache_max_age=7d&include_play_count=true&download_media=false`,
+              deps
+            );
+            parsed = parseScrapeCreatorsPostPayload(postPayload, reel.shortcode);
+            if (!parsed || !parsed.thumbSourceUrl) {
+              await markReelMediaUnavailable(supabase, reel.shortcode, nowIso);
+              unavailableShortcodes.push(reel.shortcode);
+              return;
+            }
+            thumbSourceUrl = parsed.thumbSourceUrl;
+            rememberEphemeralMediaUrls(
+              reel.shortcode,
+              { videoUrl: parsed.videoSourceUrl, thumbUrl: parsed.thumbSourceUrl },
+              nowMs
+            );
+          }
+
+          if (parsed) {
+            await selfHealReelFromParsedPost(supabase, reel, parsed, nowIso);
+          }
+
+          const mirrored = await mirrorImg(
+            thumbSourceUrl,
+            `thumbs/${reel.shortcode}.jpg`,
+            deps?.r2Options
+          );
+          if (!mirrored) return;
+
+          const [updated] = await safeMergeUpsertReels(
+            supabase,
+            [
+              {
+                shortcode: reel.shortcode,
+                thumb_r2_url: mirrored,
+                caption: parsed?.caption || reel.caption || null,
+                title: parsed?.title || reel.title,
+                ...(parsed?.views !== null && parsed?.views !== undefined && parsed.views > 0
+                  ? { views: parsed.views }
+                  : {}),
+                ...(parsed?.likes ? { likes: parsed.likes } : {}),
+                ...(parsed?.comments ? { comments: parsed.comments } : {}),
+                ...(parsed ? { last_stats_refresh_at: nowIso } : {}),
+                updated_at: nowIso,
+              },
+            ],
+            { nowIso }
+          );
+          if (updated) repairedRows.push(updated);
+        } catch (err) {
+          if (isScrapeCreatorsMediaUnavailableError(err)) {
+            await markReelMediaUnavailable(supabase, reel.shortcode, nowIso);
+            unavailableShortcodes.push(reel.shortcode);
+          } else {
+            console.warn(
+              `[ThumbRepair] Failed to repair cover for ${reel.shortcode}:`,
+              err instanceof Error ? err.message : err
+            );
+          }
+        } finally {
+          inFlightThumbRepairs.delete(reel.shortcode);
+        }
+      })
+    );
+  }
+
+  return {
+    attemptedCount,
+    repairedCount: repairedRows.length,
+    reels: repairedRows,
+    unavailableShortcodes,
+  };
+}
+
+export function scheduleMissingThumbnailsBackfill(
+  reels: readonly GlobalReelRow[],
+  deps?: ReelsServiceDependencies
+): string[] {
+  if (deps?.skipBackgroundWorkers) return [];
+  const env = deps?.env ?? process.env;
+  if (!getR2Config(env).configured || !getScrapeCreatorsApiKey(env)) return [];
+
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const missingCodes: string[] = [];
+  for (const reel of reels) {
+    if (reel.thumb_r2_url) continue;
+    if (inFlightThumbRepairs.has(reel.shortcode)) continue;
+    const lastAttempt = recentThumbRepairAttempts.get(reel.shortcode) || 0;
+    if (nowMs - lastAttempt < THUMB_REPAIR_COOLDOWN_MS) continue;
+    missingCodes.push(reel.shortcode);
+    if (missingCodes.length >= MAX_BACKGROUND_THUMB_BACKFILL) break;
+  }
+
+  if (missingCodes.length === 0) return [];
+
+  void repairMissingThumbnails(
+    { shortcodes: missingCodes, limit: MAX_BACKGROUND_THUMB_BACKFILL },
+    deps
+  ).catch((err) => {
+    console.warn(
+      '[ThumbBackfill] Non-blocking background cover repair error:',
+      err instanceof Error ? err.message : err
+    );
+  });
+
+  return missingCodes;
+}
+
+/**
+ * Refreshes stats for a single Reel using ScrapeCreators (manual Refresh Stats button or background SWR).
+ * When `options.live === true` or `options.cacheMaxAge === null`, omits `cache_max_age` so ScrapeCreators
+ * fetches the live Instagram-side play count immediately on demand.
+ */
+export async function refreshSingleReelStats(
+  rawShortcode: string,
+  options?: { cacheMaxAge?: '1d' | '7d' | null; live?: boolean },
+  deps?: ReelsServiceDependencies
+): Promise<GlobalReelRow> {
+  const shortcode = extractExactInstagramShortcode(rawShortcode);
+  if (!shortcode) {
+    throw new Error('Invalid Instagram Reel shortcode.');
+  }
+
+  const supabase = requireSupabase(deps);
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const nowIso = new Date(nowMs).toISOString();
+
+  const { data: existingRaw } = await supabase
+    .from('global_reels')
+    .select('*')
+    .eq('shortcode', shortcode)
+    .maybeSingle();
+  const existing = existingRaw as GlobalReelRow | null;
+  if (!existing) {
+    const ingested = await ingestReelByUrl({ shortcode }, deps);
+    return ingested.reel;
+  }
+
+  const permalink = existing.permalink || buildCanonicalReelPermalink(shortcode);
+  const useLiveUnached = options?.live === true || options?.cacheMaxAge === null;
+  const cacheParam = useLiveUnached
+    ? ''
+    : `&cache_max_age=${options?.cacheMaxAge || '1d'}`;
+  const postPayload = await fetchScrapeCreatorsJson(
+    `/v1/instagram/post?url=${encodeURIComponent(permalink)}${cacheParam}&include_play_count=true&download_media=false`,
+    deps
+  );
+  const parsed = parseScrapeCreatorsPostPayload(postPayload, shortcode);
+  if (!parsed) {
+    return existing;
+  }
+
+  const { data: creatorRaw } = await supabase
+    .from('global_creators')
+    .select('median_views')
+    .eq('handle', existing.creator_handle)
+    .maybeSingle();
+  const medianViews = (creatorRaw as { median_views?: number } | null)?.median_views || 0;
+  const effectiveViews =
+    parsed.views !== null && parsed.views > 0
+      ? parsed.views
+      : existing.views !== null && existing.views > 0
+        ? existing.views
+        : null;
+  const effectiveLikes = parsed.likes > 0 ? parsed.likes : existing.likes || 0;
+  const effectiveComments = parsed.comments > 0 ? parsed.comments : existing.comments || 0;
+
+  const [updated] = await safeMergeUpsertReels(
+    supabase,
+    [
+      {
+        shortcode,
+        views: effectiveViews,
+        likes: effectiveLikes,
+        comments: effectiveComments,
+        engagement_rate: computeEngagementRate(effectiveViews, effectiveLikes, effectiveComments),
+        caption: parsed.caption || null,
+        title: parsed.title,
+        outlier_score:
+          medianViews > 0 && effectiveViews !== null && effectiveViews > 0
+            ? computeOutlierScore(effectiveViews, medianViews)
+            : existing.outlier_score,
+        outlier_basis: medianViews > 0 ? 'creator' : existing.outlier_basis ?? 'niche',
+        last_stats_refresh_at: nowIso,
+        updated_at: nowIso,
+      },
+    ],
+    { nowIso }
+  );
+
+  return updated;
+}
+
+const activeBackgroundRefreshes = new Set<string>();
+
+export function triggerBackgroundFreshnessRefresh(
+  reels: readonly GlobalReelRow[],
+  deps?: ReelsServiceDependencies
+): string[] {
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const staleCandidates = reels
+    .filter(
+      (r) =>
+        isReelEligibleForBackgroundRefresh(r, nowMs) &&
+        !activeBackgroundRefreshes.has(r.shortcode)
+    )
+    .slice(0, MAX_BACKGROUND_REFRESH_PER_FEED);
+
+  const queuedShortcodes: string[] = [];
+  for (const candidate of staleCandidates) {
+    activeBackgroundRefreshes.add(candidate.shortcode);
+    queuedShortcodes.push(candidate.shortcode);
+    void refreshSingleReelStats(candidate.shortcode, { cacheMaxAge: '1d' }, deps)
+      .catch((err) => {
+        console.warn(
+          `[ReelsSWR] Background refresh failed for ${candidate.shortcode}:`,
+          err instanceof Error ? err.message : err
+        );
+      })
+      .finally(() => {
+        activeBackgroundRefreshes.delete(candidate.shortcode);
+      });
+  }
+  return queuedShortcodes;
+}
+
+/**
+ * D) Instant Filtered Database Feed (0 API credits, sub-100ms DB query):
+ * - Resolves per-user `tracked` channels (`user_tracked_channels`) and `vault` (`user_vault_reels`) directly on the server.
+ * - Matches canonical `niche_key` against `[niche_key, ...expandedSubTags]` and `niche_sync_log.generated_keywords`.
+ * - Preserves `niche_trend` Reels (including `outlier_score === null`) in default All Niche Winners view.
+ */
+export async function queryReelsFeed(
+  params: ReelsFeedQueryParams,
+  deps?: ReelsServiceDependencies
+): Promise<{
+  reels: GlobalReelRow[];
+  totalMatchingCount: number;
+  total_matching: number;
+  offset: number;
+  hasMoreInDb: boolean;
+  has_more_local: boolean;
+  nextOffset: number;
+  unseen_remaining: number;
+  creators: GlobalCreatorRow[];
+  trackedHandles: string[];
+  backgroundRefreshedShortcodes: string[];
+  backgroundRepairedThumbShortcodes: string[];
+}> {
+  const supabase = requireSupabase(deps);
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const userId = (params.userId || '').trim();
+  const effectiveTab: ReelsFeedTab =
+    params.tab === 'vault' || params.vaultOnly
+      ? 'vault'
+      : params.tab === 'tracked'
+        ? 'tracked'
+        : 'all';
+
+  const offset =
+    typeof params.offset === 'number' && Number.isFinite(params.offset)
+      ? Math.max(0, Math.round(params.offset))
+      : 0;
+  const limit =
+    typeof params.limit === 'number' && Number.isFinite(params.limit)
+      ? Math.max(1, Math.min(200, Math.round(params.limit)))
+      : 100;
+
+  // Resolve per-user Supabase tables on the server (never rely on huge client query strings)
+  const [userTrackedHandles, userVaultMap, userRadarProfile] = userId
+    ? await Promise.all([
+        listUserTrackedHandles(userId, deps),
+        listUserVaultShortcodes(userId, deps),
+        getUserRadarProfile(userId, deps),
+      ])
+    : [[], new Map<string, string>(), null];
+
+  const userTrackedSet = new Set(userTrackedHandles);
+
+  // Resolve canonical niche_key + expanded sub-tags / saved generated_keywords from niche_sync_log
+  const explicitNicheKey = normalizeNicheKey(params.nicheKey);
+  const isDiscoverPerspective = params.perspective === 'discover';
+  const isForYouPerspective = params.perspective === 'for_you';
+  const usingProfilePersonalization =
+    !explicitNicheKey &&
+    effectiveTab === 'all' &&
+    !isDiscoverPerspective &&
+    params.includeAllNiches !== true &&
+    Boolean(userRadarProfile?.niche_key);
+  const canonicalNicheKey =
+    explicitNicheKey || (usingProfilePersonalization ? userRadarProfile?.niche_key || '' : '');
+  const profileInterestTags =
+    usingProfilePersonalization || isForYouPerspective
+      ? normalizeInterestTagsList(userRadarProfile?.interest_tags)
+      : [];
+  const dnaKeywordHints = Array.isArray(params.dnaKeywords)
+    ? params.dnaKeywords.map((k) => String(k || '').trim()).filter(Boolean)
+    : [];
+
+  let nicheMatchTags: string[] = [];
+  let nicheFallbackKeywords: string[] = [];
+  if (canonicalNicheKey) {
+    let logSubTags: string[] = [];
+    try {
+      const { data: logRaw } = await supabase
+        .from('niche_sync_log')
+        .select('*')
+        .eq('niche_key', canonicalNicheKey)
+        .maybeSingle();
+      const log = logRaw as NicheSyncLogRow | null;
+      if (log) {
+        logSubTags = Array.isArray(log.sub_tags) ? log.sub_tags : [];
+        nicheFallbackKeywords = Array.isArray(log.generated_keywords)
+          ? log.generated_keywords
+          : [];
+      }
+    } catch {
+      // Ignore if niche_sync_log doesn't exist yet
+    }
+    nicheMatchTags = buildExpandedRadarMatchTags(canonicalNicheKey, [
+      ...profileInterestTags,
+      ...logSubTags,
+      ...dnaKeywordHints,
+    ]);
+  }
+
+  // Fetch creators list (annotate with is_tracked and display_name)
+  const { data: creatorsData } = await supabase
+    .from('global_creators')
+    .select('*')
+    .order('last_synced_at', { ascending: false, nullsFirst: false })
+    .limit(100);
+
+  const creators: GlobalCreatorRow[] = ((creatorsData || []) as GlobalCreatorRow[]).map((c) => ({
+    ...c,
+    display_name: c.display_name || c.full_name || c.handle,
+    full_name: c.full_name || c.display_name || c.handle,
+    is_tracked: userTrackedSet.has(c.handle.toLowerCase()),
+  }));
+
+  // Early short-circuits if user has 0 tracked channels or 0 vault saves on those scoped tabs
+  if (effectiveTab === 'tracked' && userId && userTrackedHandles.length === 0) {
+    return {
+      reels: [],
+      totalMatchingCount: 0,
+      total_matching: 0,
+      offset,
+      hasMoreInDb: false,
+      has_more_local: false,
+      nextOffset: 0,
+      unseen_remaining: 0,
+      creators,
+      trackedHandles: [],
+      backgroundRefreshedShortcodes: [],
+      backgroundRepairedThumbShortcodes: [],
+    };
+  }
+
+  const vaultShortcodes = Array.from(userVaultMap.keys());
+  if (effectiveTab === 'vault' && userId && vaultShortcodes.length === 0) {
+    // Fall back gracefully to legacy `vault_saved = true` column if user_vault_reels is empty/unprovisioned
+    const { data: legacyVaultData, error: legacyErr } = await supabase
+      .from('global_reels')
+      .select('*')
+      .eq('vault_saved', true)
+      .order('updated_at', { ascending: false, nullsFirst: false })
+      .limit(limit);
+    if (legacyErr || !legacyVaultData || legacyVaultData.length === 0) {
+      return {
+        reels: [],
+        totalMatchingCount: 0,
+        total_matching: 0,
+        offset,
+        hasMoreInDb: false,
+        has_more_local: false,
+        nextOffset: 0,
+        unseen_remaining: 0,
+        creators,
+        trackedHandles: userTrackedHandles,
+        backgroundRefreshedShortcodes: [],
+        backgroundRepairedThumbShortcodes: [],
+      };
+    }
+  }
+
+  const dbFetchLimit = Math.min(
+    400,
+    Math.max(canonicalNicheKey ? 400 : 250, (offset + limit) * 3)
+  );
+
+  const explicitChannels = Array.isArray(params.channels)
+    ? params.channels.map((c) => normalizeInstagramHandle(c)).filter(Boolean)
+    : [];
+  const isDiscoveryFeedView = effectiveTab === 'all' && explicitChannels.length === 0;
+  const effectiveDiscoveryMinViews =
+    typeof params.minViews === 'number' && Number.isFinite(params.minViews)
+      ? Math.max(0, Math.round(params.minViews))
+      : DEFAULT_FEED_DISCOVERY_MIN_VIEWS;
+
+  const buildQuery = (useLegacyVaultCol: boolean) => {
+    let q = supabase.from('global_reels').select('*');
+
+    if (effectiveTab === 'tracked' && userTrackedHandles.length > 0) {
+      const scopedHandles =
+        explicitChannels.length > 0
+          ? explicitChannels.filter((h) => userTrackedSet.has(h))
+          : userTrackedHandles;
+      if (scopedHandles.length > 0) {
+        q = q.in('creator_handle', scopedHandles);
+      } else {
+        q = q.in('creator_handle', ['__none__']);
+      }
+    } else if (explicitChannels.length > 0) {
+      q = q.in('creator_handle', explicitChannels);
+    }
+
+    if (effectiveTab === 'vault') {
+      if (vaultShortcodes.length > 0 && !useLegacyVaultCol) {
+        q = q.in('shortcode', vaultShortcodes);
+      } else if (useLegacyVaultCol) {
+        q = q.eq('vault_saved', true);
+      }
+    }
+
+    // Only apply numeric outlier filters when explicitly set (never hide niche_trend null outliers by default!)
+    if (typeof params.minOutlier === 'number' && Number.isFinite(params.minOutlier)) {
+      q = q.gte('outlier_score', params.minOutlier);
+    }
+    if (typeof params.maxOutlier === 'number' && Number.isFinite(params.maxOutlier)) {
+      q = q.lte('outlier_score', params.maxOutlier);
+    }
+    if (isDiscoveryFeedView) {
+      // Outcome 1: For All Niche Winners and Niche Trends views, ALWAYS apply views IS NOT NULL AND views > 0 AND views >= effectiveMinViews
+      q = q.not('views', 'is', null).gt('views', 0);
+      if (effectiveDiscoveryMinViews > 0) {
+        q = q.gte('views', effectiveDiscoveryMinViews);
+      }
+    } else if (typeof params.minViews === 'number' && Number.isFinite(params.minViews)) {
+      q = q.gte('views', Math.round(params.minViews));
+    }
+    if (typeof params.maxViews === 'number' && Number.isFinite(params.maxViews)) {
+      q = q.lte('views', Math.round(params.maxViews));
+    }
+    if (typeof params.minEngagement === 'number' && Number.isFinite(params.minEngagement)) {
+      q = q.gte('engagement_rate', params.minEngagement);
+    }
+    if (typeof params.maxEngagement === 'number' && Number.isFinite(params.maxEngagement)) {
+      q = q.lte('engagement_rate', params.maxEngagement);
+    }
+    if (
+      typeof params.postedWithinDays === 'number' &&
+      Number.isFinite(params.postedWithinDays) &&
+      params.postedWithinDays > 0
+    ) {
+      const cutoffIso = new Date(
+        nowMs - params.postedWithinDays * 24 * 60 * 60 * 1000
+      ).toISOString();
+      q = q.gte('posted_at', cutoffIso);
+    }
+
+    const cleanKeyword = sanitizePostgrestKeyword(params.keyword);
+    if (cleanKeyword) {
+      q = q.or(`title.ilike.%${cleanKeyword}%,caption.ilike.%${cleanKeyword}%`);
+    }
+
+    const requestedSort = params.sortBy;
+    const dbSortColumn: Exclude<ReelsFeedSortBy, 'fresh_mix'> =
+      requestedSort === 'views' ||
+      requestedSort === 'posted_at' ||
+      requestedSort === 'engagement_rate'
+        ? requestedSort
+        : 'outlier_score';
+
+    q = q.order(dbSortColumn, { ascending: false, nullsFirst: false });
+    q = q.limit(requestedSort === 'fresh_mix' ? 400 : dbFetchLimit);
+
+    return q;
+  };
+
+  const useLegacyVaultFallback = effectiveTab === 'vault' && vaultShortcodes.length === 0;
+  let { data: reelsData, error: reelsErr } = await buildQuery(useLegacyVaultFallback);
+  if (
+    reelsErr &&
+    useLegacyVaultFallback &&
+    String(reelsErr.message || '').toLowerCase().includes('vault_saved')
+  ) {
+    reelsData = [];
+    reelsErr = null;
+  }
+  if (reelsErr) {
+    throw new Error(`Supabase feed query failed: ${reelsErr.message}`);
+  }
+
+  let reels: GlobalReelRow[] = ((reelsData || []) as GlobalReelRow[])
+    .filter((r) => {
+      if (r.media_unavailable === true || unavailableMediaShortcodes.has(r.shortcode)) {
+        return false;
+      }
+      if (isDiscoveryFeedView) {
+        if (typeof r.views !== 'number' || !Number.isFinite(r.views) || r.views <= 0) {
+          return false;
+        }
+        if (r.views < effectiveDiscoveryMinViews) return false;
+      }
+      return true;
+    })
+    .map((r) => {
+      const inUserVault = userVaultMap.has(r.shortcode);
+      const safeViews =
+        typeof r.views === 'number' && Number.isFinite(r.views) && r.views >= 0 ? r.views : null;
+      const computedEng = computeEngagementRate(
+        safeViews,
+        Number(r.likes || 0),
+        Number(r.comments || 0)
+      );
+      const engagementRate =
+        typeof r.engagement_rate === 'number' && r.engagement_rate > 0
+          ? r.engagement_rate
+          : computedEng;
+      return {
+        ...r,
+        views: safeViews,
+        engagement_rate: engagementRate,
+        ...(!r.thumb_r2_url
+          ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(r.shortcode)}/thumb` }
+          : {}),
+        vault_saved: userId
+          ? inUserVault || Boolean(r.vault_saved && vaultShortcodes.length === 0)
+          : Boolean(r.vault_saved),
+        saved_from: userVaultMap.get(r.shortcode) ?? r.saved_from ?? null,
+      };
+    });
+
+  // Apply canonical niche_key matching against [niche_key, ...expandedSubTags] + saved generated_keywords
+  if (canonicalNicheKey && effectiveTab !== 'vault') {
+    const tagSet = new Set(nicheMatchTags.map((t) => t.toLowerCase()));
+    const kwLower = nicheFallbackKeywords
+      .map((k) => k.trim().toLowerCase())
+      .filter((k) => k.length >= 2);
+    const labelWords = canonicalNicheKey.split('_').filter((w) => w.length >= 3);
+
+    const matched = reels.filter((r) => {
+      const reelTags = Array.isArray(r.niche_tags)
+        ? r.niche_tags.map((t) => String(t).toLowerCase())
+        : [];
+      if (reelTags.some((t) => tagSet.has(t))) return true;
+
+      const reelKeywords = Array.isArray(r.trend_keywords)
+        ? r.trend_keywords.map((k) => String(k).toLowerCase())
+        : [];
+      if (kwLower.some((kw) => reelKeywords.some((rk) => rk.includes(kw) || kw.includes(rk)))) {
+        return true;
+      }
+
+      const haystack = `${r.title || ''} ${r.caption || ''}`.toLowerCase();
+      if (kwLower.some((kw) => haystack.includes(kw))) return true;
+      if (labelWords.length > 0 && labelWords.every((w) => haystack.includes(w))) return true;
+      return false;
+    });
+
+    // For `for_you` or implicit profile personalization on `all`, keep broader pool when < 6 niche-tagged reels exist so `buildForYouPersonalizationOrder` still puts DNA hits first and fills the feed
+    if (
+      (isForYouPerspective && matched.length >= 6) ||
+      (!isForYouPerspective && (matched.length > 0 || !usingProfilePersonalization))
+    ) {
+      reels = matched;
+    }
+  }
+
+  let unseenRemaining = reels.length;
+
+  if (effectiveTab !== 'vault') {
+    const impressionsByShortcode = userId
+      ? await listUserReelImpressions(
+          supabase,
+          userId,
+          reels.map((r) => r.shortcode)
+        )
+      : new Map<string, ReelImpressionRecord>();
+
+    if (params.sortBy === 'fresh_mix') {
+      if (isForYouPerspective) {
+        const forYouResult = buildForYouPersonalizationOrder({
+          reels,
+          impressionsByShortcode,
+          nicheKey: canonicalNicheKey || userRadarProfile?.niche_key || null,
+          interestTags: [...profileInterestTags, ...nicheMatchTags, ...dnaKeywordHints],
+          nicheKeywords: [
+            ...nicheFallbackKeywords,
+            ...(userRadarProfile?.niche_label ? [userRadarProfile.niche_label] : []),
+            ...(userRadarProfile?.voice_summary ? [userRadarProfile.voice_summary] : []),
+          ],
+          trackedHandles: userTrackedSet,
+          seed: params.seed || 'default-session',
+          nowMs,
+        });
+        reels = forYouResult.orderedReels;
+        unseenRemaining = forYouResult.unseenRemaining;
+      } else {
+        const freshMixResult = buildFreshMixOrder({
+          reels,
+          impressionsByShortcode,
+          seed: params.seed || 'default-session',
+          nowMs,
+        });
+        reels = freshMixResult.orderedReels;
+        unseenRemaining = freshMixResult.unseenRemaining;
+      }
+    } else if (impressionsByShortcode.size > 0) {
+      // Respect permanent Skip/Hide even on non-Fresh-Mix sorts
+      reels = reels.filter((r) => impressionsByShortcode.get(r.shortcode)?.interaction !== 'skipped');
+      unseenRemaining = reels.filter((r) => {
+        const imp = impressionsByShortcode.get(r.shortcode);
+        if (!imp) return true;
+        const lastMs = Date.parse(imp.last_seen_at);
+        return !Number.isFinite(lastMs) || nowMs - lastMs > 14 * 24 * 60 * 60 * 1000;
+      }).length;
+    }
+  }
+
+  if (params.sortBy && params.sortBy !== 'fresh_mix') {
+    reels = sortSearchReels({
+      reels,
+      sort: params.sortBy,
+    });
+  }
+
+  const totalMatchingCount = reels.length;
+  const pagedReels = reels.slice(offset, offset + limit);
+  const nextOffset = offset + pagedReels.length;
+  const hasMoreInDb = nextOffset < totalMatchingCount;
+
+  // Non-blocking, credit-capped unseen pool rotation ONLY when explicitly opted-in by HTTP GET /api/reels/feed
+  if (
+    params.allowBackgroundUnseenRotation === true &&
+    !deps?.skipBackgroundWorkers &&
+    params.sortBy === 'fresh_mix' &&
+    effectiveTab === 'all' &&
+    unseenRemaining < 12 &&
+    getScrapeCreatorsApiKey(deps?.env ?? process.env)
+  ) {
+    const rotationKey = canonicalNicheKey || 'global_discovery';
+    const lastTriggered = recentUnseenRotationTriggers.get(rotationKey) || 0;
+    if (nowMs - lastTriggered > 5 * 60 * 1000 && !inFlightBootstraps.has(rotationKey)) {
+      recentUnseenRotationTriggers.set(rotationKey, nowMs);
+      const effectiveLabel =
+        userRadarProfile?.niche_label ||
+        (canonicalNicheKey ? canonicalNicheKey.replace(/_/g, ' ') : 'viral reels');
+      void runHighViewNicheDiscoveryBatch(
+        {
+          nicheLabel: effectiveLabel,
+          nicheKey: canonicalNicheKey || 'viral_reels',
+          interestTags: userRadarProfile?.interest_tags || [],
+          minViews: effectiveDiscoveryMinViews,
+          maxApiCalls: 3,
+          targetFillReels: 12,
+          requireUnseenForNiche: true,
+          updateScoutTimestamp: false,
+        },
+        { ...deps, skipBackgroundWorkers: true }
+      ).catch((err) => {
+        console.warn(
+          `[FreshMixRotation] Background unseen rotation warning for ${rotationKey}:`,
+          err instanceof Error ? err.message : err
+        );
+      });
+    }
+  }
+
+  return {
+    reels: pagedReels,
+    totalMatchingCount,
+    total_matching: totalMatchingCount,
+    offset,
+    hasMoreInDb,
+    has_more_local: hasMoreInDb,
+    nextOffset,
+    unseen_remaining: unseenRemaining,
+    creators,
+    trackedHandles: userTrackedHandles,
+    backgroundRefreshedShortcodes: [],
+    backgroundRepairedThumbShortcodes: [],
+  };
+}
+
+/**
+ * Fetches the best Outlier Winner for the Start Page banner directly from Supabase `global_reels`.
+ * STRICT PERSONAL-HANDLE RULE (Outcome 2):
+ * - Filters strictly to `creator_handle === myNormalizedInstagramHandle`.
+ * - NEVER falls back to global VideoRadar Reels, tracked competitor handles, or other creators' Vault Reels!
+ * - If the user has not linked/synced their own Instagram handle (or has 0 synced personal Reels),
+ *   returns `{ reel: null, creator: null, source: null, ownHandle }` so the Start Page displays the personal connect CTA.
+ */
+export async function getDashboardOutlierWinner(
+  params: { userId?: string | null; ownHandle?: string | null },
+  deps?: ReelsServiceDependencies
+): Promise<{
+  reel: GlobalReelRow | null;
+  creator: GlobalCreatorRow | null;
+  source: 'own_handle' | null;
+  ownHandle: string | null;
+}> {
+  const supabase = requireSupabase(deps);
+  const ownHandle = normalizeInstagramHandle(params.ownHandle);
+
+  if (!ownHandle) {
+    return { reel: null, creator: null, source: null, ownHandle: null };
+  }
+
+  const { data } = await supabase
+    .from('global_reels')
+    .select('*')
+    .eq('creator_handle', ownHandle)
+    .order('outlier_score', { ascending: false, nullsFirst: false })
+    .limit(15);
+
+  const personalRows = ((data || []) as GlobalReelRow[]).filter(
+    (r) =>
+      normalizeInstagramHandle(r.creator_handle) === ownHandle &&
+      r.media_unavailable !== true &&
+      !unavailableMediaShortcodes.has(r.shortcode)
+  );
+
+  if (personalRows.length === 0) {
+    return { reel: null, creator: null, source: null, ownHandle };
+  }
+
+  const sorted = [...personalRows].sort((a, b) => {
+    const ao = a.outlier_score ?? 0;
+    const bo = b.outlier_score ?? 0;
+    if (bo !== ao) return bo - ao;
+    return (b.views || 0) - (a.views || 0);
+  });
+  const best = sorted[0];
+
+  let creator: GlobalCreatorRow | null = null;
+  const { data: creatorRaw } = await supabase
+    .from('global_creators')
+    .select('*')
+    .eq('handle', ownHandle)
+    .maybeSingle();
+  creator = (creatorRaw as GlobalCreatorRow | null) ?? null;
+
+  return {
+    reel: {
+      ...best,
+      ...(!best.thumb_r2_url
+        ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(best.shortcode)}/thumb` }
+        : {}),
+    },
+    creator,
+    source: 'own_handle',
+    ownHandle,
+  };
+}
+
+export async function listTrackedCreators(
+  userId?: string | null,
+  deps?: ReelsServiceDependencies
+): Promise<GlobalCreatorRow[]> {
+  const supabase = requireSupabase(deps);
+  const [creatorsRes, trackedHandles] = await Promise.all([
+    supabase
+      .from('global_creators')
+      .select('*')
+      .order('last_synced_at', { ascending: false, nullsFirst: false })
+      .limit(100),
+    userId ? listUserTrackedHandles(userId, deps) : Promise.resolve([]),
+  ]);
+  if (creatorsRes.error) {
+    throw new Error(`Failed to list tracked creators: ${creatorsRes.error.message}`);
+  }
+  const trackedSet = new Set(trackedHandles);
+  return ((creatorsRes.data || []) as GlobalCreatorRow[]).map((c) => ({
+    ...c,
+    display_name: c.display_name || c.full_name || c.handle,
+    full_name: c.full_name || c.display_name || c.handle,
+    is_tracked: trackedSet.has(c.handle.toLowerCase()),
+  }));
+}
+
+export async function toggleReelVaultSaved(
+  rawShortcode: string,
+  saved: boolean,
+  deps?: ReelsServiceDependencies & { userId?: string | null; savedFrom?: string }
+): Promise<GlobalReelRow | null> {
+  const shortcode = extractExactInstagramShortcode(rawShortcode);
+  if (!shortcode) {
+    throw new Error('Invalid Instagram Reel shortcode.');
+  }
+  const userId = (deps?.userId || '').trim();
+  if (saved) {
+    const res = await saveUserVaultReel(
+      { userId, shortcode, savedFrom: deps?.savedFrom || 'manual' },
+      deps
+    );
+    return res.reel;
+  }
+  await removeUserVaultReel({ userId, shortcode }, deps);
+  const supabase = requireSupabase(deps);
+  const { data: existingRaw } = await supabase
+    .from('global_reels')
+    .select('*')
+    .eq('shortcode', shortcode)
+    .maybeSingle();
+  const existing = existingRaw as GlobalReelRow | null;
+  if (!existing) return null;
+  if (!userId) {
+    const [updated] = await safeMergeUpsertReels(supabase, [{ shortcode, vault_saved: false }]);
+    return updated;
+  }
+  return { ...existing, vault_saved: false };
+}
+
+/**
+ * Fetches and stores the spoken transcript for a Reel via ScrapeCreators
+ * `/v2/instagram/media/transcript` when `transcript` is empty.
+ */
+export async function ensureReelTranscript(
+  rawShortcode: string,
+  deps?: ReelsServiceDependencies
+): Promise<{ transcript: string; cached: boolean; reel: GlobalReelRow | null }> {
+  const shortcode = extractExactInstagramShortcode(rawShortcode);
+  if (!shortcode) {
+    throw new Error('Invalid Instagram Reel shortcode.');
+  }
+  const supabase = requireSupabase(deps);
+  const nowIso = new Date((deps?.nowMs ?? Date.now)()).toISOString();
+
+  const { data: existingRaw } = await supabase
+    .from('global_reels')
+    .select('*')
+    .eq('shortcode', shortcode)
+    .maybeSingle();
+  const existing = existingRaw as GlobalReelRow | null;
+
+  if (existing?.transcript && existing.transcript.trim().length > 0) {
+    return {
+      transcript: existing.transcript.trim(),
+      cached: true,
+      reel: existing,
+    };
+  }
+
+  const permalink = existing?.permalink || buildCanonicalReelPermalink(shortcode);
+  const payload = await fetchScrapeCreatorsJson(
+    `/v2/instagram/media/transcript?url=${encodeURIComponent(permalink)}`,
+    deps
+  );
+
+  const root = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+  let transcriptText = '';
+
+  if (typeof root.transcript === 'string') {
+    transcriptText = root.transcript.trim();
+  } else if (Array.isArray(root.transcripts) && root.transcripts.length > 0) {
+    transcriptText = root.transcripts
+      .map((entry) => {
+        if (typeof entry === 'string') return entry.trim();
+        if (entry && typeof entry === 'object') {
+          const obj = entry as Record<string, unknown>;
+          return String(obj.text || obj.transcript || '').trim();
+        }
+        return '';
+      })
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+  } else if (typeof root.text === 'string') {
+    transcriptText = root.text.trim();
+  } else if (root.data && typeof root.data === 'object') {
+    const dataObj = root.data as Record<string, unknown>;
+    if (typeof dataObj.transcript === 'string') {
+      transcriptText = dataObj.transcript.trim();
+    } else if (typeof dataObj.text === 'string') {
+      transcriptText = dataObj.text.trim();
+    }
+  }
+
+  if (existing && transcriptText) {
+    const [updated] = await safeMergeUpsertReels(
+      supabase,
+      [{ shortcode, transcript: transcriptText, updated_at: nowIso }],
+      { nowIso }
+    );
+    return {
+      transcript: transcriptText,
+      cached: false,
+      reel: updated,
+    };
+  }
+
+  return {
+    transcript: transcriptText,
+    cached: false,
+    reel: existing,
+  };
+}
+
+/**
+ * Predictive API Expansion (`POST /api/reels/load-more`, Outcome 4):
+ * - Triggered silently in the background when the user is within 1 page of running out of matching DB rows.
+ * - For `tab === 'tracked'` (or explicit `channels`): fetches the next page of Reels for tracked creators
+ *   via `/v1/instagram/user/reels` using `next_max_id`/`max_id` (or `page`).
+ * - For `tab === 'all'` (niche view): fetches `/v2/instagram/reels/search?query=${kw}&page=${page}` (pages 1..11).
+ * - Mirrors covers in parallel batches of 6 via the R2 Worker Bridge, safe-merge-upserts into `global_reels`,
+ *   and stops cleanly once `page >= 11` or 0 new unseen shortcodes return.
+ */
+export async function loadMoreReelsFromApi(
+  params: {
+    userId?: string | null;
+    tab?: ReelsFeedTab;
+    nicheKey?: string | null;
+    nicheLabel?: string | null;
+    channels?: string[];
+    page?: number;
+    minViews?: number;
+  },
+  deps?: ReelsServiceDependencies
+): Promise<{
+  reels: GlobalReelRow[];
+  addedCount: number;
+  newly_added_count: number;
+  exhausted: boolean;
+  page: number;
+  nextPage: number | null;
+  creditsUsed: number;
+  discardedLowViewCount?: number;
+}> {
+  const rawPage =
+    typeof params.page === 'number' && Number.isFinite(params.page)
+      ? Math.max(1, Math.round(params.page))
+      : 2;
+
+  if (rawPage > 11) {
+    return {
+      reels: [],
+      addedCount: 0,
+      newly_added_count: 0,
+      exhausted: true,
+      page: rawPage,
+      nextPage: null,
+      creditsUsed: 0,
+    };
+  }
+
+  const effectiveTab: ReelsFeedTab = params.tab === 'tracked' ? 'tracked' : 'all';
+  const explicitChannels = Array.isArray(params.channels)
+    ? params.channels.map((c) => normalizeInstagramHandle(c)).filter(Boolean)
+    : [];
+  const rawNicheLabel = String(params.nicheLabel || params.nicheKey || '').trim();
+  const explicitNicheKey = normalizeNicheKey(params.nicheKey || rawNicheLabel);
+  const effectiveMinViews =
+    typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews >= 0
+      ? Math.max(0, Math.round(params.minViews))
+      : DEFAULT_DISCOVERY_MIN_VIEWS;
+
+  const lockKey = `${effectiveTab}:${explicitNicheKey || 'global'}:${explicitChannels.join(',')}:${rawPage}:${effectiveMinViews}`;
+  const existingInFlight = inFlightLoadMore.get(lockKey);
+  if (existingInFlight) {
+    return existingInFlight as Promise<{
+      reels: GlobalReelRow[];
+      addedCount: number;
+      newly_added_count: number;
+      exhausted: boolean;
+      page: number;
+      nextPage: number | null;
+      creditsUsed: number;
+      discardedLowViewCount?: number;
+    }>;
+  }
+
+  const work = (async () => {
+    const supabase = requireSupabase(deps);
+    const env = deps?.env ?? process.env;
+    const nowMs = (deps?.nowMs ?? Date.now)();
+    const nowIso = new Date(nowMs).toISOString();
+    const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+
+    if (!getScrapeCreatorsApiKey(env)) {
+      return {
+        reels: [],
+        addedCount: 0,
+        newly_added_count: 0,
+        exhausted: true,
+        page: rawPage,
+        nextPage: null,
+        creditsUsed: 0,
+      };
+    }
+
+    const userId = String(params.userId || '').trim();
+
+    // Branch A: Tracked Creators / Explicit Channel Chips pagination
+    // (Manually tracked channels remain exempt from the hard minViews ingestion drop so creator medians stay accurate!)
+    if (effectiveTab === 'tracked' || explicitChannels.length > 0) {
+      const targetHandles =
+        explicitChannels.length > 0
+          ? explicitChannels.slice(0, 3)
+          : userId
+            ? (await listUserTrackedHandles(userId, deps)).slice(0, 3)
+            : [];
+
+      if (targetHandles.length === 0) {
+        return {
+          reels: [],
+          addedCount: 0,
+          newly_added_count: 0,
+          exhausted: true,
+          page: rawPage,
+          nextPage: null,
+          creditsUsed: 0,
+        };
+      }
+
+      let creditsUsed = 0;
+      const newReelsAcc: GlobalReelRow[] = [];
+      let anyHandleHasMore = false;
+
+      for (const handle of targetHandles) {
+        const cursorState = creatorPaginationCursors.get(handle) || {
+          nextMaxId: null,
+          page: rawPage - 1,
+          exhausted: false,
+        };
+        if (cursorState.exhausted || cursorState.page >= 11) {
+          continue;
+        }
+
+        const nextPageNum = Math.min(11, Math.max(rawPage, cursorState.page + 1));
+        const querySuffix = cursorState.nextMaxId
+          ? `&max_id=${encodeURIComponent(cursorState.nextMaxId)}`
+          : `&page=${nextPageNum}`;
+
+        try {
+          const payload = await fetchScrapeCreatorsJson(
+            `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true${querySuffix}`,
+            deps
+          );
+          creditsUsed += 1;
+          const parsedList = parseScrapeCreatorsUserReelsPayload(payload, handle);
+          const nextMaxId = extractScrapeCreatorsNextMaxId(payload);
+
+          const { data: existingCreatorReelsRaw } = await supabase
+            .from('global_reels')
+            .select('shortcode, views, thumb_r2_url')
+            .eq('creator_handle', handle);
+          const existingList = (existingCreatorReelsRaw || []) as Array<
+            Pick<GlobalReelRow, 'shortcode' | 'views' | 'thumb_r2_url'>
+          >;
+          const existingCodeSet = new Set(existingList.map((r) => r.shortcode));
+          const unseenItems = parsedList.filter((item) => !existingCodeSet.has(item.shortcode));
+
+          if (unseenItems.length === 0) {
+            creatorPaginationCursors.set(handle, {
+              nextMaxId: null,
+              page: nextPageNum,
+              exhausted: true,
+            });
+            continue;
+          }
+
+          const hasMoreForHandle = Boolean(nextMaxId || unseenItems.length > 0) && nextPageNum < 11;
+          if (hasMoreForHandle) anyHandleHasMore = true;
+          creatorPaginationCursors.set(handle, {
+            nextMaxId,
+            page: nextPageNum,
+            exhausted: !hasMoreForHandle,
+          });
+
+          const thumbByCode = await mirrorImagesInBatches(
+            unseenItems.map((item) => ({
+              id: item.shortcode,
+              sourceUrl: item.thumbSourceUrl,
+              key: `thumbs/${item.shortcode}.jpg`,
+              existingUrl: null,
+            })),
+            {
+              ...deps?.r2Options,
+              batchSize: 6,
+              mirrorFn: mirrorImg,
+            }
+          );
+
+          const allViews = [
+            ...existingList.map((r) => r.views),
+            ...unseenItems.map((r) => r.views),
+          ];
+          const medianViews = computeMedianViews(allViews);
+
+          for (const item of unseenItems) {
+            rememberEphemeralMediaUrls(
+              item.shortcode,
+              { videoUrl: item.videoSourceUrl, thumbUrl: item.thumbSourceUrl },
+              nowMs
+            );
+          }
+
+          const saved = await safeMergeUpsertReels(
+            supabase,
+            unseenItems.map((item) => ({
+              shortcode: item.shortcode,
+              permalink: buildCanonicalReelPermalink(item.shortcode),
+              creator_handle: handle,
+              title: item.title,
+              caption: item.caption || null,
+              thumb_r2_url: thumbByCode.get(item.shortcode) ?? null,
+              views: item.views,
+              likes: item.likes,
+              comments: item.comments,
+              outlier_score: computeOutlierScore(item.views, medianViews),
+              outlier_basis: 'creator',
+              source_type: 'channel_sync',
+              posted_at: item.postedAt,
+              last_stats_refresh_at: nowIso,
+              ...(item.audioId ? { audio_id: item.audioId } : {}),
+              updated_at: nowIso,
+            })),
+            { nowIso }
+          );
+
+          await extractAndUpsertAudioToSupabase(
+            supabase,
+            extractRawItemsFromScrapeCreatorsPayload(payload),
+            [`@${handle}`],
+            false,
+            { nowIso }
+          ).catch(() => undefined);
+
+          for (const r of saved) {
+            newReelsAcc.push({
+              ...r,
+              ...(!r.thumb_r2_url
+                ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(r.shortcode)}/thumb` }
+                : {}),
+            });
+          }
+        } catch (err) {
+          console.warn(
+            `[ReelsLoadMore] Channel load-more warning for @${handle}:`,
+            err instanceof Error ? err.message : err
+          );
+        }
+      }
+
+      const exhausted = newReelsAcc.length === 0 || !anyHandleHasMore || rawPage >= 11;
+      return {
+        reels: newReelsAcc,
+        addedCount: newReelsAcc.length,
+        newly_added_count: newReelsAcc.length,
+        exhausted,
+        page: rawPage,
+        nextPage: exhausted ? null : rawPage + 1,
+        creditsUsed,
+      };
+    }
+
+    // Branch B: High-View Niche Discovery Pagination (Popular Search -> Creator Snowball -> Fallback)
+    let profile: UserRadarProfileRow | null = null;
+    if (!explicitNicheKey && userId) {
+      profile = await getUserRadarProfile(userId, deps);
+    }
+    const effectiveNicheLabel =
+      rawNicheLabel || profile?.niche_label || explicitNicheKey.replace(/_/g, ' ') || 'viral reels';
+    const canonicalNicheKey =
+      explicitNicheKey || normalizeNicheKey(effectiveNicheLabel) || 'creator_content';
+
+    const batchRes = await runHighViewNicheDiscoveryBatch(
+      {
+        nicheLabel: effectiveNicheLabel,
+        nicheKey: canonicalNicheKey,
+        interestTags: profile?.interest_tags || [],
+        minViews: effectiveMinViews,
+        maxApiCalls: 3,
+        targetFillReels: DISCOVERY_TARGET_FILL_REELS,
+        requireUnseenForNiche: true,
+        updateScoutTimestamp: false,
+        page: rawPage,
+      },
+      deps
+    );
+
+    const formattedReels = batchRes.reels.map((r) => ({
+      ...r,
+      ...(!r.thumb_r2_url
+        ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(r.shortcode)}/thumb` }
+        : {}),
+    }));
+
+    const exhausted = formattedReels.length === 0 || batchRes.exhausted || rawPage >= 11;
+    return {
+      reels: formattedReels,
+      addedCount: formattedReels.length,
+      newly_added_count: formattedReels.length,
+      exhausted,
+      page: rawPage,
+      nextPage: exhausted ? null : rawPage + 1,
+      creditsUsed: batchRes.creditsUsed,
+      discardedLowViewCount: batchRes.discardedLowViewCount,
+    };
+  })();
+
+  inFlightLoadMore.set(lockKey, work);
+  try {
+    return await work;
+  } finally {
+    inFlightLoadMore.delete(lockKey);
+  }
+}
+
+function buildDeterministicReelAiBreakdown(input: {
+  title: string;
+  creatorHandle: string;
+  caption: string;
+  transcript: string;
+  views: number;
+  likes: number;
+  comments: number;
+  outlierScore: number | null;
+  engagementRate: number;
+  nowIso: string;
+}): ReelAiBreakdown {
+  const hookLine =
+    cleanCaptionHookLine(input.transcript || input.caption || input.title, 110) ||
+    input.title ||
+    'Immediate visual pattern interrupt in the first 2 seconds.';
+  const outlierText =
+    typeof input.outlierScore === 'number' && input.outlierScore > 0
+      ? `${input.outlierScore.toFixed(1)}x outlier performance (${input.views.toLocaleString()} views)`
+      : `${input.views.toLocaleString()} views (${input.engagementRate.toFixed(2)}% engagement)`;
+
+  return {
+    hookMechanics: `Opens immediately on a high-curiosity claim ("${hookLine}") with zero throat-clearing, forcing viewers to stay for the visual proof.`,
+    pacingAndRetentionBeats: [
+      'Alternates dense explanation sentences with short 1–5 word punch beats every 2.5–3.5 seconds so viewer attention never plateaus.',
+      'Pairs each spoken claim with an immediate visual state change or B-roll cutaway to sustain watch-through.',
+    ],
+    visualLightingEditingStyle:
+      'High-contrast vertical framing with tight subject separation, clean on-screen caption anchors, and purposeful B-roll cutaways synchronized to spoken emphasis.',
+    storyStructure:
+      '3-act short-form arc: (1) Pattern-interrupt problem/hook -> (2) Rapid visual proof & escalation -> (3) Crisp payoff takeaway.',
+    whyItOutperformed: `Achieved ${outlierText} by pairing an immediately relatable pain point for @${input.creatorHandle}'s audience with tangible proof in under 45 seconds.`,
+    reusableTakeaway:
+      'Lead with your sharpest visual result or contrarian claim in sentence one, then insert a short 2–4 word reset beat before revealing the step-by-step mechanism.',
+    generatedAt: input.nowIso,
+  };
+}
+
+/**
+ * In-Popup AI Video Analysis (`POST /api/reels/:shortcode/analyze`, Outcome 5):
+ * - If `reel.ai_breakdown` already exists in Supabase and `!opts?.force`, returns the stored breakdown immediately (0 AI tokens!).
+ * - Otherwise gathers real Reel context (transcript via `/v2/instagram/media/transcript`, full caption, outlier metrics, cached R2 MP4 metadata),
+ *   generates a structured 6-part creator breakdown via server-side Gemini (`gemini-4-hydrogen`),
+ *   persists it to `global_reels.ai_breakdown` in Supabase, and returns it.
+ */
+export async function analyzeReelWithAi(
+  rawShortcode: string,
+  opts?: { force?: boolean; dnaEnvelopeBlock?: string },
+  deps?: ReelsServiceDependencies
+): Promise<{
+  breakdown: ReelAiBreakdown;
+  reel: GlobalReelRow;
+  cached: boolean;
+}> {
+  const shortcode = extractExactInstagramShortcode(rawShortcode);
+  if (!shortcode) {
+    throw new Error('Invalid Instagram Reel shortcode.');
+  }
+
+  const supabase = requireSupabase(deps);
+  const env = deps?.env ?? process.env;
+  const nowIso = new Date((deps?.nowMs ?? Date.now)()).toISOString();
+
+  const { data: existingRaw } = await supabase
+    .from('global_reels')
+    .select('*')
+    .eq('shortcode', shortcode)
+    .maybeSingle();
+  let reel = (existingRaw as GlobalReelRow | null) ?? null;
+
+  if (!reel) {
+    const ingested = await ingestReelByUrl({ shortcode }, deps);
+    reel = ingested.reel;
+  }
+
+  // Zero-token fast path if ai_breakdown is already stored in Supabase
+  if (!opts?.force && reel.ai_breakdown) {
+    const existingBreakdown = normalizeReelAiBreakdown(reel.ai_breakdown);
+    if (existingBreakdown) {
+      return {
+        breakdown: existingBreakdown,
+        reel,
+        cached: true,
+      };
+    }
+  }
+
+  // Self-heal missing/zero stats from `/v1/instagram/post?include_play_count=true` before running AI analysis
+  if ((reel.views === null || reel.views <= 0) && getScrapeCreatorsApiKey(env)) {
+    try {
+      const permalink = reel.permalink || buildCanonicalReelPermalink(shortcode);
+      const postPayload = await fetchScrapeCreatorsJson(
+        `/v1/instagram/post?url=${encodeURIComponent(permalink)}&cache_max_age=7d&include_play_count=true&download_media=false`,
+        deps
+      );
+      const parsed = parseScrapeCreatorsPostPayload(postPayload, shortcode);
+      if (parsed) {
+        rememberEphemeralMediaUrls(
+          shortcode,
+          { videoUrl: parsed.videoSourceUrl, thumbUrl: parsed.thumbSourceUrl },
+          (deps?.nowMs ?? Date.now)()
+        );
+        const healed = await selfHealReelFromParsedPost(supabase, reel, parsed, nowIso);
+        if (healed) {
+          reel = healed;
+        }
+      }
+    } catch {
+      // Non-fatal: continue with stored stats if post lookup fails
+    }
+  }
+
+  // Gather transcript if missing (best-effort; never fail analysis if transcript endpoint is unavailable)
+  let transcriptText = (reel.transcript || '').trim();
+  if (!transcriptText && getScrapeCreatorsApiKey(env)) {
+    try {
+      const trRes = await ensureReelTranscript(shortcode, deps);
+      transcriptText = trRes.transcript || '';
+      if (trRes.reel) {
+        reel = trRes.reel;
+      }
+    } catch {
+      // Continue with caption + outlier metrics if transcript is unavailable
+    }
+  }
+
+  const analysisInput = {
+    shortcode,
+    title: reel.title || deriveHumanReadableReelTitle(reel.caption, reel.posted_at, shortcode),
+    creatorHandle: reel.creator_handle || 'unknown',
+    caption: reel.caption || '',
+    transcript: transcriptText,
+    views: reel.views || 0,
+    likes: reel.likes || 0,
+    comments: reel.comments || 0,
+    outlierScore: reel.outlier_score ?? null,
+    engagementRate:
+      reel.engagement_rate || computeEngagementRate(reel.views, reel.likes || 0, reel.comments || 0),
+  };
+
+  const fallbackBreakdown = buildDeterministicReelAiBreakdown({
+    ...analysisInput,
+    nowIso,
+  });
+
+  let breakdown: ReelAiBreakdown = fallbackBreakdown;
+
+  if (deps?.analyzeReelBreakdown) {
+    const custom = await deps.analyzeReelBreakdown(analysisInput);
+    breakdown = normalizeReelAiBreakdown({ ...custom, generatedAt: custom.generatedAt || nowIso }) || fallbackBreakdown;
+  } else {
+    const apiKey = (env.GEMINI_API_KEY || '').trim();
+    if (apiKey) {
+      try {
+        const ai = new GoogleGenAI({
+          apiKey,
+          httpOptions: {
+            headers: { 'User-Agent': 'aistudio-build' },
+          },
+        });
+
+        const response = await ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: `Analyze this Instagram Reel and produce a tactical 6-part creator breakdown explaining why it worked and how to adapt its structure.\n\nReel Context:\n- Creator: @${analysisInput.creatorHandle}\n- Title / Hook: ${analysisInput.title}\n- Outlier Score: ${analysisInput.outlierScore !== null ? `${analysisInput.outlierScore}x` : 'Niche Winner'}\n- Views: ${analysisInput.views.toLocaleString()} | Likes: ${analysisInput.likes.toLocaleString()} | Comments: ${analysisInput.comments.toLocaleString()} | Engagement Rate: ${analysisInput.engagementRate}%\n- Spoken Transcript: ${analysisInput.transcript || '(No spoken transcript detected — analyze visual/caption hook & pacing)'}\n- Full Caption: ${analysisInput.caption || '(No caption)'}\n\nProvide concrete, specific observations for each field (2-3 sharp sentences per field). For reusableTakeaway and hook adaptation, keep only the winning pacing/structural mechanics and translate 100% of the angle directly into the creator's Brand DNA.`,
+          config: {
+            ...(opts?.dnaEnvelopeBlock ? { systemInstruction: opts.dnaEnvelopeBlock } : {}),
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                hookMechanics: { type: Type.STRING },
+                pacingAndRetentionBeats: { type: Type.STRING },
+                visualLightingEditingStyle: { type: Type.STRING },
+                storyStructure: { type: Type.STRING },
+                whyItOutperformed: { type: Type.STRING },
+                reusableTakeaway: { type: Type.STRING },
+              },
+              required: [
+                'hookMechanics',
+                'pacingAndRetentionBeats',
+                'visualLightingEditingStyle',
+                'storyStructure',
+                'whyItOutperformed',
+                'reusableTakeaway',
+              ],
+            },
+          },
+        });
+
+        const rawText = (response.text || '').trim();
+        const parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+        const normalized = normalizeReelAiBreakdown({
+          ...parsed,
+          generatedAt: nowIso,
+        });
+        if (normalized) {
+          breakdown = normalized;
+        }
+      } catch (err) {
+        console.warn(
+          `[ReelAiAnalyze] Gemini breakdown fallback used for ${shortcode}:`,
+          err instanceof Error ? err.message : err
+        );
+      }
+    }
+  }
+
+  const [updatedReel] = await safeMergeUpsertReels(
+    supabase,
+    [
+      {
+        shortcode,
+        ai_breakdown: breakdown as unknown as Record<string, unknown>,
+        ...(transcriptText ? { transcript: transcriptText } : {}),
+        updated_at: nowIso,
+      },
+    ],
+    { nowIso }
+  );
+
+  return {
+    breakdown,
+    reel: updatedReel || { ...reel, ai_breakdown: breakdown },
+    cached: false,
+  };
+}
+
+// ============================================================================
+// ONBOARDING AI ANALYSIS + DB-FIRST BACKGROUND VIDEORADAR BOOTSTRAP ENGINE
+// ============================================================================
+
+const OPTIONAL_USER_RADAR_COLUMNS = [
+  'voice_summary',
+  'interest_tags',
+  'radar_status',
+  'radar_seeded_count',
+  'seeded_at',
+  'radar_last_error',
+  'updated_at',
+];
+
+const OPTIONAL_NICHE_LOG_COLUMNS = [
+  'last_scouted_at',
+  'niche_label',
+  'generated_keywords',
+  'sub_tags',
+  'query_cursors',
+  'suggested_terms',
+  'used_queries',
+  'snowball_handles',
+  'synced_handles',
+  'reels_discovered',
+];
+
+/**
+ * Normalizes a topic/interest tag into a clean lowercase hyphenated slug (e.g. "color-grading").
+ */
+export function normalizeInterestTag(raw: string | null | undefined): string {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, ' ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
+export function normalizeInterestTagsList(raw: unknown, maxItems = 6): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const slug = normalizeInterestTag(typeof item === 'string' ? item : String(item || ''));
+    if (!slug || slug.length < 2 || seen.has(slug)) continue;
+    seen.add(slug);
+    out.push(slug);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+/**
+ * Builds the full set of tag variations (canonical snake_case niche_key, hyphenated interest slugs,
+ * and snake_case interest equivalents) for matching `global_reels.niche_tags` reliably.
+ */
+export function buildExpandedRadarMatchTags(
+  nicheKey: string,
+  interestTags: readonly string[] = []
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (raw: string | null | undefined) => {
+    const trimmed = String(raw || '').trim().toLowerCase();
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    out.push(trimmed);
+  };
+
+  const canonical = normalizeNicheKey(nicheKey);
+  if (canonical) {
+    add(canonical);
+    add(canonical.replace(/_/g, '-'));
+  }
+  for (const tag of interestTags) {
+    const slug = normalizeInterestTag(tag);
+    if (slug) {
+      add(slug);
+      const snake = normalizeNicheKey(slug);
+      if (snake) add(snake);
+    }
+  }
+  return out;
+}
+
+function buildDeterministicOnboardingRadarProfile(
+  input: OnboardingRadarAnalysisInput
+): OnboardingRadarAnalysisResult {
+  const nicheCandidates = [
+    ...(Array.isArray(input.customNiches) ? input.customNiches : []),
+    ...(Array.isArray(input.niches) ? input.niches : []),
+    input.niche || '',
+  ]
+    .map((s) => String(s || '').trim())
+    .filter(Boolean);
+
+  const primaryLabel = nicheCandidates[0] || 'Creator Content & Short-Form Video';
+  const niche_label = primaryLabel.slice(0, 90);
+  const niche_key = normalizeNicheKey(niche_label) || 'creator_content';
+
+  const voices = Array.isArray(input.brandVoices)
+    ? input.brandVoices.map((v) => String(v || '').trim()).filter(Boolean)
+    : [];
+  const cadence = String(input.speakingCadence || '').trim();
+  const explicitVoiceDna = String(input.voiceDnaSummary || '').trim();
+  const voiceParts: string[] = [];
+  if (explicitVoiceDna) {
+    voiceParts.push(explicitVoiceDna);
+  } else {
+    if (voices.length > 0) voiceParts.push(`Tone: ${voices.slice(0, 3).join(', ')}.`);
+    if (cadence) voiceParts.push(`Cadence: ${cadence}.`);
+    if (input.targetAudience?.trim()) {
+      voiceParts.push(`Speaks directly to ${input.targetAudience.trim().slice(0, 120)}.`);
+    }
+  }
+  const voice_summary =
+    voiceParts.join(' ').trim().slice(0, 360) ||
+    `Direct, practical ${niche_label} creator voice built for high-retention short-form Reels.`;
+
+  const rawTagSources = [
+    ...(Array.isArray(input.customNiches) ? input.customNiches : []),
+    ...(Array.isArray(input.niches) ? input.niches : []),
+    ...(Array.isArray(input.occupationsSkills) ? input.occupationsSkills : []),
+    ...(Array.isArray(input.businessModels) ? input.businessModels : []),
+    ...niche_label.split(/[,/&+]+/),
+  ];
+
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  const pushTag = (raw: string) => {
+    const slug = normalizeInterestTag(raw);
+    if (!slug || slug.length < 3 || seen.has(slug)) return;
+    seen.add(slug);
+    tags.push(slug);
+  };
+
+  for (const source of rawTagSources) {
+    pushTag(source);
+    if (tags.length >= 6) break;
+  }
+
+  // Pad to at least 4 tags using meaningful words from label/audience/offer
+  if (tags.length < 4) {
+    const extraWords = `${niche_label} ${input.targetAudience || ''} ${input.coreOffer || ''}`
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4 && !['with', 'that', 'this', 'from', 'your', 'about'].includes(w));
+    for (const w of extraWords) {
+      pushTag(w);
+      if (tags.length >= 4) break;
+    }
+  }
+
+  const defaults = ['short-form-video', 'content-strategy', 'viral-hooks', 'creator-growth'];
+  for (const fallback of defaults) {
+    if (tags.length >= 4) break;
+    pushTag(fallback);
+  }
+
+  return {
+    niche_label,
+    niche_key,
+    voice_summary,
+    interest_tags: tags.slice(0, 6),
+  };
+}
+
+/**
+ * Runs ONE structured server-side Gemini analysis (`gemini-4-hydrogen`) on onboarding inputs
+ * to produce `niche_label`, `niche_key`, `voice_summary`, and 4–6 normalized `interest_tags`.
+ */
+export async function analyzeOnboardingRadarProfile(
+  input: OnboardingRadarAnalysisInput,
+  deps?: ReelsServiceDependencies
+): Promise<OnboardingRadarAnalysisResult> {
+  const fallback = buildDeterministicOnboardingRadarProfile(input);
+
+  if (deps?.analyzeOnboardingProfile) {
+    const custom = await deps.analyzeOnboardingProfile(input);
+    const label = String(custom.niche_label || '').trim().slice(0, 90) || fallback.niche_label;
+    const key = normalizeNicheKey(custom.niche_key || label) || fallback.niche_key;
+    const tags = normalizeInterestTagsList(custom.interest_tags, 6);
+    const paddedTags =
+      tags.length >= 4
+        ? tags
+        : normalizeInterestTagsList([...tags, ...fallback.interest_tags], 6);
+    return {
+      niche_label: label,
+      niche_key: key,
+      voice_summary: String(custom.voice_summary || '').trim().slice(0, 360) || fallback.voice_summary,
+      interest_tags: paddedTags,
+    };
+  }
+
+  const env = deps?.env ?? process.env;
+  const apiKey = (env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    return fallback;
+  }
+
+  try {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: { 'User-Agent': 'aistudio-build' },
+      },
+    });
+
+    const summaryPayload = {
+      niche: input.niche || '',
+      niches: (input.niches || []).slice(0, 6),
+      customNiches: (input.customNiches || []).slice(0, 6),
+      occupationsSkills: (input.occupationsSkills || []).slice(0, 6),
+      businessModels: (input.businessModels || []).slice(0, 4),
+      brandVoices: (input.brandVoices || []).slice(0, 5),
+      speakingCadence: input.speakingCadence || '',
+      targetAudience: (input.targetAudience || '').slice(0, 240),
+      coreOffer: (input.coreOffer || '').slice(0, 240),
+      primaryGrowthObjective: input.primaryGrowthObjective || '',
+      voiceDnaSummary: (input.voiceDnaSummary || '').slice(0, 280),
+      writingSample: (input.writingSample || '').slice(0, 360),
+    };
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: `Analyze this creator onboarding profile and return clean structured VideoRadar metadata:\n${JSON.stringify(summaryPayload)}\n\nRules:\n- niche_label: 2 to 6 words, crisp human-readable niche (e.g., "Solo Filmmaking & Camera Lighting").\n- voice_summary: 1 to 2 concise sentences capturing their speaking tone, cadence, and Voice DNA.\n- interest_tags: 4 to 6 specific lowercase hyphenated topic slugs (e.g., "color-grading", "davinci-resolve", "sony-cameras", "cinematic-lighting") that match high-performing Instagram Reels sub-topics in their niche.`,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            niche_label: { type: Type.STRING },
+            voice_summary: { type: Type.STRING },
+            interest_tags: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+          },
+          required: ['niche_label', 'voice_summary', 'interest_tags'],
+        },
+      },
+    });
+
+    const rawText = (response.text || '').trim();
+    const parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+    const niche_label =
+      typeof parsed.niche_label === 'string' && parsed.niche_label.trim().length >= 3
+        ? parsed.niche_label.trim().slice(0, 90)
+        : fallback.niche_label;
+    const niche_key = normalizeNicheKey(niche_label) || fallback.niche_key;
+    const voice_summary =
+      typeof parsed.voice_summary === 'string' && parsed.voice_summary.trim().length >= 8
+        ? parsed.voice_summary.trim().slice(0, 360)
+        : fallback.voice_summary;
+    const aiTags = normalizeInterestTagsList(parsed.interest_tags, 6);
+    const interest_tags =
+      aiTags.length >= 4
+        ? aiTags
+        : normalizeInterestTagsList([...aiTags, ...fallback.interest_tags], 6);
+
+    return {
+      niche_label,
+      niche_key,
+      voice_summary,
+      interest_tags,
+    };
+  } catch (err) {
+    console.warn(
+      '[RadarAnalyze] Gemini onboarding analysis fallback used:',
+      err instanceof Error ? err.message : err
+    );
+    return fallback;
+  }
+}
+
+async function upsertNicheSyncLog(
+  supabase: SupabaseClient,
+  row: NicheSyncLogRow
+): Promise<void> {
+  const cleanKey = normalizeNicheKey(row.niche_key);
+  if (cleanKey) {
+    const prevMem = nicheDiscoveryStateMemory.get(cleanKey);
+    nicheDiscoveryStateMemory.set(cleanKey, {
+      ...prevMem,
+      ...row,
+      niche_key: cleanKey,
+    });
+  }
+
+  let payload: Array<Record<string, unknown>> = [{ ...(row as unknown as Record<string, unknown>) }];
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      const { error } = await supabase
+        .from('niche_sync_log')
+        .upsert(payload[0], { onConflict: 'niche_key' });
+      if (!error) return;
+      const { stripped, removedAny } = stripUnknownColumnFromRows(
+        payload,
+        String(error.message || ''),
+        OPTIONAL_NICHE_LOG_COLUMNS
+      );
+      if (!removedAny) return;
+      payload = stripped;
+    } catch {
+      return;
+    }
+  }
+}
+
+export async function getUserRadarProfile(
+  userId: string,
+  deps?: ReelsServiceDependencies
+): Promise<UserRadarProfileRow | null> {
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return null;
+
+  try {
+    const supabase = requireSupabase(deps);
+    const { data, error } = await supabase
+      .from('user_radar_profiles')
+      .select('*')
+      .eq('user_id', cleanUserId)
+      .maybeSingle();
+
+    if (!error && data) {
+      const row = data as Partial<UserRadarProfileRow>;
+      const normalized: UserRadarProfileRow = {
+        user_id: cleanUserId,
+        niche_key: normalizeNicheKey(row.niche_key || row.niche_label) || '',
+        niche_label: String(row.niche_label || '').trim(),
+        voice_summary: typeof row.voice_summary === 'string' ? row.voice_summary : null,
+        interest_tags: normalizeInterestTagsList(row.interest_tags, 6),
+        radar_status:
+          row.radar_status === 'seeding' ||
+          row.radar_status === 'ready' ||
+          row.radar_status === 'error'
+            ? row.radar_status
+            : 'idle',
+        radar_seeded_count:
+          typeof row.radar_seeded_count === 'number' && Number.isFinite(row.radar_seeded_count)
+            ? Math.max(0, Math.round(row.radar_seeded_count))
+            : 0,
+        seeded_at: typeof row.seeded_at === 'string' ? row.seeded_at : null,
+        radar_last_error: typeof row.radar_last_error === 'string' ? row.radar_last_error : null,
+        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+      };
+      radarProfileMemoryFallback.set(cleanUserId, normalized);
+      return normalized;
+    }
+  } catch {
+    // Fall back gracefully to in-memory mirror if table not provisioned yet
+  }
+
+  return radarProfileMemoryFallback.get(cleanUserId) ?? null;
+}
+
+export async function upsertUserRadarProfile(
+  patch: Partial<UserRadarProfileRow> & { user_id: string },
+  deps?: ReelsServiceDependencies
+): Promise<UserRadarProfileRow> {
+  const cleanUserId = String(patch.user_id || '').trim();
+  const nowIso = new Date((deps?.nowMs ?? Date.now)()).toISOString();
+  const existing = await getUserRadarProfile(cleanUserId, deps);
+
+  const merged: UserRadarProfileRow = {
+    user_id: cleanUserId,
+    niche_key:
+      normalizeNicheKey(patch.niche_key || patch.niche_label) ||
+      existing?.niche_key ||
+      '',
+    niche_label:
+      (typeof patch.niche_label === 'string' && patch.niche_label.trim()) ||
+      existing?.niche_label ||
+      '',
+    voice_summary:
+      patch.voice_summary !== undefined
+        ? patch.voice_summary
+        : existing?.voice_summary ?? null,
+    interest_tags:
+      patch.interest_tags !== undefined
+        ? normalizeInterestTagsList(patch.interest_tags, 6)
+        : existing?.interest_tags ?? [],
+    radar_status: patch.radar_status ?? existing?.radar_status ?? 'idle',
+    radar_seeded_count:
+      typeof patch.radar_seeded_count === 'number' && Number.isFinite(patch.radar_seeded_count)
+        ? Math.max(0, Math.round(patch.radar_seeded_count))
+        : existing?.radar_seeded_count ?? 0,
+    seeded_at: patch.seeded_at !== undefined ? patch.seeded_at : existing?.seeded_at ?? null,
+    radar_last_error:
+      patch.radar_last_error !== undefined
+        ? patch.radar_last_error
+        : existing?.radar_last_error ?? null,
+    updated_at: patch.updated_at || nowIso,
+  };
+
+  radarProfileMemoryFallback.set(cleanUserId, merged);
+
+  try {
+    const supabase = requireSupabase(deps);
+    let payload: Array<Record<string, unknown>> = [{ ...(merged as unknown as Record<string, unknown>) }];
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const { error } = await supabase
+        .from('user_radar_profiles')
+        .upsert(payload[0], { onConflict: 'user_id' });
+      if (!error) break;
+      const { stripped, removedAny } = stripUnknownColumnFromRows(
+        payload,
+        String(error.message || ''),
+        OPTIONAL_USER_RADAR_COLUMNS
+      );
+      if (!removedAny) {
+        console.warn('[RadarProfile] user_radar_profiles upsert warning:', error.message);
+        break;
+      }
+      payload = stripped;
+    }
+  } catch (err) {
+    console.warn(
+      '[RadarProfile] user_radar_profiles persistence warning:',
+      err instanceof Error ? err.message : err
+    );
+  }
+
+  return merged;
+}
+
+export async function getNicheScoutCooldownStatus(
+  nicheKeyOrLabel: string | null | undefined,
+  deps?: ReelsServiceDependencies
+): Promise<{
+  nicheKey: string;
+  cooldownRemainingMs: number;
+  nextScoutAllowedAt: string | null;
+  lastScoutedAt: string | null;
+}> {
+  const nicheKey = normalizeNicheKey(nicheKeyOrLabel);
+  if (!nicheKey) {
+    return {
+      nicheKey: '',
+      cooldownRemainingMs: 0,
+      nextScoutAllowedAt: null,
+      lastScoutedAt: null,
+    };
+  }
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  try {
+    const supabase = requireSupabase(deps);
+    const { data: logRaw } = await supabase
+      .from('niche_sync_log')
+      .select('*')
+      .eq('niche_key', nicheKey)
+      .maybeSingle();
+    const log = logRaw as NicheSyncLogRow | null;
+    const lastIso = log?.last_scouted_at || log?.last_synced_at || null;
+    const lastMs = lastIso ? Date.parse(lastIso) : Number.NaN;
+    if (Number.isFinite(lastMs)) {
+      const elapsed = nowMs - lastMs;
+      const remaining = Math.max(0, MANUAL_SCOUT_COOLDOWN_MS - elapsed);
+      return {
+        nicheKey,
+        cooldownRemainingMs: remaining,
+        nextScoutAllowedAt:
+          remaining > 0 ? new Date(lastMs + MANUAL_SCOUT_COOLDOWN_MS).toISOString() : null,
+        lastScoutedAt: lastIso,
+      };
+    }
+  } catch {
+    // Ignore if table unavailable
+  }
+
+  return {
+    nicheKey,
+    cooldownRemainingMs: 0,
+    nextScoutAllowedAt: null,
+    lastScoutedAt: null,
+  };
+}
+
+export async function getUserRadarStatus(
+  userId: string,
+  deps?: ReelsServiceDependencies
+): Promise<UserRadarStatusResult> {
+  const profile = await getUserRadarProfile(userId, deps);
+  if (!profile) {
+    return {
+      radarStatus: 'idle',
+      nicheKey: null,
+      nicheLabel: null,
+      voiceSummary: null,
+      interestTags: [],
+      seededCount: 0,
+      seededAt: null,
+      lastError: null,
+      cooldownRemainingMs: 0,
+      nextScoutAllowedAt: null,
+    };
+  }
+
+  const cooldown = await getNicheScoutCooldownStatus(profile.niche_key, deps);
+  return {
+    radarStatus: profile.radar_status,
+    nicheKey: profile.niche_key || null,
+    nicheLabel: profile.niche_label || null,
+    voiceSummary: profile.voice_summary ?? null,
+    interestTags: profile.interest_tags || [],
+    seededCount: profile.radar_seeded_count || 0,
+    seededAt: profile.seeded_at ?? null,
+    lastError: profile.radar_last_error ?? null,
+    cooldownRemainingMs: cooldown.cooldownRemainingMs,
+    nextScoutAllowedAt: cooldown.nextScoutAllowedAt,
+  };
+}
+
+/**
+ * Parses ScrapeCreators `/v1/instagram/search/profiles` responses into clean public handles,
+ * filtering out low-reach accounts whenever follower count is present (`followers_count < minFollowers`).
+ */
+export function parseScrapeCreatorsProfileSearchPayload(
+  payload: unknown,
+  maxHandles = 4,
+  minFollowers = MIN_HIGH_REACH_CREATOR_FOLLOWERS
+): string[] {
+  const root = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+  const dataObj =
+    root.data && typeof root.data === 'object' ? (root.data as Record<string, unknown>) : null;
+  const candidateArrays: unknown[] = [
+    root.users,
+    root.profiles,
+    root.items,
+    root.results,
+    dataObj?.users,
+    dataObj?.profiles,
+    dataObj?.items,
+    dataObj?.results,
+    Array.isArray(payload) ? payload : null,
+  ];
+
+  const rawItems: Array<Record<string, unknown>> = [];
+  for (const arr of candidateArrays) {
+    if (Array.isArray(arr) && arr.length > 0) {
+      for (const entry of arr) {
+        if (!entry || typeof entry !== 'object') continue;
+        const obj = entry as Record<string, unknown>;
+        const nested =
+          obj.user && typeof obj.user === 'object'
+            ? (obj.user as Record<string, unknown>)
+            : obj.profile && typeof obj.profile === 'object'
+              ? (obj.profile as Record<string, unknown>)
+              : obj;
+        rawItems.push(nested);
+      }
+      if (rawItems.length > 0) break;
+    }
+  }
+
+  const seen = new Set<string>();
+  const handles: string[] = [];
+  for (const item of rawItems) {
+    if (item.is_private === true) continue;
+
+    // If follower count is provided in the profile search payload, filter to creators with real reach (>= minFollowers)
+    const edgeFollowedBy =
+      item.edge_followed_by && typeof item.edge_followed_by === 'object'
+        ? (item.edge_followed_by as Record<string, unknown>)
+        : null;
+    const rawFollowers =
+      item.follower_count ??
+      item.followers_count ??
+      item.followersCount ??
+      edgeFollowedBy?.count;
+    if (rawFollowers !== undefined && rawFollowers !== null) {
+      const followersCount = toSafeCount(rawFollowers);
+      if (followersCount > 0 && followersCount < minFollowers) {
+        continue;
+      }
+    }
+
+    const rawHandle = String(item.username || item.handle || '').trim();
+    const handle = normalizeInstagramHandle(rawHandle);
+    if (!handle || seen.has(handle)) continue;
+    seen.add(handle);
+    handles.push(handle);
+    if (handles.length >= maxHandles) break;
+  }
+  return handles;
+}
+
+async function queryMatchingReadyReelsInDb(
+  supabase: SupabaseClient,
+  nicheKey: string,
+  interestTags: readonly string[],
+  deps?: ReelsServiceDependencies
+): Promise<GlobalReelRow[]> {
+  const matchTagSet = new Set(buildExpandedRadarMatchTags(nicheKey, interestTags));
+  if (matchTagSet.size === 0) return [];
+
+  const r2Cfg = getR2Config(deps?.env ?? process.env);
+  const r2TlsTripped = getR2TlsCircuitStatus(r2Cfg.endpoint).tripped;
+
+  const { data, error } = await supabase
+    .from('global_reels')
+    .select('*')
+    .order('outlier_score', { ascending: false, nullsFirst: false })
+    .limit(400);
+
+  if (error || !Array.isArray(data)) return [];
+
+  return (data as GlobalReelRow[]).filter((row) => {
+    if (!r2TlsTripped && (!row.thumb_r2_url || !String(row.thumb_r2_url).trim())) return false;
+    const tags = Array.isArray(row.niche_tags)
+      ? row.niche_tags.map((t) => String(t || '').trim().toLowerCase())
+      : [];
+    return tags.some((t) => matchTagSet.has(t));
+  });
+}
+
+async function autoLinkTopNicheCreatorsIfZeroTracked(
+  supabase: SupabaseClient,
+  userId: string,
+  nicheKey: string,
+  interestTags: readonly string[],
+  matchedReels: readonly GlobalReelRow[],
+  deps?: ReelsServiceDependencies
+): Promise<number> {
+  if (!userId) return 0;
+  const existingTracked = await listUserTrackedHandles(userId, deps);
+  if (existingTracked.length > 0) return 0;
+
+  const matchTagSet = new Set(buildExpandedRadarMatchTags(nicheKey, interestTags));
+  const { data: creatorsRaw } = await supabase
+    .from('global_creators')
+    .select('*')
+    .order('median_views', { ascending: false, nullsFirst: false })
+    .limit(200);
+
+  const allCreators = (creatorsRaw || []) as GlobalCreatorRow[];
+  const taggedCreators = allCreators.filter((c) => {
+    const tags = Array.isArray(c.niche_tags)
+      ? c.niche_tags.map((t) => String(t || '').trim().toLowerCase())
+      : [];
+    return tags.some((t) => matchTagSet.has(t));
+  });
+
+  const handlesToLink: string[] = [];
+  const seen = new Set<string>();
+  const addHandle = (raw: string | null | undefined) => {
+    const h = normalizeInstagramHandle(raw);
+    if (!h || h === 'unknown' || seen.has(h)) return;
+    seen.add(h);
+    handlesToLink.push(h);
+  };
+
+  for (const c of taggedCreators) {
+    addHandle(c.handle);
+    if (handlesToLink.length >= BOOTSTRAP_AUTO_LINK_CREATORS_MAX) break;
+  }
+
+  if (handlesToLink.length < BOOTSTRAP_AUTO_LINK_CREATORS_MAX) {
+    for (const r of matchedReels) {
+      addHandle(r.creator_handle);
+      if (handlesToLink.length >= BOOTSTRAP_AUTO_LINK_CREATORS_MAX) break;
+    }
+  }
+
+  let linked = 0;
+  for (const handle of handlesToLink) {
+    const { error } = await supabase.from('user_tracked_channels').upsert(
+      {
+        user_id: userId,
+        creator_handle: handle,
+      },
+      { onConflict: 'user_id,creator_handle' }
+    );
+    if (!error) linked += 1;
+  }
+  return linked;
+}
+
+async function preCacheTopOutlierVideos(
+  reels: readonly GlobalReelRow[],
+  maxCount: number,
+  deps?: ReelsServiceDependencies
+): Promise<void> {
+  if (deps?.skipBackgroundWorkers) return;
+  const env = deps?.env ?? process.env;
+  const r2Cfg = getR2Config(env);
+  if (!r2Cfg.configured || (!r2Cfg.workerConfigured && getR2TlsCircuitStatus(r2Cfg.endpoint, env).tripped)) {
+    return;
+  }
+
+  const candidates = [...reels]
+    .filter((r) => !r.video_cached || !r.video_r2_url)
+    .sort((a, b) => {
+      const ao = a.outlier_score ?? 0;
+      const bo = b.outlier_score ?? 0;
+      if (bo !== ao) return bo - ao;
+      return (b.views || 0) - (a.views || 0);
+    })
+    .slice(0, maxCount);
+
+  if (candidates.length === 0) return;
+
+  let cursor = 0;
+  const workerCount = Math.min(AUTO_PRECACHE_CONCURRENCY, candidates.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (cursor < candidates.length) {
+      if (!r2Cfg.workerConfigured && getR2TlsCircuitStatus(r2Cfg.endpoint, env).tripped) break;
+      const idx = cursor++;
+      const reel = candidates[idx];
+      if (!reel) break;
+      try {
+        await ensureReelVideoCached(reel.shortcode, deps);
+      } catch (err) {
+        if (!isR2TlsHandshakeError(err)) {
+          console.warn(
+            `[RadarBootstrap] Pre-cache MP4 warning for ${reel.shortcode}:`,
+            err instanceof Error ? err.message : err
+          );
+        }
+      }
+    }
+  });
+  await Promise.allSettled(workers);
+}
+
+/**
+ * Smart DB-First VideoRadar Batching Engine (`POST /api/radar/bootstrap`):
+ * - Guarded by `inFlightBootstraps` lock keyed by `nicheKey`
+ * - Step A: Shared Supabase DB first (>= 16 matching Reels with R2 thumbs -> 0 external calls!)
+ * - Step B: Cold-niche batch seed (< 16 DB Reels and not scouted within 7 days)
+ */
+export async function bootstrapUserVideoRadar(
+  params: {
+    userId: string;
+    nicheKey?: string;
+    nicheLabel: string;
+    interestTags?: string[];
+    voiceSummary?: string;
+    awaitBackground?: boolean;
+    dnaEnvelopeBlock?: string | null;
+  },
+  deps?: ReelsServiceDependencies
+): Promise<RadarBootstrapResult> {
+  const userId = String(params.userId || '').trim();
+  const nicheLabel = String(params.nicheLabel || params.nicheKey || '').trim().slice(0, 90);
+  const nicheKey = normalizeNicheKey(params.nicheKey || nicheLabel);
+  if (!nicheKey) {
+    throw new Error('Provide a valid nicheKey or nicheLabel to bootstrap VideoRadar.');
+  }
+  const interestTags = normalizeInterestTagsList(params.interestTags, 6);
+  const supabase = requireSupabase(deps);
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const nowIso = new Date(nowMs).toISOString();
+
+  // Step A — Shared Supabase Database First (0 Credits Whenever Possible)
+  const matchingDbReels = await queryMatchingReadyReelsInDb(supabase, nicheKey, interestTags, deps);
+  if (matchingDbReels.length >= BOOTSTRAP_MIN_READY_REELS) {
+    const linkedCreatorsCount = await autoLinkTopNicheCreatorsIfZeroTracked(
+      supabase,
+      userId,
+      nicheKey,
+      interestTags,
+      matchingDbReels,
+      deps
+    );
+    if (userId) {
+      await upsertUserRadarProfile(
+        {
+          user_id: userId,
+          niche_key: nicheKey,
+          niche_label: nicheLabel || nicheKey,
+          ...(params.voiceSummary !== undefined ? { voice_summary: params.voiceSummary } : {}),
+          interest_tags: interestTags,
+          radar_status: 'ready',
+          radar_seeded_count: matchingDbReels.length,
+          seeded_at: nowIso,
+          radar_last_error: null,
+          updated_at: nowIso,
+        },
+        deps
+      );
+    }
+    return {
+      source: 'database',
+      radarStatus: 'ready',
+      count: matchingDbReels.length,
+      nicheKey,
+      nicheLabel: nicheLabel || nicheKey,
+      interestTags,
+      creditsUsed: 0,
+      linkedCreatorsCount,
+    };
+  }
+
+  // Step B — Check 7-day niche_sync_log cooldown before spending any ScrapeCreators credits
+  const existingLog = await getNicheSyncLogWithMemory(supabase, nicheKey);
+
+  const lastScoutIso = existingLog?.last_scouted_at || existingLog?.last_synced_at || null;
+  const lastScoutMs = lastScoutIso ? Date.parse(lastScoutIso) : Number.NaN;
+  const scoutedWithin7Days =
+    Number.isFinite(lastScoutMs) && nowMs - lastScoutMs < BOOTSTRAP_NICHE_SCOUT_COOLDOWN_MS;
+
+  if (scoutedWithin7Days) {
+    const linkedCreatorsCount = await autoLinkTopNicheCreatorsIfZeroTracked(
+      supabase,
+      userId,
+      nicheKey,
+      interestTags,
+      matchingDbReels,
+      deps
+    );
+    if (userId) {
+      await upsertUserRadarProfile(
+        {
+          user_id: userId,
+          niche_key: nicheKey,
+          niche_label: nicheLabel || existingLog?.niche_label || nicheKey,
+          ...(params.voiceSummary !== undefined ? { voice_summary: params.voiceSummary } : {}),
+          interest_tags: interestTags,
+          radar_status: 'ready',
+          radar_seeded_count: matchingDbReels.length,
+          seeded_at: nowIso,
+          radar_last_error: null,
+          updated_at: nowIso,
+        },
+        deps
+      );
+    }
+    return {
+      source: 'database',
+      radarStatus: 'ready',
+      count: matchingDbReels.length,
+      nicheKey,
+      nicheLabel: nicheLabel || existingLog?.niche_label || nicheKey,
+      interestTags,
+      creditsUsed: 0,
+      linkedCreatorsCount,
+      skippedRecentScout: true,
+    };
+  }
+
+  // Mark user's radar status as 'seeding' immediately before launching cold-niche batch job
+  if (userId) {
+    await upsertUserRadarProfile(
+      {
+        user_id: userId,
+        niche_key: nicheKey,
+        niche_label: nicheLabel || nicheKey,
+        ...(params.voiceSummary !== undefined ? { voice_summary: params.voiceSummary } : {}),
+        interest_tags: interestTags,
+        radar_status: 'seeding',
+        radar_seeded_count: matchingDbReels.length,
+        radar_last_error: null,
+        updated_at: nowIso,
+      },
+      deps
+    );
+  }
+
+  const finalizeUserAfterSeed = async (seedOutcome: {
+    count: number;
+    creditsUsed: number;
+    error: string | null;
+  }): Promise<RadarBootstrapResult> => {
+    const finishIso = new Date((deps?.nowMs ?? Date.now)()).toISOString();
+    const freshMatched = await queryMatchingReadyReelsInDb(supabase, nicheKey, interestTags, deps);
+    const effectiveCount = Math.max(freshMatched.length, seedOutcome.count);
+    const linkedCreatorsCount = await autoLinkTopNicheCreatorsIfZeroTracked(
+      supabase,
+      userId,
+      nicheKey,
+      interestTags,
+      freshMatched,
+      deps
+    );
+
+    const finalStatus: RadarProfileStatus =
+      seedOutcome.error && effectiveCount === 0 ? 'error' : 'ready';
+
+    if (userId) {
+      await upsertUserRadarProfile(
+        {
+          user_id: userId,
+          niche_key: nicheKey,
+          niche_label: nicheLabel || nicheKey,
+          ...(params.voiceSummary !== undefined ? { voice_summary: params.voiceSummary } : {}),
+          interest_tags: interestTags,
+          radar_status: finalStatus,
+          radar_seeded_count: effectiveCount,
+          seeded_at: finalStatus === 'ready' ? finishIso : null,
+          radar_last_error: seedOutcome.error,
+          updated_at: finishIso,
+        },
+        deps
+      );
+    }
+
+    return {
+      source: 'cold_seed',
+      radarStatus: finalStatus,
+      count: effectiveCount,
+      nicheKey,
+      nicheLabel: nicheLabel || nicheKey,
+      interestTags,
+      creditsUsed: seedOutcome.creditsUsed,
+      linkedCreatorsCount,
+      lastError: seedOutcome.error,
+    };
+  };
+
+  let sharedSeedPromise = inFlightBootstraps.get(nicheKey);
+  if (!sharedSeedPromise) {
+    const runColdSeed = (async (): Promise<{
+      count: number;
+      creditsUsed: number;
+      error: string | null;
+    }> => {
+      try {
+        const batchRes = await runHighViewNicheDiscoveryBatch(
+          {
+            nicheLabel: nicheLabel || nicheKey,
+            nicheKey,
+            interestTags,
+            minViews: DEFAULT_DISCOVERY_MIN_VIEWS,
+            maxApiCalls: MAX_DISCOVERY_API_CALLS_PER_BATCH,
+            targetFillReels: DISCOVERY_TARGET_FILL_REELS,
+            updateScoutTimestamp: true,
+            ...(params.dnaEnvelopeBlock ? { dnaEnvelopeBlock: params.dnaEnvelopeBlock } : {}),
+          },
+          { ...deps, skipBackgroundWorkers: true }
+        );
+
+        // Silently pre-cache MP4s for top 6 highest-outlier Reels to R2
+        await preCacheTopOutlierVideos(batchRes.reels, BOOTSTRAP_PRECACHE_TOP_N, deps);
+
+        return {
+          count: batchRes.reels.length,
+          creditsUsed: batchRes.creditsUsed,
+          error: null,
+        };
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'VideoRadar initial batch seeding failed.';
+        console.warn(`[RadarBootstrap] Cold seed error for "${nicheKey}":`, message);
+        return {
+          count: 0,
+          creditsUsed: 0,
+          error: message.slice(0, 280),
+        };
+      }
+    })();
+
+    sharedSeedPromise = runColdSeed;
+    inFlightBootstraps.set(nicheKey, runColdSeed);
+    void runColdSeed.finally(() => {
+      if (inFlightBootstraps.get(nicheKey) === runColdSeed) {
+        inFlightBootstraps.delete(nicheKey);
+      }
+    });
+  }
+
+  if (params.awaitBackground) {
+    const outcome = await sharedSeedPromise;
+    return finalizeUserAfterSeed(outcome);
+  }
+
+  // Fire-and-forget finalization so HTTP response returns immediately with `seeding`
+  void sharedSeedPromise
+    .then((outcome) => finalizeUserAfterSeed(outcome))
+    .catch((err) => {
+      console.warn(
+        `[RadarBootstrap] Finalization error for user ${userId}:`,
+        err instanceof Error ? err.message : err
+      );
+    });
+
+  return {
+    source: 'seeding',
+    radarStatus: 'seeding',
+    count: matchingDbReels.length,
+    nicheKey,
+    nicheLabel: nicheLabel || nicheKey,
+    interestTags,
+    creditsUsed: 0,
+    linkedCreatorsCount: 0,
+  };
+}
+
+// ============================================================================
+// FRESH MIX IMPRESSION TRACKING & CREDIT-SAFE UNIVERSAL SEARCH
+// ============================================================================
+
+function isMissingImpressionsTableError(err: unknown): boolean {
+  const msg = String(
+    (err && typeof err === 'object' && 'message' in err ? (err as { message?: unknown }).message : err) || ''
+  ).toLowerCase();
+  const code =
+    err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code || '') : '';
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    msg.includes('user_reel_impressions') ||
+    msg.includes('schema cache') ||
+    msg.includes('does not exist')
+  );
+}
+
+async function listUserReelImpressions(
+  supabase: SupabaseClient,
+  userId: string,
+  shortcodes?: readonly string[]
+): Promise<Map<string, ReelImpressionRecord>> {
+  const out = new Map<string, ReelImpressionRecord>();
+  const cleanUserId = String(userId || '').trim();
+  if (!cleanUserId) return out;
+
+  // Seed with any in-memory fallback entries first
+  for (const [key, rec] of impressionMemoryFallback.entries()) {
+    if (key.startsWith(`${cleanUserId}:`)) {
+      out.set(rec.shortcode, rec);
+    }
+  }
+
+  try {
+    let q = supabase
+      .from('user_reel_impressions')
+      .select('user_id, shortcode, seen_count, last_seen_at, interaction')
+      .eq('user_id', cleanUserId);
+
+    if (Array.isArray(shortcodes) && shortcodes.length > 0 && shortcodes.length <= 400) {
+      q = q.in('shortcode', Array.from(new Set(shortcodes)));
+    } else {
+      q = q.limit(1000);
+    }
+
+    const { data, error } = await q;
+    if (error) {
+      if (!isMissingImpressionsTableError(error)) {
+        console.warn('[ReelImpressions] Read warning:', error.message);
+      }
+      return out;
+    }
+
+    if (Array.isArray(data)) {
+      for (const raw of data as Array<Record<string, unknown>>) {
+        const code = String(raw.shortcode || '').trim();
+        const interaction = normalizeReelInteraction(raw.interaction) || 'viewed';
+        if (!code) continue;
+        const rec: ReelImpressionRecord = {
+          user_id: cleanUserId,
+          shortcode: code,
+          seen_count:
+            typeof raw.seen_count === 'number' && Number.isFinite(raw.seen_count)
+              ? Math.max(1, Math.round(raw.seen_count))
+              : 1,
+          last_seen_at:
+            typeof raw.last_seen_at === 'string' && raw.last_seen_at.trim()
+              ? raw.last_seen_at
+              : new Date().toISOString(),
+          interaction,
+        };
+        out.set(code, rec);
+      }
+    }
+  } catch (err) {
+    if (!isMissingImpressionsTableError(err)) {
+      console.warn('[ReelImpressions] Query exception:', err instanceof Error ? err.message : err);
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Records batched Reel impressions (`viewed` | `played` | `skipped` | `saved`)
+ * via server-side Supabase `service_role` client, preserving higher-priority
+ * interactions (never downgrading `skipped` or `saved` back to `viewed`).
+ */
+export async function recordReelImpressions(
+  params: {
+    userId: string;
+    items: ReadonlyArray<{ shortcode: string; interaction: unknown }>;
+  },
+  deps?: ReelsServiceDependencies
+): Promise<{ ok: true; count: number; storage: 'supabase' | 'memory-fallback' }> {
+  const cleanUserId = String(params.userId || '').trim() || 'guest';
+  const normalizedItems = dedupeImpressionItems(
+    (Array.isArray(params.items) ? params.items : []).map((item) => ({
+      shortcode:
+        extractExactInstagramShortcode(item?.shortcode) ||
+        String(item?.shortcode || '').trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64),
+      interaction: item?.interaction,
+    }))
+  ).slice(0, 100);
+
+  if (normalizedItems.length === 0) {
+    return { ok: true, count: 0, storage: 'supabase' };
+  }
+
+  const nowIso = new Date((deps?.nowMs ?? Date.now)()).toISOString();
+  const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient(deps?.env ?? process.env);
+
+  const existingMap = supabase
+    ? await listUserReelImpressions(
+        supabase,
+        cleanUserId,
+        normalizedItems.map((i) => i.shortcode)
+      )
+    : new Map<string, ReelImpressionRecord>();
+
+  const rowsToUpsert: ReelImpressionRecord[] = normalizedItems.map((item) => {
+    const prev = existingMap.get(item.shortcode) || impressionMemoryFallback.get(`${cleanUserId}:${item.shortcode}`);
+    const nextRecord: ReelImpressionRecord = {
+      user_id: cleanUserId,
+      shortcode: item.shortcode,
+      seen_count: (prev?.seen_count ?? 0) + 1,
+      last_seen_at: nowIso,
+      interaction: prioritizeInteraction(prev?.interaction, item.interaction),
+    };
+    impressionMemoryFallback.set(`${cleanUserId}:${item.shortcode}`, nextRecord);
+    return nextRecord;
+  });
+
+  if (!supabase) {
+    return { ok: true, count: rowsToUpsert.length, storage: 'memory-fallback' };
+  }
+
+  try {
+    const { error } = await supabase
+      .from('user_reel_impressions')
+      .upsert(rowsToUpsert, { onConflict: 'user_id,shortcode' });
+
+    if (error) {
+      if (isMissingImpressionsTableError(error)) {
+        return { ok: true, count: rowsToUpsert.length, storage: 'memory-fallback' };
+      }
+      throw new Error(`Supabase upsert user_reel_impressions failed: ${error.message}`);
+    }
+    return { ok: true, count: rowsToUpsert.length, storage: 'supabase' };
+  } catch (err) {
+    if (isMissingImpressionsTableError(err)) {
+      return { ok: true, count: rowsToUpsert.length, storage: 'memory-fallback' };
+    }
+    throw err;
+  }
+}
+
+export function parseScrapeCreatorsProfileSearchDetails(
+  payload: unknown,
+  maxProfiles = 8
+): Array<{
+  handle: string;
+  fullName: string | null;
+  userId: string | null;
+  avatarUrl: string | null;
+  followersCount: number;
+  isVerified: boolean;
+}> {
+  const root = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
+  const dataObj =
+    root.data && typeof root.data === 'object' ? (root.data as Record<string, unknown>) : null;
+  const candidateArrays: unknown[] = [
+    root.users,
+    root.profiles,
+    root.items,
+    root.results,
+    dataObj?.users,
+    dataObj?.profiles,
+    dataObj?.items,
+    dataObj?.results,
+    Array.isArray(payload) ? payload : null,
+  ];
+
+  const rawItems: Array<Record<string, unknown>> = [];
+  for (const arr of candidateArrays) {
+    if (Array.isArray(arr) && arr.length > 0) {
+      for (const entry of arr) {
+        if (!entry || typeof entry !== 'object') continue;
+        const obj = entry as Record<string, unknown>;
+        const nested =
+          obj.user && typeof obj.user === 'object'
+            ? (obj.user as Record<string, unknown>)
+            : obj.profile && typeof obj.profile === 'object'
+              ? (obj.profile as Record<string, unknown>)
+              : obj;
+        rawItems.push(nested);
+      }
+      if (rawItems.length > 0) break;
+    }
+  }
+
+  const seen = new Set<string>();
+  const out: Array<{
+    handle: string;
+    fullName: string | null;
+    userId: string | null;
+    avatarUrl: string | null;
+    followersCount: number;
+    isVerified: boolean;
+  }> = [];
+
+  for (const item of rawItems) {
+    if (item.is_private === true) continue;
+    const handle = normalizeInstagramHandle(String(item.username || item.handle || '').trim());
+    if (!handle || seen.has(handle)) continue;
+    seen.add(handle);
+
+    const edgeFollowedBy =
+      item.edge_followed_by && typeof item.edge_followed_by === 'object'
+        ? (item.edge_followed_by as Record<string, unknown>)
+        : null;
+    const followersCount = toSafeCount(
+      item.follower_count ?? item.followers_count ?? item.followersCount ?? edgeFollowedBy?.count
+    );
+    const fullName = pickFirstString(item.full_name, item.fullName, item.name) || null;
+    const avatarUrl =
+      pickFirstString(
+        item.profile_pic_url_hd,
+        item.profile_pic_url,
+        item.profilePicUrl,
+        item.avatar_url
+      ) || null;
+
+    const userId = pickFirstString(item.pk, item.id, item.user_id) || null;
+    out.push({
+      handle,
+      fullName,
+      userId,
+      avatarUrl,
+      followersCount,
+      isVerified: Boolean(item.is_verified),
+    });
+    if (out.length >= maxProfiles) break;
+  }
+
+  return out;
+}
+
+export interface UniversalReelSearchParams {
+  userId?: string | null;
+  query: string;
+  scope?: UniversalSearchScope;
+  sort?:
+    | 'fresh_mix'
+    | 'top_views'
+    | 'highest_outlier'
+    | 'newest'
+    | 'views'
+    | 'outlier_score'
+    | 'posted_at'
+    | 'engagement_rate';
+  seed?: string;
+  live?: boolean;
+  forceLive?: boolean;
+  liveFirst?: boolean;
+  localOnly?: boolean;
+  autoLiveIfUnder8?: boolean;
+  onlyCallLiveIfLocalCountUnder?: number;
+  maxApiCalls?: number;
+  minViews?: number;
+  cursor?: number | string | null;
+  livePage?: number;
+  offset?: number;
+  limit?: number;
+  excludeShortcodes?: string[];
+  laneState?: UniversalSearchLaneState | null;
+}
+
+export interface UniversalReelSearchResult {
+  mode: 'local' | 'live';
+  source: 'local_cache' | 'live_instagram';
+  resolved_scope: DetectedSearchIntent;
+  intent: DetectedSearchIntent;
+  scopeUsed: UniversalSearchScope;
+  query: string;
+  normalizedQuery: string;
+  reels: GlobalReelRow[];
+  creators: UniversalSearchCreatorMatch[];
+  live_count: number;
+  local_count: number;
+  cached_count: number;
+  cachedCount: number;
+  total_matching: number;
+  offset: number;
+  has_more: boolean;
+  has_more_local: boolean;
+  can_fetch_more_live: boolean;
+  next_live_page: number;
+  lane_state: UniversalSearchLaneState;
+  newly_added_shortcodes: string[];
+  liveFetched: boolean;
+  creditsUsed: number;
+  telemetry: ScrapeCreatorsTelemetrySnapshot;
+}
+
+/**
+ * Live-First 4-Lane Waterfall Universal Search (`80–90% Live Instagram / 10–20% Local DB`):
+ * - Every initial search and infinite-scroll batch actively pulls fresh Instagram Reels across up to
+ *   3 ScrapeCreators calls (`cache_max_age=7d`) until >= 14 NEW unseen qualifying Reels are collected:
+ *   Lane 1 ("popular") -> Lane 2 ("reels_search") -> Lane 3 ("hashtag") ->
+ *   Lane 4 ("creator_snowball") -> Lane 5 ("suggested_terms").
+ * - Strictly deduplicates against `excludeShortcodes`, keeps nullable `views` (never fakes 0s),
+ *   bulk-upserts live rows into `global_reels` with `search_tags` ONLY (zero Brand DNA contamination),
+ *   and fires R2 thumbnail mirroring + `extractAndUpsertAudioToSupabase` non-blockingly.
+ */
+export async function runUniversalReelSearch(
+  params: UniversalReelSearchParams,
+  deps?: ReelsServiceDependencies
+): Promise<UniversalReelSearchResult> {
+  const supabase = requireSupabase(deps);
+  const env = deps?.env ?? process.env;
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const nowIso = new Date(nowMs).toISOString();
+  const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+
+  const userId = String(params.userId || '').trim();
+  const parsedIntent = detectUniversalSearchIntent(params.query, params.scope || 'auto');
+  const limit =
+    typeof params.limit === 'number' && Number.isFinite(params.limit)
+      ? Math.max(1, Math.min(48, Math.round(params.limit)))
+      : 20;
+  const offset =
+    typeof params.offset === 'number' && Number.isFinite(params.offset)
+      ? Math.max(0, Math.round(params.offset))
+      : 0;
+  const minViews =
+    typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews >= 0
+      ? Math.round(params.minViews)
+      : 0;
+  const maxApiCalls =
+    typeof params.maxApiCalls === 'number' && Number.isFinite(params.maxApiCalls)
+      ? Math.max(1, Math.min(3, Math.round(params.maxApiCalls)))
+      : 3;
+  const normalizedSort = normalizeRadarSortOption(params.sort);
+  const seed = String(params.seed || 'default-session').trim() || 'default-session';
+  const livePage = clampScrapeCreatorsPageOrCursor(params.livePage ?? params.cursor, 1);
+  const excludedSet = new Set<string>(
+    Array.isArray(params.excludeShortcodes)
+      ? params.excludeShortcodes.map((c) => String(c || '').trim()).filter(Boolean)
+      : []
+  );
+
+  const laneState = normalizeUniversalLaneState(
+    params.laneState,
+    parsedIntent.intent,
+    params.livePage
+  );
+
+  if (!parsedIntent.normalizedQuery) {
+    return {
+      mode: 'local',
+      source: 'local_cache',
+      resolved_scope: parsedIntent.intent,
+      intent: parsedIntent.intent,
+      scopeUsed: parsedIntent.scopeUsed,
+      query: parsedIntent.rawQuery,
+      normalizedQuery: '',
+      reels: [],
+      creators: [],
+      live_count: 0,
+      local_count: 0,
+      cached_count: 0,
+      cachedCount: 0,
+      total_matching: 0,
+      offset,
+      has_more: false,
+      has_more_local: false,
+      can_fetch_more_live: false,
+      next_live_page: 1,
+      lane_state: laneState,
+      newly_added_shortcodes: [],
+      liveFetched: false,
+      creditsUsed: 0,
+      telemetry: getScrapeCreatorsTelemetrySnapshot(),
+    };
+  }
+
+  const cleanQuery = parsedIntent.normalizedQuery;
+  const tagKey = (parsedIntent.hashtag || cleanQuery).toLowerCase().trim();
+
+  const [userTrackedHandles, userVaultMap, impressionsMap] = userId
+    ? await Promise.all([
+        listUserTrackedHandles(userId, deps),
+        listUserVaultShortcodes(userId, deps),
+        listUserReelImpressions(supabase, userId),
+      ])
+    : [[], new Map<string, string>(), new Map<string, ReelImpressionRecord>()];
+  const trackedSet = new Set(userTrackedHandles);
+
+  const term = cleanQuery.toLowerCase();
+  const safePostgrestTerm = sanitizePostgrestKeyword(
+    parsedIntent.handle || parsedIntent.hashtag || cleanQuery
+  );
+  const tokens = term.split(/\s+/).filter((t) => t.length >= 2).slice(0, 5);
+
+  const dbSortCol =
+    normalizedSort === 'posted_at'
+      ? 'posted_at'
+      : normalizedSort === 'outlier_score'
+        ? 'outlier_score'
+        : 'views';
+
+  let localQuery = supabase.from('global_reels').select('*');
+  if (minViews > 0) {
+    localQuery = localQuery.not('views', 'is', null).gte('views', minViews);
+  }
+  const { data: localReelsRaw } = await localQuery
+    .order(dbSortCol, { ascending: false, nullsFirst: false })
+    .limit(600);
+
+  const formatReelRow = (r: GlobalReelRow): GlobalReelRow => ({
+    ...r,
+    ...(!r.thumb_r2_url
+      ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(r.shortcode)}/thumb` }
+      : {}),
+    vault_saved: userId ? userVaultMap.has(r.shortcode) || Boolean(r.vault_saved) : Boolean(r.vault_saved),
+    saved_from: userVaultMap.get(r.shortcode) ?? r.saved_from ?? null,
+  });
+
+  const localMatches = ((localReelsRaw || []) as GlobalReelRow[])
+    .filter((r) => {
+      if (r.media_unavailable === true || unavailableMediaShortcodes.has(r.shortcode)) return false;
+      if (r.views !== null && r.views <= 0) return false;
+      if (minViews > 0 && (r.views === null || r.views < minViews)) return false;
+      if (impressionsMap.get(r.shortcode)?.interaction === 'skipped') return false;
+
+      if (parsedIntent.intent === 'creator' && parsedIntent.handle) {
+        const handle = normalizeInstagramHandle(r.creator_handle);
+        if (handle.includes(parsedIntent.handle)) return true;
+      }
+
+      const searchTags = Array.isArray(r.search_tags)
+        ? r.search_tags.map((t) => String(t).toLowerCase())
+        : [];
+      const nicheTags = Array.isArray(r.niche_tags)
+        ? r.niche_tags.map((t) => String(t).toLowerCase())
+        : [];
+      const trendKeywords = Array.isArray(r.trend_keywords)
+        ? r.trend_keywords.map((t) => String(t).toLowerCase())
+        : [];
+      const haystack = `${r.title || ''} ${r.caption || ''} ${r.creator_handle || ''} ${[
+        ...searchTags,
+        ...nicheTags,
+        ...trendKeywords,
+      ].join(' ')}`.toLowerCase();
+
+      if (haystack.includes(term) || haystack.includes(tagKey)) return true;
+      if (parsedIntent.hashtag && haystack.includes(parsedIntent.hashtag)) return true;
+      if (parsedIntent.audioId && haystack.includes(parsedIntent.audioId)) return true;
+      return tokens.length > 0 && tokens.every((tok) => haystack.includes(tok));
+    })
+    .map(formatReelRow);
+
+  const { data: localCreatorsRaw } = await supabase
+    .from('global_creators')
+    .select('*')
+    .order('followers_count', { ascending: false })
+    .limit(100);
+
+  const creatorQueryTerm = (parsedIntent.handle || term).toLowerCase();
+  const localCreatorMatches: UniversalSearchCreatorMatch[] = ((localCreatorsRaw || []) as GlobalCreatorRow[])
+    .filter((c) => {
+      const hay = `${c.handle || ''} ${c.full_name || ''} ${c.display_name || ''}`.toLowerCase();
+      return hay.includes(creatorQueryTerm) || tokens.some((t) => hay.includes(t));
+    })
+    .slice(0, 8)
+    .map((c) => ({
+      handle: c.handle,
+      full_name: c.full_name || c.display_name || c.handle,
+      avatar_url: c.avatar_r2_url || null,
+      followers_count: c.followers_count || 0,
+      followers: c.followers_count || 0,
+      median_views: c.median_views || 0,
+      is_tracked: trackedSet.has(c.handle.toLowerCase()),
+    }));
+
+  if (localMatches.length > 0 || localCreatorMatches.length > 0) {
+    recordScrapeCreatorsCacheHit(1);
+  }
+
+  const cachedCount = localMatches.length;
+  const hasScrapeKey = Boolean(getScrapeCreatorsApiKey(env));
+  const explicitLocalOnly =
+    params.localOnly === true || params.live === false || params.forceLive === false;
+
+  // Preserve Brain tool / explicit local count gate when `onlyCallLiveIfLocalCountUnder` is provided
+  const blockedByBrainLocalGate =
+    typeof params.onlyCallLiveIfLocalCountUnder === 'number' &&
+    localMatches.length >= params.onlyCallLiveIfLocalCountUnder;
+
+  const shouldCallLive =
+    hasScrapeKey &&
+    !blockedByBrainLocalGate &&
+    (params.liveFirst === true ||
+      params.forceLive === true ||
+      params.live === true ||
+      params.laneState !== undefined ||
+      (!explicitLocalOnly && Boolean(params.autoLiveIfUnder8)));
+
+  if (!shouldCallLive) {
+    const unseenLocal = localMatches.filter((r) => !excludedSet.has(r.shortcode));
+    const sortedLocal = sortSearchReels({
+      reels: unseenLocal,
+      sort: normalizedSort,
+      seed,
+      impressionsByShortcode: impressionsMap,
+      nowMs,
+    });
+    const pagedLocal = sortedLocal.slice(offset, offset + limit);
+    const totalMatching = sortedLocal.length;
+    const hasMoreLocal = offset + pagedLocal.length < totalMatching;
+    const canFetchMoreLive = !params.localOnly && hasScrapeKey;
+
+    return {
+      mode: 'local',
+      source: 'local_cache',
+      resolved_scope: parsedIntent.intent,
+      intent: parsedIntent.intent,
+      scopeUsed: parsedIntent.scopeUsed,
+      query: parsedIntent.rawQuery,
+      normalizedQuery: cleanQuery,
+      reels: pagedLocal,
+      creators: localCreatorMatches,
+      live_count: 0,
+      local_count: pagedLocal.length,
+      cached_count: cachedCount,
+      cachedCount,
+      total_matching: totalMatching,
+      offset,
+      has_more: hasMoreLocal || canFetchMoreLive,
+      has_more_local: hasMoreLocal,
+      can_fetch_more_live: canFetchMoreLive,
+      next_live_page: livePage,
+      lane_state: laneState,
+      newly_added_shortcodes: [],
+      liveFetched: false,
+      creditsUsed: 0,
+      telemetry: getScrapeCreatorsTelemetrySnapshot(),
+    };
+  }
+
+  // Step 2: Live-First 4-Lane Waterfall (`cache_max_age=7d`, up to `maxApiCalls` = 3 calls per request)
+  // Strict per-call timeout (4.5s) + overall soft deadline (5.5s) so slow upstream lanes return settled results fast.
+  const UNIVERSAL_SEARCH_PER_CALL_TIMEOUT_MS =
+    typeof deps?.scrapeTimeoutMs === 'number' && deps.scrapeTimeoutMs > 0
+      ? deps.scrapeTimeoutMs
+      : 4_500;
+  const UNIVERSAL_SEARCH_DEADLINE_MS =
+    typeof deps?.universalSearchDeadlineMs === 'number' && deps.universalSearchDeadlineMs > 0
+      ? deps.universalSearchDeadlineMs
+      : 5_500;
+  const searchDeadlineMs = Date.now() + UNIVERSAL_SEARCH_DEADLINE_MS;
+  const getSearchLaneDeps = (): ReelsServiceDependencies => {
+    const remainingMs = Math.max(350, searchDeadlineMs - Date.now());
+    return {
+      ...deps,
+      scrapeTimeoutMs: Math.min(UNIVERSAL_SEARCH_PER_CALL_TIMEOUT_MS, remainingMs),
+      scrapeMaxAttempts: deps?.scrapeMaxAttempts ?? 1,
+      retryDelayMs: deps?.retryDelayMs ?? 200,
+    };
+  };
+
+  const TARGET_NEW_LIVE_REELS = 14;
+  let creditsUsed = 0;
+  const discoveredParsedReels = new Map<string, ParsedScrapeCreatorsReel>();
+  const liveCreatorsMap = new Map<string, UniversalSearchCreatorMatch>(
+    localCreatorMatches.map((c) => [c.handle.toLowerCase(), c])
+  );
+  const rawAudioHarvestItems: Record<string, unknown>[] = [];
+
+  const mergeSuggestedTerms = (terms: readonly string[]) => {
+    const existing = Array.isArray(laneState.suggested_terms) ? laneState.suggested_terms : [];
+    const seen = new Set(existing.map((t) => t.toLowerCase()));
+    seen.add(cleanQuery.toLowerCase());
+    const next = [...existing];
+    for (const raw of terms) {
+      const cleaned = String(raw || '').trim().replace(/^#+/, '').slice(0, 100);
+      const lower = cleaned.toLowerCase();
+      if (!cleaned || cleaned.length < 2 || seen.has(lower)) continue;
+      seen.add(lower);
+      next.push(cleaned);
+      if (next.length >= 24) break;
+    }
+    laneState.suggested_terms = next;
+  };
+
+  const enqueueCreators = (handles: ReadonlyArray<string | undefined | null>) => {
+    const existing = Array.isArray(laneState.creator_queue) ? laneState.creator_queue : [];
+    const seen = new Set(existing.map((h) => h.toLowerCase()));
+    const next = [...existing];
+    for (const raw of handles) {
+      const normalized = normalizeInstagramHandle(raw || '');
+      if (!normalized || normalized === 'unknown' || seen.has(normalized)) continue;
+      seen.add(normalized);
+      next.push(normalized);
+      if (next.length >= 40) break;
+    }
+    laneState.creator_queue = next;
+  };
+
+  const addParsedReels = (items: ParsedScrapeCreatorsReel[]) => {
+    for (const item of items) {
+      if (!item || !item.shortcode) continue;
+      if (item.creatorHandle && item.creatorHandle !== 'unknown') {
+        enqueueCreators([item.creatorHandle]);
+      }
+      if (excludedSet.has(item.shortcode)) continue;
+      if (impressionsMap.get(item.shortcode)?.interaction === 'skipped') continue;
+      if (item.views !== null && item.views <= 0) continue;
+      if (minViews > 0 && item.views !== null && item.views < minViews) continue;
+      if (!discoveredParsedReels.has(item.shortcode)) {
+        discoveredParsedReels.set(item.shortcode, item);
+      }
+    }
+  };
+
+  const fetchProfilesAndPopulateQueue = async () => {
+    const profileQuery = parsedIntent.handle || safePostgrestTerm || cleanQuery;
+    if (!profileQuery || creditsUsed >= maxApiCalls || Date.now() >= searchDeadlineMs) return;
+    laneState.profiles_fetched = true;
+    creditsUsed += 1;
+    try {
+      const profilePayload = await fetchScrapeCreatorsJson(
+        `/v1/instagram/search/profiles?query=${encodeURIComponent(profileQuery)}&cache_max_age=7d`,
+        getSearchLaneDeps()
+      );
+      const parsedProfiles = parseScrapeCreatorsProfileSearchDetails(profilePayload, 8);
+      enqueueCreators(parsedProfiles.map((p) => p.handle));
+
+      for (const p of parsedProfiles) {
+        liveCreatorsMap.set(p.handle.toLowerCase(), {
+          handle: p.handle,
+          full_name: p.fullName || p.handle,
+          ...(p.userId ? { user_id: p.userId } : {}),
+          avatar_url: p.avatarUrl || liveCreatorsMap.get(p.handle.toLowerCase())?.avatar_url || null,
+          followers_count: p.followersCount,
+          followers: p.followersCount,
+          is_verified: p.isVerified,
+          is_tracked: trackedSet.has(p.handle.toLowerCase()),
+        });
+      }
+
+      if (parsedProfiles.length > 0) {
+        await safeMergeUpsertCreators(
+          supabase,
+          parsedProfiles.map((p) => ({
+            handle: p.handle,
+            display_name: p.fullName || p.handle,
+            full_name: p.fullName || p.handle,
+            followers_count: p.followersCount,
+          })),
+          { nowIso }
+        ).catch(() => undefined);
+
+        void mirrorImagesInBatches(
+          parsedProfiles.map((p) => ({
+            id: p.handle,
+            sourceUrl: p.avatarUrl || '',
+            key: `avatars/${p.handle}.jpg`,
+            existingUrl: liveCreatorsMap.get(p.handle.toLowerCase())?.avatar_url ?? null,
+          })),
+          { ...deps?.r2Options, batchSize: 6, mirrorFn: mirrorImg }
+        )
+          .then(async (avatarMirrored) => {
+            const updates = parsedProfiles
+              .map((p) => ({
+                handle: p.handle,
+                avatar_r2_url: avatarMirrored.get(p.handle) || null,
+              }))
+              .filter((u) => Boolean(u.avatar_r2_url));
+            if (updates.length > 0) {
+              await safeMergeUpsertCreators(supabase, updates, { nowIso }).catch(() => undefined);
+            }
+          })
+          .catch(() => undefined);
+      }
+    } catch {
+      // Non-fatal: continue advancing waterfall
+    }
+  };
+
+  let audioSeedHandled = false;
+  let exhaustedAllLanes = false;
+  let safetyIterations = 0;
+
+  while (
+    creditsUsed < maxApiCalls &&
+    discoveredParsedReels.size < TARGET_NEW_LIVE_REELS &&
+    !exhaustedAllLanes &&
+    safetyIterations < 14 &&
+    Date.now() < searchDeadlineMs
+  ) {
+    safetyIterations += 1;
+
+    if (parsedIntent.intent === 'audio' && parsedIntent.audioId && !audioSeedHandled) {
+      audioSeedHandled = true;
+      creditsUsed += 1;
+      try {
+        const audioPayload = await fetchScrapeCreatorsJson(
+          `/v1/instagram/audio/reels?audio_id=${encodeURIComponent(parsedIntent.audioId)}&cache_max_age=7d`,
+          getSearchLaneDeps()
+        );
+        rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(audioPayload));
+        addParsedReels(parseScrapeCreatorsUserReelsPayload(audioPayload, '', { strictVideoOnly: true }));
+      } catch {
+        // Continue to remaining lanes
+      }
+      laneState.lane = (laneState.creator_queue?.length ?? 0) > 0 ? 'creator_snowball' : 'popular';
+      continue;
+    }
+
+    if (laneState.lane === 'popular') {
+      const cursorQuery = laneState.popular_cursor
+        ? `&cursor=${encodeURIComponent(laneState.popular_cursor)}`
+        : '';
+      const path = `/v1/instagram/search/popular?query=${encodeURIComponent(cleanQuery)}&cache_max_age=7d${cursorQuery}`;
+      creditsUsed += 1;
+      try {
+        const popularPayload = await fetchScrapeCreatorsJson(path, getSearchLaneDeps());
+        rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(popularPayload));
+        const pop = parseScrapeCreatorsPopularSearchPayload(popularPayload);
+        const fallback = parseScrapeCreatorsUserReelsPayload(popularPayload, '', {
+          strictVideoOnly: true,
+        });
+        mergeSuggestedTerms(pop.suggestedTerms);
+        enqueueCreators([
+          ...pop.creatorCandidates.map((c) => c.handle),
+          ...pop.zeroViewCreators.map((c) => c.handle),
+        ]);
+        const beforeCount = discoveredParsedReels.size;
+        addParsedReels([...pop.reels, ...fallback]);
+        const addedThisCall = discoveredParsedReels.size - beforeCount;
+
+        if (pop.cursor && pop.cursor !== laneState.popular_cursor && addedThisCall > 0) {
+          laneState.popular_cursor = pop.cursor;
+        } else {
+          laneState.popular_cursor = null;
+          laneState.lane = 'reels_search';
+        }
+      } catch {
+        laneState.popular_cursor = null;
+        laneState.lane = 'reels_search';
+      }
+      continue;
+    }
+
+    if (laneState.lane === 'reels_search') {
+      const rawPage = laneState.reels_page ?? 1;
+      if (rawPage > 11) {
+        laneState.lane = 'hashtag';
+        continue;
+      }
+      const safePage = clampScrapeCreatorsPageOrCursor(rawPage, 1);
+      creditsUsed += 1;
+      try {
+        const searchPayload = await fetchScrapeCreatorsJson(
+          `/v2/instagram/reels/search?query=${encodeURIComponent(cleanQuery)}&page=${safePage}&cache_max_age=7d`,
+          getSearchLaneDeps()
+        );
+        rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(searchPayload));
+        const parsed = parseScrapeCreatorsUserReelsPayload(searchPayload, '', {
+          strictVideoOnly: true,
+        });
+        const popMeta = parseScrapeCreatorsPopularSearchPayload(searchPayload);
+        mergeSuggestedTerms(popMeta.suggestedTerms);
+        enqueueCreators([
+          ...popMeta.creatorCandidates.map((c) => c.handle),
+          ...popMeta.zeroViewCreators.map((c) => c.handle),
+        ]);
+        const beforeCount = discoveredParsedReels.size;
+        addParsedReels(parsed);
+        const addedThisCall = discoveredParsedReels.size - beforeCount;
+
+        laneState.reels_page = safePage + 1;
+        if (parsed.length === 0 || addedThisCall === 0 || laneState.reels_page > 11) {
+          laneState.lane = 'hashtag';
+        }
+      } catch {
+        laneState.reels_page = safePage + 1;
+        laneState.lane = 'hashtag';
+      }
+      continue;
+    }
+
+    if (laneState.lane === 'hashtag') {
+      const rawTagPage = laneState.hashtag_page ?? 1;
+      const tagSlug = normalizeHashtagTerm(parsedIntent.hashtag || cleanQuery);
+      if (!tagSlug || rawTagPage > 11) {
+        laneState.lane = 'creator_snowball';
+        continue;
+      }
+      const safeTagPage = clampScrapeCreatorsPageOrCursor(rawTagPage, 1);
+      creditsUsed += 1;
+      try {
+        const tagPayload = await fetchScrapeCreatorsJson(
+          `/v1/instagram/search/hashtag?hashtag=${encodeURIComponent(tagSlug)}&media_type=reels&page=${safeTagPage}&cache_max_age=7d`,
+          getSearchLaneDeps()
+        );
+        rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(tagPayload));
+        const pop = parseScrapeCreatorsPopularSearchPayload(tagPayload);
+        const fallback = parseScrapeCreatorsUserReelsPayload(tagPayload, '', {
+          strictVideoOnly: true,
+        });
+        mergeSuggestedTerms(pop.suggestedTerms);
+        enqueueCreators([
+          ...pop.creatorCandidates.map((c) => c.handle),
+          ...pop.zeroViewCreators.map((c) => c.handle),
+        ]);
+        const beforeCount = discoveredParsedReels.size;
+        addParsedReels([...pop.reels, ...fallback]);
+        const addedThisCall = discoveredParsedReels.size - beforeCount;
+
+        laneState.hashtag_page = safeTagPage + 1;
+        if (
+          (pop.reels.length === 0 && fallback.length === 0) ||
+          addedThisCall === 0 ||
+          laneState.hashtag_page > 11
+        ) {
+          laneState.lane = 'creator_snowball';
+        }
+      } catch {
+        laneState.hashtag_page = safeTagPage + 1;
+        laneState.lane = 'creator_snowball';
+      }
+      continue;
+    }
+
+    if (laneState.lane === 'creator_snowball') {
+      if (parsedIntent.intent === 'creator' && parsedIntent.handle) {
+        enqueueCreators([parsedIntent.handle]);
+      }
+      const queueBefore = laneState.creator_queue || [];
+      if (queueBefore.length < 3 && !laneState.profiles_fetched) {
+        await fetchProfilesAndPopulateQueue();
+        if (creditsUsed >= maxApiCalls || Date.now() >= searchDeadlineMs) break;
+      }
+
+      const queue = laneState.creator_queue || [];
+      const cIdx = laneState.creator_index ?? 0;
+      const currentHandle = queue[cIdx];
+      if (!currentHandle) {
+        laneState.creator_cursor = null;
+        laneState.lane = 'suggested_terms';
+        continue;
+      }
+
+      const cCursorParam = laneState.creator_cursor
+        ? `&cursor=${encodeURIComponent(laneState.creator_cursor)}`
+        : '';
+      creditsUsed += 1;
+      try {
+        const userReelsPayload = await fetchScrapeCreatorsJson(
+          `/v1/instagram/user/reels?handle=${encodeURIComponent(currentHandle)}&cache_max_age=7d${cCursorParam}`,
+          getSearchLaneDeps()
+        );
+        rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(userReelsPayload));
+        const parsed = parseScrapeCreatorsUserReelsPayload(userReelsPayload, currentHandle);
+        addParsedReels(parsed);
+
+        const nextMaxId = extractScrapeCreatorsNextMaxId(userReelsPayload);
+        if (nextMaxId && nextMaxId !== laneState.creator_cursor && parsed.length > 0) {
+          laneState.creator_cursor = nextMaxId;
+        } else {
+          laneState.creator_cursor = null;
+          laneState.creator_index = cIdx + 1;
+          if (laneState.creator_index >= queue.length) {
+            laneState.lane = 'suggested_terms';
+          }
+        }
+      } catch {
+        laneState.creator_cursor = null;
+        laneState.creator_index = cIdx + 1;
+        if (laneState.creator_index >= queue.length) {
+          laneState.lane = 'suggested_terms';
+        }
+      }
+      continue;
+    }
+
+    // Lane 5: suggested_terms (Instagram suggested_terms + fallback query expansions)
+    const expandedTerms = buildFallbackSuggestedTerms(cleanQuery, laneState.suggested_terms || []);
+    laneState.suggested_terms = expandedTerms;
+    const sIdx = laneState.suggested_index ?? 0;
+    if (sIdx >= expandedTerms.length) {
+      exhaustedAllLanes = true;
+      break;
+    }
+    const nextTerm = expandedTerms[sIdx];
+    laneState.popular_cursor = null;
+    laneState.reels_page = 1;
+    laneState.suggested_index = sIdx + 1;
+
+    creditsUsed += 1;
+    let foundOnTerm = 0;
+    try {
+      const expPopPayload = await fetchScrapeCreatorsJson(
+        `/v1/instagram/search/popular?query=${encodeURIComponent(nextTerm)}&cache_max_age=7d`,
+        getSearchLaneDeps()
+      );
+      rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(expPopPayload));
+      const pop = parseScrapeCreatorsPopularSearchPayload(expPopPayload);
+      const fallback = parseScrapeCreatorsUserReelsPayload(expPopPayload, '', {
+        strictVideoOnly: true,
+      });
+      mergeSuggestedTerms(pop.suggestedTerms);
+      enqueueCreators([
+        ...pop.creatorCandidates.map((c) => c.handle),
+        ...pop.zeroViewCreators.map((c) => c.handle),
+      ]);
+      const beforeCount = discoveredParsedReels.size;
+      addParsedReels([...pop.reels, ...fallback]);
+      foundOnTerm = discoveredParsedReels.size - beforeCount;
+    } catch {
+      // Fallback to reels_search on expanded term below
+    }
+
+    if (
+      foundOnTerm < 4 &&
+      creditsUsed < maxApiCalls &&
+      discoveredParsedReels.size < TARGET_NEW_LIVE_REELS &&
+      Date.now() < searchDeadlineMs
+    ) {
+      creditsUsed += 1;
+      try {
+        const expSearchPayload = await fetchScrapeCreatorsJson(
+          `/v2/instagram/reels/search?query=${encodeURIComponent(nextTerm)}&page=1&cache_max_age=7d`,
+          getSearchLaneDeps()
+        );
+        rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(expSearchPayload));
+        addParsedReels(
+          parseScrapeCreatorsUserReelsPayload(expSearchPayload, '', { strictVideoOnly: true })
+        );
+      } catch {
+        // Continue to next expanded term
+      }
+    }
+  }
+
+  // Ensure suggested_terms includes fallback expansions so `has_more` accurately tracks remaining depth
+  laneState.suggested_terms = buildFallbackSuggestedTerms(
+    cleanQuery,
+    laneState.suggested_terms || []
+  );
+
+  // Kick off audio extraction concurrently with bulk DB upsert (bounded wait so requests never hang)
+  const audioPromise =
+    rawAudioHarvestItems.length > 0
+      ? extractAndUpsertAudioToSupabase(
+          supabase,
+          rawAudioHarvestItems,
+          [tagKey],
+          false,
+          { nowIso }
+        ).catch(() => undefined)
+      : Promise.resolve();
+
+  let liveSavedReels: GlobalReelRow[] = [];
+  const parsedList = Array.from(discoveredParsedReels.values());
+  if (parsedList.length > 0) {
+    for (const item of parsedList) {
+      rememberEphemeralMediaUrls(
+        item.shortcode,
+        { videoUrl: item.videoSourceUrl, thumbUrl: item.thumbSourceUrl },
+        nowMs
+      );
+    }
+
+    // ZERO BRAND DNA CONTAMINATION: Pass NO priorityNicheKey and NO niche_tags!
+    // Bulk upsert immediately (never block HTTP response on R2 thumbnail downloads).
+    liveSavedReels = (
+      await safeMergeUpsertReels(
+        supabase,
+        parsedList.map((item) => ({
+          shortcode: item.shortcode,
+          permalink: buildCanonicalReelPermalink(item.shortcode),
+          creator_handle: item.creatorHandle,
+          title: item.title,
+          caption: item.caption || null,
+          views: item.views,
+          likes: item.likes,
+          comments: item.comments,
+          outlier_score: null,
+          outlier_basis: 'niche',
+          source_type: 'niche_trend',
+          posted_at: item.postedAt,
+          last_stats_refresh_at: nowIso,
+          search_tags: [tagKey],
+          trend_keywords: [tagKey],
+          ...(item.audioId ? { audio_id: item.audioId } : {}),
+          updated_at: nowIso,
+        })),
+        { nowIso }
+      )
+    ).map(formatReelRow);
+
+    // Non-blocking background R2 thumbnail mirroring
+    void mirrorImagesInBatches(
+      parsedList.map((item) => ({
+        id: item.shortcode,
+        sourceUrl: item.thumbSourceUrl,
+        key: `thumbs/${item.shortcode}.jpg`,
+        existingUrl: null,
+      })),
+      { ...deps?.r2Options, batchSize: 6, mirrorFn: mirrorImg }
+    )
+      .then(async (thumbByCode) => {
+        const updates = Array.from(thumbByCode.entries())
+          .filter(([, url]) => Boolean(url))
+          .map(([shortcode, thumb_r2_url]) => ({ shortcode, thumb_r2_url }));
+        if (updates.length > 0) {
+          await safeMergeUpsertReels(supabase, updates, { nowIso }).catch(() => undefined);
+        }
+      })
+      .catch(() => undefined);
+  }
+
+  // Wait up to 150ms for audio extraction so fast/mock DB writes land cleanly without ever hanging
+  await Promise.race([audioPromise, new Promise((resolve) => setTimeout(resolve, 150))]);
+
+  // 80–90% Live + 10–20% Local Blend (strictly deduplicated against `excludedSet` and `liveCodes`)
+  const liveCodes = new Set(liveSavedReels.map((r) => r.shortcode));
+  const unseenLocalMatches = sortSearchReels({
+    reels: localMatches.filter((r) => !excludedSet.has(r.shortcode) && !liveCodes.has(r.shortcode)),
+    sort: normalizedSort,
+    seed,
+    impressionsByShortcode: impressionsMap,
+    nowMs,
+  });
+
+  const maxLocalFiller = Math.min(4, Math.max(0, Math.floor(limit * 0.2)));
+  const localFillerReels =
+    liveSavedReels.length > 0
+      ? unseenLocalMatches.slice(0, maxLocalFiller)
+      : unseenLocalMatches.slice(0, Math.min(4, limit));
+
+  const liveAllowance =
+    localFillerReels.length > 0
+      ? Math.max(Math.ceil(limit * 0.8), limit - localFillerReels.length)
+      : limit;
+  const selectedLiveReels = liveSavedReels.slice(0, Math.min(limit, liveAllowance));
+
+  const newlyAddedShortcodes = selectedLiveReels.map((r) => r.shortcode);
+  const combinedRaw = [...selectedLiveReels, ...localFillerReels].slice(0, limit);
+  const sortedBatch = sortSearchReels({
+    reels: combinedRaw,
+    sort: normalizedSort,
+    seed,
+    impressionsByShortcode: impressionsMap,
+    nowMs,
+    boostShortcodes:
+      normalizedSort === 'fresh_mix' ? new Set(newlyAddedShortcodes) : undefined,
+  });
+
+  const hasMoreTermsRemaining =
+    laneState.lane !== 'suggested_terms' ||
+    (laneState.suggested_index ?? 0) < (laneState.suggested_terms?.length ?? 0);
+  const hasMore = !exhaustedAllLanes && hasMoreTermsRemaining;
+
+  const nextLivePage = clampScrapeCreatorsPageOrCursor(laneState.reels_page, livePage + 1);
+  const hasLiveResults = selectedLiveReels.length > 0;
+
+  return {
+    mode: hasLiveResults ? 'live' : 'local',
+    source: hasLiveResults ? 'live_instagram' : 'local_cache',
+    resolved_scope: parsedIntent.intent,
+    intent: parsedIntent.intent,
+    scopeUsed: parsedIntent.scopeUsed,
+    query: cleanQuery,
+    normalizedQuery: cleanQuery,
+    reels: sortedBatch,
+    creators: Array.from(liveCreatorsMap.values()).slice(0, 8),
+    live_count: selectedLiveReels.length,
+    local_count: localFillerReels.length,
+    cached_count: cachedCount,
+    cachedCount,
+    total_matching: cachedCount + selectedLiveReels.length,
+    offset,
+    has_more: hasMore,
+    has_more_local: false,
+    can_fetch_more_live: hasMore,
+    next_live_page: nextLivePage,
+    lane_state: laneState,
+    newly_added_shortcodes: newlyAddedShortcodes,
+    liveFetched: hasLiveResults || creditsUsed > 0,
+    creditsUsed,
+    telemetry: getScrapeCreatorsTelemetrySnapshot(),
+  };
+}
+
+const CREATOR_PREVIEW_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Preview Reels for a matched creator from Universal Search (`<= 1` API call with `cache_max_age=7d`,
+ * respecting our 24h cooldown / cached library). Never alters Brand DNA.
+ */
+export async function previewCreatorReels(
+  params: { userId?: string | null; handle: string; limit?: number },
+  deps?: ReelsServiceDependencies
+): Promise<{
+  handle: string;
+  reels: GlobalReelRow[];
+  fromCache: boolean;
+  creditsUsed: number;
+  telemetry: ScrapeCreatorsTelemetrySnapshot;
+}> {
+  const supabase = requireSupabase(deps);
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const nowIso = new Date(nowMs).toISOString();
+  const handle = normalizeInstagramHandle(params.handle);
+  if (!handle) {
+    throw new Error('Provide a valid Instagram creator handle.');
+  }
+
+  const limit =
+    typeof params.limit === 'number' && Number.isFinite(params.limit)
+      ? Math.max(1, Math.min(24, Math.round(params.limit)))
+      : 12;
+
+  const [{ data: existingCreatorRow }, { data: cachedCreatorReels }] = await Promise.all([
+    supabase
+      .from('global_creators')
+      .select('handle, last_synced_at')
+      .eq('handle', handle)
+      .maybeSingle(),
+    supabase
+      .from('global_reels')
+      .select('*')
+      .eq('creator_handle', handle)
+      .not('views', 'is', null)
+      .gt('views', 0)
+      .order('outlier_score', { ascending: false, nullsFirst: false })
+      .limit(limit),
+  ]);
+
+  const existingValid = ((cachedCreatorReels || []) as GlobalReelRow[]).filter(
+    (r) => r.media_unavailable !== true && !unavailableMediaShortcodes.has(r.shortcode)
+  );
+
+  const lastSyncedMs =
+    existingCreatorRow && typeof (existingCreatorRow as { last_synced_at?: unknown }).last_synced_at === 'string'
+      ? Date.parse((existingCreatorRow as { last_synced_at: string }).last_synced_at)
+      : Number.NaN;
+  const withinCooldown =
+    existingValid.length > 0 &&
+    Number.isFinite(lastSyncedMs) &&
+    nowMs - lastSyncedMs < CREATOR_PREVIEW_COOLDOWN_MS;
+
+  if (withinCooldown || existingValid.length >= 6) {
+    recordScrapeCreatorsCacheHit(1);
+    return {
+      handle,
+      reels: existingValid.map((r) => ({
+        ...r,
+        ...(!r.thumb_r2_url
+          ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(r.shortcode)}/thumb` }
+          : {}),
+      })),
+      fromCache: true,
+      creditsUsed: 0,
+      telemetry: getScrapeCreatorsTelemetrySnapshot(),
+    };
+  }
+
+  const payload = await fetchScrapeCreatorsJson(
+    `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true&cache_max_age=7d`,
+    deps
+  );
+  const parsed = parseScrapeCreatorsUserReelsPayload(payload, handle).filter(
+    (r) => r.views !== null && r.views > 0
+  );
+  const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+  const thumbByCode = await mirrorImagesInBatches(
+    parsed.map((item) => ({
+      id: item.shortcode,
+      sourceUrl: item.thumbSourceUrl,
+      key: `thumbs/${item.shortcode}.jpg`,
+      existingUrl: null,
+    })),
+    { ...deps?.r2Options, batchSize: 6, mirrorFn: mirrorImg }
+  );
+
+  for (const item of parsed) {
+    rememberEphemeralMediaUrls(
+      item.shortcode,
+      { videoUrl: item.videoSourceUrl, thumbUrl: item.thumbSourceUrl },
+      nowMs
+    );
+  }
+
+  const medianViews = computeMedianViews(parsed.map((p) => p.views));
+  const saved = await safeMergeUpsertReels(
+    supabase,
+    parsed.map((item) => ({
+      shortcode: item.shortcode,
+      permalink: buildCanonicalReelPermalink(item.shortcode),
+      creator_handle: handle,
+      title: item.title,
+      caption: item.caption || null,
+      thumb_r2_url: thumbByCode.get(item.shortcode) ?? null,
+      views: item.views,
+      likes: item.likes,
+      comments: item.comments,
+      outlier_score: computeOutlierScore(item.views, medianViews),
+      outlier_basis: 'creator',
+      source_type: 'channel_sync',
+      posted_at: item.postedAt,
+      last_stats_refresh_at: nowIso,
+      search_tags: [`@${handle}`],
+      ...(item.audioId ? { audio_id: item.audioId } : {}),
+      updated_at: nowIso,
+    })),
+    { nowIso }
+  );
+
+  await extractAndUpsertAudioToSupabase(
+    supabase,
+    extractRawItemsFromScrapeCreatorsPayload(payload),
+    [`@${handle}`],
+    false,
+    { nowIso }
+  ).catch(() => undefined);
+
+  await safeMergeUpsertCreators(
+    supabase,
+    [{ handle, last_synced_at: nowIso }],
+    { nowIso }
+  ).catch(() => undefined);
+
+  return {
+    handle,
+    reels: saved.slice(0, limit).map((r) => ({
+      ...r,
+      ...(!r.thumb_r2_url
+        ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(r.shortcode)}/thumb` }
+        : {}),
+    })),
+    fromCache: false,
+    creditsUsed: 1,
+    telemetry: getScrapeCreatorsTelemetrySnapshot(),
+  };
+}
+
+export {
+  fetchScrapeCreatorsJson as callScrapeCreatorsJson,
+  requireSupabase,
+  safeMergeUpsertReels as mergeUpsertGlobalReels,
+};
+
+

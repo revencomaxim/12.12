@@ -1,0 +1,576 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  ExternalLink,
+  EyeOff,
+  Film,
+  Info,
+  Loader2,
+  Pause,
+  Play,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { LinkToAgentButton } from './LinkToAgentButton';
+import {
+  formatCompactMetric,
+  formatEngagementPercent,
+  formatOutlierMultiplier,
+  formatRelativeReelAge,
+  getSafeR2MediaUrl,
+  getSafeStreamProxyUrl,
+  isTrendOnlyOutlier,
+  type GlobalReelItem,
+} from '../types/reelsFeed';
+import { releaseMediaElement } from '../utils/mediaCleanupUtils';
+import { getProxiedImageUrl } from '../utils/mediaProxy';
+
+export interface VideoRadarCardProps {
+  reel: GlobalReelItem;
+  isTracked: boolean;
+  isAddedToBoard: boolean;
+  isNew: boolean;
+  isPlayingInline: boolean;
+  isMuted: boolean;
+  enableMobileCardSnap: boolean;
+  adaptButtonLabel: string;
+  thumbRetryVersion: number;
+  registerCardRef: (shortcode: string, node: HTMLElement | null) => void;
+  onOpenDetails: (reel: GlobalReelItem) => void;
+  onStartInlinePlay: (e: React.MouseEvent, reel: GlobalReelItem) => void;
+  onStopInlinePlay: () => void;
+  onToggleMute: () => void;
+  onSkipReel: (e: React.MouseEvent, reel: GlobalReelItem) => void;
+  onQuickVaultToggle: (e: React.MouseEvent, reel: GlobalReelItem) => void;
+  onQuickAddToBoard: (e: React.MouseEvent, reel: GlobalReelItem) => void;
+  onAdaptInStudio: (e: React.MouseEvent, reel: GlobalReelItem) => void;
+  onQuickToggleTrackCreator: (handle: string, e: React.MouseEvent) => void;
+  onThumbFailed?: (shortcode: string) => void;
+}
+
+const releaseVideoElement = releaseMediaElement;
+
+export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
+  ({
+    reel,
+    isTracked,
+    isAddedToBoard,
+    isNew,
+    isPlayingInline,
+    isMuted,
+    enableMobileCardSnap,
+    adaptButtonLabel,
+    thumbRetryVersion,
+    registerCardRef,
+    onOpenDetails,
+    onStartInlinePlay,
+    onStopInlinePlay,
+    onToggleMute,
+    onSkipReel,
+    onQuickVaultToggle,
+    onQuickAddToBoard,
+    onAdaptInStudio,
+    onQuickToggleTrackCreator,
+    onThumbFailed,
+  }) => {
+    const rawSafeThumb =
+      getSafeR2MediaUrl(reel.thumb_r2_url) ||
+      getSafeStreamProxyUrl(reel.thumb_proxy_url) ||
+      getProxiedImageUrl(reel.thumb_r2_url) ||
+      `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`;
+
+    const [thumbLoaded, setThumbLoaded] = useState(false);
+    const [thumbFailed, setThumbFailed] = useState(false);
+    const [videoReady, setVideoReady] = useState(false);
+    const [videoError, setVideoError] = useState<string | null>(null);
+    const [useFreshStreamFallback, setUseFreshStreamFallback] = useState(false);
+
+    const videoElRef = useRef<HTMLVideoElement | null>(null);
+    const progressBarRef = useRef<HTMLDivElement | null>(null);
+
+    // Stable ref callback identity so parent/state re-renders NEVER trigger a null ref pass
+    // that would call releaseVideoElement() and wipe out `src` mid-stream.
+    const attachVideoRef = useCallback((el: HTMLVideoElement | null) => {
+      if (!el && videoElRef.current) {
+        releaseVideoElement(videoElRef.current);
+      }
+      videoElRef.current = el;
+      if (el) {
+        el.setAttribute('webkit-playsinline', 'true');
+        el.setAttribute('playsinline', 'true');
+      }
+    }, []);
+
+    // Reset thumbnail state only when the image source or cover-repair counter changes
+    useEffect(() => {
+      setThumbLoaded(false);
+      setThumbFailed(false);
+    }, [rawSafeThumb, thumbRetryVersion]);
+
+    // Reset inline playback state & explicitly release iOS Safari hardware decoder when stopped/unmounted
+    useEffect(() => {
+      if (isPlayingInline) {
+        setVideoReady(false);
+        setVideoError(null);
+        setUseFreshStreamFallback(false);
+        if (progressBarRef.current) {
+          progressBarRef.current.style.width = '0%';
+        }
+        const vid = videoElRef.current;
+        if (vid && typeof vid.play === 'function') {
+          const playPromise = vid.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              // Browser autoplay/gesture fallback handled cleanly by controls/poster
+            });
+          }
+        }
+      }
+      return () => {
+        if (videoElRef.current) {
+          releaseVideoElement(videoElRef.current);
+          videoElRef.current = null;
+        }
+      };
+    }, [isPlayingInline]);
+
+    const safeThumb = rawSafeThumb && !thumbFailed ? rawSafeThumb : null;
+    const trendOnly = isTrendOnlyOutlier(reel.outlier_score);
+    const primaryVideoUrl =
+      getSafeR2MediaUrl(reel.video_r2_url) ||
+      `/api/reels/${encodeURIComponent(reel.shortcode)}/stream`;
+    const freshProxyStreamUrl = `/api/reels/${encodeURIComponent(reel.shortcode)}/stream?fresh=1`;
+    const inlineVideoUrl = useFreshStreamFallback ? freshProxyStreamUrl : primaryVideoUrl;
+    const instagramPermalink =
+      reel.permalink || `https://www.instagram.com/reel/${reel.shortcode}/`;
+
+    const linkToAgentAsset = useMemo(
+      () => ({
+        id: reel.shortcode,
+        type: 'reel' as const,
+        title: reel.title || `@${reel.creator_handle}`,
+        subtitle: `@${reel.creator_handle}${
+          reel.views ? ` · ${formatCompactMetric(reel.views)} views` : ''
+        }`,
+        shortcode: reel.shortcode,
+        thumbnail_url: `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`,
+        payload: {
+          creator_handle: reel.creator_handle,
+          caption: reel.caption,
+          views: reel.views,
+          outlier_score: reel.outlier_score,
+          transcript: reel.transcript,
+          ai_breakdown: reel.ai_breakdown,
+        },
+      }),
+      [
+        reel.shortcode,
+        reel.title,
+        reel.creator_handle,
+        reel.views,
+        reel.caption,
+        reel.outlier_score,
+        reel.transcript,
+        reel.ai_breakdown,
+      ]
+    );
+
+    return (
+      <article
+        ref={(node) => registerCardRef(reel.shortcode, node)}
+        data-shortcode={reel.shortcode}
+        onClick={() => onOpenDetails(reel)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onOpenDetails(reel);
+          }
+        }}
+        role="button"
+        tabIndex={0}
+        className={`group w-full bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C]/70 rounded-xl overflow-hidden flex flex-col transition-colors duration-150 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E89D3C] [contain:layout_style_paint] ${
+          enableMobileCardSnap ? 'snap-start snap-always scroll-mt-3 md:snap-align-none' : ''
+        }`}
+      >
+        {/* Full-Width Edge-to-Edge Media Frame (Lazy Poster Idle / Inline Video on Tap) */}
+        <div
+          data-testid={`videoradar-media-frame-${reel.shortcode}`}
+          className="relative w-full aspect-[4/5] max-h-[50dvh] sm:aspect-[9/16] sm:max-h-[420px] overflow-hidden bg-[#07090C] shrink-0"
+        >
+          {isPlayingInline ? (
+            <>
+              <video
+                ref={attachVideoRef}
+                data-testid={`videoradar-inline-video-${reel.shortcode}`}
+                src={inlineVideoUrl}
+                poster={safeThumb || undefined}
+                autoPlay
+                playsInline
+                muted={isMuted}
+                loop
+                preload="auto"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onStopInlinePlay();
+                }}
+                onLoadedData={() => {
+                  setVideoReady(true);
+                  setVideoError(null);
+                }}
+                onCanPlay={() => {
+                  setVideoReady(true);
+                  setVideoError(null);
+                }}
+                onPlaying={() => {
+                  setVideoReady(true);
+                  setVideoError(null);
+                }}
+                onTimeUpdate={(e) => {
+                  const videoEl = e.currentTarget;
+                  if (
+                    progressBarRef.current &&
+                    videoEl.duration &&
+                    Number.isFinite(videoEl.duration)
+                  ) {
+                    const pct = Math.min(
+                      100,
+                      Math.max(0, (videoEl.currentTime / videoEl.duration) * 100)
+                    );
+                    progressBarRef.current.style.width = `${pct}%`;
+                  }
+                }}
+                onError={() => {
+                  if (!useFreshStreamFallback && inlineVideoUrl !== freshProxyStreamUrl) {
+                    setUseFreshStreamFallback(true);
+                    setVideoReady(false);
+                    setVideoError(null);
+                    return;
+                  }
+                  setVideoReady(true);
+                  setVideoError('Video stream unavailable — open on Instagram');
+                }}
+                className="w-full h-full object-cover"
+              />
+
+              {/* Loading spinner while inline video buffers */}
+              {!videoReady && !videoError && (
+                <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/30">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/75 border border-white/15">
+                    <Loader2 className="h-5 w-5 animate-spin text-[#E89D3C]" />
+                  </div>
+                </div>
+              )}
+
+              {/* Clean inline playback error fallback */}
+              {videoError && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 bg-[#0B0E11]/95 px-4 text-center"
+                >
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#222B35] bg-[#13181E]">
+                    <Film className="h-5 w-5 text-[#E89D3C]" />
+                  </div>
+                  <p className="text-[12px] font-medium text-[#F3F5F7] max-w-[220px]">
+                    {videoError}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenDetails(reel);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#E89D3C] text-[#0B0E11] text-[11px] font-semibold cursor-pointer"
+                    >
+                      Open Details
+                    </button>
+                    <a
+                      href={instagramPermalink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] text-[11px] font-medium text-[#F3F5F7] hover:border-[#E89D3C]"
+                    >
+                      <span>Instagram</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {/* Bottom inline playback controls: pause pill + mute pill + slim progress bar */}
+              {!videoError && (
+                <>
+                  <div className="absolute inset-x-2.5 bottom-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onStopInlinePlay();
+                      }}
+                      aria-label="Pause video"
+                      className="pointer-events-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-black/75 border border-white/15 text-[11px] font-medium text-white cursor-pointer"
+                    >
+                      <Pause className="w-3.5 h-3.5 fill-white" />
+                      <span>Pause</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`videoradar-inline-mute-btn-${reel.shortcode}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleMute();
+                      }}
+                      aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+                      className="pointer-events-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-black/75 border border-white/15 text-[11px] font-medium text-white cursor-pointer"
+                    >
+                      {isMuted ? (
+                        <>
+                          <VolumeX className="w-3.5 h-3.5 text-[#E89D3C]" />
+                          <span>Tap for sound</span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="w-3.5 h-3.5 text-[#38B27A]" />
+                          <span>Sound on</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] bg-white/15 z-20"
+                    aria-hidden="true"
+                  >
+                    <div
+                      ref={progressBarRef}
+                      className="h-full bg-[#E89D3C] transition-[width] duration-150"
+                      style={{ width: '0%' }}
+                    />
+                  </div>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              {safeThumb ? (
+                <>
+                  {!thumbLoaded && (
+                    <div className="absolute inset-0 shimmer-skeleton" aria-hidden="true" />
+                  )}
+                  <img
+                    src={safeThumb}
+                    alt={reel.title}
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    onLoad={() => setThumbLoaded(true)}
+                    onError={() => {
+                      setThumbFailed(true);
+                      onThumbFailed?.(reel.shortcode);
+                    }}
+                    className="w-full h-full object-cover md:transition-transform md:duration-300 md:group-hover:scale-[1.02]"
+                  />
+                </>
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#161D26] via-[#10151C] to-[#07090C] px-4 text-center">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#222B35] bg-[#13181E]">
+                    <Film className="h-5 w-5 text-[#8D99A6]" />
+                  </div>
+                  <span className="font-mono text-[11px] font-medium text-[#D4D4D8]">
+                    @{reel.creator_handle}
+                  </span>
+                  <span className="text-[11px] text-[#8D99A6] max-w-[220px]">
+                    Preview unavailable · Tap Details or Instagram
+                  </span>
+                </div>
+              )}
+
+              {/* Centered Inline Play Button (crisp dark fill, zero backdrop-blur for smooth iOS scrolling) */}
+              <button
+                type="button"
+                data-testid={`videoradar-inline-play-btn-${reel.shortcode}`}
+                aria-label="Play video"
+                onClick={(e) => onStartInlinePlay(e, reel)}
+                className="absolute inset-0 m-auto z-10 w-14 h-14 rounded-full bg-black/75 border border-white/20 hover:border-[#E89D3C] text-white flex items-center justify-center active:scale-95 transition-transform duration-150 cursor-pointer"
+              >
+                <Play className="w-6 h-6 fill-white translate-x-0.5" />
+              </button>
+            </>
+          )}
+
+          {/* Full-Width Top Overlay Controls */}
+          <div className="absolute inset-x-2.5 top-2.5 z-20 flex items-center justify-between gap-2 pointer-events-none">
+            {/* Top-left Outlier Badge + NEW Live Pull Badge */}
+            <div className="flex items-center gap-1.5 min-w-0 pointer-events-auto">
+              <span
+                className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-medium tabular-nums shrink-0 ${
+                  trendOnly
+                    ? 'bg-[#123138] border border-[#1D4D57] text-[#F3F5F7]'
+                    : 'bg-[#E89D3C] text-[#0B0E11]'
+                }`}
+              >
+                {trendOnly ? 'TREND' : `${formatOutlierMultiplier(reel.outlier_score)} OUTLIER`}
+              </span>
+              {isNew && (
+                <span
+                  data-testid={`videoradar-new-badge-${reel.shortcode}`}
+                  className="px-2 py-0.5 rounded-full bg-[#38B27A] text-[#0B0E11] font-mono text-[10px] font-bold tracking-[0.04em] shrink-0"
+                >
+                  NEW
+                </span>
+              )}
+            </div>
+
+            {/* Top-right Action Buttons */}
+            <div className="flex items-center gap-1 shrink-0 pointer-events-auto">
+              <button
+                type="button"
+                data-testid={`videoradar-skip-btn-${reel.shortcode}`}
+                onClick={(e) => onSkipReel(e, reel)}
+                aria-label={`Hide and skip ${reel.title}`}
+                title="Hide / Skip"
+                className="inline-flex items-center justify-center w-7 h-7 rounded-[6px] border bg-[#0B0E11]/85 border-[#222B35] text-[#8D99A6] hover:text-[#E04F4F] hover:border-[#E04F4F]/60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity duration-[120ms] cursor-pointer"
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => onQuickVaultToggle(e, reel)}
+                aria-label={reel.vault_saved ? 'Remove from Vault' : 'Save to Vault'}
+                title={reel.vault_saved ? 'Saved in Vault' : 'Save to Vault'}
+                className={`inline-flex items-center justify-center w-7 h-7 rounded-[6px] border transition-colors duration-[120ms] cursor-pointer ${
+                  reel.vault_saved
+                    ? 'bg-[#123138] border-[#E89D3C] text-[#E89D3C]'
+                    : 'bg-[#0B0E11]/85 border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
+                }`}
+              >
+                {reel.vault_saved ? (
+                  <BookmarkCheck className="w-3.5 h-3.5" />
+                ) : (
+                  <Bookmark className="w-3.5 h-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => onQuickAddToBoard(e, reel)}
+                className={`inline-flex items-center px-2 h-7 rounded-[6px] border font-mono text-[11px] font-medium transition-colors duration-[120ms] cursor-pointer ${
+                  isAddedToBoard
+                    ? 'bg-[#123138] border-[#38B27A] text-[#38B27A]'
+                    : 'bg-[#0B0E11]/85 border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
+                }`}
+              >
+                {isAddedToBoard ? '✓ Board' : '+ Board'}
+              </button>
+              <LinkToAgentButton
+                variant="icon"
+                testId={`radar-link-agent-${reel.shortcode}`}
+                asset={linkToAgentAsset}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Clean Dark Footer */}
+        <div className="p-3 flex flex-col gap-2">
+          <h2
+            className="font-body text-[13px] leading-[18px] font-semibold text-[#F3F5F7] truncate"
+            title={reel.title}
+          >
+            {reel.title}
+          </h2>
+
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="font-body text-[12px] text-[#8D99A6] truncate"
+              title={`@${reel.creator_handle}`}
+            >
+              @{reel.creator_handle} · {formatRelativeReelAge(reel.posted_at)}
+            </span>
+            {reel.creator_handle && reel.creator_handle !== 'unknown' && (
+              <button
+                type="button"
+                onClick={(e) => onQuickToggleTrackCreator(reel.creator_handle, e)}
+                data-testid={`card-track-creator-${reel.creator_handle}`}
+                className={`px-2.5 py-0.5 rounded-full border font-body text-[11px] font-medium shrink-0 transition-colors duration-[120ms] cursor-pointer ${
+                  isTracked
+                    ? 'bg-[#123138] border-[#38B27A]/60 text-[#38B27A]'
+                    : 'bg-[#0B0E11] border-[#222B35] hover:border-[#1D4D57] text-[#F3F5F7]'
+                }`}
+              >
+                {isTracked ? '✓ Tracking' : '+ Track'}
+              </button>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-[#222B35] grid grid-cols-3 gap-1 font-mono text-[11px] tabular-nums">
+            <div className="flex flex-col">
+              <span className="text-[#8D99A6]">VIEWS</span>
+              <span className="text-[#F3F5F7]">{formatCompactMetric(reel.views)}</span>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[#8D99A6]">ENG</span>
+              <span className="text-[#F3F5F7]">
+                {formatEngagementPercent(reel.engagement_rate, reel.views, reel.likes, reel.comments)}
+              </span>
+            </div>
+            <div className="flex flex-col text-right">
+              <span className="text-[#8D99A6]">OUTLIER</span>
+              <span className="text-[#E89D3C]">
+                {formatOutlierMultiplier(reel.outlier_score)}
+              </span>
+            </div>
+          </div>
+
+          {/* 3-Button Card Footer: Save | Adapt in Studio | Details */}
+          <div className="pt-2 border-t border-white/[0.06] flex items-center gap-1">
+            <button
+              type="button"
+              data-testid={`reel-save-vault-btn-${reel.shortcode}`}
+              onClick={(e) => onQuickVaultToggle(e, reel)}
+              className={`inline-flex items-center justify-center gap-1 min-h-[38px] px-1.5 sm:px-2 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                reel.vault_saved
+                  ? 'bg-amber-500/12 border-amber-500/45 text-amber-300'
+                  : 'bg-[#0B0D10] border-white/[0.08] text-[#D4D4D8] hover:border-amber-500/40 hover:text-[#F8FAFC]'
+              }`}
+            >
+              {reel.vault_saved ? (
+                <BookmarkCheck className="w-3 h-3 shrink-0" />
+              ) : (
+                <Bookmark className="w-3 h-3 shrink-0" />
+              )}
+              <span>{reel.vault_saved ? 'Saved' : 'Save'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid={`reel-adapt-studio-btn-${reel.shortcode}`}
+              onClick={(e) => onAdaptInStudio(e, reel)}
+              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 min-h-[38px] px-2 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span className="truncate">{adaptButtonLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid={`reel-details-btn-${reel.shortcode}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenDetails(reel);
+              }}
+              className="inline-flex items-center justify-center gap-1 min-h-[38px] px-2 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#D4D4D8] hover:text-[#F8FAFC] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <Info className="w-3 h-3 shrink-0 text-[#8D99A6] xl:hidden 2xl:inline" />
+              <span>Details</span>
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  }
+);
+
+VideoRadarCard.displayName = 'VideoRadarCard';

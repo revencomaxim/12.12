@@ -1,0 +1,621 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Film,
+  Loader2,
+  Pencil,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import type {
+  GravityAiCutNotes,
+  GravityPacingPreset,
+  GravityResolutionPreset,
+  GravitySessionConfig,
+  ProductionSettings,
+  ScriptBlueprint,
+} from '../types/script';
+import { aiFetch } from '../utils/aiClientUtils';
+import {
+  DEFAULT_GRAVITY_MASTER_PROMPT,
+  GRAVITY_MASTER_PROMPT_STORAGE_KEY,
+  GRAVITY_PACING_OPTIONS,
+  GRAVITY_RESOLUTION_OPTIONS,
+  assembleGravityEditPrompt,
+  computeGravityScriptSignature,
+  getDefaultGravityPacingPreset,
+  getDefaultGravityTimelineName,
+  resolveBeatDisplaySecondsForGravity,
+} from '../utils/gravityPromptUtils';
+
+export interface GravityEditPromptCardProps {
+  script: ScriptBlueprint;
+  effectiveTotalSeconds: number;
+  productionSettings: ProductionSettings;
+  ultraEcoMode?: boolean;
+  onUpdateScript: (updated: ScriptBlueprint) => void;
+  onUpdateProductionSettings?: (next: ProductionSettings) => void;
+}
+
+function loadFallbackMasterPrompt(): string {
+  try {
+    if (typeof window === 'undefined') return '';
+    return window.localStorage.getItem(GRAVITY_MASTER_PROMPT_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveFallbackMasterPrompt(value: string): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (value.trim()) {
+      window.localStorage.setItem(GRAVITY_MASTER_PROMPT_STORAGE_KEY, value);
+    } else {
+      window.localStorage.removeItem(GRAVITY_MASTER_PROMPT_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
+  script,
+  effectiveTotalSeconds,
+  productionSettings,
+  ultraEcoMode = true,
+  onUpdateScript,
+  onUpdateProductionSettings,
+}) => {
+  const [isExpanded, setIsExpanded] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [showMasterEditor, setShowMasterEditor] = useState(false);
+
+  const [localMasterFallback, setLocalMasterFallback] = useState<string>(() =>
+    loadFallbackMasterPrompt()
+  );
+
+  const activeMasterPrompt = useMemo(() => {
+    const fromSettings = (productionSettings.gravityMasterPrompt || '').trim();
+    if (fromSettings) return productionSettings.gravityMasterPrompt!;
+    if (localMasterFallback.trim()) return localMasterFallback;
+    return DEFAULT_GRAVITY_MASTER_PROMPT;
+  }, [productionSettings.gravityMasterPrompt, localMasterFallback]);
+
+  const isUsingCustomMaster = activeMasterPrompt.trim() !== DEFAULT_GRAVITY_MASTER_PROMPT.trim();
+
+  const [masterDraft, setMasterDraft] = useState<string>(activeMasterPrompt);
+  const [masterSavedNotice, setMasterSavedNotice] = useState(false);
+
+  const [isGeneratingCutNotes, setIsGeneratingCutNotes] = useState(false);
+  const [cutNotesError, setCutNotesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showMasterEditor) {
+      setMasterDraft(activeMasterPrompt);
+    }
+  }, [activeMasterPrompt, showMasterEditor]);
+
+  const session: GravitySessionConfig = script.gravitySession || {};
+  const defaultTimelineName = getDefaultGravityTimelineName(script.title);
+  const effectiveTimelineName =
+    session.timelineName !== undefined ? session.timelineName : defaultTimelineName;
+  const effectivePacing: GravityPacingPreset =
+    session.pacingPreset || getDefaultGravityPacingPreset(effectiveTotalSeconds);
+  const effectiveResolution: GravityResolutionPreset = session.resolutionPreset || '1080p 9:16';
+
+  const currentScriptSignature = useMemo(
+    () => computeGravityScriptSignature(script),
+    [script.timeline, script.productionFormat]
+  );
+
+  const aiCutNotes = script.gravityAiCutNotes;
+  const isAiCutNotesOutOfSync = Boolean(
+    aiCutNotes?.markdown && aiCutNotes.scriptSignature !== currentScriptSignature
+  );
+
+  const mergedPrompt = useMemo(
+    () =>
+      assembleGravityEditPrompt({
+        script,
+        masterPrompt: activeMasterPrompt,
+        effectiveTotalSeconds,
+        includeAiCutNotes: true,
+      }),
+    [script, activeMasterPrompt, effectiveTotalSeconds]
+  );
+
+  const updateSession = (patch: Partial<GravitySessionConfig>) => {
+    onUpdateScript({
+      ...script,
+      gravitySession: {
+        ...(script.gravitySession || {}),
+        ...patch,
+      },
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleCopyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(mergedPrompt);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallback copy via temporary textarea if clipboard API is restricted
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = mergedPrompt;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2000);
+      } catch {
+        // ignore clipboard failure
+      }
+    }
+  };
+
+  const handleSaveMasterPrompt = () => {
+    const cleaned = masterDraft.trim();
+    const isDefault = !cleaned || cleaned === DEFAULT_GRAVITY_MASTER_PROMPT.trim();
+    const nextStoredValue = isDefault ? '' : cleaned;
+
+    saveFallbackMasterPrompt(nextStoredValue);
+    setLocalMasterFallback(nextStoredValue);
+
+    if (onUpdateProductionSettings) {
+      const nextSettings: ProductionSettings = {
+        ...productionSettings,
+        gravityMasterPrompt: nextStoredValue || undefined,
+      };
+      onUpdateProductionSettings(nextSettings);
+    }
+
+    setMasterSavedNotice(true);
+    window.setTimeout(() => setMasterSavedNotice(false), 1800);
+    setShowMasterEditor(false);
+  };
+
+  const handleResetMasterPrompt = () => {
+    setMasterDraft(DEFAULT_GRAVITY_MASTER_PROMPT);
+    saveFallbackMasterPrompt('');
+    setLocalMasterFallback('');
+    if (onUpdateProductionSettings) {
+      onUpdateProductionSettings({
+        ...productionSettings,
+        gravityMasterPrompt: undefined,
+      });
+    }
+    setMasterSavedNotice(true);
+    window.setTimeout(() => setMasterSavedNotice(false), 1800);
+  };
+
+  const handleGenerateAiCutNotes = async () => {
+    if (isGeneratingCutNotes) return;
+    setCutNotesError(null);
+    setIsExpanded(true);
+    setIsGeneratingCutNotes(true);
+
+    try {
+      const beatsPayload = (script.timeline || []).map((beat, idx) => ({
+        beatNumber: idx + 1,
+        section: beat.section || `Beat ${idx + 1}`,
+        timeSegment: beat.timeSegment || '',
+        targetSeconds: resolveBeatDisplaySecondsForGravity(beat, script.productionFormat),
+        spokenScript:
+          script.productionFormat === 'voiceover_broll'
+            ? beat.voiceover || beat.spokenScript || ''
+            : beat.spokenScript || '',
+        visualCue: beat.visualCue || '',
+        rhythmPhrases: Array.isArray(beat.rhythmPhrases) ? beat.rhythmPhrases : [],
+      }));
+
+      if (beatsPayload.length === 0) {
+        throw new Error('Add at least one script beat before generating AI Cut Notes.');
+      }
+
+      const res = await aiFetch('/api/scripts/gravity-cut-notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scriptTitle: script.title || 'Untitled Video',
+          pacingPreset: effectivePacing,
+          resolutionPreset: effectiveResolution,
+          beats: beatsPayload,
+          ecoMode: ultraEcoMode,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not generate AI Cut Notes.');
+      }
+
+      const markdown = typeof data.markdown === 'string' ? data.markdown.trim() : '';
+      if (!markdown) {
+        throw new Error('AI Cut Notes returned an empty plan. Please try again.');
+      }
+
+      const nextCutNotes: GravityAiCutNotes = {
+        markdown,
+        generatedAt: new Date().toISOString(),
+        scriptSignature: currentScriptSignature,
+        pacingPreset: effectivePacing,
+        resolutionPreset: effectiveResolution,
+      };
+
+      onUpdateScript({
+        ...script,
+        gravityAiCutNotes: nextCutNotes,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      setCutNotesError(err instanceof Error ? err.message : 'Failed to generate AI Cut Notes.');
+    } finally {
+      setIsGeneratingCutNotes(false);
+    }
+  };
+
+  const handleClearAiCutNotes = () => {
+    onUpdateScript({
+      ...script,
+      gravityAiCutNotes: undefined,
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  return (
+    <section
+      data-testid="gravity-edit-prompt-card"
+      className="bg-[#090F13] border border-[#1E2E37] rounded-lg overflow-hidden"
+    >
+      {/* Header — Always shows Title, Expand Toggle, and Quick Actions */}
+      <div className="px-4 py-3.5 bg-[#0D1418] border-b border-[#1A2830] flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          data-testid="gravity-card-toggle"
+          onClick={() => setIsExpanded((prev) => !prev)}
+          aria-expanded={isExpanded}
+          className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer group focus-visible:outline-none"
+        >
+          <span className="p-1.5 rounded-md bg-[#111B21] border border-[#24353F] text-[#D7E2E7] group-hover:border-[#2BB3C0] transition-colors shrink-0">
+            <Film className="w-4 h-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] tracking-tight">
+                DaVinci Resolve · Gravity Edit Prompt
+              </h2>
+              {isExpanded ? (
+                <ChevronUp className="w-4 h-4 text-[#8CA0AB] shrink-0" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-[#8CA0AB] shrink-0" aria-hidden="true" />
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#8CA0AB] font-mono tabular-nums">
+              <span>Live-synced with timeline</span>
+              <span aria-hidden="true">·</span>
+              <span>{script.timeline.length} beats</span>
+              <span aria-hidden="true">·</span>
+              <span>~{effectiveTotalSeconds}s</span>
+              {aiCutNotes?.markdown && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className={isAiCutNotesOutOfSync ? 'text-[#F28C28]' : 'text-[#34D399]'}>
+                    {isAiCutNotesOutOfSync ? 'AI Cut Notes out of sync' : 'AI Cut Notes attached'}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isAiCutNotesOutOfSync && (
+            <span
+              data-testid="gravity-cut-notes-out-of-sync"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#F28C28] whitespace-nowrap shrink-0"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              Out of sync — Regenerate
+            </span>
+          )}
+
+          <button
+            type="button"
+            data-testid="gravity-generate-cut-notes-btn"
+            onClick={() => void handleGenerateAiCutNotes()}
+            disabled={isGeneratingCutNotes}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+          >
+            {isGeneratingCutNotes ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0]" aria-hidden="true" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+            )}
+            {isGeneratingCutNotes
+              ? 'Directing Cuts...'
+              : aiCutNotes?.markdown
+                ? 'Regenerate AI Cut Notes'
+                : 'Generate AI Cut Notes'}
+          </button>
+
+          <button
+            type="button"
+            data-testid="gravity-edit-master-btn"
+            onClick={() => {
+              setIsExpanded(true);
+              setMasterDraft(activeMasterPrompt);
+              setShowMasterEditor((prev) => !prev);
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+              showMasterEditor
+                ? 'bg-[#17242C] text-[#F1F5F6] border-[#2BB3C0]'
+                : 'bg-[#111B21] text-[#A2B3BC] border-[#24353F] hover:text-[#F1F5F6] hover:border-[#2BB3C0]'
+            }`}
+          >
+            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+            Edit Master Prompt
+          </button>
+
+          <button
+            type="button"
+            data-testid="gravity-copy-prompt-btn"
+            onClick={() => void handleCopyPrompt()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F1F5F6] hover:bg-white rounded-md cursor-pointer transition-colors whitespace-nowrap shrink-0"
+          >
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[#059669]" aria-hidden="true" />
+                Copied!
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                Copy Gravity Prompt
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {isExpanded && (
+        <div className="p-4 space-y-4">
+          {/* Per-Video Session Input Controls */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-4 border-b border-[#1A2830]">
+            <div className="space-y-1">
+              <label
+                htmlFor="gravity-footage-filename"
+                className="block text-xs font-medium text-[#A2B3BC]"
+              >
+                Footage File Name (on PC · Optional)
+              </label>
+              <input
+                id="gravity-footage-filename"
+                data-testid="gravity-footage-input"
+                type="text"
+                value={session.footageFileName || ''}
+                onChange={(e) => updateSession({ footageFileName: e.target.value })}
+                placeholder="e.g. C0042.MP4 or youtube_hook_raw"
+                className="w-full px-3 py-2 text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="gravity-timeline-name"
+                  className="block text-xs font-medium text-[#A2B3BC]"
+                >
+                  Timeline Name
+                </label>
+                {session.timelineName !== undefined && session.timelineName !== defaultTimelineName && (
+                  <button
+                    type="button"
+                    onClick={() => updateSession({ timelineName: undefined })}
+                    className="text-[11px] text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
+                  >
+                    Sync with video title
+                  </button>
+                )}
+              </div>
+              <input
+                id="gravity-timeline-name"
+                data-testid="gravity-timeline-name-input"
+                type="text"
+                value={effectiveTimelineName}
+                onChange={(e) => updateSession({ timelineName: e.target.value })}
+                placeholder={defaultTimelineName}
+                className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+              />
+            </div>
+
+            {/* Target Pacing Selector */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[#A2B3BC]">Target Pacing</span>
+                {!session.pacingPreset && (
+                  <span className="text-[11px] font-mono text-[#6D828D]">
+                    Auto ({effectiveTotalSeconds < 90 ? '< 90s' : '90s+'})
+                  </span>
+                )}
+              </div>
+              <div
+                role="group"
+                aria-label="Target Pacing"
+                className="flex flex-wrap gap-1.5 p-1 bg-[#0D1418] border border-[#1E2E37] rounded-md"
+              >
+                {GRAVITY_PACING_OPTIONS.map((opt) => {
+                  const active = effectivePacing === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`gravity-pacing-${opt.id}`}
+                      onClick={() => updateSession({ pacingPreset: opt.id })}
+                      className={`flex-1 min-w-[120px] px-2.5 py-1.5 text-[11px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[#F1F5F6] text-[#070B0E] font-semibold'
+                          : 'text-[#8CA0AB] hover:text-[#F1F5F6] hover:bg-[#142027]'
+                      }`}
+                    >
+                      {opt.shortLabel} ({opt.deadAirSeconds})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Base Resolution / Framing Selector */}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-[#A2B3BC]">
+                Base Resolution / Framing
+              </span>
+              <div
+                role="group"
+                aria-label="Base Resolution and Framing"
+                className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-[#0D1418] border border-[#1E2E37] rounded-md"
+              >
+                {GRAVITY_RESOLUTION_OPTIONS.map((resOpt) => {
+                  const active = effectiveResolution === resOpt;
+                  return (
+                    <button
+                      key={resOpt}
+                      type="button"
+                      data-testid={`gravity-resolution-${resOpt.replace(/\s+/g, '-')}`}
+                      onClick={() => updateSession({ resolutionPreset: resOpt })}
+                      className={`px-2 py-1.5 text-[11px] font-mono tabular-nums rounded transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[#F1F5F6] text-[#070B0E] font-semibold'
+                          : 'text-[#8CA0AB] hover:text-[#F1F5F6] hover:bg-[#142027]'
+                      }`}
+                    >
+                      {resOpt}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Editable Master Prompt Template Drawer */}
+          {showMasterEditor && (
+            <div
+              data-testid="gravity-master-editor-drawer"
+              className="space-y-2.5 pb-4 border-b border-[#1A2830]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-semibold text-[#F1F5F6]">
+                    Master DaVinci Resolve Prompt Template
+                  </h3>
+                  <p className="text-[11px] text-[#8CA0AB]">
+                    Applies across all scripts. Session inputs and your ordered verbatim reference
+                    script are automatically merged below this template.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="gravity-reset-master-btn"
+                    onClick={handleResetMasterPrompt}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] rounded-md cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                    Reset to Default
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMasterDraft(activeMasterPrompt);
+                      setShowMasterEditor(false);
+                    }}
+                    className="px-2.5 py-1 text-xs text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="gravity-save-master-btn"
+                    onClick={handleSaveMasterPrompt}
+                    className="px-3 py-1 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3DC7D4] rounded-md cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    Save Master Template
+                  </button>
+                </div>
+              </div>
+
+              <label htmlFor="gravity-master-template-textarea" className="sr-only">
+                Master DaVinci Resolve prompt template
+              </label>
+              <textarea
+                id="gravity-master-template-textarea"
+                data-testid="gravity-master-template-textarea"
+                rows={12}
+                value={masterDraft}
+                onChange={(e) => setMasterDraft(e.target.value)}
+                className="w-full px-3 py-2.5 font-mono text-xs leading-relaxed text-[#E2EBEE] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+              />
+            </div>
+          )}
+
+          {masterSavedNotice && (
+            <div className="text-xs text-[#34D399] font-medium">
+              Master DaVinci Resolve template saved.
+            </div>
+          )}
+
+          {cutNotesError && (
+            <div
+              role="alert"
+              className="px-3 py-2 rounded-md bg-[#261215] border border-[#EF4444]/40 text-xs text-[#FCA5A5]"
+            >
+              {cutNotesError}
+            </div>
+          )}
+
+          {/* Real-Time Auto-Merged Output Preview */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8CA0AB]">
+              <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
+                <span className="text-[#D7E2E7] font-medium">Live Merged Prompt Preview</span>
+                <span aria-hidden="true">·</span>
+                <span>{isUsingCustomMaster ? 'Custom Master' : 'Default Master'}</span>
+                <span aria-hidden="true">·</span>
+                <span>{mergedPrompt.length.toLocaleString()} chars</span>
+              </div>
+              {aiCutNotes?.markdown && (
+                <button
+                  type="button"
+                  onClick={handleClearAiCutNotes}
+                  className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] hover:text-[#F87171] cursor-pointer transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" aria-hidden="true" />
+                  Remove AI Cut Notes
+                </button>
+              )}
+            </div>
+
+            <pre
+              data-testid="gravity-merged-prompt-preview"
+              className="w-full max-h-[420px] overflow-y-auto p-3.5 rounded-md bg-[#060A0D] border border-[#1A2830] font-mono text-xs leading-relaxed text-[#D7E2E7] whitespace-pre-wrap break-words select-all"
+            >
+              {mergedPrompt}
+            </pre>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};

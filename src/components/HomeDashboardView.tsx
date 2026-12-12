@@ -1,0 +1,2446 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { LinkToAgentButton } from './LinkToAgentButton';
+import { DynamicTimelineTabsPanel } from './DynamicTimelineTabsPanel';
+import {
+  ArrowRight,
+  CalendarDays,
+  CalendarPlus,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Clock,
+  Flag,
+  Instagram,
+  Layers,
+  Minus,
+  Plus,
+  Settings,
+  Sparkles,
+  StickyNote,
+  Timer,
+  Trash2,
+  Video,
+} from 'lucide-react';
+import type {
+  CalendarPlanCategory,
+  CalendarPlanItem,
+  FocusSprintRecord,
+  IdeaNote,
+  IdeaNoteCategory,
+  IdeaNotePriority,
+  ProductionSettings,
+  ResumeActivityRecord,
+  ScriptBlueprint,
+  ScriptLearningInsight,
+  VideoAnalysisResult,
+} from '../types/script';
+import {
+  addDaysToDateKey,
+  buildCalendarTaskFromNote,
+  buildMonthCalendarGrid,
+  CALENDAR_CATEGORY_META,
+  CALENDAR_PLAN_CATEGORIES,
+  CALENDAR_WEEKDAYS_MONDAY_FIRST,
+  computeDayProgress,
+  computeMonthProgress,
+  formatDisplayDate,
+  formatMonthYear,
+  formatRelativeDayBadge,
+  getScheduledDatesForNote,
+  getTasksForDate,
+  getUpcomingPlanGroups,
+  inferCalendarCategoryFromNoteCategory,
+  toLocalDateKey,
+} from '../utils/plannerUtils';
+import {
+  computeReminderPreset,
+  formatReminderStatus,
+  getNotePriority,
+  IDEA_NOTE_PRIORITY_LABELS,
+  isNoteReminderDue,
+  sortNotesForDisplay,
+} from '../utils/notesUtils';
+import { computeVideoGoalProgress, formatCompactMetric } from '../utils/workflowUtils';
+import { computePersonalViralFormula } from '../utils/viralFormulaUtils';
+import type {
+  InstagramBoardSuggestion,
+  InstagramDailyPulseState,
+  InstagramPulseReminder,
+  PulseTimelineWindow,
+} from '../utils/instagramPulseUtils';
+import { DailyInstagramPulsePanel } from './DailyInstagramPulsePanel';
+import { TodaysFocusBar } from './TodaysFocusBar';
+import type { CreatorProfile, RecommendedFirstAction } from '../utils/onboardingUtils';
+import { useLanguage } from '../i18n/LanguageContext';
+import { AutoResizeTextarea } from './AutoResizeTextarea';
+import { resolveNextProductionAction } from '../utils/todayHqUtils';
+import {
+  detectPulseOutlierInsight,
+  type CopilotNextMoveChip,
+  type PulseOutlierInsight,
+} from '../utils/copilotAgentUtils';
+import { OutlierWinnerBanner } from './OutlierWinnerBanner';
+import {
+  ReelContextAttachModal,
+  type ReelContextAttachResult,
+} from './ReelContextAttachModal';
+import { ReelNativePlayerModal } from './ReelNativePlayerModal';
+import { aiFetch } from '../utils/aiClientUtils';
+import {
+  formatCompactMetric as formatCompactReelMetric,
+  formatOutlierMultiplier,
+  getSafeInstagramPermalink,
+  getSafeR2MediaUrl,
+  isTrendOnlyOutlier,
+  type DissectReelPayload,
+  type GlobalCreatorItem,
+  type GlobalReelItem,
+  type ReelWorkspaceTransferPayload,
+} from '../types/reelsFeed';
+
+function normalizeOwnInstagramHandle(raw?: string | null): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  const urlMatch = trimmed.match(/instagram\.com\/([A-Za-z0-9._]{1,30})/i);
+  const candidate = urlMatch ? urlMatch[1] : trimmed.replace(/^@+/, '');
+  const clean = candidate.toLowerCase().replace(/[^a-z0-9._]/g, '');
+  if (
+    !clean ||
+    ['reel', 'reels', 'p', 'tv', 'stories', 'explore', 'accounts'].includes(clean)
+  ) {
+    return '';
+  }
+  return clean;
+}
+
+interface HomeDashboardViewProps {
+  notes: IdeaNote[];
+  scripts: ScriptBlueprint[];
+  learnings?: ScriptLearningInsight[];
+  calendarTasks: CalendarPlanItem[];
+  lastActivity: ResumeActivityRecord | null;
+  nowMs: number;
+  weekStreak: number;
+  sprintsThisWeek: number;
+  productionSettings: ProductionSettings;
+  focusedDateKey?: string | null;
+  onConsumeFocusedDateKey?: () => void;
+  onUpdateProductionSettings: (next: ProductionSettings) => void;
+  onOpenSettings: () => void;
+  onCreateCalendarTask: (payload: {
+    dateKey: string;
+    title: string;
+    notes?: string;
+    category: CalendarPlanCategory;
+    priority: IdeaNotePriority;
+    linkedScriptId?: string;
+    linkedNoteId?: string;
+  }) => void;
+  onUpdateCalendarTask: (taskId: string, patch: Partial<CalendarPlanItem>) => void;
+  onDeleteCalendarTask: (taskId: string) => void;
+  onCreateNote: (payload: {
+    title?: string;
+    content: string;
+    category: IdeaNoteCategory;
+    priority?: IdeaNotePriority;
+    remindAt: string | null;
+    pinned?: boolean;
+  }) => void;
+  onUpdateNote: (noteId: string, patch: Partial<IdeaNote>) => void;
+  onDeleteNote: (noteId: string) => void;
+  onSendNoteToBrainstorm: (note: IdeaNote) => void;
+  onSendNoteToCarousel: (note: IdeaNote) => void;
+  onOpenNotesTab: () => void;
+  onOpenBrainstorm?: () => void;
+  onOpenScript: (scriptId: string) => void;
+  onStartFilmingScript: (scriptId: string) => void;
+  onResumeActivity: (activity: ResumeActivityRecord) => void;
+  onCompleteSprint: (record: FocusSprintRecord) => void;
+  onOpenViralFormulaLab?: () => void;
+  igPulseState?: InstagramDailyPulseState;
+  isSyncingIgPulse?: boolean;
+  igPulseError?: string | null;
+  onChangeIgPulseUrl?: (nextUrl: string) => void;
+  onToggleIgPulseAutoSync?: (enabled: boolean) => void;
+  onChangeIgPulseTimelineWindow?: (timelineWindow: PulseTimelineWindow) => void;
+  onSyncIgPulseNow?: (overrideUrl?: string, options?: { forceRefresh?: boolean }) => Promise<void>;
+  onScheduleIgPulseReminder?: (reminder: InstagramPulseReminder) => void;
+  onScheduleAllIgPulseReminders?: (reminders: InstagramPulseReminder[]) => void;
+  onDropIgPulseSuggestion?: (suggestion: InstagramBoardSuggestion) => void;
+  onDropAllIgPulseSuggestions?: (suggestions: InstagramBoardSuggestion[]) => void;
+  onOpenAiBoardTab?: () => void;
+  onUpdateIgPostVerifiedViews?: (shortcode: string, exactViews: number | null) => void;
+  onApplyBulkVerifiedViews?: (viewsByShortcode: Record<string, number>) => void;
+  creatorProfile?: CreatorProfile | null;
+  onStartQuickAction?: (action: RecommendedFirstAction) => void;
+  onNavigatePipelineStage?: (stageTab: 'brainstorm' | 'studio' | 'aiboard' | 'home') => void;
+  onStartProductTour?: () => void;
+  onRecalibrateProfile?: () => void;
+  onTriggerPulseOutlierAction?: (chip: CopilotNextMoveChip) => void;
+  savedAnalyses?: VideoAnalysisResult[];
+  ultraEcoMode?: boolean;
+  onAttachReelContextAndDissect?: (
+    insight: PulseOutlierInsight,
+    result: ReelContextAttachResult
+  ) => Promise<void> | void;
+  onDissectReelIntoScript?: (payload: DissectReelPayload) => void;
+  onSendReelToVideoAnalyzer?: (payload: ReelWorkspaceTransferPayload) => void;
+  onSendReelToBoardAgent?: (payload: ReelWorkspaceTransferPayload) => void;
+  focusedTimelineTab?: string | null;
+  onConsumeFocusedTimelineTab?: () => void;
+  onOpenReelByShortcode?: (shortcode: string) => void;
+}
+
+type NotePriorityFilter = 'all' | 'important' | 'normal' | 'low';
+
+export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
+  notes,
+  scripts,
+  learnings = [],
+  calendarTasks,
+  lastActivity,
+  nowMs,
+  weekStreak,
+  sprintsThisWeek,
+  productionSettings,
+  focusedDateKey,
+  onConsumeFocusedDateKey,
+  onUpdateProductionSettings,
+  onOpenSettings,
+  onCreateCalendarTask,
+  onUpdateCalendarTask,
+  onDeleteCalendarTask,
+  onCreateNote,
+  onUpdateNote,
+  onDeleteNote,
+  onSendNoteToBrainstorm,
+  onSendNoteToCarousel,
+  onOpenNotesTab,
+  onOpenBrainstorm,
+  onOpenScript,
+  onStartFilmingScript,
+  onResumeActivity,
+  onCompleteSprint,
+  onOpenViralFormulaLab,
+  igPulseState,
+  isSyncingIgPulse = false,
+  igPulseError = null,
+  onChangeIgPulseUrl,
+  onToggleIgPulseAutoSync,
+  onChangeIgPulseTimelineWindow,
+  onSyncIgPulseNow,
+  onScheduleIgPulseReminder,
+  onScheduleAllIgPulseReminders,
+  onDropIgPulseSuggestion,
+  onDropAllIgPulseSuggestions,
+  onOpenAiBoardTab,
+  onUpdateIgPostVerifiedViews,
+  onApplyBulkVerifiedViews,
+  creatorProfile,
+  onRecalibrateProfile,
+  onTriggerPulseOutlierAction,
+  savedAnalyses = [],
+  ultraEcoMode = true,
+  onAttachReelContextAndDissect,
+  onDissectReelIntoScript,
+  onSendReelToVideoAnalyzer,
+  onSendReelToBoardAgent,
+  focusedTimelineTab,
+  onConsumeFocusedTimelineTab,
+  onOpenReelByShortcode,
+}) => {
+  const { locale, t, weekdays } = useLanguage();
+  const priorityOptions = useMemo(
+    () =>
+      [
+        { id: 'important' as const, label: t('homeFilterImportant'), shortLabel: t('homeFilterImportant') },
+        { id: 'normal' as const, label: t('homeFilterNormal'), shortLabel: t('homeFilterNormal') },
+        { id: 'low' as const, label: t('homeFilterLess'), shortLabel: t('homeFilterLess') },
+      ],
+    [t]
+  );
+  const categoryLabel = (cat: CalendarPlanCategory): string => {
+    switch (cat) {
+      case 'film':
+        return t('catFilm');
+      case 'edit':
+        return t('catEdit');
+      case 'script':
+        return t('catScript');
+      case 'post':
+        return t('catPost');
+      default:
+        return t('catTask');
+    }
+  };
+  const todayKey = useMemo(() => toLocalDateKey(nowMs), [nowMs]);
+  const todayDate = useMemo(() => new Date(nowMs), [nowMs]);
+
+  const [viewYear, setViewYear] = useState<number>(() => todayDate.getFullYear());
+  const [viewMonth, setViewMonth] = useState<number>(() => todayDate.getMonth());
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(() => todayKey);
+
+  // Selected day inline task composer
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskCategory, setTaskCategory] = useState<CalendarPlanCategory>('film');
+  const [taskPriority, setTaskPriority] = useState<IdeaNotePriority>('normal');
+  const [taskLinkedScriptId, setTaskLinkedScriptId] = useState<string>('');
+  const [taskLinkedNoteId, setTaskLinkedNoteId] = useState<string>('');
+  const [taskError, setTaskError] = useState<string | null>(null);
+
+  // Priority Notes panel state + inline calendar attach picker
+  const [noteFilter, setNoteFilter] = useState<NotePriorityFilter>('all');
+  const [quickNoteText, setQuickNoteText] = useState('');
+  const [quickNotePriority, setQuickNotePriority] = useState<IdeaNotePriority>('important');
+  const [quickNoteError, setQuickNoteError] = useState<string | null>(null);
+  const [attachingNoteId, setAttachingNoteId] = useState<string | null>(null);
+  const [attachDateKey, setAttachDateKey] = useState<string>(() => todayKey);
+  const [attachCategory, setAttachCategory] = useState<CalendarPlanCategory>('film');
+
+  // Simplified HQ tabbed secondary utilities + collapsible panels
+  const [activeHqTab, setActiveHqTab] = useState<'calendar' | 'notes' | 'sprint'>('calendar');
+  const [igPulseExpanded, setIgPulseExpanded] = useState<boolean>(false);
+  const [upcomingExpanded, setUpcomingExpanded] = useState<boolean>(false);
+  const [pendingAttachInsight, setPendingAttachInsight] = useState<PulseOutlierInsight | null>(
+    null
+  );
+
+  const nextAction = useMemo(
+    () =>
+      resolveNextProductionAction({
+        scripts,
+        notes,
+        calendarTasks,
+        todayKey,
+      }),
+    [scripts, notes, calendarTasks, todayKey]
+  );
+
+  const handleTriggerNextAction = () => {
+    if (nextAction.kind === 'film-ready-script' && nextAction.scriptId) {
+      onStartFilmingScript(nextAction.scriptId);
+      return;
+    }
+    if (
+      (nextAction.kind === 'continue-script' || nextAction.kind === 'log-published-results') &&
+      nextAction.scriptId
+    ) {
+      onOpenScript(nextAction.scriptId);
+      return;
+    }
+    if (nextAction.kind === 'develop-note' && nextAction.noteId) {
+      const targetNote = notes.find((n) => n.id === nextAction.noteId);
+      if (targetNote) {
+        onSendNoteToBrainstorm(targetNote);
+        return;
+      }
+    }
+    if (onOpenBrainstorm) {
+      onOpenBrainstorm();
+    } else {
+      onOpenNotesTab();
+    }
+  };
+
+  const calendarCells = useMemo(
+    () => buildMonthCalendarGrid(viewYear, viewMonth, todayKey, calendarTasks),
+    [viewYear, viewMonth, todayKey, calendarTasks]
+  );
+
+  const monthProgress = useMemo(
+    () => computeMonthProgress(calendarTasks, viewYear, viewMonth),
+    [calendarTasks, viewYear, viewMonth]
+  );
+
+  const selectedDayTasks = useMemo(
+    () => getTasksForDate(calendarTasks, selectedDateKey),
+    [calendarTasks, selectedDateKey]
+  );
+
+  const selectedDayProgress = useMemo(
+    () => computeDayProgress(calendarTasks, selectedDateKey),
+    [calendarTasks, selectedDateKey]
+  );
+
+  const todayProgress = useMemo(
+    () => computeDayProgress(calendarTasks, todayKey),
+    [calendarTasks, todayKey]
+  );
+
+  const upcomingPlan = useMemo(
+    () => getUpcomingPlanGroups(calendarTasks, todayKey, 14),
+    [calendarTasks, todayKey]
+  );
+
+  const videoGoal = useMemo(
+    () => computeVideoGoalProgress(productionSettings, scripts),
+    [productionSettings, scripts]
+  );
+
+  const viralFormula = useMemo(
+    () => computePersonalViralFormula(scripts, learnings),
+    [scripts, learnings]
+  );
+
+  const [supabaseWinner, setSupabaseWinner] = useState<{
+    reel: GlobalReelItem;
+    creator: GlobalCreatorItem | null;
+  } | null>(null);
+  const [playingWinnerReel, setPlayingWinnerReel] = useState<GlobalReelItem | null>(null);
+
+  const myNormalizedInstagramHandle = useMemo(() => {
+    return (
+      normalizeOwnInstagramHandle(creatorProfile?.instagramHandle) ||
+      normalizeOwnInstagramHandle(igPulseState?.instagramUrlOrHandle) ||
+      normalizeOwnInstagramHandle(igPulseState?.latestSnapshot?.username) ||
+      ''
+    );
+  }, [
+    creatorProfile?.instagramHandle,
+    igPulseState?.instagramUrlOrHandle,
+    igPulseState?.latestSnapshot?.username,
+  ]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!myNormalizedInstagramHandle) {
+      setSupabaseWinner(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+    const qs = new URLSearchParams({ ownHandle: myNormalizedInstagramHandle });
+
+    void (async () => {
+      try {
+        const res = await aiFetch(`/api/reels/outlier-winner?${qs.toString()}`);
+        if (!res.ok || cancelled) return;
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (
+          data?.reel &&
+          typeof data.reel.shortcode === 'string' &&
+          normalizeOwnInstagramHandle(data.reel.creator_handle) === myNormalizedInstagramHandle
+        ) {
+          setSupabaseWinner({
+            reel: data.reel as GlobalReelItem,
+            creator: (data.creator as GlobalCreatorItem | null) || null,
+          });
+        } else {
+          setSupabaseWinner(null);
+        }
+      } catch {
+        // Non-fatal: fall back seamlessly to local personal IG Pulse outlier banner
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [myNormalizedInstagramHandle]);
+
+  const pulseOutlierInsight = useMemo(() => {
+    if (!myNormalizedInstagramHandle) return null;
+    const snapHandle = normalizeOwnInstagramHandle(igPulseState?.latestSnapshot?.username);
+    if (!snapHandle || snapHandle !== myNormalizedInstagramHandle) return null;
+    return detectPulseOutlierInsight(igPulseState?.latestSnapshot, scripts, savedAnalyses);
+  }, [
+    myNormalizedInstagramHandle,
+    igPulseState?.latestSnapshot,
+    scripts,
+    savedAnalyses,
+  ]);
+
+  const supabaseOutlierInsight = useMemo<PulseOutlierInsight | null>(() => {
+    if (!supabaseWinner?.reel) return null;
+    const reel = supabaseWinner.reel;
+    const safeThumb = getSafeR2MediaUrl(reel.thumb_r2_url) || '';
+    const safeVideo = getSafeR2MediaUrl(reel.video_r2_url) || '';
+    const safePermalink = getSafeInstagramPermalink(reel.permalink, reel.shortcode);
+    const postedTimestampMs = reel.posted_at ? Date.parse(reel.posted_at) : NaN;
+    const takenAt = Number.isFinite(postedTimestampMs)
+      ? Math.floor(postedTimestampMs / 1000)
+      : 0;
+    const postedDate = Number.isFinite(postedTimestampMs)
+      ? new Date(postedTimestampMs).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })
+      : '';
+    const isPastWeek = Number.isFinite(postedTimestampMs)
+      ? Date.now() - postedTimestampMs <= 7 * 24 * 60 * 60 * 1000
+      : false;
+    const trendOnly = isTrendOnlyOutlier(reel.outlier_score);
+    const mult = trendOnly ? 1 : Number(reel.outlier_score ?? 1);
+    const metricLabel = trendOnly
+      ? `${formatCompactReelMetric(reel.views)} views · @${reel.creator_handle} · Trend`
+      : `${formatCompactReelMetric(reel.views)} views (${formatOutlierMultiplier(reel.outlier_score)} median) · @${reel.creator_handle}`;
+    const hasCaptionOrTranscript = Boolean(
+      (reel.caption && reel.caption.trim().length > 10) ||
+        (reel.transcript && reel.transcript.trim().length > 10) ||
+        reel.video_r2_url
+    );
+
+    return {
+      kind: 'winner',
+      post: {
+        id: reel.shortcode,
+        shortcode: reel.shortcode,
+        url: safePermalink,
+        permalink: safePermalink,
+        isVideo: true,
+        title: reel.title,
+        caption: reel.caption || '',
+        viewCount: reel.views,
+        likeCount: reel.likes,
+        commentCount: reel.comments,
+        viewDelta: 0,
+        likeDelta: 0,
+        commentDelta: 0,
+        durationLabel: '',
+        takenAt,
+        timestamp: reel.posted_at || undefined,
+        publishedLabel: postedDate,
+        isPastWeek,
+        thumbnailUrl: safeThumb,
+        thumbnail_url: safeThumb || undefined,
+        videoUrl: safeVideo,
+        media_url: safeVideo || undefined,
+        attachedTranscript: reel.transcript || undefined,
+      },
+      displayTitle: reel.title,
+      permalink: safePermalink,
+      thumbnailUrl: safeThumb,
+      postedDate,
+      views: reel.views,
+      multiplier: mult,
+      metricLabel,
+      headline: reel.title,
+      subline: metricLabel,
+      detail: reel.caption || '',
+      context: {
+        hasRichContext: hasCaptionOrTranscript,
+        status: reel.transcript
+          ? 'video_analyzed'
+          : reel.caption
+            ? 'caption_ready'
+            : reel.video_r2_url
+              ? 'video_analyzed'
+              : 'needs_context',
+        badgeLabel: reel.transcript || reel.video_r2_url
+          ? 'Video Analyzed'
+          : reel.caption
+            ? 'Caption Ready'
+            : 'Needs Context',
+        matchedScript: null,
+        matchedAnalysis: null,
+        cleanCaption: reel.caption || '',
+        transcriptOrBeats: reel.transcript || '',
+      },
+      chip: {
+        id: `supabase-winner-${reel.shortcode}`,
+        label: 'Dissect Winner into New Script',
+        prompt: `Dissect "${reel.title}" (@${reel.creator_handle}, ${metricLabel}, ${safePermalink}) into a fresh short-form script.`,
+        actionKind: 'dissect-winner-script',
+      },
+    };
+  }, [supabaseWinner]);
+
+  const activeOutlierInsight = supabaseOutlierInsight || pulseOutlierInsight;
+
+  const handleDissectOutlierInsight = (insight: PulseOutlierInsight) => {
+    // If backed by Supabase + R2 winner and parent provided transcript-aware dissector, use it directly
+    if (
+      supabaseWinner?.reel &&
+      insight.post.shortcode === supabaseWinner.reel.shortcode &&
+      onDissectReelIntoScript
+    ) {
+      const targetReel = supabaseWinner.reel;
+      void (async () => {
+        let transcript = (targetReel.transcript || '').trim();
+        let videoUrl = getSafeR2MediaUrl(targetReel.video_r2_url);
+        if (!transcript) {
+          try {
+            const res = await aiFetch(
+              `/api/reels/${encodeURIComponent(targetReel.shortcode)}/transcript`,
+              { method: 'POST' }
+            );
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && typeof data.transcript === 'string') {
+              transcript = data.transcript.trim();
+            }
+          } catch {
+            // Proceed with caption + R2 video context
+          }
+        }
+        onDissectReelIntoScript({
+          reel: targetReel,
+          videoUrl,
+          transcript,
+        });
+      })();
+      return;
+    }
+
+    if (!insight.context.hasRichContext) {
+      setPendingAttachInsight(insight);
+      return;
+    }
+    onTriggerPulseOutlierAction?.(insight.chip);
+  };
+
+  const scriptsById = useMemo(() => {
+    const map = new Map<string, ScriptBlueprint>();
+    for (const s of scripts) map.set(s.id, s);
+    return map;
+  }, [scripts]);
+
+  const notesById = useMemo(() => {
+    const map = new Map<string, IdeaNote>();
+    for (const n of notes) map.set(n.id, n);
+    return map;
+  }, [notes]);
+
+  // Active notes grouped & counted by priority
+  const activeNotes = useMemo(
+    () => sortNotesForDisplay(notes.filter((n) => n.status !== 'implemented'), nowMs),
+    [notes, nowMs]
+  );
+
+  const noteCounts = useMemo(() => {
+    let important = 0;
+    let normal = 0;
+    let low = 0;
+    for (const n of activeNotes) {
+      const p = getNotePriority(n);
+      if (p === 'important') important += 1;
+      else if (p === 'low') low += 1;
+      else normal += 1;
+    }
+    return { all: activeNotes.length, important, normal, low };
+  }, [activeNotes]);
+
+  const filteredNotes = useMemo(() => {
+    if (noteFilter === 'all') return activeNotes;
+    return activeNotes.filter((n) => getNotePriority(n) === noteFilter);
+  }, [activeNotes, noteFilter]);
+
+  const handlePrevMonth = () => {
+    if (viewMonth === 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (viewMonth === 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const handleJumpToDate = (dateKey: string) => {
+    setSelectedDateKey(dateKey);
+    const [y, m] = dateKey.split('-').map(Number);
+    if (Number.isFinite(y) && Number.isFinite(m)) {
+      setViewYear(y);
+      setViewMonth(m - 1);
+    }
+  };
+
+  useEffect(() => {
+    if (focusedDateKey && /^\d{4}-\d{2}-\d{2}$/.test(focusedDateKey)) {
+      handleJumpToDate(focusedDateKey);
+      onConsumeFocusedDateKey?.();
+    }
+  }, [focusedDateKey, onConsumeFocusedDateKey]);
+
+  const handleSelectNoteForDayPlan = (noteId: string) => {
+    const prevNote = taskLinkedNoteId ? notesById.get(taskLinkedNoteId) : undefined;
+    setTaskLinkedNoteId(noteId);
+    if (!noteId) return;
+    const chosen = notesById.get(noteId);
+    if (!chosen) return;
+    if (!taskTitle.trim() || (prevNote && taskTitle.trim() === prevNote.title.trim())) {
+      setTaskTitle(chosen.title);
+    }
+    setTaskCategory(inferCalendarCategoryFromNoteCategory(chosen.category));
+    setTaskPriority(getNotePriority(chosen));
+    setTaskError(null);
+  };
+
+  const handleAddCalendarTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    const linkedNote = taskLinkedNoteId ? notesById.get(taskLinkedNoteId) : undefined;
+    const cleaned = taskTitle.trim() || linkedNote?.title.trim() || '';
+    if (!cleaned) {
+      setTaskError('Type what you want to do on this day or attach an existing note first.');
+      return;
+    }
+    const extraNotes =
+      linkedNote && linkedNote.content.trim() && linkedNote.content.trim() !== cleaned
+        ? linkedNote.content.trim()
+        : undefined;
+    onCreateCalendarTask({
+      dateKey: selectedDateKey,
+      title: cleaned,
+      ...(extraNotes ? { notes: extraNotes } : {}),
+      category: taskCategory,
+      priority: taskPriority,
+      ...(taskLinkedScriptId ? { linkedScriptId: taskLinkedScriptId } : {}),
+      ...(linkedNote ? { linkedNoteId: linkedNote.id } : {}),
+    });
+    setTaskTitle('');
+    setTaskLinkedScriptId('');
+    setTaskLinkedNoteId('');
+    setTaskError(null);
+  };
+
+  const openInlineAttachForNote = (note: IdeaNote) => {
+    if (attachingNoteId === note.id) {
+      setAttachingNoteId(null);
+      return;
+    }
+    setAttachingNoteId(note.id);
+    setAttachDateKey(selectedDateKey);
+    setAttachCategory(inferCalendarCategoryFromNoteCategory(note.category));
+  };
+
+  const confirmInlineAttachForNote = (note: IdeaNote) => {
+    const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(attachDateKey) ? attachDateKey : selectedDateKey;
+    onCreateCalendarTask(
+      buildCalendarTaskFromNote(note, targetDate, { category: attachCategory })
+    );
+    handleJumpToDate(targetDate);
+    setAttachingNoteId(null);
+  };
+
+  const handleQuickAddPriorityNote = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = quickNoteText.trim();
+    if (!cleaned) {
+      setQuickNoteError('Write a quick thought first.');
+      return;
+    }
+    onCreateNote({
+      content: cleaned,
+      category: 'film-idea',
+      priority: quickNotePriority,
+      remindAt: computeReminderPreset('auto_24h', nowMs),
+    });
+    setQuickNoteText('');
+    setQuickNoteError(null);
+  };
+
+  const handleAdjustVideosDone = (delta: number) => {
+    const nextDone = Math.max(0, productionSettings.videosDone + delta);
+    onUpdateProductionSettings({
+      ...productionSettings,
+      videosDone: nextDone,
+    });
+  };
+
+  const todayDisplayHeading = useMemo(
+    () =>
+      todayDate.toLocaleDateString(locale, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+      }),
+    [todayDate, locale]
+  );
+
+  const cleanIgHandle = (igPulseState?.instagramUrlOrHandle || '')
+    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+    .replace(/\/.*$/, '')
+    .replace(/^@/, '')
+    .trim();
+  const latestIgPostsCount = igPulseState?.latestSnapshot?.recentPosts?.length || 0;
+  const showExpandedIgPulse = igPulseExpanded || isSyncingIgPulse || Boolean(igPulseError);
+
+  return (
+    <main
+      data-testid="home-dashboard-view"
+      className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5"
+    >
+      {/* Compact Header */}
+      <header
+        data-tour="today-hq-roadmap"
+        className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#1A2830] pb-4"
+      >
+        <div className="space-y-1">
+          <p className="text-xs font-mono uppercase tracking-[0.12em] text-[#2BB3C0] tabular-nums">
+            {todayDisplayHeading} · {todayProgress.completed}/{todayProgress.total} {t('homeTodayDone')}
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] leading-[1.04]">
+            {t('homeTitle')}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onRecalibrateProfile && (
+            <button
+              type="button"
+              data-testid="deepen-creator-profile-btn"
+              onClick={onRecalibrateProfile}
+              className="px-3 py-1.5 rounded-md border border-[#24353F] bg-[#0D1418] hover:border-[#2BB3C0] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Deepen Creator Profile{creatorProfile?.niche ? ` · ${creatorProfile.niche}` : ''}
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Edit studio settings"
+            onClick={onOpenSettings}
+            className="w-8 h-8 inline-flex items-center justify-center rounded-md bg-[#0D1418] border border-[#24353F] text-[#8CA0AB] hover:border-[#2BB3C0] hover:text-[#F1F5F6] transition-colors cursor-pointer"
+          >
+            <Settings className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      {/* 1. PRIMARY ANCHOR: Single Next Production Action Hero Card */}
+      <section
+        data-testid="hq-next-action-hero"
+        aria-label="Next production action"
+        className="bg-gradient-to-br from-[#0F1A20] via-[#0C1419] to-[#0A1014] border border-[#243944] rounded-xl p-5 sm:p-7 space-y-5"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-2 max-w-2xl">
+            <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#F28C28]">
+              {nextAction.eyebrow}
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#F1F5F6] leading-tight">
+              {nextAction.headline}
+            </h2>
+            <p className="text-sm text-[#A2B3BC] leading-relaxed">
+              {nextAction.subline}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              data-testid="hq-primary-action-cta"
+              onClick={handleTriggerNextAction}
+              className="min-h-[44px] px-5 py-2.5 inline-flex items-center justify-center gap-2 rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-sm font-semibold text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {nextAction.kind === 'film-ready-script' ? (
+                <Video className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{nextAction.ctaLabel}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+
+            {nextAction.secondaryCtaLabel && nextAction.scriptId && (
+              <button
+                type="button"
+                onClick={() => onOpenScript(nextAction.scriptId!)}
+                className="min-h-[44px] px-4 py-2.5 text-xs font-semibold text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#0D1418] border border-[#24353F] hover:border-[#2BB3C0] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {nextAction.secondaryCtaLabel}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Clean 5-Stage Lifecycle Progression */}
+        <div
+          data-testid="hq-lifecycle-strip"
+          className="pt-4 border-t border-[#1A2B34] flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-mono"
+        >
+          {nextAction.lifecycleSteps.map((step, idx) => (
+            <React.Fragment key={step.id}>
+              <span
+                className={`inline-flex items-center gap-1.5 ${
+                  step.state === 'current'
+                    ? 'text-[#F28C28] font-semibold'
+                    : step.state === 'done'
+                      ? 'text-[#34D399]'
+                      : 'text-[#6D828D]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    step.state === 'current'
+                      ? 'bg-[#F28C28]'
+                      : step.state === 'done'
+                        ? 'bg-[#34D399]'
+                        : 'bg-[#2C404C]'
+                  }`}
+                />
+                {step.label}
+              </span>
+              {idx < nextAction.lifecycleSteps.length - 1 && (
+                <span aria-hidden="true" className="text-[#2C404C]">
+                  →
+                </span>
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+      </section>
+
+      {/* 2. COMPACT SECONDARY STRIP: Video Goal Counter + Daily Instagram Pulse Summary */}
+      <section
+        data-testid="hq-secondary-strip"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+      >
+        {/* Compact Video Goal Counter */}
+        <div
+          data-testid="home-video-goal-card"
+          className="lg:col-span-5 bg-[#0D1418] border border-[#1C2A32] rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
+                {t('homeVideosGoal')}
+              </span>
+              <span className="font-mono text-xs font-semibold tabular-nums text-[#F1F5F6]">
+                {videoGoal.done} / {videoGoal.goal}
+                <span className="text-[#2BB3C0] ml-1.5">{videoGoal.percent}%</span>
+              </span>
+            </div>
+            <div className="h-1.5 w-full bg-[#070B0E] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#F28C28] transition-all duration-300"
+                style={{ width: `${videoGoal.percent}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-[#7D939E] tabular-nums">
+              {videoGoal.remaining === 0
+                ? t('homeTargetReached')
+                : `${videoGoal.remaining} ${t('homeMoreToGoal')}`}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              aria-label="Decrease videos done"
+              onClick={() => handleAdjustVideosDone(-1)}
+              className="w-8 h-8 inline-flex items-center justify-center rounded-md bg-[#090F13] border border-[#24353F] text-[#C6D4DB] hover:border-[#2BB3C0] hover:text-[#F1F5F6] transition-colors cursor-pointer"
+            >
+              <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Increase videos done"
+              onClick={() => handleAdjustVideosDone(1)}
+              className="h-8 px-2.5 inline-flex items-center gap-1 rounded-md bg-[#F28C28] hover:bg-[#FF9E3D] text-xs font-semibold text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t('homePlusOneVideo')}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Compact Daily Instagram Pulse Strip */}
+        <div
+          data-testid="hq-ig-pulse-summary"
+          data-tour="ig-pulse-panel"
+          className="lg:col-span-7 bg-[#0D1418] border border-[#1C2A32] rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
+              <Instagram className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Daily Instagram Pulse</span>
+              {cleanIgHandle && (
+                <span className="text-[#E2EBEE] normal-case tracking-normal">@{cleanIgHandle}</span>
+              )}
+            </div>
+            <p className="text-xs text-[#A2B3BC] truncate">
+              {latestIgPostsCount > 0
+                ? `${latestIgPostsCount} recent posts synced · Live metrics + data-backed hypotheses ready.`
+                : cleanIgHandle
+                  ? 'Ready to pull live public Reel metrics for your handle.'
+                  : 'Connect your Instagram handle to sync live metrics & daily content hypotheses.'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {latestIgPostsCount > 0 ? (
+              (() => {
+                const syncedReels = igPulseState?.latestSnapshot?.recentPosts || [];
+                const manualMap = igPulseState?.manualVerifiedViews || {};
+                const totalIgViews = syncedReels.reduce(
+                  (sum, p) => sum + (manualMap[p.shortcode] ?? p.viewCount ?? 0),
+                  0
+                );
+                const avgIgViews =
+                  syncedReels.length > 0 ? Math.round(totalIgViews / syncedReels.length) : 0;
+                const countLabel = `${syncedReels.length} ${syncedReels.length === 1 ? 'Reel' : 'Reels'}`;
+                const metricsText =
+                  avgIgViews > 0
+                    ? `${countLabel} · ${formatCompactMetric(avgIgViews)} avg`
+                    : `${countLabel} synced`;
+                return onOpenViralFormulaLab ? (
+                  <button
+                    type="button"
+                    onClick={onOpenViralFormulaLab}
+                    className="h-8 px-2.5 text-xs font-medium text-[#34D399] bg-[#090F13] border border-[#1F3A45] hover:border-[#34D399] rounded-md transition-colors cursor-pointer whitespace-nowrap tabular-nums"
+                  >
+                    {metricsText}
+                  </button>
+                ) : (
+                  <span className="h-8 px-2.5 inline-flex items-center text-xs font-medium text-[#34D399] bg-[#090F13] border border-[#1F3A45] rounded-md whitespace-nowrap tabular-nums">
+                    {metricsText}
+                  </span>
+                );
+              })()
+            ) : !cleanIgHandle ? (
+              <span className="h-8 px-2.5 inline-flex items-center text-[11px] font-medium text-[#7D939E] bg-[#090F13] border border-[#1C2A32] rounded-md whitespace-nowrap">
+                Not connected
+              </span>
+            ) : null}
+            {igPulseState && (
+              <button
+                type="button"
+                data-testid="hq-toggle-ig-pulse-btn"
+                aria-expanded={showExpandedIgPulse}
+                onClick={() => setIgPulseExpanded((prev) => !prev)}
+                className="h-8 px-3 inline-flex items-center gap-1.5 rounded-md bg-[#0E1E25] border border-[#2BB3C0]/55 hover:bg-[#142B35] text-xs font-semibold text-[#7DE3ED] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span>{showExpandedIgPulse ? 'Hide Pulse' : 'Open Pulse'}</span>
+                {showExpandedIgPulse ? (
+                  <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Expandable Full Daily Instagram Pulse Panel */}
+      {showExpandedIgPulse &&
+        igPulseState &&
+        onChangeIgPulseUrl &&
+        onToggleIgPulseAutoSync &&
+        onSyncIgPulseNow &&
+        onScheduleIgPulseReminder &&
+        onScheduleAllIgPulseReminders &&
+        onDropIgPulseSuggestion &&
+        onDropAllIgPulseSuggestions && (
+          <DailyInstagramPulsePanel
+            compact
+            pulseState={igPulseState}
+            isSyncing={isSyncingIgPulse}
+            error={igPulseError}
+            onChangeInstagramUrl={onChangeIgPulseUrl}
+            onToggleAutoSyncDaily={onToggleIgPulseAutoSync}
+            onChangeTimelineWindow={onChangeIgPulseTimelineWindow}
+            onSyncNow={onSyncIgPulseNow}
+            onScheduleReminder={onScheduleIgPulseReminder}
+            onScheduleAllReminders={onScheduleAllIgPulseReminders}
+            onDropSuggestionToBoard={onDropIgPulseSuggestion}
+            onDropAllSuggestionsToBoard={onDropAllIgPulseSuggestions}
+            onOpenBoardTab={onOpenAiBoardTab}
+            onUpdatePostVerifiedViews={onUpdateIgPostVerifiedViews}
+            onApplyBulkVerifiedViews={onApplyBulkVerifiedViews}
+            onTriggerOutlierNextMove={onTriggerPulseOutlierAction}
+            vaultScripts={scripts}
+            savedAnalyses={savedAnalyses}
+            onDissectOutlierInsight={handleDissectOutlierInsight}
+          />
+        )}
+
+      {/* Proactive Personal Outlier Winner Banner (Strictly User's Own Instagram Reels) */}
+      {activeOutlierInsight ? (
+        <OutlierWinnerBanner
+          insight={activeOutlierInsight}
+          testId="pulse-outlier-next-move-banner"
+          actionButtonTestId="pulse-outlier-action-btn"
+          onPlayVideo={
+            supabaseWinner?.reel &&
+            activeOutlierInsight.post.shortcode === supabaseWinner.reel.shortcode
+              ? () => setPlayingWinnerReel(supabaseWinner.reel)
+              : undefined
+          }
+          onDissect={
+            onDissectReelIntoScript ||
+            onTriggerPulseOutlierAction ||
+            onAttachReelContextAndDissect
+              ? handleDissectOutlierInsight
+              : undefined
+          }
+        />
+      ) : (
+        <div
+          data-testid="personal-outlier-empty-cta"
+          className="rounded-xl border border-[#1E2E38] bg-[#10181E]/90 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[#D6A662]/15 border border-[#D6A662]/30 flex items-center justify-center shrink-0">
+              <Instagram className="w-4 h-4 text-[#D6A662]" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#D6A662]">
+                Personal Outlier Detector
+              </p>
+              <p className="text-xs sm:text-sm text-[#D9E4EA] font-medium">
+                Connect &amp; sync your Instagram handle to detect your top-performing Reels
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {myNormalizedInstagramHandle && onSyncIgPulseNow ? (
+              <button
+                type="button"
+                data-testid="personal-outlier-sync-btn"
+                onClick={() => {
+                  setIgPulseExpanded(true);
+                  void onSyncIgPulseNow(myNormalizedInstagramHandle, { forceRefresh: true });
+                }}
+                disabled={isSyncingIgPulse}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#D6A662] text-[#0B0C0E] hover:bg-[#e1b574] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <Instagram className="w-3.5 h-3.5" />
+                {isSyncingIgPulse
+                  ? `Syncing @${myNormalizedInstagramHandle}...`
+                  : `Sync @${myNormalizedInstagramHandle}`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid="personal-outlier-connect-btn"
+                onClick={() => {
+                  if (igPulseState && onChangeIgPulseUrl) {
+                    setIgPulseExpanded(true);
+                  } else {
+                    onOpenSettings();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#D6A662] text-[#0B0C0E] hover:bg-[#e1b574] transition-colors cursor-pointer"
+              >
+                <Instagram className="w-3.5 h-3.5" />
+                Connect &amp; Sync Instagram
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Native HTML5 R2 Player Modal for Dashboard Outlier Winner */}
+      {playingWinnerReel && (
+        <ReelNativePlayerModal
+          reel={playingWinnerReel}
+          creator={supabaseWinner?.creator || null}
+          onClose={() => setPlayingWinnerReel(null)}
+          onReelUpdated={(updated) => {
+            setPlayingWinnerReel(updated);
+            setSupabaseWinner((prev) => (prev ? { ...prev, reel: updated } : prev));
+          }}
+          onDissectIntoScript={onDissectReelIntoScript}
+          onSendToVideoAnalyzer={onSendReelToVideoAnalyzer}
+          onSendToBoardAgent={onSendReelToBoardAgent}
+        />
+      )}
+
+      {/* Quick-Attach Context Modal when Outlier Reel has only shortcode/views */}
+      <ReelContextAttachModal
+        open={Boolean(pendingAttachInsight)}
+        insight={pendingAttachInsight}
+        vaultScripts={scripts}
+        ultraEcoMode={ultraEcoMode}
+        onClose={() => setPendingAttachInsight(null)}
+        onAttachAndDissect={async (result) => {
+          const target = pendingAttachInsight;
+          setPendingAttachInsight(null);
+          if (target && onAttachReelContextAndDissect) {
+            await onAttachReelContextAndDissect(target, result);
+          }
+        }}
+      />
+
+      {/* 3. TABBED SECONDARY UTILITIES: Calendar & Schedule | Priority Notes | Focus Sprint */}
+      <section className="space-y-4">
+        <div
+          data-testid="hq-utilities-tabs"
+          role="tablist"
+          aria-label="Studio HQ utilities"
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1A2830] pb-2"
+        >
+          <div className="inline-flex items-center gap-1">
+            {(
+              [
+                {
+                  id: 'calendar' as const,
+                  label: 'Schedule & Calendar',
+                  count: todayProgress.total,
+                  icon: CalendarDays,
+                },
+                {
+                  id: 'notes' as const,
+                  label: 'Priority Notes',
+                  count: noteCounts.all,
+                  icon: StickyNote,
+                },
+                {
+                  id: 'sprint' as const,
+                  label: 'Focus Sprint',
+                  count: sprintsThisWeek,
+                  icon: Timer,
+                },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeHqTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  data-testid={`hq-tab-${tab.id}`}
+                  aria-selected={isActive}
+                  onClick={() => setActiveHqTab(tab.id)}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-[#122028] text-[#F1F5F6] border border-[#2BB3C0]/55'
+                      : 'text-[#8CA0AB] hover:text-[#F1F5F6] border border-transparent hover:bg-[#0D1418]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 ${isActive ? 'text-[#2BB3C0]' : 'text-[#6D828D]'}`}
+                    aria-hidden="true"
+                  />
+                  <span>{tab.label}</span>
+                  <span className="font-mono text-[11px] tabular-nums text-[#7D939E]">
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {activeHqTab === 'calendar' && (
+            <button
+              type="button"
+              data-testid="hq-toggle-upcoming-btn"
+              onClick={() => setUpcomingExpanded((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
+            >
+              <Clock className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+              <span>
+                {upcomingExpanded ? 'Hide' : 'Show'} Upcoming Timeline ({upcomingPlan.upcomingDays.length}d
+                {upcomingPlan.carriedOver.length > 0 ? ` · ${upcomingPlan.carriedOver.length} carried` : ''})
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* TAB 1: SCHEDULE & CALENDAR */}
+        {activeHqTab === 'calendar' && (
+          <div className="space-y-5 min-w-0 max-w-full">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
+              <div className="lg:col-span-7 min-w-0">
+          {/* 1. Interactive Visual Production Calendar */}
+          <section
+            aria-label="Production progress calendar"
+            data-testid="home-calendar-section"
+            className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-4"
+          >
+            {/* Month Controls & Progress Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <CalendarDays className="w-5 h-5 text-[#F28C28] shrink-0" aria-hidden="true" />
+                <div>
+                  <h2
+                    data-testid="calendar-month-heading"
+                    className="font-display text-2xl font-bold text-[#F1F5F6] leading-none"
+                  >
+                    {formatMonthYear(viewYear, viewMonth)}
+                  </h2>
+                  <p className="text-xs font-mono tabular-nums text-[#8CA0AB] mt-1">
+                    {monthProgress.completed}/{monthProgress.total} {t('homePlannedDone')} ({monthProgress.percent}%) ·{' '}
+                    {monthProgress.completedDays}{' '}
+                    {monthProgress.completedDays === 1
+                      ? t('homeFullDayCompleted')
+                      : t('homeFullDaysCompleted')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 self-start sm:self-auto">
+                <button
+                  type="button"
+                  aria-label="Previous month"
+                  onClick={handlePrevMonth}
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-md bg-[#090F13] border border-[#24353F] text-[#A2B3BC] hover:text-[#F1F5F6] hover:border-[#2BB3C0] transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleJumpToDate(todayKey)}
+                  className="h-9 px-3 text-xs font-medium text-[#E2EBEE] bg-[#090F13] border border-[#24353F] hover:border-[#F28C28] hover:text-[#F28C28] rounded-md transition-colors cursor-pointer"
+                >
+                  {t('homeTodayBtn')}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next month"
+                  onClick={handleNextMonth}
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-md bg-[#090F13] border border-[#24353F] text-[#A2B3BC] hover:text-[#F1F5F6] hover:border-[#2BB3C0] transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* Quiet Monthly Progress Line + Category Legend */}
+            <div className="space-y-2">
+              <div className="h-1.5 w-full bg-[#070B0E] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#F28C28] to-[#34D399] transition-all duration-300"
+                  style={{ width: `${monthProgress.percent}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#8CA0AB]">
+                {CALENDAR_PLAN_CATEGORIES.map((cat) => {
+                  const meta = CALENDAR_CATEGORY_META[cat];
+                  return (
+                    <span key={cat} className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: meta.accentHex }}
+                      />
+                      <span>{categoryLabel(cat)}</span>
+                    </span>
+                  );
+                })}
+                <span className="inline-flex items-center gap-1.5 ml-auto text-[#34D399]">
+                  <span aria-hidden="true" className="w-3 h-1 rounded-full bg-[#34D399]" />
+                  <span>{t('homeDayDone')}</span>
+                </span>
+              </div>
+            </div>
+
+            {/* Weekday Header */}
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+              {weekdays.map((dayName) => (
+                <div
+                  key={dayName}
+                  className="text-center text-[11px] font-mono uppercase tracking-wider text-[#6D828D] py-1"
+                >
+                  {dayName}
+                </div>
+              ))}
+            </div>
+
+            {/* Monthly Grid */}
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5" role="grid" aria-label="Monthly schedule">
+              {calendarCells.map((cell) => {
+                const isSelected = cell.dateKey === selectedDateKey;
+                const allDone = cell.totalCount > 0 && cell.completedCount === cell.totalCount;
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    data-testid={`calendar-day-${cell.dateKey}`}
+                    aria-label={`${cell.dateKey}, ${cell.completedCount} of ${cell.totalCount} tasks completed`}
+                    aria-pressed={isSelected}
+                    onClick={() => handleJumpToDate(cell.dateKey)}
+                    className={`relative min-h-[54px] sm:min-h-[68px] p-1.5 sm:p-2 rounded-lg border text-left flex flex-col justify-between transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#12242C] border-[#2BB3C0]'
+                        : cell.isToday
+                          ? 'bg-[#141E24] border-[#F28C28]/70 hover:border-[#F28C28]'
+                          : cell.isCurrentMonth
+                            ? 'bg-[#090F13] border-[#18252D] hover:border-[#2C404C]'
+                            : 'bg-[#070B0E]/60 border-[#121C22] text-[#4E626D] hover:border-[#1E2E37]'
+                    }`}
+                  >
+                    {/* Top row: Day number + important / done mark */}
+                    <div className="flex items-center justify-between gap-1 w-full">
+                      <span
+                        className={`font-mono text-xs sm:text-sm tabular-nums leading-none ${
+                          cell.isToday
+                            ? 'font-bold text-[#F28C28]'
+                            : isSelected
+                              ? 'font-semibold text-[#F1F5F6]'
+                              : cell.isCurrentMonth
+                                ? 'text-[#D7E2E7]'
+                                : 'text-[#526570]'
+                        }`}
+                      >
+                        {cell.dayOfMonth}
+                      </span>
+
+                      {allDone ? (
+                        <Check
+                          className="w-3 h-3 text-[#34D399] shrink-0"
+                          aria-hidden="true"
+                        />
+                      ) : cell.importantCount > 0 ? (
+                        <span
+                          title={`${cell.importantCount} important`}
+                          className="font-mono text-[10px] font-bold text-[#F28C28] leading-none"
+                        >
+                          !
+                        </span>
+                      ) : null}
+                    </div>
+
+                    {/* Visual Category Dots + Count + Progress Bar */}
+                    {cell.totalCount > 0 ? (
+                      <div className="space-y-1 w-full">
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {cell.categories.slice(0, 3).map((cat) => (
+                              <span
+                                key={cat}
+                                className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: CALENDAR_CATEGORY_META[cat].accentHex }}
+                              />
+                            ))}
+                          </div>
+                          <span className="hidden sm:inline font-mono text-[10px] tabular-nums text-[#8CA0AB]">
+                            {cell.completedCount}/{cell.totalCount}
+                          </span>
+                        </div>
+                        <div className="h-[3px] w-full bg-[#152229] rounded-full overflow-hidden">
+                          <div
+                            className="h-full transition-all duration-200"
+                            style={{
+                              width: `${Math.max(cell.completedCount > 0 ? 15 : 0, cell.completionPercent)}%`,
+                              backgroundColor: allDone ? '#34D399' : '#F28C28',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="h-[3px]" aria-hidden="true" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+              </div>
+
+              {/* Selected Day Action Plan */}
+              <div className="lg:col-span-5">
+                <section
+                  aria-label="Selected day plan"
+                  data-testid="selected-day-plan"
+                  className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-4"
+                >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#F28C28]">
+                  {selectedDateKey === todayKey ? t('homeWhatToDoToday') : t('homePlannedDay')}
+                </p>
+                <h2 className="font-display text-2xl font-bold text-[#F1F5F6] leading-tight">
+                  {formatDisplayDate(selectedDateKey, todayKey)}
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs tabular-nums text-[#8CA0AB]">
+                  {selectedDayProgress.completed}/{selectedDayProgress.total} {t('homeDoneShort')}
+                </span>
+                {selectedDateKey !== todayKey && (
+                  <button
+                    type="button"
+                    onClick={() => handleJumpToDate(todayKey)}
+                    className="px-2.5 py-1.5 text-xs font-medium text-[#2BB3C0] bg-[#0C1D22] border border-[#2BB3C0]/45 rounded-md cursor-pointer"
+                  >
+                    {t('homeBackToToday')}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Inline Quick-Add Task Form */}
+            <form onSubmit={handleAddCalendarTask} className="space-y-3 bg-[#090F13] border border-[#1A2830] rounded-lg p-3">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <label htmlFor="day-plan-task-input" className="sr-only">
+                  Plan a task for {selectedDateKey}
+                </label>
+                <AutoResizeTextarea
+                  id="day-plan-task-input"
+                  data-testid="day-plan-input"
+                  rows={1}
+                  minHeight={42}
+                  maxHeight={180}
+                  submitOnEnter
+                  onEnterSubmit={() => {
+                    const fakeEvent = { preventDefault: () => {} } as React.FormEvent;
+                    handleAddCalendarTask(fakeEvent);
+                  }}
+                  value={taskTitle}
+                  onChange={(e) => {
+                    setTaskTitle(e.target.value);
+                    if (taskError) setTaskError(null);
+                  }}
+                  placeholder={
+                    selectedDateKey === todayKey
+                      ? t('homeAddTodayPlaceholder')
+                      : `${t('homePlanDayPlaceholder')} ${formatDisplayDate(selectedDateKey, todayKey)}...`
+                  }
+                  className="flex-1 px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                />
+                <button
+                  type="submit"
+                  data-testid="day-plan-add-btn"
+                  className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  <span>{t('homeAddToDayBtn')}</span>
+                </button>
+              </div>
+
+              {/* Category + Priority + Optional Script Link */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Task category">
+                  {CALENDAR_PLAN_CATEGORIES.map((cat) => {
+                    const meta = CALENDAR_CATEGORY_META[cat];
+                    const active = taskCategory === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setTaskCategory(cat)}
+                        className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                          active
+                            ? `${meta.bgClass} ${meta.borderClass} text-[#F1F5F6]`
+                            : 'bg-[#0D1418] border-[#1E2E37] text-[#8CA0AB] hover:text-[#F1F5F6]'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-1.5 h-1.5 rounded-full"
+                          style={{ backgroundColor: meta.accentHex }}
+                        />
+                        {categoryLabel(cat)}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-1" role="group" aria-label="Task priority">
+                    {priorityOptions.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setTaskPriority(opt.id)}
+                        className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors cursor-pointer ${
+                          taskPriority === opt.id
+                            ? opt.id === 'important'
+                              ? 'bg-[#F28C28]/20 border-[#F28C28] text-[#F28C28]'
+                              : opt.id === 'low'
+                                ? 'bg-[#17232A] border-[#4E6572] text-[#C6D4DB]'
+                                : 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
+                            : 'bg-[#0D1418] border-[#1E2E37] text-[#7D939E] hover:text-[#F1F5F6]'
+                        }`}
+                      >
+                        {opt.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+
+                  {activeNotes.length > 0 && (
+                    <select
+                      aria-label="Attach an existing note to this day"
+                      data-testid="day-plan-attach-note-select"
+                      value={taskLinkedNoteId}
+                      onChange={(e) => handleSelectNoteForDayPlan(e.target.value)}
+                      className="w-full sm:w-auto sm:max-w-[180px] min-h-[38px] sm:min-h-0 px-2.5 sm:px-2 py-1.5 sm:py-1 text-base sm:text-[11px] text-[#C6D4DB] bg-[#0D1418] border border-[#1E2E37] rounded focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
+                    >
+                      <option value="">{t('homeAttachExistingNote')}</option>
+                      {activeNotes.slice(0, 20).map((note) => (
+                        <option key={note.id} value={note.id}>
+                          {note.title}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  {scripts.length > 0 && (
+                    <select
+                      aria-label="Link a script to this task"
+                      value={taskLinkedScriptId}
+                      onChange={(e) => setTaskLinkedScriptId(e.target.value)}
+                      className="w-full sm:w-auto sm:max-w-[170px] min-h-[38px] sm:min-h-0 px-2.5 sm:px-2 py-1.5 sm:py-1 text-base sm:text-[11px] text-[#C6D4DB] bg-[#0D1418] border border-[#1E2E37] rounded focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
+                    >
+                      <option value="">{t('homeNoLinkedScript')}</option>
+                      {scripts.slice(0, 15).map((sc) => (
+                        <option key={sc.id} value={sc.id}>
+                          {sc.title}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              {taskError && (
+                <p role="alert" className="text-xs text-[#FCA5A5]">
+                  {taskError}
+                </p>
+              )}
+            </form>
+
+            {/* Selected Day Checklist */}
+            {selectedDayTasks.length === 0 ? (
+              <div className="py-6 text-center border border-dashed border-[#1E2E37] rounded-lg space-y-1">
+                <p className="text-sm font-medium text-[#D7E2E7]">
+                  {t('homeTaskEmptyTitle')} ({formatDisplayDate(selectedDateKey, todayKey)})
+                </p>
+                <p className="text-xs text-[#7D939E]">
+                  {t('homeTaskEmptyDesc')}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {selectedDayTasks.map((task) => {
+                  const catMeta = CALENDAR_CATEGORY_META[task.category];
+                  const linkedScript = task.linkedScriptId
+                    ? scriptsById.get(task.linkedScriptId)
+                    : undefined;
+                  const linkedNote = task.linkedNoteId
+                    ? notesById.get(task.linkedNoteId)
+                    : undefined;
+                  const nextDateTarget =
+                    task.dateKey === todayKey ? addDaysToDateKey(todayKey, 1) : todayKey;
+                  const nextDateLabel = task.dateKey === todayKey ? 'Tomorrow' : 'Today';
+
+                  return (
+                    <div
+                      key={task.id}
+                      data-testid={`plan-task-row-${task.id}`}
+                      className={`min-h-[52px] px-3 py-2.5 rounded-lg border flex items-start justify-between gap-3 transition-colors ${
+                        task.completed
+                          ? 'bg-[#090F13]/65 border-[#16232A]'
+                          : task.priority === 'important'
+                            ? 'bg-[#0F171D] border-[#F28C28]/45'
+                            : 'bg-[#090F13] border-[#1E2E37]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <button
+                          type="button"
+                          aria-label={
+                            task.completed
+                              ? `Mark '${task.title}' not done`
+                              : `Mark '${task.title}' done`
+                          }
+                          onClick={() =>
+                            onUpdateCalendarTask(task.id, { completed: !task.completed })
+                          }
+                          className={`mt-0.5 w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                            task.completed
+                              ? 'bg-[#34D399] border-[#34D399] text-[#070B0E]'
+                              : 'bg-[#0D1418] border-[#344A56] hover:border-[#34D399]'
+                          }`}
+                        >
+                          {task.completed && <Check className="w-3.5 h-3.5 stroke-[2.75]" />}
+                        </button>
+
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono">
+                            <span className={`font-semibold ${catMeta.textClass}`}>
+                              {catMeta.label}
+                            </span>
+                            {task.priority === 'important' && !task.completed && (
+                              <>
+                                <span aria-hidden="true" className="text-[#4E6572]">
+                                  ·
+                                </span>
+                                <span className="text-[#F28C28] font-semibold">Important</span>
+                              </>
+                            )}
+                            {task.priority === 'low' && !task.completed && (
+                              <>
+                                <span aria-hidden="true" className="text-[#4E6572]">
+                                  ·
+                                </span>
+                                <span className="text-[#6D828D]">Less Important</span>
+                              </>
+                            )}
+                            {linkedNote && (
+                              <>
+                                <span aria-hidden="true" className="text-[#4E6572]">
+                                  ·
+                                </span>
+                                <span
+                                  data-testid={`plan-task-linked-note-${task.id}`}
+                                  className="inline-flex items-center gap-1 text-[#2BB3C0]"
+                                >
+                                  <StickyNote className="w-3 h-3" aria-hidden="true" />
+                                  <span>Linked Note</span>
+                                </span>
+                              </>
+                            )}
+                          </div>
+
+                          <p
+                            className={`text-sm leading-snug ${
+                              task.completed
+                                ? 'line-through text-[#6D828D]'
+                                : 'text-[#F1F5F6] font-medium'
+                            }`}
+                          >
+                            {task.title}
+                          </p>
+
+                          {task.notes && (
+                            <p className="text-xs text-[#8CA0AB] leading-relaxed">{task.notes}</p>
+                          )}
+
+                          {linkedScript && !task.completed && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => onStartFilmingScript(linkedScript.id)}
+                                className="inline-flex items-center gap-1 max-w-full min-w-0 px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer"
+                              >
+                                <Video className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span className="truncate">Film: {linkedScript.title}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onOpenScript(linkedScript.id)}
+                                className="px-2 py-1 text-[11px] font-medium text-[#C6D4DB] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
+                              >
+                                Open Script
+                              </button>
+                            </div>
+                          )}
+
+                          {linkedNote && !task.completed && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => onSendNoteToBrainstorm(linkedNote)}
+                                className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap"
+                              >
+                                Brainstorm Note
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`plan-task-carousel-note-${task.id}`}
+                                title="Move this note into Carousel Ideas Developer"
+                                onClick={() => onSendNoteToCarousel(linkedNote)}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:bg-[#153139] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <Layers className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
+                                <span>Carousel Ideas</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={onOpenNotesTab}
+                                className="px-2 py-1 text-[11px] font-medium text-[#C6D4DB] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap"
+                              >
+                                Open Notes
+                              </button>
+                            </div>
+                          )}
+
+                          {!linkedNote && !linkedScript && !task.completed && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                              <button
+                                type="button"
+                                data-testid={`plan-task-brainstorm-${task.id}`}
+                                onClick={() =>
+                                  onSendNoteToBrainstorm({
+                                    id: `cal-note-${task.id}`,
+                                    title: task.title,
+                                    content: task.notes || task.title,
+                                    category: 'spark',
+                                    priority: task.priority ?? 'normal',
+                                    status: 'inbox',
+                                    pinned: false,
+                                    remindAt: null,
+                                    snoozeCount: 0,
+                                    createdAt: task.createdAt,
+                                    updatedAt: task.updatedAt,
+                                  })
+                                }
+                                className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap"
+                              >
+                                Brainstorm
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`plan-task-carousel-${task.id}`}
+                                title="Move this calendar idea into Carousel Ideas Developer"
+                                onClick={() =>
+                                  onSendNoteToCarousel({
+                                    id: `cal-note-${task.id}`,
+                                    title: task.title,
+                                    content: task.notes || task.title,
+                                    category: 'spark',
+                                    priority: task.priority ?? 'normal',
+                                    status: 'inbox',
+                                    pinned: false,
+                                    remindAt: null,
+                                    snoozeCount: 0,
+                                    createdAt: task.createdAt,
+                                    updatedAt: task.updatedAt,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:bg-[#153139] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <Layers className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
+                                <span>Carousel Ideas</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <LinkToAgentButton
+                          variant="compact"
+                          testId={`timeline-link-agent-${task.id}`}
+                          asset={{
+                            id: task.id,
+                            type: 'timeline',
+                            title: task.title,
+                            subtitle: `${task.category} · ${task.dateKey}${task.completed ? ' · Done' : ''}`,
+                            payload: {
+                              date: task.dateKey,
+                              category: task.category,
+                              status: task.completed ? 'completed' : 'scheduled',
+                              notes: task.notes || '',
+                            },
+                          }}
+                        />
+                        {!task.completed && (
+                          <button
+                            type="button"
+                            title={`Move to ${nextDateLabel}`}
+                            onClick={() =>
+                              onUpdateCalendarTask(task.id, { dateKey: nextDateTarget })
+                            }
+                            className="px-2 py-1.5 text-[11px] font-medium text-[#8CA0AB] hover:text-[#F1F5F6] bg-[#0D1418] border border-[#1E2E37] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            → {nextDateLabel}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={`Delete '${task.title}'`}
+                          onClick={() => onDeleteCalendarTask(task.id)}
+                          className="p-2 text-[#6D828D] hover:text-[#FCA5A5] hover:bg-[#EF4444]/10 rounded transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+                </section>
+              </div>
+            </div>
+
+            {/* Collapsible Upcoming Timeline + Carried-Over Rescue */}
+            {(upcomingExpanded || upcomingPlan.carriedOver.length > 0) && (
+              <section
+                aria-label="Upcoming schedule timeline"
+                data-testid="upcoming-timeline-section"
+                className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-4"
+              >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                <h2 className="font-display text-xl font-bold text-[#F1F5F6]">
+                  {t('homeUpcomingTitle')}
+                </h2>
+              </div>
+              <span className="font-mono text-xs text-[#7D939E] tabular-nums">
+                {upcomingPlan.upcomingDays.length}{' '}
+                {upcomingPlan.upcomingDays.length === 1
+                  ? t('homeDayScheduled')
+                  : t('homeDaysScheduled')}
+              </span>
+            </div>
+
+            {/* Carried-Over Unfinished Tasks (Zero-Guilt 1-Tap Rescue) */}
+            {upcomingPlan.carriedOver.length > 0 && (
+              <div className="bg-[#16120C] border border-[#F28C28]/45 rounded-lg p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-mono font-semibold text-[#F28C28]">
+                    {t('homeCarriedOver')} ({upcomingPlan.carriedOver.length})
+                  </span>
+                  <span className="text-[11px] text-[#A2B3BC]">
+                    {t('homeCarriedOverHint')}
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {upcomingPlan.carriedOver.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 text-xs bg-[#090F13] border border-[#24353F] rounded-md px-2.5 py-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="font-mono text-[10px] text-[#F28C28] mr-2">
+                          {formatRelativeDayBadge(item.dateKey, todayKey)}
+                        </span>
+                        <span className="text-[#F1F5F6] font-medium">{item.title}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateCalendarTask(item.id, { dateKey: todayKey })}
+                        className="px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        {t('homeMoveToToday')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Chronological Upcoming Visual Timeline */}
+            {upcomingPlan.upcomingDays.length === 0 ? (
+              <p className="text-sm text-[#7D939E]">
+                {t('homeUpcomingEmpty')}
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {upcomingPlan.upcomingDays.map((group) => {
+                  const isGroupSelected = group.dateKey === selectedDateKey;
+                  const allDone = group.items.length > 0 && group.pendingCount === 0;
+                  return (
+                    <div
+                      key={group.dateKey}
+                      className={`rounded-lg border p-3 transition-colors ${
+                        isGroupSelected
+                          ? 'bg-[#101E25] border-[#2BB3C0]/55'
+                          : 'bg-[#090F13] border-[#1A2830]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <button
+                          type="button"
+                          onClick={() => handleJumpToDate(group.dateKey)}
+                          className="inline-flex items-center gap-2 text-left cursor-pointer group"
+                        >
+                          <span
+                            className={`font-mono text-[11px] font-semibold uppercase tracking-wider ${
+                              group.dateKey === todayKey
+                                ? 'text-[#F28C28]'
+                                : allDone
+                                  ? 'text-[#34D399]'
+                                  : 'text-[#2BB3C0]'
+                            }`}
+                          >
+                            {group.relativeBadge}
+                          </span>
+                          <span className="text-xs font-medium text-[#E2EBEE] group-hover:text-white">
+                            {group.label.replace(/^(Today|Tomorrow|Yesterday)\s·\s/, '')}
+                          </span>
+                        </button>
+                        <span className="font-mono text-[11px] tabular-nums text-[#7D939E]">
+                          {group.completedCount}/{group.items.length} done
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {group.items.map((item) => {
+                          const catMeta = CALENDAR_CATEGORY_META[item.category];
+                          return (
+                            <div
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 text-xs"
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateCalendarTask(item.id, { completed: !item.completed })
+                                }
+                                className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer group"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{
+                                    backgroundColor: item.completed
+                                      ? '#34D399'
+                                      : catMeta.accentHex,
+                                  }}
+                                />
+                                <span
+                                  className={`truncate ${
+                                    item.completed
+                                      ? 'line-through text-[#6D828D]'
+                                      : 'text-[#E2EBEE] group-hover:text-white'
+                                  }`}
+                                >
+                                  {item.title}
+                                </span>
+                              </button>
+                              <span className={`font-mono text-[10px] shrink-0 ${catMeta.textClass}`}>
+                                {catMeta.shortLabel}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+              </section>
+            )}
+
+            {/* Dynamic Timeline Tabs (Supabase public.timeline_items + Live Event Bus + Inline Preview) */}
+            <DynamicTimelineTabsPanel
+              focusedTabName={focusedTimelineTab}
+              onConsumeFocusedTabName={onConsumeFocusedTimelineTab}
+              onOpenReelByShortcode={onOpenReelByShortcode}
+            />
+          </div>
+        )}
+
+        {/* TAB 2: PRIORITY NOTES */}
+        {activeHqTab === 'notes' && (
+          <aside
+            aria-label="Priority notes panel"
+            data-testid="home-priority-notes"
+            className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-4"
+          >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <StickyNote className="w-4 h-4 text-[#F28C28]" aria-hidden="true" />
+                <h2 className="font-display text-2xl font-bold text-[#F1F5F6] leading-none">
+                  {t('homePriorityNotesTitle')}
+                </h2>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenNotesTab}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#2BB3C0] bg-[#090F13] border border-[#1E2E37] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span>{t('homeFullVaultBtn')}</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Priority Filter Tabs */}
+          <div
+            role="tablist"
+            aria-label="Filter notes by importance"
+            className="grid grid-cols-4 gap-1 p-1 bg-[#090F13] border border-[#1A2830] rounded-lg"
+          >
+            {(
+              [
+                { id: 'all', label: `${t('homeFilterAll')} (${noteCounts.all})` },
+                { id: 'important', label: `${t('homeFilterImportant')} (${noteCounts.important})` },
+                { id: 'normal', label: `${t('homeFilterNormal')} (${noteCounts.normal})` },
+                { id: 'low', label: `${t('homeFilterLess')} (${noteCounts.low})` },
+              ] as Array<{ id: NotePriorityFilter; label: string }>
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                data-testid={`priority-filter-${tab.id}`}
+                aria-selected={noteFilter === tab.id}
+                onClick={() => setNoteFilter(tab.id)}
+                className={`py-1.5 px-1 text-[11px] font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap tabular-nums text-center ${
+                  noteFilter === tab.id
+                    ? tab.id === 'important'
+                      ? 'bg-[#F28C28]/20 text-[#F28C28] font-semibold'
+                      : 'bg-[#172832] text-[#F1F5F6]'
+                    : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Fast Inline Priority Note Composer */}
+          <form
+            onSubmit={handleQuickAddPriorityNote}
+            className="bg-[#090F13] border border-[#1A2830] rounded-lg p-3 space-y-2.5"
+          >
+            <label htmlFor="home-quick-note-input" className="sr-only">
+              Quick capture a priority note
+            </label>
+            <AutoResizeTextarea
+              id="home-quick-note-input"
+              data-testid="home-quick-note-input"
+              rows={2}
+              minHeight={64}
+              maxHeight={300}
+              value={quickNoteText}
+              onChange={(e) => {
+                setQuickNoteText(e.target.value);
+                if (quickNoteError) setQuickNoteError(null);
+              }}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  handleQuickAddPriorityNote(e);
+                }
+              }}
+              placeholder={t('homeQuickNotePlaceholder')}
+              className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] leading-snug"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1" role="group" aria-label="New note importance">
+                {priorityOptions.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`home-note-priority-${opt.id}`}
+                    onClick={() => setQuickNotePriority(opt.id)}
+                    className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors cursor-pointer ${
+                      quickNotePriority === opt.id
+                        ? opt.id === 'important'
+                          ? 'bg-[#F28C28]/20 border-[#F28C28] text-[#F28C28] font-semibold'
+                          : opt.id === 'low'
+                            ? 'bg-[#17232A] border-[#4E6572] text-[#C6D4DB]'
+                            : 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
+                        : 'bg-[#0D1418] border-[#1E2E37] text-[#7D939E] hover:text-[#F1F5F6]'
+                    }`}
+                  >
+                    {opt.shortLabel}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                data-testid="home-quick-note-save"
+                className="px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {t('homeSaveNoteBtn')}
+              </button>
+            </div>
+
+            {quickNoteError && (
+              <p role="alert" className="text-xs text-[#FCA5A5]">
+                {quickNoteError}
+              </p>
+            )}
+          </form>
+
+          {/* Prioritized Active Notes List */}
+          {filteredNotes.length === 0 ? (
+            <div className="py-8 px-4 text-center border border-dashed border-[#1E2E37] rounded-lg space-y-1.5">
+              <p className="text-sm font-medium text-[#D7E2E7]">
+                {noteFilter === 'important'
+                  ? t('homeNoImportantNotes')
+                  : noteFilter === 'low'
+                    ? t('homeNoLessNotes')
+                    : t('homeNotesBoardClear')}
+              </p>
+              <p className="text-xs text-[#7D939E]">
+                {t('homeNotesBoardHint')}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-[620px] overflow-y-auto pr-0.5">
+              {filteredNotes.slice(0, 14).map((note) => {
+                const priority = getNotePriority(note);
+                const isDue = isNoteReminderDue(note, nowMs);
+                const scheduledDates = getScheduledDatesForNote(calendarTasks, note.id);
+                const isAttaching = attachingNoteId === note.id;
+                const tomorrowKey = addDaysToDateKey(todayKey, 1);
+
+                return (
+                  <article
+                    key={note.id}
+                    data-testid={`home-note-card-${note.id}`}
+                    className={`rounded-lg border p-3 space-y-2.5 transition-colors ${
+                      priority === 'important'
+                        ? 'bg-[#12191E] border-[#F28C28]/50'
+                        : priority === 'low'
+                          ? 'bg-[#090F13]/75 border-[#17232A]'
+                          : 'bg-[#090F13] border-[#1E2E37]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono">
+                          <span
+                            className={`inline-flex items-center gap-1 font-semibold ${
+                              priority === 'important'
+                                ? 'text-[#F28C28]'
+                                : priority === 'low'
+                                  ? 'text-[#6D828D]'
+                                  : 'text-[#2BB3C0]'
+                            }`}
+                          >
+                            <Flag className="w-3 h-3" aria-hidden="true" />
+                            {IDEA_NOTE_PRIORITY_LABELS[priority]}
+                          </span>
+                          {isDue && (
+                            <>
+                              <span aria-hidden="true" className="text-[#4E6572]">
+                                ·
+                              </span>
+                              <span className="text-[#F28C28]">
+                                {formatReminderStatus(note, nowMs)}
+                              </span>
+                            </>
+                          )}
+                          {scheduledDates.length > 0 && (
+                            <>
+                              <span aria-hidden="true" className="text-[#4E6572]">
+                                ·
+                              </span>
+                              <button
+                                type="button"
+                                data-testid={`home-note-scheduled-${note.id}`}
+                                onClick={() => handleJumpToDate(scheduledDates[0])}
+                                className="inline-flex items-center gap-1 text-[#34D399] hover:text-[#6EE7B7] cursor-pointer"
+                              >
+                                <CalendarDays className="w-3 h-3" aria-hidden="true" />
+                                <span>
+                                  On Calendar · {formatRelativeDayBadge(scheduledDates[0], todayKey)}
+                                  {scheduledDates.length > 1 ? ` +${scheduledDates.length - 1}` : ''}
+                                </span>
+                              </button>
+                            </>
+                          )}
+                        </div>
+
+                        <h3
+                          className={`text-sm font-semibold leading-snug ${
+                            priority === 'low' ? 'text-[#A2B3BC]' : 'text-[#F1F5F6]'
+                          }`}
+                        >
+                          {note.title}
+                        </h3>
+
+                        {note.content && note.content.trim() !== note.title.trim() && (
+                          <p className="text-xs text-[#8CA0AB] line-clamp-2 leading-relaxed">
+                            {note.content}
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-label={`Delete '${note.title}'`}
+                        onClick={() => onDeleteNote(note.id)}
+                        className="p-1.5 text-[#5B707B] hover:text-[#FCA5A5] rounded transition-colors cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    {/* 1-Tap Importance Switcher + Actions */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#18252D]">
+                      <div
+                        className="inline-flex items-center gap-1"
+                        role="group"
+                        aria-label={`Set importance for ${note.title}`}
+                      >
+                        {priorityOptions.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => onUpdateNote(note.id, { priority: opt.id })}
+                            className={`px-2 py-1 text-[10px] font-medium rounded border transition-colors cursor-pointer ${
+                              priority === opt.id
+                                ? opt.id === 'important'
+                                  ? 'bg-[#F28C28]/20 border-[#F28C28] text-[#F28C28] font-semibold'
+                                  : opt.id === 'low'
+                                    ? 'bg-[#17232A] border-[#4E6572] text-[#C6D4DB]'
+                                    : 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
+                                : 'bg-[#0D1418] border-[#1A2830] text-[#6D828D] hover:text-[#D7E2E7]'
+                            }`}
+                          >
+                            {opt.shortLabel}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid={`home-note-attach-btn-${note.id}`}
+                          aria-expanded={isAttaching}
+                          title="Attach this note to a calendar day"
+                          onClick={() => openInlineAttachForNote(note)}
+                          className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border transition-colors cursor-pointer whitespace-nowrap ${
+                            isAttaching
+                              ? 'bg-[#13252D] border-[#2BB3C0] text-[#7DE3ED]'
+                              : 'bg-[#0D1418] border-[#24353F] text-[#D7E2E7] hover:border-[#2BB3C0] hover:text-[#7DE3ED]'
+                          }`}
+                        >
+                          <CalendarPlus className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
+                          <span>{t('homeAddToDayChip')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onSendNoteToBrainstorm(note)}
+                          className="px-2 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap"
+                        >
+                          Brainstorm
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`home-note-carousel-btn-${note.id}`}
+                          title="Move this note into Carousel Ideas Developer"
+                          onClick={() => onSendNoteToCarousel(note)}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:bg-[#153139] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
+                          aria-label={`Send '${note.title}' to Carousel Ideas`}
+                        >
+                          <Layers className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
+                          <span>Carousel</span>
+                        </button>
+                        <button
+                          type="button"
+                          title="Mark note done"
+                          aria-label={`Mark '${note.title}' implemented`}
+                          onClick={() =>
+                            onUpdateNote(note.id, { status: 'implemented', remindAt: null })
+                          }
+                          className="p-1.5 text-[#34D399] bg-[#0B221B] border border-[#34D399]/40 hover:border-[#34D399] rounded cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Inline Attach-to-Calendar Day Picker */}
+                    {isAttaching && (
+                      <div
+                        data-testid={`home-note-attach-panel-${note.id}`}
+                        className="pt-2.5 border-t border-[#1C2A32] space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] text-[#8CA0AB] mr-0.5">Attach to:</span>
+                          {selectedDateKey !== todayKey && selectedDateKey !== tomorrowKey && (
+                            <button
+                              type="button"
+                              onClick={() => setAttachDateKey(selectedDateKey)}
+                              className={`px-2 py-1 text-[11px] font-medium rounded border cursor-pointer ${
+                                attachDateKey === selectedDateKey
+                                  ? 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
+                                  : 'bg-[#0D1418] border-[#1E2E37] text-[#A2B3BC]'
+                              }`}
+                            >
+                              {formatRelativeDayBadge(selectedDateKey, todayKey)}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setAttachDateKey(todayKey)}
+                            className={`px-2 py-1 text-[11px] font-medium rounded border cursor-pointer ${
+                              attachDateKey === todayKey
+                                ? 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
+                                : 'bg-[#0D1418] border-[#1E2E37] text-[#A2B3BC]'
+                            }`}
+                          >
+                            Today
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAttachDateKey(tomorrowKey)}
+                            className={`px-2 py-1 text-[11px] font-medium rounded border cursor-pointer ${
+                              attachDateKey === tomorrowKey
+                                ? 'bg-[#12242C] border-[#2BB3C0] text-[#7DE3ED]'
+                                : 'bg-[#0D1418] border-[#1E2E37] text-[#A2B3BC]'
+                            }`}
+                          >
+                            Tomorrow
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            type="date"
+                            aria-label="Pick calendar day for this note"
+                            data-testid={`home-note-attach-date-${note.id}`}
+                            value={attachDateKey}
+                            onChange={(e) => setAttachDateKey(e.target.value)}
+                            className="flex-1 min-w-[130px] min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs font-mono text-[#F1F5F6] bg-[#0D1418] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
+                          />
+                          <select
+                            aria-label="Calendar task category"
+                            value={attachCategory}
+                            onChange={(e) =>
+                              setAttachCategory(e.target.value as CalendarPlanCategory)
+                            }
+                            className="min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs text-[#D7E2E7] bg-[#0D1418] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
+                          >
+                            {CALENDAR_PLAN_CATEGORIES.map((cat) => (
+                              <option key={cat} value={cat}>
+                                {CALENDAR_CATEGORY_META[cat].shortLabel}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            data-testid={`home-note-attach-confirm-${note.id}`}
+                            onClick={() => confirmInlineAttachForNote(note)}
+                            className="min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:py-1 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded cursor-pointer whitespace-nowrap"
+                          >
+                            Attach
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+
+              {filteredNotes.length > 14 && (
+                <button
+                  type="button"
+                  onClick={onOpenNotesTab}
+                  className="w-full py-2 text-xs font-medium text-[#2BB3C0] bg-[#090F13] border border-[#1E2E37] hover:border-[#2BB3C0] rounded-lg cursor-pointer"
+                >
+                  View all {filteredNotes.length} notes in Notes Vault
+                </button>
+              )}
+            </div>
+          )}
+        </aside>
+        )}
+
+        {/* TAB 3: FOCUS SPRINT */}
+        {activeHqTab === 'sprint' && (
+          <div data-testid="hq-focus-sprint-panel">
+            <TodaysFocusBar
+              embedded
+              notes={notes}
+              scripts={scripts}
+              lastActivity={lastActivity}
+              nowMs={nowMs}
+              weekStreak={weekStreak}
+              sprintsThisWeek={sprintsThisWeek}
+              seriesModeEnabled={productionSettings.seriesModeEnabled}
+              onOpenNote={onOpenNotesTab}
+              onSendNoteToBrainstorm={onSendNoteToBrainstorm}
+              onSendNoteToCarousel={onSendNoteToCarousel}
+              onOpenScript={onOpenScript}
+              onStartFilmingScript={onStartFilmingScript}
+              onResumeActivity={onResumeActivity}
+              onCompleteSprint={onCompleteSprint}
+            />
+          </div>
+        )}
+      </section>
+    </main>
+  );
+};

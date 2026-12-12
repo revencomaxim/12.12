@@ -1,0 +1,1111 @@
+/**
+ * Pure, unit-testable utilities for:
+ *  1. Intent-Gated Context Isolation (Pure Discovery vs. Workspace Reference Mode)
+ *  2. Minimal Copilot loading phase labels (no debug/self-correcting clutter)
+ *  3. Strict Viral Performance + AI Relevance Filtering (with Empty-Over-Garbage rule)
+ *  4. Video Radar anti-repeat seen-video memory, canonical URL dedup, and refresh/angle rotation
+ */
+
+export type CopilotContextScope = 'auto' | 'discovery' | 'workspace';
+export type ResolvedCopilotContextMode = 'discovery' | 'workspace';
+
+export interface IntentClassificationInput {
+  message: string;
+  scopeOverride?: CopilotContextScope;
+  hasMention?: boolean;
+  hasSelectedContextExplicit?: boolean;
+}
+
+export interface IntentClassificationResult {
+  mode: ResolvedCopilotContextMode;
+  reason: string;
+}
+
+const WORKSPACE_EXPLICIT_PATTERNS: RegExp[] = [
+  /@\[[^\]]+\]/i,
+  /(^|\s)@(?:script|blueprint|board|card|video|note|vault|hook|scene|shot|studio|radar|calendar|analytics|profile|voice)\b/i,
+  /\b(?:this|that|these|those|the\s+current|my\s+current|the\s+open|the\s+active)\s+(?:video|clip|reel|short|script|draft|blueprint|breakdown|analysis|board|card|node|scene|scenes|shot|shots|cut|cuts|hook|hooks|note|notes|vault|item|carousel|calendar|post|analytics|metrics|channel|profile|voice\s*dna|workflow)\b/i,
+  /\b(?:my|our)\s+(?:script|scripts|draft|drafts|blueprint|blueprints|video|videos|footage|clip|clips|board|boards|card|cards|vault|note|notes|calendar|schedule|analytics|metrics|stats|channel|account|profile|voice\s*dna|voice|tone|gear|camera|setup|studio|workflow|niche|brand|audience|content\s+pillars?|filming|shoot|retakes?|ideas?)\b/i,
+  /\b(?:tighten|rewrite|polish|fix|audit|review|critique|shorten|expand|punch\s+up|update|edit|delete|remove|pin|drop|send|move|schedule|save)\s+(?:scene|shot|cut|hook|line|intro|outro|beat|section|this|that|it|the\s+script|the\s+blueprint|the\s+board|to\s+filming|to\s+studio|to\s+board|to\s+calendar|to\s+vault|to\s+notes)\b/i,
+  /\b(?:in|on|from)\s+(?:my|this|the)\s+(?:workspace|board|agent\s+board|script\s+studio|filming\s+mode|video\s+analyzer|blueprint|vault|calendar|notes)\b/i,
+  /\b(?:send\s+to\s+filming|filming\s+mode|voice\s+dna|creator\s+memory|what(?:'s| is)\s+on\s+my\s+(?:screen|board|calendar)|adapt\s+(?:these|this|them|it)\s+to\s+my\s+(?:workflow|voice|channel|gear|style))\b/i,
+];
+
+const DISCOVERY_OPEN_ENDED_PATTERNS: RegExp[] = [
+  /\b(?:trending|viral|popular|top|best|breakout|emerging|new|fresh|latest|hot)\b/i,
+  /\b(?:find|discover|explore|research|scout|search|show\s+me|give\s+me|what(?:'s|\s+is|\s+are))\b/i,
+  /\b(?:formats?|styles?|hooks?|examples?|creators?|niches?|ideas?|trends?|angles?|editing\s+styles?|motion\s+graphics|reels?|shorts?|tiktoks?|youtube)\b/i,
+];
+
+/**
+ * Classifies a Copilot turn into `discovery` (objective, unbiased research) or
+ * `workspace` (contextualized to active screen, scripts, Voice DNA, and Creator Memory).
+ */
+export function classifyCopilotIntent(
+  input: IntentClassificationInput
+): IntentClassificationResult {
+  const override = input.scopeOverride ?? 'auto';
+  if (override === 'discovery') {
+    return { mode: 'discovery', reason: 'explicit_discovery_override' };
+  }
+  if (override === 'workspace') {
+    return { mode: 'workspace', reason: 'explicit_workspace_override' };
+  }
+
+  const msg = String(input.message || '').trim();
+  if (!msg) {
+    return { mode: 'discovery', reason: 'empty_message_default' };
+  }
+
+  if (input.hasMention) {
+    return { mode: 'workspace', reason: 'explicit_mention' };
+  }
+
+  if (input.hasSelectedContextExplicit) {
+    return { mode: 'workspace', reason: 'explicit_selected_context' };
+  }
+
+  for (const pattern of WORKSPACE_EXPLICIT_PATTERNS) {
+    if (pattern.test(msg)) {
+      return { mode: 'workspace', reason: 'workspace_reference_detected' };
+    }
+  }
+
+  for (const pattern of DISCOVERY_OPEN_ENDED_PATTERNS) {
+    if (pattern.test(msg)) {
+      return { mode: 'discovery', reason: 'open_ended_discovery' };
+    }
+  }
+
+  // Default to discovery when no personal/workspace asset is referenced so
+  // open-ended questions stay clean and unpolluted by active screen bias.
+  return { mode: 'discovery', reason: 'general_unbiased_default' };
+}
+
+/**
+ * Maps internal tool names / backend stages into a single quiet, luxury studio phase label.
+ * Never exposes raw tool identifiers, `(self-correcting)` tags, or raw filenames.
+ */
+export function mapCopilotToolToMinimalPhase(
+  toolOrLabel?: string | null
+): string {
+  const raw = String(toolOrLabel || '').toLowerCase();
+  if (!raw) return 'Thinking...';
+
+  if (
+    raw.includes('search') ||
+    raw.includes('video') ||
+    raw.includes('radar') ||
+    raw.includes('scout') ||
+    raw.includes('web') ||
+    raw.includes('ground') ||
+    raw.includes('discover') ||
+    raw.includes('youtube') ||
+    raw.includes('instagram') ||
+    raw.includes('tiktok')
+  ) {
+    return 'Searching...';
+  }
+
+  if (
+    raw.includes('blueprint') ||
+    raw.includes('analyz') ||
+    raw.includes('audit') ||
+    raw.includes('inspect') ||
+    raw.includes('read') ||
+    raw.includes('get_') ||
+    raw.includes('fetch') ||
+    raw.includes('score') ||
+    raw.includes('filter') ||
+    raw.includes('memory')
+  ) {
+    return 'Analyzing...';
+  }
+
+  if (
+    raw.includes('script') ||
+    raw.includes('draft') ||
+    raw.includes('write') ||
+    raw.includes('synthes') ||
+    raw.includes('generat') ||
+    raw.includes('compose') ||
+    raw.includes('final')
+  ) {
+    return 'Drafting...';
+  }
+
+  if (
+    raw.includes('pin_') ||
+    raw.includes('create_') ||
+    raw.includes('update_') ||
+    raw.includes('save') ||
+    raw.includes('board') ||
+    raw.includes('calendar') ||
+    raw.includes('filming')
+  ) {
+    return 'Updating...';
+  }
+
+  return 'Thinking...';
+}
+
+/* -------------------------------------------------------------------------- */
+/* Viral Video Discovery, Canonical URL Deduplication & Relevance Filtering   */
+/* -------------------------------------------------------------------------- */
+
+export interface DiscoverableVideoCandidate {
+  id?: string;
+  videoId?: string;
+  url?: string;
+  videoUrl?: string;
+  title?: string;
+  caption?: string;
+  snippet?: string;
+  channelTitle?: string;
+  creatorHandle?: string;
+  platform?: string;
+  viewsLabel?: string;
+  viewCount?: number;
+  likesCount?: number;
+  durationLabel?: string;
+  durationSec?: number;
+  publishedLabel?: string;
+  thumbnailUrl?: string;
+  tags?: string[];
+  relevanceScore?: number;
+  relevanceReason?: string;
+}
+
+/**
+ * Normalizes YouTube, Instagram, and TikTok URLs into canonical lowercase identifiers
+ * so `youtu.be/abc`, `youtube.com/watch?v=abc&t=5s`, and `youtube.com/shorts/abc`
+ * all collapse to the same deduplication key.
+ */
+export function normalizeCanonicalVideoUrl(rawUrl?: string | null): string {
+  const input = String(rawUrl || '').trim();
+  if (!input) return '';
+
+  try {
+    const withProto = /^https?:\/\//i.test(input) ? input : `https://${input}`;
+    const u = new URL(withProto);
+    const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+    const path = u.pathname.replace(/\/+$/, '');
+
+    // YouTube watch / shorts / embed / youtu.be
+    if (host === 'youtu.be') {
+      const id = path.split('/').filter(Boolean)[0];
+      if (id) return `yt:${id}`;
+    }
+    if (host.endsWith('youtube.com')) {
+      const v = u.searchParams.get('v');
+      if (v) return `yt:${v}`;
+      const shortsMatch = path.match(/^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{4,})/i);
+      if (shortsMatch) return `yt:${shortsMatch[1]}`;
+    }
+
+    // Instagram reel / p / tv
+    if (host.endsWith('instagram.com')) {
+      const igMatch = path.match(/^\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i);
+      if (igMatch) return `ig:${igMatch[1]}`;
+    }
+
+    // TikTok video
+    if (host.endsWith('tiktok.com')) {
+      const ttMatch = path.match(/\/video\/(\d+)/i);
+      if (ttMatch) return `tt:${ttMatch[1]}`;
+    }
+
+    return `${host}${path}`.toLowerCase();
+  } catch {
+    return input.toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '');
+  }
+}
+
+export function extractCanonicalVideoKey(video: {
+  id?: string;
+  videoId?: string;
+  url?: string;
+  videoUrl?: string;
+  platform?: string;
+}): string {
+  const fromUrl = normalizeCanonicalVideoUrl(video.videoUrl || video.url || '');
+  if (fromUrl) return fromUrl;
+
+  const platform = String(video.platform || '').toLowerCase();
+  const rawId = String(video.videoId || video.id || '').trim();
+  if (!rawId) return '';
+  if (platform.includes('youtube')) return `yt:${rawId}`;
+  if (platform.includes('instagram')) return `ig:${rawId}`;
+  if (platform.includes('tiktok')) return `tt:${rawId}`;
+  return rawId.toLowerCase();
+}
+
+/**
+ * Parses view count labels like `"480K views"`, `"1.2M"`, `"24,500 views"`, or numbers into integers.
+ */
+export function parseCompactViewCount(value?: string | number | null): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.max(0, Math.round(value));
+  }
+  const str = String(value || '').trim();
+  if (!str) return 0;
+
+  // Match compact notation like 1.2M, 480K, 2.4B
+  const compact = str.match(/(\d+(?:[.,]\d+)?)\s*([KMB])\b/i);
+  if (compact) {
+    const num = parseFloat(compact[1].replace(',', '.'));
+    const unit = compact[2].toUpperCase();
+    const mult = unit === 'B' ? 1_000_000_000 : unit === 'M' ? 1_000_000 : 1_000;
+    return Number.isFinite(num) ? Math.round(num * mult) : 0;
+  }
+
+  // Match plain integers with optional commas like "480,231 views"
+  const digits = str.match(/(\d[\d,]{1,12})/);
+  if (digits) {
+    const parsed = parseInt(digits[1].replace(/,/g, ''), 10);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+export function formatCompactViews(count?: number | null): string {
+  const n = typeof count === 'number' && Number.isFinite(count) ? count : 0;
+  if (n <= 0) return '';
+  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B views`;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M views`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 100_000 ? 0 : 1).replace(/\.0$/, '')}K views`;
+  return `${n} views`;
+}
+
+export function formatShortDuration(durationLabel?: string | null, durationSec?: number | null): string {
+  if (typeof durationSec === 'number' && Number.isFinite(durationSec) && durationSec > 0) {
+    const sec = Math.round(durationSec);
+    if (sec < 60) return `${sec}s`;
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    return `${mins}:${String(rem).padStart(2, '0')}`;
+  }
+  const raw = String(durationLabel || '').trim();
+  if (!raw || raw.toLowerCase() === 'live') return raw;
+  // Convert "0:34" -> "34s"
+  const m = raw.match(/^0?0:(\d{1,2})$/);
+  if (m) return `${parseInt(m[1], 10)}s`;
+  return raw;
+}
+
+/**
+ * Formats clean monochrome card metadata (e.g., `"480K views · 34s"`).
+ */
+export function formatMonochromeVideoMetrics(video: {
+  viewCount?: number;
+  viewsLabel?: string;
+  durationSec?: number;
+  durationLabel?: string;
+}): string {
+  const parsedViews = parseCompactViewCount(video.viewCount ?? video.viewsLabel);
+  const viewsPart = parsedViews > 0 ? formatCompactViews(parsedViews) : '';
+  const durPart = formatShortDuration(video.durationLabel, video.durationSec);
+  return [viewsPart, durPart].filter(Boolean).join(' · ');
+}
+
+export interface ViralRelevanceFilterOptions {
+  minRelevanceScore?: number; // Default 7 (hard-drop < 7)
+  minPassingCount?: number; // Default 2 for Copilot (Empty-Over-Garbage rule), 1 for Radar
+  preferredMinViews?: number; // Default 100_000
+  fallbackMinViews?: number; // Default 25_000
+  seenKeys?: Iterable<string>;
+  limit?: number;
+}
+
+export interface ViralRelevanceFilterResult<T extends DiscoverableVideoCandidate> {
+  videos: T[];
+  droppedRelevanceCount: number;
+  droppedSeenCount: number;
+  droppedDuplicateCount: number;
+  omittedForLowQuality: boolean;
+}
+
+/**
+ * Deduplicates candidates by canonical URL/ID, excludes already-seen videos,
+ * enforces the strict AI relevance threshold (default >= 7/10), prioritizes
+ * viral traction (100K+ preferred, graceful step-down to 25K+ for micro-niches),
+ * and enforces the Empty-Over-Garbage rule when fewer than `minPassingCount` pass.
+ */
+export function rankAndFilterViralVideos<T extends DiscoverableVideoCandidate>(
+  candidates: T[],
+  options: ViralRelevanceFilterOptions = {}
+): ViralRelevanceFilterResult<T> {
+  const minRelevanceScore = options.minRelevanceScore ?? 7;
+  const minPassingCount = options.minPassingCount ?? 2;
+  const preferredMinViews = options.preferredMinViews ?? 100_000;
+  const fallbackMinViews = options.fallbackMinViews ?? 25_000;
+  const limit = options.limit ?? 8;
+
+  const seenSet = new Set<string>();
+  if (options.seenKeys) {
+    for (const k of options.seenKeys) {
+      const trimmed = String(k || '').trim();
+      const norm = trimmed.includes('://') ? normalizeCanonicalVideoUrl(trimmed) : trimmed;
+      if (norm) seenSet.add(norm);
+    }
+  }
+
+  const batchKeys = new Set<string>();
+  let droppedSeenCount = 0;
+  let droppedDuplicateCount = 0;
+  let droppedRelevanceCount = 0;
+
+  const eligible: Array<{ item: T; views: number; rel: number }> = [];
+
+  for (const item of candidates) {
+    const key = extractCanonicalVideoKey(item);
+    if (key) {
+      if (seenSet.has(key)) {
+        droppedSeenCount += 1;
+        continue;
+      }
+      if (batchKeys.has(key)) {
+        droppedDuplicateCount += 1;
+        continue;
+      }
+      batchKeys.add(key);
+    }
+
+    const rel = typeof item.relevanceScore === 'number' && Number.isFinite(item.relevanceScore)
+      ? item.relevanceScore
+      : 0;
+    if (rel < minRelevanceScore) {
+      droppedRelevanceCount += 1;
+      continue;
+    }
+
+    const views = parseCompactViewCount(item.viewCount ?? item.viewsLabel);
+    eligible.push({ item, views, rel });
+  }
+
+  // Tiered viral traction sorting:
+  // Tier A: >= 100K views (preferred)
+  // Tier B: >= 25K views (micro-niche fallback)
+  // Tier C: known views < 25K or unknown views (0) — kept only if needed to satisfy limit after A & B
+  const tierA = eligible.filter((e) => e.views >= preferredMinViews);
+  const tierB = eligible.filter((e) => e.views >= fallbackMinViews && e.views < preferredMinViews);
+  const tierC = eligible.filter((e) => e.views < fallbackMinViews);
+
+  const sortByQualityAndViews = (
+    a: { views: number; rel: number },
+    b: { views: number; rel: number }
+  ) => {
+    // Combine relevance + log traction so a 10/10 400K video beats a 7/10 50K video
+    const scoreA = a.rel * 10 + (a.views > 0 ? Math.log10(a.views) * 4 : 0);
+    const scoreB = b.rel * 10 + (b.views > 0 ? Math.log10(b.views) * 4 : 0);
+    if (Math.abs(scoreB - scoreA) > 0.25) return scoreB - scoreA;
+    return b.views - a.views;
+  };
+
+  tierA.sort(sortByQualityAndViews);
+  tierB.sort(sortByQualityAndViews);
+  tierC.sort(sortByQualityAndViews);
+
+  // If we have strong viral hits in Tier A/B, prefer them cleanly before any low-view fallback
+  let ordered: Array<{ item: T; views: number; rel: number }>;
+  if (tierA.length >= limit) {
+    ordered = tierA;
+  } else if (tierA.length + tierB.length >= Math.min(limit, minPassingCount)) {
+    ordered = [...tierA, ...tierB];
+    // Top up with high-relevance (>= 8) items without view counts only if still under limit
+    if (ordered.length < limit) {
+      const highRelFallback = tierC.filter((e) => e.views === 0 && e.rel >= 8);
+      ordered = [...ordered, ...highRelFallback];
+    }
+  } else {
+    // Micro-niche fallback: include Tier A -> Tier B -> Tier C (still strictly >= minRelevanceScore)
+    ordered = [...tierA, ...tierB, ...tierC];
+  }
+
+  const finalList = ordered.slice(0, limit).map((e) => e.item);
+
+  // Empty-Over-Garbage Rule
+  if (finalList.length < minPassingCount) {
+    return {
+      videos: [],
+      droppedRelevanceCount,
+      droppedSeenCount,
+      droppedDuplicateCount,
+      omittedForLowQuality: true,
+    };
+  }
+
+  return {
+    videos: finalList,
+    droppedRelevanceCount,
+    droppedSeenCount,
+    droppedDuplicateCount,
+    omittedForLowQuality: false,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Video Radar Anti-Repeat Seen Memory & Cache Key / Discovery Angle Rotation */
+/* -------------------------------------------------------------------------- */
+
+export const RADAR_SEEN_STORAGE_KEY = 'youtumax_video_radar_seen_v1';
+export const MAX_RADAR_SEEN_VIDEOS = 500;
+
+export type RadarSortMode = 'breakout-outliers' | 'most-viewed-30d' | 'trending-7d' | 'high-retention';
+export type RadarTimeWindow = '7d' | '30d' | '90d' | 'all';
+
+export const RADAR_ROTATION_SCHEDULE: Array<{
+  sortMode: RadarSortMode;
+  timeWindow: RadarTimeWindow;
+  label: string;
+  queryModifier: string;
+}> = [
+  {
+    sortMode: 'breakout-outliers',
+    timeWindow: '30d',
+    label: 'Breakout Outliers',
+    queryModifier: 'viral',
+  },
+  {
+    sortMode: 'most-viewed-30d',
+    timeWindow: '30d',
+    label: 'Most Viewed (30d)',
+    queryModifier: 'best hooks',
+  },
+  {
+    sortMode: 'trending-7d',
+    timeWindow: '7d',
+    label: 'Trending (7d)',
+    queryModifier: 'trending',
+  },
+  {
+    sortMode: 'high-retention',
+    timeWindow: '90d',
+    label: 'High-Retention Formats',
+    queryModifier: 'editing breakdown',
+  },
+];
+
+export function getRotatedDiscoveryAngle(refreshSeed = 0, explicitSort?: RadarSortMode) {
+  if (explicitSort) {
+    const match = RADAR_ROTATION_SCHEDULE.find((s) => s.sortMode === explicitSort);
+    if (match) return match;
+  }
+  const idx = Math.abs(Math.floor(refreshSeed)) % RADAR_ROTATION_SCHEDULE.length;
+  return RADAR_ROTATION_SCHEDULE[idx];
+}
+
+/**
+ * Builds a deterministic Radar cache key that always rotates across platform,
+ * sortMode, timeWindow, page, and refreshSeed so refreshes never return stale copies.
+ */
+export function buildRadarCacheKey(params: {
+  query: string;
+  platform?: string;
+  formatStyle?: string;
+  sortMode?: string;
+  timeWindow?: string;
+  page?: number;
+  refreshSeed?: number;
+}): string {
+  const q = String(params.query || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const platform = String(params.platform || 'all').trim().toLowerCase();
+  const formatStyle = String(params.formatStyle || 'all').trim().toLowerCase();
+  const sortMode = String(params.sortMode || 'breakout-outliers').trim().toLowerCase();
+  const timeWindow = String(params.timeWindow || '30d').trim().toLowerCase();
+  const page = Math.max(0, Math.floor(params.page ?? 0));
+  const refreshSeed = Math.max(0, Math.floor(params.refreshSeed ?? 0));
+  return `radar:v2:${platform}:${formatStyle}:${sortMode}:${timeWindow}:p${page}:s${refreshSeed}:${q}`;
+}
+
+/**
+ * Returns real YouTube `&sp=` filter parameter tokens to rotate sort/date windows on refresh.
+ * - Shorts (<4min) + Relevance: EgIQAQ%253D%253D (Video) / EgQQARgB (Video <4min)
+ * - This month + View count: CAMSAhAB / CAMSBAgEEAE%3D
+ * - This week + View count: CAMSBAgDEAE%3D
+ */
+export function resolveYouTubeSpParam(
+  sortMode: RadarSortMode,
+  timeWindow: RadarTimeWindow,
+  formatMode: 'shorts' | 'longform' | 'mixed'
+): string {
+  if (formatMode === 'shorts') {
+    if (timeWindow === '7d' || sortMode === 'trending-7d') {
+      // Video + This week + <4 min
+      return 'EgYIAxABGAE%3D';
+    }
+    if (sortMode === 'most-viewed-30d') {
+      // Sort by view count + This month + Video
+      return 'CAMSBAgEEAE%3D';
+    }
+    if (sortMode === 'high-retention') {
+      // Sort by view count + Video + <4 min
+      return 'CAMSBggBEAEYAQ%3D%3D';
+    }
+    // Default Shorts: Video + <4 min + This month
+    return 'EgYIBBABGAE%3D';
+  }
+
+  if (timeWindow === '7d' || sortMode === 'trending-7d') {
+    // Video + This week + Sort by view count
+    return 'CAMSBAgDEAE%3D';
+  }
+  if (sortMode === 'most-viewed-30d') {
+    // Video + This month + Sort by view count
+    return 'CAMSBAgEEAE%3D';
+  }
+  if (sortMode === 'high-retention') {
+    // Video + Sort by view count
+    return 'CAMSAhAB';
+  }
+  // Breakout outliers: Video + This month
+  return 'EgQIBBAB';
+}
+
+/**
+ * Merges newly shown canonical video keys into seen history, preserving recency
+ * (newest at the end) and capping at `cap` (default 500) to avoid unbounded storage growth.
+ */
+export function mergeSeenVideoKeys(
+  existing: string[],
+  newlyShown: string[],
+  cap = MAX_RADAR_SEEN_VIDEOS
+): string[] {
+  const ordered: string[] = [];
+  const seen = new Set<string>();
+
+  for (const raw of [...existing, ...newlyShown]) {
+    const trimmed = String(raw || '').trim();
+    const key = trimmed.includes('://') ? normalizeCanonicalVideoUrl(trimmed) : trimmed;
+    if (!key) continue;
+    if (seen.has(key)) {
+      const idx = ordered.indexOf(key);
+      if (idx >= 0) ordered.splice(idx, 1);
+    }
+    seen.add(key);
+    ordered.push(key);
+  }
+
+  if (ordered.length > cap) {
+    return ordered.slice(ordered.length - cap);
+  }
+  return ordered;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Smart Video Search Query Decomposition, 2-Stage Rescue & Reply Action Guard */
+/* -------------------------------------------------------------------------- */
+
+export interface VideoSearchDecompositionInput {
+  message: string;
+  extractedQuery?: string;
+  personalHandles?: string[];
+  brandNames?: string[];
+  platformHint?: string;
+  isDiscoveryMode?: boolean;
+}
+
+export interface VideoSearchRetryChip {
+  id: string;
+  label: string;
+  prompt: string;
+}
+
+export interface VideoSearchDecompositionResult {
+  primaryQueries: string[];
+  fallbackQueries: string[];
+  platformLabel: string;
+  suggestedRetryChips: VideoSearchRetryChip[];
+}
+
+const VIDEO_SEARCH_STOPWORDS = new Set([
+  'the',
+  'a',
+  'an',
+  'for',
+  'in',
+  'on',
+  'of',
+  'with',
+  'to',
+  'and',
+  'or',
+  'that',
+  'this',
+  'these',
+  'those',
+  'some',
+  'about',
+  'around',
+  'like',
+  'how',
+  'what',
+  'are',
+  'is',
+  'my',
+  'our',
+  'your',
+  'me',
+  'find',
+  'search',
+  'look',
+  'into',
+  'pull',
+  'discover',
+  'show',
+  'fetch',
+  'get',
+  'recommend',
+  'give',
+  'please',
+  'can',
+  'you',
+  'could',
+  'want',
+  'need',
+  'live',
+  'real',
+  'playable',
+  'viral',
+  'trending',
+  'breakout',
+  'fresh',
+  'new',
+  'top',
+  'best',
+  'high',
+  'retention',
+  'exact',
+  'idea',
+  'fit',
+  'matching',
+  'match',
+  'right',
+  'now',
+  'videos',
+  'video',
+  'examples',
+  'example',
+  'references',
+  'reference',
+  'clips',
+  'clip',
+  'instagram',
+  'tiktok',
+  'youtube',
+  'reels',
+  'reel',
+  'shorts',
+  'short',
+  'account',
+  'channel',
+  'brand',
+  'workflow',
+  'style',
+  'styles',
+]);
+
+function escapeRegExpForSanitize(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function clampQueryWords(words: string[], minWords = 2, maxWords = 4): string {
+  const cleaned = words
+    .map((w) => w.trim().toLowerCase())
+    .filter((w) => w.length >= 2);
+  const sliced = cleaned.slice(0, maxWords);
+  if (sliced.length >= minWords) return sliced.join(' ');
+  return '';
+}
+
+function sanitizeVideoPromptText(
+  rawText: string,
+  personalHandles: string[] = [],
+  brandNames: string[] = []
+): string[] {
+  let txt = String(rawText || '').trim();
+  if (!txt) return [];
+
+  // Strip URLs and @handles
+  txt = txt.replace(/https?:\/\/\S+/gi, ' ');
+  txt = txt.replace(/@[A-Za-z0-9._-]+/g, ' ');
+
+  // Strip explicit personal handles and brand names (including dotted/spaced variants like revenco.films)
+  const blockTerms = new Set<string>();
+  for (const h of [...personalHandles, ...brandNames]) {
+    const clean = String(h || '')
+      .replace(/^@+/, '')
+      .trim()
+      .toLowerCase();
+    if (!clean || clean === 'creator studio' || clean === 'yourhandle' || clean === 'there') {
+      continue;
+    }
+    blockTerms.add(clean);
+    const firstSegment = clean.split(/[._\s-]+/)[0];
+    if (
+      firstSegment &&
+      firstSegment.length >= 4 &&
+      !['studio', 'creator', 'media', 'films', 'video', 'fitness'].includes(firstSegment)
+    ) {
+      blockTerms.add(firstSegment);
+    }
+  }
+
+  for (const term of blockTerms) {
+    const re = new RegExp(`\\b${escapeRegExpForSanitize(term)}\\b`, 'gi');
+    txt = txt.replace(re, ' ');
+  }
+
+  // Strip natural-language counts ("4", "10+") and filler command prefixes
+  txt = txt.replace(/\b\d+\s*\+?\b/g, ' ');
+  txt = txt.replace(/[^\p{L}\p{N}\s-]/gu, ' ');
+
+  const tokens = txt
+    .split(/\s+/)
+    .map((t) => t.trim().toLowerCase())
+    .filter((t) => t.length >= 2 && !VIDEO_SEARCH_STOPWORDS.has(t));
+
+  const deduped: string[] = [];
+  for (const t of tokens) {
+    if (!deduped.includes(t)) deduped.push(t);
+  }
+  return deduped;
+}
+
+/**
+ * Sanitizes natural-language user prompts and strips personal handles/brands
+ * into 2–3 crisp, high-hit 2–4 word search queries + 1–2 broader fallback queries
+ * and clickable 1-click retry search chips.
+ */
+export function sanitizeAndDecomposeVideoSearchQueries(
+  input: VideoSearchDecompositionInput
+): VideoSearchDecompositionResult {
+  const handles = input.personalHandles || [];
+  const brands = input.brandNames || [];
+
+  const combinedMeta = `${input.message || ''} ${input.platformHint || ''}`.toLowerCase();
+  const isTikTok = /\btiktok\b/.test(combinedMeta);
+  const isInstagram = /\binstagram\b|\breels?\b/.test(combinedMeta);
+  const isYtShorts = /youtube\s*shorts?|\byt\s*shorts?\b|\bshorts\b/.test(combinedMeta);
+  const isYouTube = /\byoutube\b/.test(combinedMeta);
+
+  const platformLabel = isTikTok
+    ? 'TikTok'
+    : isInstagram
+      ? 'Instagram Reels'
+      : isYtShorts
+        ? 'YouTube Shorts'
+        : isYouTube
+          ? 'YouTube'
+          : 'Instagram Reels';
+
+  const formatSuffix = isTikTok
+    ? 'tiktok'
+    : isYtShorts
+      ? 'shorts'
+      : isYouTube && !isInstagram
+        ? 'edits'
+        : 'reels';
+
+  const extractedTokens = sanitizeVideoPromptText(input.extractedQuery || '', handles, brands);
+  const messageTokens = sanitizeVideoPromptText(input.message || '', handles, brands);
+
+  // Combine extracted topic tokens first, then message topic tokens
+  const mergedTokens: string[] = [];
+  for (const t of [...extractedTokens, ...messageTokens]) {
+    if (!mergedTokens.includes(t)) mergedTokens.push(t);
+  }
+
+  const primarySet = new Set<string>();
+  const addPrimary = (q: string) => {
+    const clean = q.trim();
+    if (!clean) return;
+    const wc = clean.split(/\s+/).length;
+    if (wc >= 2 && wc <= 4) primarySet.add(clean);
+  };
+
+  if (mergedTokens.length >= 3) {
+    addPrimary(clampQueryWords([mergedTokens[0], mergedTokens[1], mergedTokens[2]], 2, 3));
+    addPrimary(clampQueryWords([mergedTokens[0], mergedTokens[1], formatSuffix], 2, 4));
+    addPrimary(clampQueryWords([mergedTokens[1], mergedTokens[2], 'b-roll'], 2, 4));
+  } else if (mergedTokens.length === 2) {
+    addPrimary(clampQueryWords([mergedTokens[0], mergedTokens[1], formatSuffix], 2, 4));
+    addPrimary(clampQueryWords([mergedTokens[0], mergedTokens[1], 'edits'], 2, 4));
+    addPrimary(clampQueryWords([mergedTokens[0], 'storytelling', formatSuffix], 2, 4));
+  } else if (mergedTokens.length === 1) {
+    addPrimary(`${mergedTokens[0]} ${formatSuffix}`);
+    addPrimary(`${mergedTokens[0]} visual hooks`);
+    addPrimary(`${mergedTokens[0]} b-roll edits`);
+  } else {
+    addPrimary(`cinematic storytelling ${formatSuffix}`);
+    addPrimary('solo filmmaking b-roll');
+    addPrimary('visual hook edits');
+  }
+
+  const primaryQueries = Array.from(primarySet).slice(0, 3);
+
+  // Build 1-2 broader fallback queries (drop hyper-specific adjectives, keep strongest niche terms)
+  const fallbackSet = new Set<string>();
+  const addFallback = (q: string) => {
+    const clean = q.trim();
+    if (!clean || primarySet.has(clean)) return;
+    const wc = clean.split(/\s+/).length;
+    if (wc >= 2 && wc <= 4) fallbackSet.add(clean);
+  };
+
+  if (mergedTokens.length >= 2) {
+    addFallback(`${mergedTokens[0]} ${formatSuffix}`);
+    addFallback(`${mergedTokens[mergedTokens.length - 1]} ${formatSuffix}`);
+    addFallback(`${mergedTokens[0]} hooks`);
+  } else if (mergedTokens.length === 1) {
+    addFallback(`${mergedTokens[0]} pacing`);
+    addFallback(`${mergedTokens[0]} storytelling`);
+  } else {
+    addFallback(`creative ${formatSuffix}`);
+    addFallback('short form hooks');
+  }
+
+  const fallbackQueries = Array.from(fallbackSet).slice(0, 2);
+  if (fallbackQueries.length === 0) {
+    fallbackQueries.push(`storytelling ${formatSuffix}`);
+  }
+
+  const chipSeeds = [...primaryQueries, ...fallbackQueries].filter(Boolean);
+  const uniqueChipSeeds: string[] = [];
+  for (const s of chipSeeds) {
+    if (!uniqueChipSeeds.includes(s)) uniqueChipSeeds.push(s);
+    if (uniqueChipSeeds.length >= 3) break;
+  }
+
+  const suggestedRetryChips: VideoSearchRetryChip[] = uniqueChipSeeds.map((query, idx) => ({
+    id: `retry-search-${idx + 1}`,
+    label: `Search: ${query}`,
+    prompt: `Find live playable ${platformLabel} for ${query}`,
+  }));
+
+  return {
+    primaryQueries,
+    fallbackQueries,
+    platformLabel,
+    suggestedRetryChips,
+  };
+}
+
+export interface TwoStageVideoDiscoveryOptions<T extends DiscoverableVideoCandidate> {
+  primaryQueries: string[];
+  fallbackQueries: string[];
+  searchFn: (query: string, pass: 1 | 2) => Promise<T[]>;
+  scoreFn: (candidates: T[], topic: string, pass: 1 | 2) => Promise<T[]>;
+  seenKeys?: Iterable<string>;
+  limit?: number;
+  pass1MinScore?: number;
+  pass1MinPassingCount?: number;
+  pass1FallbackMinViews?: number;
+  pass2MinScore?: number;
+  pass2MinPassingCount?: number;
+  pass2FallbackMinViews?: number;
+}
+
+export interface TwoStageVideoDiscoveryResult<T extends DiscoverableVideoCandidate> {
+  videos: T[];
+  passUsed: 1 | 2 | 'none';
+  pass1CandidateCount: number;
+  pass1PassingCount: number;
+  pass2Triggered: boolean;
+  queriesUsed: string[];
+}
+
+/**
+ * Executes a 2-stage live video discovery rescue loop:
+ * - Pass 1 runs crisp decomposed queries and applies the strict relevance gate (score >= 7).
+ * - If Pass 1 yields < 2 surviving candidates, Pass 2 automatically broadens queries
+ *   with a stepped-down threshold (score >= 6, view floor 10K+) before returning empty.
+ */
+export async function runTwoStageVideoDiscovery<T extends DiscoverableVideoCandidate>(
+  opts: TwoStageVideoDiscoveryOptions<T>
+): Promise<TwoStageVideoDiscoveryResult<T>> {
+  const limit = opts.limit ?? 4;
+  const pass1MinScore = opts.pass1MinScore ?? 7;
+  const pass1MinPassingCount = opts.pass1MinPassingCount ?? 2;
+  const pass1FallbackMinViews = opts.pass1FallbackMinViews ?? 25_000;
+  const pass2MinScore = opts.pass2MinScore ?? 6;
+  const pass2MinPassingCount = opts.pass2MinPassingCount ?? 2;
+  const pass2FallbackMinViews = opts.pass2FallbackMinViews ?? 10_000;
+
+  const queriesUsed: string[] = [];
+  const p1Queries = opts.primaryQueries.filter(Boolean).slice(0, 3);
+  queriesUsed.push(...p1Queries);
+
+  const p1Batches = await Promise.all(
+    p1Queries.map((q) => opts.searchFn(q, 1).catch(() => [] as T[]))
+  );
+
+  const dedupedPass1: T[] = [];
+  const seenBatchKeys = new Set<string>();
+  for (const batch of p1Batches) {
+    for (const item of batch) {
+      const k = extractCanonicalVideoKey(item);
+      if (k && seenBatchKeys.has(k)) continue;
+      if (k) seenBatchKeys.add(k);
+      dedupedPass1.push(item);
+    }
+  }
+
+  const primaryTopic = p1Queries[0] || '';
+  const scoredPass1 =
+    dedupedPass1.length > 0
+      ? await opts.scoreFn(dedupedPass1, primaryTopic, 1).catch(() => dedupedPass1)
+      : [];
+
+  const pass1Filtered = rankAndFilterViralVideos(scoredPass1, {
+    minRelevanceScore: pass1MinScore,
+    minPassingCount: pass1MinPassingCount,
+    preferredMinViews: 100_000,
+    fallbackMinViews: pass1FallbackMinViews,
+    seenKeys: opts.seenKeys,
+    limit,
+  });
+
+  if (pass1Filtered.videos.length >= pass1MinPassingCount) {
+    return {
+      videos: pass1Filtered.videos,
+      passUsed: 1,
+      pass1CandidateCount: dedupedPass1.length,
+      pass1PassingCount: pass1Filtered.videos.length,
+      pass2Triggered: false,
+      queriesUsed,
+    };
+  }
+
+  // Pass 2 automatic broader rescue when Pass 1 returns < 2 surviving candidates
+  const p2Queries = opts.fallbackQueries.filter(Boolean).slice(0, 2);
+  queriesUsed.push(...p2Queries);
+
+  const p2Batches = await Promise.all(
+    p2Queries.map((q) => opts.searchFn(q, 2).catch(() => [] as T[]))
+  );
+
+  const dedupedPass2Only: T[] = [];
+  for (const batch of p2Batches) {
+    for (const item of batch) {
+      const k = extractCanonicalVideoKey(item);
+      if (k && seenBatchKeys.has(k)) continue;
+      if (k) seenBatchKeys.add(k);
+      dedupedPass2Only.push(item);
+    }
+  }
+
+  const fallbackTopic = p2Queries[0] || primaryTopic;
+  const scoredPass2Only =
+    dedupedPass2Only.length > 0
+      ? await opts.scoreFn(dedupedPass2Only, fallbackTopic, 2).catch(() => dedupedPass2Only)
+      : [];
+
+  const combinedScored = [...scoredPass1, ...scoredPass2Only];
+  const pass2Filtered = rankAndFilterViralVideos(combinedScored, {
+    minRelevanceScore: pass2MinScore,
+    minPassingCount: pass2MinPassingCount,
+    preferredMinViews: 100_000,
+    fallbackMinViews: pass2FallbackMinViews,
+    seenKeys: opts.seenKeys,
+    limit,
+  });
+
+  return {
+    videos: pass2Filtered.videos,
+    passUsed: pass2Filtered.videos.length > 0 ? 2 : 'none',
+    pass1CandidateCount: dedupedPass1.length,
+    pass1PassingCount: pass1Filtered.videos.length,
+    pass2Triggered: true,
+    queriesUsed,
+  };
+}
+
+export interface CopilotReplyActionVisibility {
+  showFooterActions: boolean;
+  showNextMoves: boolean;
+  allowAdaptToWorkflow: boolean;
+}
+
+const GENERIC_OR_ERROR_REPLY_PATTERNS: RegExp[] = [
+  /^done\.?$/i,
+  /^ok\.?$/i,
+  /^stopped by you\.?$/i,
+  /^ready whenever you want to iterate/i,
+  /^unable to reach/i,
+  /^something went wrong/i,
+  /^could not (?:extract|complete|reach|connect|process)/i,
+  /^no finalized draft in this thread yet/i,
+  /^error:/i,
+];
+
+/**
+ * Ensures error, stopped, empty, and zero-result fallback replies NEVER show
+ * Save-to-Vault / Drop-on-Board / To-Script bars or "Adapt these to my workflow" NEXT MOVES.
+ */
+export function shouldShowCopilotReplyActions(params: {
+  replyText?: string | null;
+  hasError?: boolean;
+  isErrorOrFallback?: boolean;
+  wasStopped?: boolean;
+  discoveredVideosCount?: number;
+  mutationsCount?: number;
+  pendingConfirmationsCount?: number;
+  videoSearchZeroResults?: boolean;
+}): CopilotReplyActionVisibility {
+  const trimmed = String(params.replyText || '').trim();
+  const hasVideos = (params.discoveredVideosCount ?? 0) >= 2;
+  const hasMutations = (params.mutationsCount ?? 0) > 0;
+  const hasPending = (params.pendingConfirmationsCount ?? 0) > 0;
+
+  if (params.hasError || params.wasStopped) {
+    return {
+      showFooterActions: false,
+      showNextMoves: false,
+      allowAdaptToWorkflow: false,
+    };
+  }
+
+  if (!trimmed || trimmed.length < 30 || GENERIC_OR_ERROR_REPLY_PATTERNS.some((re) => re.test(trimmed))) {
+    return {
+      showFooterActions: false,
+      showNextMoves: false,
+      allowAdaptToWorkflow: false,
+    };
+  }
+
+  if (params.isErrorOrFallback && !hasVideos && !hasMutations) {
+    return {
+      showFooterActions: false,
+      showNextMoves: false,
+      allowAdaptToWorkflow: false,
+    };
+  }
+
+  if (hasPending && !hasMutations && !hasVideos) {
+    return {
+      showFooterActions: false,
+      showNextMoves: false,
+      allowAdaptToWorkflow: false,
+    };
+  }
+
+  if (params.videoSearchZeroResults && !hasVideos) {
+    // Only allow saving notes/scripts if the reply delivers real structured hook/angle breakdowns;
+    // NEVER show NEXT MOVES / "Adapt these to my workflow" when 0 videos matched.
+    const hasSubstantiveBreakdown =
+      trimmed.length >= 160 && (/###\s+/m.test(trimmed) || /^\s*[-*]\s+\*\*/m.test(trimmed));
+    return {
+      showFooterActions: hasSubstantiveBreakdown,
+      showNextMoves: false,
+      allowAdaptToWorkflow: false,
+    };
+  }
+
+  return {
+    showFooterActions: true,
+    showNextMoves: true,
+    allowAdaptToWorkflow: true,
+  };
+}
+

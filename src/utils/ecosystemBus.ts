@@ -1,0 +1,546 @@
+import { useSyncExternalStore } from 'react';
+
+export type LinkedAssetType =
+  | 'reel'
+  | 'template'
+  | 'script'
+  | 'hook'
+  | 'board_item'
+  | 'timeline';
+
+export interface LinkedAgentAsset {
+  id: string;
+  type: LinkedAssetType;
+  title: string;
+  subtitle?: string;
+  shortcode?: string;
+  thumbnail_url?: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface LinkToastEvent {
+  id: string;
+  action: 'linked' | 'unlinked';
+  asset: LinkedAgentAsset;
+  totalCount: number;
+}
+
+const STORAGE_KEY = 'youtumax_linked_agent_assets_v1';
+
+let linkedAssetsSnapshot: LinkedAgentAsset[] = loadInitialLinkedAssets();
+const assetListeners = new Set<() => void>();
+const toastListeners = new Set<(event: LinkToastEvent) => void>();
+
+function loadInitialLinkedAssets(): LinkedAgentAsset[] {
+  if (typeof window === 'undefined' || !window.sessionStorage) return [];
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const validTypes = new Set<LinkedAssetType>([
+      'reel',
+      'template',
+      'script',
+      'hook',
+      'board_item',
+      'timeline',
+    ]);
+    const out: LinkedAgentAsset[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object') continue;
+      const type = item.type as LinkedAssetType;
+      const id = String(item.id || '').trim();
+      const title = String(item.title || '').trim();
+      if (!id || !title || !validTypes.has(type)) continue;
+      const key = getLinkedAssetKey(type, id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        id,
+        type,
+        title: title.slice(0, 140),
+        ...(typeof item.subtitle === 'string' && item.subtitle.trim()
+          ? { subtitle: item.subtitle.trim().slice(0, 140) }
+          : {}),
+        ...(typeof item.shortcode === 'string' && item.shortcode.trim()
+          ? { shortcode: item.shortcode.trim().slice(0, 64) }
+          : {}),
+        ...(typeof item.thumbnail_url === 'string' && item.thumbnail_url.trim()
+          ? { thumbnail_url: item.thumbnail_url.trim().slice(0, 500) }
+          : {}),
+        ...(item.payload && typeof item.payload === 'object'
+          ? { payload: item.payload as Record<string, unknown> }
+          : {}),
+      });
+    }
+    return out.slice(0, 20);
+  } catch {
+    return [];
+  }
+}
+
+function persistLinkedAssets(next: LinkedAgentAsset[]) {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota issues silently
+  }
+}
+
+function emitAssetsChanged() {
+  for (const listener of assetListeners) {
+    try {
+      listener();
+    } catch {
+      // Ignore subscriber errors
+    }
+  }
+}
+
+function emitToast(event: LinkToastEvent) {
+  for (const listener of toastListeners) {
+    try {
+      listener(event);
+    } catch {
+      // Ignore subscriber errors
+    }
+  }
+}
+
+export function getLinkedAssetKey(type: LinkedAssetType, id: string): string {
+  return `${type}:${String(id || '').trim()}`;
+}
+
+export function getLinkedAssets(): LinkedAgentAsset[] {
+  return linkedAssetsSnapshot;
+}
+
+export function isAssetLinked(type: LinkedAssetType, id: string): boolean {
+  const targetKey = getLinkedAssetKey(type, id);
+  return linkedAssetsSnapshot.some(
+    (item) => getLinkedAssetKey(item.type, item.id) === targetKey
+  );
+}
+
+export function linkAssetToAgent(
+  asset: LinkedAgentAsset,
+  options?: { silent?: boolean }
+): LinkedAgentAsset[] {
+  const cleanId = String(asset.id || '').trim();
+  const cleanTitle = String(asset.title || '').trim() || 'Untitled Asset';
+  if (!cleanId) return linkedAssetsSnapshot;
+
+  const normalized: LinkedAgentAsset = {
+    id: cleanId,
+    type: asset.type,
+    title: cleanTitle.slice(0, 140),
+    ...(asset.subtitle?.trim() ? { subtitle: asset.subtitle.trim().slice(0, 140) } : {}),
+    ...(asset.shortcode?.trim() ? { shortcode: asset.shortcode.trim().slice(0, 64) } : {}),
+    ...(asset.thumbnail_url?.trim()
+      ? { thumbnail_url: asset.thumbnail_url.trim().slice(0, 500) }
+      : {}),
+    ...(asset.payload && typeof asset.payload === 'object' ? { payload: asset.payload } : {}),
+  };
+
+  const targetKey = getLinkedAssetKey(normalized.type, normalized.id);
+  const existingIdx = linkedAssetsSnapshot.findIndex(
+    (item) => getLinkedAssetKey(item.type, item.id) === targetKey
+  );
+
+  if (existingIdx >= 0) {
+    const merged: LinkedAgentAsset = {
+      ...linkedAssetsSnapshot[existingIdx],
+      ...normalized,
+      payload: normalized.payload ?? linkedAssetsSnapshot[existingIdx].payload,
+    };
+    const next = [...linkedAssetsSnapshot];
+    next[existingIdx] = merged;
+    linkedAssetsSnapshot = next;
+    persistLinkedAssets(next);
+    emitAssetsChanged();
+    return next;
+  }
+
+  const next = [...linkedAssetsSnapshot, normalized].slice(-20);
+  linkedAssetsSnapshot = next;
+  persistLinkedAssets(next);
+  emitAssetsChanged();
+
+  if (!options?.silent) {
+    emitToast({
+      id: `link-toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      action: 'linked',
+      asset: normalized,
+      totalCount: next.length,
+    });
+  }
+
+  return next;
+}
+
+export function unlinkAssetFromAgent(
+  type: LinkedAssetType,
+  id: string
+): LinkedAgentAsset[] {
+  const targetKey = getLinkedAssetKey(type, id);
+  const existing = linkedAssetsSnapshot.find(
+    (item) => getLinkedAssetKey(item.type, item.id) === targetKey
+  );
+  if (!existing) return linkedAssetsSnapshot;
+
+  const next = linkedAssetsSnapshot.filter(
+    (item) => getLinkedAssetKey(item.type, item.id) !== targetKey
+  );
+  linkedAssetsSnapshot = next;
+  persistLinkedAssets(next);
+  emitAssetsChanged();
+  return next;
+}
+
+export function toggleAssetLinkToAgent(
+  asset: LinkedAgentAsset,
+  options?: { silent?: boolean }
+): { linked: boolean; assets: LinkedAgentAsset[] } {
+  if (isAssetLinked(asset.type, asset.id)) {
+    const assets = unlinkAssetFromAgent(asset.type, asset.id);
+    return { linked: false, assets };
+  }
+  const assets = linkAssetToAgent(asset, options);
+  return { linked: true, assets };
+}
+
+export function clearLinkedAssets(): void {
+  if (linkedAssetsSnapshot.length === 0) return;
+  linkedAssetsSnapshot = [];
+  persistLinkedAssets([]);
+  emitAssetsChanged();
+}
+
+export function subscribeLinkedAssets(listener: () => void): () => void {
+  assetListeners.add(listener);
+  return () => {
+    assetListeners.delete(listener);
+  };
+}
+
+export function subscribeLinkToast(
+  listener: (event: LinkToastEvent) => void
+): () => void {
+  toastListeners.add(listener);
+  return () => {
+    toastListeners.delete(listener);
+  };
+}
+
+export function useLinkedAgentAssets(): LinkedAgentAsset[] {
+  return useSyncExternalStore(
+    subscribeLinkedAssets,
+    getLinkedAssets,
+    getLinkedAssets
+  );
+}
+
+/* ============================================================================
+ * ECOSYSTEM PHASE A — THE NERVOUS SYSTEM
+ * Live Workspace State Snapshot (0ms, 0 tokens) + Domain Refresh Event Bus
+ * ========================================================================== */
+
+export interface LiveWorkspaceStateSnapshot {
+  activePage: string;
+  activeReelShortcode: string | null;
+  selectedBoardCardIds: string[];
+  activeScriptId: string | null;
+  activeTimelineTab: string | null;
+  recentActions: string[];
+}
+
+export type EcosystemDomainEvent =
+  | 'board:updated'
+  | 'timeline:updated'
+  | 'scripts:updated'
+  | 'vault:updated';
+
+export interface EcosystemDomainEventPayload {
+  event: EcosystemDomainEvent;
+  source?: string;
+  tabName?: string;
+  groupName?: string;
+  itemId?: string;
+  shortcode?: string;
+  scriptId?: string;
+  timestamp: number;
+}
+
+export interface AgentActionReceiptItem {
+  id: string;
+  toolName?:
+    | 'inspect_reel'
+    | 'fetch_workspace_asset'
+    | 'pin_to_board'
+    | 'add_to_timeline'
+    | 'write_to_script_studio'
+    | 'search_videoradar';
+  tool?:
+    | 'inspect_reel'
+    | 'fetch_workspace_asset'
+    | 'pin_to_board'
+    | 'add_to_timeline'
+    | 'write_to_script_studio'
+    | 'search_videoradar';
+  label: string;
+  detail?: string;
+  targetView?: 'aiboard' | 'home' | 'studio' | 'radar' | 'vault';
+  tabName?: string;
+  groupName?: string;
+  itemId?: string;
+  shortcode?: string;
+  searchQuery?: string;
+  foundReels?: Array<{
+    shortcode: string;
+    title: string;
+    creator_handle: string;
+    views: number | null;
+    outlier_score: number | null;
+    thumb_url?: string | null;
+  }>;
+  domainEvent?: EcosystemDomainEvent | null;
+  scriptBlueprint?: { id?: string; [key: string]: unknown };
+  destination?: {
+    page: 'aiboard' | 'home' | 'studio' | 'radar' | 'vault';
+    tabName?: string;
+    groupName?: string;
+    itemId?: string;
+    shortcode?: string;
+    scriptId?: string;
+  };
+  cached?: boolean;
+  payload?: Record<string, unknown>;
+}
+
+const MAX_RECENT_WORKSPACE_ACTIONS = 5;
+
+let liveWorkspaceStateSnapshot: LiveWorkspaceStateSnapshot = {
+  activePage: 'aiboard',
+  activeReelShortcode: null,
+  selectedBoardCardIds: [],
+  activeScriptId: null,
+  activeTimelineTab: 'Upcoming',
+  recentActions: [],
+};
+
+const liveStateListeners = new Set<() => void>();
+const domainEventListeners = new Map<
+  EcosystemDomainEvent,
+  Set<(payload: EcosystemDomainEventPayload) => void>
+>();
+
+function emitLiveStateChanged() {
+  for (const listener of liveStateListeners) {
+    try {
+      listener();
+    } catch {
+      // Ignore subscriber errors
+    }
+  }
+}
+
+function areStringArraysEqual(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+export function getLiveWorkspaceState(): LiveWorkspaceStateSnapshot {
+  return liveWorkspaceStateSnapshot;
+}
+
+export function updateLiveWorkspaceState(
+  patch: Partial<LiveWorkspaceStateSnapshot>
+): LiveWorkspaceStateSnapshot {
+  const prev = liveWorkspaceStateSnapshot;
+  const nextActivePage =
+    typeof patch.activePage === 'string' && patch.activePage.trim()
+      ? patch.activePage.trim().slice(0, 64)
+      : prev.activePage;
+  const nextReelShortcode =
+    patch.activeReelShortcode === undefined
+      ? prev.activeReelShortcode
+      : patch.activeReelShortcode
+        ? String(patch.activeReelShortcode).trim().slice(0, 64)
+        : null;
+  const nextSelectedIds =
+    patch.selectedBoardCardIds === undefined
+      ? prev.selectedBoardCardIds
+      : Array.from(
+          new Set(
+            patch.selectedBoardCardIds
+              .map((id) => String(id || '').trim())
+              .filter(Boolean)
+          )
+        ).slice(0, 40);
+  const nextActiveScriptId =
+    patch.activeScriptId === undefined
+      ? prev.activeScriptId
+      : patch.activeScriptId
+        ? String(patch.activeScriptId).trim().slice(0, 80)
+        : null;
+  const nextActiveTimelineTab =
+    patch.activeTimelineTab === undefined
+      ? prev.activeTimelineTab
+      : patch.activeTimelineTab
+        ? String(patch.activeTimelineTab).trim().slice(0, 60)
+        : null;
+  const nextRecentActions =
+    patch.recentActions === undefined
+      ? prev.recentActions
+      : patch.recentActions
+          .map((item) => String(item || '').trim().slice(0, 140))
+          .filter(Boolean)
+          .slice(-MAX_RECENT_WORKSPACE_ACTIONS);
+
+  if (
+    nextActivePage === prev.activePage &&
+    nextReelShortcode === prev.activeReelShortcode &&
+    nextActiveScriptId === prev.activeScriptId &&
+    nextActiveTimelineTab === prev.activeTimelineTab &&
+    areStringArraysEqual(nextSelectedIds, prev.selectedBoardCardIds) &&
+    areStringArraysEqual(nextRecentActions, prev.recentActions)
+  ) {
+    return prev;
+  }
+
+  liveWorkspaceStateSnapshot = {
+    activePage: nextActivePage,
+    activeReelShortcode: nextReelShortcode,
+    selectedBoardCardIds: nextSelectedIds,
+    activeScriptId: nextActiveScriptId,
+    activeTimelineTab: nextActiveTimelineTab,
+    recentActions: nextRecentActions,
+  };
+  emitLiveStateChanged();
+  return liveWorkspaceStateSnapshot;
+}
+
+export function recordRecentWorkspaceAction(label: string): LiveWorkspaceStateSnapshot {
+  const clean = String(label || '').trim().slice(0, 140);
+  if (!clean) return liveWorkspaceStateSnapshot;
+  const filtered = liveWorkspaceStateSnapshot.recentActions.filter((entry) => entry !== clean);
+  return updateLiveWorkspaceState({
+    recentActions: [...filtered, clean].slice(-MAX_RECENT_WORKSPACE_ACTIONS),
+  });
+}
+
+export function subscribeLiveWorkspaceState(listener: () => void): () => void {
+  liveStateListeners.add(listener);
+  return () => {
+    liveStateListeners.delete(listener);
+  };
+}
+
+export function useLiveWorkspaceState(): LiveWorkspaceStateSnapshot {
+  return useSyncExternalStore(
+    subscribeLiveWorkspaceState,
+    getLiveWorkspaceState,
+    getLiveWorkspaceState
+  );
+}
+
+export function emitEcosystemEvent(
+  event: EcosystemDomainEvent,
+  detail?: Omit<EcosystemDomainEventPayload, 'event' | 'timestamp'>
+): void {
+  const payload: EcosystemDomainEventPayload = {
+    event,
+    ...(detail || {}),
+    timestamp: Date.now(),
+  };
+  const listeners = domainEventListeners.get(event);
+  if (!listeners || listeners.size === 0) return;
+  for (const listener of listeners) {
+    try {
+      listener(payload);
+    } catch {
+      // Ignore subscriber errors
+    }
+  }
+}
+
+export function subscribeEcosystemEvent(
+  event: EcosystemDomainEvent,
+  listener: (payload: EcosystemDomainEventPayload) => void
+): () => void {
+  let set = domainEventListeners.get(event);
+  if (!set) {
+    set = new Set();
+    domainEventListeners.set(event, set);
+  }
+  set.add(listener);
+  return () => {
+    set?.delete(listener);
+  };
+}
+
+export function emitActionsExecutedEvents(actions: AgentActionReceiptItem[]): void {
+  if (!Array.isArray(actions) || actions.length === 0) return;
+  let emittedBoard = false;
+  let emittedTimeline = false;
+  let emittedScripts = false;
+  let emittedVault = false;
+
+  for (const action of actions) {
+    if (!action || typeof action !== 'object') continue;
+    if (action.label) {
+      recordRecentWorkspaceAction(action.label);
+    }
+    const tool = action.toolName || action.tool;
+    const domainEvent = action.domainEvent;
+    const tabName = action.tabName || action.destination?.tabName;
+    const groupName = action.groupName || action.destination?.groupName;
+    const itemId = action.itemId || action.destination?.itemId;
+    const shortcode = action.shortcode || action.destination?.shortcode;
+    const scriptId = action.scriptBlueprint?.id || action.destination?.scriptId || itemId;
+
+    if ((domainEvent === 'board:updated' || tool === 'pin_to_board') && !emittedBoard) {
+      emittedBoard = true;
+      emitEcosystemEvent('board:updated', {
+        source: 'ai_agent_brain',
+        groupName,
+        itemId,
+        shortcode,
+      });
+    } else if (
+      (domainEvent === 'timeline:updated' || tool === 'add_to_timeline') &&
+      !emittedTimeline
+    ) {
+      emittedTimeline = true;
+      emitEcosystemEvent('timeline:updated', {
+        source: 'ai_agent_brain',
+        tabName,
+        itemId,
+        shortcode,
+      });
+    } else if (
+      (domainEvent === 'scripts:updated' || tool === 'write_to_script_studio') &&
+      !emittedScripts
+    ) {
+      emittedScripts = true;
+      emitEcosystemEvent('scripts:updated', {
+        source: 'ai_agent_brain',
+        scriptId,
+      });
+    } else if (domainEvent === 'vault:updated' && !emittedVault) {
+      emittedVault = true;
+      emitEcosystemEvent('vault:updated', {
+        source: 'ai_agent_brain',
+        itemId,
+        shortcode,
+      });
+    }
+  }
+}
+

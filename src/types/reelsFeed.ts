@@ -1,0 +1,292 @@
+export { normalizeNicheKey } from '../utils/nicheKeyUtils.ts';
+
+export type ReelsFeedSortOption =
+  | 'fresh_mix'
+  | 'outlier_score'
+  | 'views'
+  | 'posted_at'
+  | 'engagement_rate';
+
+export type ReelsFeedTabOption = 'all' | 'tracked' | 'vault';
+
+export interface GlobalCreatorItem {
+  handle: string;
+  display_name?: string | null;
+  full_name: string | null;
+  avatar_r2_url: string | null;
+  followers_count: number;
+  median_views: number;
+  last_synced_at: string | null;
+  niche_tags?: string[] | null;
+  is_tracked?: boolean;
+  updated_at?: string | null;
+}
+
+export interface ReelAiBreakdown {
+  hookMechanics: string;
+  pacingAndRetentionBeats: string[];
+  visualLightingEditingStyle: string;
+  storyStructure: string;
+  whyItOutperformed: string;
+  reusableTakeaway: string;
+  generatedAt?: string;
+}
+
+export interface GlobalReelItem {
+  shortcode: string;
+  permalink: string;
+  creator_handle: string;
+  title: string;
+  caption: string | null;
+  thumb_r2_url: string | null;
+  thumb_proxy_url?: string | null;
+  video_r2_url: string | null;
+  video_cached: boolean;
+  media_unavailable?: boolean | null;
+  views: number | null;
+  likes: number;
+  comments: number;
+  outlier_score: number | null;
+  outlier_basis?: 'creator' | 'niche' | null;
+  source_type?: 'channel_sync' | 'niche_trend' | 'direct_url' | 'instagram_dm' | null;
+  engagement_rate: number;
+  posted_at: string | null;
+  last_stats_refresh_at: string | null;
+  niche_tags?: string[] | null;
+  trend_keywords?: string[] | null;
+  search_tags?: string[] | null;
+  transcript?: string | null;
+  ai_breakdown?: ReelAiBreakdown | Record<string, unknown> | string | null;
+  vault_saved?: boolean;
+  saved_from?: string | null;
+  updated_at?: string | null;
+}
+
+export interface DissectReelPayload {
+  reel: GlobalReelItem;
+  videoUrl: string | null;
+  transcript: string;
+  breakdown?: ReelAiBreakdown | null;
+}
+
+export interface ReelWorkspaceTransferPayload {
+  reel: GlobalReelItem;
+  creator?: GlobalCreatorItem | null;
+  videoUrl: string | null;
+  transcript: string;
+  breakdown: ReelAiBreakdown | null;
+}
+
+export function normalizeReelAiBreakdown(raw: unknown): ReelAiBreakdown | null {
+  if (!raw) return null;
+  let obj: Record<string, unknown> | null = null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        obj = parsed as Record<string, unknown>;
+      } else {
+        return {
+          hookMechanics: trimmed.slice(0, 400),
+          pacingAndRetentionBeats: [],
+          visualLightingEditingStyle: '',
+          storyStructure: '',
+          whyItOutperformed: '',
+          reusableTakeaway: '',
+        };
+      }
+    } catch {
+      return {
+        hookMechanics: trimmed.slice(0, 400),
+        pacingAndRetentionBeats: [],
+        visualLightingEditingStyle: '',
+        storyStructure: '',
+        whyItOutperformed: '',
+        reusableTakeaway: '',
+      };
+    }
+  } else if (typeof raw === 'object' && !Array.isArray(raw)) {
+    obj = raw as Record<string, unknown>;
+  }
+  if (!obj) return null;
+
+  const hookMechanics = String(
+    obj.hookMechanics || obj.hook_mechanics || obj.hook || ''
+  ).trim();
+  const rawBeats = obj.pacingAndRetentionBeats ?? obj.pacing_and_retention_beats ?? obj.beats;
+  const pacingAndRetentionBeats = Array.isArray(rawBeats)
+    ? rawBeats.map((b) => String(b || '').trim()).filter(Boolean)
+    : typeof rawBeats === 'string' && rawBeats.trim()
+      ? rawBeats
+          .split(/\n+/)
+          .map((s) => s.replace(/^[-•*]\s*/, '').trim())
+          .filter(Boolean)
+      : [];
+  const visualLightingEditingStyle = String(
+    obj.visualLightingEditingStyle ||
+      obj.visual_lighting_editing_style ||
+      obj.visualStyle ||
+      ''
+  ).trim();
+  const storyStructure = String(
+    obj.storyStructure || obj.story_structure || obj.structure || ''
+  ).trim();
+  const whyItOutperformed = String(
+    obj.whyItOutperformed || obj.why_it_outperformed || obj.whyItWorked || ''
+  ).trim();
+  const reusableTakeaway = String(
+    obj.reusableTakeaway || obj.reusable_takeaway || obj.takeaway || ''
+  ).trim();
+
+  if (
+    !hookMechanics &&
+    pacingAndRetentionBeats.length === 0 &&
+    !visualLightingEditingStyle &&
+    !storyStructure &&
+    !whyItOutperformed &&
+    !reusableTakeaway
+  ) {
+    return null;
+  }
+
+  return {
+    hookMechanics,
+    pacingAndRetentionBeats,
+    visualLightingEditingStyle,
+    storyStructure,
+    whyItOutperformed,
+    reusableTakeaway,
+    ...(typeof obj.generatedAt === 'string' ? { generatedAt: obj.generatedAt } : {}),
+  };
+}
+
+export type RadarBootstrapStatus = 'idle' | 'seeding' | 'ready' | 'error';
+
+export interface UserRadarStatusPayload {
+  radarStatus: RadarBootstrapStatus;
+  nicheKey: string | null;
+  nicheLabel: string | null;
+  voiceSummary: string | null;
+  interestTags: string[];
+  seededCount: number;
+  seededAt: string | null;
+  lastError: string | null;
+  cooldownRemainingMs: number;
+  nextScoutAllowedAt: string | null;
+}
+
+/**
+ * Validates that an external URL uses strictly https:// (prevents javascript:/data: injection)
+ * and never loads raw ephemeral cdninstagram.com/fbcdn.net media URLs in the browser.
+ */
+export function getSafeR2MediaUrl(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host.includes('cdninstagram.com') ||
+      host.includes('fbcdn.net') ||
+      host.includes('scontent')
+    ) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Validates same-origin relative proxy paths (`/api/reels/<shortcode>/stream` or `/thumb`).
+ */
+export function getSafeStreamProxyUrl(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/api/reels/')) return null;
+  if (trimmed.startsWith('//') || trimmed.includes('\\')) return null;
+  if (!/^\/api\/reels\/[A-Za-z0-9_%-]+\/(stream|thumb)(\?[A-Za-z0-9_=&%-]*)?$/.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
+
+export function getSafeInstagramPermalink(
+  permalink: string | null | undefined,
+  shortcode: string
+): string {
+  const fallback = `https://www.instagram.com/reel/${encodeURIComponent(shortcode)}/`;
+  if (!permalink || typeof permalink !== 'string') return fallback;
+  try {
+    const parsed = new URL(permalink.trim());
+    if (parsed.protocol !== 'https:') return fallback;
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'instagram.com' || host === 'www.instagram.com') {
+      return parsed.toString();
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function formatCompactMetric(n: number | null | undefined): string {
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return '—';
+  const value = Math.max(0, n);
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(Math.round(value));
+}
+
+export function isTrendOnlyOutlier(score: number | null | undefined): boolean {
+  return typeof score !== 'number' || !Number.isFinite(score) || score <= 0;
+}
+
+export function formatOutlierMultiplier(score: number | null | undefined): string {
+  if (isTrendOnlyOutlier(score)) return 'Trend';
+  return `${(score as number).toFixed(1)}x`;
+}
+
+export function formatEngagementPercent(
+  rate: number | null | undefined,
+  views?: number | null,
+  likes?: number | null,
+  comments?: number | null
+): string {
+  const safeRate = typeof rate === 'number' && Number.isFinite(rate) ? Math.max(0, rate) : 0;
+  const hasCountArgs = likes !== undefined || comments !== undefined;
+  if (hasCountArgs) {
+    const safeLikes = typeof likes === 'number' && Number.isFinite(likes) ? likes : 0;
+    const safeComments = typeof comments === 'number' && Number.isFinite(comments) ? comments : 0;
+    if (safeLikes <= 0 && safeComments <= 0) return '—';
+  }
+  if (views === null && safeRate <= 0) return '—';
+  if (safeRate <= 0) return '—';
+  return `${safeRate.toFixed(1)}%`;
+}
+
+export function formatRelativeReelAge(iso: string | null | undefined): string {
+  if (!iso) return 'Recently';
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return 'Recently';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return `${weeks}w ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months}mo ago`;
+  const years = Math.floor(days / 365);
+  return `${years}y ago`;
+}

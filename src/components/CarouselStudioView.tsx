@@ -1,0 +1,2269 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { aiFetch } from '../utils/aiClientUtils';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
+  Copy,
+  Check,
+  Download,
+  ImagePlus,
+  Layers,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Star,
+  Trash2,
+  Undo2,
+  Wand2,
+  X,
+} from 'lucide-react';
+import { ProductionStage, StyleDNA } from '../types/script';
+import {
+  CAROUSEL_FRAMEWORKS,
+  CAROUSEL_SLIDE_PRESETS,
+  CAROUSEL_TOPICS,
+  CarouselDeck,
+  CarouselFormatId,
+  CarouselIdea,
+  CarouselReferenceBlueprint,
+  CarouselSlide,
+  CarouselTopicId,
+  MAX_CAROUSEL_SLIDES,
+  MIN_CAROUSEL_SLIDES,
+  carouselDeckToPlainText,
+  clampCarouselSlideCount,
+  createBlankCarouselDeck,
+  pickFreeCarouselSparks,
+  pickNicheCarouselSparks,
+  sanitizeCarouselSlides,
+} from '../utils/carouselUtils';
+import type { CreatorProfile } from '../utils/onboardingUtils';
+import { getCarouselStage, getStageMeta, PRODUCTION_STAGES } from '../utils/workflowUtils';
+import { VoiceDictationButton } from './VoiceDictationButton';
+import { mergeTranscriptText } from '../utils/dictationUtils';
+import type { CarouselNoteSeed } from '../utils/notesUtils';
+import { parseJsonResponse } from '../utils/scriptUtils';
+import { InstagramCaptionToolbar } from './InstagramCaptionToolbar';
+import { extractPointsFromCarousel } from '../utils/captionUtils';
+import {
+  BUILT_IN_CAROUSEL_STYLE_REFS,
+  CAROUSEL_FONT_COMBINATIONS,
+  CAROUSEL_TRANSITION_OPTIONS,
+  CarouselSlideTransition,
+  CarouselStyleReference,
+  buildBrandPaletteFromStyleDNA,
+  isValidCarouselTransition,
+  reorderCarouselSlides,
+  resolveActiveIndexAfterReorder,
+  resolveSlideTransition,
+} from '../utils/carouselPhotoUtils';
+import type { CarouselWorkspaceMode } from '../utils/mobileNavUtils';
+import type { ImageSyncSummary } from '../utils/syncEngineUtils';
+import {
+  filterCarouselDecks,
+  populateDeckSlideDesignsFromCopy,
+  toggleDeckFavorite,
+} from '../utils/carouselFeaturesUtils';
+import { CarouselSlideFlowReorder } from './CarouselSlideFlowReorder';
+import { PhotoCarouselDesigner } from './PhotoCarouselDesigner';
+import type { CarouselFavoriteKind, CarouselFavorites } from '../utils/carouselFavoritesUtils';
+
+interface CarouselStudioViewProps {
+  decks: CarouselDeck[];
+  activeDeckId: string;
+  onSelectDeck: (id: string) => void;
+  onSaveDeck: (deck: CarouselDeck) => void;
+  onDeleteDeck: (id: string) => void;
+  referenceBlueprints: CarouselReferenceBlueprint[];
+  onAddReferenceBlueprint: (bp: CarouselReferenceBlueprint) => void;
+  styleReferences?: CarouselStyleReference[];
+  onSaveStyleReference?: (ref: CarouselStyleReference) => void;
+  onDeleteStyleReference?: (id: string) => void;
+  activeStyle: StyleDNA;
+  ultraEcoMode: boolean;
+  incomingSeed?: CarouselNoteSeed | null;
+  onConsumeIncomingSeed?: () => void;
+  onRepurposeToScript?: (deck: CarouselDeck) => Promise<void>;
+  isRepurposingToScript?: boolean;
+  workspaceMode?: CarouselWorkspaceMode;
+  onChangeWorkspaceMode?: (mode: CarouselWorkspaceMode) => void;
+  onPhotoUploaded?: (photoId: string, blob: Blob, fileName: string) => void | Promise<void>;
+  photoSyncVersion?: number;
+  imageSyncSummary?: ImageSyncSummary;
+  onSyncImagesNow?: () => void;
+  isSyncingImages?: boolean;
+  autoImageSyncEnabled?: boolean;
+  carouselFavorites?: CarouselFavorites;
+  onToggleCarouselFavorite?: (kind: CarouselFavoriteKind, id: string) => void;
+  creatorProfile?: CreatorProfile | null;
+  onAddToPipeline?: (deck: CarouselDeck) => void;
+}
+
+interface UploadedRefImage {
+  id: string;
+  name: string;
+  mimeType: string;
+  data: string;
+  previewUrl: string;
+}
+
+export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
+  decks,
+  activeDeckId,
+  onSelectDeck,
+  onSaveDeck,
+  onDeleteDeck,
+  referenceBlueprints,
+  onAddReferenceBlueprint,
+  styleReferences = [],
+  onSaveStyleReference = () => {},
+  onDeleteStyleReference = () => {},
+  activeStyle,
+  ultraEcoMode,
+  incomingSeed,
+  onConsumeIncomingSeed,
+  onRepurposeToScript,
+  isRepurposingToScript = false,
+  workspaceMode: controlledWorkspaceMode,
+  onChangeWorkspaceMode,
+  onPhotoUploaded,
+  photoSyncVersion = 0,
+  imageSyncSummary,
+  onSyncImagesNow,
+  isSyncingImages = false,
+  autoImageSyncEnabled = true,
+  carouselFavorites,
+  onToggleCarouselFavorite,
+  creatorProfile = null,
+  onAddToPipeline,
+}) => {
+  const [internalWorkspaceMode, setInternalWorkspaceMode] = useState<'photo-designer' | 'script-planner'>(
+    'photo-designer'
+  );
+  const workspaceMode = controlledWorkspaceMode ?? internalWorkspaceMode;
+  const setWorkspaceMode = (nextMode: CarouselWorkspaceMode) => {
+    if (onChangeWorkspaceMode) {
+      onChangeWorkspaceMode(nextMode);
+    } else {
+      setInternalWorkspaceMode(nextMode);
+    }
+  };
+
+  const activeDeck = useMemo(
+    () => decks.find((d) => d.id === activeDeckId) ?? decks[0] ?? null,
+    [decks, activeDeckId]
+  );
+
+  const [deckFilterMode, setDeckFilterMode] = useState<'all' | 'favorites'>('all');
+  const favoriteDecksCount = useMemo(
+    () => decks.filter((d) => Boolean(d.isFavorite)).length,
+    [decks]
+  );
+  const visibleDecks = useMemo(
+    () => filterCarouselDecks(decks, deckFilterMode),
+    [decks, deckFilterMode]
+  );
+
+  // Generator state
+  const [selectedTopic, setSelectedTopic] = useState<CarouselTopicId | 'all'>('all');
+  const [selectedFormat, setSelectedFormat] = useState<CarouselFormatId>('life-to-lesson');
+  const [selectedBlueprintId, setSelectedBlueprintId] = useState<string>(
+    referenceBlueprints[0]?.id ?? ''
+  );
+  const [slideCount, setSlideCount] = useState<number>(7);
+  const [topicInput, setTopicInput] = useState('');
+  const [sparkOffset, setSparkOffset] = useState(0);
+  const [ideas, setIdeas] = useState<CarouselIdea[]>([]);
+  const [isGeneratingIdeas, setIsGeneratingIdeas] = useState(false);
+  const [buildingIdeaId, setBuildingIdeaId] = useState<string | null>(null);
+  const [buildingIdeaTarget, setBuildingIdeaTarget] = useState<'planner' | 'photo'>('planner');
+  const [ideaComboId, setIdeaComboId] = useState<string>('brand-signature');
+  const [transferNotice, setTransferNotice] = useState<string | null>(null);
+  const [genError, setGenError] = useState<string | null>(null);
+
+  // Slide preview & editor state
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+  const [plannerSlideDir, setPlannerSlideDir] = useState<'next' | 'prev'>('next');
+  const [plannerTransitionTick, setPlannerTransitionTick] = useState(0);
+  const [draggedPlannerIdx, setDraggedPlannerIdx] = useState<number | null>(null);
+  const [dropPlannerIdx, setDropPlannerIdx] = useState<number | null>(null);
+  const [plannerReorderNotice, setPlannerReorderNotice] = useState<string | null>(null);
+  const plannerNoticeTimerRef = useRef<number | null>(null);
+  const [copiedDeck, setCopiedDeck] = useState(false);
+  const carouselCaptionRef = useRef<HTMLTextAreaElement | null>(null);
+  const [copiedCaption, setCopiedCaption] = useState(false);
+
+  // 2nd-Pass "Director Polish" state for Carousels
+  const [isPolishingDeck, setIsPolishingDeck] = useState(false);
+  const [polishDeckError, setPolishDeckError] = useState<string | null>(null);
+  const [prePolishDeckSnapshot, setPrePolishDeckSnapshot] = useState<CarouselDeck | null>(null);
+  const [polishDeckReport, setPolishDeckReport] = useState<{
+    deckId: string;
+    summary: string;
+    isFallback?: boolean;
+    upgrades: Array<{
+      target: string;
+      before: string;
+      after: string;
+      reason: string;
+    }>;
+  } | null>(null);
+
+  // Reference Carousel Reverse-Engineer drawer
+  const [showAnalyzer, setShowAnalyzer] = useState(false);
+  const [refHandle, setRefHandle] = useState('@imvonta_');
+  const [refNotes, setRefNotes] = useState('');
+  const [refImages, setRefImages] = useState<UploadedRefImage[]>([]);
+  const [isAnalyzingRef, setIsAnalyzingRef] = useState(false);
+  const [refError, setRefError] = useState<string | null>(null);
+  const [loadedFromNoteTitle, setLoadedFromNoteTitle] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const topicInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const ideasSectionRef = useRef<HTMLDivElement | null>(null);
+  const deckEditorRef = useRef<HTMLDivElement | null>(null);
+  const [pendingScroll, setPendingScroll] = useState<{
+    target: 'topic' | 'ideas' | 'editor';
+    nonce: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!pendingScroll || typeof window === 'undefined') return;
+    const el =
+      pendingScroll.target === 'topic'
+        ? topicInputRef.current
+        : pendingScroll.target === 'ideas'
+          ? ideasSectionRef.current
+          : deckEditorRef.current;
+
+    if (!el) return;
+
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const block: ScrollLogicalPosition = pendingScroll.target === 'topic' ? 'center' : 'start';
+
+    let innerRaf = 0;
+    const outerRaf = window.requestAnimationFrame(() => {
+      innerRaf = window.requestAnimationFrame(() => {
+        el.scrollIntoView({
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+          block,
+        });
+        if (pendingScroll.target === 'topic') {
+          topicInputRef.current?.focus({ preventScroll: true });
+        }
+        setPendingScroll(null);
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(outerRaf);
+      if (innerRaf) window.cancelAnimationFrame(innerRaf);
+    };
+  }, [pendingScroll, ideas.length, activeDeckId]);
+
+  // Load Idea Note prompt automatically when user clicks "Send to Carousels"
+  useEffect(() => {
+    if (!incomingSeed) return;
+    setWorkspaceMode('script-planner');
+    setTopicInput(incomingSeed.prompt);
+    setLoadedFromNoteTitle(incomingSeed.noteTitle);
+    setGenError(null);
+    if (incomingSeed.suggestedTopic && incomingSeed.suggestedTopic !== 'all') {
+      const matched = CAROUSEL_TOPICS.find((t) => t.id === incomingSeed.suggestedTopic);
+      setSelectedTopic(incomingSeed.suggestedTopic);
+      if (matched && selectedFormat !== 'custom-blueprint') {
+        setSelectedFormat(matched.defaultFormat);
+        const fw = CAROUSEL_FRAMEWORKS.find((f) => f.id === matched.defaultFormat);
+        if (fw) setSlideCount(fw.recommendedSlides);
+      }
+    }
+    onConsumeIncomingSeed?.();
+    setPendingScroll({ target: 'topic', nonce: Date.now() });
+  }, [incomingSeed, onConsumeIncomingSeed, selectedFormat]);
+
+  const activeTopicCategory = useMemo(
+    () => (selectedTopic === 'all' ? null : CAROUSEL_TOPICS.find((t) => t.id === selectedTopic) ?? null),
+    [selectedTopic]
+  );
+
+  const activeFramework = useMemo(
+    () => CAROUSEL_FRAMEWORKS.find((f) => f.id === selectedFormat) ?? CAROUSEL_FRAMEWORKS[0],
+    [selectedFormat]
+  );
+
+  const activeBlueprint = useMemo(
+    () =>
+      selectedFormat === 'custom-blueprint'
+        ? referenceBlueprints.find((b) => b.id === selectedBlueprintId) ?? referenceBlueprints[0] ?? null
+        : null,
+    [selectedFormat, referenceBlueprints, selectedBlueprintId]
+  );
+
+  const visibleSparks = useMemo(
+    () =>
+      creatorProfile
+        ? pickNicheCarouselSparks(sparkOffset, 4, selectedTopic, creatorProfile)
+        : pickFreeCarouselSparks(sparkOffset, 4, selectedTopic),
+    [sparkOffset, selectedTopic, creatorProfile]
+  );
+
+  const safeSlideIdx = activeDeck
+    ? Math.min(activeSlideIndex, Math.max(0, activeDeck.slides.length - 1))
+    : 0;
+  const currentSlide = activeDeck?.slides[safeSlideIdx] ?? null;
+
+  const handleSelectTopicPillar = (nextTopic: CarouselTopicId | 'all') => {
+    setSelectedTopic(nextTopic);
+    setSparkOffset(0);
+    setGenError(null);
+    if (nextTopic !== 'all') {
+      const matched = CAROUSEL_TOPICS.find((t) => t.id === nextTopic);
+      if (matched && selectedFormat !== 'custom-blueprint') {
+        setSelectedFormat(matched.defaultFormat);
+        const fw = CAROUSEL_FRAMEWORKS.find((f) => f.id === matched.defaultFormat);
+        if (fw) setSlideCount(fw.recommendedSlides);
+      }
+    }
+  };
+
+  const handleGenerateIdeas = async () => {
+    setGenError(null);
+    if (!topicInput.trim() && !activeTopicCategory) {
+      setGenError('Pick a topic pillar (like Lifestyle, Teaching, Month Recap, or Journey) or type a specific idea first.');
+      return;
+    }
+
+    setIsGeneratingIdeas(true);
+    try {
+      const res = await aiFetch('/api/carousels/ideas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: topicInput.trim(),
+          topicCategoryLabel: activeTopicCategory?.label,
+          topicCategoryHint: activeTopicCategory?.promptHint,
+          formatLabel: activeBlueprint ? activeBlueprint.name : activeFramework.label,
+          formatGuide: activeBlueprint ? activeBlueprint.lifeTeachingBalance : activeFramework.guide,
+          slideCount,
+          styleDNA: activeStyle,
+          referenceBlueprint: activeBlueprint ?? undefined,
+          ecoMode: ultraEcoMode,
+        }),
+      });
+      const data = await parseJsonResponse<{ ideas?: CarouselIdea[]; error?: string }>(res);
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not generate carousel ideas.');
+      }
+      const nextIdeas: CarouselIdea[] = Array.isArray(data.ideas)
+        ? data.ideas.map((item: CarouselIdea, idx: number) => ({
+            ...item,
+            id: item.id || `cidea-${Date.now()}-${idx}`,
+            slideCount: item.slideCount || slideCount,
+          }))
+        : [];
+      setIdeas(nextIdeas);
+      if (nextIdeas.length > 0) {
+        setPendingScroll({ target: 'ideas', nonce: Date.now() });
+      }
+    } catch (err) {
+      setGenError(err instanceof Error ? err.message : 'Carousel idea generation failed.');
+    } finally {
+      setIsGeneratingIdeas(false);
+    }
+  };
+
+  const handleBuildDeckFromIdea = async (
+    idea: CarouselIdea,
+    options: { openPhotoDesigner?: boolean } = {}
+  ) => {
+    const targetMode: 'planner' | 'photo' = options.openPhotoDesigner ? 'photo' : 'planner';
+    setGenError(null);
+    setBuildingIdeaId(idea.id);
+    setBuildingIdeaTarget(targetMode);
+    try {
+      const targetSlides = idea.slideCount || slideCount;
+      const res = await aiFetch('/api/carousels/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: idea.title,
+          coverHook: idea.coverHook,
+          storyToLessonArc: idea.storyToLessonArc,
+          visualConcept: idea.visualConcept,
+          saveTrigger: idea.saveTrigger,
+          formatLabel: activeBlueprint ? activeBlueprint.name : activeFramework.label,
+          slideCount: targetSlides,
+          styleDNA: activeStyle,
+          referenceBlueprint: activeBlueprint ?? undefined,
+          ecoMode: ultraEcoMode,
+        }),
+      });
+      const data = await parseJsonResponse<{
+        title?: string;
+        subtitle?: string;
+        slides?: unknown;
+        caption?: string;
+        error?: string;
+      }>(res);
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not generate slide deck.');
+      }
+
+      const now = new Date().toISOString();
+      const baseDeck: CarouselDeck = {
+        id: `cdeck-${Date.now()}`,
+        title: data.title || idea.title,
+        subtitle: data.subtitle || idea.coverHook,
+        formatLabel: activeBlueprint ? activeBlueprint.name : activeFramework.label,
+        slides: sanitizeCarouselSlides(data.slides, targetSlides),
+        caption: data.caption || '',
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      const brandPalette = buildBrandPaletteFromStyleDNA(activeStyle);
+      const useBrandSignature = ideaComboId === 'brand-signature';
+      const styledDeck = populateDeckSlideDesignsFromCopy(baseDeck, {
+        preset: BUILT_IN_CAROUSEL_STYLE_REFS[0],
+        combinationId: useBrandSignature ? undefined : ideaComboId,
+        brandPreset: useBrandSignature ? brandPalette.presets[0] : null,
+        overwriteExistingText: true,
+      });
+
+      onSaveDeck(styledDeck);
+      onSelectDeck(styledDeck.id);
+      setActiveSlideIndex(0);
+      if (targetMode === 'photo') {
+        setTransferNotice(
+          `Idea text from "${styledDeck.title}" auto-transferred onto all ${styledDeck.slides.length} Photo Manager slides.`
+        );
+        setWorkspaceMode('photo-designer');
+      } else {
+        setPendingScroll({ target: 'editor', nonce: Date.now() });
+      }
+    } catch (err) {
+      setGenError(err instanceof Error ? err.message : 'Deck generation failed.');
+    } finally {
+      setBuildingIdeaId(null);
+    }
+  };
+
+  const handlePushActiveDeckCopyToPhotoManager = () => {
+    if (!activeDeck) return;
+    const synced = populateDeckSlideDesignsFromCopy(activeDeck, {
+      overwriteExistingText: true,
+    });
+    onSaveDeck(synced);
+    setActiveSlideIndex(0);
+    setTransferNotice(
+      `Synced script copy from "${synced.title}" onto all ${synced.slides.length} Photo Manager slide overlays.`
+    );
+    setWorkspaceMode('photo-designer');
+  };
+
+  const handleCreateBlankDeck = () => {
+    const blank = createBlankCarouselDeck(
+      slideCount,
+      activeBlueprint ? activeBlueprint.name : activeFramework.label
+    );
+    onSaveDeck(blank);
+    onSelectDeck(blank.id);
+    setActiveSlideIndex(0);
+  };
+
+  const handleUpdateDeckField = <K extends keyof CarouselDeck>(
+    field: K,
+    value: CarouselDeck[K]
+  ) => {
+    if (!activeDeck) return;
+    onSaveDeck({
+      ...activeDeck,
+      [field]: value,
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleUpdateSlideField = <K extends keyof CarouselSlide>(
+    slideId: string,
+    field: K,
+    value: CarouselSlide[K]
+  ) => {
+    if (!activeDeck) return;
+    onSaveDeck({
+      ...activeDeck,
+      slides: activeDeck.slides.map((s) => (s.id === slideId ? { ...s, [field]: value } : s)),
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
+  const handleReorderPlannerSlides = (fromIdx: number, toIdx: number) => {
+    if (
+      !activeDeck ||
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= activeDeck.slides.length ||
+      toIdx >= activeDeck.slides.length
+    ) {
+      return;
+    }
+    const reordered = reorderCarouselSlides(activeDeck.slides, fromIdx, toIdx);
+    onSaveDeck({
+      ...activeDeck,
+      slides: reordered,
+      slideOrder: reordered.map((s) => s.id),
+      updatedAt: new Date().toISOString(),
+    });
+    setActiveSlideIndex((curr) => resolveActiveIndexAfterReorder(curr, fromIdx, toIdx));
+    setPlannerSlideDir(toIdx >= fromIdx ? 'next' : 'prev');
+    setPlannerTransitionTick((n) => n + 1);
+    setPlannerReorderNotice(`Moved ${fromIdx + 1} → ${toIdx + 1} · Saved`);
+    if (plannerNoticeTimerRef.current) window.clearTimeout(plannerNoticeTimerRef.current);
+    plannerNoticeTimerRef.current = window.setTimeout(() => setPlannerReorderNotice(null), 2600);
+  };
+
+  const handleAddSlide = () => {
+    if (!activeDeck || activeDeck.slides.length >= MAX_CAROUSEL_SLIDES) return;
+    const nextNum = activeDeck.slides.length + 1;
+    const newSlide: CarouselSlide = {
+      id: `cslide-${Date.now()}`,
+      slideNumber: nextNum,
+      role: `Slide ${nextNum}`,
+      headline: `New Takeaway ${nextNum}`,
+      bodyCopy: 'Keep copy tight—one concrete insight per slide.',
+      visualDirection: 'Candid 4:5 frame grab or BTS photo.',
+      layoutCue: '4:5 darkroom still · lower-third copy',
+    };
+    const nextSlides = [...activeDeck.slides, newSlide];
+    handleUpdateDeckField('slides', nextSlides);
+    setActiveSlideIndex(nextSlides.length - 1);
+  };
+
+  const handleRemoveSlide = (slideId: string) => {
+    if (!activeDeck || activeDeck.slides.length <= MIN_CAROUSEL_SLIDES) return;
+    const filtered = activeDeck.slides
+      .filter((s) => s.id !== slideId)
+      .map((s, idx) => ({ ...s, slideNumber: idx + 1 }));
+    handleUpdateDeckField('slides', filtered);
+    setActiveSlideIndex((curr) => Math.min(curr, filtered.length - 1));
+  };
+
+  const handleRefImageFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setRefError(null);
+    const remaining = Math.max(0, MAX_CAROUSEL_SLIDES - refImages.length);
+    const picked = Array.from(files).slice(0, remaining);
+
+    const loaded: UploadedRefImage[] = [];
+    for (const file of picked) {
+      if (!file.type.startsWith('image/')) continue;
+      if (file.size > 5 * 1024 * 1024) {
+        setRefError(`${file.name} exceeds 5 MB. Use standard screenshots.`);
+        continue;
+      }
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read image'));
+        reader.readAsDataURL(file);
+      }).catch(() => '');
+      const comma = dataUrl.indexOf(',');
+      if (comma === -1) continue;
+      loaded.push({
+        id: `refimg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: file.name,
+        mimeType: file.type || 'image/jpeg',
+        data: dataUrl.slice(comma + 1),
+        previewUrl: dataUrl,
+      });
+    }
+    if (loaded.length > 0) {
+      setRefImages((prev) => [...prev, ...loaded].slice(0, MAX_CAROUSEL_SLIDES));
+    }
+  };
+
+  const handleAnalyzeReference = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRefError(null);
+    if (refImages.length === 0 && refNotes.trim().length < 25) {
+      setRefError('Upload 1–15 carousel screenshots or paste slide text/captions to analyze.');
+      return;
+    }
+
+    setIsAnalyzingRef(true);
+    try {
+      const res = await aiFetch('/api/carousels/analyze-reference', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          creatorHandle: refHandle.trim() || '@imvonta_',
+          pastedNotes: refNotes.trim(),
+          images: refImages.map((img) => ({ mimeType: img.mimeType, data: img.data })),
+          ecoMode: ultraEcoMode,
+        }),
+      });
+      const data = await parseJsonResponse<{ blueprint?: CarouselReferenceBlueprint; error?: string }>(res);
+      if (!res.ok || !data.blueprint) {
+        throw new Error(data.error || 'Reference carousel analysis failed.');
+      }
+      const bp = data.blueprint;
+      onAddReferenceBlueprint(bp);
+      setSelectedBlueprintId(bp.id);
+      setSelectedFormat('custom-blueprint');
+      setRefImages([]);
+      setRefNotes('');
+      setShowAnalyzer(false);
+    } catch (err) {
+      setRefError(err instanceof Error ? err.message : 'Unable to analyze carousel right now.');
+    } finally {
+      setIsAnalyzingRef(false);
+    }
+  };
+
+  const handleCopyDeckText = async () => {
+    if (!activeDeck) return;
+    try {
+      await navigator.clipboard.writeText(carouselDeckToPlainText(activeDeck));
+      setCopiedDeck(true);
+      window.setTimeout(() => setCopiedDeck(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleDownloadDeckText = () => {
+    if (!activeDeck) return;
+    const blob = new Blob([carouselDeckToPlainText(activeDeck)], {
+      type: 'text/plain;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const slug = (activeDeck.title || 'carousel-deck')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 48);
+    a.href = url;
+    a.download = `${slug || 'carousel-deck'}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCopyCaption = async () => {
+    if (!activeDeck) return;
+    try {
+      await navigator.clipboard.writeText(activeDeck.caption);
+      setCopiedCaption(true);
+      window.setTimeout(() => setCopiedCaption(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleRunCarouselDirectorPolish = async () => {
+    if (!activeDeck || isPolishingDeck) return;
+    setIsPolishingDeck(true);
+    setPolishDeckError(null);
+    const exactSnapshot: CarouselDeck = JSON.parse(JSON.stringify(activeDeck));
+    try {
+      const res = await aiFetch('/api/director/polish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'carousel',
+          deck: activeDeck,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        summaryNote?: string;
+        polishedTitle?: string;
+        polishedSubtitle?: string;
+        polishedCaption?: string;
+        slideUpdates?: Array<{
+          slideIndex?: number;
+          headline?: string;
+          bodyCopy?: string;
+          visualDirection?: string;
+        }>;
+        changes?: Array<{
+          target: string;
+          before: string;
+          after: string;
+          reason: string;
+        }>;
+        _structuredFallback?: boolean;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'Director Polish could not complete.');
+      }
+
+      const incomingSlides = Array.isArray(data.slideUpdates) ? data.slideUpdates : [];
+      const mergedSlides: CarouselSlide[] = activeDeck.slides.map((slide, idx) => {
+        const match =
+          incomingSlides.find((s) => Number(s.slideIndex) === idx) || incomingSlides[idx];
+        if (!match) return slide;
+        return {
+          ...slide,
+          headline: match.headline?.trim() || slide.headline,
+          bodyCopy: match.bodyCopy?.trim() || slide.bodyCopy,
+          visualDirection: match.visualDirection?.trim() || slide.visualDirection,
+        };
+      });
+
+      const baseUpdated: CarouselDeck = {
+        ...activeDeck,
+        title: data.polishedTitle?.trim() || activeDeck.title,
+        subtitle: data.polishedSubtitle?.trim() || activeDeck.subtitle,
+        slides: mergedSlides,
+        caption: data.polishedCaption?.trim() || activeDeck.caption,
+        updatedAt: new Date().toISOString(),
+      };
+      const syncedUpdated = populateDeckSlideDesignsFromCopy(baseUpdated, {
+        overwriteExistingText: true,
+      });
+
+      setPrePolishDeckSnapshot(exactSnapshot);
+      onSaveDeck(syncedUpdated);
+      setPolishDeckReport({
+        deckId: activeDeck.id,
+        summary:
+          data.summaryNote ||
+          'Director Polish tightened cover tension, slide progression, and save trigger.',
+        isFallback: Boolean(data._structuredFallback),
+        upgrades: Array.isArray(data.changes) ? data.changes : [],
+      });
+    } catch (err) {
+      setPolishDeckError(err instanceof Error ? err.message : 'Director Polish failed.');
+    } finally {
+      setIsPolishingDeck(false);
+    }
+  };
+
+  const handleUndoCarouselDirectorPolish = () => {
+    if (!prePolishDeckSnapshot) return;
+    onSaveDeck({
+      ...prePolishDeckSnapshot,
+      updatedAt: new Date().toISOString(),
+    });
+    setPrePolishDeckSnapshot(null);
+    setPolishDeckReport(null);
+  };
+
+  const handleAcceptCarouselDirectorPolish = () => {
+    setPrePolishDeckSnapshot(null);
+    setPolishDeckReport(null);
+  };
+
+  const renderCarouselDirectorPolishPanel = () => {
+    if (!activeDeck) return null;
+    return (
+      <>
+        {polishDeckError && (
+          <div
+            role="alert"
+            data-testid="carousel-polish-error-banner"
+            className="bg-[#2A1414] border border-[#EF4444]/40 rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FCA5A5]"
+          >
+            <span>{polishDeckError}</span>
+            <button
+              type="button"
+              data-testid="carousel-retry-cleanly-btn"
+              onClick={() => void handleRunCarouselDirectorPolish()}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3" aria-hidden="true" />
+              Retry cleanly
+            </button>
+          </div>
+        )}
+        {polishDeckReport && polishDeckReport.deckId === activeDeck.id && (
+          <section
+            data-testid="director-polish-review-panel"
+            aria-label="Carousel Director Polish review"
+            className="bg-[#091318] border border-[#2BB3C0]/50 rounded-lg p-3.5 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <Wand2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
+                    Director Quality Gate · 2nd-Pass Polish Applied
+                  </span>
+                </div>
+                <p className="text-xs text-[#D7E2E7]">{polishDeckReport.summary}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {polishDeckReport.isFallback && (
+                  <button
+                    type="button"
+                    data-testid="carousel-retry-cleanly-btn"
+                    onClick={() => void handleRunCarouselDirectorPolish()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#F28C28] bg-[#1A130B] border border-[#F28C28]/45 rounded-md cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                    Retry cleanly
+                  </button>
+                )}
+                {prePolishDeckSnapshot && (
+                  <button
+                    type="button"
+                    data-testid="director-polish-undo-btn"
+                    onClick={handleUndoCarouselDirectorPolish}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#F28C28] rounded-md cursor-pointer"
+                  >
+                    <Undo2 className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                    Undo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="director-polish-accept-btn"
+                  onClick={handleAcceptCarouselDirectorPolish}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#070B0E] bg-[#34D399] hover:bg-[#6EE7B7] rounded-md cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  Accept All
+                </button>
+              </div>
+            </div>
+            {polishDeckReport.upgrades.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-0.5">
+                {polishDeckReport.upgrades.map((upg, idx) => (
+                  <div
+                    key={`${upg.target}-${idx}`}
+                    data-testid="director-polish-upgrade-item"
+                    className="bg-[#0D161C] border border-[#1E313B] rounded p-2 space-y-1 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-[#7DE3ED] font-semibold">
+                        {upg.target}
+                      </span>
+                      <span className="text-[10px] text-[#8CA0AB]">{upg.reason}</span>
+                    </div>
+                    {upg.before && (
+                      <p className="text-[11px] text-[#8CA0AB] line-through decoration-[#EF4444]/60">
+                        {upg.before}
+                      </p>
+                    )}
+                    <p className="text-xs text-[#F1F5F6] font-medium">{upg.after}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </>
+    );
+  };
+
+  if (workspaceMode === 'photo-designer') {
+    return (
+      <div
+        data-testid="carousel-studio-shell"
+        className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#060A0D]"
+      >
+        {/* Compact Studio Header Bar */}
+        <header className="shrink-0 px-2 sm:px-4 py-1 border-b border-[#19252D] bg-[#090F13] flex items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+            <span className="hidden sm:inline font-display text-base sm:text-lg font-bold tracking-tight text-[#F1F5F6] whitespace-nowrap">
+              Carousel Studio
+            </span>
+
+            {/* Workspace Mode Switcher */}
+            <div
+              className="inline-flex rounded border border-[#24353F] bg-[#070B0E] p-0.5 shrink-0"
+              role="tablist"
+              aria-label="Carousel Studio mode"
+            >
+              <button
+                type="button"
+                role="tab"
+                data-testid="carousel-mode-photo-btn"
+                aria-selected={true}
+                onClick={() => setWorkspaceMode('photo-designer')}
+                className="px-2 sm:px-2.5 py-1 text-[11px] font-semibold rounded bg-[#F28C28] text-[#070B0E] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span className="sm:hidden">Photo</span>
+                <span className="hidden sm:inline">Photo Designer</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="carousel-mode-planner-btn"
+                aria-selected={false}
+                onClick={() => setWorkspaceMode('script-planner')}
+                className="px-2 sm:px-2.5 py-1 text-[11px] font-medium rounded text-[#8CA0AB] hover:text-[#F1F5F6] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span className="sm:hidden">Planner</span>
+                <span className="hidden sm:inline">Copy Planner</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 justify-end">
+            {decks.length > 1 && (
+              <select
+                aria-label="Switch saved carousel deck"
+                value={activeDeck?.id ?? ''}
+                onChange={(e) => {
+                  onSelectDeck(e.target.value);
+                  setActiveSlideIndex(0);
+                }}
+                className="px-1.5 sm:px-2 py-1 text-[11px] text-[#D7E2E7] bg-[#0D1418] border border-[#24353F] rounded max-w-[112px] sm:max-w-[190px] min-w-0 focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
+              >
+                {filterCarouselDecks(decks, 'all').map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.isFavorite ? '★ ' : ''}
+                    {d.title || 'Untitled Carousel'} ({d.slides.length})
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {activeDeck && (
+              <button
+                type="button"
+                data-testid="carousel-favorite-toggle"
+                aria-pressed={Boolean(activeDeck.isFavorite)}
+                aria-label={
+                  activeDeck.isFavorite
+                    ? `Unfavorite carousel ${activeDeck.title}`
+                    : `Favorite carousel ${activeDeck.title}`
+                }
+                onClick={() => onSaveDeck(toggleDeckFavorite(activeDeck))}
+                className={`inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 text-[11px] font-medium border rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  activeDeck.isFavorite
+                    ? 'bg-[#2A1F0B] text-[#FCD34D] border-[#F28C28]'
+                    : 'bg-[#111B21] text-[#8CA0AB] border-[#24353F] hover:border-[#F28C28] hover:text-[#F1F5F6]'
+                }`}
+                title={activeDeck.isFavorite ? 'Remove deck from favorites' : 'Star favorite carousel deck'}
+              >
+                <Star
+                  className={`w-3.5 h-3.5 ${
+                    activeDeck.isFavorite ? 'fill-[#F28C28] text-[#F28C28]' : ''
+                  }`}
+                />
+                <span className="hidden sm:inline">
+                  {activeDeck.isFavorite ? 'Favorited' : 'Favorite'}
+                </span>
+              </button>
+            )}
+
+            {activeDeck && onAddToPipeline && (
+              <button
+                type="button"
+                data-testid="carousel-add-to-pipeline-btn"
+                onClick={() => onAddToPipeline(activeDeck)}
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 text-[11px] font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Clapperboard className="w-3.5 h-3.5 shrink-0" />
+                <span>Add to Pipeline</span>
+              </button>
+            )}
+
+            {activeDeck && (
+              <button
+                type="button"
+                data-testid="carousel-director-polish-btn"
+                disabled={isPolishingDeck}
+                onClick={() => void handleRunCarouselDirectorPolish()}
+                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#49C8D4] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                title="Run 2nd-pass Director Quality Gate upgrade on cover hook and slide progression"
+              >
+                {isPolishingDeck ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>{isPolishingDeck ? 'Polishing...' : 'Director Polish'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleCreateBlankDeck}
+              aria-label="New carousel deck"
+              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[11px] font-semibold text-[#E2EBEE] bg-[#111B21] hover:bg-[#192832] border border-[#24353F] hover:border-[#F28C28] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#F28C28]" />
+              <span>New</span>
+            </button>
+          </div>
+        </header>
+
+        {(polishDeckError || (polishDeckReport && activeDeck && polishDeckReport.deckId === activeDeck.id)) && (
+          <div className="shrink-0 px-2 sm:px-4 py-2 bg-[#060A0D] border-b border-[#19252D]">
+            {renderCarouselDirectorPolishPanel()}
+          </div>
+        )}
+
+        {/* Full-Height Live Preview + Bottom Categorized Tool Dock */}
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          {activeDeck ? (
+            <PhotoCarouselDesigner
+              deck={activeDeck}
+              onSaveDeck={onSaveDeck}
+              styleReferences={styleReferences}
+              onSaveStyleReference={onSaveStyleReference}
+              onDeleteStyleReference={onDeleteStyleReference}
+              activeStyle={activeStyle}
+              ultraEcoMode={ultraEcoMode}
+              onPhotoUploaded={onPhotoUploaded}
+              photoSyncVersion={photoSyncVersion}
+              imageSyncSummary={imageSyncSummary}
+              onSyncImagesNow={onSyncImagesNow}
+              isSyncingImages={isSyncingImages}
+              autoImageSyncEnabled={autoImageSyncEnabled}
+              initialBannerMessage={transferNotice}
+              carouselFavorites={carouselFavorites}
+              onToggleCarouselFavorite={onToggleCarouselFavorite}
+            />
+          ) : (
+            <div className="flex-1 flex items-center justify-center p-6">
+              <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-8 text-center space-y-4 max-w-sm">
+                <Layers className="w-8 h-8 text-[#F28C28] mx-auto" />
+                <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">
+                  Start a Photo Carousel Deck
+                </h2>
+                <button
+                  type="button"
+                  onClick={handleCreateBlankDeck}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Create Blank Deck
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-20 space-y-5">
+      {/* Header */}
+      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#1A2830] pb-4">
+        <div className="space-y-1">
+          <p className="text-xs font-mono text-[#2BB3C0]">
+            AI Photo Carousel Studio · Calibrated to Your Brand
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] leading-tight">
+            Carousel Studio
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Workspace Mode Switcher */}
+          <div
+            className="inline-flex rounded-md border border-[#24353F] bg-[#080D11] p-0.5"
+            role="tablist"
+            aria-label="Carousel Studio mode"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              onClick={() => setWorkspaceMode('photo-designer')}
+              className="px-3 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap text-[#8CA0AB] hover:text-[#F1F5F6]"
+            >
+              Photo Designer
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={true}
+              onClick={() => setWorkspaceMode('script-planner')}
+              className="px-3 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap bg-[#17242C] text-[#F1F5F6] font-semibold"
+            >
+              Script &amp; Copy Planner
+            </button>
+          </div>
+
+          {activeDeck && (
+            <button
+              type="button"
+              data-testid="carousel-favorite-toggle"
+              aria-pressed={Boolean(activeDeck.isFavorite)}
+              aria-label={
+                activeDeck.isFavorite
+                  ? `Unfavorite carousel ${activeDeck.title}`
+                  : `Favorite carousel ${activeDeck.title}`
+              }
+              onClick={() => onSaveDeck(toggleDeckFavorite(activeDeck))}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium border rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                activeDeck.isFavorite
+                  ? 'bg-[#2A1F0B] text-[#FCD34D] border-[#F28C28]'
+                  : 'bg-[#111B21] text-[#8CA0AB] border-[#24353F] hover:border-[#F28C28] hover:text-[#F1F5F6]'
+              }`}
+              title={activeDeck.isFavorite ? 'Remove deck from favorites' : 'Star favorite carousel deck'}
+            >
+              <Star
+                className={`w-3.5 h-3.5 ${
+                  activeDeck.isFavorite ? 'fill-[#F28C28] text-[#F28C28]' : ''
+                }`}
+              />
+              {activeDeck.isFavorite ? 'Favorited' : 'Favorite'}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowAnalyzer((prev) => !prev)}
+            aria-expanded={showAnalyzer}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              showAnalyzer
+                ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0] font-semibold'
+                : 'bg-[#111B21] text-[#D7E2E7] border-[#24353F] hover:border-[#2BB3C0]'
+            }`}
+          >
+            <ImagePlus className="w-3.5 h-3.5" />
+            {showAnalyzer ? 'Close Reference Analyzer' : 'Analyze Reference Carousel'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCreateBlankDeck}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#E2EBEE] bg-[#111B21] hover:bg-[#192832] border border-[#24353F] hover:border-[#F28C28] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#F28C28]" />
+            New Deck
+          </button>
+        </div>
+      </section>
+
+      {/* Script & Copy Planner Workspace */}
+      {workspaceMode === 'script-planner' && (
+        <div className="space-y-6">
+      {/* Reference Carousel Reverse-Engineer Panel (for @imvonta_ screenshots or pasted slides) */}
+      {showAnalyzer && (
+        <section
+          aria-label="Reverse-engineer reference carousel"
+          className="bg-[#0D1418] border border-[#2BB3C0]/45 rounded-lg p-5 sm:p-6 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
+                Reverse-Engineer Any Creator&apos;s Carousel
+              </div>
+              <h2 className="font-display text-xl font-bold text-[#F1F5F6] mt-0.5">
+                Extract Slide Blueprint from Screenshots or Notes
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAnalyzer(false)}
+              aria-label="Close reference analyzer"
+              className="p-1.5 text-[#7D939E] hover:text-[#F1F5F6] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <form onSubmit={handleAnalyzeReference} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label htmlFor="ref-creator-handle" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
+                  Creator Handle
+                </label>
+                <input
+                  id="ref-creator-handle"
+                  type="text"
+                  value={refHandle}
+                  onChange={(e) => setRefHandle(e.target.value)}
+                  placeholder="@imvonta_"
+                  className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <span className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
+                  Upload Carousel Screenshots (up to 15 slides)
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={(e) => void handleRefImageFiles(e.target.files)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] rounded-md cursor-pointer"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5 text-[#2BB3C0]" />
+                    Select Slide Screenshots ({refImages.length}/15)
+                  </button>
+                  {refImages.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setRefImages([])}
+                      className="text-xs text-[#8CA0AB] hover:text-[#F87171] cursor-pointer"
+                    >
+                      Clear images
+                    </button>
+                  )}
+                </div>
+                {refImages.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {refImages.map((img) => (
+                      <div key={img.id} className="relative w-14 h-16 rounded border border-[#24353F] overflow-hidden bg-[#090F13]">
+                        <img src={img.previewUrl} alt={img.name} className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          aria-label={`Remove ${img.name}`}
+                          onClick={() => setRefImages((prev) => prev.filter((x) => x.id !== img.id))}
+                          className="absolute top-0.5 right-0.5 p-0.5 bg-black/75 text-white rounded cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="ref-carousel-notes" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
+                Optional: Paste Slide Copy, Captions, or What You Liked About Their Carousels
+              </label>
+              <textarea
+                id="ref-carousel-notes"
+                rows={3}
+                value={refNotes}
+                onChange={(e) => setRefNotes(e.target.value)}
+                placeholder="Example: Slide 1 opens with a sharp 5-word contrarian claim, Slides 2-4 unpack a visual step-by-step framework, Slide 5 closes with a save/comment CTA..."
+                className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+              />
+            </div>
+
+            {refError && (
+              <p role="alert" className="text-xs text-[#FCA5A5]">
+                {refError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isAnalyzingRef}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isAnalyzingRef && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {isAnalyzingRef ? 'Extracting Blueprint...' : 'Extract Reusable Carousel Blueprint'}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {/* Main Generator + Studio Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Fast Carousel Idea Generator + Saved Decks */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Step 1: Fast Carousel Idea Builder */}
+          <section className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-xl font-bold text-[#F1F5F6]">
+                01. Generate Carousel Ideas
+              </h2>
+              <span className="font-mono text-[11px] tabular-nums text-[#7D939E]">
+                {slideCount} {slideCount === 1 ? 'slide' : 'slides'}
+              </span>
+            </div>
+
+            {/* Topic Pillar Selector (Lifestyle, Teaching, Showing, Month Recap, Journey) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#A2B3BC]">Content Topic Pillar</span>
+                <span className="text-[11px] font-mono text-[#7D939E]">
+                  {activeTopicCategory ? activeTopicCategory.shortLabel : 'All 5 Pillars'}
+                </span>
+              </div>
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label="Carousel content topic pillars"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectTopicPillar('all')}
+                  className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
+                    selectedTopic === 'all'
+                      ? 'bg-[#2BB3C0]/15 text-[#2BB3C0] border-[#2BB3C0]/60 font-semibold'
+                      : 'bg-[#090F13] text-[#8CA0AB] border-[#1E2E37] hover:border-[#2C404C] hover:text-[#F1F5F6]'
+                  }`}
+                >
+                  All Topics
+                </button>
+                {CAROUSEL_TOPICS.map((pillar) => {
+                  const active = selectedTopic === pillar.id;
+                  return (
+                    <button
+                      key={pillar.id}
+                      type="button"
+                      onClick={() => handleSelectTopicPillar(pillar.id)}
+                      className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                          : 'bg-[#090F13] text-[#C6D4DB] border-[#1E2E37] hover:border-[#2BB3C0]/60 hover:text-[#F1F5F6]'
+                      }`}
+                    >
+                      {pillar.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+              {activeTopicCategory && (
+                <p className="text-[11px] text-[#8CA0AB] leading-snug">
+                  {activeTopicCategory.tagline}
+                </p>
+              )}
+            </div>
+
+            {/* Framework Selector */}
+            <div className="space-y-2 pt-2 border-t border-[#1A2830]">
+              <div className="text-xs font-semibold text-[#A2B3BC]">Carousel Style Formula</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {CAROUSEL_FRAMEWORKS.map((fw) => {
+                  const isSelected = selectedFormat === fw.id;
+                  return (
+                    <button
+                      key={fw.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedFormat(fw.id);
+                        setSlideCount(fw.recommendedSlides);
+                      }}
+                      className={`p-3 text-left rounded-md border transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#122028] border-[#F28C28]'
+                          : 'bg-[#090F13] border-[#1E2E37] hover:border-[#2C404C]'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold text-[#F1F5F6]">{fw.label}</div>
+                      <div className="mt-1 text-[11px] text-[#8CA0AB] leading-snug">
+                        {fw.tagline}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {referenceBlueprints.length > 0 && (
+                <div className="pt-1 space-y-1.5">
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
+                    Your Reverse-Engineered Blueprints
+                  </div>
+                  <div className="space-y-1.5">
+                    {referenceBlueprints.map((bp) => {
+                      const isSelected =
+                        selectedFormat === 'custom-blueprint' && activeBlueprint?.id === bp.id;
+                      return (
+                        <button
+                          key={bp.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedBlueprintId(bp.id);
+                            setSelectedFormat('custom-blueprint');
+                          }}
+                          className={`w-full p-2.5 text-left rounded-md border transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#10242A] border-[#2BB3C0]'
+                              : 'bg-[#090F13] border-[#1E2E37] hover:border-[#2BB3C0]/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#F1F5F6]">{bp.name}</span>
+                            <span className="font-mono text-[11px] text-[#2BB3C0]">{bp.creatorHandle}</span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-[#8CA0AB] line-clamp-2">
+                            {bp.hookFormula}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Slide Count Selector (1-15) */}
+            <div className="space-y-2 pt-2 border-t border-[#1A2830]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#A2B3BC]">
+                  Slide Count <span className="font-mono text-[11px] text-[#7D939E]">(1–15)</span>
+                </span>
+                <div className="flex items-center gap-1" role="group" aria-label="Exact slide count 1 to 15">
+                  <button
+                    type="button"
+                    aria-label="Decrease slide count"
+                    disabled={slideCount <= MIN_CAROUSEL_SLIDES}
+                    onClick={() => setSlideCount((c) => clampCarouselSlideCount(c - 1))}
+                    className="w-6 h-7 text-xs font-mono rounded border border-[#24353F] bg-[#090F13] text-[#C6D4DB] hover:border-[#2BB3C0] cursor-pointer disabled:opacity-35"
+                  >
+                    -
+                  </button>
+                  <select
+                    data-testid="planner-slide-count-select"
+                    aria-label="Exact slide count 1 to 15"
+                    value={slideCount}
+                    onChange={(e) => setSlideCount(clampCarouselSlideCount(Number(e.target.value)))}
+                    className="h-7 px-2 text-xs font-mono tabular-nums text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
+                  >
+                    {Array.from({ length: MAX_CAROUSEL_SLIDES }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n} {n === 1 ? 'slide' : 'slides'}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    aria-label="Increase slide count"
+                    disabled={slideCount >= MAX_CAROUSEL_SLIDES}
+                    onClick={() => setSlideCount((c) => clampCarouselSlideCount(c + 1))}
+                    className="w-6 h-7 text-xs font-mono rounded border border-[#24353F] bg-[#090F13] text-[#C6D4DB] hover:border-[#2BB3C0] cursor-pointer disabled:opacity-35"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick slide count presets">
+                {CAROUSEL_SLIDE_PRESETS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    data-testid={`planner-slide-preset-${n}`}
+                    onClick={() => setSlideCount(n)}
+                    className={`px-2.5 py-1 text-xs font-mono tabular-nums rounded border transition-colors cursor-pointer ${
+                      slideCount === n
+                        ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                        : 'bg-[#090F13] text-[#8CA0AB] border-[#24353F] hover:border-[#2BB3C0]'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Topic / Life Moment Input */}
+            <div className="space-y-2">
+              {loadedFromNoteTitle && (
+                <div
+                  role="status"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-[#10242A] border border-[#2BB3C0]/45 text-xs text-[#7DE3ED]"
+                >
+                  <span className="truncate">
+                    Loaded from Idea Note: <strong className="font-semibold text-[#F1F5F6]">{loadedFromNoteTitle}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Dismiss loaded note banner"
+                    onClick={() => setLoadedFromNoteTitle(null)}
+                    className="text-[#7DE3ED]/80 hover:text-[#F1F5F6] cursor-pointer shrink-0 p-0.5"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="carousel-topic-input" className="text-xs font-semibold text-[#A2B3BC]">
+                  Life Moment, Lesson, or Visual Topic
+                </label>
+                <VoiceDictationButton
+                  compact
+                  label="Dictate"
+                  onTranscript={(spoken) =>
+                    setTopicInput((prev) => mergeTranscriptText(prev, spoken))
+                  }
+                />
+              </div>
+              <textarea
+                ref={topicInputRef}
+                id="carousel-topic-input"
+                rows={3}
+                value={topicInput}
+                onChange={(e) => setTopicInput(e.target.value)}
+                placeholder="Example: Filming my 6am gym session alone taught me how side lighting & shadows tell a better story than talking to the camera..."
+                className="scroll-mt-24 w-full px-3 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
+              />
+            </div>
+
+            {/* 4 Instant Free Local Carousel Sparks */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono text-[#7D939E]">
+                  Instant {activeTopicCategory ? `${activeTopicCategory.shortLabel} ` : ''}sparks:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSparkOffset((prev) => prev + 4)}
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-[#2BB3C0] hover:text-[#4AD1DF] cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  Shuffle
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                {visibleSparks.map((spark) => (
+                  <button
+                    key={spark}
+                    type="button"
+                    onClick={() => setTopicInput(spark)}
+                    className="w-full px-3 py-2 text-left text-xs text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#111B21] border border-[#1A2830] hover:border-[#2BB3C0]/60 rounded-md transition-colors cursor-pointer leading-snug"
+                  >
+                    {spark}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {genError && (
+              <p role="alert" className="text-xs text-[#FCA5A5]">
+                {genError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              disabled={isGeneratingIdeas}
+              onClick={() => void handleGenerateIdeas()}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isGeneratingIdeas ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Generating 3 Carousel Concepts...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  Generate 3 Carousel Ideas
+                </>
+              )}
+            </button>
+
+            {/* Generated Carousel Ideas */}
+            {ideas.length > 0 && (
+              <div
+                ref={ideasSectionRef}
+                className="scroll-mt-24 pt-4 border-t border-[#1A2830] space-y-3 animate-view-enter"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
+                    Pick an Angle → Script Deck or Photo Manager
+                  </div>
+                  <select
+                    aria-label="Starter look for Photo Manager conversion"
+                    value={ideaComboId}
+                    onChange={(e) => setIdeaComboId(e.target.value)}
+                    className="px-2 py-1 text-[11px] text-[#D7E2E7] bg-[#090F13] border border-[#24353F] rounded focus:outline-none focus:border-[#F28C28]"
+                  >
+                    <option value="brand-signature">
+                      Style DNA: {activeStyle?.name || 'Brand Signature'}
+                    </option>
+                    {CAROUSEL_FONT_COMBINATIONS.map((combo) => (
+                      <option key={combo.id} value={combo.id}>
+                        {combo.name} ({combo.vibeTag})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {ideas.map((idea) => {
+                  const isBuilding = buildingIdeaId === idea.id;
+                  return (
+                    <div
+                      key={idea.id}
+                      data-testid={`carousel-idea-card-${idea.id}`}
+                      className="bg-[#090F13] border border-[#24353F] rounded-md p-3.5 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-[#F1F5F6] leading-snug">
+                          {idea.title}
+                        </h3>
+                        <span className="font-mono text-[11px] tabular-nums text-[#2BB3C0] shrink-0">
+                          {idea.slideCount} {idea.slideCount === 1 ? 'slide' : 'slides'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#F28C28] font-medium">
+                        Cover: &ldquo;{idea.coverHook}&rdquo;
+                      </p>
+                      <p className="text-xs text-[#A2B3BC] leading-relaxed">
+                        {idea.storyToLessonArc}
+                      </p>
+                      <p className="text-[11px] text-[#7D939E]">
+                        Visuals: {idea.visualConcept}
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={Boolean(buildingIdeaId)}
+                          onClick={() => void handleBuildDeckFromIdea(idea, { openPhotoDesigner: false })}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {isBuilding && buildingIdeaTarget === 'planner' ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              Building {idea.slideCount}-Slide Deck...
+                            </>
+                          ) : (
+                            <>
+                              <Layers className="w-3.5 h-3.5" />
+                              Build Full Slide Deck
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`send-idea-to-photo-btn-${idea.id}`}
+                          disabled={Boolean(buildingIdeaId)}
+                          onClick={() => void handleBuildDeckFromIdea(idea, { openPhotoDesigner: true })}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {isBuilding && buildingIdeaTarget === 'photo' ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              Loading Photo Manager...
+                            </>
+                          ) : (
+                            <>
+                              <Wand2 className="w-3.5 h-3.5" />
+                              Send to AI Photo Manager
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Saved Carousel Decks Library */}
+          <section className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-base font-bold text-[#F1F5F6]">
+                Saved Carousel Decks{' '}
+                <span className="font-mono text-xs tabular-nums text-[#2BB3C0]">
+                  ({decks.length})
+                </span>
+              </h2>
+              <div
+                className="inline-flex rounded border border-[#24353F] bg-[#080D11] p-0.5"
+                role="group"
+                aria-label="Filter saved carousel decks"
+              >
+                <button
+                  type="button"
+                  onClick={() => setDeckFilterMode('all')}
+                  className={`px-2 py-0.5 text-[11px] font-mono rounded cursor-pointer ${
+                    deckFilterMode === 'all'
+                      ? 'bg-[#17242C] text-[#F1F5F6] font-semibold'
+                      : 'text-[#7D939E] hover:text-[#D7E2E7]'
+                  }`}
+                >
+                  All ({decks.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeckFilterMode('favorites')}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded cursor-pointer ${
+                    deckFilterMode === 'favorites'
+                      ? 'bg-[#2A1F0B] text-[#FCD34D] font-semibold'
+                      : 'text-[#7D939E] hover:text-[#D7E2E7]'
+                  }`}
+                >
+                  ★ Fav ({favoriteDecksCount})
+                </button>
+              </div>
+            </div>
+
+            {visibleDecks.length === 0 ? (
+              <p className="text-xs text-[#7D939E] py-3">
+                {deckFilterMode === 'favorites'
+                  ? 'No favorite decks yet. Star any deck to keep it pinned here.'
+                  : 'No decks yet. Generate a carousel concept above or click Blank Deck.'}
+              </p>
+            ) : (
+              <div className="divide-y divide-[#1A2830] max-h-60 overflow-y-auto -mx-4 px-4">
+                {visibleDecks.map((d) => {
+                  const isSelected = activeDeck?.id === d.id;
+                  return (
+                    <div
+                      key={d.id}
+                      className={`py-2.5 flex items-start justify-between gap-2 ${
+                        isSelected ? 'bg-[#121E25] -mx-4 px-4' : ''
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectDeck(d.id);
+                          setActiveSlideIndex(0);
+                        }}
+                        className="flex-1 text-left cursor-pointer min-w-0"
+                      >
+                        <div className="text-[11px] font-mono tabular-nums text-[#2BB3C0]">
+                          {d.slides.length} slides · {getStageMeta(getCarouselStage(d)).shortLabel} · {d.formatLabel}
+                        </div>
+                        <div className="text-sm font-medium text-[#F1F5F6] truncate mt-0.5">
+                          {d.title || 'Untitled Carousel'}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={d.isFavorite ? `Unstar ${d.title}` : `Star ${d.title}`}
+                        onClick={() => onSaveDeck(toggleDeckFavorite(d))}
+                        className={`p-1.5 cursor-pointer shrink-0 ${
+                          d.isFavorite
+                            ? 'text-[#F28C28]'
+                            : 'text-[#6D828D] hover:text-[#F28C28]'
+                        }`}
+                      >
+                        <Star className={`w-3.5 h-3.5 ${d.isFavorite ? 'fill-[#F28C28]' : ''}`} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete carousel ${d.title}`}
+                        onClick={() => onDeleteDeck(d.id)}
+                        className="p-1.5 text-[#6D828D] hover:text-[#F87171] cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Right Column: Interactive Slide Deck Editor & Live 4:5 Instagram Preview */}
+        <div ref={deckEditorRef} className="lg:col-span-7 scroll-mt-24">
+          {!activeDeck ? (
+            <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-10 text-center space-y-4">
+              <Layers className="w-8 h-8 text-[#F28C28] mx-auto" />
+              <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">
+                Build Your First Carousel Deck
+              </h2>
+              <p className="text-sm text-[#A2B3BC] max-w-md mx-auto">
+                Pick a life-to-lesson or moody BTS formula on the left, drop a rough thought, and generate a ready-to-shoot 4:5 Instagram slide deck in seconds.
+              </p>
+              <button
+                type="button"
+                onClick={handleCreateBlankDeck}
+                className="px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+              >
+                Create Blank {slideCount}-Slide Deck
+              </button>
+            </div>
+          ) : (
+            <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-5 sm:p-6 space-y-6">
+              {/* Deck Header & Export Actions */}
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-[#1A2830] pb-4">
+                <div className="flex-1 space-y-2">
+                  <div className="text-[11px] font-mono tabular-nums text-[#2BB3C0]">
+                    {activeDeck.formatLabel} · {activeDeck.slides.length} slides
+                  </div>
+                  <input
+                    type="text"
+                    aria-label="Carousel deck title"
+                    value={activeDeck.title}
+                    onChange={(e) => handleUpdateDeckField('title', e.target.value)}
+                    className="w-full font-display text-2xl font-bold text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-[#24353F] focus:border-[#2BB3C0] focus:outline-none pb-0.5"
+                  />
+                  {/* 1-Tap Production Pipeline Stage Selector */}
+                  <div
+                    className="flex flex-wrap items-center gap-1 pt-1"
+                    role="group"
+                    aria-label="Carousel production stage"
+                  >
+                    {PRODUCTION_STAGES.map((stage) => {
+                      const current = getCarouselStage(activeDeck);
+                      const isActive = current === stage.id;
+                      return (
+                        <button
+                          key={stage.id}
+                          type="button"
+                          onClick={() =>
+                            onSaveDeck({
+                              ...activeDeck,
+                              productionStage: stage.id as ProductionStage,
+                              updatedAt: new Date().toISOString(),
+                            })
+                          }
+                          aria-pressed={isActive}
+                          className={`px-2 py-1 text-[11px] font-mono rounded border transition-colors cursor-pointer whitespace-nowrap ${
+                            isActive
+                              ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0] font-semibold'
+                              : 'bg-[#090F13] text-[#8CA0AB] border-[#1E2E37] hover:border-[#2BB3C0]/60 hover:text-[#F1F5F6]'
+                          }`}
+                        >
+                          {stage.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {onAddToPipeline && (
+                    <button
+                      type="button"
+                      data-testid="carousel-planner-add-to-pipeline-btn"
+                      onClick={() => onAddToPipeline(activeDeck)}
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Clapperboard className="w-3.5 h-3.5 shrink-0" />
+                      <span>Add to Pipeline</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-testid="carousel-director-polish-btn"
+                    disabled={isPolishingDeck}
+                    onClick={() => void handleRunCarouselDirectorPolish()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#49C8D4] rounded-md transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    title="Run 2nd-pass Director Quality Gate upgrade on cover hook and slide progression"
+                  >
+                    {isPolishingDeck ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        Polishing...
+                      </>
+                    ) : (
+                      <>
+                        <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        Director Polish
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="sync-planner-to-photo-btn"
+                    onClick={handlePushActiveDeckCopyToPhotoManager}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#7DE3ED] bg-[#10242D] hover:bg-[#16323F] border border-[#2BB3C0]/60 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    title="Transfer all slide headlines & body copy onto AI Photo Manager slide overlays"
+                  >
+                    <Wand2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                    Open Text in Photo Manager
+                  </button>
+                  {onRepurposeToScript && (
+                    <button
+                      type="button"
+                      disabled={isRepurposingToScript}
+                      onClick={() => void onRepurposeToScript(activeDeck)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                    >
+                      {isRepurposingToScript ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                          Converting...
+                        </>
+                      ) : (
+                        <>
+                          <Clapperboard className="w-3.5 h-3.5" aria-hidden="true" />
+                          Turn Into Reel Script
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyDeckText()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer"
+                  >
+                    {copiedDeck ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#34D399]" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        Copy Deck
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadDeckText}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export .txt
+                  </button>
+                </div>
+              </div>
+
+              {renderCarouselDirectorPolishPanel()}
+
+              {/* Live 4:5 Instagram Frame Preview + Slide Editor */}
+              {currentSlide && (
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                  {/* Live Darkroom Slide Preview */}
+                  <div className="md:col-span-5 space-y-3">
+                    <div
+                      data-testid="carousel-slide-preview"
+                      className="aspect-[4/5] w-full bg-gradient-to-b from-[#0C171D] via-[#070B0E] to-[#120E09] border border-[#24353F] rounded-lg p-5 flex flex-col justify-between relative overflow-hidden"
+                    >
+                      {(() => {
+                        const t = resolveSlideTransition(
+                          currentSlide.transition,
+                          activeDeck.slideTransition
+                        );
+                        const animClass =
+                          plannerTransitionTick === 0 || t === 'none'
+                            ? ''
+                            : t === 'slide'
+                              ? plannerSlideDir === 'prev'
+                                ? 'animate-carousel-slide-prev'
+                                : 'animate-carousel-slide-next'
+                              : t === 'fade'
+                                ? 'animate-carousel-fade'
+                                : t === 'zoom'
+                                  ? 'animate-carousel-zoom'
+                                  : 'animate-carousel-blur-dissolve';
+                        return (
+                          <div
+                            key={`planner-slide-${currentSlide.id}-${plannerTransitionTick}`}
+                            className={`flex flex-col justify-between h-full ${animClass}`}
+                          >
+                            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#2BB3C0]">
+                              <span>@yourhandle</span>
+                              <span className="tabular-nums">
+                                {String(currentSlide.slideNumber).padStart(2, '0')} /{' '}
+                                {String(activeDeck.slides.length).padStart(2, '0')}
+                              </span>
+                            </div>
+
+                            <div className="space-y-3 my-auto">
+                              <div className="text-[10px] font-mono uppercase tracking-widest text-[#F28C28]">
+                                {currentSlide.role}
+                              </div>
+                              <div className="font-display text-2xl font-bold text-[#F1F5F6] leading-tight">
+                                {currentSlide.headline || 'Slide Headline'}
+                              </div>
+                              <p className="text-xs text-[#C6D4DB] leading-relaxed">
+                                {currentSlide.bodyCopy}
+                              </p>
+                            </div>
+
+                            <div className="pt-3 border-t border-[#1E2E37] text-[10px] font-mono text-[#7D939E] leading-snug">
+                              SHOT: {currentSlide.visualDirection}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Slide Navigation Strip (Drag numbers to reorder slides) */}
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        aria-label="Previous slide"
+                        disabled={safeSlideIdx === 0}
+                        onClick={() => {
+                          setPlannerSlideDir('prev');
+                          setPlannerTransitionTick((n) => n + 1);
+                          setActiveSlideIndex((i) => Math.max(0, i - 1));
+                        }}
+                        className="p-2 text-[#D7E2E7] bg-[#111B21] border border-[#24353F] rounded-md cursor-pointer disabled:opacity-40"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+
+                      <div className="flex flex-wrap items-center justify-center gap-1">
+                        {activeDeck.slides.map((s, idx) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            draggable
+                            title={`Slide ${s.slideNumber} — drag to reorder`}
+                            onDragStart={(e) => {
+                              setDraggedPlannerIdx(idx);
+                              setDropPlannerIdx(idx);
+                              e.dataTransfer.effectAllowed = 'move';
+                              e.dataTransfer.setData('text/plain', String(idx));
+                            }}
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              e.dataTransfer.dropEffect = 'move';
+                              if (dropPlannerIdx !== idx) setDropPlannerIdx(idx);
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              const fromIdx =
+                                draggedPlannerIdx !== null
+                                  ? draggedPlannerIdx
+                                  : Number.parseInt(e.dataTransfer.getData('text/plain'), 10);
+                              setDraggedPlannerIdx(null);
+                              setDropPlannerIdx(null);
+                              if (Number.isFinite(fromIdx) && fromIdx >= 0 && fromIdx !== idx) {
+                                handleReorderPlannerSlides(fromIdx, idx);
+                              }
+                            }}
+                            onDragEnd={() => {
+                              setDraggedPlannerIdx(null);
+                              setDropPlannerIdx(null);
+                            }}
+                            onClick={() => {
+                              setPlannerSlideDir(idx >= safeSlideIdx ? 'next' : 'prev');
+                              setPlannerTransitionTick((n) => n + 1);
+                              setActiveSlideIndex(idx);
+                            }}
+                            className={`w-7 h-7 text-xs font-mono tabular-nums rounded border transition-all cursor-grab active:cursor-grabbing ${
+                              dropPlannerIdx === idx &&
+                              draggedPlannerIdx !== null &&
+                              draggedPlannerIdx !== idx
+                                ? 'border-[#2BB3C0] ring-2 ring-[#2BB3C0]/80 bg-[#132630] text-[#F1F5F6]'
+                                : idx === safeSlideIdx
+                                  ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                                  : 'bg-[#090F13] text-[#8CA0AB] border-[#24353F] hover:border-[#2BB3C0]'
+                            }`}
+                          >
+                            {s.slideNumber}
+                          </button>
+                        ))}
+                        {activeDeck.slides.length < MAX_CAROUSEL_SLIDES && (
+                          <button
+                            type="button"
+                            aria-label="Add slide"
+                            onClick={handleAddSlide}
+                            className="w-7 h-7 flex items-center justify-center text-[#2BB3C0] bg-[#090F13] border border-[#24353F] hover:border-[#2BB3C0] rounded cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-label="Next slide"
+                        disabled={safeSlideIdx >= activeDeck.slides.length - 1}
+                        onClick={() => {
+                          setPlannerSlideDir('next');
+                          setPlannerTransitionTick((n) => n + 1);
+                          setActiveSlideIndex((i) => Math.min(activeDeck.slides.length - 1, i + 1));
+                        }}
+                        className="p-2 text-[#D7E2E7] bg-[#111B21] border border-[#24353F] rounded-md cursor-pointer disabled:opacity-40"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Interactive Sortable Slide Flow Panel (Drag-and-drop + Touch + Move Up/Down) */}
+                    <CarouselSlideFlowReorder
+                      slides={activeDeck.slides}
+                      activeSlideIndex={safeSlideIdx}
+                      onSelectSlide={(idx) => {
+                        setPlannerSlideDir(idx >= safeSlideIdx ? 'next' : 'prev');
+                        setPlannerTransitionTick((n) => n + 1);
+                        setActiveSlideIndex(idx);
+                      }}
+                      onReorderSlides={handleReorderPlannerSlides}
+                      onAddSlide={handleAddSlide}
+                      canAddSlide={activeDeck.slides.length < MAX_CAROUSEL_SLIDES}
+                      maxSlides={MAX_CAROUSEL_SLIDES}
+                      reorderNotice={plannerReorderNotice}
+                    />
+                  </div>
+
+                  {/* Active Slide Editable Fields */}
+                  <div className="md:col-span-7 space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs uppercase tracking-wider text-[#2BB3C0]">
+                        Editing Slide {currentSlide.slideNumber} of {activeDeck.slides.length}
+                      </span>
+                      {activeDeck.slides.length > MIN_CAROUSEL_SLIDES && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSlide(currentSlide.id)}
+                          className="inline-flex items-center gap-1 text-xs text-[#7D939E] hover:text-[#F87171] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Remove Slide
+                        </button>
+                      )}
+                    </div>
+
+                    <div>
+                      <label htmlFor="slide-role-input" className="block text-xs font-semibold text-[#A2B3BC] mb-1">
+                        Slide Role
+                      </label>
+                      <input
+                        id="slide-role-input"
+                        type="text"
+                        value={currentSlide.role}
+                        onChange={(e) =>
+                          handleUpdateSlideField(currentSlide.id, 'role', e.target.value)
+                        }
+                        className="w-full px-3 py-2 text-xs font-mono text-[#F28C28] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="slide-headline-input" className="block text-xs font-semibold text-[#A2B3BC] mb-1">
+                        On-Slide Headline
+                      </label>
+                      <input
+                        id="slide-headline-input"
+                        type="text"
+                        value={currentSlide.headline}
+                        onChange={(e) =>
+                          handleUpdateSlideField(currentSlide.id, 'headline', e.target.value)
+                        }
+                        className="w-full px-3 py-2 text-sm font-semibold text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="slide-body-input" className="block text-xs font-semibold text-[#A2B3BC] mb-1">
+                        Slide Copy (Keep Tight &amp; Scannable)
+                      </label>
+                      <textarea
+                        id="slide-body-input"
+                        rows={3}
+                        value={currentSlide.bodyCopy}
+                        onChange={(e) =>
+                          handleUpdateSlideField(currentSlide.id, 'bodyCopy', e.target.value)
+                        }
+                        className="w-full px-3 py-2 text-sm text-[#E2EBEE] bg-[#090F13] border border-[#24353F] rounded-md leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="slide-visual-input" className="block text-xs font-semibold text-[#A2B3BC] mb-1">
+                        Photo / Frame Grab Direction
+                      </label>
+                      <textarea
+                        id="slide-visual-input"
+                        rows={2}
+                        value={currentSlide.visualDirection}
+                        onChange={(e) =>
+                          handleUpdateSlideField(currentSlide.id, 'visualDirection', e.target.value)
+                        }
+                        className="w-full px-3 py-2 text-xs text-[#C6D4DB] bg-[#090F13] border border-[#24353F] rounded-md leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="slide-layout-input" className="block text-xs font-semibold text-[#A2B3BC] mb-1">
+                          Layout &amp; Typography Cue
+                        </label>
+                        <input
+                          id="slide-layout-input"
+                          type="text"
+                          value={currentSlide.layoutCue}
+                          onChange={(e) =>
+                            handleUpdateSlideField(currentSlide.id, 'layoutCue', e.target.value)
+                          }
+                          className="w-full px-3 py-2 text-xs font-mono text-[#8CA0AB] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="planner-slide-transition-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1">
+                          Slide Transition Effect
+                        </label>
+                        <select
+                          id="planner-slide-transition-select"
+                          aria-label="Slide transition effect"
+                          value={currentSlide.transition ?? 'inherit'}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === 'inherit') {
+                              handleUpdateSlideField(currentSlide.id, 'transition', undefined);
+                            } else if (isValidCarouselTransition(val)) {
+                              handleUpdateSlideField(
+                                currentSlide.id,
+                                'transition',
+                                val as CarouselSlideTransition
+                              );
+                            }
+                            setPlannerTransitionTick((n) => n + 1);
+                          }}
+                          className="w-full px-3 py-2 text-xs text-[#E2EBEE] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
+                        >
+                          <option value="inherit">
+                            Deck Default (
+                            {CAROUSEL_TRANSITION_OPTIONS.find(
+                              (o) => o.id === resolveSlideTransition(undefined, activeDeck.slideTransition)
+                            )?.label ?? 'Slide'}
+                            )
+                          </option>
+                          {CAROUSEL_TRANSITION_OPTIONS.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Instagram Caption Box */}
+              <div className="pt-4 border-t border-[#1A2830] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="carousel-caption-input" className="text-xs font-semibold text-[#A2B3BC]">
+                    Instagram Caption (Paste-Ready Emoji List)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyCaption()}
+                    className="inline-flex items-center gap-1 text-xs text-[#2BB3C0] hover:text-[#4AD1DF] cursor-pointer"
+                  >
+                    {copiedCaption ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#34D399]" />
+                        Copied Caption
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        Copy Caption
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <InstagramCaptionToolbar
+                  value={activeDeck.caption}
+                  onChange={(nextCaption) => handleUpdateDeckField('caption', nextCaption)}
+                  textareaRef={carouselCaptionRef}
+                  defaultHook={activeDeck.slides[0]?.headline || activeDeck.title}
+                  sourceBuildLabel="Build from Slides"
+                  onBuildFromSource={() => extractPointsFromCarousel(activeDeck)}
+                  testIdPrefix="carousel-ig-caption"
+                />
+
+                <textarea
+                  ref={carouselCaptionRef}
+                  id="carousel-caption-input"
+                  rows={6}
+                  value={activeDeck.caption}
+                  onChange={(e) => handleUpdateDeckField('caption', e.target.value)}
+                  className="w-full px-3 py-2.5 text-sm text-[#E2EBEE] bg-[#090F13] border border-[#24353F] rounded-md leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+        </div>
+      )}
+    </div>
+  );
+};

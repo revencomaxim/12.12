@@ -1,0 +1,1388 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedMapList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is map);
+    }
+
+    function isBoundedStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    // Entity Validation Blueprints (Synchronized verbatim with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isBoundedString(data.displayName, 0, 120)
+        && isBoundedString(data.photoURL, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScriptDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'dayNumber', 'seriesTotal', 'title', 'subtitle', 'category',
+          'targetLength', 'goal', 'framingAndLighting', 'bRollNeeded',
+          'timeline', 'caption', 'source', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'dayNumber', 'seriesTotal', 'title', 'subtitle', 'category',
+          'targetLength', 'goal', 'framingAndLighting', 'bRollNeeded',
+          'timeline', 'textHooks', 'caption', 'source', 'productionStage', 'performanceLog',
+          'googleDocId', 'googleDocUrl', 'googleDocSyncMode', 'googleDocSyncedAt', 'autoDocSync',
+          'archived', 'archivedAt',
+          'isFavorite', 'favoritedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.dayNumber is int && data.dayNumber >= 1 && data.dayNumber <= 999
+        && data.seriesTotal is int && data.seriesTotal >= 1 && data.seriesTotal <= 999
+        && isBoundedString(data.title, 0, 200)
+        && isBoundedString(data.subtitle, 0, 240)
+        && isBoundedString(data.category, 0, 100)
+        && isBoundedString(data.targetLength, 0, 60)
+        && isBoundedString(data.goal, 0, 1000)
+        && isBoundedString(data.framingAndLighting, 0, 2000)
+        && isBoundedString(data.bRollNeeded, 0, 3000)
+        && isBoundedMapList(data.timeline, 20)
+        && (!('textHooks' in data) || isBoundedMapList(data.textHooks, 12))
+        && isBoundedString(data.caption, 0, 4000)
+        && data.source is string && data.source.size() <= 24
+        && data.source in ['reference', 'generated', 'custom']
+        && (!('productionStage' in data) || (
+          data.productionStage is string
+          && data.productionStage.size() <= 24
+          && data.productionStage in ['idea', 'scripted', 'shot', 'edited', 'posted']
+        ))
+        && (!('performanceLog' in data) || (
+          data.performanceLog is map
+          && data.performanceLog.keys().hasAll(['outcome', 'lesson', 'loggedAt'])
+          && data.performanceLog.keys().hasOnly(['views', 'saves', 'followersGained', 'outcome', 'lesson', 'loggedAt'])
+          && data.performanceLog.outcome is string
+          && data.performanceLog.outcome.size() <= 16
+          && data.performanceLog.outcome in ['banger', 'solid', 'flop']
+          && isBoundedString(data.performanceLog.lesson, 0, 400)
+          && isBoundedString(data.performanceLog.loggedAt, 0, 40)
+          && (!('views' in data.performanceLog) || (data.performanceLog.views is int && data.performanceLog.views >= 0 && data.performanceLog.views <= 1000000000))
+          && (!('saves' in data.performanceLog) || (data.performanceLog.saves is int && data.performanceLog.saves >= 0 && data.performanceLog.saves <= 1000000000))
+          && (!('followersGained' in data.performanceLog) || (data.performanceLog.followersGained is int && data.performanceLog.followersGained >= 0 && data.performanceLog.followersGained <= 100000000))
+        ))
+        && (!('googleDocId' in data) || isBoundedString(data.googleDocId, 0, 180))
+        && (!('googleDocUrl' in data) || isBoundedString(data.googleDocUrl, 0, 500))
+        && (!('googleDocSyncMode' in data) || (
+          data.googleDocSyncMode is string
+          && data.googleDocSyncMode.size() <= 16
+          && data.googleDocSyncMode in ['dedicated', 'appended']
+        ))
+        && (!('googleDocSyncedAt' in data) || isBoundedString(data.googleDocSyncedAt, 0, 60))
+        && (!('autoDocSync' in data) || data.autoDocSync is bool)
+        && (!('archived' in data) || data.archived is bool)
+        && (!('archivedAt' in data) || isBoundedString(data.archivedAt, 0, 60))
+        && (!('isFavorite' in data) || data.isFavorite is bool)
+        && (!('favoritedAt' in data) || isBoundedString(data.favoritedAt, 0, 60))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStyleProfileDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'sourceLabel', 'voiceTone', 'pacingFormula',
+          'hookPattern', 'visualSignature', 'captionFormula', 'defaultFraming',
+          'targetDurationSeconds', 'targetWordRange', 'beatStructure',
+          'signaturePhrases', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'sourceLabel', 'voiceTone', 'pacingFormula',
+          'hookPattern', 'visualSignature', 'captionFormula', 'defaultFraming',
+          'targetDurationSeconds', 'targetWordRange', 'beatStructure',
+          'signaturePhrases', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 160)
+        && isBoundedString(data.sourceLabel, 0, 160)
+        && isBoundedString(data.voiceTone, 0, 1200)
+        && isBoundedString(data.pacingFormula, 0, 1200)
+        && isBoundedString(data.hookPattern, 0, 1200)
+        && isBoundedString(data.visualSignature, 0, 1200)
+        && isBoundedString(data.captionFormula, 0, 1200)
+        && isBoundedString(data.defaultFraming, 0, 1000)
+        && data.targetDurationSeconds is int
+        && data.targetDurationSeconds >= 5 && data.targetDurationSeconds <= 600
+        && data.targetWordRange is list && data.targetWordRange.size() == 2
+        && data.targetWordRange[0] is int && data.targetWordRange[1] is int
+        && isBoundedMapList(data.beatStructure, 12)
+        && isBoundedStringList(data.signaturePhrases, 12)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBrainstormDoc(data) {
+      return data.keys().hasAll(['ownerId', 'rawThought', 'niche', 'targetDurationSeconds', 'questions', 'ideas', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'rawThought', 'niche', 'targetDurationSeconds', 'seriesDay', 'seriesTotal', 'questions', 'ideas', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.rawThought, 0, 4000)
+        && isBoundedString(data.niche, 0, 200)
+        && data.targetDurationSeconds is int && data.targetDurationSeconds >= 10 && data.targetDurationSeconds <= 300
+        && (!('seriesDay' in data) || (data.seriesDay is int && data.seriesDay >= 1 && data.seriesDay <= 999))
+        && (!('seriesTotal' in data) || (data.seriesTotal is int && data.seriesTotal >= 1 && data.seriesTotal <= 999))
+        && isBoundedMapList(data.questions, 16)
+        && isBoundedMapList(data.ideas, 8)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatThreadDoc(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'model', 'rolePreset', 'messages', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'model', 'rolePreset', 'messages', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 160)
+        && data.model is string && data.model.size() <= 40
+        && data.model in ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-3.1-flash-lite']
+        && isBoundedString(data.rolePreset, 1, 60)
+        && isBoundedMapList(data.messages, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMusicTrackDoc(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'prompt', 'model', 'mood', 'lyrics', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'prompt', 'model', 'mood', 'lyrics', 'blueprint', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 160)
+        && isBoundedString(data.prompt, 1, 2000)
+        && data.model is string && data.model.size() <= 40
+        && data.model in ['gemini-4-hydrogen', 'lyria-3-clip-preview', 'lyria-3-pro-preview']
+        && isBoundedString(data.mood, 0, 80)
+        && isBoundedString(data.lyrics, 0, 4000)
+        && (!('blueprint' in data) || (
+          data.blueprint is map
+          && data.blueprint.keys().hasOnly([
+            'bpm', 'musicalKey', 'genreStyle', 'durationSeconds',
+            'instrumentLayers', 'mixGuide', 'royaltyFreeSearchTerms',
+            'beatCues', 'synthChordSets'
+          ])
+          && (!('bpm' in data.blueprint) || (data.blueprint.bpm is int && data.blueprint.bpm >= 30 && data.blueprint.bpm <= 260))
+          && (!('musicalKey' in data.blueprint) || isBoundedString(data.blueprint.musicalKey, 0, 60))
+          && (!('genreStyle' in data.blueprint) || isBoundedString(data.blueprint.genreStyle, 0, 120))
+          && (!('durationSeconds' in data.blueprint) || (data.blueprint.durationSeconds is int && data.blueprint.durationSeconds >= 5 && data.blueprint.durationSeconds <= 600))
+          && (!('instrumentLayers' in data.blueprint) || isBoundedStringList(data.blueprint.instrumentLayers, 16))
+          && (!('mixGuide' in data.blueprint) || isBoundedString(data.blueprint.mixGuide, 0, 1200))
+          && (!('royaltyFreeSearchTerms' in data.blueprint) || isBoundedStringList(data.blueprint.royaltyFreeSearchTerms, 12))
+          && (!('beatCues' in data.blueprint) || isBoundedMapList(data.blueprint.beatCues, 24))
+          && (!('synthChordSets' in data.blueprint) || isBoundedMapList(data.blueprint.synthChordSets, 16))
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVideoAnalysisDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fileName', 'analyzedAt', 'summary', 'estimatedDuration',
+          'overallScoreWhyItWorked', 'hookDeconstruction', 'pacingAndEditing',
+          'shotByShot', 'brandAdaptationChecklist', 'adaptedIdeas', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fileName', 'analyzedAt', 'summary', 'estimatedDuration',
+          'overallScoreWhyItWorked', 'hookDeconstruction', 'pacingAndEditing',
+          'shotByShot', 'brandAdaptationChecklist', 'adaptedIdeas', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.fileName, 1, 200)
+        && isBoundedString(data.analyzedAt, 0, 60)
+        && isBoundedString(data.summary, 0, 3000)
+        && isBoundedString(data.estimatedDuration, 0, 60)
+        && isBoundedString(data.overallScoreWhyItWorked, 0, 3000)
+        && data.hookDeconstruction is map
+        && data.hookDeconstruction.keys().hasAll(['visualHook', 'spokenHook', 'onScreenTextStyle', 'audioAndSfxHook'])
+        && data.hookDeconstruction.keys().hasOnly(['visualHook', 'spokenHook', 'onScreenTextStyle', 'audioAndSfxHook'])
+        && isBoundedString(data.hookDeconstruction.visualHook, 0, 1200)
+        && isBoundedString(data.hookDeconstruction.spokenHook, 0, 1200)
+        && isBoundedString(data.hookDeconstruction.onScreenTextStyle, 0, 1200)
+        && isBoundedString(data.hookDeconstruction.audioAndSfxHook, 0, 1200)
+        && data.pacingAndEditing is map
+        && data.pacingAndEditing.keys().hasAll(['averageCutCadence', 'bRollRatio', 'cameraAndLighting', 'soundDesignAndMusic', 'retentionTriggers'])
+        && data.pacingAndEditing.keys().hasOnly(['averageCutCadence', 'bRollRatio', 'cameraAndLighting', 'soundDesignAndMusic', 'retentionTriggers'])
+        && isBoundedString(data.pacingAndEditing.averageCutCadence, 0, 1200)
+        && isBoundedString(data.pacingAndEditing.bRollRatio, 0, 1200)
+        && isBoundedString(data.pacingAndEditing.cameraAndLighting, 0, 1200)
+        && isBoundedString(data.pacingAndEditing.soundDesignAndMusic, 0, 1200)
+        && isBoundedStringList(data.pacingAndEditing.retentionTriggers, 16)
+        && isBoundedMapList(data.shotByShot, 40)
+        && isBoundedMapList(data.brandAdaptationChecklist, 20)
+        && isBoundedMapList(data.adaptedIdeas, 8)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNoteDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'content', 'category', 'status',
+          'pinned', 'remindAt', 'snoozeCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'content', 'category', 'status', 'priority', 'hashtags',
+          'pinned', 'remindAt', 'snoozeCount', 'createdDevice', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 180)
+        && isBoundedString(data.content, 0, 4000)
+        && data.category is string && data.category.size() <= 24
+        && data.category in ['film-idea', 'hook', 'b-roll', 'gear-edit', 'spark']
+        && data.status is string && data.status.size() <= 24
+        && data.status in ['inbox', 'in_progress', 'implemented']
+        && (!('priority' in data) || (
+          data.priority is string
+          && data.priority.size() <= 16
+          && data.priority in ['important', 'normal', 'low']
+        ))
+        && (!('hashtags' in data) || isBoundedStringList(data.hashtags, 12))
+        && data.pinned is bool
+        && isBoundedString(data.remindAt, 0, 40)
+        && data.snoozeCount is int && data.snoozeCount >= 0 && data.snoozeCount <= 999
+        && (!('createdDevice' in data) || (
+          data.createdDevice is string
+          && data.createdDevice.size() <= 24
+          && data.createdDevice in ['iphone', 'phone', 'ipad', 'tablet', 'laptop', 'desktop', 'unknown']
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalendarTaskDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'dateKey', 'title', 'notes', 'category',
+          'priority', 'completed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'dateKey', 'title', 'notes', 'category',
+          'priority', 'completed', 'linkedScriptId', 'linkedNoteId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.dateKey, 10, 10)
+        && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isBoundedString(data.title, 1, 180)
+        && isBoundedString(data.notes, 0, 1000)
+        && data.category is string && data.category.size() <= 16
+        && data.category in ['film', 'edit', 'script', 'post', 'task']
+        && data.priority is string && data.priority.size() <= 16
+        && data.priority in ['important', 'normal', 'low']
+        && data.completed is bool
+        && (!('linkedScriptId' in data) || isBoundedString(data.linkedScriptId, 0, 128))
+        && (!('linkedNoteId' in data) || isBoundedString(data.linkedNoteId, 0, 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCarouselDeckDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'subtitle', 'formatLabel', 'slides', 'caption', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'subtitle', 'formatLabel', 'slides', 'slideOrder', 'caption', 'aspectRatio', 'slideTransition', 'productionStage',
+          'isFavorite', 'favoritedAt', 'snapshots',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 0, 200)
+        && isBoundedString(data.subtitle, 0, 240)
+        && isBoundedString(data.formatLabel, 0, 120)
+        && isBoundedMapList(data.slides, 15)
+        && (!('slideOrder' in data) || isBoundedStringList(data.slideOrder, 15))
+        && isBoundedString(data.caption, 0, 4000)
+        && (!('aspectRatio' in data) || (
+          data.aspectRatio is string
+          && data.aspectRatio.size() <= 8
+          && data.aspectRatio in ['4:5', '3:4', '16:9']
+        ))
+        && (!('slideTransition' in data) || (
+          data.slideTransition is string
+          && data.slideTransition.size() <= 24
+          && data.slideTransition in ['none', 'slide', 'fade', 'zoom', 'blur-dissolve']
+        ))
+        && (!('productionStage' in data) || (
+          data.productionStage is string
+          && data.productionStage.size() <= 24
+          && data.productionStage in ['idea', 'scripted', 'shot', 'edited', 'posted']
+        ))
+        && (!('isFavorite' in data) || data.isFavorite is bool)
+        && (!('favoritedAt' in data) || isBoundedString(data.favoritedAt, 0, 60))
+        && (!('snapshots' in data) || isBoundedMapList(data.snapshots, 6))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCarouselBlueprintDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'creatorHandle', 'hookFormula', 'slidePacing',
+          'lifeTeachingBalance', 'visualRules', 'ctaPattern', 'slideTemplate',
+          'starterIdeas', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'creatorHandle', 'hookFormula', 'slidePacing',
+          'lifeTeachingBalance', 'visualRules', 'ctaPattern', 'slideTemplate',
+          'starterIdeas', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 180)
+        && isBoundedString(data.creatorHandle, 0, 80)
+        && isBoundedString(data.hookFormula, 0, 1200)
+        && isBoundedString(data.slidePacing, 0, 1200)
+        && isBoundedString(data.lifeTeachingBalance, 0, 1200)
+        && isBoundedString(data.visualRules, 0, 1200)
+        && isBoundedString(data.ctaPattern, 0, 1200)
+        && isBoundedMapList(data.slideTemplate, 16)
+        && isBoundedStringList(data.starterIdeas, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFocusSprintDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'goalLabel', 'durationMinutes', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'goalLabel', 'durationMinutes', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.goalLabel, 0, 180)
+        && data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 240
+        && isBoundedString(data.completedAt, 0, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSettingsDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'videosDone', 'videoGoalTarget', 'seriesModeEnabled', 'seriesTotal',
+          'activeStyleId', 'activeScriptId', 'activeCarouselDeckId',
+          'ultraEcoMode', 'browserAlertsEnabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'videosDone', 'videoGoalTarget', 'seriesModeEnabled', 'seriesTotal',
+          'activeStyleId', 'activeScriptId', 'activeCarouselDeckId',
+          'ultraEcoMode', 'reasoningLevel', 'browserAlertsEnabled', 'autoDocSyncEnabled', 'autoImageSyncEnabled', 'autoTagNotesEnabled',
+          'favoriteFonts', 'favoriteColorCombos', 'favoriteStylePresets',
+          'lastActivity', 'exportHistory',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.videosDone is int && data.videosDone >= 0 && data.videosDone <= 100000
+        && data.videoGoalTarget is int && data.videoGoalTarget >= 1 && data.videoGoalTarget <= 100000
+        && data.seriesModeEnabled is bool
+        && data.seriesTotal is int && data.seriesTotal >= 1 && data.seriesTotal <= 999
+        && isBoundedString(data.activeStyleId, 0, 128)
+        && isBoundedString(data.activeScriptId, 0, 128)
+        && isBoundedString(data.activeCarouselDeckId, 0, 128)
+        && data.ultraEcoMode is bool
+        && (!('reasoningLevel' in data) || (
+          data.reasoningLevel is string
+          && data.reasoningLevel.size() <= 12
+          && data.reasoningLevel in ['LOW', 'MEDIUM', 'HIGH']
+        ))
+        && data.browserAlertsEnabled is bool
+        && (!('autoDocSyncEnabled' in data) || data.autoDocSyncEnabled is bool)
+        && (!('autoImageSyncEnabled' in data) || data.autoImageSyncEnabled is bool)
+        && (!('autoTagNotesEnabled' in data) || data.autoTagNotesEnabled is bool)
+        && (!('lastActivity' in data) || (
+          data.lastActivity is map
+          && data.lastActivity.keys().hasAll(['tab', 'itemTitle', 'actionLabel', 'updatedAt'])
+          && data.lastActivity.keys().hasOnly(['tab', 'itemId', 'itemTitle', 'actionLabel', 'updatedAt'])
+          && data.lastActivity.tab is string
+          && data.lastActivity.tab.size() <= 24
+          && data.lastActivity.tab in ['home', 'brainstorm', 'notes', 'studio', 'storyboard', 'aiboard', 'scenes', 'carousels', 'analyzer', 'director', 'sound', 'library']
+          && (!('itemId' in data.lastActivity) || isBoundedString(data.lastActivity.itemId, 0, 128))
+          && isBoundedString(data.lastActivity.itemTitle, 0, 200)
+          && isBoundedString(data.lastActivity.actionLabel, 0, 120)
+          && isBoundedString(data.lastActivity.updatedAt, 0, 60)
+        ))
+        && (!('exportHistory' in data) || isBoundedMapList(data.exportHistory, 15))
+        && (!('favoriteFonts' in data) || isBoundedStringList(data.favoriteFonts, 40))
+        && (!('favoriteColorCombos' in data) || isBoundedStringList(data.favoriteColorCombos, 40))
+        && (!('favoriteStylePresets' in data) || isBoundedStringList(data.favoriteStylePresets, 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScriptLearningDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'outcome', 'verdictSummary', 'whatWorked', 'whatDidNotWork',
+          'hookFormulaLearned', 'pacingPatternLearned', 'ctaAndSaveTrigger',
+          'reusableRulesForAI', 'activeForAI', 'analyzedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'sourceScriptId', 'title', 'outcome', 'views', 'saves', 'shares',
+          'followersGained', 'retentionRatePercent', 'verdictSummary', 'whatWorked', 'whatDidNotWork',
+          'hookFormulaLearned', 'pacingPatternLearned', 'ctaAndSaveTrigger',
+          'reusableRulesForAI', 'activeForAI', 'analyzedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && (!('sourceScriptId' in data) || isBoundedString(data.sourceScriptId, 0, 128))
+        && isBoundedString(data.title, 1, 200)
+        && data.outcome is string && data.outcome.size() <= 16
+        && data.outcome in ['banger', 'solid', 'flop']
+        && (!('views' in data) || (data.views is int && data.views >= 0 && data.views <= 1000000000))
+        && (!('saves' in data) || (data.saves is int && data.saves >= 0 && data.saves <= 1000000000))
+        && (!('shares' in data) || (data.shares is int && data.shares >= 0 && data.shares <= 1000000000))
+        && (!('followersGained' in data) || (data.followersGained is int && data.followersGained >= 0 && data.followersGained <= 100000000))
+        && (!('retentionRatePercent' in data) || (data.retentionRatePercent is int && data.retentionRatePercent >= 0 && data.retentionRatePercent <= 100))
+        && isBoundedString(data.verdictSummary, 0, 1200)
+        && isBoundedStringList(data.whatWorked, 8)
+        && isBoundedStringList(data.whatDidNotWork, 8)
+        && isBoundedString(data.hookFormulaLearned, 0, 600)
+        && isBoundedString(data.pacingPatternLearned, 0, 600)
+        && isBoundedString(data.ctaAndSaveTrigger, 0, 600)
+        && isBoundedStringList(data.reusableRulesForAI, 8)
+        && data.activeForAI is bool
+        && isBoundedString(data.analyzedAt, 0, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductionBoardDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'subtitle', 'totalDurationSeconds', 'aspectRatio',
+          'lightingPresetName', 'frames', 'lightingNodes', 'canvasItems',
+          'drawings', 'timelineCues', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'subtitle', 'linkedScriptId', 'totalDurationSeconds',
+          'aspectRatio', 'lightingPresetName', 'frames', 'lightingNodes', 'canvasItems',
+          'drawings', 'timelineCues', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 200)
+        && isBoundedString(data.subtitle, 0, 240)
+        && (!('linkedScriptId' in data) || isBoundedString(data.linkedScriptId, 0, 128))
+        && data.totalDurationSeconds is int
+        && data.totalDurationSeconds >= 5 && data.totalDurationSeconds <= 600
+        && data.aspectRatio is string && data.aspectRatio.size() <= 8
+        && data.aspectRatio in ['9:16']
+        && isBoundedString(data.lightingPresetName, 0, 120)
+        && isBoundedMapList(data.frames, 12)
+        && isBoundedMapList(data.lightingNodes, 24)
+        && isBoundedMapList(data.canvasItems, 60)
+        && isBoundedMapList(data.drawings, 160)
+        && isBoundedMapList(data.timelineCues, 40)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSceneLocationDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'subtitle', 'floors', 'zones', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'subtitle', 'floors', 'isDefaultGym', 'referenceVideoUrl',
+          'zones', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 140)
+        && isBoundedString(data.subtitle, 0, 220)
+        && data.floors is int && data.floors >= 1 && data.floors <= 2
+        && (!('isDefaultGym' in data) || data.isDefaultGym is bool)
+        && (!('referenceVideoUrl' in data) || isBoundedString(data.referenceVideoUrl, 0, 300))
+        && isBoundedMapList(data.zones, 14)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScenePlanDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'subtitle', 'locationId', 'workoutPreset', 'exercises',
+          'vibe', 'targetDurationSeconds', 'directorNotes', 'visualStoryArc',
+          'lightingBlueprint', 'shots', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'subtitle', 'locationId', 'workoutPreset', 'exercises',
+          'vibe', 'targetDurationSeconds', 'directorNotes', 'visualStoryArc',
+          'lightingBlueprint', 'shots', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 180)
+        && isBoundedString(data.subtitle, 0, 220)
+        && isBoundedString(data.locationId, 1, 128)
+        && data.workoutPreset is string && data.workoutPreset.size() <= 24
+        && data.workoutPreset in ['push', 'pull', 'legs', 'upper', 'cardio', 'custom']
+        && isBoundedStringList(data.exercises, 14)
+        && data.vibe is string && data.vibe.size() <= 32
+        && data.vibe in ['moody-darkroom', 'viral-match-cut', 'clean-commercial', 'gritty-handheld', 'late-night-contrast']
+        && data.targetDurationSeconds is int
+        && data.targetDurationSeconds >= 10 && data.targetDurationSeconds <= 300
+        && isBoundedString(data.directorNotes, 0, 1200)
+        && isBoundedString(data.visualStoryArc, 0, 1200)
+        && isBoundedString(data.lightingBlueprint, 0, 1200)
+        && isBoundedMapList(data.shots, 18)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCarouselStyleRefDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'role', 'tagline', 'headlineFont', 'accentFont', 'bodyFont',
+          'headlineWeight', 'headlineTransform', 'headlineLetterSpacing', 'headlineSizeRatio',
+          'bodySizeRatio', 'primaryColor', 'accentColor', 'secondaryColor',
+          'defaultScrimType', 'defaultScrimOpacity', 'defaultScrimColor',
+          'defaultShadowStrength', 'defaultAlign', 'placementBias', 'visualRules',
+          'typographyNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'role', 'creatorHandle', 'sourceUrl', 'tagline',
+          'headlineFont', 'accentFont', 'bodyFont', 'headlineWeight', 'headlineTransform',
+          'headlineLetterSpacing', 'headlineSizeRatio', 'bodySizeRatio', 'primaryColor',
+          'accentColor', 'secondaryColor', 'defaultScrimType', 'defaultScrimOpacity',
+          'defaultScrimColor', 'defaultShadowStrength', 'defaultAlign', 'placementBias',
+          'visualRules', 'typographyNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 140)
+        && data.role is string && data.role.size() <= 16
+        && data.role in ['font', 'visual', 'both']
+        && (!('creatorHandle' in data) || isBoundedString(data.creatorHandle, 0, 80))
+        && (!('sourceUrl' in data) || isBoundedString(data.sourceUrl, 0, 320))
+        && isBoundedString(data.tagline, 0, 240)
+        && isBoundedString(data.headlineFont, 1, 60)
+        && isBoundedString(data.accentFont, 1, 60)
+        && isBoundedString(data.bodyFont, 1, 60)
+        && data.headlineWeight is int && data.headlineWeight >= 400 && data.headlineWeight <= 800
+        && data.headlineTransform is string && data.headlineTransform.size() <= 16
+        && data.headlineTransform in ['none', 'uppercase', 'lowercase']
+        && data.headlineLetterSpacing is number && data.headlineLetterSpacing >= -0.1 && data.headlineLetterSpacing <= 0.3
+        && data.headlineSizeRatio is int && data.headlineSizeRatio >= 24 && data.headlineSizeRatio <= 148
+        && data.bodySizeRatio is int && data.bodySizeRatio >= 18 && data.bodySizeRatio <= 96
+        && isBoundedString(data.primaryColor, 4, 16)
+        && isBoundedString(data.accentColor, 4, 16)
+        && isBoundedString(data.secondaryColor, 4, 16)
+        && data.defaultScrimType is string && data.defaultScrimType.size() <= 16
+        && data.defaultScrimType in ['none', 'bottom', 'top', 'vignette', 'full']
+        && data.defaultScrimOpacity is number && data.defaultScrimOpacity >= 0 && data.defaultScrimOpacity <= 0.9
+        && isBoundedString(data.defaultScrimColor, 4, 16)
+        && data.defaultShadowStrength is number && data.defaultShadowStrength >= 0 && data.defaultShadowStrength <= 1
+        && data.defaultAlign is string && data.defaultAlign.size() <= 16
+        && data.defaultAlign in ['left', 'center', 'right']
+        && isBoundedString(data.placementBias, 0, 400)
+        && isBoundedString(data.visualRules, 0, 1000)
+        && isBoundedString(data.typographyNotes, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCarouselPhotoDoc(data, photoId) {
+      return data.keys().hasAll([
+          'ownerId', 'photoId', 'fileName', 'mimeType', 'width', 'height', 'byteSize', 'dataUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'photoId', 'fileName', 'mimeType', 'width', 'height', 'byteSize', 'dataUrl', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.photoId)
+        && data.photoId == photoId
+        && isBoundedString(data.fileName, 1, 180)
+        && data.mimeType is string
+        && data.mimeType.size() <= 24
+        && data.mimeType in ['image/webp', 'image/jpeg', 'image/png']
+        && data.width is int && data.width >= 1 && data.width <= 4096
+        && data.height is int && data.height >= 1 && data.height <= 4096
+        && data.byteSize is int && data.byteSize >= 1 && data.byteSize <= 360000
+        && isBoundedString(data.dataUrl, 32, 360000)
+        && (
+          data.dataUrl[0:23] == 'data:image/webp;base64,'
+          || data.dataUrl[0:23] == 'data:image/jpeg;base64,'
+          || data.dataUrl[0:22] == 'data:image/png;base64,'
+        )
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBrandProfileDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'handle', 'niche', 'avatarColor', 'socialLinks',
+          'voiceSummary', 'toneAttributes', 'speakingStyle', 'topPhrases',
+          'targetAudience', 'coreOffer', 'avoidRules', 'sampleScripts',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'handle', 'niche', 'avatarColor', 'isDefault', 'socialLinks',
+          'voiceSummary', 'toneAttributes', 'speakingStyle', 'topPhrases',
+          'targetAudience', 'coreOffer', 'avoidRules', 'sampleScripts',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 120)
+        && isBoundedString(data.handle, 0, 80)
+        && isBoundedString(data.niche, 0, 240)
+        && isBoundedString(data.avatarColor, 4, 16)
+        && (!('isDefault' in data) || data.isDefault is bool)
+        && data.socialLinks is map
+        && data.socialLinks.keys().hasAll(['instagram', 'youtube', 'tiktok', 'linkedin', 'website'])
+        && data.socialLinks.keys().hasOnly(['instagram', 'youtube', 'tiktok', 'linkedin', 'website'])
+        && isBoundedString(data.socialLinks.instagram, 0, 300)
+        && isBoundedString(data.socialLinks.youtube, 0, 300)
+        && isBoundedString(data.socialLinks.tiktok, 0, 300)
+        && isBoundedString(data.socialLinks.linkedin, 0, 300)
+        && isBoundedString(data.socialLinks.website, 0, 300)
+        && isBoundedString(data.voiceSummary, 0, 1600)
+        && isBoundedStringList(data.toneAttributes, 12)
+        && isBoundedString(data.speakingStyle, 0, 1200)
+        && isBoundedStringList(data.topPhrases, 12)
+        && isBoundedString(data.targetAudience, 0, 1000)
+        && isBoundedString(data.coreOffer, 0, 1000)
+        && isBoundedStringList(data.avoidRules, 12)
+        && isBoundedStringList(data.sampleScripts, 6)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiBoardDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'description', 'brandId',
+          'nodes', 'groups', 'edges', 'viewport',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'description', 'brandId', 'folderId', 'templateId',
+          'nodes', 'groups', 'edges', 'viewport', 'starred',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 180)
+        && isBoundedString(data.description, 0, 500)
+        && isBoundedString(data.brandId, 1, 128)
+        && (!('folderId' in data) || isBoundedString(data.folderId, 0, 128))
+        && (!('templateId' in data) || isBoundedString(data.templateId, 0, 128))
+        && isBoundedMapList(data.nodes, 60)
+        && isBoundedMapList(data.groups, 20)
+        && isBoundedMapList(data.edges, 120)
+        && data.viewport is map
+        && data.viewport.keys().hasAll(['x', 'y', 'zoom'])
+        && data.viewport.keys().hasOnly(['x', 'y', 'zoom'])
+        && data.viewport.x is number && data.viewport.x >= -50000 && data.viewport.x <= 50000
+        && data.viewport.y is number && data.viewport.y >= -50000 && data.viewport.y <= 50000
+        && data.viewport.zoom is number && data.viewport.zoom >= 0.2 && data.viewport.zoom <= 3.0
+        && (!('starred' in data) || data.starred is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVaultItemDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'brandId', 'kind', 'title', 'platform',
+          'content', 'whyItWorks', 'tags',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'brandId', 'kind', 'title', 'platform',
+          'sourceUrl', 'creatorHandle', 'content', 'whyItWorks', 'tags',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.brandId, 1, 128)
+        && data.kind is string && data.kind.size() <= 24
+        && data.kind in ['video', 'hook', 'script', 'creator', 'carousel', 'note']
+        && isBoundedString(data.title, 1, 180)
+        && data.platform is string && data.platform.size() <= 24
+        && data.platform in ['youtube', 'instagram', 'tiktok', 'linkedin', 'x', 'web', 'other']
+        && (!('sourceUrl' in data) || isBoundedString(data.sourceUrl, 0, 500))
+        && (!('creatorHandle' in data) || isBoundedString(data.creatorHandle, 0, 80))
+        && isBoundedString(data.content, 0, 5000)
+        && isBoundedString(data.whyItWorks, 0, 1200)
+        && isBoundedStringList(data.tags, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInstagramReelContextDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'shortcode', 'permalink', 'contextSource', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'reelId', 'shortcode', 'permalink', 'caption', 'thumbnailUrl', 'mediaUrl',
+          'timestamp', 'customTitle', 'aiTopicTitle', 'linkedScriptId', 'attachedAnalysisId',
+          'attachedTranscript', 'attachedHookSummary', 'contextSource', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && (!('reelId' in data) || isBoundedString(data.reelId, 0, 128))
+        && isBoundedString(data.shortcode, 1, 64)
+        && isBoundedString(data.permalink, 0, 500)
+        && (!('caption' in data) || isBoundedString(data.caption, 0, 4000))
+        && (!('thumbnailUrl' in data) || isBoundedString(data.thumbnailUrl, 0, 1000))
+        && (!('mediaUrl' in data) || isBoundedString(data.mediaUrl, 0, 1000))
+        && (!('timestamp' in data) || isBoundedString(data.timestamp, 0, 60))
+        && (!('customTitle' in data) || isBoundedString(data.customTitle, 0, 200))
+        && (!('aiTopicTitle' in data) || isBoundedString(data.aiTopicTitle, 0, 200))
+        && (!('linkedScriptId' in data) || isBoundedString(data.linkedScriptId, 0, 128))
+        && (!('attachedAnalysisId' in data) || isBoundedString(data.attachedAnalysisId, 0, 128))
+        && (!('attachedTranscript' in data) || isBoundedString(data.attachedTranscript, 0, 6000))
+        && (!('attachedHookSummary' in data) || isBoundedString(data.attachedHookSummary, 0, 3000))
+        && data.contextSource is string && data.contextSource.size() <= 24
+        && data.contextSource in ['linked_script', 'video_analysis', 'manual_summary', 'caption', 'none']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. User Profile Collection (Strictly Owner-Only PII Isolation)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. Creator Scripts Subcollection
+      match /scripts/{scriptId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(scriptId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(scriptId)
+          && isValidScriptDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(scriptId)
+          && isValidScriptDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dayNumber', 'seriesTotal', 'title', 'subtitle', 'category',
+            'targetLength', 'goal', 'framingAndLighting', 'bRollNeeded',
+            'timeline', 'textHooks', 'caption', 'source', 'productionStage', 'performanceLog',
+            'googleDocId', 'googleDocUrl', 'googleDocSyncMode', 'googleDocSyncedAt', 'autoDocSync',
+            'archived', 'archivedAt',
+            'isFavorite', 'favoritedAt',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(scriptId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 3. Creator Style DNA Profiles Subcollection
+      match /styles/{styleId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(styleId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(styleId)
+          && isValidStyleProfileDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(styleId)
+          && isValidStyleProfileDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'sourceLabel', 'voiceTone', 'pacingFormula',
+            'hookPattern', 'visualSignature', 'captionFormula', 'defaultFraming',
+            'targetDurationSeconds', 'targetWordRange', 'beatStructure',
+            'signaturePhrases', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(styleId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 4. Brainstorm Sessions Subcollection
+      match /brainstorms/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(sessionId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidBrainstormDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isValidBrainstormDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'rawThought', 'niche', 'targetDurationSeconds', 'seriesDay', 'seriesTotal', 'questions', 'ideas', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 5. AI Film Director Chat Threads Subcollection
+      match /chats/{chatId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(chatId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(chatId)
+          && isValidChatThreadDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(chatId)
+          && isValidChatThreadDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'model', 'rolePreset', 'messages', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(chatId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 6. Lyria Music Track Metadata Subcollection
+      match /tracks/{trackId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(trackId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(trackId)
+          && isValidMusicTrackDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(trackId)
+          && isValidMusicTrackDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'prompt', 'model', 'mood', 'lyrics', 'blueprint', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(trackId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 7. Video Analyzer Breakdowns Subcollection
+      match /analyses/{analysisId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(analysisId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isValidVideoAnalysisDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isValidVideoAnalysisDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fileName', 'analyzedAt', 'summary', 'estimatedDuration',
+            'overallScoreWhyItWorked', 'hookDeconstruction', 'pacingAndEditing',
+            'shotByShot', 'brandAdaptationChecklist', 'adaptedIdeas', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(analysisId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 8. Quick-Capture Idea Notes & Reminders Subcollection
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(noteId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidNoteDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidNoteDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'content', 'category', 'status', 'priority', 'hashtags', 'pinned', 'remindAt', 'snoozeCount', 'createdDevice', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(noteId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 9. Daily Production Calendar & Progress Tasks Subcollection
+      match /calendarTasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(taskId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidCalendarTaskDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(taskId)
+          && isValidCalendarTaskDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dateKey', 'title', 'notes', 'category', 'priority', 'completed', 'linkedScriptId', 'linkedNoteId', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(taskId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 10. Instagram Carousel Studio Decks Subcollection
+      match /carousels/{deckId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(deckId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(deckId)
+          && isValidCarouselDeckDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(deckId)
+          && isValidCarouselDeckDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subtitle', 'formatLabel', 'slides', 'slideOrder', 'caption', 'aspectRatio', 'slideTransition', 'productionStage',
+            'isFavorite', 'favoritedAt', 'snapshots', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(deckId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 11. Reverse-Engineered Carousel Reference Blueprints Subcollection
+      match /carouselBlueprints/{blueprintId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(blueprintId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(blueprintId)
+          && isValidCarouselBlueprintDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(blueprintId)
+          && isValidCarouselBlueprintDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'creatorHandle', 'hookFormula', 'slidePacing',
+            'lifeTeachingBalance', 'visualRules', 'ctaPattern',
+            'slideTemplate', 'starterIdeas', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(blueprintId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 12. Focus Sprint Streak Logs Subcollection
+      match /sprints/{sprintId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(sprintId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(sprintId)
+          && isValidFocusSprintDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(sprintId)
+          && isValidFocusSprintDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'goalLabel', 'durationMinutes', 'completedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(sprintId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 13. Workspace Settings & Preferences Subcollection (strictly doc 'workspace')
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(userId) && settingId == 'workspace'
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && settingId == 'workspace'
+          && isValidWorkspaceSettingsDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && settingId == 'workspace'
+          && isValidWorkspaceSettingsDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'videosDone', 'videoGoalTarget', 'seriesModeEnabled', 'seriesTotal',
+            'activeStyleId', 'activeScriptId', 'activeCarouselDeckId',
+            'ultraEcoMode', 'reasoningLevel', 'browserAlertsEnabled', 'autoDocSyncEnabled', 'autoImageSyncEnabled', 'autoTagNotesEnabled',
+            'favoriteFonts', 'favoriteColorCombos', 'favoriteStylePresets',
+            'lastActivity', 'exportHistory', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && settingId == 'workspace' && existing().ownerId == request.auth.uid;
+      }
+
+      // 14. AI Script Performance Learnings Subcollection
+      match /scriptLearnings/{learningId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(learningId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(learningId)
+          && isValidScriptLearningDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(learningId)
+          && isValidScriptLearningDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sourceScriptId', 'title', 'outcome', 'views', 'saves', 'shares',
+            'followersGained', 'retentionRatePercent', 'verdictSummary', 'whatWorked', 'whatDidNotWork',
+            'hookFormulaLearned', 'pacingPatternLearned', 'ctaAndSaveTrigger',
+            'reusableRulesForAI', 'activeForAI', 'analyzedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(learningId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 15. Visual Storyboard & Cinematic Production Boards Subcollection
+      match /productionBoards/{boardId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(boardId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(boardId)
+          && isValidProductionBoardDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(boardId)
+          && isValidProductionBoardDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subtitle', 'linkedScriptId', 'totalDurationSeconds',
+            'aspectRatio', 'lightingPresetName', 'frames', 'lightingNodes',
+            'canvasItems', 'drawings', 'timelineCues', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(boardId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 16. Mapped 3D Filming Locations Subcollection
+      match /sceneLocations/{locationId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(locationId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(locationId)
+          && isValidSceneLocationDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(locationId)
+          && isValidSceneLocationDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'subtitle', 'floors', 'isDefaultGym', 'referenceVideoUrl', 'zones', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(locationId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 17. Cinematic A-to-Z Scene Plans Subcollection
+      match /scenePlans/{planId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(planId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(planId)
+          && isValidScenePlanDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(planId)
+          && isValidScenePlanDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subtitle', 'locationId', 'workoutPreset', 'exercises', 'vibe',
+            'targetDurationSeconds', 'directorNotes', 'visualStoryArc', 'lightingBlueprint',
+            'shots', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(planId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 18. AI Photo Carousel Typography & Visual Style References Subcollection
+      match /carouselStyleRefs/{refId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(refId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(refId)
+          && isValidCarouselStyleRefDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(refId)
+          && isValidCarouselStyleRefDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'creatorHandle', 'sourceUrl', 'tagline',
+            'headlineFont', 'accentFont', 'bodyFont', 'headlineWeight', 'headlineTransform',
+            'headlineLetterSpacing', 'headlineSizeRatio', 'bodySizeRatio', 'primaryColor',
+            'accentColor', 'secondaryColor', 'defaultScrimType', 'defaultScrimOpacity',
+            'defaultScrimColor', 'defaultShadowStrength', 'defaultAlign', 'placementBias',
+            'visualRules', 'typographyNotes', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(refId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 19. Compressed Carousel Photos Sync Subcollection
+      match /carouselPhotos/{photoId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(photoId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(photoId)
+          && isValidCarouselPhotoDoc(incoming(), photoId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(photoId)
+          && isValidCarouselPhotoDoc(incoming(), photoId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().photoId == existing().photoId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fileName', 'mimeType', 'width', 'height', 'byteSize', 'dataUrl', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(photoId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 20. Brand Voice DNA Profiles Subcollection (OtterCrew & multi-brand profiles)
+      match /brandProfiles/{brandId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(brandId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(brandId)
+          && isValidBrandProfileDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(brandId)
+          && isValidBrandProfileDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'handle', 'niche', 'avatarColor', 'isDefault', 'socialLinks',
+            'voiceSummary', 'toneAttributes', 'speakingStyle', 'topPhrases',
+            'targetAudience', 'coreOffer', 'avoidRules', 'sampleScripts', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(brandId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 21. Poppy-Style Visual AI Boards Subcollection
+      match /aiBoards/{boardId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(boardId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(boardId)
+          && isValidAiBoardDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(boardId)
+          && isValidAiBoardDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'brandId', 'folderId', 'templateId',
+            'nodes', 'groups', 'edges', 'viewport', 'starred', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(boardId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 22. Swipe Vault Items Subcollection
+      match /vaultItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidVaultItemDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidVaultItemDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'brandId', 'kind', 'title', 'platform',
+            'sourceUrl', 'creatorHandle', 'content', 'whyItWorks', 'tags', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      }
+
+      // 23. Instagram Reel Metadata & Attached Context Subcollection
+      match /instagramReels/{reelDocId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(reelDocId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(reelDocId)
+          && isValidInstagramReelContextDoc(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(reelDocId)
+          && isValidInstagramReelContextDoc(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'reelId', 'shortcode', 'permalink', 'caption', 'thumbnailUrl', 'mediaUrl',
+            'timestamp', 'customTitle', 'aiTopicTitle', 'linkedScriptId', 'attachedAnalysisId',
+            'attachedTranscript', 'attachedHookSummary', 'contextSource', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(reelDocId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

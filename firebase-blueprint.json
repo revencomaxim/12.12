@@ -1,0 +1,1376 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated creator profile scoped strictly to the owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "instagramHandle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "instagramUrl": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "niche": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "nichePresetId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "businessType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "primaryGrowthObjective": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "targetFollowersMilestone": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "weeklyCadence": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "brandVoiceStyle": {
+          "type": "object",
+          "description": "Structured brand voice DNA (tone attributes, speaking cadence, target audience, core offer, avoid rules)"
+        },
+        "currentBottleneck": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "analyzedLinks": {
+          "type": "array",
+          "description": "Up to 6 inspected reference links (Instagram, website, YouTube, TikTok)"
+        },
+        "aiContext": {
+          "type": "object",
+          "description": "Compiled system brief, positioning, Voice DNA, retention rule, CTA playbook, and hook angles"
+        },
+        "onboardingCompletedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "onboardingSkippedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tourCompletedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "ScriptDocument": {
+      "title": "ScriptDocument",
+      "description": "A creator-owned short-form production script blueprint.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dayNumber": {
+          "type": "integer"
+        },
+        "seriesTotal": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "targetLength": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "goal": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "framingAndLighting": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "bRollNeeded": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "timeline": {
+          "type": "array",
+          "description": "Up to 20 structured timecoded beats"
+        },
+        "textHooks": {
+          "type": "array",
+          "description": "Up to 12 alternative on-screen text hooks across styles (controversial, simple, curious, negative, positive, story)"
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "source": {
+          "type": "string",
+          "enum": ["reference", "generated", "custom"],
+          "maxLength": 24
+        },
+        "productionStage": {
+          "type": "string",
+          "enum": ["idea", "scripted", "shot", "edited", "posted"],
+          "maxLength": 24
+        },
+        "performanceLog": {
+          "type": "object",
+          "description": "Optional post-publish performance check-in (views, saves, followersGained, outcome, 1-line lesson, loggedAt)",
+          "properties": {
+            "views": { "type": "integer" },
+            "saves": { "type": "integer" },
+            "followersGained": { "type": "integer" },
+            "outcome": { "type": "string", "enum": ["banger", "solid", "flop"], "maxLength": 16 },
+            "lesson": { "type": "string", "maxLength": 400 },
+            "loggedAt": { "type": "string", "maxLength": 40 }
+          },
+          "required": ["outcome", "lesson", "loggedAt"]
+        },
+        "googleDocId": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "googleDocUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "googleDocSyncMode": {
+          "type": "string",
+          "enum": ["dedicated", "appended"],
+          "maxLength": 16
+        },
+        "googleDocSyncedAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "autoDocSync": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "archivedAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "isFavorite": {
+          "type": "boolean"
+        },
+        "favoritedAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dayNumber",
+        "seriesTotal",
+        "title",
+        "subtitle",
+        "category",
+        "targetLength",
+        "goal",
+        "framingAndLighting",
+        "bRollNeeded",
+        "timeline",
+        "caption",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StyleProfileDocument": {
+      "title": "StyleProfileDocument",
+      "description": "A creator-owned reusable Style DNA profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sourceLabel": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "voiceTone": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "pacingFormula": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "hookPattern": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "visualSignature": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "captionFormula": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "defaultFraming": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "targetDurationSeconds": {
+          "type": "integer"
+        },
+        "targetWordRange": {
+          "type": "array",
+          "description": "Two-integer min/max spoken word count range"
+        },
+        "beatStructure": {
+          "type": "array",
+          "description": "Up to 12 beat template definitions"
+        },
+        "signaturePhrases": {
+          "type": "array",
+          "description": "Up to 12 signature creator phrases"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "sourceLabel",
+        "voiceTone",
+        "pacingFormula",
+        "hookPattern",
+        "visualSignature",
+        "captionFormula",
+        "defaultFraming",
+        "targetDurationSeconds",
+        "targetWordRange",
+        "beatStructure",
+        "signaturePhrases",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BrainstormDocument": {
+      "title": "BrainstormDocument",
+      "description": "Saved brainstorming interview and synthesized pitches.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rawThought": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "niche": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "targetDurationSeconds": {
+          "type": "integer"
+        },
+        "seriesDay": {
+          "type": "integer"
+        },
+        "seriesTotal": {
+          "type": "integer"
+        },
+        "questions": {
+          "type": "array",
+          "description": "Up to 16 interview Q&A entries"
+        },
+        "ideas": {
+          "type": "array",
+          "description": "Up to 8 synthesized episode pitch cards"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "rawThought", "niche", "targetDurationSeconds", "questions", "ideas", "createdAt", "updatedAt"]
+    },
+    "ChatThreadDocument": {
+      "title": "ChatThreadDocument",
+      "description": "Multi-turn AI Film Director conversation history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "model": {
+          "type": "string",
+          "enum": ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon", "gemini-3.1-flash-lite"],
+          "maxLength": 40
+        },
+        "rolePreset": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "messages": {
+          "type": "array",
+          "description": "Up to 60 chat turns stored per thread"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "model", "rolePreset", "messages", "createdAt", "updatedAt"]
+    },
+    "MusicTrackDocument": {
+      "title": "MusicTrackDocument",
+      "description": "Saved Lyria music prompt and metadata (binary audio stays client-side).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "model": {
+          "type": "string",
+          "enum": ["gemini-4-hydrogen", "lyria-3-clip-preview", "lyria-3-pro-preview"],
+          "maxLength": 40
+        },
+        "mood": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "lyrics": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "blueprint": {
+          "type": "object",
+          "description": "Optional structured SoundtrackBlueprint metadata (bpm, key, genre, beat cues, chord sets)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "prompt", "model", "mood", "lyrics", "createdAt", "updatedAt"]
+    },
+    "VideoAnalysisDocument": {
+      "title": "VideoAnalysisDocument",
+      "description": "Saved AI video breakdown and revenco.film adapted episode ideas.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "analyzedAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "estimatedDuration": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "overallScoreWhyItWorked": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "hookDeconstruction": {
+          "type": "object",
+          "description": "4-part opening hook breakdown (visual, spoken, text, audio)"
+        },
+        "pacingAndEditing": {
+          "type": "object",
+          "description": "Editing cadence, B-roll ratio, camera/lighting, sound design, and retention triggers"
+        },
+        "shotByShot": {
+          "type": "array",
+          "description": "Up to 40 timecoded shot breakdown items"
+        },
+        "brandAdaptationChecklist": {
+          "type": "array",
+          "description": "Up to 20 adaptation items mapped to revenco.film"
+        },
+        "adaptedIdeas": {
+          "type": "array",
+          "description": "Up to 8 adapted episode pitch cards"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "fileName",
+        "analyzedAt",
+        "summary",
+        "estimatedDuration",
+        "overallScoreWhyItWorked",
+        "hookDeconstruction",
+        "pacingAndEditing",
+        "shotByShot",
+        "brandAdaptationChecklist",
+        "adaptedIdeas",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IdeaNoteDocument": {
+      "title": "IdeaNoteDocument",
+      "description": "Zero-friction creator idea note with automatic reminder scheduling and implementation status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["film-idea", "hook", "b-roll", "gear-edit", "spark"],
+          "maxLength": 24
+        },
+        "status": {
+          "type": "string",
+          "enum": ["inbox", "in_progress", "implemented"],
+          "maxLength": 24
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["important", "normal", "low"],
+          "maxLength": 16
+        },
+        "hashtags": {
+          "type": "array",
+          "description": "Up to 12 normalized #hashtag labels auto-generated or edited by the creator"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "remindAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "snoozeCount": {
+          "type": "integer"
+        },
+        "createdDevice": {
+          "type": "string",
+          "enum": ["iphone", "phone", "ipad", "tablet", "laptop", "desktop", "unknown"],
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "content",
+        "category",
+        "status",
+        "pinned",
+        "remindAt",
+        "snoozeCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CalendarTaskDocument": {
+      "title": "CalendarTaskDocument",
+      "description": "Creator-owned daily production calendar task with category, priority, and completion tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["film", "edit", "script", "post", "task"],
+          "maxLength": 16
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["important", "normal", "low"],
+          "maxLength": 16
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "linkedScriptId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "linkedNoteId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dateKey",
+        "title",
+        "notes",
+        "category",
+        "priority",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CarouselDeckDocument": {
+      "title": "CarouselDeckDocument",
+      "description": "Creator-owned multi-slide Instagram Carousel production deck.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "formatLabel": { "type": "string", "maxLength": 120 },
+        "slides": {
+          "type": "array",
+          "description": "Up to 15 carousel slide maps (including optional per-slide transition effect and design metadata)"
+        },
+        "slideOrder": {
+          "type": "array",
+          "description": "Ordered list of up to 15 slide IDs tracking the explicit drag-and-drop sequence"
+        },
+        "caption": { "type": "string", "maxLength": 4000 },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["4:5", "3:4", "16:9"],
+          "maxLength": 8
+        },
+        "slideTransition": {
+          "type": "string",
+          "enum": ["none", "slide", "fade", "zoom", "blur-dissolve"],
+          "maxLength": 24
+        },
+        "productionStage": {
+          "type": "string",
+          "enum": ["idea", "scripted", "shot", "edited", "posted"],
+          "maxLength": 24
+        },
+        "isFavorite": { "type": "boolean" },
+        "favoritedAt": { "type": "string", "maxLength": 60 },
+        "snapshots": {
+          "type": "array",
+          "description": "Up to 6 named layout & caption version snapshots per carousel deck"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "subtitle",
+        "formatLabel",
+        "slides",
+        "caption",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CarouselBlueprintDocument": {
+      "title": "CarouselBlueprintDocument",
+      "description": "Reverse-engineered creator carousel reference blueprint.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "maxLength": 180 },
+        "creatorHandle": { "type": "string", "maxLength": 80 },
+        "hookFormula": { "type": "string", "maxLength": 1200 },
+        "slidePacing": { "type": "string", "maxLength": 1200 },
+        "lifeTeachingBalance": { "type": "string", "maxLength": 1200 },
+        "visualRules": { "type": "string", "maxLength": 1200 },
+        "ctaPattern": { "type": "string", "maxLength": 1200 },
+        "slideTemplate": { "type": "array", "description": "Up to 16 slide role templates" },
+        "starterIdeas": { "type": "array", "description": "Up to 10 starter carousel ideas" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "creatorHandle",
+        "hookFormula",
+        "slidePacing",
+        "lifeTeachingBalance",
+        "visualRules",
+        "ctaPattern",
+        "slideTemplate",
+        "starterIdeas",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FocusSprintDocument": {
+      "title": "FocusSprintDocument",
+      "description": "Completed ADHD focus sprint record synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "goalLabel": { "type": "string", "maxLength": 180 },
+        "durationMinutes": { "type": "integer" },
+        "completedAt": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "goalLabel", "durationMinutes", "completedAt", "createdAt", "updatedAt"]
+    },
+    "WorkspaceSettingsDocument": {
+      "title": "WorkspaceSettingsDocument",
+      "description": "Creator production targets, Ultra-Eco preference, active style/script selection, export history, and resume activity.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "videosDone": { "type": "integer" },
+        "videoGoalTarget": { "type": "integer" },
+        "seriesModeEnabled": { "type": "boolean" },
+        "seriesTotal": { "type": "integer" },
+        "activeStyleId": { "type": "string", "maxLength": 128 },
+        "activeScriptId": { "type": "string", "maxLength": 128 },
+        "activeCarouselDeckId": { "type": "string", "maxLength": 128 },
+        "ultraEcoMode": { "type": "boolean" },
+        "reasoningLevel": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH"],
+          "maxLength": 12
+        },
+        "browserAlertsEnabled": { "type": "boolean" },
+        "autoDocSyncEnabled": { "type": "boolean" },
+        "autoImageSyncEnabled": { "type": "boolean" },
+        "autoTagNotesEnabled": { "type": "boolean" },
+        "lastActivity": {
+          "type": "object",
+          "properties": {
+            "tab": { "type": "string", "maxLength": 24 },
+            "itemId": { "type": "string", "maxLength": 128 },
+            "itemTitle": { "type": "string", "maxLength": 200 },
+            "actionLabel": { "type": "string", "maxLength": 120 },
+            "updatedAt": { "type": "string", "maxLength": 60 }
+          },
+          "required": ["tab", "itemTitle", "actionLabel", "updatedAt"]
+        },
+        "exportHistory": {
+          "type": "array",
+          "description": "Up to 15 Google Doc export history entries"
+        },
+        "favoriteFonts": {
+          "type": "array",
+          "description": "Up to 40 user-favorited Carousel Studio font families"
+        },
+        "favoriteColorCombos": {
+          "type": "array",
+          "description": "Up to 40 user-favorited Carousel Studio text color combination IDs"
+        },
+        "favoriteStylePresets": {
+          "type": "array",
+          "description": "Up to 40 user-favorited Carousel Studio style preset IDs (visual templates, font pairings, and creator style references)"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "videosDone",
+        "videoGoalTarget",
+        "seriesModeEnabled",
+        "seriesTotal",
+        "activeStyleId",
+        "activeScriptId",
+        "activeCarouselDeckId",
+        "ultraEcoMode",
+        "browserAlertsEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScriptLearningDocument": {
+      "title": "ScriptLearningDocument",
+      "description": "AI-analyzed script performance takeaways stored in Firestore so future Brainstorm, Script, and Hook generations learn what works and what flops while keeping the exact 6-beat structure.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceScriptId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["banger", "solid", "flop"],
+          "maxLength": 16
+        },
+        "views": { "type": "integer" },
+        "saves": { "type": "integer" },
+        "shares": { "type": "integer" },
+        "followersGained": { "type": "integer" },
+        "retentionRatePercent": { "type": "integer" },
+        "verdictSummary": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "whatWorked": {
+          "type": "array",
+          "description": "Up to 8 concise takeaways of what worked in this script"
+        },
+        "whatDidNotWork": {
+          "type": "array",
+          "description": "Up to 8 concise takeaways of what hurt retention or didn't work"
+        },
+        "hookFormulaLearned": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "pacingPatternLearned": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "ctaAndSaveTrigger": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "reusableRulesForAI": {
+          "type": "array",
+          "description": "Up to 8 concrete prompt rules injected into future AI generations (keeping the exact 6-beat structure)"
+        },
+        "activeForAI": {
+          "type": "boolean"
+        },
+        "analyzedAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "outcome",
+        "verdictSummary",
+        "whatWorked",
+        "whatDidNotWork",
+        "hookFormulaLearned",
+        "pacingPatternLearned",
+        "ctaAndSaveTrigger",
+        "reusableRulesForAI",
+        "activeForAI",
+        "analyzedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductionBoardDocument": {
+      "title": "ProductionBoardDocument",
+      "description": "Creator-owned 6-frame visual storyboard, top-down darkroom lighting diagram, freeform spatial canvas (memos, compressed images, vector strokes), and second-by-second timeline cues.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "maxLength": 200 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "linkedScriptId": { "type": "string", "maxLength": 128 },
+        "totalDurationSeconds": { "type": "integer" },
+        "aspectRatio": { "type": "string", "enum": ["9:16"], "maxLength": 8 },
+        "lightingPresetName": { "type": "string", "maxLength": 120 },
+        "frames": {
+          "type": "array",
+          "description": "Up to 12 storyboard frames with shot framing, split-screen hook mockup, and optional compressed AI still"
+        },
+        "lightingNodes": {
+          "type": "array",
+          "description": "Up to 24 draggable top-down lighting, camera, subject, and practical floorplan nodes"
+        },
+        "canvasItems": {
+          "type": "array",
+          "description": "Up to 60 freeform spatial board cards (memos, cue cards, compressed reference image pins)"
+        },
+        "drawings": {
+          "type": "array",
+          "description": "Up to 160 freeform vector drawing strokes, arrows, shapes, and callout annotations"
+        },
+        "timelineCues": {
+          "type": "array",
+          "description": "Up to 40 second-by-second timeline reference points for shots, text, B-roll, lighting, and audio"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "subtitle",
+        "totalDurationSeconds",
+        "aspectRatio",
+        "lightingPresetName",
+        "frames",
+        "lightingNodes",
+        "canvasItems",
+        "drawings",
+        "timelineCues",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SceneLocationDocument": {
+      "title": "SceneLocationDocument",
+      "description": "Creator-owned brand-free architectural filming location with mapped 3D floorplan zones, lighting profiles, equipment, and signature camera angles.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "maxLength": 140 },
+        "subtitle": { "type": "string", "maxLength": 220 },
+        "floors": { "type": "integer" },
+        "isDefaultGym": { "type": "boolean" },
+        "referenceVideoUrl": { "type": "string", "maxLength": 300 },
+        "zones": {
+          "type": "array",
+          "description": "Up to 14 spatial filming zones across Floor 1 and Floor 2"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "subtitle", "floors", "zones", "createdAt", "updatedAt"]
+    },
+    "ScenePlanDocument": {
+      "title": "ScenePlanDocument",
+      "description": "Creator-owned A-to-Z cinematic scene plan mapped to 3D location zones with camera pins, impossible angles, framing notes, and filmed checklist status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": { "type": "string", "maxLength": 180 },
+        "subtitle": { "type": "string", "maxLength": 220 },
+        "locationId": { "type": "string", "maxLength": 128 },
+        "workoutPreset": {
+          "type": "string",
+          "enum": ["push", "pull", "legs", "upper", "cardio", "custom"],
+          "maxLength": 24
+        },
+        "exercises": {
+          "type": "array",
+          "description": "Up to 14 planned workout exercises or shoot beats"
+        },
+        "vibe": {
+          "type": "string",
+          "enum": ["moody-darkroom", "viral-match-cut", "clean-commercial", "gritty-handheld", "late-night-contrast"],
+          "maxLength": 32
+        },
+        "targetDurationSeconds": { "type": "integer" },
+        "directorNotes": { "type": "string", "maxLength": 1200 },
+        "visualStoryArc": { "type": "string", "maxLength": 1200 },
+        "lightingBlueprint": { "type": "string", "maxLength": 1200 },
+        "shots": {
+          "type": "array",
+          "description": "Up to 18 sequenced A-to-Z scene shots with 3D camera pins, lighting, framing, and filmed status"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "subtitle",
+        "locationId",
+        "workoutPreset",
+        "exercises",
+        "vibe",
+        "targetDurationSeconds",
+        "directorNotes",
+        "visualStoryArc",
+        "lightingBlueprint",
+        "shots",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CarouselStyleRefDocument": {
+      "title": "CarouselStyleRefDocument",
+      "description": "Creator-owned saved typography and visual style reference extracted from screenshots or Instagram links for AI Photo Carousels.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "maxLength": 140 },
+        "role": { "type": "string", "enum": ["font", "visual", "both"], "maxLength": 16 },
+        "creatorHandle": { "type": "string", "maxLength": 80 },
+        "sourceUrl": { "type": "string", "maxLength": 320 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "headlineFont": { "type": "string", "maxLength": 60 },
+        "accentFont": { "type": "string", "maxLength": 60 },
+        "bodyFont": { "type": "string", "maxLength": 60 },
+        "headlineWeight": { "type": "integer" },
+        "headlineTransform": { "type": "string", "enum": ["none", "uppercase", "lowercase"], "maxLength": 16 },
+        "headlineLetterSpacing": { "type": "number" },
+        "headlineSizeRatio": { "type": "integer" },
+        "bodySizeRatio": { "type": "integer" },
+        "primaryColor": { "type": "string", "maxLength": 16 },
+        "accentColor": { "type": "string", "maxLength": 16 },
+        "secondaryColor": { "type": "string", "maxLength": 16 },
+        "defaultScrimType": { "type": "string", "enum": ["none", "bottom", "top", "vignette", "full"], "maxLength": 16 },
+        "defaultScrimOpacity": { "type": "number" },
+        "defaultScrimColor": { "type": "string", "maxLength": 16 },
+        "defaultShadowStrength": { "type": "number" },
+        "defaultAlign": { "type": "string", "enum": ["left", "center", "right"], "maxLength": 16 },
+        "placementBias": { "type": "string", "maxLength": 400 },
+        "visualRules": { "type": "string", "maxLength": 1000 },
+        "typographyNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "role",
+        "tagline",
+        "headlineFont",
+        "accentFont",
+        "bodyFont",
+        "headlineWeight",
+        "headlineTransform",
+        "headlineLetterSpacing",
+        "headlineSizeRatio",
+        "bodySizeRatio",
+        "primaryColor",
+        "accentColor",
+        "secondaryColor",
+        "defaultScrimType",
+        "defaultScrimOpacity",
+        "defaultScrimColor",
+        "defaultShadowStrength",
+        "defaultAlign",
+        "placementBias",
+        "visualRules",
+        "typographyNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CarouselPhotoDocument": {
+      "title": "CarouselPhotoDocument",
+      "description": "Compressed cross-device backup photo for AI Photo Carousel Designer synced across desktop and mobile devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "photoId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": { "type": "string", "maxLength": 180 },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/webp", "image/jpeg", "image/png"],
+          "maxLength": 24
+        },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "byteSize": { "type": "integer" },
+        "dataUrl": { "type": "string", "maxLength": 360000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "photoId",
+        "fileName",
+        "mimeType",
+        "width",
+        "height",
+        "byteSize",
+        "dataUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BrandProfileDocument": {
+      "title": "BrandProfileDocument",
+      "description": "Creator-owned Brand Voice DNA profile (OtterCrew default plus any additional brands).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "handle": { "type": "string", "maxLength": 80 },
+        "niche": { "type": "string", "maxLength": 240 },
+        "avatarColor": { "type": "string", "maxLength": 16 },
+        "isDefault": { "type": "boolean" },
+        "socialLinks": { "type": "object" },
+        "voiceSummary": { "type": "string", "maxLength": 1600 },
+        "toneAttributes": { "type": "array", "items": { "type": "string", "maxLength": 60 } },
+        "speakingStyle": { "type": "string", "maxLength": 1200 },
+        "topPhrases": { "type": "array", "items": { "type": "string", "maxLength": 180 } },
+        "targetAudience": { "type": "string", "maxLength": 1000 },
+        "coreOffer": { "type": "string", "maxLength": 1000 },
+        "avoidRules": { "type": "array", "items": { "type": "string", "maxLength": 220 } },
+        "sampleScripts": { "type": "array", "items": { "type": "string", "maxLength": 2500 } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "name", "handle", "niche", "avatarColor", "socialLinks",
+        "voiceSummary", "toneAttributes", "speakingStyle", "topPhrases",
+        "targetAudience", "coreOffer", "avoidRules", "sampleScripts",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AiBoardDocument": {
+      "title": "AiBoardDocument",
+      "description": "Creator-owned Poppy-style infinite visual AI board with wired groups, cards, mindmaps, and AI chat threads.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 500 },
+        "brandId": { "type": "string", "maxLength": 128 },
+        "folderId": { "type": "string", "maxLength": 128 },
+        "templateId": { "type": "string", "maxLength": 128 },
+        "nodes": { "type": "array", "items": { "type": "object" } },
+        "groups": { "type": "array", "items": { "type": "object" } },
+        "edges": { "type": "array", "items": { "type": "object" } },
+        "viewport": { "type": "object" },
+        "starred": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "title", "description", "brandId", "nodes", "groups", "edges", "viewport",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "VaultItemDocument": {
+      "title": "VaultItemDocument",
+      "description": "Creator-owned Swipe Vault item (viral hooks, breakout videos, carousels, creator references).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandId": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["video", "hook", "script", "creator", "carousel", "note"], "maxLength": 24 },
+        "title": { "type": "string", "maxLength": 180 },
+        "platform": { "type": "string", "enum": ["youtube", "instagram", "tiktok", "linkedin", "x", "web", "other"], "maxLength": 24 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "creatorHandle": { "type": "string", "maxLength": 80 },
+        "content": { "type": "string", "maxLength": 5000 },
+        "whyItWorks": { "type": "string", "maxLength": 1200 },
+        "tags": { "type": "array", "items": { "type": "string", "maxLength": 40 } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "brandId", "kind", "title", "platform", "content", "whyItWorks", "tags",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "InstagramReelContextDocument": {
+      "title": "InstagramReelContextDocument",
+      "description": "Creator-owned Instagram Reel metadata, case-sensitive permalink, custom/AI display title, and attached script/video/summary context for grounded dissection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reelId": { "type": "string", "maxLength": 128 },
+        "shortcode": { "type": "string", "maxLength": 64 },
+        "permalink": { "type": "string", "maxLength": 500 },
+        "caption": { "type": "string", "maxLength": 4000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "mediaUrl": { "type": "string", "maxLength": 1000 },
+        "timestamp": { "type": "string", "maxLength": 60 },
+        "customTitle": { "type": "string", "maxLength": 200 },
+        "aiTopicTitle": { "type": "string", "maxLength": 200 },
+        "linkedScriptId": { "type": "string", "maxLength": 128 },
+        "attachedAnalysisId": { "type": "string", "maxLength": 128 },
+        "attachedTranscript": { "type": "string", "maxLength": 6000 },
+        "attachedHookSummary": { "type": "string", "maxLength": 3000 },
+        "contextSource": {
+          "type": "string",
+          "enum": ["linked_script", "video_analysis", "manual_summary", "caption", "none"],
+          "maxLength": 24
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "shortcode", "permalink", "contextSource", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private creator profile document."
+    },
+    "/users/{userId}/scripts/{scriptId}": {
+      "schema": { "$ref": "#/entities/ScriptDocument" },
+      "description": "Creator-owned short-form production script blueprints."
+    },
+    "/users/{userId}/styles/{styleId}": {
+      "schema": { "$ref": "#/entities/StyleProfileDocument" },
+      "description": "Creator-owned custom Style DNA profiles."
+    },
+    "/users/{userId}/brainstorms/{sessionId}": {
+      "schema": { "$ref": "#/entities/BrainstormDocument" },
+      "description": "Creator-owned guided brainstorming sessions."
+    },
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThreadDocument" },
+      "description": "Creator-owned multi-turn AI Film Director chats."
+    },
+    "/users/{userId}/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/MusicTrackDocument" },
+      "description": "Creator-owned Lyria soundtrack prompts and lyrics metadata."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/VideoAnalysisDocument" },
+      "description": "Creator-owned viral video breakdowns and revenco.film adapted episode ideas."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/IdeaNoteDocument" },
+      "description": "Creator-owned quick-capture idea notes and automatic reminder timestamps."
+    },
+    "/users/{userId}/calendarTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CalendarTaskDocument" },
+      "description": "Creator-owned daily calendar production plans and progress checklist items."
+    },
+    "/users/{userId}/carousels/{deckId}": {
+      "schema": { "$ref": "#/entities/CarouselDeckDocument" },
+      "description": "Creator-owned multi-slide Instagram carousel decks."
+    },
+    "/users/{userId}/carouselBlueprints/{blueprintId}": {
+      "schema": { "$ref": "#/entities/CarouselBlueprintDocument" },
+      "description": "Creator-owned reverse-engineered Instagram carousel blueprints."
+    },
+    "/users/{userId}/sprints/{sprintId}": {
+      "schema": { "$ref": "#/entities/FocusSprintDocument" },
+      "description": "Creator-owned completed focus sprint logs for weekly streaks."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSettingsDocument" },
+      "description": "Creator-owned workspace settings, production goals, preferences, and resume state."
+    },
+    "/users/{userId}/scriptLearnings/{learningId}": {
+      "schema": { "$ref": "#/entities/ScriptLearningDocument" },
+      "description": "Creator-owned AI-analyzed script performance learnings feeding future script, brainstorm, and hook generation."
+    },
+    "/users/{userId}/productionBoards/{boardId}": {
+      "schema": { "$ref": "#/entities/ProductionBoardDocument" },
+      "description": "Creator-owned visual storyboards, darkroom lighting diagrams, freeform project canvases, and second-by-second cue timelines."
+    },
+    "/users/{userId}/sceneLocations/{locationId}": {
+      "schema": { "$ref": "#/entities/SceneLocationDocument" },
+      "description": "Creator-owned mapped filming locations and 3D architectural zones."
+    },
+    "/users/{userId}/scenePlans/{planId}": {
+      "schema": { "$ref": "#/entities/ScenePlanDocument" },
+      "description": "Creator-owned A-to-Z cinematic scene plans pinned onto 3D location maps."
+    },
+    "/users/{userId}/carouselStyleRefs/{refId}": {
+      "schema": { "$ref": "#/entities/CarouselStyleRefDocument" },
+      "description": "Creator-owned typography and visual style references for the AI Photo Carousel Designer."
+    },
+    "/users/{userId}/carouselPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/CarouselPhotoDocument" },
+      "description": "Creator-owned compressed carousel photos synced across desktop and mobile devices."
+    },
+    "/users/{userId}/brandProfiles/{brandId}": {
+      "schema": { "$ref": "#/entities/BrandProfileDocument" },
+      "description": "Creator-owned Brand Voice DNA profiles for multi-brand AI Board workspaces."
+    },
+    "/users/{userId}/aiBoards/{boardId}": {
+      "schema": { "$ref": "#/entities/AiBoardDocument" },
+      "description": "Creator-owned Poppy-style infinite visual AI Boards."
+    },
+    "/users/{userId}/vaultItems/{itemId}": {
+      "schema": { "$ref": "#/entities/VaultItemDocument" },
+      "description": "Creator-owned Swipe Vault hooks, viral posts, and creator references."
+    },
+    "/users/{userId}/instagramReels/{reelDocId}": {
+      "schema": { "$ref": "#/entities/InstagramReelContextDocument" },
+      "description": "Creator-owned Instagram Reel metadata, case-sensitive permalinks, human-readable titles, and attached script/video/summary context."
+    }
+  }
+}

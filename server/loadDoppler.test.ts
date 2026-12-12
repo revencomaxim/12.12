@@ -1,0 +1,198 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  alignSupabaseEnvAliases,
+  loadDopplerSecrets,
+  parseAndApplyDotEnvFile,
+} from './loadDoppler.ts';
+
+test('loadDopplerSecrets returns skipped when DOPPLER_TOKEN is absent', async () => {
+  const env: Record<string, string | undefined> = {};
+  let called = false;
+  const res = await loadDopplerSecrets({
+    env,
+    dotEnvPath: null,
+    silent: true,
+    fetchFn: (async () => {
+      called = true;
+      throw new Error('should not fetch');
+    }) as typeof fetch,
+  });
+
+  assert.deepEqual(res, { status: 'skipped', loadedCount: 0 });
+  assert.equal(called, false);
+});
+
+test('loadDopplerSecrets hydrates missing keys from Doppler, skips metadata, preserves overrides, and aligns Supabase aliases', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'doppler-test-'));
+  const dotEnvFile = path.join(tmpDir, '.env');
+  fs.writeFileSync(
+    dotEnvFile,
+    'DOPPLER_TOKEN=fake_local_token_123\nGEMINI_API_KEY="from_dotenv_should_not_override"\n',
+    'utf8'
+  );
+
+  try {
+    const env: Record<string, string | undefined> = {
+      GEMINI_API_KEY: 'explicit_ai_studio_override',
+    };
+
+    let capturedAuthHeader = '';
+    let capturedUrl = '';
+    const res = await loadDopplerSecrets({
+      env,
+      dotEnvPath: dotEnvFile,
+      silent: true,
+      fetchFn: (async (url: string | URL | Request, init?: RequestInit) => {
+        capturedUrl = String(url);
+        const headers = new Headers(init?.headers);
+        capturedAuthHeader = headers.get('Authorization') || '';
+        return new Response(
+          JSON.stringify({
+            DOPPLER_PROJECT: 'youtumax',
+            DOPPLER_ENVIRONMENT: 'dev',
+            DOPPLER_CONFIG: 'dev',
+            GEMINI_API_KEY: 'doppler_gemini_should_not_override',
+            SCRAPECREATORS_API_KEY: 'sc_live_test_key',
+            SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_from_doppler',
+            SUPABASE_PUBLISHABLE_KEY: 'sb_pub_from_doppler',
+            R2_UPLOAD_WORKER_URL: 'https://worker.example.com',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }) as typeof fetch,
+    });
+
+    assert.equal(
+      capturedUrl,
+      'https://api.doppler.com/v3/configs/config/secrets/download?format=json'
+    );
+    assert.equal(capturedAuthHeader, 'Bearer fake_local_token_123');
+    assert.deepEqual(res, { status: 'loaded', loadedCount: 4 });
+    assert.equal(env.GEMINI_API_KEY, 'explicit_ai_studio_override');
+    assert.equal(env.DOPPLER_PROJECT, undefined);
+    assert.equal(env.DOPPLER_ENVIRONMENT, undefined);
+    assert.equal(env.DOPPLER_CONFIG, undefined);
+    assert.equal(env.SCRAPECREATORS_API_KEY, 'sc_live_test_key');
+    assert.equal(env.SUPABASE_SERVICE_ROLE_KEY, 'sb_secret_from_doppler');
+    assert.equal(env.SUPABASE_SECRET_KEY, 'sb_secret_from_doppler');
+    assert.equal(env.SUPABASE_PUBLISHABLE_KEY, 'sb_pub_from_doppler');
+    assert.equal(env.SUPABASE_ANON_KEY, 'sb_pub_from_doppler');
+    assert.equal(env.R2_UPLOAD_WORKER_URL, 'https://worker.example.com');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('alignSupabaseEnvAliases aligns both directions cleanly', () => {
+  const envA: Record<string, string | undefined> = {
+    SUPABASE_SECRET_KEY: 'sec_1',
+    SUPABASE_ANON_KEY: 'anon_1',
+  };
+  alignSupabaseEnvAliases(envA);
+  assert.equal(envA.SUPABASE_SERVICE_ROLE_KEY, 'sec_1');
+  assert.equal(envA.SUPABASE_PUBLISHABLE_KEY, 'anon_1');
+});
+
+test('loadDopplerSecrets handles HTTP failure and network errors safely without crashing', async () => {
+  const env1: Record<string, string | undefined> = {
+    DOPPLER_TOKEN: 'fake_token_err',
+  };
+  const resHttp = await loadDopplerSecrets({
+    env: env1,
+    dotEnvPath: null,
+    silent: true,
+    fetchFn: (async () => new Response('Unauthorized', { status: 401 })) as typeof fetch,
+  });
+  assert.deepEqual(resHttp, { status: 'error', loadedCount: 0 });
+
+  const env2: Record<string, string | undefined> = {
+    DOPPLER_TOKEN: 'fake_token_timeout',
+  };
+  const resNet = await loadDopplerSecrets({
+    env: env2,
+    dotEnvPath: null,
+    silent: true,
+    fetchFn: (async () => {
+      throw new Error('Request timed out');
+    }) as typeof fetch,
+  });
+  assert.deepEqual(resNet, { status: 'error', loadedCount: 0 });
+});
+
+test('parseAndApplyDotEnvFile fills only missing keys and preserves quotes cleanly', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dotenv-parse-'));
+  const dotEnvFile = path.join(tmpDir, '.env');
+  fs.writeFileSync(
+    dotEnvFile,
+    '# comment\nEXISTING=new_val\nNEW_VAR="hello"\nSINGLE_VAR=\'world\'\n',
+    'utf8'
+  );
+  try {
+    const env: Record<string, string | undefined> = { EXISTING: 'keep_me' };
+    const count = parseAndApplyDotEnvFile(dotEnvFile, env);
+    assert.equal(count, 2);
+    assert.equal(env.EXISTING, 'keep_me');
+    assert.equal(env.NEW_VAR, 'hello');
+    assert.equal(env.SINGLE_VAR, 'world');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('testR2WriteHealth retries with Doppler secret on HTTP 401 and self-heals runtime env', async () => {
+  const { testR2WriteHealth } = await import('../src/services/r2Media.ts');
+  const prevUrl = process.env.R2_UPLOAD_WORKER_URL;
+  const prevSecret = process.env.R2_UPLOAD_SECRET;
+  const prevToken = process.env.DOPPLER_TOKEN;
+
+  try {
+    process.env.DOPPLER_TOKEN = 'fake_r2_recovery_token';
+    process.env.R2_UPLOAD_WORKER_URL = 'https://worker.example.com';
+    process.env.R2_UPLOAD_SECRET = 'stale_container_secret';
+
+    await loadDopplerSecrets({
+      dotEnvPath: null,
+      silent: true,
+      fetchFn: (async () =>
+        new Response(
+          JSON.stringify({
+            R2_UPLOAD_WORKER_URL: 'https://worker.example.com',
+            R2_UPLOAD_SECRET: 'fresh_doppler_secret',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )) as typeof fetch,
+    });
+
+    // Boot preserves existing process.env override without clobbering
+    assert.equal(process.env.R2_UPLOAD_SECRET, 'stale_container_secret');
+
+    const sentSecrets: string[] = [];
+    const health = await testR2WriteHealth({
+      fetchImpl: (async (_url: string | URL | Request, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        const secret = headers.get('x-upload-secret') || '';
+        sentSecrets.push(secret);
+        if (secret === 'fresh_doppler_secret') {
+          return new Response('ok', { status: 200 });
+        }
+        return new Response('Unauthorized', { status: 401 });
+      }) as typeof fetch,
+    });
+
+    assert.equal(health.r2Ok, true);
+    assert.deepEqual(sentSecrets, ['stale_container_secret', 'fresh_doppler_secret']);
+    assert.equal(process.env.R2_UPLOAD_SECRET, 'fresh_doppler_secret');
+  } finally {
+    if (prevUrl === undefined) delete process.env.R2_UPLOAD_WORKER_URL;
+    else process.env.R2_UPLOAD_WORKER_URL = prevUrl;
+    if (prevSecret === undefined) delete process.env.R2_UPLOAD_SECRET;
+    else process.env.R2_UPLOAD_SECRET = prevSecret;
+    if (prevToken === undefined) delete process.env.DOPPLER_TOKEN;
+    else process.env.DOPPLER_TOKEN = prevToken;
+  }
+});
+

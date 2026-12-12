@@ -1,0 +1,535 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTuMax — Strategy Board</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'obsidian-slate': '#0B0E11',
+        'dot-grid': '#1A222B',
+        'elevated-charcoal': '#13181E',
+        'hairline-border': '#222B35',
+        'petrol-teal-deep': '#123138',
+        'petrol-teal': '#1D4D57',
+        'tungsten-amber': '#E89D3C',
+        'on-tungsten-amber': '#0B0E11',
+        'sage-emerald': '#38B27A',
+        'rec-crimson': '#E04F4F',
+        'text-primary': '#F3F5F7',
+        'text-secondary': '#8D99A6',
+        'surface': '#0B0E11',
+        'on-surface': '#F3F5F7',
+        'surface-elevated': '#13181E',
+        'on-surface-elevated': '#F3F5F7',
+        'on-surface-variant': '#8D99A6',
+        'primary': '#E89D3C',
+        'on-primary': '#0B0E11',
+        'secondary': '#1D4D57',
+        'on-secondary': '#F3F5F7',
+        'secondary-container': '#123138',
+        'on-secondary-container': '#F3F5F7',
+        'outline': '#222B35',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'card': '10px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'label': ['"Barlow Condensed"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'label-condensed-lg': ['16px', { lineHeight: '20px', letterSpacing: '1.2px', fontWeight: '700' }],
+        'label-condensed-sm': ['12px', { lineHeight: '16px', letterSpacing: '1px', fontWeight: '700' }],
+        'label-condensed-xs': ['11px', { lineHeight: '14px', letterSpacing: '0.9px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'panel-slide': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'panel-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'panel-slide': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .canvas-dot-grid {
+      background-color: #0B0E11;
+      background-image: radial-gradient(#1A222B 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+  </style>
+</head>
+<body class="bg-obsidian-slate text-text-primary font-body antialiased selection:bg-tungsten-amber selection:text-on-tungsten-amber">
+  <div class="min-h-[1024px] flex flex-col bg-obsidian-slate" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Minimal Top Bar (56px height, 3 clean zones only) -->
+    <header class="h-14 shrink-0 bg-elevated-charcoal border-b border-hairline-border px-gutter-lg flex items-center justify-between gap-gutter-md relative z-30">
+      <!-- Left Zone: Hamburger + Board Title Dropdown + Overflow Menu -->
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open navigation menu" class="inline-flex items-center justify-center w-8 h-8 rounded-sm text-text-secondary hover:text-text-primary hover:bg-obsidian-slate transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tungsten-amber">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+        </button>
+
+        <div class="relative">
+          <button id="board-dropdown-btn" type="button" aria-haspopup="listbox" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm hover:bg-obsidian-slate text-text-primary transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tungsten-amber">
+            <span class="font-title text-title-md text-text-primary whitespace-nowrap" data-design-text-token="title-md">Strategy Board</span>
+            <span class="material-symbols-outlined text-title-md text-text-secondary" aria-hidden="true">keyboard_arrow_down</span>
+          </button>
+          <div id="board-dropdown-menu" class="hidden absolute left-0 top-full mt-gutter-xs w-52 bg-elevated-charcoal border border-hairline-border rounded-card p-gutter-xs z-40" role="listbox" aria-label="Switch board">
+            <button type="button" class="w-full text-left px-gutter-md py-gutter-sm rounded-sm bg-petrol-teal-deep text-text-primary font-label text-label-sm flex items-center justify-between">
+              <span>Strategy Board</span>
+              <span class="font-mono text-mono-sm text-tungsten-amber">ACTIVE</span>
+            </button>
+            <button type="button" class="w-full text-left px-gutter-md py-gutter-sm rounded-sm text-text-secondary hover:text-text-primary hover:bg-obsidian-slate font-label text-label-sm">
+              Q4 Lighting Series
+            </button>
+            <button type="button" class="w-full text-left px-gutter-md py-gutter-sm rounded-sm text-text-secondary hover:text-text-primary hover:bg-obsidian-slate font-label text-label-sm">
+              Camera Rig Breakdowns
+            </button>
+          </div>
+        </div>
+
+        <div class="relative">
+          <button id="overflow-menu-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Board actions" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center justify-center w-8 h-8 rounded-sm text-text-secondary hover:text-text-primary hover:bg-obsidian-slate transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tungsten-amber">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">more_horiz</span>
+          </button>
+          <div id="overflow-menu" role="menu" class="hidden absolute left-0 top-full mt-gutter-xs w-52 bg-elevated-charcoal border border-hairline-border rounded-card p-gutter-xs z-40">
+            <button type="button" role="menuitem" class="w-full text-left px-gutter-md py-gutter-sm rounded-sm text-text-primary hover:bg-obsidian-slate font-label text-label-sm flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-text-secondary" aria-hidden="true">ios_share</span>
+              <span>Share</span>
+            </button>
+            <button type="button" role="menuitem" class="w-full text-left px-gutter-md py-gutter-sm rounded-sm text-text-primary hover:bg-obsidian-slate font-label text-label-sm flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-text-secondary" aria-hidden="true">fullscreen</span>
+              <span>Full Screen</span>
+            </button>
+            <button type="button" role="menuitem" class="w-full text-left px-gutter-md py-gutter-sm rounded-sm text-text-primary hover:bg-obsidian-slate font-label text-label-sm flex items-center justify-between gap-gutter-sm">
+              <span class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-title-md text-text-secondary" aria-hidden="true">keyboard</span>
+                <span>Keyboard Shortcuts</span>
+              </span>
+              <kbd class="font-mono text-mono-sm text-text-secondary">?</kbd>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Zone: Slim Quick-Search Pill -->
+      <div class="hidden sm:flex flex-1 justify-center max-w-md">
+        <label data-component-id="input-field-search" data-component-type="input-field" data-component-variant="search" class="w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-obsidian-slate border border-hairline-border focus-within:border-tungsten-amber transition-colors duration-state-change ease-state-change">
+          <span class="flex items-center gap-gutter-sm flex-1 min-w-0">
+            <span class="material-symbols-outlined text-title-md text-text-secondary" aria-hidden="true">search</span>
+            <input id="quick-search-input" type="search" placeholder="Search Reels, scripts, or tools..." aria-label="Search Reels, scripts, or tools" class="w-full bg-transparent border-0 p-0 text-body-sm text-text-primary placeholder:text-text-secondary focus:ring-0">
+          </span>
+          <kbd class="px-gutter-sm py-gutter-xs rounded-sm bg-elevated-charcoal border border-hairline-border font-mono text-mono-sm text-text-secondary shrink-0" data-design-text-token="mono-sm">⌘K</kbd>
+        </label>
+      </div>
+
+      <!-- Right Zone: Sage Emerald Status + Tungsten Amber AI Agent Pill -->
+      <div class="flex items-center gap-gutter-md shrink-0">
+        <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="hidden md:inline-flex items-center gap-gutter-xs text-text-secondary font-mono text-mono-sm">
+          <span class="w-2 h-2 rounded-full bg-sage-emerald" aria-hidden="true"></span>
+          <span data-design-text-token="mono-sm">Systems OK</span>
+        </span>
+
+        <button id="top-agent-toggle" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" aria-pressed="true" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-tungsten-amber text-on-tungsten-amber font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tungsten-amber">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">auto_awesome</span>
+          <span data-design-text-token="label-sm">AI Agent</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split Workspace -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0">
+
+      <!-- Left (~72%): Main Spatial Canvas -->
+      <main class="flex-1 canvas-dot-grid relative overflow-y-auto p-gutter-xl lg:p-section flex flex-col justify-between">
+
+        <!-- Spatial Canvas Arrangement -->
+        <div class="relative max-w-5xl mx-auto w-full my-auto">
+
+          <!-- Subtle Hairline Connectors (Desktop only) -->
+          <svg class="hidden lg:block absolute inset-0 w-full h-full pointer-events-none z-0" viewBox="0 0 960 660" fill="none" aria-hidden="true">
+            <!-- Connector: Card 1 (Reel) -> Card 2 (Breakdown) -->
+            <path d="M 272 175 L 348 175" stroke="#E89D3C" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="4 4"></path>
+            <circle cx="272" cy="175" r="3" fill="#E89D3C"></circle>
+            <circle cx="348" cy="175" r="3" fill="#E89D3C"></circle>
+
+            <!-- Connector: Card 2 (Breakdown) -> Card 3 (Script) -->
+            <path d="M 600 328 L 600 378 L 280 378 L 280 416" stroke="#222B35" stroke-width="1"></path>
+            <circle cx="600" cy="328" r="3" fill="#222B35"></circle>
+            <circle cx="280" cy="416" r="3" fill="#222B35"></circle>
+
+            <!-- Connector: Card 3 (Script) -> Card 4 (Priority Notes) -->
+            <path d="M 552 515 L 616 515" stroke="#222B35" stroke-width="1"></path>
+            <circle cx="552" cy="515" r="3" fill="#222B35"></circle>
+            <circle cx="616" cy="515" r="3" fill="#222B35"></circle>
+          </svg>
+
+          <!-- 4 Crisp Workspace Cards Grid -->
+          <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+            <!-- Card 1: Pinned VideoRadar Reel (Selected: 1px Tungsten Amber border) -->
+            <article data-canvas-card="reel" data-selected="true" data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="lg:col-span-4 bg-elevated-charcoal border border-tungsten-amber rounded-card p-gutter-md flex flex-col gap-gutter-md cursor-pointer transition-colors duration-state-change ease-state-change">
+              <header class="flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="font-label text-label-condensed-xs uppercase text-tungsten-amber" data-design-text-token="label-condensed-xs">PINNED REEL</span>
+                  <span class="font-body text-label-sm text-text-primary truncate" data-design-text-token="label-sm">@blake.ridder</span>
+                </div>
+                <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="px-gutter-sm py-gutter-xs rounded-sm bg-tungsten-amber text-on-tungsten-amber font-mono text-mono-sm tabular-nums shrink-0">
+                  <span data-design-text-token="mono-sm">4.8x</span>
+                </span>
+              </header>
+
+              <!-- 9:16 Moody Cinema Thumbnail -->
+              <div class="relative w-full aspect-[9/16] max-h-72 rounded-sm overflow-hidden border border-hairline-border bg-obsidian-slate">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCI8rpm0lsX9_0kspHyvV1iDMCBSmH3IAjqeLfutFfXDIsc52v7nP7hzidk0BnlGiRAAlWt2SHcZxcIVtH2ou6OGyNYMF7dUGD_tdCGyDkuXcNnEzp6O2riRCIESnJapTWdW3Ttc93kYorLKB6mznNc_eXq7DeC5ZBC-Mo7O7wXdxjzgKhYvJNtYOTW31u6fUkTThf2eiy9RzuyabXPGI1T40AgSMUXlLivcp4qqpWGEAi-ECz12Tzp96I" alt="Moody rooftop cinema camera setup frame from @blake.ridder Reel" class="w-full h-full object-cover">
+                <div class="absolute bottom-gutter-sm left-gutter-sm px-gutter-sm py-gutter-xs rounded-sm bg-obsidian-slate/90 border border-hairline-border">
+                  <span class="font-mono text-mono-sm text-text-primary tabular-nums" data-design-text-token="mono-sm">00:34</span>
+                </div>
+              </div>
+
+              <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-hairline-border">
+                <span class="font-mono text-mono-sm text-text-secondary tabular-nums" data-design-text-token="mono-sm">1.2M VIEWS · 12.9% ENG</span>
+                <span class="w-2 h-2 rounded-full bg-tungsten-amber shrink-0" title="Selected for AI Agent"></span>
+              </footer>
+            </article>
+
+            <!-- Card 2: Video Breakdown Card (Selected: 1px Tungsten Amber border) -->
+            <article data-canvas-card="breakdown" data-selected="true" data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="lg:col-span-8 bg-elevated-charcoal border border-tungsten-amber rounded-card p-gutter-lg flex flex-col gap-gutter-lg cursor-pointer transition-colors duration-state-change ease-state-change">
+              <header class="flex items-center justify-between gap-gutter-sm pb-gutter-md border-b border-hairline-border">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="shrink-0 whitespace-nowrap px-gutter-sm py-gutter-xs rounded-sm bg-petrol-teal-deep border border-petrol-teal font-label text-label-condensed-xs uppercase text-text-primary" data-design-text-token="label-condensed-xs">VIDEO BREAKDOWN</span>
+                  <h2 class="font-title text-title-md text-text-primary" data-design-text-token="title-md">Why Cheap Lights Look Like Cinema</h2>
+                </div>
+                <span class="shrink-0 font-mono text-mono-sm text-tungsten-amber tabular-nums" data-design-text-token="mono-sm">SELECTED</span>
+              </header>
+
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-lg">
+                <!-- Hook Formula -->
+                <div class="md:col-span-4 flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-condensed-sm uppercase text-text-secondary" data-design-text-token="label-condensed-sm">HOOK FORMULA</span>
+                  <p class="font-body text-body-sm text-text-primary text-pretty" data-design-text-token="body-sm">
+                    Cold-open gear myth debunked in frame one while adjusting a practical tungsten bulb by hand.
+                  </p>
+                </div>
+
+                <!-- Pacing Beat Sheet -->
+                <div class="md:col-span-5 flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-condensed-sm uppercase text-text-secondary whitespace-nowrap" data-design-text-token="label-condensed-sm">PACING BEAT SHEET (0:00–0:03)</span>
+                  <ul class="flex flex-col gap-gutter-xs font-mono text-mono-sm text-text-secondary tabular-nums">
+                    <li class="flex justify-between gap-gutter-sm">
+                      <span class="text-tungsten-amber shrink-0 whitespace-nowrap">0:00–0:01</span>
+                      <span class="font-body text-text-primary text-right">Hard shutter snap</span>
+                    </li>
+                    <li class="flex justify-between gap-gutter-sm">
+                      <span class="text-tungsten-amber shrink-0 whitespace-nowrap">0:01–0:02</span>
+                      <span class="font-body text-text-primary text-right">Price tag reveal</span>
+                    </li>
+                    <li class="flex justify-between gap-gutter-sm">
+                      <span class="text-tungsten-amber shrink-0 whitespace-nowrap">0:02–0:03</span>
+                      <span class="font-body text-text-primary text-right">A/B grade whip</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <!-- Contrast Mechanism -->
+                <div class="md:col-span-3 flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-condensed-sm uppercase text-text-secondary" data-design-text-token="label-condensed-sm">CONTRAST MECHANISM</span>
+                  <p class="font-body text-body-sm text-text-primary text-pretty" data-design-text-token="body-sm">
+                    Splits flat overhead LED against a 2700K tungsten key with negative fill.
+                  </p>
+                </div>
+              </div>
+            </article>
+
+            <!-- Card 3: Shoot-Ready Script Card -->
+            <article data-canvas-card="script" data-selected="false" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="lg:col-span-7 bg-elevated-charcoal border border-hairline-border hover:border-petrol-teal rounded-card p-gutter-lg flex flex-col gap-gutter-md cursor-pointer transition-colors duration-state-change ease-state-change">
+              <header class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-hairline-border">
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="shrink-0 whitespace-nowrap px-gutter-sm py-gutter-xs rounded-sm bg-petrol-teal-deep font-label text-label-condensed-xs uppercase text-text-primary" data-design-text-token="label-condensed-xs">SHOOT-READY SCRIPT</span>
+                  <h2 class="font-title text-title-sm text-text-primary" data-design-text-token="title-sm">One-Light Studio Illusion</h2>
+                </div>
+                <span class="shrink-0 font-mono text-mono-sm text-text-secondary tabular-nums" data-design-text-token="mono-sm">EST. 0:28</span>
+              </header>
+
+              <div class="grid grid-cols-2 gap-gutter-lg">
+                <div class="font-label text-label-condensed-xs uppercase text-text-secondary" data-design-text-token="label-condensed-xs">SPOKEN LINE</div>
+                <div class="font-label text-label-condensed-xs uppercase text-text-secondary" data-design-text-token="label-condensed-xs">SHOT / LIGHTING</div>
+
+                <p class="font-body text-body-sm text-text-primary text-pretty" data-design-text-token="body-sm">
+                  &#34;You don&#39;t need a $1,200 key light—you need to turn off the ceiling fan.&#34;
+                </p>
+                <p class="font-body text-body-sm text-text-secondary text-pretty" data-design-text-token="body-sm">
+                  35mm CU · Overhead Practical OFF, 2700K Desk Lamp + 4x4 Black Floppy
+                </p>
+
+                <p class="font-body text-body-sm text-text-primary text-pretty" data-design-text-token="body-sm">
+                  &#34;Watch what happens to skin tone the second we flag the spill.&#34;
+                </p>
+                <p class="font-body text-body-sm text-text-secondary text-pretty" data-design-text-token="body-sm">
+                  Lock-off A/B · Drop exposure -1.3 stops, push rim +15%
+                </p>
+              </div>
+            </article>
+
+            <!-- Card 4: Priority Notes & Timeline Card -->
+            <article data-canvas-card="notes" data-selected="false" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="lg:col-span-5 bg-elevated-charcoal border border-hairline-border hover:border-petrol-teal rounded-card p-gutter-lg flex flex-col gap-gutter-md cursor-pointer transition-colors duration-state-change ease-state-change">
+              <header class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-hairline-border">
+                <span class="font-label text-label-condensed-sm uppercase text-text-secondary" data-design-text-token="label-condensed-sm">PRIORITY NOTES &amp; TIMELINE</span>
+                <span class="material-symbols-outlined text-title-md text-text-secondary" aria-hidden="true">checklist</span>
+              </header>
+
+              <ul class="flex flex-col gap-gutter-sm">
+                <li class="flex items-start gap-gutter-sm">
+                  <input type="checkbox" checked class="mt-0.5 rounded-sm bg-obsidian-slate border-hairline-border text-tungsten-amber focus:ring-tungsten-amber">
+                  <span class="font-body text-body-sm text-text-secondary line-through" data-design-text-token="body-sm">Pull 3 rooftop B-roll LUTs in Resolve</span>
+                </li>
+                <li class="flex items-start gap-gutter-sm">
+                  <input type="checkbox" class="mt-0.5 rounded-sm bg-obsidian-slate border-hairline-border text-tungsten-amber focus:ring-tungsten-amber">
+                  <span class="font-body text-body-sm text-text-primary" data-design-text-token="body-sm">Record 0:00–0:03 cold-open mic test</span>
+                </li>
+                <li class="flex items-start gap-gutter-sm">
+                  <input type="checkbox" class="mt-0.5 rounded-sm bg-obsidian-slate border-hairline-border text-tungsten-amber focus:ring-tungsten-amber">
+                  <span class="font-body text-body-sm text-text-primary" data-design-text-token="body-sm">Export 9:16 + 4:5 safe-zone crop</span>
+                </li>
+              </ul>
+
+              <footer class="pt-gutter-sm border-t border-hairline-border flex items-center justify-between">
+                <span class="px-gutter-sm py-gutter-xs rounded-sm bg-obsidian-slate border border-hairline-border font-mono text-mono-sm text-text-secondary tabular-nums" data-design-text-token="mono-sm">Upcoming: 2d · 1 carried</span>
+                <span class="font-mono text-mono-sm text-sage-emerald" data-design-text-token="mono-sm">ON TRACK</span>
+              </footer>
+            </article>
+
+          </div>
+        </div>
+
+        <!-- Collapsed Bottom Command Bar (ONLY visible when Right AI Agent Panel is collapsed) -->
+        <div id="collapsed-agent-bar" class="hidden max-w-2xl w-full mx-auto mt-gutter-xl bg-elevated-charcoal border border-hairline-border rounded-full px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm flex-1 min-w-0">
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-petrol-teal-deep border border-petrol-teal font-mono text-mono-sm text-text-primary shrink-0">2 cards</span>
+            <input id="collapsed-agent-input" type="text" placeholder="Ask AI Agent about this board..." aria-label="Ask AI Agent about this board" class="w-full bg-transparent border-0 p-0 text-body-sm text-text-primary placeholder:text-text-secondary focus:ring-0">
+          </div>
+          <div class="flex items-center gap-gutter-xs shrink-0">
+            <button id="expand-agent-btn" type="button" aria-label="Expand AI Agent panel" class="inline-flex items-center justify-center w-8 h-8 rounded-full text-text-secondary hover:text-text-primary hover:bg-obsidian-slate transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_full</span>
+            </button>
+            <button type="button" aria-label="Send prompt to AI Agent" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-tungsten-amber text-on-tungsten-amber hover:opacity-90 transition-opacity duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_upward</span>
+            </button>
+          </div>
+        </div>
+
+      </main>
+
+      <!-- Embedded Right-Side AI Agent Panel (380px width on desktop, slide-up sheet on <1024px) -->
+      <aside id="ai-agent-panel" aria-label="AI Agent" class="w-full lg:w-[380px] shrink-0 bg-elevated-charcoal border-t lg:border-t-0 lg:border-l border-hairline-border flex flex-col justify-between">
+        <!-- Panel Header -->
+        <div class="px-gutter-lg py-gutter-md border-b border-hairline-border flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-label text-label-condensed-lg uppercase text-text-primary" data-design-text-token="label-condensed-lg">AI AGENT</span>
+            <span id="selected-context-pill" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-petrol-teal-deep border border-petrol-teal text-text-primary font-mono text-mono-sm tabular-nums">
+              <span data-design-text-token="mono-sm">2 cards selected</span>
+            </span>
+          </div>
+          <button id="collapse-agent-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Collapse AI Agent panel" class="inline-flex items-center justify-center w-8 h-8 rounded-sm text-text-secondary hover:text-text-primary hover:bg-obsidian-slate transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tungsten-amber">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+
+        <!-- Panel Body: High-Signal Synthesis Thread -->
+        <div class="flex-1 overflow-y-auto p-gutter-lg flex flex-col gap-gutter-lg">
+          <!-- User Prompt Bubble -->
+          <div class="self-end max-w-[85%] bg-obsidian-slate border border-hairline-border rounded-card px-gutter-md py-gutter-sm">
+            <p class="font-body text-body-sm text-text-primary text-balance" data-design-text-token="body-sm">
+              Combine @blake.ridder&#39;s 4.8x outlier pacing with our lighting breakdown into a fresh hook.
+            </p>
+          </div>
+
+          <!-- AI Agent Synthesis Response -->
+          <div class="flex flex-col gap-gutter-md bg-obsidian-slate border border-hairline-border rounded-card p-gutter-md">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-condensed-xs uppercase text-tungsten-amber" data-design-text-token="label-condensed-xs">SYNTHESIS · 2 SOURCES</span>
+              <span class="font-mono text-mono-sm text-text-secondary tabular-nums" data-design-text-token="mono-sm">0:00–0:03</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <h3 class="font-title text-title-sm text-text-primary" data-design-text-token="title-sm">
+                Angle: &#34;The $14 Practical vs. $1,200 Key&#34;
+              </h3>
+              <p class="font-body text-body-sm text-text-secondary text-pretty" data-design-text-token="body-sm">
+                Open on a tight 35mm frame in near-darkness. Snap a single 2700K desk lamp on at 0:01 while killing the overhead LED—delivering the gear myth line before the cut.
+              </p>
+            </div>
+
+            <div class="border-t border-hairline-border pt-gutter-sm flex flex-col gap-gutter-xs font-mono text-mono-sm text-text-secondary tabular-nums">
+              <div class="flex justify-between">
+                <span class="text-tungsten-amber">BEAT 01</span>
+                <span class="font-body text-text-primary">Switch click + negative fill</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-tungsten-amber">BEAT 02</span>
+                <span class="font-body text-text-primary">A/B waveform + skin tone</span>
+              </div>
+            </div>
+
+            <div class="pt-gutter-xs">
+              <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm bg-elevated-charcoal border border-hairline-border text-text-primary font-label text-label-sm hover:border-tungsten-amber transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tungsten-amber">
+                <span data-design-text-token="label-sm">+ Drop to Board</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel Footer (The ONLY AI input on screen while panel is open) -->
+        <div class="p-gutter-lg border-t border-hairline-border flex flex-col gap-gutter-md bg-elevated-charcoal">
+          <!-- 3 Compact Quick-Action Chips -->
+          <div class="flex flex-wrap gap-gutter-xs">
+            <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-obsidian-slate border border-hairline-border text-text-secondary font-label text-label-sm hover:text-text-primary hover:border-tungsten-amber transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-sm">Synthesize Selected</span>
+            </button>
+            <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-obsidian-slate border border-hairline-border text-text-secondary font-label text-label-sm hover:text-text-primary hover:border-tungsten-amber transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-sm">Shoot-Ready Script</span>
+            </button>
+            <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-obsidian-slate border border-hairline-border text-text-secondary font-label text-label-sm hover:text-text-primary hover:border-tungsten-amber transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-sm">Find Niche Outliers</span>
+            </button>
+          </div>
+
+          <!-- Clean Prompt Input + Tungsten Amber Send Button -->
+          <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-card bg-obsidian-slate border border-hairline-border focus-within:border-tungsten-amber transition-colors duration-state-change ease-state-change">
+            <input id="agent-prompt-input" type="text" placeholder="Ask AI Agent about this board..." aria-label="Ask AI Agent about this board" class="flex-1 min-w-0 bg-transparent border-0 p-0 text-body-sm text-text-primary placeholder:text-text-secondary focus:ring-0">
+            <button type="button" aria-label="Send prompt to AI Agent" class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-tungsten-amber text-on-tungsten-amber hover:opacity-90 transition-opacity duration-state-change ease-state-change shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tungsten-amber">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_upward</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const boardBtn = document.getElementById('board-dropdown-btn');
+      const boardMenu = document.getElementById('board-dropdown-menu');
+      const overflowBtn = document.getElementById('overflow-menu-btn');
+      const overflowMenu = document.getElementById('overflow-menu');
+
+      if (boardBtn && boardMenu) {
+        boardBtn.addEventListener('click', function () {
+          const isHidden = boardMenu.classList.contains('hidden');
+          boardMenu.classList.toggle('hidden', !isHidden);
+          boardBtn.setAttribute('aria-expanded', String(isHidden));
+          if (overflowMenu) overflowMenu.classList.add('hidden');
+        });
+      }
+
+      if (overflowBtn && overflowMenu) {
+        overflowBtn.addEventListener('click', function () {
+          const isHidden = overflowMenu.classList.contains('hidden');
+          overflowMenu.classList.toggle('hidden', !isHidden);
+          overflowBtn.setAttribute('aria-expanded', String(isHidden));
+          if (boardMenu) boardMenu.classList.add('hidden');
+        });
+      }
+
+      const panel = document.getElementById('ai-agent-panel');
+      const collapsedBar = document.getElementById('collapsed-agent-bar');
+      const collapseBtn = document.getElementById('collapse-agent-btn');
+      const expandBtn = document.getElementById('expand-agent-btn');
+      const topToggleBtn = document.getElementById('top-agent-toggle');
+
+      function setAgentOpen(open) {
+        if (!panel || !collapsedBar || !topToggleBtn) return;
+        panel.classList.toggle('hidden', !open);
+        collapsedBar.classList.toggle('hidden', open);
+        topToggleBtn.setAttribute('aria-pressed', String(open));
+        if (open) {
+          topToggleBtn.classList.add('bg-tungsten-amber', 'text-on-tungsten-amber');
+          topToggleBtn.classList.remove('bg-obsidian-slate', 'text-text-secondary', 'border', 'border-hairline-border');
+        } else {
+          topToggleBtn.classList.remove('bg-tungsten-amber', 'text-on-tungsten-amber');
+          topToggleBtn.classList.add('bg-obsidian-slate', 'text-text-secondary', 'border', 'border-hairline-border');
+        }
+      }
+
+      if (collapseBtn) collapseBtn.addEventListener('click', function () { setAgentOpen(false); });
+      if (expandBtn) expandBtn.addEventListener('click', function () { setAgentOpen(true); });
+      if (topToggleBtn) {
+        topToggleBtn.addEventListener('click', function () {
+          const isCurrentlyOpen = !panel.classList.contains('hidden');
+          setAgentOpen(!isCurrentlyOpen);
+        });
+      }
+
+      // Interactive canvas card selection updating "X cards selected"
+      const cards = document.querySelectorAll('[data-canvas-card]');
+      const contextPillText = document.querySelector('#selected-context-pill span');
+      cards.forEach(function (card) {
+        card.addEventListener('click', function (e) {
+          if (e.target && e.target.tagName === 'INPUT') return;
+          const selected = card.getAttribute('data-selected') === 'true';
+          card.setAttribute('data-selected', String(!selected));
+          card.classList.toggle('border-tungsten-amber', !selected);
+          card.classList.toggle('border-hairline-border', selected);
+          const count = document.querySelectorAll('[data-canvas-card][data-selected="true"]').length;
+          if (contextPillText) {
+            contextPillText.textContent = count + (count === 1 ? ' card selected' : ' cards selected');
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

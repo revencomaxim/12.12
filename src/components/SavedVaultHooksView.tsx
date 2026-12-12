@@ -1,0 +1,349 @@
+import React, { useState } from 'react';
+import {
+  Bookmark,
+  BookOpen,
+  FileText,
+  Inbox,
+  Kanban,
+  Zap,
+} from 'lucide-react';
+import type { AuthUser as User } from '../types/auth';
+import { ReelsResearchFeedView } from './ReelsResearchFeedView';
+import { VaultHookBankView, type QuickPickSubjectChip } from './VaultHookBankView';
+import { ReferenceVaultView } from './ReferenceVaultView';
+import {
+  InstagramDmInboxView,
+  type DmTailoredConceptItem,
+} from './InstagramDmInboxView';
+import { PipelineBoardSection } from './PipelineBoardSection';
+import { GoogleDocsView } from './GoogleDocsView';
+import type {
+  DissectReelPayload,
+  GlobalReelItem,
+  ReelWorkspaceTransferPayload,
+} from '../types/reelsFeed';
+import type {
+  GoogleDocExportResult,
+  ProductionStage,
+  ScriptBlueprint,
+  StyleDNA,
+} from '../types/script';
+import type { CarouselDeck } from '../utils/carouselUtils';
+import type { AiBoard } from '../types/aiBoard';
+import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
+import type { LibrarySubTab } from '../utils/mobileNavUtils';
+
+export type VaultTabId = 'reels' | 'hooks' | 'blueprints' | 'dm-inbox' | 'pipeline' | 'docs';
+
+interface SavedVaultHooksViewProps {
+  initialTab?: LibrarySubTab;
+  controlledTab?: VaultTabId;
+  hideInternalTabs?: boolean;
+  user: User | null;
+  accessToken: string | null;
+  isSigningIn: boolean;
+  authError: string | null;
+  onSignIn: () => Promise<void>;
+  onSignOut: () => Promise<void>;
+  defaultNicheLabel?: string;
+  savedScripts: ScriptBlueprint[];
+  referenceScripts: ScriptBlueprint[];
+  styleProfiles: StyleDNA[];
+  activeStyleId: string;
+  activeStyle: StyleDNA;
+  carouselDecks: CarouselDeck[];
+  aiBoards: AiBoard[];
+  activeAiBoardId: string;
+  docsSelectedScriptId: string;
+  onSelectDocsScriptId: (id: string) => void;
+  exportHistory: GoogleDocExportResult[];
+  onRecordExport: (entry: GoogleDocExportResult) => void;
+  onSelectStyle: (id: string) => void;
+  onAddStyleProfile: (profile: StyleDNA) => void;
+  onCloneToStudio: (refScript: ScriptBlueprint) => void;
+  onBrainstormFromReference: (refScript: ScriptBlueprint) => void;
+  examplePackLoaded: boolean;
+  onLoadExamplePack: () => void;
+  ultraEcoMode: boolean;
+  seriesModeEnabled: boolean;
+  cameraGear?: string;
+  nicheSummary?: string;
+  quickPickSubjects: QuickPickSubjectChip[];
+  onDissectReelIntoScript: (payload: DissectReelPayload) => void;
+  onSendReelToVideoAnalyzer: (payload: ReelWorkspaceTransferPayload) => void;
+  onSendReelToBoardAgent: (payload: ReelWorkspaceTransferPayload) => void;
+  onAddReelToBoard: (reel: GlobalReelItem) => Promise<void> | void;
+  onAdaptReelInStudio?: (reel: GlobalReelItem) => void;
+  onBuildBlueprintInStudio?: (script: ScriptBlueprint) => void;
+  onSendHookToBoard: (payload: {
+    title: string;
+    content: string;
+    categoryTag: string;
+  }) => void;
+  onOpenHookInStudio: (payload: {
+    subject: string;
+    variation: any;
+    sourceTemplate: string;
+    category: string;
+    productionFormat: any;
+  }) => void;
+  onOpenSettingsIntegrations: () => void;
+  onNotify: (msg: string) => void;
+  onSendDmConceptToBoard: (payload: {
+    concept: DmTailoredConceptItem;
+    sourceUrl: string | null;
+    senderNote: string | null;
+    whyItWorked: string;
+  }) => void;
+  onOpenDmConceptInStudio: (payload: {
+    concept: DmTailoredConceptItem;
+    sourceUrl: string | null;
+    senderNote: string | null;
+    whyItWorked: string;
+  }) => void;
+  onUpdateCreatorMemory: (store: CreatorMemoryStore) => void;
+  onOpenAutoCreatedBoard: (board: AiBoard) => void;
+  onOpenScript: (scriptId: string) => void;
+  onStartFilmingScript: (scriptId: string) => void;
+  onAdvanceScriptStage: (script: ScriptBlueprint, nextStage: ProductionStage) => void;
+  onOpenCarousel: (deckId: string) => void;
+  onAdvanceCarouselStage: (deck: CarouselDeck, nextStage: ProductionStage) => void;
+  onLinkScriptDoc: (
+    scriptId: string,
+    result: GoogleDocExportResult,
+    syncMode: 'dedicated' | 'appended'
+  ) => void;
+  autoDocSyncEnabled: boolean;
+  onRequestToggleAutoDocSync: (next: boolean) => void;
+  pendingAutoDocQueueCount: number;
+  onSyncPendingDocsNow: () => Promise<void>;
+  isAutoSyncingDocs: boolean;
+  onManualSyncSingleScript: (scriptId: string) => Promise<void>;
+  docSyncingScriptIds: ReadonlySet<string>;
+  docSyncErrorMap: Record<string, string>;
+}
+
+function mapInitialTab(sub?: LibrarySubTab): VaultTabId {
+  if (sub === 'hooks') return 'hooks';
+  if (sub === 'dm-inbox') return 'dm-inbox';
+  if (sub === 'pipeline') return 'pipeline';
+  if (sub === 'docs') return 'docs';
+  if (sub === 'vault') return 'blueprints';
+  return 'reels';
+}
+
+export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
+  initialTab,
+  controlledTab,
+  hideInternalTabs = false,
+  user,
+  accessToken,
+  isSigningIn,
+  authError,
+  onSignIn,
+  onSignOut,
+  defaultNicheLabel = '',
+  savedScripts,
+  referenceScripts,
+  styleProfiles,
+  activeStyleId,
+  activeStyle,
+  carouselDecks,
+  docsSelectedScriptId,
+  onSelectDocsScriptId,
+  exportHistory,
+  onRecordExport,
+  onSelectStyle,
+  onAddStyleProfile,
+  onCloneToStudio,
+  onBrainstormFromReference,
+  examplePackLoaded,
+  onLoadExamplePack,
+  ultraEcoMode,
+  seriesModeEnabled,
+  cameraGear = '',
+  nicheSummary = '',
+  quickPickSubjects,
+  onDissectReelIntoScript,
+  onSendReelToVideoAnalyzer,
+  onSendReelToBoardAgent,
+  onAddReelToBoard,
+  onAdaptReelInStudio,
+  onBuildBlueprintInStudio,
+  onSendHookToBoard,
+  onOpenHookInStudio,
+  onOpenSettingsIntegrations,
+  onNotify,
+  onSendDmConceptToBoard,
+  onOpenDmConceptInStudio,
+  onUpdateCreatorMemory,
+  onOpenAutoCreatedBoard,
+  onOpenScript,
+  onStartFilmingScript,
+  onAdvanceScriptStage,
+  onOpenCarousel,
+  onAdvanceCarouselStage,
+  onLinkScriptDoc,
+  autoDocSyncEnabled,
+  onRequestToggleAutoDocSync,
+  pendingAutoDocQueueCount,
+  onSyncPendingDocsNow,
+  isAutoSyncingDocs,
+  onManualSyncSingleScript,
+  docSyncingScriptIds,
+  docSyncErrorMap,
+}) => {
+  const [internalTab, setInternalTab] = useState<VaultTabId>(() => mapInitialTab(initialTab));
+  const activeTab = controlledTab ?? internalTab;
+
+  const tabs: Array<{
+    id: VaultTabId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'reels', label: 'Saved Reels', icon: Bookmark },
+    { id: 'hooks', label: 'Hook Bank (210+)', icon: Zap },
+    { id: 'blueprints', label: `Reference Blueprints (${referenceScripts.length})`, icon: BookOpen },
+    { id: 'dm-inbox', label: 'DM Inbox', icon: Inbox },
+    { id: 'pipeline', label: 'Pipeline Board', icon: Kanban },
+    { id: 'docs', label: 'Google Docs', icon: FileText },
+  ];
+
+  return (
+    <div data-testid="saved-vault-hooks-view" className="min-h-0 flex flex-col">
+      {!hideInternalTabs && (
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5">
+          <div className="inline-flex flex-wrap gap-1 bg-[#13181E] border border-[#222B35] rounded-[10px] p-1">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-testid={`vault-tab-${tab.id}`}
+                  onClick={() => setInternalTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#E89D3C] text-[#0B0E11] font-semibold'
+                      : 'text-[#8D99A6] hover:text-[#F3F5F7]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'reels' && (
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <ReelsResearchFeedView
+            initialMode="vault"
+            userId={user?.uid || 'local-user'}
+            defaultNicheLabel={defaultNicheLabel}
+            onDissectReelIntoScript={onDissectReelIntoScript}
+            onSendReelToVideoAnalyzer={onSendReelToVideoAnalyzer}
+            onSendReelToBoardAgent={onSendReelToBoardAgent}
+            onAddReelToBoard={onAddReelToBoard}
+            onAdaptInStudio={onAdaptReelInStudio}
+          />
+        </div>
+      )}
+
+      {activeTab === 'hooks' && (
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <VaultHookBankView
+            userId={user?.uid || 'local-user'}
+            defaultProductionFormat="cinematic_visual"
+            voiceDnaSummary={
+              activeStyle ? `${activeStyle.voiceTone} · ${activeStyle.hookPattern}` : ''
+            }
+            cameraGearSummary={cameraGear}
+            nicheSummary={nicheSummary}
+            quickPickSubjects={quickPickSubjects}
+            onSendToBoard={onSendHookToBoard}
+            onOpenInProductionStudio={onOpenHookInStudio}
+            onNotify={onNotify}
+          />
+        </div>
+      )}
+
+      {activeTab === 'blueprints' && (
+        <ReferenceVaultView
+          referenceScripts={referenceScripts}
+          styleProfiles={styleProfiles}
+          activeStyleId={activeStyleId}
+          onSelectStyle={onSelectStyle}
+          onAddStyleProfile={onAddStyleProfile}
+          onCloneToStudio={onCloneToStudio}
+          onBrainstormFromReference={onBrainstormFromReference}
+          onBuildInStudio={onBuildBlueprintInStudio}
+          ultraEcoMode={ultraEcoMode}
+          examplePackLoaded={examplePackLoaded}
+          onLoadExamplePack={onLoadExamplePack}
+        />
+      )}
+
+      {activeTab === 'dm-inbox' && (
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <InstagramDmInboxView
+            userId={user?.uid || 'local-user'}
+            onOpenSettingsIntegrations={onOpenSettingsIntegrations}
+            onNotify={onNotify}
+            onSendConceptToBoard={onSendDmConceptToBoard}
+            onOpenConceptInStudio={onOpenDmConceptInStudio}
+            onUpdateCreatorMemory={onUpdateCreatorMemory}
+            onOpenAutoCreatedBoard={onOpenAutoCreatedBoard}
+          />
+        </div>
+      )}
+
+      {activeTab === 'pipeline' && (
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          <PipelineBoardSection
+            scripts={savedScripts.filter((s) => !s.archived)}
+            carouselDecks={carouselDecks}
+            seriesModeEnabled={seriesModeEnabled}
+            onOpenScript={onOpenScript}
+            onStartFilmingScript={onStartFilmingScript}
+            onAdvanceScriptStage={onAdvanceScriptStage}
+            onOpenCarousel={onOpenCarousel}
+            onAdvanceCarouselStage={onAdvanceCarouselStage}
+          />
+        </div>
+      )}
+
+      {activeTab === 'docs' && (
+        <GoogleDocsView
+          user={user}
+          accessToken={accessToken}
+          isSigningIn={isSigningIn}
+          authError={authError}
+          onSignIn={onSignIn}
+          onSignOut={onSignOut}
+          savedScripts={savedScripts}
+          referenceScripts={referenceScripts}
+          selectedScriptId={docsSelectedScriptId}
+          onSelectScriptId={onSelectDocsScriptId}
+          exportHistory={exportHistory}
+          onRecordExport={onRecordExport}
+          onAddStyleProfile={onAddStyleProfile}
+          onSelectStyle={onSelectStyle}
+          ultraEcoMode={ultraEcoMode}
+          onLinkScriptDoc={onLinkScriptDoc}
+          autoDocSyncEnabled={autoDocSyncEnabled}
+          onRequestToggleAutoDocSync={onRequestToggleAutoDocSync}
+          pendingAutoSyncCount={pendingAutoDocQueueCount}
+          onSyncPendingDocsNow={onSyncPendingDocsNow}
+          isAutoSyncingDocs={isAutoSyncingDocs}
+          onManualSyncSingleScript={onManualSyncSingleScript}
+          docSyncingScriptIds={docSyncingScriptIds}
+          docSyncErrorMap={docSyncErrorMap}
+        />
+      )}
+    </div>
+  );
+};

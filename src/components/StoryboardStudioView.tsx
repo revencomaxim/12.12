@@ -1,0 +1,1060 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { aiFetch } from '../utils/aiClientUtils';
+import {
+  Check,
+  Clapperboard,
+  Columns2,
+  Download,
+  FileText,
+  Film,
+  Focus,
+  LayoutGrid,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Moon,
+  Plus,
+  SlidersHorizontal,
+  Sun,
+} from 'lucide-react';
+import type {
+  CanvasBoardItem,
+  ProductionBoard,
+  ScriptBlueprint,
+  StoryboardFrame,
+  TimelineCuePoint,
+} from '../types/script';
+import {
+  BOARD_PAYLOAD_SAFE_MAX_BYTES,
+  createCanvasCardsFromFrames,
+  estimateBoardPayloadBytes,
+  sanitizeProductionBoardForSync,
+} from '../utils/storyboardUtils';
+import { exportProductionBoardPng } from '../utils/storyboardExport';
+import {
+  buildNleProjectFromStoryboard,
+  generateEdl,
+  generateFcpxml,
+  generateSrt,
+  triggerTextFileDownload,
+} from '../utils/nleExportUtils';
+import { ProductionFreeformCanvas, type StoryboardBoardTheme } from './ProductionFreeformCanvas';
+import { StoryboardTimelineBar } from './StoryboardTimelineBar';
+import { StoryboardSequenceGrid } from './StoryboardSequenceGrid';
+import { ConfirmDialog } from './ConfirmDialog';
+import { ShotDeckReferenceDrawer, type InspectorDrawerTab } from './ShotDeckReferenceDrawer';
+import {
+  StoryboardBoardsDockPanel,
+  StoryboardViewDockPanel,
+} from './StoryboardDockPanels';
+import {
+  buildShotDeckPlateSvgDataUrl,
+  type ShotDeckReferencePlate,
+} from '../utils/shotDeckReferences';
+import {
+  applyAiOrganizePlan,
+  findNextFreeGridSpot,
+} from '../utils/storyboardCanvasUtils';
+import {
+  toggleDockGroup,
+  type StoryboardDockGroupId,
+} from '../utils/studioDockUtils';
+
+interface StoryboardStudioViewProps {
+  boards: ProductionBoard[];
+  activeBoardId: string;
+  scripts: ScriptBlueprint[];
+  ultraEcoMode?: boolean;
+  onSelectBoard: (boardId: string) => void;
+  onSaveBoard: (board: ProductionBoard) => void;
+  onDeleteBoard: (boardId: string) => void;
+  onCreateBlankBoard: () => void;
+  onGenerateBoardFromScript: (script: ScriptBlueprint) => void;
+  onOpenLinkedScript?: (scriptId: string) => void;
+  onOpenSceneDirector?: () => void;
+}
+
+export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
+  boards,
+  activeBoardId,
+  scripts,
+  ultraEcoMode = true,
+  onSelectBoard,
+  onSaveBoard,
+  onDeleteBoard,
+  onCreateBlankBoard,
+  onGenerateBoardFromScript,
+  onOpenLinkedScript,
+  onOpenSceneDirector,
+}) => {
+  const activeBoard = useMemo(
+    () => boards.find((b) => b.id === activeBoardId) ?? boards[0] ?? null,
+    [boards, activeBoardId]
+  );
+
+  const focusContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const [boardSearch, setBoardSearch] = useState('');
+  const [currentSecond, setCurrentSecond] = useState<number>(0);
+  const [scriptPickerId, setScriptPickerId] = useState<string>(() => scripts[0]?.id ?? '');
+
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const [studioSubView, setStudioSubView] = useState<'canvas' | 'shots'>('canvas');
+  const [desktopInspectorOpen, setDesktopInspectorOpen] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorDrawerTab>('specs');
+
+  // CapCut-style bottom dock compartment state (collapsed by default on desktop for full-canvas focus)
+  const [activeDockGroup, setActiveDockGroup] = useState<StoryboardDockGroupId | null>(() =>
+    typeof window !== 'undefined' && window.innerWidth >= 1024 ? null : 'add'
+  );
+
+  // Fullscreen Calm Focus Mode state
+  const [focusMode, setFocusMode] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [isOrganizingAi, setIsOrganizingAi] = useState(false);
+  const [aiOrganizeSummary, setAiOrganizeSummary] = useState<string | null>(null);
+  const [boardTheme, setBoardTheme] = useState<StoryboardBoardTheme>(() => {
+    try {
+      return window.localStorage.getItem('storyboard-board-theme') === 'white' ? 'white' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  const handleToggleBoardTheme = () => {
+    setBoardTheme((prev) => {
+      const next: StoryboardBoardTheme = prev === 'dark' ? 'white' : 'dark';
+      try {
+        window.localStorage.setItem('storyboard-board-theme', next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  // Export & status
+  const [isExportingPng, setIsExportingPng] = useState(false);
+  const [exportSuccess, setExportSuccess] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [pendingDeleteBoard, setPendingDeleteBoard] = useState<ProductionBoard | null>(null);
+
+  const enterFocusMode = () => {
+    setFocusMode(true);
+    setActiveDockGroup(null);
+  };
+
+  const exitFocusMode = () => {
+    setFocusMode(false);
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
+  const handleToggleNativeFullscreen = () => {
+    if (typeof document === 'undefined') return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => {});
+      return;
+    }
+    const targetEl = focusContainerRef.current ?? document.documentElement;
+    void targetEl.requestFullscreen?.().catch(() => {});
+  };
+
+  useEffect(() => {
+    if (!aiOrganizeSummary) return;
+    const timer = window.setTimeout(() => setAiOrganizeSummary(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [aiOrganizeSummary]);
+
+  useEffect(() => {
+    const onResize = () => {
+      setIsDesktopViewport(window.innerWidth >= 1024);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsNativeFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setFocusMode((prev) => {
+          const next = !prev;
+          if (next) {
+            setActiveDockGroup(null);
+          } else if (typeof document !== 'undefined' && document.fullscreenElement) {
+            void document.exitFullscreen?.().catch(() => {});
+          }
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const filteredBoards = useMemo(() => {
+    const q = boardSearch.trim().toLowerCase();
+    if (!q) return boards;
+    return boards.filter(
+      (b) =>
+        b.title.toLowerCase().includes(q) ||
+        b.subtitle.toLowerCase().includes(q)
+    );
+  }, [boards, boardSearch]);
+
+  const payloadKb = useMemo(() => {
+    if (!activeBoard) return 0;
+    return Math.round(estimateBoardPayloadBytes(activeBoard) / 1024);
+  }, [activeBoard]);
+
+  const maxPayloadKb = Math.round(BOARD_PAYLOAD_SAFE_MAX_BYTES / 1024);
+
+  const selectedCanvasCard = useMemo(() => {
+    if (!activeBoard || !selectedCardId) return null;
+    return activeBoard.canvasItems.find((it) => it.id === selectedCardId) ?? null;
+  }, [activeBoard, selectedCardId]);
+
+  const magneticLinksCount = useMemo(() => {
+    if (!activeBoard) return 0;
+    return activeBoard.drawings.filter((d) => d.tool === 'arrow' && d.fromItemId && d.toItemId).length;
+  }, [activeBoard]);
+
+  const commitBoardUpdate = (patch: Partial<ProductionBoard>) => {
+    if (!activeBoard) return;
+    const updated = sanitizeProductionBoardForSync({
+      ...activeBoard,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    });
+    onSaveBoard(updated);
+  };
+
+  const handleUpdateCanvasCard = (cardId: string, patch: Partial<CanvasBoardItem>) => {
+    if (!activeBoard) return;
+    commitBoardUpdate({
+      canvasItems: activeBoard.canvasItems.map((it) =>
+        it.id === cardId ? { ...it, ...patch } : it
+      ),
+    });
+  };
+
+  const handlePinReferencePlate = (plate: ShotDeckReferencePlate) => {
+    if (!activeBoard) return;
+    const preferredLane =
+      plate.shotSize === 'WS' || plate.shotSize === 'MCU'
+        ? 'setup'
+        : plate.shotSize === 'ECU' || plate.shotSize === 'TOP_DOWN'
+          ? 'escalation'
+          : 'hook';
+    const spot = findNextFreeGridSpot(activeBoard.canvasItems, undefined, 232, 230);
+
+    const newItem: CanvasBoardItem = {
+      id: `cref-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      kind: 'image',
+      x: spot.x,
+      y: spot.y,
+      width: 232,
+      height: 230,
+      title: plate.title,
+      body: plate.lightingRecipe,
+      accentColor: plate.paletteHexes[1] || '#2BB3C0',
+      imageDataUrl: buildShotDeckPlateSvgDataUrl(plate),
+      linkedSecond: Math.round(currentSecond * 10) / 10,
+      zIndex: activeBoard.canvasItems.reduce((m, it) => Math.max(m, it.zIndex || 1), 1) + 1,
+      lane: preferredLane,
+      shotSize: plate.shotSize,
+      lensMm: plate.lensMm,
+      cameraMove: plate.cameraMove,
+      lightingMood: plate.lightingMood,
+      paletteHexes: [...plate.paletteHexes],
+      referenceTags: plate.tags.slice(0, 4),
+      referencePlateId: plate.id,
+    };
+    commitBoardUpdate({
+      canvasItems: [...activeBoard.canvasItems, newItem],
+    });
+    setSelectedCardId(newItem.id);
+    setAiOrganizeSummary(`Pinned "${plate.shotSize} · ${plate.lensMm}" reference`);
+  };
+
+  const handleApplyReferenceLook = (plate: ShotDeckReferencePlate) => {
+    if (!activeBoard || !selectedCanvasCard) return;
+    handleUpdateCanvasCard(selectedCanvasCard.id, {
+      shotSize: plate.shotSize,
+      lensMm: plate.lensMm,
+      cameraMove: plate.cameraMove,
+      lightingMood: plate.lightingMood,
+      paletteHexes: [...plate.paletteHexes],
+      referencePlateId: plate.id,
+    });
+    setAiOrganizeSummary(`Applied ${plate.lightingMood} look to "${selectedCanvasCard.title}"`);
+  };
+
+  const handlePromoteCardToTimelineCue = (card: CanvasBoardItem) => {
+    if (!activeBoard) return;
+    const startSec = Math.max(0, Number(card.linkedSecond ?? currentSecond) || 0);
+    const newCue: TimelineCuePoint = {
+      id: `cue-card-${Date.now().toString(36)}`,
+      startSec,
+      endSec: Math.min(activeBoard.totalDurationSeconds, startSec + 3),
+      title: card.title.slice(0, 80) || 'Canvas Cue',
+      actionNote: card.body.slice(0, 240),
+      onScreenText: '',
+      cueType: card.kind === 'image' ? 'broll' : 'shot',
+      color: card.accentColor || '#2BB3C0',
+    };
+    commitBoardUpdate({
+      timelineCues: [...activeBoard.timelineCues, newCue],
+    });
+    setActiveDockGroup('timeline');
+    setAiOrganizeSummary(`Pinned "${card.title}" to timeline @${startSec}s`);
+  };
+
+  const handleAiAutoOrganize = async () => {
+    if (!activeBoard || activeBoard.canvasItems.length === 0) return;
+    setStatusError(null);
+    setIsOrganizingAi(true);
+    try {
+      const res = await aiFetch('/api/storyboard/organize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: activeBoard.title,
+          subtitle: activeBoard.subtitle,
+          ecoMode: ultraEcoMode,
+          items: activeBoard.canvasItems.map((it) => ({
+            id: it.id,
+            kind: it.kind,
+            title: it.title,
+            body: it.body,
+            linkedSecond: it.linkedSecond,
+            shotSize: it.shotSize,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not auto-organize storyboard cards.');
+      }
+
+      const applied = applyAiOrganizePlan(activeBoard.canvasItems, activeBoard.drawings, {
+        assignments: Array.isArray(data.assignments) ? data.assignments : [],
+        connectors: Array.isArray(data.connectors) ? data.connectors : [],
+      });
+      commitBoardUpdate({
+        canvasItems: applied.items,
+        drawings: applied.drawings,
+      });
+      setAiOrganizeSummary(
+        `Organized ${applied.items.length} cards · +${applied.addedConnectors} magnetic links`
+      );
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'AI Auto-Organize failed.');
+    } finally {
+      setIsOrganizingAi(false);
+    }
+  };
+
+  const handleExportNle = (format: 'fcpxml' | 'edl' | 'srt') => {
+    if (!activeBoard) return;
+    const project = buildNleProjectFromStoryboard(activeBoard, 24);
+    const slug = (activeBoard.title || 'storyboard')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    if (format === 'fcpxml') {
+      triggerTextFileDownload(`${slug || 'storyboard'}.fcpxml`, generateFcpxml(project), 'application/xml');
+    } else if (format === 'edl') {
+      triggerTextFileDownload(`${slug || 'storyboard'}.edl`, generateEdl(project), 'text/plain');
+    } else {
+      triggerTextFileDownload(`${slug || 'storyboard'}.srt`, generateSrt(project), 'text/plain');
+    }
+    setAiOrganizeSummary(`Exported ${format.toUpperCase()} timeline markers`);
+  };
+
+  const handleExportPng = async () => {
+    if (!activeBoard) return;
+    setStatusError(null);
+    setIsExportingPng(true);
+    try {
+      await exportProductionBoardPng(activeBoard);
+      setExportSuccess(true);
+      window.setTimeout(() => setExportSuccess(false), 2400);
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'Could not export shoot sheet PNG.');
+    } finally {
+      setIsExportingPng(false);
+    }
+  };
+
+  const handleCreateFromPickedScript = () => {
+    const target = scripts.find((s) => s.id === scriptPickerId) ?? scripts[0];
+    if (target) {
+      onGenerateBoardFromScript(target);
+    }
+  };
+
+  const handleSelectDockGroup = (id: StoryboardDockGroupId) => {
+    if (isDesktopViewport && (id === 'card' || id === 'refs')) {
+      const targetTab: InspectorDrawerTab = id === 'refs' ? 'references' : 'specs';
+      if (desktopInspectorOpen && inspectorTab === targetTab) {
+        setDesktopInspectorOpen(false);
+      } else {
+        setInspectorTab(targetTab);
+        setDesktopInspectorOpen(true);
+        setActiveDockGroup(null);
+      }
+      return;
+    }
+    const next = toggleDockGroup(activeDockGroup, id);
+    setActiveDockGroup(next.activeGroup);
+  };
+
+  const handleLoadScriptBeatsToCanvas = () => {
+    if (!activeBoard || activeBoard.frames.length === 0) return;
+    const nonBeatItems = activeBoard.canvasItems.filter((it) => !it.id.startsWith('beat-'));
+    const nonBeatDrawings = activeBoard.drawings.filter((d) => !d.id.startsWith('beat-conn-'));
+    const maxBottom = nonBeatItems.reduce(
+      (maxY, it) => Math.max(maxY, it.y + (it.height || 190)),
+      0
+    );
+    const startY = nonBeatItems.length > 0 ? maxBottom + 48 : 64;
+    const { items: beatItems, connectors: beatConnectors } = createCanvasCardsFromFrames(
+      activeBoard,
+      startY
+    );
+    commitBoardUpdate({
+      canvasItems: [...nonBeatItems, ...beatItems],
+      drawings: [...nonBeatDrawings, ...beatConnectors],
+    });
+    setStudioSubView('canvas');
+    setAiOrganizeSummary(`Loaded ${beatItems.length} shot beats onto canvas`);
+  };
+
+  const handlePinFrameToCanvas = (frame: StoryboardFrame) => {
+    if (!activeBoard) return;
+    const existingId = `beat-${frame.id}`;
+    const existing = activeBoard.canvasItems.find((it) => it.id === existingId);
+    if (existing) {
+      setSelectedCardId(existing.id);
+      setStudioSubView('canvas');
+      return;
+    }
+    const spot = findNextFreeGridSpot(activeBoard.canvasItems, undefined, 268, 218);
+    const bodyLines = [
+      frame.visualCue ? `Visual: ${frame.visualCue}` : '',
+      frame.spokenScript ? `Line: "${frame.spokenScript}"` : '',
+      frame.onScreenText ? `Text: ${frame.onScreenText}` : '',
+    ].filter(Boolean);
+    const newItem: CanvasBoardItem = {
+      id: existingId,
+      kind: 'cue-card',
+      x: spot.x,
+      y: spot.y,
+      width: 268,
+      height: 218,
+      title: `#${frame.beatIndex + 1} · ${frame.section}`,
+      body: bodyLines.join('\n') || 'Shot cue notes',
+      accentColor: frame.beatIndex === 0 ? '#F28C28' : '#2BB3C0',
+      linkedSecond: frame.startSec,
+      zIndex: activeBoard.canvasItems.reduce((m, it) => Math.max(m, it.zIndex || 1), 1) + 1,
+      lane: frame.beatIndex === 0 ? 'hook' : 'escalation',
+      shotSize: frame.shotType,
+      cameraMove: frame.cameraMove,
+      lightingMood: frame.framingMood,
+    };
+    commitBoardUpdate({
+      canvasItems: [...activeBoard.canvasItems, newItem],
+    });
+    setSelectedCardId(newItem.id);
+    setStudioSubView('canvas');
+    setAiOrganizeSummary(`Pinned "#${frame.beatIndex + 1} ${frame.section}" to canvas`);
+  };
+
+  const isWhite = boardTheme === 'white';
+
+  return (
+    <div
+      ref={focusContainerRef}
+      data-testid="storyboard-studio-view"
+      data-focus-fullscreen={focusMode ? 'true' : 'false'}
+      className={
+        focusMode
+          ? `fixed inset-0 z-[70] w-screen h-[100dvh] flex flex-col pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0px,env(safe-area-inset-bottom))] px-safe overflow-hidden ${
+              isWhite ? 'bg-[#F8FAFC] text-[#0F172A]' : 'bg-[#070B0E] text-[#F1F5F6]'
+            }`
+          : 'w-full flex-1 min-h-0 flex flex-col overflow-hidden bg-[#070B0E] text-[#F1F5F6]'
+      }
+    >
+      {/* Compact Studio Header Bar (Standard Mode) */}
+      {!focusMode && (
+        <header className="shrink-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 px-3 sm:px-5 py-2 bg-[#090F13] border-b border-[#1A2830]">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 min-w-0 flex-1">
+            <span className="hidden md:inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-[#2BB3C0] whitespace-nowrap shrink-0">
+              Storyboard
+            </span>
+            {activeBoard ? (
+              <>
+                <input
+                  type="text"
+                  aria-label="Production board title"
+                  value={activeBoard.title}
+                  onChange={(e) => commitBoardUpdate({ title: e.target.value })}
+                  className="min-w-[140px] flex-1 max-w-full sm:max-w-[300px] xl:max-w-[360px] font-display text-sm sm:text-lg font-bold text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-[#24353F] focus:border-[#2BB3C0] focus:outline-none truncate"
+                />
+                {boards.length > 1 && (
+                  <select
+                    aria-label="Switch production board"
+                    data-testid="header-board-switcher"
+                    value={activeBoard.id}
+                    onChange={(e) => {
+                      onSelectBoard(e.target.value);
+                      setSelectedCardId(null);
+                      setCurrentSecond(0);
+                    }}
+                    className="hidden lg:block max-w-[170px] px-2 py-1 text-xs text-[#C6D4DB] bg-[#0D1418] border border-[#24353F] hover:border-[#2BB3C0]/60 rounded focus:outline-none focus:border-[#2BB3C0] truncate cursor-pointer shrink-0"
+                  >
+                    {boards.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <div
+                  className="inline-flex items-center bg-[#070B0E] border border-[#1E2E37] rounded-md p-0.5 shrink-0"
+                  role="tablist"
+                  aria-label="Storyboard workspace view"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={studioSubView === 'canvas'}
+                    data-testid="storyboard-subview-canvas-btn"
+                    onClick={() => setStudioSubView('canvas')}
+                    className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-xs font-medium rounded cursor-pointer whitespace-nowrap ${
+                      studioSubView === 'canvas'
+                        ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
+                        : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Canvas</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={studioSubView === 'shots'}
+                    data-testid="storyboard-subview-shots-btn"
+                    onClick={() => setStudioSubView('shots')}
+                    className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-xs font-medium rounded cursor-pointer whitespace-nowrap ${
+                      studioSubView === 'shots'
+                        ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                        : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+                    }`}
+                  >
+                    <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="tabular-nums">Shots ({activeBoard.frames.length})</span>
+                  </button>
+                </div>
+                <span className="hidden 2xl:inline font-mono text-[11px] text-[#7D939E] tabular-nums whitespace-nowrap shrink-0">
+                  {activeBoard.canvasItems.length} cards · {magneticLinksCount} links
+                </span>
+                {activeBoard.linkedScriptId && onOpenLinkedScript && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenLinkedScript(activeBoard.linkedScriptId!)}
+                    className="hidden xl:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono text-[#2BB3C0] bg-[#0D161C] border border-[#2BB3C0]/35 hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <FileText className="w-3 h-3" aria-hidden="true" />
+                    Linked Script
+                  </button>
+                )}
+              </>
+            ) : (
+              <h1 className="font-display text-lg font-bold text-[#F1F5F6] truncate">
+                Storyboard Studio
+              </h1>
+            )}
+          </div>
+
+          {activeBoard && (
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {studioSubView === 'canvas' && (
+                <button
+                  type="button"
+                  data-testid="desktop-inspector-toggle-btn"
+                  aria-pressed={desktopInspectorOpen}
+                  onClick={() => setDesktopInspectorOpen((prev) => !prev)}
+                  title="Toggle Card Specs & ShotDeck Refs inspector"
+                  className={`hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
+                    desktopInspectorOpen
+                      ? 'bg-[#10242A] text-[#2BB3C0] border-[#2BB3C0]/60'
+                      : 'bg-[#0D1418] text-[#E2EBEE] border-[#24353F] hover:border-[#2BB3C0]/60'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                  <span>Inspector</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                data-testid="storyboard-theme-toggle-btn"
+                aria-pressed={isWhite}
+                onClick={handleToggleBoardTheme}
+                title={isWhite ? 'Switch to Dark Board' : 'Switch to White Board'}
+                className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
+                  isWhite
+                    ? 'bg-white text-[#0F172A] border-[#CBD5E1] hover:bg-[#F1F5F9]'
+                    : 'bg-[#0D1418] text-[#E2EBEE] border-[#24353F] hover:border-[#FBBF24]/60'
+                }`}
+              >
+                {isWhite ? (
+                  <Moon className="w-3.5 h-3.5 text-[#0F172A]" aria-hidden="true" />
+                ) : (
+                  <Sun className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+                )}
+                <span className="hidden md:inline">{isWhite ? 'Dark' : 'White'}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="calm-focus-toggle-btn"
+                onClick={enterFocusMode}
+                title="Enter Fullscreen Focus Mode (F)"
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#132028] border border-[#24353F] hover:border-[#F28C28]/60 rounded cursor-pointer whitespace-nowrap"
+              >
+                <Focus className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                <span className="hidden sm:inline">Focus</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="storyboard-export-fcpxml-btn"
+                onClick={() => handleExportNle('fcpxml')}
+                title="Export timeline markers & title cuts (.fcpxml / .edl)"
+                className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono text-[#7DE3ED] bg-[#0D161C] hover:bg-[#13222B] border border-[#2BB3C0]/45 rounded cursor-pointer whitespace-nowrap"
+              >
+                <Film className="w-3 h-3" aria-hidden="true" />
+                .fcpxml
+              </button>
+
+              <button
+                type="button"
+                data-testid="export-shoot-sheet-png-btn"
+                disabled={isExportingPng}
+                onClick={() => void handleExportPng()}
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              >
+                {isExportingPng ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : exportSuccess ? (
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>{exportSuccess ? 'Saved' : 'Export PNG'}</span>
+              </button>
+            </div>
+          )}
+        </header>
+      )}
+
+      {/* Fullscreen Calm Focus Mode Top Anchor Bar (Optimized for Desktop + iPhone Portrait/Landscape) */}
+      {focusMode && activeBoard && (
+        <div
+          data-testid="calm-focus-anchor-bar"
+          className={`flex items-center justify-between gap-2 sm:gap-3 border-b px-2.5 py-1.5 sm:px-4 sm:py-2 [@media(max-height:500px)]:py-1 [@media(max-height:500px)]:px-2.5 shrink-0 ${
+            isWhite
+              ? 'bg-white border-[#CBD5E1] text-[#0F172A]'
+              : 'bg-[#090F13] border-[#1E2E37] text-[#F1F5F6]'
+          }`}
+        >
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+            <span className="hidden lg:inline [@media(max-height:500px)]:hidden text-xs font-mono text-[#F28C28] whitespace-nowrap">
+              Fullscreen Focus Mode
+            </span>
+            <span
+              aria-hidden="true"
+              className={`hidden lg:inline [@media(max-height:500px)]:hidden ${isWhite ? 'text-[#CBD5E1]' : 'text-[#2A3B45]'}`}
+            >
+              ·
+            </span>
+            <h2 className="text-xs sm:text-sm font-semibold truncate">{activeBoard.title}</h2>
+            {selectedCanvasCard && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className={`hidden sm:inline [@media(max-height:500px)]:hidden ${isWhite ? 'text-[#CBD5E1]' : 'text-[#2A3B45]'}`}
+                >
+                  ·
+                </span>
+                <span
+                  className={`hidden sm:inline [@media(max-height:500px)]:hidden text-xs truncate ${
+                    isWhite ? 'text-[#0E7490]' : 'text-[#2BB3C0]'
+                  }`}
+                >
+                  Active: {selectedCanvasCard.title}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="focus-theme-toggle-btn"
+              aria-pressed={isWhite}
+              aria-label={`Switch storyboard to ${isWhite ? 'Black' : 'White'} mode`}
+              onClick={handleToggleBoardTheme}
+              className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 [@media(max-height:500px)]:py-1 text-[11px] sm:text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
+                isWhite
+                  ? 'bg-[#0F172A] text-white border-[#0F172A] hover:bg-[#1E293B]'
+                  : 'bg-[#0D1418] text-[#F1F5F6] border-[#24353F] hover:border-[#FBBF24]/60'
+              }`}
+            >
+              {isWhite ? (
+                <Moon className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+              ) : (
+                <Sun className="w-3.5 h-3.5 text-[#FBBF24]" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
+                {isWhite ? 'Black Board' : 'White Board'}
+              </span>
+              <span className="sm:hidden [@media(max-height:500px)]:inline">
+                {isWhite ? 'Black' : 'White'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="focus-native-fullscreen-btn"
+              onClick={handleToggleNativeFullscreen}
+              title="Toggle browser window fullscreen"
+              className={`hidden lg:inline-flex [@media(max-height:500px)]:hidden items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
+                isWhite
+                  ? 'bg-[#F8FAFC] text-[#0F172A] border-[#CBD5E1] hover:bg-[#E2E8F0]'
+                  : 'bg-[#0D1418] text-[#E2EBEE] border-[#24353F] hover:border-[#2BB3C0]/60'
+              }`}
+            >
+              {isNativeFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+              )}
+              <span>{isNativeFullscreen ? 'Windowed' : 'Browser Fullscreen'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (isDesktopViewport) {
+                  setInspectorTab('references');
+                  setDesktopInspectorOpen((prev) =>
+                    inspectorTab === 'references' ? !prev : true
+                  );
+                } else {
+                  setActiveDockGroup('refs');
+                }
+              }}
+              className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 [@media(max-height:500px)]:py-1 text-[11px] sm:text-xs font-medium rounded border cursor-pointer whitespace-nowrap ${
+                isWhite
+                  ? 'bg-[#F8FAFC] text-[#0F172A] border-[#CBD5E1] hover:border-[#F28C28]'
+                  : 'bg-[#0D1418] text-[#E2EBEE] border-[#24353F] hover:border-[#F28C28]/60'
+              }`}
+            >
+              <Film className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+              <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
+                ShotDeck Refs
+              </span>
+              <span className="sm:hidden [@media(max-height:500px)]:inline">Refs</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="exit-calm-focus-btn"
+              onClick={exitFocusMode}
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 [@media(max-height:500px)]:py-1 text-[11px] sm:text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer whitespace-nowrap"
+            >
+              <Focus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline [@media(max-height:500px)]:hidden">
+                Exit Focus (F)
+              </span>
+              <span className="sm:hidden [@media(max-height:500px)]:inline">Exit</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {statusError && (
+        <p
+          role="alert"
+          className="px-4 py-1.5 text-xs text-[#FCA5A5] bg-[#1F1215] border-b border-[#F87171]/40 shrink-0"
+        >
+          {statusError}
+        </p>
+      )}
+
+      {/* Main Live Stage + Bottom Dock Shell */}
+      <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        {!activeBoard ? (
+          <div className="flex-1 flex items-center justify-center p-6">
+            <div className="max-w-lg w-full bg-[#0D1418] border border-[#1C2A32] rounded-lg p-8 text-center space-y-4">
+              <Clapperboard className="w-10 h-10 text-[#F28C28] mx-auto" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-bold text-[#F1F5F6]">
+                Plan Your Visual Storyboard on One Clean Board
+              </h2>
+              <p className="text-sm text-[#8CA0AB]">
+                Start a blank zoomable canvas or generate cards directly from a script, link memos magnetically, and arrange everything neatly from the bottom dock.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {scripts[0] && (
+                  <button
+                    type="button"
+                    onClick={() => onGenerateBoardFromScript(scripts[0])}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+                  >
+                    <Clapperboard className="w-3.5 h-3.5" aria-hidden="true" />
+                    Generate from &ldquo;{scripts[0].title.slice(0, 32)}&rdquo;
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="new-blank-board-btn"
+                  onClick={onCreateBlankBoard}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  Start Blank Project
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : !focusMode && studioSubView === 'shots' ? (
+          <StoryboardSequenceGrid
+            frames={activeBoard.frames}
+            lightingNodes={activeBoard.lightingNodes}
+            totalDurationSeconds={activeBoard.totalDurationSeconds}
+            onChangeFrames={(nextFrames) => commitBoardUpdate({ frames: nextFrames })}
+            onPinFrameToCanvas={handlePinFrameToCanvas}
+            onLoadAllBeatsToCanvas={handleLoadScriptBeatsToCanvas}
+            onOpenSceneDirector={onOpenSceneDirector}
+          />
+        ) : (
+          <div className="relative flex-1 min-h-0 flex overflow-hidden">
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+              <ProductionFreeformCanvas
+                boardId={activeBoard.id}
+                items={activeBoard.canvasItems}
+                drawings={activeBoard.drawings}
+                currentSecond={currentSecond}
+                selectedCardId={selectedCardId}
+                focusMode={focusMode}
+                inspectorOpen={
+                  isDesktopViewport
+                    ? desktopInspectorOpen
+                    : activeDockGroup === 'card' || activeDockGroup === 'refs'
+                }
+                isOrganizingAi={isOrganizingAi}
+                aiOrganizeSummary={aiOrganizeSummary}
+                boardTheme={boardTheme}
+                framesCount={activeBoard.frames.length}
+                onToggleBoardTheme={handleToggleBoardTheme}
+                onSelectCard={(cardId) => {
+                  setSelectedCardId(cardId);
+                }}
+                onToggleFocusMode={() => {
+                  if (focusMode) {
+                    exitFocusMode();
+                  } else {
+                    enterFocusMode();
+                  }
+                }}
+                onToggleInspector={() => {
+                  if (isDesktopViewport) {
+                    setInspectorTab('specs');
+                    setDesktopInspectorOpen((prev) => !prev);
+                  } else {
+                    setActiveDockGroup((prev) => (prev === 'card' ? null : 'card'));
+                  }
+                }}
+                onOpenInspectorWithTab={(tab) => {
+                  if (isDesktopViewport) {
+                    setInspectorTab(tab);
+                    setDesktopInspectorOpen(true);
+                  } else {
+                    setActiveDockGroup(tab === 'references' ? 'refs' : 'card');
+                  }
+                }}
+                onPromoteCardToTimelineCue={handlePromoteCardToTimelineCue}
+                onLoadScriptBeats={handleLoadScriptBeatsToCanvas}
+                onAiAutoOrganize={() => void handleAiAutoOrganize()}
+                onJumpToSecond={(sec) => {
+                  setCurrentSecond(sec);
+                  setActiveDockGroup('timeline');
+                }}
+                onChangeCanvas={(nextItems, nextDrawings) =>
+                  commitBoardUpdate({
+                    canvasItems: nextItems,
+                    drawings: nextDrawings,
+                  })
+                }
+                activeDockGroup={activeDockGroup}
+                onSelectDockGroup={handleSelectDockGroup}
+                onCollapseDock={() => setActiveDockGroup(null)}
+                boardsCount={boards.length}
+                timelineCuesCount={activeBoard.timelineCues.length}
+                boardsDockPanel={
+                  <StoryboardBoardsDockPanel
+                    boards={filteredBoards}
+                    activeBoardId={activeBoard.id}
+                    boardSearch={boardSearch}
+                    onChangeBoardSearch={setBoardSearch}
+                    scripts={scripts}
+                    scriptPickerId={scriptPickerId}
+                    onChangeScriptPickerId={setScriptPickerId}
+                    onSelectBoard={(boardId) => {
+                      onSelectBoard(boardId);
+                      setSelectedCardId(null);
+                      setCurrentSecond(0);
+                    }}
+                    onDeleteBoard={setPendingDeleteBoard}
+                    onCreateBlankBoard={onCreateBlankBoard}
+                    onCreateFromPickedScript={handleCreateFromPickedScript}
+                    onOpenSceneDirector={onOpenSceneDirector}
+                    payloadKb={payloadKb}
+                    maxPayloadKb={maxPayloadKb}
+                  />
+                }
+                cardDockPanel={
+                  <ShotDeckReferenceDrawer
+                    open
+                    variant="dock"
+                    activeTab="specs"
+                    selectedCard={selectedCanvasCard}
+                    hasActiveFrame={false}
+                    boardTheme={boardTheme}
+                    focusMode={focusMode}
+                    onChangeTab={(tab) => setActiveDockGroup(tab === 'references' ? 'refs' : 'card')}
+                    onClose={() => setActiveDockGroup(null)}
+                    onUpdateCard={handleUpdateCanvasCard}
+                    onPinReferencePlate={handlePinReferencePlate}
+                    onApplyReferenceLook={handleApplyReferenceLook}
+                    onPromoteCardToTimelineCue={handlePromoteCardToTimelineCue}
+                  />
+                }
+                refsDockPanel={
+                  <ShotDeckReferenceDrawer
+                    open
+                    variant="dock"
+                    activeTab="references"
+                    selectedCard={selectedCanvasCard}
+                    hasActiveFrame={false}
+                    boardTheme={boardTheme}
+                    focusMode={focusMode}
+                    onChangeTab={(tab) => setActiveDockGroup(tab === 'references' ? 'refs' : 'card')}
+                    onClose={() => setActiveDockGroup(null)}
+                    onUpdateCard={handleUpdateCanvasCard}
+                    onPinReferencePlate={handlePinReferencePlate}
+                    onApplyReferenceLook={handleApplyReferenceLook}
+                    onPromoteCardToTimelineCue={handlePromoteCardToTimelineCue}
+                  />
+                }
+                timelineDockPanel={
+                  <StoryboardTimelineBar
+                    board={activeBoard}
+                    currentSecond={currentSecond}
+                    onSeekSecond={setCurrentSecond}
+                    onChangeCues={(nextCues) => commitBoardUpdate({ timelineCues: nextCues })}
+                  />
+                }
+                viewDockPanel={
+                  <StoryboardViewDockPanel
+                    boardTheme={boardTheme}
+                    focusMode={focusMode}
+                    isNativeFullscreen={isNativeFullscreen}
+                    isExportingPng={isExportingPng}
+                    exportSuccess={exportSuccess}
+                    subtitle={activeBoard.subtitle}
+                    onChangeSubtitle={(val) => commitBoardUpdate({ subtitle: val })}
+                    onToggleBoardTheme={handleToggleBoardTheme}
+                    onToggleFocusMode={() => {
+                      if (focusMode) {
+                        exitFocusMode();
+                      } else {
+                        enterFocusMode();
+                      }
+                    }}
+                    onToggleNativeFullscreen={handleToggleNativeFullscreen}
+                    onExportPng={() => void handleExportPng()}
+                  />
+                }
+              />
+            </div>
+
+            {isDesktopViewport && desktopInspectorOpen && (
+              <ShotDeckReferenceDrawer
+                open
+                variant="drawer"
+                activeTab={inspectorTab}
+                selectedCard={selectedCanvasCard}
+                hasActiveFrame={false}
+                boardTheme={boardTheme}
+                focusMode={focusMode}
+                onChangeTab={setInspectorTab}
+                onClose={() => setDesktopInspectorOpen(false)}
+                onUpdateCard={handleUpdateCanvasCard}
+                onPinReferencePlate={handlePinReferencePlate}
+                onApplyReferenceLook={handleApplyReferenceLook}
+                onPromoteCardToTimelineCue={handlePromoteCardToTimelineCue}
+              />
+            )}
+          </div>
+        )}
+      </main>
+
+      <ConfirmDialog
+        open={pendingDeleteBoard !== null}
+        title="Delete Production Board?"
+        description={
+          pendingDeleteBoard
+            ? `Permanently delete "${pendingDeleteBoard.title}" including its cards, drawings, and pinned reference images?`
+            : ''
+        }
+        confirmLabel="Delete Board"
+        destructive
+        onCancel={() => setPendingDeleteBoard(null)}
+        onConfirm={() => {
+          if (pendingDeleteBoard) {
+            onDeleteBoard(pendingDeleteBoard.id);
+          }
+          setPendingDeleteBoard(null);
+        }}
+      />
+    </div>
+  );
+};

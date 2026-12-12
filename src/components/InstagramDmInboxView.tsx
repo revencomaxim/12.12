@@ -1,0 +1,1938 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Archive,
+  ArchiveRestore,
+  Bookmark,
+  Check,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  ExternalLink,
+  Eye,
+  Film,
+  Inbox,
+  Layers,
+  Link2,
+  Loader2,
+  MessageSquare,
+  QrCode,
+  RefreshCw,
+  Send,
+  Sparkles,
+  Square,
+  Trash2,
+  Unlink,
+  Wand2,
+  X,
+} from 'lucide-react';
+import { aiFetch } from '../utils/aiClientUtils';
+import {
+  VAULT_HOOK_CATEGORIES,
+  loadCustomVaultHooks,
+  loadSavedVaultHookIds,
+  saveCustomVaultHooks,
+  saveSavedVaultHookIds,
+  type VaultHookCategory,
+  type VaultHookItem,
+} from '../data/vaultHookBank';
+import { PRODUCTION_FORMAT_META } from '../utils/productionFormatUtils';
+import { getProxiedImageUrl } from '../utils/mediaProxy';
+import {
+  PAIRING_STATUS_POLL_INTERVAL_MS,
+  buildInstagramDmBaseUrl,
+  buildInstagramPairingQrUrl,
+  createInstagramPairingPoller,
+  generateLocalQrSvgModel,
+  isValidFourDigitPairingCode,
+  isValidInstagramDmUrl,
+  normalizeInstagramBotHandle,
+} from '../utils/instagramPairingUtils';
+import { OverlayPortal } from './OverlayPortal';
+import type { ProductionFormat } from '../types/script';
+import type { AiBoard } from '../types/aiBoard';
+import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
+
+export interface DmConceptBeatItem {
+  id: string;
+  label: string;
+  timing: string;
+  visualDirection: string;
+  audioOrDialogue: string;
+  onScreenText?: string;
+}
+
+export interface DmTailoredConceptItem {
+  id: string;
+  title: string;
+  productionFormat: ProductionFormat;
+  hook: string;
+  angleSummary: string;
+  beats: DmConceptBeatItem[];
+  combinedIngredients?: string[];
+}
+
+export interface DmVisualBreakdownItem {
+  formatDetected: ProductionFormat;
+  hookMechanic: string;
+  pacingNotes: string;
+  lightingAndFraming: string;
+  whyItWorked: string;
+}
+
+export interface DmExtractedHookTemplateItem {
+  template: string;
+  category: VaultHookCategory;
+  formats: ProductionFormat[];
+  psychologyTag: string;
+}
+
+export interface DmLightingBreakdownItem {
+  lightDirectionAndPracticals: string;
+  contrastRatio: string;
+  focalLengthAndDepth: string;
+  colorPalette: string;
+  soloReplicationGearCues: string;
+}
+
+export type DmCommandMode = 'default' | 'hook' | 'lighting' | 'board';
+
+export interface DmInboxItem {
+  id: string;
+  user_id: string;
+  igsid: string;
+  mid: string;
+  media_type: 'ig_reel' | 'ig_post' | 'video' | 'image';
+  source_url: string | null;
+  sender_note: string | null;
+  command_mode?: DmCommandMode;
+  status: 'processing' | 'ready' | 'failed';
+  error_message: string | null;
+  blueprint_summary_json: DmVisualBreakdownItem | null;
+  tailored_concepts_json: DmTailoredConceptItem[];
+  extracted_hook_template_json?: DmExtractedHookTemplateItem | null;
+  adapted_hooks_json?: string[];
+  lighting_breakdown_json?: DmLightingBreakdownItem | null;
+  auto_board_json?: AiBoard | null;
+  thumbnail_url?: string | null;
+  bot_reply_preview: string | null;
+  is_simulated: boolean;
+  archived: boolean;
+  created_at: string;
+}
+
+interface DmBotStatusResponse {
+  botHandle: string;
+  botDmUrl: string;
+  isWebhookConfigured: boolean;
+  isOutboundConfigured: boolean;
+  paired: boolean;
+  pairedAt: string | null;
+  lastMessageAt: string | null;
+  igUsernameHint: string | null;
+  igsidMasked: string | null;
+  activePairingCode: {
+    code: string;
+    expiresAt: number;
+    ttlSeconds: number;
+  } | null;
+  inboxCounts: {
+    total: number;
+    ready: number;
+    processing: number;
+  };
+  quota?: {
+    allowed: boolean;
+    usedToday: number;
+    limit: number;
+    bypassedForAdmin: boolean;
+  };
+  analyzedDmCount?: number;
+  visualTasteDnaRules?: string[];
+}
+
+export interface InstagramDmInboxViewProps {
+  userId: string;
+  onSendConceptToBoard: (payload: {
+    concept: DmTailoredConceptItem;
+    sourceUrl: string | null;
+    senderNote: string | null;
+    whyItWorked: string;
+  }) => void;
+  onOpenConceptInStudio: (payload: {
+    concept: DmTailoredConceptItem;
+    sourceUrl: string | null;
+    senderNote: string | null;
+    whyItWorked: string;
+  }) => void;
+  onOpenAutoCreatedBoard?: (board: AiBoard) => void;
+  onUpdateCreatorMemory?: (updated: CreatorMemoryStore) => void;
+  onOpenSettingsIntegrations?: () => void;
+  onNotify?: (message: string) => void;
+}
+
+type InboxFilterTab = 'all' | 'ready' | 'processing' | 'archived';
+
+function formatCountdown(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+function formatRelativeTime(iso: string): string {
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getCommandModeBadgeLabel(mode?: DmCommandMode): string {
+  switch (mode) {
+    case 'hook':
+      return 'Mode: Hook';
+    case 'lighting':
+      return 'Mode: Lighting';
+    case 'board':
+      return 'Mode: Auto-Board';
+    default:
+      return 'Mode: Standard';
+  }
+}
+
+function createFallbackDmBotStatus(
+  overrides?: Partial<DmBotStatusResponse>
+): DmBotStatusResponse {
+  const safeHandle = normalizeInstagramBotHandle(overrides?.botHandle);
+  return {
+    botHandle: safeHandle,
+    botDmUrl: overrides?.botDmUrl || buildInstagramDmBaseUrl(safeHandle),
+    isWebhookConfigured: Boolean(overrides?.isWebhookConfigured),
+    isOutboundConfigured: Boolean(overrides?.isOutboundConfigured),
+    paired: Boolean(overrides?.paired),
+    pairedAt: overrides?.pairedAt ?? null,
+    lastMessageAt: overrides?.lastMessageAt ?? null,
+    igUsernameHint: overrides?.igUsernameHint ?? null,
+    igsidMasked: overrides?.igsidMasked ?? null,
+    activePairingCode: overrides?.activePairingCode ?? null,
+    inboxCounts: overrides?.inboxCounts ?? {
+      total: 0,
+      ready: 0,
+      processing: 0,
+    },
+    quota: overrides?.quota,
+    analyzedDmCount: overrides?.analyzedDmCount ?? 0,
+    visualTasteDnaRules: Array.isArray(overrides?.visualTasteDnaRules)
+      ? overrides.visualTasteDnaRules
+      : [],
+  };
+}
+
+function buildSafeQrModel(url: string) {
+  if (!url) return null;
+  try {
+    return generateLocalQrSvgModel(url);
+  } catch {
+    return null;
+  }
+}
+
+export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
+  userId,
+  onSendConceptToBoard,
+  onOpenConceptInStudio,
+  onOpenAutoCreatedBoard,
+  onUpdateCreatorMemory,
+  onOpenSettingsIntegrations,
+  onNotify,
+}) => {
+  const [status, setStatus] = useState<DmBotStatusResponse | null>(null);
+  const [items, setItems] = useState<DmInboxItem[]>([]);
+  const [filter, setFilter] = useState<InboxFilterTab>('all');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [generatingCode, setGeneratingCode] = useState(false);
+  const [unlinking, setUnlinking] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [countdownSeconds, setCountdownSeconds] = useState<number>(0);
+  const [showMobileQr, setShowMobileQr] = useState(false);
+  const [isPollingPairing, setIsPollingPairing] = useState(false);
+  const [expandedReplyIds, setExpandedReplyIds] = useState<Record<string, boolean>>({});
+  const [savedHookKeys, setSavedHookKeys] = useState<Record<string, boolean>>({});
+  const [savedPatternIds, setSavedPatternIds] = useState<Record<string, boolean>>({});
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+
+  // Visual Taste DNA state
+  const [refreshingTasteDna, setRefreshingTasteDna] = useState(false);
+  const [tasteDnaRules, setTasteDnaRules] = useState<string[]>([]);
+  const [showTasteDnaDrawer, setShowTasteDnaDrawer] = useState(false);
+
+  // Cross-Reel Synthesis state
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+  const [isSynthesizingBrief, setIsSynthesizingBrief] = useState(false);
+  const [synthesizedBriefModal, setSynthesizedBriefModal] = useState<{
+    open: boolean;
+    flagshipConcepts: DmTailoredConceptItem[];
+    sourceItemIds: string[];
+  }>({
+    open: false,
+    flagshipConcepts: [],
+    sourceItemIds: [],
+  });
+
+  // Sync already-saved custom hook pattern IDs from localStorage on mount
+  useEffect(() => {
+    const customHooks = loadCustomVaultHooks(userId);
+    const map: Record<string, boolean> = {};
+    for (const h of customHooks) {
+      if (h.id.startsWith('custom-igdm-pattern-')) {
+        const itemId = h.id.replace('custom-igdm-pattern-', '');
+        map[itemId] = true;
+      }
+    }
+    setSavedPatternIds(map);
+  }, [userId]);
+
+  const fetchStatusAndInbox = useCallback(
+    async (activeFilter: InboxFilterTab = filter, isSilent = false) => {
+      if (!isSilent) setRefreshing(true);
+      try {
+        const [statusRes, inboxRes] = await Promise.all([
+          aiFetch('/api/instagram/status', { cache: 'no-store' }).catch(() => null),
+          aiFetch(`/api/instagram/inbox?filter=${encodeURIComponent(activeFilter)}`, {
+            cache: 'no-store',
+          }).catch(() => null),
+        ]);
+
+        if (statusRes && statusRes.ok) {
+          const rawStatus = (await statusRes.json().catch(() => null)) as
+            | Partial<DmBotStatusResponse>
+            | null;
+          if (rawStatus && typeof rawStatus === 'object') {
+            const statusData = createFallbackDmBotStatus(rawStatus);
+            setStatus(statusData);
+            if (Array.isArray(statusData.visualTasteDnaRules)) {
+              setTasteDnaRules(statusData.visualTasteDnaRules);
+            }
+            if (statusData.activePairingCode && statusData.activePairingCode.code) {
+              const rem = Math.max(
+                0,
+                Math.floor((statusData.activePairingCode.expiresAt - Date.now()) / 1000)
+              );
+              setCountdownSeconds(rem);
+            } else {
+              setCountdownSeconds(0);
+            }
+          } else {
+            setStatus((prev) => prev ?? createFallbackDmBotStatus());
+          }
+        } else {
+          setStatus((prev) => prev ?? createFallbackDmBotStatus());
+        }
+
+        if (inboxRes && inboxRes.ok) {
+          const inboxData = (await inboxRes.json().catch(() => null)) as
+            | { items?: DmInboxItem[] }
+            | null;
+          setItems(Array.isArray(inboxData?.items) ? inboxData.items : []);
+        }
+      } catch {
+        setStatus((prev) => prev ?? createFallbackDmBotStatus());
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [filter]
+  );
+
+  useEffect(() => {
+    void fetchStatusAndInbox(filter);
+  }, [fetchStatusAndInbox, filter]);
+
+  const hasActiveCountdown = countdownSeconds > 0;
+  useEffect(() => {
+    if (!hasActiveCountdown) return;
+    const timer = window.setInterval(() => {
+      setCountdownSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveCountdown]);
+
+  // Automatic Live Pairing Detection (polls GET /api/instagram/status every 2000ms with cache: no-store while code is active)
+  const activePairingCodeValue = status?.activePairingCode?.code ?? null;
+  const activePairingExpiresAt = status?.activePairingCode?.expiresAt ?? 0;
+  const isCurrentlyPaired = Boolean(status?.paired);
+
+  useEffect(() => {
+    if (
+      isCurrentlyPaired ||
+      !activePairingCodeValue ||
+      !activePairingExpiresAt ||
+      activePairingExpiresAt <= Date.now()
+    ) {
+      setIsPollingPairing(false);
+      return;
+    }
+
+    setIsPollingPairing(true);
+    let disposed = false;
+
+    const poller = createInstagramPairingPoller<DmBotStatusResponse>({
+      expiresAtMs: activePairingExpiresAt,
+      intervalMs: PAIRING_STATUS_POLL_INTERVAL_MS,
+      fetchStatus: async () => {
+        const res = await aiFetch('/api/instagram/status', { cache: 'no-store' });
+        if (!res.ok) return null;
+        return (await res.json()) as DmBotStatusResponse;
+      },
+      onStatus: (nextStatus) => {
+        if (disposed) return;
+        setStatus(nextStatus);
+        if (Array.isArray(nextStatus.visualTasteDnaRules)) {
+          setTasteDnaRules(nextStatus.visualTasteDnaRules);
+        }
+        if (nextStatus.activePairingCode && !nextStatus.paired) {
+          const rem = Math.max(
+            0,
+            Math.floor((nextStatus.activePairingCode.expiresAt - Date.now()) / 1000)
+          );
+          setCountdownSeconds(rem);
+        }
+      },
+      onPaired: (pairedStatus) => {
+        if (disposed) return;
+        setIsPollingPairing(false);
+        setShowMobileQr(false);
+        setCountdownSeconds(0);
+        setStatus(pairedStatus);
+        const connectedHandle = normalizeInstagramBotHandle(pairedStatus.botHandle);
+        onNotifyRef.current?.(
+          `Instagram connected — share any public Reel to @${connectedHandle}`
+        );
+        // Immediately fetch DM Inbox so any initial items appear without manual refresh
+        void aiFetch(`/api/instagram/inbox?filter=${encodeURIComponent(filter)}`, {
+          cache: 'no-store',
+        })
+          .then(async (inboxRes) => {
+            if (!disposed && inboxRes.ok) {
+              const inboxData = (await inboxRes.json()) as { items?: DmInboxItem[] };
+              setItems(Array.isArray(inboxData.items) ? inboxData.items : []);
+            }
+          })
+          .catch(() => {});
+      },
+      onExpired: () => {
+        if (disposed) return;
+        setIsPollingPairing(false);
+        setCountdownSeconds(0);
+      },
+    });
+
+    const handleBeforeUnload = () => {
+      poller.stop();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('pagehide', handleBeforeUnload);
+
+    return () => {
+      disposed = true;
+      poller.stop();
+      setIsPollingPairing(false);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('pagehide', handleBeforeUnload);
+    };
+  }, [isCurrentlyPaired, activePairingCodeValue, activePairingExpiresAt, filter]);
+
+  const handleGeneratePairingCode = async () => {
+    setGeneratingCode(true);
+    try {
+      const res = await aiFetch('/api/instagram/pairing-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = (await res.json().catch(() => null)) as {
+        code?: string;
+        expiresAt?: number;
+        ttlSeconds?: number;
+        botHandle?: string;
+        botDmUrl?: string;
+        error?: string;
+      } | null;
+
+      if (
+        res.ok &&
+        data &&
+        typeof data.code === 'string' &&
+        isValidFourDigitPairingCode(data.code)
+      ) {
+        const safeTtl =
+          typeof data.ttlSeconds === 'number' && data.ttlSeconds > 0 ? data.ttlSeconds : 900;
+        const safeExpiresAt =
+          typeof data.expiresAt === 'number' && data.expiresAt > Date.now()
+            ? data.expiresAt
+            : Date.now() + safeTtl * 1000;
+        const nextHandle = normalizeInstagramBotHandle(data.botHandle || status?.botHandle);
+        const targetDmUrl = isValidInstagramDmUrl(data.botDmUrl)
+          ? data.botDmUrl!.trim()
+          : buildInstagramDmBaseUrl(nextHandle);
+        setStatus((prev) => {
+          const base = prev ?? createFallbackDmBotStatus();
+          return {
+            ...base,
+            botHandle: nextHandle,
+            botDmUrl: targetDmUrl,
+            activePairingCode: {
+              code: data.code!.trim(),
+              expiresAt: safeExpiresAt,
+              ttlSeconds: safeTtl,
+            },
+          };
+        });
+        setCountdownSeconds(safeTtl);
+        onNotify?.(`Generated 4-digit pairing code ${data.code.trim()} (valid for 15 minutes).`);
+      } else {
+        onNotify?.(data?.error || 'Could not generate pairing code right now.');
+      }
+    } catch {
+      onNotify?.('Could not generate pairing code right now.');
+    } finally {
+      setGeneratingCode(false);
+    }
+  };
+
+  const handleCopyPairingCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      onNotify?.(`Copied ${code} to clipboard.`);
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Fallback ignored
+    }
+  };
+
+  const handleDisconnectInstagram = async () => {
+    setUnlinking(true);
+    try {
+      const res = await aiFetch('/api/instagram/link', {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        await fetchStatusAndInbox(filter);
+        onNotify?.('Disconnected Instagram DM link.');
+      }
+    } catch {
+      onNotify?.('Could not unlink Instagram account.');
+    } finally {
+      setUnlinking(false);
+    }
+  };
+
+  const handleToggleArchive = async (item: DmInboxItem) => {
+    try {
+      const res = await aiFetch(`/api/instagram/inbox/${encodeURIComponent(item.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ archived: !item.archived }),
+      });
+      if (res.ok) {
+        await fetchStatusAndInbox(filter, true);
+        onNotify?.(item.archived ? 'Restored item to DM Inbox.' : 'Archived DM Inbox item.');
+      }
+    } catch {
+      onNotify?.('Unable to update inbox item.');
+    }
+  };
+
+  const handleDeleteItem = async (item: DmInboxItem) => {
+    try {
+      const res = await aiFetch(`/api/instagram/inbox/${encodeURIComponent(item.id)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setItems((prev) => prev.filter((x) => x.id !== item.id));
+        setSelectedItemIds((prev) => prev.filter((id) => id !== item.id));
+        onNotify?.('Deleted DM Inbox item.');
+      }
+    } catch {
+      onNotify?.('Unable to delete inbox item.');
+    }
+  };
+
+  const handleSaveHookToVault = (concept: DmTailoredConceptItem) => {
+    const customHooks = loadCustomVaultHooks(userId);
+    const savedIds = loadSavedVaultHookIds(userId);
+
+    const newHookId = `custom-igdm-${concept.id}`;
+    const alreadyExists = customHooks.some(
+      (h) => h.id === newHookId || h.template.toLowerCase() === concept.hook.toLowerCase()
+    );
+
+    if (!alreadyExists) {
+      const newHook: VaultHookItem = {
+        id: newHookId,
+        category:
+          concept.productionFormat === 'cinematic_visual'
+            ? 'Cinematic, Visual & Silent Pattern Interrupts'
+            : 'Proof-First & Instant Visual Payoff',
+        template: concept.hook,
+        formats: [concept.productionFormat],
+        psychologyTag: 'Instagram DM Inbox',
+        isCustom: true,
+        createdAt: new Date().toISOString(),
+      };
+      const updatedCustom = [newHook, ...customHooks];
+      saveCustomVaultHooks(userId, updatedCustom);
+      if (!savedIds.includes(newHookId)) {
+        saveSavedVaultHookIds(userId, [newHookId, ...savedIds]);
+      }
+    }
+
+    setSavedHookKeys((prev) => ({ ...prev, [concept.id]: true }));
+    onNotify?.('Saved hook to your Vault Hook Bank.');
+  };
+
+  const handleSaveExtractedPatternToHookBank = (item: DmInboxItem) => {
+    const pattern = item.extracted_hook_template_json;
+    if (!pattern) return;
+
+    const customHooks = loadCustomVaultHooks(userId);
+    const savedIds = loadSavedVaultHookIds(userId);
+    const patternId = `custom-igdm-pattern-${item.id}`;
+    const normalizedTemplate = pattern.template.trim();
+
+    const alreadyExists = customHooks.some(
+      (h) =>
+        h.id === patternId ||
+        h.template.trim().toLowerCase() === normalizedTemplate.toLowerCase()
+    );
+
+    if (!alreadyExists) {
+      const validCat = (VAULT_HOOK_CATEGORIES as readonly string[]).includes(pattern.category)
+        ? pattern.category
+        : 'Cinematic, Visual & Silent Pattern Interrupts';
+
+      const newHook: VaultHookItem = {
+        id: patternId,
+        category: validCat,
+        template: normalizedTemplate,
+        formats:
+          Array.isArray(pattern.formats) && pattern.formats.length > 0
+            ? pattern.formats
+            : ['cinematic_visual'],
+        psychologyTag: pattern.psychologyTag || 'Instagram DM Pattern',
+        isCustom: true,
+        createdAt: new Date().toISOString(),
+      };
+      const updatedCustom = [newHook, ...customHooks];
+      saveCustomVaultHooks(userId, updatedCustom);
+      if (!savedIds.includes(patternId)) {
+        saveSavedVaultHookIds(userId, [patternId, ...savedIds]);
+      }
+    }
+
+    setSavedPatternIds((prev) => ({ ...prev, [item.id]: true }));
+    onNotify?.('Saved [BRACKETED] structural pattern to your 210+ Vault Hook Bank.');
+  };
+
+  const handleRefreshVisualTasteDna = async () => {
+    setRefreshingTasteDna(true);
+    try {
+      const res = await aiFetch('/api/instagram/taste-dna/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          distilledRules?: string[];
+          updatedMemory?: CreatorMemoryStore;
+        };
+        if (Array.isArray(data.distilledRules)) {
+          setTasteDnaRules(data.distilledRules);
+          setShowTasteDnaDrawer(true);
+        }
+        if (data.updatedMemory && onUpdateCreatorMemory) {
+          onUpdateCreatorMemory(data.updatedMemory);
+        }
+        onNotify?.('Refreshed Visual Taste DNA rules in Creator Memory.');
+      } else {
+        onNotify?.('Unable to refresh Visual Taste DNA right now.');
+      }
+    } catch {
+      onNotify?.('Unable to refresh Visual Taste DNA right now.');
+    } finally {
+      setRefreshingTasteDna(false);
+    }
+  };
+
+  const handleToggleSelectItem = (itemId: string) => {
+    setSelectedItemIds((prev) => {
+      if (prev.includes(itemId)) {
+        return prev.filter((id) => id !== itemId);
+      }
+      if (prev.length >= 10) {
+        onNotify?.('Select up to 10 DM items for Cross-Reel Synthesis.');
+        return prev;
+      }
+      return [...prev, itemId];
+    });
+  };
+
+  const readyItems = items.filter((item) => item.status === 'ready');
+  const canSynthesizeBrief =
+    (status?.inboxCounts?.ready ?? readyItems.length) >= 2 || readyItems.length >= 2;
+
+  const handleSynthesizeRecentDms = async () => {
+    if (!canSynthesizeBrief) {
+      onNotify?.('Need at least 2 ready DM Inbox items to synthesize a Shoot Brief.');
+      return;
+    }
+    setIsSynthesizingBrief(true);
+    try {
+      const payload =
+        selectedItemIds.length >= 2
+          ? { itemIds: selectedItemIds.slice(0, 10) }
+          : { maxItems: 5 };
+
+      const res = await aiFetch('/api/instagram/synthesize-brief', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        flagshipConcepts?: DmTailoredConceptItem[];
+        sourceItemIds?: string[];
+        error?: string;
+      };
+
+      if (!res.ok || !Array.isArray(data.flagshipConcepts)) {
+        onNotify?.(data.error || 'Could not synthesize Cross-Reel Shoot Brief.');
+        return;
+      }
+
+      setSynthesizedBriefModal({
+        open: true,
+        flagshipConcepts: data.flagshipConcepts,
+        sourceItemIds: Array.isArray(data.sourceItemIds) ? data.sourceItemIds : [],
+      });
+    } catch {
+      onNotify?.('Could not synthesize Cross-Reel Shoot Brief.');
+    } finally {
+      setIsSynthesizingBrief(false);
+    }
+  };
+
+  const botHandle = normalizeInstagramBotHandle(status?.botHandle);
+  const botDmUrl = isValidInstagramDmUrl(status?.botDmUrl)
+    ? status!.botDmUrl.trim()
+    : buildInstagramDmBaseUrl(botHandle);
+  const activeCode =
+    status?.activePairingCode &&
+    countdownSeconds > 0 &&
+    isValidFourDigitPairingCode(status.activePairingCode.code)
+      ? status.activePairingCode.code.trim()
+      : null;
+  // Strictly build the QR model ONLY when a valid active 4-digit code AND valid https://ig.me/m/<handle> URL exist
+  const pairingQrUrl = useMemo(() => {
+    if (!activeCode) return null;
+    const candidate = isValidInstagramDmUrl(status?.botDmUrl)
+      ? status!.botDmUrl.trim()
+      : buildInstagramPairingQrUrl(botHandle);
+    return isValidInstagramDmUrl(candidate) ? candidate : null;
+  }, [activeCode, status?.botDmUrl, botHandle]);
+  const pairingQrModel = useMemo(
+    () => (pairingQrUrl ? buildSafeQrModel(pairingQrUrl) : null),
+    [pairingQrUrl]
+  );
+
+  return (
+    <div className="space-y-6" data-testid="instagram-dm-inbox-view">
+      {/* Top Connection Bar */}
+      <div className="bg-[#121417] border border-white/[0.08] rounded-2xl p-5 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D6A662]">
+                Send to @{botHandle}
+              </span>
+              {status?.paired ? (
+                <span
+                  data-testid="ig-dm-paired-badge"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.1] text-[11px] font-medium text-zinc-200"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#D6A662]" />
+                  Connected · Ready for shared Reels
+                  {status.igUsernameHint ? ` (@${status.igUsernameHint})` : ''}
+                </span>
+              ) : (
+                <span
+                  data-testid="ig-dm-unpaired-badge"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.08] text-[11px] text-zinc-400"
+                >
+                  Not paired yet
+                </span>
+              )}
+
+              {status?.quota && (
+                <span
+                  data-testid="ig-dm-quota-pill"
+                  className="px-2.5 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.08] text-[11px] font-mono text-zinc-400"
+                >
+                  Daily Quota: {status.quota.usedToday}/{status.quota.limit} Reels
+                </span>
+              )}
+            </div>
+            <h2 className="text-lg sm:text-xl font-semibold text-zinc-100 tracking-tight">
+              Instagram DM Reel Intake &amp; Active Intelligence Inbox
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
+              Share any public Instagram Reel or Post via DM to{' '}
+              <span className="text-zinc-200 font-medium">@{botHandle}</span>. Use optional DM Note
+              micro-commands (<span className="font-mono text-zinc-300">hook</span>,{' '}
+              <span className="font-mono text-zinc-300">lighting</span>, or{' '}
+              <span className="font-mono text-zinc-300">board</span>) to steer analysis, extract{' '}
+              <span className="font-mono text-zinc-300">[BRACKETED]</span> hook templates, or
+              auto-build a 3-Zone Strategy Board.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+            {/* Cross-Reel Synthesis Button (Part 3) */}
+            <button
+              type="button"
+              onClick={handleSynthesizeRecentDms}
+              disabled={!canSynthesizeBrief || isSynthesizingBrief}
+              data-testid="ig-dm-synthesize-brief-btn"
+              title={
+                canSynthesizeBrief
+                  ? selectedItemIds.length >= 2
+                    ? `Synthesize ${selectedItemIds.length} selected DM Reels into 2 original Flagship Shoot Concepts`
+                    : 'Synthesize last 5 ready DM Reels into 2 original Flagship Shoot Concepts'
+                  : 'Requires at least 2 ready DM Inbox items'
+              }
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {isSynthesizingBrief ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Layers className="w-3.5 h-3.5" />
+              )}
+              {selectedItemIds.length >= 2
+                ? `Synthesize Selected (${selectedItemIds.length})`
+                : 'Synthesize Recent DMs'}
+            </button>
+
+            {/* Refresh Visual Taste DNA Button (Part 2) */}
+            <button
+              type="button"
+              onClick={handleRefreshVisualTasteDna}
+              disabled={refreshingTasteDna}
+              data-testid="ig-dm-refresh-taste-dna-btn"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-semibold text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {refreshingTasteDna ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D6A662]" />
+              ) : (
+                <Wand2 className="w-3.5 h-3.5 text-[#D6A662]" />
+              )}
+              Refresh Visual Taste DNA
+            </button>
+
+            {!status?.paired ? (
+              <button
+                type="button"
+                onClick={handleGeneratePairingCode}
+                disabled={generatingCode}
+                data-testid="ig-dm-generate-code-btn"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.1] text-zinc-100 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {generatingCode ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D6A662]" />
+                ) : (
+                  <Link2 className="w-3.5 h-3.5 text-[#D6A662]" />
+                )}
+                {activeCode ? 'Regenerate Code' : 'Generate Code'}
+              </button>
+            ) : (
+              <>
+                <a
+                  href={botDmUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-medium text-zinc-200 transition-colors"
+                >
+                  Open @{botHandle} DM
+                  <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
+                </a>
+                <button
+                  type="button"
+                  onClick={handleDisconnectInstagram}
+                  disabled={unlinking}
+                  data-testid="ig-dm-disconnect-btn"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+                >
+                  <Unlink className="w-3.5 h-3.5" />
+                  Disconnect
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => fetchStatusAndInbox(filter)}
+              disabled={refreshing}
+              data-testid="ig-dm-refresh-btn"
+              title="Refresh DM Inbox"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-zinc-300 transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#D6A662]' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {/* Distilled Visual Taste DNA Strip */}
+        {tasteDnaRules.length > 0 && (
+          <div
+            data-testid="ig-dm-visual-taste-dna-strip"
+            className="mt-4 pt-4 border-t border-white/[0.08]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setShowTasteDnaDrawer((prev) => !prev)}
+                className="inline-flex items-center gap-2 text-xs font-semibold text-[#D6A662] hover:underline cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Visual Taste DNA ({tasteDnaRules.length} Distilled Creator Memory Rules · Workspace
+                Only)
+                {showTasteDnaDrawer ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+              <span className="text-[11px] text-zinc-500">
+                Auto-distills every 5th DM Reel · Excluded in Discovery Mode
+              </span>
+            </div>
+
+            {showTasteDnaDrawer && (
+              <div className="mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-2">
+                {tasteDnaRules.map((rule, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl px-3.5 py-2.5 text-xs text-zinc-200 flex items-start gap-2"
+                  >
+                    <span className="font-mono text-[10px] text-[#D6A662] mt-0.5">
+                      0{idx + 1}
+                    </span>
+                    <span>{rule}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Active 4-Digit Pairing Code Card OR Clean Intro Card (QR & Waiting state hidden until Generate Code is clicked) */}
+        {!status?.paired && activeCode && pairingQrUrl && pairingQrModel ? (
+          <div
+            data-testid="ig-dm-pairing-code-card"
+            className="mt-5 pt-5 border-t border-white/[0.08]"
+          >
+            <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center gap-5">
+              {/* Mobile-first primary 1-tap action (< 768px) */}
+              <div className="flex flex-col gap-3 md:hidden">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    data-testid="ig-dm-mobile-active-code"
+                    className="font-mono text-xl font-bold tracking-[0.22em] text-[#D6A662] tabular-nums"
+                  >
+                    {activeCode}
+                  </span>
+                  <span className="text-[11px] text-zinc-400 font-mono tabular-nums">
+                    Expires in{' '}
+                    <span className="text-zinc-200 font-semibold">
+                      {formatCountdown(countdownSeconds)}
+                    </span>
+                  </span>
+                </div>
+
+                <p className="text-xs text-zinc-300">
+                  Scan to open DM with{' '}
+                  <span className="text-zinc-100 font-medium">@{botHandle}</span> and send{' '}
+                  <span className="font-mono font-semibold text-[#D6A662]">{activeCode}</span>.
+                </p>
+
+                <a
+                  href={pairingQrUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => void handleCopyPairingCode(activeCode)}
+                  data-testid="ig-dm-mobile-copy-open-btn"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D6A662] hover:bg-[#e0b370] text-[#0B0C0E] text-xs font-semibold transition-colors whitespace-nowrap"
+                >
+                  Copy {activeCode} &amp; Open @{botHandle} DM &rarr;
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div
+                    data-testid="ig-dm-mobile-waiting-indicator"
+                    className="inline-flex items-center gap-2 text-xs text-zinc-400"
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full bg-[#D6A662] ${
+                        isPollingPairing ? 'animate-pulse' : ''
+                      }`}
+                    />
+                    <span>Waiting for DM...</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileQr((prev) => !prev)}
+                    data-testid="ig-dm-mobile-qr-toggle"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-[#D6A662]" />
+                    {showMobileQr ? 'Hide QR code' : 'Show QR code'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Local SVG QR Code Matrix strictly for https://ig.me/m/<handle> */}
+              <div
+                data-testid="ig-dm-qr-container"
+                className={`${
+                  showMobileQr ? 'flex' : 'hidden'
+                } md:flex flex-col items-center shrink-0 self-center md:self-auto`}
+              >
+                <div className="p-2.5 rounded-xl bg-[#121417] border border-white/[0.08]">
+                  <div className="rounded-lg bg-white p-1.5">
+                    <svg
+                      role="img"
+                      aria-label={`Scan to open DM with @${botHandle} and send ${activeCode}`}
+                      data-testid="ig-dm-qr-svg"
+                      data-encoded-url={pairingQrModel.encodedText}
+                      viewBox={pairingQrModel.viewBox}
+                      shapeRendering="crispEdges"
+                      className="w-32 h-32 sm:w-36 sm:h-36 block"
+                    >
+                      <rect
+                        width={pairingQrModel.totalSize}
+                        height={pairingQrModel.totalSize}
+                        fill="#FFFFFF"
+                      />
+                      <path d={pairingQrModel.svgPath} fill="#0B0C0E" />
+                    </svg>
+                  </div>
+                </div>
+                <span className="mt-2 text-[11px] text-zinc-500">
+                  Scan to open @{botHandle} DM
+                </span>
+              </div>
+
+              {/* Right Column: Copyable 4-Digit Code + Instructions + Live Detection Indicator */}
+              <div className="flex-1 min-w-0 space-y-3.5">
+                <div className="hidden md:flex items-center justify-between gap-3 flex-wrap">
+                  <div className="inline-flex items-center gap-3 bg-[#121417] border border-white/[0.1] rounded-xl px-4 py-2">
+                    <span
+                      data-testid="ig-dm-active-code-text"
+                      className="font-mono text-xl font-bold tracking-[0.22em] text-[#D6A662] tabular-nums"
+                    >
+                      {activeCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyPairingCode(activeCode)}
+                      data-testid="ig-dm-copy-code-btn"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-zinc-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {copiedCode ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#D6A662]" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <a
+                    href={pairingQrUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="ig-dm-open-ig-link"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-semibold text-zinc-100 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    Open @{botHandle} DM &rarr;
+                    <ExternalLink className="w-3.5 h-3.5 text-[#D6A662]" />
+                  </a>
+                </div>
+
+                <p className="hidden md:block text-xs text-zinc-300">
+                  Scan to open DM with{' '}
+                  <span className="text-zinc-100 font-medium">@{botHandle}</span> and send{' '}
+                  <span className="font-mono font-semibold text-[#D6A662]">{activeCode}</span>.
+                </p>
+
+                {/* 3 Ultra-Short Inline Micro-Steps */}
+                <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-zinc-300">
+                  <li className="flex items-start gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-[#D6A662] tabular-nums mt-0.5">
+                      01.
+                    </span>
+                    <span className="leading-snug">
+                      <strong className="text-zinc-100 font-medium">Scan QR on phone</strong>{' '}
+                      <span className="text-zinc-400">
+                        (opens @{botHandle} DM)
+                      </span>
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-[#D6A662] tabular-nums mt-0.5">
+                      02.
+                    </span>
+                    <span className="leading-snug">
+                      <strong className="text-zinc-100 font-medium">
+                        Send <span className="font-mono text-[#D6A662]">{activeCode}</span>
+                      </strong>{' '}
+                      <span className="text-zinc-400">as a DM message</span>
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-[#D6A662] tabular-nums mt-0.5">
+                      03.
+                    </span>
+                    <span className="leading-snug">
+                      <strong className="text-zinc-100 font-medium">Auto-connects live</strong>{' '}
+                      <span className="text-zinc-400 font-mono tabular-nums">
+                        · {formatCountdown(countdownSeconds)} left
+                      </span>
+                    </span>
+                  </li>
+                </ol>
+
+                {/* Live Pairing Detection 1-Line Monochrome Indicator (Desktop) */}
+                <div
+                  data-testid="ig-dm-waiting-indicator"
+                  className="hidden md:flex items-center justify-between gap-3 pt-2 border-t border-white/[0.06] text-xs"
+                >
+                  <div className="inline-flex items-center gap-2 text-zinc-300">
+                    <span
+                      className={`w-2 h-2 rounded-full bg-[#D6A662] ${
+                        isPollingPairing ? 'animate-pulse' : ''
+                      }`}
+                    />
+                    <span>Waiting for DM...</span>
+                  </div>
+                  <span className="text-[11px] text-zinc-500 font-mono tabular-nums">
+                    Single-use 4-digit code · expires in {formatCountdown(countdownSeconds)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : !status?.paired ? (
+          <div
+            data-testid="ig-dm-pairing-onboarding-card"
+            className="mt-5 pt-5 border-t border-white/[0.08]"
+          >
+            <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="space-y-1 max-w-xl">
+                <h3 className="text-sm font-semibold text-zinc-100">
+                  Connect Your Instagram Account
+                </h3>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Click <strong className="text-zinc-200">Generate Code</strong> to get a one-time
+                  4-digit pairing code and scannable QR code for{' '}
+                  <span className="text-zinc-200 font-medium">@{botHandle}</span>. Send the 4-digit
+                  code via Instagram DM and this page will connect automatically.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGeneratePairingCode}
+                disabled={generatingCode}
+                data-testid="ig-dm-onboarding-generate-code-btn"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D6A662] hover:bg-[#e0b370] text-[#0B0C0E] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                {generatingCode ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Link2 className="w-3.5 h-3.5" />
+                )}
+                Generate Code
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Filter Bar */}
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="inline-flex items-center gap-1 bg-[#121417] border border-white/[0.08] rounded-xl p-1">
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'ready', label: 'Ready' },
+                { id: 'processing', label: 'Processing' },
+                { id: 'archived', label: 'Archived' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                data-testid={`ig-dm-filter-${tab.id}`}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  filter === tab.id
+                    ? 'bg-[#D6A662] text-[#0B0C0E]'
+                    : 'text-zinc-400 hover:text-zinc-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {selectedItemIds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedItemIds([])}
+              className="text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+            >
+              Clear selection ({selectedItemIds.length})
+            </button>
+          )}
+        </div>
+
+        {onOpenSettingsIntegrations && (
+          <button
+            type="button"
+            onClick={onOpenSettingsIntegrations}
+            className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-4 cursor-pointer"
+          >
+            Webhook &amp; Simulator in Studio Settings &rarr;
+          </button>
+        )}
+      </div>
+
+      {/* Inbox Feed */}
+      {loading ? (
+        <div className="bg-[#121417] border border-white/[0.08] rounded-2xl p-12 flex flex-col items-center justify-center text-center gap-3">
+          <Loader2 className="w-6 h-6 animate-spin text-[#D6A662]" />
+          <p className="text-xs text-zinc-400">Loading your Instagram DM Inbox…</p>
+        </div>
+      ) : items.length === 0 ? (
+        <div
+          data-testid="ig-dm-empty-state"
+          className="bg-[#121417] border border-white/[0.08] rounded-2xl p-10 sm:p-12 flex flex-col items-center justify-center text-center max-w-2xl mx-auto space-y-3"
+        >
+          <div className="w-11 h-11 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#D6A662]">
+            <Inbox className="w-5 h-5" />
+          </div>
+          <h3 className="text-base font-semibold text-zinc-100">
+            No shared Instagram Reels in this view yet
+          </h3>
+          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+            Pair your Instagram with a one-time{' '}
+            <span className="font-mono text-zinc-200">4-digit code</span> and forward any public
+            Reel to <span className="text-zinc-200">@{botHandle}</span>, or test the full pipeline
+            right now using{' '}
+            <span className="text-zinc-200 font-medium">
+              Studio Settings &rarr; Developer Mode &rarr; Simulate Incoming Reel DM
+            </span>
+            .
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {items.map((item) => {
+            const vb = item.blueprint_summary_json;
+            const concepts = Array.isArray(item.tailored_concepts_json)
+              ? item.tailored_concepts_json
+              : [];
+            const extractedPattern = item.extracted_hook_template_json;
+            const adaptedHooks = Array.isArray(item.adapted_hooks_json)
+              ? item.adapted_hooks_json
+              : [];
+            const lightingBreakdown = item.lighting_breakdown_json;
+            const autoBoard = item.auto_board_json;
+            const isReplyOpen = Boolean(expandedReplyIds[item.id]);
+            const isSelected = selectedItemIds.includes(item.id);
+            const isPatternSaved = Boolean(savedPatternIds[item.id]);
+            const cmdBadge = getCommandModeBadgeLabel(item.command_mode);
+
+            return (
+              <div
+                key={item.id}
+                data-testid={`ig-dm-inbox-card-${item.id}`}
+                className="bg-[#121417] border border-white/[0.08] rounded-2xl p-5 sm:p-6 space-y-5"
+              >
+                {/* Item Header Row */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-white/[0.08]">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    {item.status === 'ready' && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSelectItem(item.id)}
+                        data-testid={`ig-dm-select-item-${item.id}`}
+                        title="Select for Cross-Reel Shoot Brief synthesis"
+                        className="inline-flex items-center justify-center text-zinc-400 hover:text-[#D6A662] transition-colors cursor-pointer"
+                      >
+                        {isSelected ? (
+                          <CheckSquare className="w-4 h-4 text-[#D6A662]" />
+                        ) : (
+                          <Square className="w-4 h-4" />
+                        )}
+                      </button>
+                    )}
+
+                    <span className="px-2.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-[11px] font-semibold uppercase tracking-wider text-zinc-200">
+                      {item.media_type === 'ig_post'
+                        ? 'Shared Post'
+                        : item.media_type === 'video'
+                          ? 'Video Clip'
+                          : 'Shared Reel'}
+                    </span>
+
+                    {/* Micro-Command Badge (Part 1) */}
+                    <span
+                      data-testid={`ig-dm-command-badge-${item.id}`}
+                      className="px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.1] text-[11px] font-mono text-zinc-200"
+                    >
+                      {cmdBadge}
+                    </span>
+
+                    {item.status === 'ready' ? (
+                      <span className="px-2.5 py-0.5 rounded-md bg-[#D6A662]/15 border border-[#D6A662]/30 text-[11px] font-semibold text-[#D6A662]">
+                        {item.command_mode === 'hook'
+                          ? '5 Hooks + Template Ready'
+                          : item.command_mode === 'board'
+                            ? '3-Zone Strategy Board Ready'
+                            : '3 Tailored Concepts Ready'}
+                      </span>
+                    ) : item.status === 'processing' ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.1] text-[11px] text-zinc-300">
+                        <Loader2 className="w-3 h-3 animate-spin text-[#D6A662]" />
+                        Analyzing Reel…
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.1] text-[11px] text-zinc-400">
+                        Needs Public Reel
+                      </span>
+                    )}
+
+                    {item.is_simulated && (
+                      <span
+                        data-testid="ig-dm-simulated-badge"
+                        className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.1] text-[10px] font-mono uppercase tracking-wider text-zinc-400"
+                      >
+                        Simulated
+                      </span>
+                    )}
+
+                    <span className="text-xs text-zinc-500">
+                      {formatRelativeTime(item.created_at)}
+                    </span>
+
+                    {item.source_url && (
+                      <a
+                        href={item.source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-[#D6A662] transition-colors"
+                      >
+                        Source Reel
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {autoBoard && onOpenAutoCreatedBoard && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenAutoCreatedBoard(autoBoard)}
+                        data-testid={`ig-dm-open-auto-board-${item.id}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        Open 3-Zone Strategy Board
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleArchive(item)}
+                      title={item.archived ? 'Restore to Inbox' : 'Archive'}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+                    >
+                      {item.archived ? (
+                        <>
+                          <ArchiveRestore className="w-3.5 h-3.5" />
+                          Restore
+                        </>
+                      ) : (
+                        <>
+                          <Archive className="w-3.5 h-3.5" />
+                          Archive
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteItem(item)}
+                      title="Delete item"
+                      className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Optional Sender Note */}
+                {item.sender_note && (
+                  <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl px-4 py-3 flex items-start gap-3">
+                    <MessageSquare className="w-4 h-4 text-[#D6A662] shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Your DM Note ({cmdBadge})
+                      </div>
+                      <p className="text-xs sm:text-sm text-zinc-200">{item.sender_note}</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Error Message if Failed */}
+                {item.status === 'failed' && item.error_message && (
+                  <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 text-xs text-zinc-300">
+                    {item.error_message}
+                  </div>
+                )}
+
+                {/* Compact Why It Worked Visual Breakdown + Persistent <= 50KB Keyframe Thumbnail */}
+                {vb && (
+                  <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 space-y-3">
+                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                      <div className="space-y-2 flex-1">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#D6A662]">
+                            Why This Reel Worked
+                          </span>
+                          <span className="text-[11px] text-zinc-400">
+                            Detected Format:{' '}
+                            <span className="text-zinc-200 font-medium">
+                              {PRODUCTION_FORMAT_META[vb.formatDetected]?.label || vb.formatDetected}
+                            </span>
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed">
+                          {vb.whyItWorked}
+                        </p>
+                      </div>
+
+                      {item.thumbnail_url && (
+                        <img
+                          src={getProxiedImageUrl(item.thumbnail_url) || item.thumbnail_url}
+                          alt="Persistent DM Keyframe Thumbnail"
+                          data-testid={`ig-dm-keyframe-thumb-${item.id}`}
+                          className="w-full md:w-44 h-24 object-cover rounded-lg border border-white/[0.08] shrink-0"
+                        />
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-white/[0.06]">
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                          Hook Mechanic (0–3s)
+                        </div>
+                        <div className="text-xs text-zinc-300 mt-0.5">{vb.hookMechanic}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                          Pacing &amp; Cuts
+                        </div>
+                        <div className="text-xs text-zinc-300 mt-0.5">{vb.pacingNotes}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                          Look &amp; Framing
+                        </div>
+                        <div className="text-xs text-zinc-300 mt-0.5">{vb.lightingAndFraming}</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Part 4 — Auto-Extracted Structural [BRACKETED] Hook Template */}
+                {extractedPattern && (
+                  <div
+                    data-testid={`ig-dm-extracted-pattern-card-${item.id}`}
+                    className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                          Extracted Structural Hook Pattern
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[10px] text-zinc-300">
+                          {extractedPattern.category}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-white/[0.03] border border-white/[0.06] text-[10px] font-mono text-zinc-400">
+                          {extractedPattern.psychologyTag}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm font-mono text-zinc-100 leading-relaxed">
+                        {extractedPattern.template}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSaveExtractedPatternToHookBank(item)}
+                      disabled={isPatternSaved}
+                      data-testid={`ig-dm-save-pattern-${item.id}`}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 transition-colors cursor-pointer ${
+                        isPatternSaved
+                          ? 'bg-white/[0.04] border border-white/[0.08] text-zinc-400 cursor-default'
+                          : 'bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.12] text-zinc-100'
+                      }`}
+                    >
+                      {isPatternSaved ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#D6A662]" />
+                          Saved to Hook Bank
+                        </>
+                      ) : (
+                        <>
+                          <Bookmark className="w-3.5 h-3.5 text-[#D6A662]" />
+                          Save Pattern to Hook Bank
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+
+                {/* Part 1 (`hook` mode) — 5 Brand-Adapted Hooks */}
+                {item.command_mode === 'hook' && adaptedHooks.length > 0 && (
+                  <div
+                    data-testid={`ig-dm-adapted-hooks-list-${item.id}`}
+                    className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 space-y-2.5"
+                  >
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                      5 Brand-Adapted Hooks (Mode: Hook)
+                    </div>
+                    <div className="space-y-2">
+                      {adaptedHooks.map((hookLine, hIdx) => (
+                        <div
+                          key={hIdx}
+                          className="bg-[#121417] border border-white/[0.06] rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3"
+                        >
+                          <div className="text-xs text-zinc-100 leading-relaxed">
+                            <span className="font-mono text-[#D6A662] mr-2">0{hIdx + 1}</span>
+                            {hookLine}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Part 1 (`lighting` mode) — Surgical Lighting, Look & Solo Gear Breakdown */}
+                {item.command_mode === 'lighting' && lightingBreakdown && (
+                  <div
+                    data-testid={`ig-dm-lighting-breakdown-${item.id}`}
+                    className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 space-y-3"
+                  >
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                      Lighting, Look &amp; Solo Gear Replication Breakdown
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                          Key Direction &amp; Practicals
+                        </div>
+                        <div className="text-zinc-200 mt-1">
+                          {lightingBreakdown.lightDirectionAndPracticals}
+                        </div>
+                      </div>
+                      <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                          Contrast Ratio &amp; Fill
+                        </div>
+                        <div className="text-zinc-200 mt-1">{lightingBreakdown.contrastRatio}</div>
+                      </div>
+                      <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                          Focal Length &amp; Depth
+                        </div>
+                        <div className="text-zinc-200 mt-1">
+                          {lightingBreakdown.focalLengthAndDepth}
+                        </div>
+                      </div>
+                      <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                          Color Grade &amp; Palette
+                        </div>
+                        <div className="text-zinc-200 mt-1">{lightingBreakdown.colorPalette}</div>
+                      </div>
+                    </div>
+                    <div className="bg-[#121417] border border-white/[0.08] rounded-lg p-3 text-xs">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                        Solo Replication Cues (Adapted to Your Saved Gear)
+                      </div>
+                      <div className="text-zinc-100 mt-1">
+                        {lightingBreakdown.soloReplicationGearCues}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 3 Brand-Tailored Concepts */}
+                {concepts.length > 0 && (
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    {concepts.map((concept, idx) => {
+                      const formatMeta = PRODUCTION_FORMAT_META[concept.productionFormat];
+                      const isSavedHook = Boolean(savedHookKeys[concept.id]);
+
+                      return (
+                        <div
+                          key={concept.id || idx}
+                          data-testid={`ig-dm-concept-card-${idx}`}
+                          className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 flex flex-col justify-between gap-4"
+                        >
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                                Concept 0{idx + 1}
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-[10px] font-medium text-[#D6A662]">
+                                {formatMeta?.shortLabel || concept.productionFormat}
+                              </span>
+                            </div>
+
+                            <h4 className="text-sm font-semibold text-zinc-100 leading-snug">
+                              {concept.title}
+                            </h4>
+
+                            <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3 space-y-1">
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                                {concept.productionFormat === 'cinematic_visual'
+                                  ? 'Visual Pattern-Interrupt Hook'
+                                  : 'Opening Hook'}
+                              </div>
+                              <p className="text-xs text-zinc-100 leading-relaxed">
+                                {concept.hook}
+                              </p>
+                            </div>
+
+                            <p className="text-xs text-zinc-400 leading-relaxed">
+                              {concept.angleSummary}
+                            </p>
+
+                            {/* Beats Preview */}
+                            <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                                Shoot-Ready Beats ({concept.beats.length})
+                              </div>
+                              {concept.beats.slice(0, 4).map((beat) => (
+                                <div
+                                  key={beat.id}
+                                  className="text-[11px] text-zinc-300 bg-white/[0.02] rounded-lg px-2.5 py-1.5 border border-white/[0.04]"
+                                >
+                                  <span className="font-mono text-[#D6A662] mr-1.5">
+                                    {beat.timing}
+                                  </span>
+                                  <span className="font-medium text-zinc-200 mr-1">
+                                    {beat.label}:
+                                  </span>
+                                  <span className="text-zinc-400">{beat.visualDirection}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* 1-Click Actions */}
+                          <div className="pt-3 border-t border-white/[0.08] flex flex-col gap-2">
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onSendConceptToBoard({
+                                    concept,
+                                    sourceUrl: item.source_url,
+                                    senderNote: item.sender_note,
+                                    whyItWorked: vb?.whyItWorked || '',
+                                  })
+                                }
+                                data-testid={`ig-dm-send-to-board-${idx}`}
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                Send to Board
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenConceptInStudio({
+                                    concept,
+                                    sourceUrl: item.source_url,
+                                    senderNote: item.sender_note,
+                                    whyItWorked: vb?.whyItWorked || '',
+                                  })
+                                }
+                                data-testid={`ig-dm-open-studio-${idx}`}
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-xs font-semibold text-zinc-100 transition-colors cursor-pointer"
+                              >
+                                <Film className="w-3.5 h-3.5 text-[#D6A662]" />
+                                Open in Studio
+                              </button>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleSaveHookToVault(concept)}
+                              data-testid={`ig-dm-save-hook-${idx}`}
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
+                            >
+                              {isSavedHook ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-[#D6A662]" />
+                                  Saved to Hook Bank
+                                </>
+                              ) : (
+                                <>
+                                  <Bookmark className="w-3.5 h-3.5 text-zinc-400" />
+                                  Save Hook to Vault
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Collapsible Bot DM Reply Preview */}
+                {item.bot_reply_preview && (
+                  <div className="pt-2 border-t border-white/[0.06]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedReplyIds((prev) => ({
+                          ...prev,
+                          [item.id]: !prev[item.id],
+                        }))
+                      }
+                      data-testid={`ig-dm-reply-toggle-${item.id}`}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+                    >
+                      {isReplyOpen ? (
+                        <ChevronUp className="w-3.5 h-3.5 text-[#D6A662]" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5 text-[#D6A662]" />
+                      )}
+                      Bot DM Reply Preview ({new TextEncoder().encode(item.bot_reply_preview).length}{' '}
+                      / 1000 UTF-8 bytes)
+                    </button>
+
+                    {isReplyOpen && (
+                      <pre
+                        data-testid={`ig-dm-reply-preview-${item.id}`}
+                        className="mt-2.5 bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-3.5 text-xs text-zinc-300 font-mono whitespace-pre-wrap leading-relaxed"
+                      >
+                        {item.bot_reply_preview}
+                      </pre>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Part 3 — Portaled Cross-Reel Synthesis Modal (<OverlayPortal tier="MODAL_DIALOG">) */}
+      {synthesizedBriefModal.open && (
+        <OverlayPortal tier="MODAL_DIALOG">
+          <div
+            data-testid="ig-dm-cross-reel-synthesis-modal"
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() =>
+              setSynthesizedBriefModal((prev) => ({ ...prev, open: false }))
+            }
+          >
+            <div
+              className="bg-[#121417] border border-white/[0.1] rounded-2xl max-w-4xl w-full max-h-[88vh] overflow-y-auto p-6 space-y-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/[0.08]">
+                <div className="space-y-1">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D6A662]">
+                    Cross-Reel Synthesis · Weekly Shoot Brief
+                  </div>
+                  <h3 className="text-lg font-semibold text-zinc-100">
+                    2 Original Flagship Concepts Fused Across{' '}
+                    {synthesizedBriefModal.sourceItemIds.length} Reference Reels
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    Each concept combines distinct mechanics (hook structure, lighting/grade, and
+                    cut pacing) from multiple DM references—never cloning a single Reel.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSynthesizedBriefModal((prev) => ({ ...prev, open: false }))
+                  }
+                  data-testid="ig-dm-close-synthesis-modal-btn"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {synthesizedBriefModal.flagshipConcepts.map((concept, idx) => {
+                  const formatMeta = PRODUCTION_FORMAT_META[concept.productionFormat];
+                  const ingredients = Array.isArray(concept.combinedIngredients)
+                    ? concept.combinedIngredients
+                    : [];
+
+                  return (
+                    <div
+                      key={concept.id || idx}
+                      data-testid={`ig-dm-synthesized-concept-${idx}`}
+                      className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                            Flagship Brief 0{idx + 1}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-[10px] font-medium text-[#D6A662]">
+                            {formatMeta?.shortLabel || concept.productionFormat}
+                          </span>
+                        </div>
+
+                        <h4 className="text-sm font-semibold text-zinc-100 leading-snug">
+                          {concept.title}
+                        </h4>
+
+                        {ingredients.length > 0 && (
+                          <div className="space-y-1">
+                            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                              Combined Reference Mechanics
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {ingredients.map((ing, iIdx) => (
+                                <span
+                                  key={iIdx}
+                                  className="px-2 py-0.5 rounded bg-[#121417] border border-white/[0.08] text-[10px] text-zinc-300"
+                                >
+                                  {ing}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3 space-y-1">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                            Opening Hook
+                          </div>
+                          <p className="text-xs text-zinc-100 leading-relaxed">{concept.hook}</p>
+                        </div>
+
+                        <p className="text-xs text-zinc-400 leading-relaxed">
+                          {concept.angleSummary}
+                        </p>
+
+                        <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                            Shoot-Ready Beats ({concept.beats.length})
+                          </div>
+                          {concept.beats.map((beat) => (
+                            <div
+                              key={beat.id}
+                              className="text-[11px] text-zinc-300 bg-white/[0.02] rounded-lg px-2.5 py-1.5 border border-white/[0.04]"
+                            >
+                              <span className="font-mono text-[#D6A662] mr-1.5">{beat.timing}</span>
+                              <span className="font-medium text-zinc-200 mr-1">{beat.label}:</span>
+                              <span className="text-zinc-400">{beat.visualDirection}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-white/[0.08] grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSynthesizedBriefModal((prev) => ({ ...prev, open: false }));
+                            onSendConceptToBoard({
+                              concept,
+                              sourceUrl: null,
+                              senderNote: 'Cross-Reel Shoot Brief Synthesis',
+                              whyItWorked: (concept.combinedIngredients || []).join(' + '),
+                            });
+                          }}
+                          data-testid={`ig-dm-synth-send-to-board-${idx}`}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          Send to Board
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSynthesizedBriefModal((prev) => ({ ...prev, open: false }));
+                            onOpenConceptInStudio({
+                              concept,
+                              sourceUrl: null,
+                              senderNote: 'Cross-Reel Shoot Brief Synthesis',
+                              whyItWorked: (concept.combinedIngredients || []).join(' + '),
+                            });
+                          }}
+                          data-testid={`ig-dm-synth-open-studio-${idx}`}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-xs font-semibold text-zinc-100 transition-colors cursor-pointer"
+                        >
+                          <Film className="w-3.5 h-3.5 text-[#D6A662]" />
+                          Open in Studio
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </OverlayPortal>
+      )}
+    </div>
+  );
+};

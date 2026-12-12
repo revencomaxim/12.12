@@ -1,0 +1,791 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian-slate: #0B0E11;
+  --color-dot-grid: #1A222B;
+  --color-elevated-charcoal: #13181E;
+  --color-hairline-border: #222B35;
+  --color-petrol-teal-deep: #123138;
+  --color-petrol-teal: #1D4D57;
+  --color-tungsten-amber: #E89D3C;
+  --color-on-tungsten-amber: #0B0E11;
+  --color-sage-emerald: #38B27A;
+  --color-rec-crimson: #E04F4F;
+  --color-text-primary: #F3F5F7;
+  --color-text-secondary: #8D99A6;
+
+  --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-label: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-title: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --ytm-z-canvas-nodes: 10;
+  --ytm-z-canvas-hud: 20;
+  --ytm-z-app-chrome: 30;
+  --ytm-z-side-drawer: 40;
+  --ytm-z-dropdown-popover: 50;
+  --ytm-z-modal-backdrop: 60;
+  --ytm-z-modal-dialog: 70;
+  --ytm-z-toast-tooltip: 80;
+}
+
+.canvas-dot-grid {
+  background-color: #0B0E11;
+  background-image: radial-gradient(#1A222B 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.ytm-ambient-vignette {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(62% 34% at 18% -6%, rgba(232, 157, 60, 0.065) 0%, rgba(232, 157, 60, 0) 68%),
+    radial-gradient(58% 36% at 84% -8%, rgba(29, 77, 87, 0.11) 0%, rgba(18, 49, 56, 0) 72%);
+}
+
+@keyframes ytmShimmerSweep {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.shimmer-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: #13181E;
+}
+
+.shimmer-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(243, 245, 247, 0.055) 48%,
+    rgba(232, 157, 60, 0.055) 56%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: ytmShimmerSweep 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    scrollbar-width: thin;
+    scrollbar-color: #222B35 #0B0E11;
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: #0B0E11;
+    color: #F3F5F7;
+    letter-spacing: 0;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .font-display,
+  .font-label {
+    font-family: var(--font-label);
+  }
+
+  .font-title,
+  .font-body {
+    font-family: var(--font-body);
+    letter-spacing: 0;
+  }
+
+  /* Tactile darkroom micro-interactions across all interactive controls */
+  button:not(:disabled) {
+    transition:
+      background-color 120ms ease-out,
+      border-color 120ms ease-out,
+      color 120ms ease-out,
+      transform 120ms ease-out,
+      opacity 120ms ease-out;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #E89D3C;
+    outline-offset: 2px;
+  }
+
+  select option,
+  select optgroup {
+    background-color: #13181E;
+    color: #F3F5F7;
+  }
+
+  button,
+  a,
+  [role="button"],
+  summary,
+  select,
+  label {
+    touch-action: manipulation;
+  }
+
+  /* Prevent iOS Safari automatic viewport zoom when focusing compact inputs */
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+    textarea,
+    select {
+      font-size: max(16px, 1em);
+    }
+  }
+
+  /* Custom subtle darkroom scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #070B0E;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #1E2E37;
+    border-radius: 999px;
+    border: 2px solid #070B0E;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #2D4452;
+  }
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-view-enter {
+  animation: viewEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes carouselSlideNext {
+  from {
+    opacity: 0.35;
+    transform: translate3d(26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes carouselSlidePrev {
+  from {
+    opacity: 0.35;
+    transform: translate3d(-26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes carouselFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes carouselZoomIn {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes carouselBlurDissolve {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(1.02);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: scale(1);
+  }
+}
+
+.animate-carousel-slide-next {
+  animation: carouselSlideNext 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-carousel-slide-prev {
+  animation: carouselSlidePrev 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-carousel-fade {
+  animation: carouselFadeIn 340ms ease-out both;
+}
+
+.animate-carousel-zoom {
+  animation: carouselZoomIn 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-carousel-blur-dissolve {
+  animation: carouselBlurDissolve 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes tourSpotlightPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tourBeaconPulse {
+  0%, 100% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(1.22);
+  }
+}
+
+.animate-tour-card {
+  animation: tourSpotlightPop 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-tour-beacon {
+  animation: tourBeaconPulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-view-enter,
+  .animate-carousel-slide-next,
+  .animate-carousel-slide-prev,
+  .animate-carousel-fade,
+  .animate-carousel-zoom,
+  .animate-carousel-blur-dissolve,
+  .animate-tour-card,
+  .animate-tour-beacon,
+  .shimmer-skeleton::after {
+    animation: none;
+  }
+  button:not(:disabled),
+  button:not(:disabled):active {
+    transition: none;
+    transform: none;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-safe {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+
+.pt-safe-notch {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pt-safe-header {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.875rem);
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.px-safe {
+  padding-left: max(0px, env(safe-area-inset-left));
+  padding-right: max(0px, env(safe-area-inset-right));
+}
+
+.overscroll-contain {
+  overscroll-behavior: contain;
+}
+
+/* Official Google Sign-In Material Button Styling (Dark Theme Variant) */
+.gsi-material-button {
+  -moz-user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  -webkit-appearance: none;
+  background-color: #13181C;
+  background-image: none;
+  border: 1px solid #3A4D57;
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: #F1F5F6;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 44px;
+  height: 44px;
+  letter-spacing: 0.01em;
+  outline: none;
+  overflow: hidden;
+  padding: 0 14px;
+  position: relative;
+  text-align: center;
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  vertical-align: middle;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gsi-material-button .gsi-material-button-icon {
+  height: 18px;
+  margin-right: 10px;
+  min-width: 18px;
+  width: 18px;
+}
+
+.gsi-material-button .gsi-material-button-content-wrapper {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  height: 100%;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+}
+
+.gsi-material-button .gsi-material-button-contents {
+  flex-grow: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+.gsi-material-button:hover:not(:disabled) {
+  background-color: #1A242A;
+  border-color: #2BB3C0;
+}
+
+.gsi-material-button:focus-visible {
+  outline: 2px solid #F28C28;
+  outline-offset: 2px;
+}
+
+.gsi-material-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Luxury Monochrome Visual AI Board Scoped Dual Theme (Dark Studio <-> Light Whiteboard) */
+[data-board-theme="dark"] {
+  --ab-canvas-bg: #0B0C0E;
+  --ab-sidebar-bg: #0E1013;
+  --ab-surface: #121417;
+  --ab-surface-elevated: #171A1F;
+  --ab-surface-subtle: #0D0F12;
+  --ab-border: rgba(255, 255, 255, 0.08);
+  --ab-group-bg: rgba(255, 255, 255, 0.025);
+  --ab-group-border: rgba(255, 255, 255, 0.10);
+  --ab-card-border: rgba(255, 255, 255, 0.09);
+  --ab-wire-default: rgba(255, 255, 255, 0.18);
+  --ab-text: #F4F4F5;
+  --ab-muted: #8E95A0;
+  --ab-accent: #D6A662;
+  --ab-accent-soft: rgba(214, 166, 98, 0.14);
+  --ab-grid-dot: rgba(255, 255, 255, 0.09);
+  color-scheme: dark;
+}
+
+[data-board-theme="light"] {
+  --ab-canvas-bg: #F8FAFC;
+  --ab-sidebar-bg: #FFFFFF;
+  --ab-surface: #FFFFFF;
+  --ab-surface-elevated: #F1F5F9;
+  --ab-surface-subtle: #F8FAFC;
+  --ab-border: #E2E8F0;
+  --ab-group-bg: rgba(15, 23, 42, 0.025);
+  --ab-group-border: rgba(15, 23, 42, 0.12);
+  --ab-card-border: #E2E8F0;
+  --ab-wire-default: rgba(100, 116, 139, 0.28);
+  --ab-text: #0F172A;
+  --ab-muted: #64748B;
+  --ab-accent: #B45309;
+  --ab-accent-soft: rgba(180, 83, 9, 0.10);
+  --ab-grid-dot: rgba(100, 116, 139, 0.22);
+  color-scheme: light;
+}
+
+[data-board-theme="light"] select option,
+[data-board-theme="light"] select optgroup {
+  background-color: #FFFFFF;
+  color: #0F172A;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* =========================================================
+   YouTuMax Dark-Room Landing Page Effects & Animations
+   ========================================================= */
+.ytm-landing-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 80% 65% at 50% 10%, #000 25%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 65% at 50% 10%, #000 25%, transparent 100%);
+}
+
+.ytm-hero-tungsten {
+  background: radial-gradient(ellipse 55% 45% at 50% -5%, rgba(245, 158, 11, 0.16), transparent 72%);
+}
+
+.ytm-reveal {
+  opacity: 0;
+  transform: translateY(24px) scale(0.985);
+  transition:
+    opacity 680ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 680ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.ytm-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.ytm-spotlight-card {
+  position: relative;
+  background-color: #111419;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  transition:
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 280ms ease,
+    box-shadow 280ms ease,
+    background-color 280ms ease;
+}
+
+.ytm-spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    460px circle at var(--mouse-x, -500px) var(--mouse-y, -500px),
+    rgba(245, 158, 11, 0.13),
+    transparent 55%
+  );
+  opacity: 0;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ytm-spotlight-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    340px circle at var(--mouse-x, -500px) var(--mouse-y, -500px),
+    rgba(251, 191, 36, 0.55),
+    transparent 55%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ytm-spotlight-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(245, 158, 11, 0.28);
+  box-shadow:
+    0 24px 55px -20px rgba(0, 0, 0, 0.85),
+    0 0 36px -14px rgba(245, 158, 11, 0.22);
+}
+
+.ytm-spotlight-card:hover::before,
+.ytm-spotlight-card:hover::after {
+  opacity: 1;
+}
+
+.ytm-spotlight-card > * {
+  position: relative;
+  z-index: 3;
+}
+
+.ytm-spotlight-card-featured {
+  border-color: rgba(245, 158, 11, 0.42);
+  box-shadow: 0 20px 55px -24px rgba(245, 158, 11, 0.22);
+}
+
+.ytm-cap-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.36rem 0.72rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #F8FAFC;
+  background: rgba(245, 158, 11, 0.10);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  overflow: hidden;
+  transition:
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 240ms ease,
+    background-color 240ms ease,
+    box-shadow 240ms ease;
+}
+
+.ytm-cap-pill::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 75%;
+  height: 100%;
+  background: linear-gradient(
+    105deg,
+    transparent 10%,
+    rgba(251, 191, 36, 0.32) 50%,
+    transparent 90%
+  );
+  animation: ytmPillShimmer 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.ytm-cap-pill:nth-child(2)::before {
+  animation-delay: 1.4s;
+}
+.ytm-cap-pill:nth-child(3)::before {
+  animation-delay: 2.8s;
+}
+.ytm-cap-pill:nth-child(4)::before {
+  animation-delay: 4.1s;
+}
+
+.ytm-cap-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #FBBF24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.9);
+  animation: ytmDotPulse 2.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.ytm-spotlight-card:hover .ytm-cap-pill,
+.ytm-cap-pill:hover {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.65);
+  box-shadow: 0 0 18px -4px rgba(245, 158, 11, 0.45);
+  transform: translateY(-1px) scale(1.03);
+}
+
+@keyframes ytmPillShimmer {
+  0%, 62% { left: -130%; }
+  100% { left: 160%; }
+}
+
+@keyframes ytmDotPulse {
+  0%, 100% { opacity: 0.7; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+.ytm-reel-scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #FBBF24, transparent);
+  box-shadow: 0 0 14px 2px rgba(245, 158, 11, 0.75);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ytm-reel-card.is-scanned .ytm-reel-scan-line {
+  opacity: 1;
+  animation: ytmRadarScanSweep 2.8s ease-in-out infinite;
+}
+
+@keyframes ytmRadarScanSweep {
+  0% { top: 8%; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { top: 92%; opacity: 0; }
+}
+
+.ytm-reel-progress-fill {
+  width: 18%;
+  transition: width 350ms ease;
+}
+
+.ytm-reel-card.is-scanned .ytm-reel-progress-fill {
+  animation: ytmReelPlayBar 3.2s linear infinite;
+}
+
+@keyframes ytmReelPlayBar {
+  0% { width: 12%; }
+  100% { width: 100%; }
+}
+
+.ytm-flow-dash {
+  stroke-dasharray: 6 10;
+  animation: ytmFlowStream 1.8s linear infinite;
+}
+
+@keyframes ytmFlowStream {
+  to { stroke-dashoffset: -32; }
+}
+
+.ytm-eq-bar {
+  transform-origin: bottom;
+  animation: ytmEqDance 1.35s ease-in-out infinite alternate;
+}
+
+@keyframes ytmEqDance {
+  0% { transform: scaleY(0.28); opacity: 0.55; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+
+.ytm-vault-float {
+  animation: ytmVaultBreathe 4.2s ease-in-out infinite;
+}
+
+@keyframes ytmVaultBreathe {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+.ytm-faq-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ytm-faq-item.is-open .ytm-faq-body {
+  grid-template-rows: 1fr;
+}
+
+/* ==========================================================================
+   Desktop Floating Glass Workspace Pills — Steady Zero-Shift Ambient Glow
+   Active on desktop (>= 768px) only; pauses smoothly on hover/focus and
+   disables completely under prefers-reduced-motion. Zero transform shifts keep
+   button coordinates stationary for instant first-try hover & click hits.
+   ========================================================================== */
+@keyframes youtumax-float {
+  0%,
+  100% {
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  }
+  50% {
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.54), 0 0 18px rgba(245, 158, 11, 0.11);
+  }
+}
+
+@media (min-width: 768px) {
+  .youtumax-float-pill {
+    animation: youtumax-float 6s ease-in-out infinite;
+  }
+
+  .youtumax-float-pill:hover,
+  .youtumax-float-pill:focus-within {
+    animation-play-state: paused;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ytm-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .ytm-spotlight-card,
+  .ytm-spotlight-card:hover {
+    transform: none;
+    transition: none;
+  }
+  .ytm-cap-pill::before,
+  .ytm-cap-dot,
+  .ytm-reel-card.is-scanned .ytm-reel-scan-line,
+  .ytm-reel-card.is-scanned .ytm-reel-progress-fill,
+  .ytm-flow-dash,
+  .ytm-eq-bar,
+  .ytm-vault-float,
+  .youtumax-float-pill {
+    animation: none;
+  }
+}
+
+

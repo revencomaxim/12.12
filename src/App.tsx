@@ -1,0 +1,13498 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AuthUser as User } from './types/auth';
+import { MotionConfig } from 'motion/react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Loader2,
+  MailCheck,
+  RefreshCw,
+  Plus,
+  Clock,
+  X,
+  Keyboard,
+} from 'lucide-react';
+import type { ActiveTab } from './components/TopBar';
+import { QuickJumpModal } from './components/QuickJumpModal';
+import { SystemStatusView } from './components/SystemStatusView';
+import { WorkspaceShell } from './components/layout/WorkspaceShell';
+import type { FloatingDockItemId } from './components/layout/floatingDockUtils';
+import {
+  WorkspaceTopStrip,
+  type WorkspaceResumeTarget,
+} from './components/layout/WorkspaceTopStrip';
+import { DnaTransitionBridge } from './components/onboarding/DnaTransitionBridge';
+import {
+  loadFirstVideoChecklist,
+  saveFirstVideoChecklist,
+  type FirstVideoChecklistState,
+} from './utils/firstVideoChecklist';
+import {
+  DEFAULT_SUB_TABS,
+  mapLegacyTabToWorkspace,
+  mapWorkspaceToLegacyTab,
+  parseWorkspaceLocationFromUrl,
+  syncWorkspaceUrl,
+  type WorkspaceSection,
+  type WorkspaceSubTab,
+  type WorkspaceSubTabMap,
+} from './components/layout/workspaceNavigation';
+import { SoundsLibraryView } from './components/SoundsLibraryView';
+import type { GlobalAudioTrackRow } from './utils/audioLibraryUtils';
+import { WorkspacePlanUsageView } from './components/WorkspacePlanUsageView';
+import {
+  syncBrandIdentityToBrandProfile,
+  type BrandIdentityProfile,
+} from './utils/brandDnaUtils';
+import {
+  convertTypedAgentScriptToBlueprint,
+  extractTypedScriptFromAssistantText,
+  mapProductionFormatToAgentFormat,
+  syncScriptSpokenFieldsFromTimeline,
+  type SelectedBoardCardSummary,
+  type TypedAgentScriptPayload,
+} from './utils/agentScriptPipelineUtils';
+import { ChannelPerformanceView } from './components/ChannelPerformanceView';
+import { ScheduleFocusView } from './components/ScheduleFocusView';
+import {
+  getLinkedAssets,
+  linkAssetToAgent,
+  updateLiveWorkspaceState,
+  type AgentActionReceiptItem,
+} from './utils/ecosystemBus';
+import { SavedVaultHooksView } from './components/SavedVaultHooksView';
+import { ProfileVoiceDnaView } from './components/ProfileVoiceDnaView';
+import { ReelNativePlayerModal } from './components/ReelNativePlayerModal';
+import { MinimizedVideoDetailsHost } from './components/MinimizedVideoDetailsHost';
+import { clearMinimizedVideoDetails } from './utils/minimizedVideoDetailsStore';
+import { useSystemHealth } from './hooks/useSystemHealth';
+import {
+  computeNextCardDropPosition,
+  createStrategyBoardItem,
+  fetchStrategyBoardItems,
+} from './utils/strategyBoardItemsClient';
+import { OverlayProvider, OverlayPortal } from './components/OverlayPortal';
+import { LAYER_CLASS } from './utils/layerScale';
+import {
+  buildActiveProjectCopilotContext,
+  readAdvancedModePreference,
+  writeAdvancedModePreference,
+  type CopilotQuickModeId,
+} from './utils/todayHqUtils';
+import { VoiceToolExecutionResult } from './components/LiveVoicePanel';
+import {
+  LiveToolCallPayload,
+  sanitizeStudioTab,
+  sanitizeVoiceNoteCategory,
+  sanitizeVoiceReminderPreset,
+} from './utils/liveVoiceUtils';
+import {
+  aiFetch,
+  clearRateLimitNotice,
+  loadStoredReasoningLevel,
+  persistReasoningLevel,
+  resolveCloudReasoningLevel,
+  setActiveCreatorAIContext,
+  setActiveCreatorMemory,
+  setActiveVoiceDna,
+  setAiAuthTokenProvider,
+  subscribeRateLimitEvents,
+  type RateLimitNotice,
+} from './utils/aiClientUtils';
+import {
+  loadStoredVoiceDna,
+  saveStoredVoiceDna,
+  type VoiceDnaProfile,
+} from './utils/voiceDnaUtils';
+import {
+  extractBrightDataSignalsForMemory,
+  formatCreatorMemoryPrefixBlock,
+  loadStoredCreatorMemory,
+  mergeCreatorMemoryDeterministic,
+  saveStoredCreatorMemory,
+  syncSettingsIntoCreatorMemory,
+  type CreatorMemoryStore,
+} from './utils/creatorMemoryUtils';
+import {
+  buildActiveViewContext,
+  type CopilotPendingConfirmation,
+  type NextMoveActionChip,
+  type PulseOutlierInsight,
+} from './utils/copilotAgentUtils';
+import type { CopilotStructuredMutation } from './services/copilotCrossAppAgent';
+import {
+  compressVideoFileClientSide,
+  computeVideoFileSha256,
+  inspectBrowserVideoFile,
+  type VideoShieldMetadata,
+} from './utils/videoCompressionUtils';
+import {
+  normalizeSixTextHooks,
+  resolvePitchTargetDurationSeconds,
+  validateGeneratedScriptCompleteness,
+} from './utils/scriptGenerationGuard';
+import {
+  hydrateAiBoardBlueprintThumbnails,
+  hydrateVideoAnalysisThumbnails,
+  saveBlueprintThumbnailsToDb,
+  stripAiBoardBlueprintThumbnailsForStorage,
+  stripVideoAnalysisThumbnailsForStorage,
+} from './utils/blueprintThumbnailDb';
+import {
+  LandingPage,
+  type SelectedPlanPayload,
+} from './components/landing/LandingPage';
+import { OnboardingExperience } from './components/OnboardingExperience';
+import { InteractiveStudioTour } from './components/InteractiveStudioTour';
+import {
+  buildNicheBrandProfile,
+  buildNicheStarterScript,
+  buildPersonalizedStyleDNA,
+  buildPersonalizedVaultItems,
+  buildPersonalizedVaultScripts,
+  hasResolvedOnboarding,
+  isFilmmakingNiche,
+  sanitizeCreatorProfilePayload,
+  shouldShowOnboardingGate,
+  type CreatorProfile,
+  type RecommendedFirstAction,
+} from './utils/onboardingUtils';
+import {
+  loadCalibrationRecordFromStorage,
+  mergeCalibrationProfiles,
+  profileBelongsToIdentity,
+  saveCalibrationRecordToStorage,
+  stampProfileWithIdentity,
+  type CalibrationUserIdentity,
+} from './utils/calibrationMemory';
+import { BrainstormView } from './components/BrainstormView';
+import { IdeaNotesView } from './components/IdeaNotesView';
+import {
+  QuickNoteCaptureModal,
+  type QuickNoteBoardRouteOptions,
+  type QuickNoteSavePayload,
+} from './components/QuickNoteCaptureModal';
+import {
+  buildCreatorNervousSystemContext,
+  buildFormatFidelitySystemPrompt,
+  formatNervousSystemPrompt,
+  upsertBusinessDnaCardOnBoard,
+  upsertInspirationReferenceCardOnBoard,
+  type InspirationAnalysisResult,
+  type InspirationReelInput,
+} from './utils/creatorNervousSystem';
+import type { StudioInspirationStatus } from './components/CircularAnalyzingBadge';
+import { ReminderBanner } from './components/ReminderBanner';
+import { ScriptStudioView } from './components/ScriptStudioView';
+import { StoryboardStudioView } from './components/StoryboardStudioView';
+import { VideoAnalyzerView, type AnalyzedLinkMetadata } from './components/VideoAnalyzerView';
+import type { AnalyzeScriptPerformanceInput } from './components/ScriptLearningAnalyzerSection';
+import { SoundLabView } from './components/SoundLabView';
+import { ReferenceVaultView } from './components/ReferenceVaultView';
+import { GoogleDocsView } from './components/GoogleDocsView';
+import { CarouselStudioView } from './components/CarouselStudioView';
+import { HomeDashboardView } from './components/HomeDashboardView';
+import {
+  ReelContextAttachModal,
+  type ReelContextAttachResult,
+} from './components/ReelContextAttachModal';
+import { FilmingModeModal } from './components/FilmingModeModal';
+import { PipelineBoardSection } from './components/PipelineBoardSection';
+import { StudioSettingsModal } from './components/StudioSettingsModal';
+import { ConfirmDialog } from './components/ConfirmDialog';
+import {
+  BUILT_IN_STYLE_PROFILES,
+  DEFAULT_STYLE_DNA,
+  REFERENCE_SCRIPTS,
+} from './data/referenceScripts';
+import {
+  ensureBuiltInStyleProfiles,
+  filterCustomStyleProfiles,
+  isBuiltInStyleId,
+  normalizeActiveStyleId,
+} from './utils/styleDnaUtils';
+import {
+  CarouselDeck,
+  CarouselReferenceBlueprint,
+  createBlankCarouselDeck,
+  sanitizeCarouselSlides,
+} from './utils/carouselUtils';
+import { CarouselStyleReference, haveCarouselSlideOrderChanged } from './utils/carouselPhotoUtils';
+import {
+  CarouselFavoriteKind,
+  CarouselFavorites,
+  EMPTY_CAROUSEL_FAVORITES,
+  mergeCarouselFavorites,
+  sanitizeCarouselFavorites,
+  toggleCarouselFavorite,
+} from './utils/carouselFavoritesUtils';
+import {
+  BrainstormIdea,
+  BrainstormSession,
+  CalendarPlanCategory,
+  CalendarPlanItem,
+  ChatModelId,
+  ChatThread,
+  DirectorRolePreset,
+  FocusSprintRecord,
+  GoogleDocExportResult,
+  IdeaNote,
+  IdeaNoteCategory,
+  IdeaNoteImageAttachment,
+  IdeaNotePriority,
+  MusicTrackRecord,
+  PerformanceOutcome,
+  ProductionBoard,
+  ProductionFormat,
+  ProductionSettings,
+  ProductionStage,
+  ReasoningLevel,
+  ReminderPreset,
+  ResumeActivityRecord,
+  SceneLocation,
+  ScenePlan,
+  ScriptBlueprint,
+  ScriptLearningInsight,
+  StyleDNA,
+  VideoAnalysisJobState,
+  VideoAnalysisResult,
+} from './types/script';
+import { readyProjectToScriptBlueprint } from './utils/productionFormatUtils';
+import { pickNextVisibleScriptId, setScriptArchiveState } from './utils/scriptArchiveUtils';
+import {
+  buildReferenceSummaryWithBangers,
+  mergeReferenceVaultScripts,
+  pickSafeActiveScriptId,
+} from './utils/vaultUtils';
+import {
+  createBlankProductionBoard,
+  createStoryboardFromScript,
+} from './utils/storyboardUtils';
+import {
+  BUILT_IN_STUDIO_ROOM_PRESETS,
+  scenePlanToScriptBlueprint,
+  scenePlanToStoryboard,
+  upgradeDefaultGymLocationIfStale,
+  upgradeStarterScenePlanIfStale,
+} from './utils/sceneDirectorUtils';
+import {
+  buildCarouselToScriptPayload,
+  buildPerformanceInsightsForAI,
+  buildScriptRevisionPayload,
+  buildScriptToCarouselPayload,
+  computeWeeklyConsistencyStats,
+  sanitizeProductionSettings,
+} from './utils/workflowUtils';
+import { computePersonalViralFormula } from './utils/viralFormulaUtils';
+import {
+  clonePacingToScriptBlueprint,
+  clonePacingToStoryboardBoard,
+} from './utils/videoPacingUtils';
+import {
+  formatVisualBlueprintForCopilotMention,
+  normalizeVisualBlueprintResult,
+  scanVideoVisualCutsInBrowser,
+} from './utils/visualBlueprintUtils';
+import { populateDeckSlideDesignsFromCopy } from './utils/carouselFeaturesUtils';
+import {
+  calculateVideoChunkCount,
+  createBlankBlueprint,
+  formatFileSizeLabel,
+  inferVideoMimeType,
+  MAX_VIDEO_UPLOAD_BYTES,
+  parseJsonResponse,
+  VIDEO_UPLOAD_CHUNK_BYTES,
+} from './utils/scriptUtils';
+import {
+  CarouselNoteSeed,
+  computeReminderPreset,
+  deriveNoteTitle,
+  getDueReminderNotes,
+  getNoteImages,
+  normalizeNotePriority,
+  noteToBrainstormPrompt,
+  noteToCarouselSeed,
+  sanitizeIdeaNoteForStorage,
+  sanitizeNoteHashtags,
+  sanitizeNoteImages,
+} from './utils/notesUtils';
+import {
+  buildCalendarTaskFromNote,
+  createStarterCalendarItems,
+  toLocalDateKey,
+} from './utils/plannerUtils';
+import {
+  clearAllScriptStorage,
+  loadScriptsFromStorage,
+  syncScriptsToStorage,
+} from './utils/scriptStorage';
+import {
+  countPendingSyncIds,
+  loadPersistedPendingSyncIds,
+  mergeInitialSyncCollection,
+  reconcileLiveCloudSnapshot,
+  savePersistedPendingSyncIds,
+} from './utils/syncMergeUtils';
+import {
+  countTotalWorkspaceBackupItems,
+  createWorkspaceBackupEnvelope,
+  parseWorkspaceBackupEnvelope,
+  triggerWorkspaceBackupDownload,
+} from './utils/workspaceBackupUtils';
+import {
+  DEFAULT_ROOT_LOCATION,
+  formatMobileLocationTitle,
+  getMobileBackButtonLabel,
+  isLibrarySubTab,
+  normalizeStudioTab,
+  pushMobileNavLocation,
+  resolveMobileBackTarget,
+  sameMobileLocation,
+  type CarouselWorkspaceMode,
+  type LibrarySubTab,
+  type MobileNavLocation,
+  type StudioMobileScreen,
+  type StudioViewMode,
+} from './utils/mobileNavUtils';
+import {
+  collectReferencedCarouselPhotoIds,
+  computeImageSyncSummary,
+  planAutoDocSyncQueue,
+} from './utils/syncEngineUtils';
+import {
+  compressBlobForCloudSync,
+  dataUrlToBlob,
+  deleteCarouselPhotoDb,
+  hasCarouselPhotoBlob,
+  listLocalCarouselPhotoIds,
+  loadCarouselPhotoBlob,
+  saveCarouselPhotoBlob,
+} from './utils/carouselPhotoStorage';
+import { replaceGoogleDocWithScript } from './lib/googleDocs';
+import {
+  DEVICE_OVERRIDE_STORAGE_KEY,
+  DeviceOverrideOption,
+  resolveActiveCaptureDevice,
+} from './utils/deviceUtils';
+import { clearAllUserLocalStorageKeys } from './lib/googleAuthUtils';
+import {
+  buildStandaloneGoogleSignInUrl,
+  googleSignIn,
+  googleSignInWithRedirect,
+  GoogleAuthFlowError,
+  initAuth,
+  isRunningInsideIframe,
+  logout,
+  purgeBrowserSupabaseAuthStorage,
+  readPendingUrlGoogleSignInAction,
+  registerWithEmail,
+  reloadCurrentUser,
+  resendVerificationEmail,
+  resetPassword,
+  signInWithEmail,
+  stripGoogleSignInQueryParam,
+} from './lib/googleAuth';
+import {
+  classifyAuthTransition,
+  shouldPreserveInMemoryCreatorProfile,
+} from './utils/authSessionLifecycleUtils';
+import {
+  deleteCalendarTaskFromCloud,
+  deleteCarouselDeckFromCloud,
+  deleteCarouselStyleRefFromCloud,
+  deleteChatThreadFromCloud,
+  deleteNoteFromCloud,
+  deleteProductionBoardFromCloud,
+  deleteSceneLocationFromCloud,
+  deleteScenePlanFromCloud,
+  deleteScriptFromCloud,
+  deleteScriptLearningFromCloud,
+  saveBrainstormToCloud,
+  saveCalendarTaskToCloud,
+  saveAiBoardToCloud,
+  saveBrandProfileToCloud,
+  saveCarouselBlueprintToCloud,
+  saveCarouselDeckToCloud,
+  saveCarouselPhotoToCloud,
+  saveCarouselStyleRefToCloud,
+  saveChatThreadToCloud,
+  saveFocusSprintToCloud,
+  saveMusicTrackToCloud,
+  saveNoteToCloud,
+  saveProductionBoardToCloud,
+  saveSceneLocationToCloud,
+  saveScenePlanToCloud,
+  saveScriptLearningToCloud,
+  saveScriptToCloud,
+  saveStyleToCloud,
+  saveVaultItemToCloud,
+  saveVideoAnalysisToCloud,
+  saveWorkspaceSettingsToCloud,
+  loadCreatorProfileFromCloud,
+  saveCreatorProfileToCloud,
+  deleteAiBoardFromCloud,
+  deleteBrandProfileFromCloud,
+  deleteVaultItemFromCloud,
+  isUnauthorizedCloudSyncError,
+  registerCloudSyncUnauthorizedHandler,
+  saveInstagramReelContextToCloud,
+  subscribeToUserCloudData,
+  syncUserProfile,
+  type WorkspaceCloudState,
+} from './lib/cloudSqlSync';
+import { getSupabaseAccessToken } from './lib/supabaseClient';
+import type { EmailRegisterOutcome } from './components/landing/AuthModal';
+import type { CarouselPhotoCloudRecord } from './types/script';
+import { AiBoardWorkspaceView } from './components/AiBoardWorkspaceView';
+import { AiBoardCopilotDrawer } from './components/AiBoardCopilotDrawer';
+import { AiSkillTrainerModal } from './components/AiSkillTrainerModal';
+import {
+  BoardImportModal,
+  type PendingBoardImportRequest,
+} from './components/BoardImportModal';
+import {
+  VaultHookBankView,
+  type QuickPickSubjectChip,
+} from './components/VaultHookBankView';
+import { InstagramDmInboxView } from './components/InstagramDmInboxView';
+import { ReelsResearchFeedView } from './components/ReelsResearchFeedView';
+import {
+  formatCompactMetric,
+  formatEngagementPercent,
+  formatOutlierMultiplier,
+  getSafeInstagramPermalink,
+  getSafeR2MediaUrl,
+  normalizeReelAiBreakdown,
+  type DissectReelPayload,
+  type GlobalCreatorItem,
+  type GlobalReelItem,
+  type ReelWorkspaceTransferPayload,
+} from './types/reelsFeed';
+import {
+  createCleanBoardWithImportedNode,
+  placeImportedNodeIntoExistingBoard,
+} from './utils/boardImportUtils';
+import { buildWorkspaceMentionCatalog } from './utils/workspaceMentionsUtils';
+import type {
+  AiBoard,
+  AiBoardFolder,
+  AiBoardNode,
+  ReadyProjectPayload,
+  AiCustomSkill,
+  BoardChatToolMode,
+  BoardTemplate,
+  BoardThemeMode,
+  BoardWorkspaceSection,
+  BrandProfile,
+  CopilotSelectedContext,
+  CopilotWorkspaceAction,
+  ReferenceVideoItem,
+  SlashPromptItem,
+  StudioPostProject,
+  VaultItem,
+  VaultItemKind,
+  VisualBlueprintBoardData,
+} from './types/aiBoard';
+import {
+  BOARD_TEMPLATES,
+  DEFAULT_OTTERCREW_BRAND_ID,
+  STARTER_STUDIO_POSTS,
+  createDefaultOtterCrewBrand,
+  createStarterOtterCrewBoard,
+  createStarterVaultItems,
+} from './data/aiBoardTemplates';
+import { LinkedAssetToast } from './components/LinkedAssetToast';
+import type { WorkspaceSearchMatch } from './utils/rootNetworkUtils';
+import {
+  BOARD_GROUP_CARD_GAP,
+  BOARD_GROUP_PAD_BOTTOM,
+  BOARD_GROUP_PAD_TOP,
+  BOARD_GROUP_PAD_X,
+  buildFullWorkspaceContextSnapshot,
+  buildReferenceVideoPosterSvgDataUrl,
+  convertBoardOutputToCarouselDeck,
+  convertBoardOutputToScriptBlueprint,
+  createDefaultGuidedBoard,
+  getGroupMemberNodeIds,
+  getUpcomingWeekScheduleBlock,
+  migrateLegacyBrandText,
+  resolveVideoEmbedInfo,
+  sanitizeCustomSkillForCloud,
+  wireAllBoardSourcesToChat,
+} from './utils/aiBoardUtils';
+import {
+  applyBulkVerifiedViews,
+  applyManualVerifiedViews,
+  applyReelContextToPulseState,
+  buildBoardNodeFromInstagramSuggestion,
+  extractSharedInstagramHandle,
+  loadInstagramPulseState,
+  mergeCachedEnrichedMetrics,
+  mergeCloudReelContextsIntoPulseState,
+  mergeDailyPulseResult,
+  saveInstagramPulseState,
+  type CachedEnrichedMetricEntry,
+  type InstagramBoardSuggestion,
+  type InstagramDailyPulseState,
+  type InstagramDailySnapshot,
+  type InstagramPulseAnalysis,
+  type InstagramPulsePost,
+  type InstagramPulseReminder,
+  type InstagramReelContextRecord,
+  type PulseTimelineWindow,
+} from './utils/instagramPulseUtils';
+import {
+  buildContextAwareDissectionPrompt,
+  evaluateReelContextStatus,
+  getReelDisplayTitle,
+  getReelFormattedPostedDate,
+  getReelPermalink,
+} from './utils/reelOutlierUtils';
+import {
+  compressVideoFileForBoard,
+  saveCompressedMediaBlob,
+} from './utils/mediaCompressionUtils';
+import {
+  GUEST_MAX_DURATION_MS,
+  clampGuestExpiry,
+  getGuestRemainingMs,
+  isGuestSessionExpired,
+  type GuestSessionState,
+} from './utils/guestSessionUtils';
+
+function migrateLegacyBrandProfile(b: BrandProfile): BrandProfile {
+  return {
+    ...b,
+    name: migrateLegacyBrandText(b.name),
+    handle: migrateLegacyBrandText(b.handle),
+    coreOffer: migrateLegacyBrandText(b.coreOffer),
+    voiceSummary: migrateLegacyBrandText(b.voiceSummary),
+  };
+}
+
+function migrateLegacyAiBoard(board: AiBoard): AiBoard {
+  return {
+    ...board,
+    title: migrateLegacyBrandText(board.title),
+    description: migrateLegacyBrandText(board.description),
+    nodes: board.nodes.map((n) => ({
+      ...n,
+      title: migrateLegacyBrandText(n.title),
+      content: migrateLegacyBrandText(n.content),
+      ...(n.chatMessages
+        ? {
+            chatMessages: n.chatMessages.map((m) => ({
+              ...m,
+              text: migrateLegacyBrandText(m.text),
+            })),
+          }
+        : {}),
+    })),
+  };
+}
+
+function migrateLegacyVaultItem(v: VaultItem): VaultItem {
+  return {
+    ...v,
+    title: migrateLegacyBrandText(v.title),
+    creatorHandle: v.creatorHandle ? migrateLegacyBrandText(v.creatorHandle) : v.creatorHandle,
+    whyItWorks: migrateLegacyBrandText(v.whyItWorks),
+  };
+}
+
+const STORAGE_KEYS = {
+  scripts: 'cutline_saved_scripts_v1',
+  activeScriptId: 'cutline_active_script_id_v1',
+  styles: 'cutline_style_profiles_v1',
+  activeStyle: 'cutline_active_style_v1',
+  brainstorms: 'cutline_brainstorm_history_v1',
+  exports: 'cutline_doc_exports_v1',
+  chats: 'cutline_director_chats_v1',
+  tracks: 'cutline_music_tracks_v1',
+  videoAnalysis: 'cutline_last_video_analysis_v1',
+  videoAnalysesHistory: 'cutline_video_analyses_history_v1',
+  activeVideoJob: 'cutline_active_video_job_v1',
+  notes: 'cutline_idea_notes_v1',
+  calendarTasks: 'cutline_calendar_tasks_v1',
+  browserAlerts: 'cutline_notes_browser_alerts_v1',
+  ultraEcoMode: 'cutline_ultra_eco_mode_v1',
+  carouselDecks: 'cutline_carousel_decks_v1',
+  carouselBlueprints: 'cutline_carousel_blueprints_v1',
+  carouselStyleRefs: 'cutline_carousel_style_refs_v1',
+  carouselFavorites: 'cutline_carousel_favorites_v1',
+  focusSprints: 'cutline_focus_sprints_v1',
+  scriptLearnings: 'cutline_script_learnings_v1',
+  lastActivity: 'cutline_last_activity_v1',
+  productionSettings: 'cutline_production_settings_v1',
+  productionBoards: 'cutline_production_boards_v1',
+  activeBoardId: 'cutline_active_board_id_v1',
+  sceneLocations: 'cutline_scene_locations_v1',
+  activeSceneLocationId: 'cutline_active_scene_location_id_v1',
+  scenePlans: 'cutline_scene_plans_v1',
+  activeScenePlanId: 'cutline_active_scene_plan_id_v1',
+  autoDocSyncEnabled: 'cutline_auto_doc_sync_v1',
+  autoImageSyncEnabled: 'cutline_auto_image_sync_v1',
+  aiBoardBrands: 'cutline_ai_board_brands_v1',
+  activeAiBrandId: 'cutline_active_ai_brand_id_v1',
+  aiBoards: 'cutline_ai_boards_v1',
+  activeAiBoardId: 'cutline_active_ai_board_id_v1',
+  aiBoardFolders: 'cutline_ai_board_folders_v1',
+  aiBoardVault: 'cutline_ai_board_vault_v1',
+  aiBoardTheme: 'cutline_ai_board_theme_v1',
+  aiCustomSkills: 'cutline_ai_custom_skills_v1',
+  activeAiSkillId: 'cutline_active_ai_skill_id_v1',
+  creatorProfile: 'cutline_creator_profile_v1',
+  workspaceUpdatedAt: 'cutline_workspace_updated_at_v1',
+};
+
+function createStarterCustomSkills(): AiCustomSkill[] {
+  const nowIso = new Date().toISOString();
+  return [
+    {
+      id: 'skill-cinematic-storyteller',
+      name: 'Cinematic Voice Storyteller',
+      tagline: 'Atmospheric visual scenes, voiceover pacing, psychological tension, and sound design',
+      userPrompt:
+        'Your today\'s skill is to be a professional storyteller combining cinematic scenes, voices, atmospheric pacing, and emotional hooks.',
+      scope: 'today',
+      dateKey: nowIso.slice(0, 10),
+      researchSummary:
+        'Master-level synthesis of solo cinematic filmmaking and psychological storytelling: open in-media-res with a sensory visual frame before the first spoken syllable, use low-register intimate voiceover pacing with deliberate 0.6s silence beats before revelations, pair every abstract psychological truth with a concrete physical metaphor on screen, and drive retention via acoustic & visual contrast.',
+      corePrinciples: [
+        'Show the physical consequence in the first 1.5 seconds before stating the thesis.',
+        'Treat voiceover as an intimate midnight conversation to one person — never a loud broadcast pitch.',
+        'Insert a 0.5–0.8s micro-pause + ambient foley swell right before the psychological turn.',
+        'Match every emotional shift with a camera focal length or lighting contrast change.',
+        'Close on a lingering philosophical or actionable loop that rewards re-watching.',
+      ],
+      frameworks: [
+        {
+          title: 'The 4-Act Micro-Cinema Arc (40–60s)',
+          steps: [
+            '0–3s Sensory Cold Open: Static atmospheric frame + diegetic room tone + 1 contrarian spoken line',
+            '3–14s The Invisible Conflict: Name the internal psychological friction the viewer feels but hasn\'t articulated',
+            '14–30s Visual Proof & Shift: Tight macro B-roll sequence + intimate voiceover revelation',
+            '30–45s Resonant Resolution: Callback to frame 1 with a new lens + natural save/comment trigger',
+          ],
+        },
+        {
+          title: 'Voice & Sound Layering Stack',
+          steps: [
+            'Layer 1: Warm close-mic voiceover with crisp consonant clarity and unhurried cadence',
+            'Layer 2: Diegetic tactile foley (shutter click, footsteps, room hum, pen on paper)',
+            'Layer 3: Sub-bass drone or minimalist piano motif that drops out 1 second before the climax line',
+          ],
+        },
+      ],
+      signatureTechniques: [
+        'Top/Bottom visual contrast frame pairing a common habit with its hidden psychological driver',
+        'Whisper-to-statement vocal dynamic shift on the core takeaway sentence',
+        'Hard cut to black or silent macro shot for 0.6 seconds at the midpoint retention dip',
+        'First-person sensory detail ("At 2:14 AM, staring at the timeline...") instead of generic advice',
+      ],
+      antiPatterns: [
+        'Never open with "Hey guys, today we are talking about..." or hyperactive YouTuber energy',
+        'Never use wall-to-wall stock music that drowns out vocal texture and foley',
+        'Never explain what the viewer is already seeing on screen — let image and voice carry separate layers',
+      ],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+}
+
+function loadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function createInitialSession(nicheOverride?: string): BrainstormSession {
+  return {
+    id: `session-${Date.now()}`,
+    rawThought: '',
+    niche: nicheOverride || 'Instagram Growth & High-Retention Short-Form Content',
+    targetDurationSeconds: 40,
+    questions: [],
+    ideas: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function createInitialChatThread(
+  model: ChatModelId = 'gemini-4-hydrogen',
+  rolePreset: DirectorRolePreset = 'script-director'
+): ChatThread {
+  const now = new Date().toISOString();
+  return {
+    id: `chat-${Date.now()}`,
+    title: 'New Director Session',
+    model,
+    rolePreset,
+    messages: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function createStarterSavedScript(): ScriptBlueprint {
+  const now = new Date().toISOString();
+  return {
+    id: 'starter-day-31',
+    dayNumber: 1,
+    seriesTotal: 30,
+    title: 'Why Most Reels Lose 70% of Viewers in 2 Seconds',
+    subtitle: 'The Visual Proof Opening Framework',
+    category: 'Hooks & Retention',
+    targetLength: '~40 seconds',
+    goal: 'Show why slow verbal intros kill Reel retention and how leading with concrete visual proof + a contrarian opening line locks attention through the payoff.',
+    studioSetup: {
+      framingAndLighting:
+        'Clean eye-level talking-head framing with clear visual proof or on-screen example ready for beat 1.',
+      bRollNeeded:
+        'Before-and-after retention graph or clear split-screen comparing a weak intro against an immediate proof-first hook.',
+    },
+    timeline: [
+      {
+        id: 's31-b1',
+        timeSegment: '0:00 – 0:04',
+        section: 'Visual Hook',
+        visualCue: 'Show the final result or sharp contrast visual immediately on frame 1',
+        onScreenText: 'STOP SLOW INTROS',
+        spokenScript:
+          'Most creators lose 70 percent of their audience before they even finish their first sentence.',
+      },
+      {
+        id: 's31-b2',
+        timeSegment: '0:04 – 0:06',
+        section: 'Retention Hook',
+        visualCue: 'Tight punch-in with bold contrast text highlighting the real mechanism',
+        onScreenText: 'PROOF BEFORE CONTEXT',
+        spokenScript: 'Viewers do not stay for greetings—they stay for an open loop they need closed.',
+      },
+      {
+        id: 's31-b3',
+        timeSegment: '0:06 – 0:16',
+        section: 'Step 1',
+        visualCue: 'Screen recording or visual breakdown showing the first 3 seconds trimmed down',
+        onScreenText: '1. CUT THE WARM-UP',
+        spokenScript:
+          'First, delete every throat-clearing phrase like "Hey guys today I want to talk about" and start mid-insight.',
+      },
+      {
+        id: 's31-b4',
+        timeSegment: '0:16 – 0:26',
+        section: 'Step 2',
+        visualCue: 'Side-by-side comparison of vague claim vs concrete visual proof',
+        onScreenText: '2. SHOW THE RESULT FIRST',
+        spokenScript:
+          'Second, put the finished outcome or surprising mistake on screen in second one so curiosity pulls them forward.',
+      },
+      {
+        id: 's31-b5',
+        timeSegment: '0:26 – 0:36',
+        section: 'Step 3',
+        visualCue: 'Beat-by-beat pacing highlight shifting visuals every 3 to 4 seconds',
+        onScreenText: '3. RESET ATTENTION EVERY 4S',
+        spokenScript:
+          'Third, change visual framing or on-screen text every four seconds so the brain never hits a flat spot.',
+      },
+      {
+        id: 's31-b6',
+        timeSegment: '0:36 – 0:40',
+        section: 'Final CTA',
+        visualCue: 'Direct eye contact with clean callout text at lower third',
+        onScreenText: 'SAVE THIS CHECKLIST',
+        spokenScript:
+          'Save this checklist before scripting your next Reel, and follow for the full breakdown on turning saves into followers.',
+      },
+    ],
+    caption: `Why most Reels lose 70% of viewers in the first 2 seconds.
+
+Great insights fail when they are buried behind a slow intro. Use this 3-part opening checklist before recording your next Reel:
+1. Cut the warm-up line and start right on the tension.
+2. Put visual proof on frame 1 before explaining the mechanism.
+3. Reset visual momentum every 3–4 seconds until the final payoff.
+
+Save this checklist for your next script and follow for more repeatable growth systems.`,
+    source: 'generated',
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export default function App() {
+  const isAutostartPreview = useMemo(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('autostart') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const [landingPreviewActive, setLandingPreviewActive] = useState<boolean>(() => {
+    try {
+      const url = new URL(window.location.href);
+      return url.searchParams.get('landing') === '1' || url.pathname === '/landing';
+    } catch {
+      return false;
+    }
+  });
+
+  const initialAuthOpen = useMemo(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return Boolean(params.get('ytm_google_auth')) || params.get('auth') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const initialSelectedPlan = useMemo<SelectedPlanPayload | null>(() => {
+    try {
+      const raw = window.sessionStorage.getItem('youtumax_selected_plan');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Partial<SelectedPlanPayload>;
+      if (
+        (parsed.tier === 'creator' || parsed.tier === 'pro' || parsed.tier === 'studio') &&
+        (parsed.billingCycle === 'monthly' || parsed.billingCycle === 'yearly')
+      ) {
+        return { tier: parsed.tier, billingCycle: parsed.billingCycle };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const exitLandingPreviewToWorkspace = useCallback(() => {
+    setLandingPreviewActive(false);
+    try {
+      const url = new URL(window.location.href);
+      let changed = false;
+      if (url.searchParams.get('landing') === '1') {
+        url.searchParams.delete('landing');
+        changed = true;
+      }
+      if (url.pathname === '/landing') {
+        url.pathname = '/';
+        changed = true;
+      }
+      if (changed) {
+        window.history.replaceState({}, '', url.toString());
+      }
+    } catch {
+      // ignore history errors
+    }
+  }, []);
+
+  const initialWorkspaceLocation = useMemo(
+    () =>
+      parseWorkspaceLocationFromUrl(
+        typeof window !== 'undefined' ? window.location.href : 'http://localhost/'
+      ),
+    []
+  );
+
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>(
+    initialWorkspaceLocation.section
+  );
+  const [activeSubTabs, setActiveSubTabs] = useState<WorkspaceSubTabMap>(
+    initialWorkspaceLocation.subTabs
+  );
+  const [discoverTrackedMode, setDiscoverTrackedMode] = useState<'creators' | 'my-channel'>(
+    () => initialWorkspaceLocation.discoverTrackedMode || 'creators'
+  );
+  const [discoverSoundsMode, setDiscoverSoundsMode] = useState<'library' | 'sound-lab'>('library');
+  const [vaultBlueprintsMode, setVaultBlueprintsMode] = useState<
+    'blueprints' | 'hooks' | 'analyzer' | 'dm-inbox' | 'docs'
+  >('blueprints');
+  const [studioScriptsMode, setStudioScriptsMode] = useState<
+    'scripts' | 'brainstorm' | 'storyboard'
+  >('scripts');
+  const [pipelineMode, setPipelineMode] = useState<'shoot-board' | 'timeline'>(
+    () => initialWorkspaceLocation.pipelineMode || 'shoot-board'
+  );
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
+    mapWorkspaceToLegacyTab(
+      initialWorkspaceLocation.section,
+      initialWorkspaceLocation.subTabs[initialWorkspaceLocation.section]
+    )
+  );
+  const [librarySubTab, setLibrarySubTab] = useState<LibrarySubTab>('vault');
+  const [studioMobileScreen, setStudioMobileScreen] = useState<StudioMobileScreen>('overview');
+  const [studioViewMode, setStudioViewMode] = useState<StudioViewMode>('editor');
+  const [carouselWorkspaceMode, setCarouselWorkspaceMode] =
+    useState<CarouselWorkspaceMode>('photo-designer');
+  const [analyzerMode, setAnalyzerMode] = useState<'video' | 'script-learning'>('video');
+  const [navHistory, setNavHistory] = useState<MobileNavLocation[]>([]);
+
+  const [studioDesktopAgentOpen, setStudioDesktopAgentOpen] = useState<boolean>(true);
+  const [pendingAdaptRequest, setPendingAdaptRequest] = useState<{
+    requestId: string;
+    reel: GlobalReelItem;
+  } | null>(null);
+  const [studioInspirationStatus, setStudioInspirationStatus] =
+    useState<StudioInspirationStatus | null>(null);
+  const [lastAdaptedReel, setLastAdaptedReel] = useState<GlobalReelItem | null>(null);
+  const [pendingAgentStarter, setPendingAgentStarter] = useState<{
+    requestId: string;
+    text: string;
+    reelTitle: string;
+    creatorHandle?: string;
+    analysis?: InspirationAnalysisResult | null;
+  } | null>(null);
+  const activeAdaptRequestIdRef = useRef<string | null>(null);
+  const adaptPhaseTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    if (activeSection === 'studio' && activeSubTabs.studio === 'ai-agent') {
+      setMrCopilotOpen(false);
+    }
+  }, [activeSection, activeSubTabs.studio]);
+
+  const handleSelectWorkspaceSection = useCallback(
+    (section: WorkspaceSection) => {
+      setActiveSection(section);
+      const subTab = activeSubTabs[section];
+      if (section === 'studio' && subTab === 'ai-agent') {
+        setMrCopilotOpen(false);
+      }
+      setActiveTab(mapWorkspaceToLegacyTab(section, subTab));
+    },
+    [activeSubTabs]
+  );
+
+  const handleSelectWorkspaceSubTab = useCallback(
+    (section: WorkspaceSection, subTab: WorkspaceSubTab) => {
+      setActiveSection(section);
+      setActiveSubTabs((prev) => ({ ...prev, [section]: subTab }));
+      if (section === 'discover' && subTab === 'sounds') {
+        setDiscoverSoundsMode('library');
+      }
+      if (section === 'discover' && subTab === 'tracked') {
+        setDiscoverTrackedMode('creators');
+      }
+      if (section === 'studio' && subTab === 'scripts') {
+        setStudioScriptsMode('scripts');
+      }
+      if (section === 'studio' && subTab === 'ai-agent') {
+        setMrCopilotOpen(false);
+      }
+      setActiveTab(mapWorkspaceToLegacyTab(section, subTab));
+    },
+    []
+  );
+
+  const handleSelectFloatingDockItem = useCallback(
+    (id: FloatingDockItemId) => {
+      switch (id) {
+        case 'discover': {
+          setDiscoverTrackedMode('creators');
+          setActiveSection('discover');
+          const nextSubTab =
+            activeSubTabs.discover === 'tracked' && discoverTrackedMode === 'my-channel'
+              ? 'videoradar'
+              : activeSubTabs.discover;
+          setActiveSubTabs((prev) => ({ ...prev, discover: nextSubTab }));
+          setActiveTab(mapWorkspaceToLegacyTab('discover', nextSubTab));
+          break;
+        }
+        case 'vault': {
+          setActiveSection('vault');
+          const nextSubTab =
+            activeSubTabs.vault === 'quick-notes' ? 'saved-reels' : activeSubTabs.vault;
+          setActiveSubTabs((prev) => ({ ...prev, vault: nextSubTab }));
+          setActiveTab(mapWorkspaceToLegacyTab('vault', nextSubTab));
+          break;
+        }
+        case 'studio': {
+          setActiveSection('studio');
+          const subTab = activeSubTabs.studio;
+          if (subTab === 'ai-agent') {
+            setMrCopilotOpen(false);
+          }
+          setActiveTab(mapWorkspaceToLegacyTab('studio', subTab));
+          break;
+        }
+        case 'pipeline': {
+          setPipelineMode('shoot-board');
+          setActiveSection('pipeline');
+          setActiveTab(mapWorkspaceToLegacyTab('pipeline', 'board'));
+          break;
+        }
+        case 'pulse': {
+          setDiscoverTrackedMode('my-channel');
+          setActiveSection('discover');
+          setActiveSubTabs((prev) => ({ ...prev, discover: 'tracked' }));
+          setActiveTab('performance');
+          break;
+        }
+        case 'calendar': {
+          setPipelineMode('timeline');
+          setActiveSection('pipeline');
+          setActiveTab('schedule');
+          break;
+        }
+        case 'notes': {
+          setActiveSection('vault');
+          setActiveSubTabs((prev) => ({ ...prev, vault: 'quick-notes' }));
+          setActiveTab('notes');
+          break;
+        }
+        case 'dna': {
+          setActiveSection('dna');
+          setActiveTab(mapWorkspaceToLegacyTab('dna', activeSubTabs.dna));
+          break;
+        }
+      }
+    },
+    [activeSubTabs, discoverTrackedMode]
+  );
+
+  // Fresh post-Creator DNA transition bridge (strictly in-memory, never triggered on refresh)
+  const [dnaBridgeNiche, setDnaBridgeNiche] = useState<string | null>(null);
+  const dnaBridgeLaunchTourRef = useRef(false);
+  const handleCompleteDnaBridge = useCallback(() => {
+    setDnaBridgeNiche(null);
+    if (dnaBridgeLaunchTourRef.current) {
+      dnaBridgeLaunchTourRef.current = false;
+      setProductTourOpen(true);
+    }
+  }, []);
+
+  // One-time dismissible "First Video" 3-step momentum checklist persisted in localStorage
+  const [firstVideoChecklist, setFirstVideoChecklist] = useState<FirstVideoChecklistState>(() =>
+    loadFirstVideoChecklist(true)
+  );
+  const updateFirstVideoChecklist = useCallback((patch: Partial<FirstVideoChecklistState>) => {
+    setFirstVideoChecklist((prev) => {
+      const next: FirstVideoChecklistState = { ...prev, ...patch };
+      saveFirstVideoChecklist(next);
+      return next;
+    });
+  }, []);
+
+  // Dark-room Pipeline confirmation toast (positioned safely above mobile bottom nav)
+  const [pipelineToast, setPipelineToast] = useState<{
+    title: string;
+    kind: 'script' | 'carousel';
+  } | null>(null);
+  const pipelineToastTimerRef = useRef<number | null>(null);
+  const showPipelineToast = useCallback((title: string, kind: 'script' | 'carousel') => {
+    if (pipelineToastTimerRef.current) {
+      window.clearTimeout(pipelineToastTimerRef.current);
+    }
+    setPipelineToast({ title: title.trim() || (kind === 'script' ? 'Untitled Script' : 'Untitled Carousel'), kind });
+    pipelineToastTimerRef.current = window.setTimeout(() => {
+      setPipelineToast(null);
+      pipelineToastTimerRef.current = null;
+    }, 5200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pipelineToastTimerRef.current) {
+        window.clearTimeout(pipelineToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const currentMobileLocation = useMemo<MobileNavLocation>(() => {
+    if (activeTab === 'studio') {
+      return {
+        tab: 'studio',
+        subView: studioViewMode === 'pipeline' ? 'pipeline' : studioMobileScreen,
+      };
+    }
+    if (activeTab === 'library') {
+      return { tab: 'library', subView: librarySubTab };
+    }
+    if (activeTab === 'carousels') {
+      return { tab: 'carousels', subView: carouselWorkspaceMode };
+    }
+    return { tab: activeTab };
+  }, [activeTab, studioMobileScreen, studioViewMode, librarySubTab, carouselWorkspaceMode]);
+
+  const navHistoryRef = useRef<MobileNavLocation[]>(navHistory);
+  navHistoryRef.current = navHistory;
+  const currentMobileLocationRef = useRef<MobileNavLocation>(currentMobileLocation);
+  currentMobileLocationRef.current = currentMobileLocation;
+
+  const applyMobileLocationState = (loc: MobileNavLocation) => {
+    const safeTab = normalizeStudioTab(loc.tab);
+    setActiveTab(safeTab);
+    if (safeTab === 'studio') {
+      if (loc.subView === 'pipeline') {
+        setStudioViewMode('pipeline');
+        setStudioMobileScreen('overview');
+      } else {
+        setStudioViewMode('editor');
+        setStudioMobileScreen(loc.subView === 'editor' ? 'editor' : 'overview');
+      }
+    } else if (safeTab === 'library') {
+      if (isLibrarySubTab(loc.subView)) {
+        setLibrarySubTab(loc.subView);
+      }
+    } else if (safeTab === 'carousels') {
+      if (loc.subView === 'photo-designer' || loc.subView === 'script-planner') {
+        setCarouselWorkspaceMode(loc.subView);
+      }
+    }
+
+    const mapped = mapLegacyTabToWorkspace(safeTab, loc.subView);
+    setActiveSection(mapped.section);
+    setActiveSubTabs((prev) => ({
+      ...prev,
+      [mapped.section]: mapped.subTab,
+    }));
+    if (mapped.discoverTrackedMode) {
+      setDiscoverTrackedMode(mapped.discoverTrackedMode);
+    }
+    if (mapped.discoverSoundsMode) {
+      setDiscoverSoundsMode(mapped.discoverSoundsMode);
+    }
+    if (mapped.vaultBlueprintsMode) {
+      setVaultBlueprintsMode(mapped.vaultBlueprintsMode);
+    }
+    if (mapped.studioScriptsMode) {
+      setStudioScriptsMode(mapped.studioScriptsMode);
+    }
+    if (mapped.pipelineMode) {
+      setPipelineMode(mapped.pipelineMode);
+    }
+  };
+
+  const navigateToLocation = (
+    next: MobileNavLocation,
+    options?: { fromPopstate?: boolean; skipHistory?: boolean }
+  ) => {
+    const normalizedNext: MobileNavLocation = {
+      ...next,
+      tab: normalizeStudioTab(next.tab),
+    };
+    const prev = currentMobileLocationRef.current;
+    if (!options?.skipHistory && !sameMobileLocation(prev, normalizedNext)) {
+      setNavHistory((stack) => pushMobileNavLocation(stack, prev));
+      if (!options?.fromPopstate && typeof window !== 'undefined' && window.history?.pushState) {
+        try {
+          window.history.pushState({ cutlineLocation: normalizedNext }, '');
+        } catch {
+          // ignore sandbox history limits
+        }
+      }
+    }
+    applyMobileLocationState(normalizedNext);
+  };
+
+  const navigateTab = (
+    tab: ActiveTab,
+    options?: {
+      studioScreen?: StudioMobileScreen;
+      studioMode?: StudioViewMode;
+      libraryTab?: LibrarySubTab;
+      carouselMode?: CarouselWorkspaceMode;
+    }
+  ) => {
+    const safeTab = normalizeStudioTab(tab);
+    if (safeTab === 'studio') {
+      navigateToLocation({
+        tab: 'studio',
+        subView:
+          options?.studioMode === 'pipeline'
+            ? 'pipeline'
+            : (options?.studioScreen ?? 'overview'),
+      });
+      return;
+    }
+    if (safeTab === 'library') {
+      navigateToLocation({
+        tab: 'library',
+        subView: options?.libraryTab ?? librarySubTab,
+      });
+      return;
+    }
+    if (safeTab === 'carousels') {
+      navigateToLocation({
+        tab: 'carousels',
+        subView: options?.carouselMode ?? carouselWorkspaceMode,
+      });
+      return;
+    }
+    navigateToLocation({ tab });
+  };
+
+  const handleMobileBack = (options?: { fromPopstate?: boolean }) => {
+    const { canGoBack, target, nextStack } = resolveMobileBackTarget(
+      navHistoryRef.current,
+      currentMobileLocationRef.current
+    );
+    if (!canGoBack || !target) return;
+    setNavHistory(nextStack);
+    applyMobileLocationState(target);
+    if (!options?.fromPopstate && typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
+      try {
+        window.history.replaceState({ cutlineLocation: target }, '');
+      } catch {
+        // ignore sandbox history limits
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.history.replaceState({ cutlineLocation: DEFAULT_ROOT_LOCATION }, '');
+    } catch {
+      // ignore
+    }
+    const onPopState = () => {
+      const resolved = resolveMobileBackTarget(
+        navHistoryRef.current,
+        currentMobileLocationRef.current
+      );
+      if (resolved.canGoBack && resolved.target) {
+        setNavHistory(resolved.nextStack);
+        applyMobileLocationState(resolved.target);
+        try {
+          window.history.pushState({ cutlineLocation: resolved.target }, '');
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const mobileBackResolution = useMemo(
+    () => resolveMobileBackTarget(navHistory, currentMobileLocation),
+    [navHistory, currentMobileLocation]
+  );
+  const mobileBackLabel = useMemo(
+    () => getMobileBackButtonLabel(navHistory, currentMobileLocation),
+    [navHistory, currentMobileLocation]
+  );
+  const currentMobileLocationLabel = useMemo(
+    () => formatMobileLocationTitle(currentMobileLocation),
+    [currentMobileLocation]
+  );
+
+  // Lifted Persistent Video Analyzer state (survives tab switches & runs in background)
+  const [analyzerFile, setAnalyzerFile] = useState<File | null>(null);
+  const [analyzerPreviewUrl, setAnalyzerPreviewUrl] = useState<string | null>(null);
+  const [analyzerLinkMeta, setAnalyzerLinkMeta] = useState<AnalyzedLinkMetadata | null>(null);
+  const [analyzerVideoMeta, setAnalyzerVideoMeta] = useState<VideoShieldMetadata | null>(null);
+  const [analyzerHighDetail, setAnalyzerHighDetail] = useState<boolean>(false);
+  const [analyzerBrandNotes, setAnalyzerBrandNotes] = useState('');
+  const [analyzerTargetSeconds, setAnalyzerTargetSeconds] = useState<number>(40);
+  const [analyzerJob, setAnalyzerJob] = useState<VideoAnalysisJobState | null>(() =>
+    loadJson<VideoAnalysisJobState | null>(STORAGE_KEYS.activeVideoJob, null)
+  );
+  const [analyzerResult, setAnalyzerResult] = useState<VideoAnalysisResult | null>(() =>
+    loadJson<VideoAnalysisResult | null>(STORAGE_KEYS.videoAnalysis, null)
+  );
+  const [savedAnalyses, setSavedAnalyses] = useState<VideoAnalysisResult[]>(() =>
+    loadJson<VideoAnalysisResult[]>(STORAGE_KEYS.videoAnalysesHistory, [])
+  );
+  const [analyzerError, setAnalyzerError] = useState<string | null>(null);
+  const [hasUnreadAnalysis, setHasUnreadAnalysis] = useState(false);
+
+  const activeTabRef = useRef<ActiveTab>(activeTab);
+  activeTabRef.current = activeTab;
+  const googleUserRef = useRef<User | null>(null);
+
+  const analyzerPreviewUrlRef = useRef<string | null>(null);
+  analyzerPreviewUrlRef.current = analyzerPreviewUrl;
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    if (activeTab === 'analyzer') {
+      setHasUnreadAnalysis(false);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    return () => {
+      if (analyzerPreviewUrlRef.current) {
+        URL.revokeObjectURL(analyzerPreviewUrlRef.current);
+      }
+    };
+  }, []);
+
+  const hydratedAnalysisAttemptRef = useRef<Set<string>>(new Set());
+  const hydratedBoardAttemptRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    try {
+      if (analyzerResult) {
+        const { stripped, extracted } = stripVideoAnalysisThumbnailsForStorage(analyzerResult);
+        if (extracted.length > 0) {
+          void saveBlueprintThumbnailsToDb(extracted);
+        }
+        window.localStorage.setItem(STORAGE_KEYS.videoAnalysis, JSON.stringify(stripped));
+      } else {
+        window.localStorage.removeItem(STORAGE_KEYS.videoAnalysis);
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [analyzerResult]);
+
+  useEffect(() => {
+    if (!analyzerResult || !Array.isArray(analyzerResult.scenes) || analyzerResult.scenes.length === 0) {
+      return;
+    }
+    const missingCount = analyzerResult.scenes.filter(
+      (sc) =>
+        (Boolean(sc.thumbnailId) && !sc.thumbnailDataUrl) ||
+        (Boolean(sc.customImageId) && !sc.customImageDataUrl)
+    ).length;
+    if (missingCount === 0) return;
+
+    const attemptKey = `${analyzerResult.id}:${missingCount}`;
+    if (hydratedAnalysisAttemptRef.current.has(attemptKey)) return;
+    hydratedAnalysisAttemptRef.current.add(attemptKey);
+
+    let cancelled = false;
+    void hydrateVideoAnalysisThumbnails(analyzerResult).then((hydrated) => {
+      if (cancelled || hydrated === analyzerResult) return;
+      setAnalyzerResult((prev) => (prev && prev.id === analyzerResult.id ? hydrated : prev));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [analyzerResult]);
+
+  useEffect(() => {
+    try {
+      const isActive =
+        analyzerJob &&
+        (analyzerJob.status === 'uploading_to_ai' ||
+          analyzerJob.status === 'processing_video' ||
+          analyzerJob.status === 'analyzing');
+      if (isActive) {
+        window.localStorage.setItem(STORAGE_KEYS.activeVideoJob, JSON.stringify(analyzerJob));
+      } else {
+        window.localStorage.removeItem(STORAGE_KEYS.activeVideoJob);
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [analyzerJob]);
+
+  // Background polling loop for active server video analysis job (keeps running across all tabs)
+  const pollingJobId =
+    analyzerJob &&
+    analyzerJob.jobId &&
+    analyzerJob.jobId !== 'initializing' &&
+    analyzerJob.jobId !== 'link-initializing' &&
+    !analyzerJob.jobId.startsWith('link-done-') &&
+    (analyzerJob.status === 'uploading_to_ai' ||
+      analyzerJob.status === 'processing_video' ||
+      analyzerJob.status === 'analyzing')
+      ? analyzerJob.jobId
+      : null;
+
+  useEffect(() => {
+    if (!pollingJobId) return;
+    let cancelled = false;
+
+    const pollOnce = async () => {
+      try {
+        const res = await aiFetch(`/api/video/jobs/${pollingJobId}`);
+        const data = await parseJsonResponse<{
+          jobId?: string;
+          fileName?: string;
+          status?: VideoAnalysisJobState['status'];
+          stageLabel?: string;
+          progressPercent?: number;
+          result?: VideoAnalysisResult;
+          error?: string;
+        }>(res);
+
+        if (cancelled) return;
+
+        if (!res.ok) {
+          if (res.status === 404) {
+            setAnalyzerJob(null);
+            window.localStorage.removeItem(STORAGE_KEYS.activeVideoJob);
+            return;
+          }
+          throw new Error(data.error || 'Unable to check background analysis progress.');
+        }
+
+        const nextStatus = data.status || 'analyzing';
+        setAnalyzerJob((prev) => ({
+          jobId: pollingJobId,
+          fileName: data.fileName || prev?.fileName || 'reference-video',
+          status: nextStatus,
+          stageLabel: data.stageLabel || prev?.stageLabel || 'Analyzing video...',
+          progressPercent: typeof data.progressPercent === 'number' ? data.progressPercent : prev?.progressPercent ?? 50,
+          error: data.error,
+        }));
+
+        if (nextStatus === 'completed' && data.result) {
+          const completedResult = data.result;
+          setAnalyzerResult(completedResult);
+          setSavedAnalyses((prev) => [
+            completedResult,
+            ...prev.filter((item) => item.id !== completedResult.id),
+          ].slice(0, 20));
+          setAnalyzerError(null);
+          if (googleUserRef.current?.emailVerified) {
+            trackCloudWrite(
+              'analyses',
+              completedResult.id,
+              saveVideoAnalysisToCloud(googleUserRef.current.uid, completedResult),
+              'Failed to save video analysis to cloud.'
+            );
+          }
+          if (activeTabRef.current !== 'analyzer') {
+            setHasUnreadAnalysis(true);
+          }
+        } else if (nextStatus === 'failed') {
+          setAnalyzerError(data.error || 'Video analysis failed. Please try again.');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setAnalyzerError(err instanceof Error ? err.message : 'Lost connection while polling video analysis.');
+          setAnalyzerJob((prev) => (prev ? { ...prev, status: 'failed', stageLabel: 'Connection interrupted' } : null));
+        }
+      }
+    };
+
+    void pollOnce();
+    const timer = window.setInterval(() => {
+      void pollOnce();
+    }, 2000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [pollingJobId]);
+
+  // Persisted Style DNA profiles (always includes built-in presets like Candid Storytelling Style)
+  const [styleProfiles, setStyleProfiles] = useState<StyleDNA[]>(() => {
+    const loaded = loadJson<StyleDNA[]>(STORAGE_KEYS.styles, []);
+    return ensureBuiltInStyleProfiles(loaded);
+  });
+
+  const [activeStyleId, setActiveStyleId] = useState<string>(() =>
+    normalizeActiveStyleId(loadJson<string>(STORAGE_KEYS.activeStyle, DEFAULT_STYLE_DNA.id))
+  );
+
+  // Persisted Saved Scripts Library (granular per-script compressed storage)
+  const initialScriptStorageRef = useRef<ReturnType<typeof loadScriptsFromStorage> | null>(null);
+  if (initialScriptStorageRef.current === null) {
+    initialScriptStorageRef.current = loadScriptsFromStorage(window.localStorage, [
+      createStarterSavedScript(),
+    ]);
+  }
+  const [savedScripts, setSavedScripts] = useState<ScriptBlueprint[]>(
+    () => initialScriptStorageRef.current!.scripts
+  );
+  const scriptStorageFingerprintsRef = useRef<Record<string, string>>(
+    initialScriptStorageRef.current.fingerprints
+  );
+  const scriptStorageOrderedIdsRef = useRef<string[]>(
+    initialScriptStorageRef.current.scripts.map((s) => s.id)
+  );
+
+  const [activeScriptId, setActiveScriptId] = useState<string>(() => {
+    const storedId = loadJson<string>(STORAGE_KEYS.activeScriptId, '');
+    return pickSafeActiveScriptId(savedScripts, storedId, { preferNonArchived: true });
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.activeScriptId, JSON.stringify(activeScriptId));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [activeScriptId]);
+
+  // Brainstorming state & history
+  const [brainstormHistory, setBrainstormHistory] = useState<BrainstormSession[]>(() =>
+    loadJson<BrainstormSession[]>(STORAGE_KEYS.brainstorms, [])
+  );
+
+  const [currentSession, setCurrentSession] = useState<BrainstormSession>(() =>
+    createInitialSession()
+  );
+
+  // Multi-turn AI Director Chat threads (100% locked to gemini-4-hydrogen)
+  const [chatThreads, setChatThreads] = useState<ChatThread[]>(() => {
+    const loaded = loadJson<ChatThread[]>(STORAGE_KEYS.chats, []).map((t) => ({
+      ...t,
+      model: 'gemini-4-hydrogen' as ChatModelId,
+    }));
+    return loaded.length > 0 ? loaded : [createInitialChatThread()];
+  });
+  const [activeChatId, setActiveChatId] = useState<string>(() => chatThreads[0]?.id ?? '');
+
+  // Soundtrack & SFX Blueprint history (100% locked to gemini-4-hydrogen)
+  const [musicTracks, setMusicTracks] = useState<MusicTrackRecord[]>(() =>
+    loadJson<MusicTrackRecord[]>(STORAGE_KEYS.tracks, []).map((track) => ({
+      ...track,
+      model: 'gemini-4-hydrogen',
+    }))
+  );
+
+  // Zero-friction ADHD Idea Notes & Automatic Reminders
+  const [ideaNotes, setIdeaNotes] = useState<IdeaNote[]>(() =>
+    loadJson<IdeaNote[]>(STORAGE_KEYS.notes, []).map(sanitizeIdeaNoteForStorage)
+  );
+  // Daily Production Calendar & Progress Tasks (First Page)
+  const [calendarTasks, setCalendarTasks] = useState<CalendarPlanItem[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEYS.calendarTasks);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed as CalendarPlanItem[];
+      }
+    } catch {
+      // fall through to starter items
+    }
+    return createStarterCalendarItems(toLocalDateKey(), savedScripts[0]?.id);
+  });
+  const [homeFocusedDateKey, setHomeFocusedDateKey] = useState<string | null>(null);
+  const [focusedTimelineTab, setFocusedTimelineTab] = useState<string | null>(null);
+  const [focusedRadarReelShortcode, setFocusedRadarReelShortcode] = useState<string | null>(null);
+  const [focusedRadarSearchQuery, setFocusedRadarSearchQuery] = useState<string | null>(null);
+  const [quickNoteOpen, setQuickNoteOpen] = useState(false);
+  const [quickNoteInitialFiles, setQuickNoteInitialFiles] = useState<File[]>([]);
+  const [reminderNowMs, setReminderNowMs] = useState<number>(() => Date.now());
+  const [browserAlertsEnabled, setBrowserAlertsEnabled] = useState<boolean>(() =>
+    loadJson<boolean>(STORAGE_KEYS.browserAlerts, false)
+  );
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() =>
+    typeof window !== 'undefined' && 'Notification' in window
+      ? Notification.permission
+      : 'unsupported'
+  );
+  const notifiedReminderKeysRef = useRef<Set<string>>(new Set());
+
+  // Gemini 4 Hydrogen Reasoning Depth (LOW | MEDIUM | HIGH — user-switchable anytime)
+  const [reasoningLevel, setReasoningLevel] = useState<ReasoningLevel>(() =>
+    loadStoredReasoningLevel()
+  );
+  const ultraEcoMode = reasoningLevel === 'LOW';
+
+  // Global HTTP 429 free-tier cooldown banner state
+  const [rateLimitNotice, setRateLimitNotice] = useState<RateLimitNotice | null>(null);
+  const [rateLimitCountdownSec, setRateLimitCountdownSec] = useState<number>(0);
+
+  useEffect(() => {
+    return subscribeRateLimitEvents((notice) => {
+      setRateLimitNotice(notice);
+      if (notice) {
+        setRateLimitCountdownSec(
+          Math.max(1, Math.ceil((notice.expiresAt - Date.now()) / 1000))
+        );
+      } else {
+        setRateLimitCountdownSec(0);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!rateLimitNotice) return;
+    const tick = () => {
+      const remaining = Math.ceil((rateLimitNotice.expiresAt - Date.now()) / 1000);
+      if (remaining <= 0) {
+        clearRateLimitNotice();
+      } else {
+        setRateLimitCountdownSec(remaining);
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [rateLimitNotice]);
+
+  // Device tagging preference for Idea Notes (defaults to automatic detection)
+  const [deviceOverride, setDeviceOverride] = useState<DeviceOverrideOption>(() => {
+    try {
+      const raw = window.localStorage.getItem(DEVICE_OVERRIDE_STORAGE_KEY);
+      if (
+        raw === 'auto' ||
+        raw === 'iphone' ||
+        raw === 'phone' ||
+        raw === 'ipad' ||
+        raw === 'laptop' ||
+        raw === 'desktop'
+      ) {
+        return raw;
+      }
+      return 'auto';
+    } catch {
+      return 'auto';
+    }
+  });
+  const activeCaptureDevice = useMemo(
+    () => resolveActiveCaptureDevice(deviceOverride),
+    [deviceOverride]
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(DEVICE_OVERRIDE_STORAGE_KEY, deviceOverride);
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [deviceOverride]);
+
+  // Instagram Carousel Studio decks & reverse-engineered creator blueprints
+  const [carouselDecks, setCarouselDecks] = useState<CarouselDeck[]>(() => {
+    const loaded = loadJson<CarouselDeck[]>(STORAGE_KEYS.carouselDecks, []);
+    return loaded.length > 0 ? loaded : [createBlankCarouselDeck(7, 'Life → Filmmaking Lesson')];
+  });
+  const [activeCarouselDeckId, setActiveCarouselDeckId] = useState<string>(
+    () => carouselDecks[0]?.id ?? ''
+  );
+  const [carouselBlueprints, setCarouselBlueprints] = useState<CarouselReferenceBlueprint[]>(() =>
+    loadJson<CarouselReferenceBlueprint[]>(STORAGE_KEYS.carouselBlueprints, [])
+  );
+  const [carouselStyleRefs, setCarouselStyleRefs] = useState<CarouselStyleReference[]>(() =>
+    loadJson<CarouselStyleReference[]>(STORAGE_KEYS.carouselStyleRefs, [])
+  );
+  const [carouselFavorites, setCarouselFavorites] = useState<CarouselFavorites>(() =>
+    sanitizeCarouselFavorites(loadJson<unknown>(STORAGE_KEYS.carouselFavorites, EMPTY_CAROUSEL_FAVORITES))
+  );
+  const carouselFavoritesRef = useRef<CarouselFavorites>(carouselFavorites);
+  carouselFavoritesRef.current = carouselFavorites;
+  const [pendingCarouselSeed, setPendingCarouselSeed] = useState<CarouselNoteSeed | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.ultraEcoMode, String(ultraEcoMode));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [ultraEcoMode]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.carouselDecks, JSON.stringify(carouselDecks));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [carouselDecks]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.carouselBlueprints,
+        JSON.stringify(carouselBlueprints)
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [carouselBlueprints]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.carouselStyleRefs,
+        JSON.stringify(carouselStyleRefs)
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [carouselStyleRefs]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.carouselFavorites,
+        JSON.stringify(carouselFavorites)
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [carouselFavorites]);
+
+  // Visual Storyboard & Cinematic Production Boards (6-frame live framing + lighting floorplan + freeform canvas)
+  const [productionBoards, setProductionBoards] = useState<ProductionBoard[]>(() => {
+    const loaded = loadJson<ProductionBoard[]>(STORAGE_KEYS.productionBoards, []);
+    if (Array.isArray(loaded) && loaded.length > 0) return loaded;
+    const seedScript = savedScripts[0];
+    return [seedScript ? createStoryboardFromScript(seedScript) : createBlankProductionBoard()];
+  });
+  const [activeBoardId, setActiveBoardId] = useState<string>(() => {
+    const stored = loadJson<string>(STORAGE_KEYS.activeBoardId, '');
+    if (stored && productionBoards.some((b) => b.id === stored)) return stored;
+    return productionBoards[0]?.id ?? '';
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.productionBoards,
+        JSON.stringify(productionBoards.slice(0, 30))
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [productionBoards]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.activeBoardId, JSON.stringify(activeBoardId));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [activeBoardId]);
+
+  // Location-Aware Scene Director & 3D Floor Map
+  const [sceneLocations, setSceneLocations] = useState<SceneLocation[]>(() => {
+    const loaded = loadJson<SceneLocation[]>(STORAGE_KEYS.sceneLocations, []);
+    return upgradeDefaultGymLocationIfStale(Array.isArray(loaded) ? loaded : []);
+  });
+  const [activeSceneLocationId, setActiveSceneLocationId] = useState<string>(() => {
+    const stored = loadJson<string>(STORAGE_KEYS.activeSceneLocationId, '');
+    if (stored && sceneLocations.some((l) => l.id === stored)) return stored;
+    return sceneLocations[0]?.id ?? BUILT_IN_STUDIO_ROOM_PRESETS[0].id;
+  });
+
+  const [scenePlans, setScenePlans] = useState<ScenePlan[]>(() => {
+    const loaded = loadJson<ScenePlan[]>(STORAGE_KEYS.scenePlans, []);
+    return upgradeStarterScenePlanIfStale(
+      Array.isArray(loaded) ? loaded : [],
+      BUILT_IN_STUDIO_ROOM_PRESETS[0]
+    );
+  });
+  const [activeScenePlanId, setActiveScenePlanId] = useState<string>(() => {
+    const stored = loadJson<string>(STORAGE_KEYS.activeScenePlanId, '');
+    if (stored && scenePlans.some((p) => p.id === stored)) return stored;
+    return scenePlans[0]?.id ?? '';
+  });
+
+  // Opt-in example script pack for Reference Vault (new users start clean)
+  const [examplePackLoaded, setExamplePackLoaded] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('youtumax_example_pack_loaded') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const handleLoadExamplePack = () => {
+    setExamplePackLoaded(true);
+    try {
+      window.localStorage.setItem('youtumax_example_pack_loaded', 'true');
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.sceneLocations,
+        JSON.stringify(sceneLocations.slice(0, 20))
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [sceneLocations]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.activeSceneLocationId,
+        JSON.stringify(activeSceneLocationId)
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [activeSceneLocationId]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.scenePlans,
+        JSON.stringify(scenePlans.slice(0, 30))
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [scenePlans]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.activeScenePlanId, JSON.stringify(activeScenePlanId));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [activeScenePlanId]);
+
+  // Loading states for AI script generation, script redo/revision & 1-click Script <-> Carousel repurpose
+  const [draftingIdeaId, setDraftingIdeaId] = useState<string | null>(null);
+  const [isGeneratingQuick, setIsGeneratingQuick] = useState(false);
+  const [isRevisingScript, setIsRevisingScript] = useState(false);
+  const [isRepurposingToCarousel, setIsRepurposingToCarousel] = useState(false);
+  const [isRepurposingToScript, setIsRepurposingToScript] = useState(false);
+  const [repurposeError, setRepurposeError] = useState<string | null>(null);
+
+  // Studio Settings: Manual Video Goal Tracker + Optional Series Mode (Day X of Y)
+  const [productionSettings, setProductionSettings] = useState<ProductionSettings>(() =>
+    sanitizeProductionSettings(
+      loadJson<Partial<ProductionSettings> | null>(STORAGE_KEYS.productionSettings, null)
+    )
+  );
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+
+  // Shoot-Day Filming Mode overlay + ADHD Focus Sprint history + Resume tracker
+  const [filmingScriptId, setFilmingScriptId] = useState<string | null>(null);
+  const [filmingVisualBlueprint, setFilmingVisualBlueprint] = useState<VideoAnalysisResult | null>(null);
+  const [filmingBlueprintOrderMode, setFilmingBlueprintOrderMode] = useState<
+    'chronological' | 'setup-grouped'
+  >('chronological');
+  const [focusSprints, setFocusSprints] = useState<FocusSprintRecord[]>(() =>
+    loadJson<FocusSprintRecord[]>(STORAGE_KEYS.focusSprints, [])
+  );
+  const [scriptLearnings, setScriptLearnings] = useState<ScriptLearningInsight[]>(() =>
+    loadJson<ScriptLearningInsight[]>(STORAGE_KEYS.scriptLearnings, [])
+  );
+  const [isAnalyzingScriptPerformance, setIsAnalyzingScriptPerformance] = useState(false);
+  const [scriptAnalysisError, setScriptAnalysisError] = useState<string | null>(null);
+  const [lastActivity, setLastActivity] = useState<ResumeActivityRecord | null>(() =>
+    loadJson<ResumeActivityRecord | null>(STORAGE_KEYS.lastActivity, null)
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.productionSettings,
+        JSON.stringify(productionSettings)
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [productionSettings]);
+
+  const handleUpdateProductionSettings = (next: ProductionSettings) => {
+    const sanitized = sanitizeProductionSettings(next);
+    setProductionSettings(sanitized);
+    persistWorkspaceDebounced({ productionSettings: sanitized });
+  };
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.focusSprints, JSON.stringify(focusSprints.slice(0, 200)));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [focusSprints]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.scriptLearnings,
+        JSON.stringify(scriptLearnings.slice(0, 100))
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [scriptLearnings]);
+
+  useEffect(() => {
+    try {
+      if (lastActivity) {
+        window.localStorage.setItem(STORAGE_KEYS.lastActivity, JSON.stringify(lastActivity));
+      } else {
+        window.localStorage.removeItem(STORAGE_KEYS.lastActivity);
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [lastActivity]);
+
+  // Visual AI Board (MR multi-brand workspace)
+  const [aiBoardBrands, setAiBoardBrands] = useState<BrandProfile[]>(() => {
+    const stored = loadJson<BrandProfile[]>(STORAGE_KEYS.aiBoardBrands, []);
+    if (Array.isArray(stored) && stored.length > 0) return stored.map(migrateLegacyBrandProfile);
+    return [createDefaultOtterCrewBrand()];
+  });
+  const [activeAiBrandId, setActiveAiBrandId] = useState<string>(() => {
+    const stored = loadJson<string>(STORAGE_KEYS.activeAiBrandId, DEFAULT_OTTERCREW_BRAND_ID);
+    return stored || DEFAULT_OTTERCREW_BRAND_ID;
+  });
+  const [aiBoards, setAiBoards] = useState<AiBoard[]>(() => {
+    const stored = loadJson<AiBoard[]>(STORAGE_KEYS.aiBoards, []);
+    if (Array.isArray(stored) && stored.length > 0) return stored.map(migrateLegacyAiBoard);
+    return [createStarterOtterCrewBoard()];
+  });
+  const [activeAiBoardId, setActiveAiBoardId] = useState<string>(() => {
+    const stored = loadJson<string>(STORAGE_KEYS.activeAiBoardId, '');
+    return stored || 'board-ottercrew-starter';
+  });
+  const [aiBoardFolders, setAiBoardFolders] = useState<AiBoardFolder[]>(() =>
+    loadJson<AiBoardFolder[]>(STORAGE_KEYS.aiBoardFolders, [
+      { id: 'folder-ottercrew-core', name: 'Core Campaigns', color: '#F28C28', createdAt: new Date().toISOString() },
+    ]).map((f) => ({ ...f, name: migrateLegacyBrandText(f.name) }))
+  );
+  const [aiBoardVault, setAiBoardVault] = useState<VaultItem[]>(() => {
+    const stored = loadJson<VaultItem[]>(STORAGE_KEYS.aiBoardVault, []);
+    if (Array.isArray(stored) && stored.length > 0) return stored.map(migrateLegacyVaultItem);
+    return createStarterVaultItems();
+  });
+  const [aiBoardTheme, setAiBoardTheme] = useState<BoardThemeMode>(() => {
+    const stored = loadJson<BoardThemeMode>(STORAGE_KEYS.aiBoardTheme, 'dark');
+    return stored === 'light' ? 'light' : 'dark';
+  });
+  const aiBoardSaveTimersRef = useRef<Record<string, number>>({});
+  const [selectedBoardNodeIds, setSelectedBoardNodeIds] = useState<string[]>([]);
+
+  const { allBoardCards, selectedBoardCards } = useMemo(() => {
+    const activeBoard = aiBoards.find((b) => b.id === activeAiBoardId) || aiBoards[0];
+    if (!activeBoard) {
+      return { allBoardCards: [] as SelectedBoardCardSummary[], selectedBoardCards: [] as SelectedBoardCardSummary[] };
+    }
+    const groupTitleByNodeId = new Map<string, string>();
+    for (const g of activeBoard.groups || []) {
+      const gx = g.x;
+      const gy = g.y;
+      const gw = g.width;
+      const gh = g.height;
+      for (const n of activeBoard.nodes || []) {
+        const cx = n.x + n.width / 2;
+        const cy = n.y + n.height / 2;
+        if (cx >= gx && cx <= gx + gw && cy >= gy && cy <= gy + gh) {
+          groupTitleByNodeId.set(n.id, g.title);
+        }
+      }
+    }
+    const cards: SelectedBoardCardSummary[] = (activeBoard.nodes || [])
+      .filter((n) => n.kind !== 'chat')
+      .map((n) => {
+        const bodyParts = [
+          n.content || '',
+          Array.isArray(n.highlights) && n.highlights.length > 0
+            ? `Highlights: ${n.highlights.join(' · ')}`
+            : '',
+          n.sourceUrl ? `Source: ${n.sourceUrl}` : '',
+        ].filter(Boolean);
+        const grpTitle = groupTitleByNodeId.get(n.id);
+        return {
+          id: n.id,
+          title: n.title || 'Untitled Card',
+          kind: n.kind,
+          content: bodyParts.join('\n').trim().slice(0, 1200),
+          ...(grpTitle ? { groupTitle: grpTitle } : {}),
+        };
+      });
+    const selectedSet = new Set(selectedBoardNodeIds);
+    const selected = cards.filter((c) => selectedSet.has(c.id));
+    return { allBoardCards: cards, selectedBoardCards: selected };
+  }, [aiBoards, activeAiBoardId, selectedBoardNodeIds]);
+
+  // Nervous System: publish live workspace state snapshot (0ms, 0 tokens)
+  useEffect(() => {
+    updateLiveWorkspaceState({
+      activePage: activeTab,
+      activeScriptId: activeScriptId || null,
+      selectedBoardCardIds: selectedBoardNodeIds,
+    });
+  }, [activeTab, activeScriptId, selectedBoardNodeIds]);
+
+  // Global Unified YouTuMax AI Agent + Advanced/Developer Mode (OFF by default)
+  const [mrCopilotOpen, setMrCopilotOpen] = useState(false);
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [playingJumpReel, setPlayingJumpReel] = useState<GlobalReelItem | null>(null);
+  const [quickJumpReels, setQuickJumpReels] = useState<GlobalReelItem[]>([]);
+  const [quickJumpCreators, setQuickJumpCreators] = useState<GlobalCreatorItem[]>([]);
+  const [structuringScriptNotice, setStructuringScriptNotice] = useState<string | null>(null);
+  const [pendingBoardImport, setPendingBoardImport] = useState<PendingBoardImportRequest | null>(
+    null
+  );
+  const [boardImportToast, setBoardImportToast] = useState<string | null>(null);
+  const boardImportToastTimerRef = useRef<number | null>(null);
+  const [boardFocusNodeRequest, setBoardFocusNodeRequest] = useState<{
+    nodeId: string;
+    id: number;
+  } | null>(null);
+  const [boardMobileTabRequest, setBoardMobileTabRequest] = useState<{
+    tab: 'canvas' | 'sources' | 'chat';
+    id: number;
+  } | null>(null);
+  const showBoardImportToast = useCallback((message: string) => {
+    setBoardImportToast(message);
+    if (boardImportToastTimerRef.current) {
+      window.clearTimeout(boardImportToastTimerRef.current);
+    }
+    boardImportToastTimerRef.current = window.setTimeout(() => {
+      setBoardImportToast(null);
+      boardImportToastTimerRef.current = null;
+    }, 3200);
+  }, []);
+  const [advancedMode, setAdvancedMode] = useState<boolean>(() => readAdvancedModePreference());
+  const [copilotPendingMode, setCopilotPendingMode] = useState<{
+    mode: CopilotQuickModeId;
+    autoPrompt?: string;
+    draftPrefill?: string;
+    id: number;
+  } | null>(null);
+  const handleToggleAdvancedMode = useCallback((next: boolean) => {
+    setAdvancedMode(next);
+    writeAdvancedModePreference(next);
+  }, []);
+  const handleOpenCopilotWithMode = useCallback(
+    (mode: CopilotQuickModeId, autoPrompt?: string) => {
+      if (activeSection === 'studio' && activeSubTabs.studio === 'ai-agent') {
+        setMrCopilotOpen(false);
+        setStudioDesktopAgentOpen(true);
+        setAiBoardSection('canvas');
+        setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+      } else {
+        setMrCopilotOpen(true);
+      }
+      setCopilotPendingMode({ mode, autoPrompt, id: Date.now() });
+    },
+    [activeSection, activeSubTabs.studio]
+  );
+  const [copilotContext, setCopilotContext] = useState<CopilotSelectedContext | null>(null);
+  const [copilotRecentActions, setCopilotRecentActions] = useState<string[]>([]);
+  const [aiBoardSection, setAiBoardSection] = useState<BoardWorkspaceSection>('canvas');
+  const [aiBoardSectionLabel, setAiBoardSectionLabel] = useState<string>('Active Board');
+  const [aiCustomTemplates, setAiCustomTemplates] = useState<BoardTemplate[]>(() =>
+    loadJson<BoardTemplate[]>('cutline_ai_board_custom_templates_v1', [])
+  );
+  const [aiStudioPosts, setAiStudioPosts] = useState<StudioPostProject[]>(() =>
+    loadJson<StudioPostProject[]>('cutline_mr_agent_studio_posts_v1', STARTER_STUDIO_POSTS)
+  );
+  const [aiScoutedVideos, setAiScoutedVideos] = useState<ReferenceVideoItem[]>(() =>
+    loadJson<ReferenceVideoItem[]>('cutline_ai_board_scouted_videos_v1', [])
+  );
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'cutline_ai_board_custom_templates_v1',
+        JSON.stringify(aiCustomTemplates.slice(0, 60))
+      );
+    } catch {
+      // ignore quota
+    }
+  }, [aiCustomTemplates]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'cutline_mr_agent_studio_posts_v1',
+        JSON.stringify(aiStudioPosts.slice(0, 80))
+      );
+    } catch {
+      // ignore quota
+    }
+  }, [aiStudioPosts]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'cutline_ai_board_scouted_videos_v1',
+        JSON.stringify(aiScoutedVideos.slice(0, 60))
+      );
+    } catch {
+      // ignore quota
+    }
+  }, [aiScoutedVideos]);
+
+  const handleSaveCustomBoardTemplate = (tpl: BoardTemplate) => {
+    setAiCustomTemplates((prev) => [tpl, ...prev.filter((p) => p.id !== tpl.id)]);
+  };
+  const handleDeleteCustomBoardTemplate = (id: string) => {
+    setAiCustomTemplates((prev) => prev.filter((p) => p.id !== id));
+  };
+  const handleSaveStudioPost = (post: StudioPostProject) => {
+    setAiStudioPosts((prev) => [post, ...prev.filter((p) => p.id !== post.id)]);
+  };
+  const handleUpdateStudioPostStatus = (id: string, status: StudioPostProject['status']) => {
+    setAiStudioPosts((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, status, updatedAt: new Date().toISOString() } : p))
+    );
+  };
+  const handleDeleteStudioPost = (id: string) => {
+    setAiStudioPosts((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const [aiCustomSkills, setAiCustomSkills] = useState<AiCustomSkill[]>(() => {
+    const stored = loadJson<AiCustomSkill[]>(STORAGE_KEYS.aiCustomSkills, []);
+    if (Array.isArray(stored) && stored.length > 0) return stored.map(sanitizeCustomSkillForCloud);
+    return createStarterCustomSkills();
+  });
+  const [activeAiSkillId, setActiveAiSkillId] = useState<string | null>(() =>
+    loadJson<string | null>(STORAGE_KEYS.activeAiSkillId, null)
+  );
+  const [skillTrainerOpen, setSkillTrainerOpen] = useState(false);
+
+  // Creator Onboarding Profile & Guided Product Tour State
+  const [creatorProfile, setCreatorProfile] = useState<CreatorProfile | null>(null);
+  const creatorProfileRef = useRef<CreatorProfile | null>(creatorProfile);
+  creatorProfileRef.current = creatorProfile;
+  const [voiceDna, setVoiceDna] = useState<VoiceDnaProfile | null>(() => loadStoredVoiceDna());
+  const [creatorMemory, setCreatorMemory] = useState<CreatorMemoryStore>(() =>
+    loadStoredCreatorMemory()
+  );
+  const creatorMemoryRef = useRef<CreatorMemoryStore>(creatorMemory);
+  creatorMemoryRef.current = creatorMemory;
+  const [cloudProfileHydrated, setCloudProfileHydrated] = useState<boolean>(false);
+  const hydratedProfileUidRef = useRef<string | null>(null);
+  const [onboardingForceOpen, setOnboardingForceOpen] = useState<boolean>(false);
+  const [productTourOpen, setProductTourOpen] = useState<boolean>(false);
+
+  const getActiveCalibrationIdentity = (
+    userOverride?: User | null,
+    guestOverride?: boolean
+  ): CalibrationUserIdentity => {
+    const activeUser = userOverride !== undefined ? userOverride : googleUserRef.current;
+    if (activeUser) {
+      return {
+        uid: activeUser.uid,
+        email: activeUser.email,
+        displayName: activeUser.displayName,
+        isGuest: false,
+      };
+    }
+    return {
+      isGuest: guestOverride !== undefined ? guestOverride : true,
+    };
+  };
+
+  const restoreRememberedCalibrationForIdentity = (
+    identity: CalibrationUserIdentity
+  ): CreatorProfile | null => {
+    const remembered = loadCalibrationRecordFromStorage(identity);
+    if (remembered?.profile && hasResolvedOnboarding(remembered.profile)) {
+      return remembered.profile;
+    }
+    // Backward-compatible one-time migration from legacy unscoped creatorProfile storage
+    const legacyRaw = loadJson<CreatorProfile | null>(STORAGE_KEYS.creatorProfile, null);
+    if (legacyRaw) {
+      const legacy = sanitizeCreatorProfilePayload(legacyRaw);
+      const isUnclaimedLegacy = !legacy.userUid && !legacy.calibratedByUid && !legacy.calibratedByEmail;
+      if (hasResolvedOnboarding(legacy) && (profileBelongsToIdentity(legacy, identity) || isUnclaimedLegacy)) {
+        const action = legacy.onboardingCompletedAt ? 'completed' : 'skipped';
+        const migrated = stampProfileWithIdentity(
+          legacy,
+          identity,
+          action,
+          legacy.onboardingCompletedAt || legacy.onboardingSkippedAt || legacy.updatedAt
+        );
+        saveCalibrationRecordToStorage(identity, migrated);
+        return migrated;
+      }
+    }
+    return null;
+  };
+
+  // Sync Supabase Auth access token (or active guest preview token) into global aiFetch layer
+  useEffect(() => {
+    setAiAuthTokenProvider(async () => {
+      try {
+        const supabaseToken = await getSupabaseAccessToken();
+        if (supabaseToken) {
+          return supabaseToken;
+        }
+        return guestTokenRef.current || null;
+      } catch {
+        return guestTokenRef.current || null;
+      }
+    });
+    return () => setAiAuthTokenProvider(null);
+  }, []);
+
+  useEffect(() => {
+    setActiveCreatorAIContext(creatorProfile?.aiContext || null);
+    const profileVoice = creatorProfile?.voiceDna || creatorProfile?.aiContext?.voiceDna || null;
+    if (profileVoice) {
+      setVoiceDna((prev) => {
+        if (!prev) return profileVoice;
+        const prevTs = Date.parse(prev.updatedAt || '');
+        const incomingTs = Date.parse(profileVoice.updatedAt || '');
+        if (!Number.isNaN(incomingTs) && (Number.isNaN(prevTs) || incomingTs > prevTs)) {
+          return profileVoice;
+        }
+        return prev;
+      });
+    }
+    try {
+      if (creatorProfile) {
+        window.localStorage.setItem(STORAGE_KEYS.creatorProfile, JSON.stringify(creatorProfile));
+      } else {
+        window.localStorage.removeItem(STORAGE_KEYS.creatorProfile);
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [creatorProfile]);
+
+  useEffect(() => {
+    setActiveVoiceDna(voiceDna);
+    saveStoredVoiceDna(voiceDna);
+  }, [voiceDna]);
+
+  const handleUpdateVoiceDna = useCallback(
+    (next: VoiceDnaProfile | null) => {
+      setVoiceDna(next);
+      setActiveVoiceDna(next);
+      saveStoredVoiceDna(next);
+      setCreatorProfile((prev) => {
+        if (!prev) return prev;
+        const updated: CreatorProfile = {
+          ...prev,
+          voiceDna: next,
+          aiContext: {
+            ...prev.aiContext,
+            voiceDna: next,
+          },
+          updatedAt: new Date().toISOString(),
+        };
+        const activeUid = googleUserRef.current?.uid;
+        if (activeUid) {
+          saveCreatorProfileToCloud(activeUid, updated).catch(() => {});
+        }
+        return updated;
+      });
+    },
+    []
+  );
+
+  useEffect(() => {
+    setActiveCreatorMemory(creatorMemory);
+    saveStoredCreatorMemory(creatorMemory);
+  }, [creatorMemory]);
+
+  const handleUpdateCreatorMemory = useCallback((next: CreatorMemoryStore) => {
+    creatorMemoryRef.current = next;
+    setCreatorMemory(next);
+    setActiveCreatorMemory(next);
+    saveStoredCreatorMemory(next);
+    setCreatorProfile((prev) => {
+      if (!prev) return prev;
+      const updated: CreatorProfile = {
+        ...prev,
+        aiContext: {
+          ...prev.aiContext,
+          creatorMemory: next,
+        },
+        updatedAt: new Date().toISOString(),
+      };
+      const activeUid = googleUserRef.current?.uid;
+      if (activeUid) {
+        saveCreatorProfileToCloud(activeUid, updated).catch(() => {});
+      }
+      return updated;
+    });
+  }, []);
+
+  // Auto-sync saved Camera Gear, primary content pillars, and current goal into Creator Memory activeContext
+  useEffect(() => {
+    const synced = syncSettingsIntoCreatorMemory({
+      currentMemory: creatorMemoryRef.current,
+      creatorProfile,
+      cameraGear: productionSettings.cameraGear,
+    });
+    if (
+      formatCreatorMemoryPrefixBlock(synced) !==
+      formatCreatorMemoryPrefixBlock(creatorMemoryRef.current)
+    ) {
+      creatorMemoryRef.current = synced;
+      setCreatorMemory(synced);
+      setActiveCreatorMemory(synced);
+      saveStoredCreatorMemory(synced);
+    }
+  }, [
+    productionSettings.cameraGear,
+    creatorProfile,
+  ]);
+
+  // Daily Instagram Pulse (once-per-day shared Instagram page analytics + reminders + board ideas)
+  const [igPulseState, setIgPulseState] = useState<InstagramDailyPulseState>(() =>
+    loadInstagramPulseState(extractSharedInstagramHandle(aiBoardBrands, activeAiBrandId))
+  );
+  const [isSyncingIgPulse, setIsSyncingIgPulse] = useState(false);
+  const [igPulseError, setIgPulseError] = useState<string | null>(null);
+  const igAutoSyncAttemptedRef = useRef(false);
+  const igHydratedBucketRef = useRef<string | null>(null);
+  const cloudReelContextsRef = useRef<InstagramReelContextRecord[]>([]);
+  const [boardPendingAttachInsight, setBoardPendingAttachInsight] =
+    useState<PulseOutlierInsight | null>(null);
+
+  // External chat handoff (e.g. Video Analyzer -> MR Agent Chat)
+  const [aiBoardExternalPrompt, setAiBoardExternalPrompt] = useState<{
+    text: string;
+    toolMode?: BoardChatToolMode;
+    id: number;
+  } | null>(null);
+
+  useEffect(() => {
+    saveInstagramPulseState(igPulseState);
+  }, [igPulseState]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.aiCustomSkills, JSON.stringify(aiCustomSkills.slice(0, 24)));
+      window.localStorage.setItem(STORAGE_KEYS.activeAiSkillId, JSON.stringify(activeAiSkillId));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [aiCustomSkills, activeAiSkillId]);
+
+  const handleSaveTrainedSkill = (skill: AiCustomSkill, activateNow: boolean) => {
+    const clean = sanitizeCustomSkillForCloud(skill);
+    setAiCustomSkills((prev) => {
+      const exists = prev.some((s) => s.id === clean.id);
+      return exists ? prev.map((s) => (s.id === clean.id ? clean : s)) : [clean, ...prev];
+    });
+    if (activateNow) {
+      setActiveAiSkillId(clean.id);
+    }
+  };
+
+  const handleDeleteTrainedSkill = (skillId: string) => {
+    setAiCustomSkills((prev) => prev.filter((s) => s.id !== skillId));
+    setActiveAiSkillId((prev) => (prev === skillId ? null : prev));
+  };
+
+  const handleSelectCopilotContext = (ctx: CopilotSelectedContext) => {
+    setCopilotContext(ctx);
+    setCopilotRecentActions((prev) => [
+      ...prev.slice(-7),
+      `Selected ${ctx.kind}: ${ctx.title}`,
+    ]);
+  };
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.aiBoardBrands, JSON.stringify(aiBoardBrands.slice(0, 20)));
+      window.localStorage.setItem(STORAGE_KEYS.activeAiBrandId, JSON.stringify(activeAiBrandId));
+    } catch {
+      // ignore quota errors
+    }
+  }, [aiBoardBrands, activeAiBrandId]);
+
+  useEffect(() => {
+    try {
+      const extractedAll: Array<{ id: string; blueprintId: string; dataUrl: string }> = [];
+      const strippedBoards = aiBoards.slice(0, 30).map((b) => {
+        const { stripped, extracted } = stripAiBoardBlueprintThumbnailsForStorage(b);
+        if (extracted.length > 0) extractedAll.push(...extracted);
+        return stripped;
+      });
+      if (extractedAll.length > 0) {
+        void saveBlueprintThumbnailsToDb(extractedAll);
+      }
+      window.localStorage.setItem(STORAGE_KEYS.aiBoards, JSON.stringify(strippedBoards));
+      window.localStorage.setItem(STORAGE_KEYS.activeAiBoardId, JSON.stringify(activeAiBoardId));
+    } catch {
+      // ignore quota errors
+    }
+  }, [aiBoards, activeAiBoardId]);
+
+  useEffect(() => {
+    const activeBoard = aiBoards.find((b) => b.id === activeAiBoardId);
+    if (!activeBoard) return;
+    let missingCount = 0;
+    for (const node of activeBoard.nodes || []) {
+      if (node.kind !== 'visual-blueprint' || !node.visualBlueprintData?.scenes?.length) continue;
+      for (const sc of node.visualBlueprintData.scenes) {
+        if (
+          (Boolean(sc.thumbnailId) && !sc.thumbnailDataUrl) ||
+          (Boolean(sc.customImageId) && !sc.customImageDataUrl)
+        ) {
+          missingCount += 1;
+        }
+      }
+    }
+    if (missingCount === 0) return;
+
+    const attemptKey = `${activeBoard.id}:${missingCount}`;
+    if (hydratedBoardAttemptRef.current.has(attemptKey)) return;
+    hydratedBoardAttemptRef.current.add(attemptKey);
+
+    let cancelled = false;
+    void hydrateAiBoardBlueprintThumbnails(activeBoard).then((hydrated) => {
+      if (cancelled || hydrated === activeBoard) return;
+      setAiBoards((prev) => prev.map((b) => (b.id === activeBoard.id ? hydrated : b)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [aiBoards, activeAiBoardId]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.aiBoardFolders, JSON.stringify(aiBoardFolders.slice(0, 20)));
+    } catch {
+      // ignore quota errors
+    }
+  }, [aiBoardFolders]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.aiBoardVault, JSON.stringify(aiBoardVault.slice(0, 120)));
+    } catch {
+      // ignore quota errors
+    }
+  }, [aiBoardVault]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.aiBoardTheme, JSON.stringify(aiBoardTheme));
+    } catch {
+      // ignore quota errors
+    }
+  }, [aiBoardTheme]);
+
+  // Persistent Supabase Auth (Google OAuth + Email/Password) & Google Docs token (strictly in memory)
+  const [authReady, setAuthReady] = useState(false);
+  const [googleUser, setGoogleUser] = useState<User | null>(null);
+  const currentUserIdRef = useRef<string | null>(null);
+  const currentUserEmailVerifiedRef = useRef<boolean>(false);
+  const hasBootstrappedRef = useRef<boolean>(false);
+  const isSigningOutRef = useRef<boolean>(false);
+  const revokedSessionGuardRef = useRef<boolean>(false);
+  const [guestChecked, setGuestChecked] = useState(false);
+  const [guestSession, setGuestSession] = useState<GuestSessionState | null>(null);
+  const [guestRemainingMs, setGuestRemainingMs] = useState<number | null>(null);
+  const [isStartingGuest, setIsStartingGuest] = useState(false);
+  const [guestNotice, setGuestNotice] = useState<string | null>(null);
+  const guestTokenRef = useRef<string | null>(null);
+  const guestSessionRef = useRef<GuestSessionState | null>(null);
+  guestSessionRef.current = guestSession;
+  const [emailVerifiedTick, setEmailVerifiedTick] = useState(0);
+  const [verificationStatusMessage, setVerificationStatusMessage] = useState<string | null>(null);
+  const [isRefreshingVerification, setIsRefreshingVerification] = useState(false);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authErrorMeta, setAuthErrorMeta] = useState<{
+    inIframeBlocked: boolean;
+    canOfferRedirect: boolean;
+    oauthUrl?: string;
+  } | null>(null);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const [cloudQuotaPaused, setCloudQuotaPaused] = useState<boolean>(false);
+  const [cloudSyncRetryTick, setCloudSyncRetryTick] = useState(0);
+  const [docsSelectedScriptId, setDocsSelectedScriptId] = useState<string>(
+    () => savedScripts[0]?.id ?? REFERENCE_SCRIPTS[0].id
+  );
+  const [exportHistory, setExportHistory] = useState<GoogleDocExportResult[]>(() =>
+    loadJson<GoogleDocExportResult[]>(STORAGE_KEYS.exports, [])
+  );
+
+  // Auto Google Doc Sync & Auto Carousel Image Sync states
+  const [autoDocSyncEnabled, setAutoDocSyncEnabled] = useState<boolean>(() =>
+    loadJson<boolean>(STORAGE_KEYS.autoDocSyncEnabled, false)
+  );
+  const [autoImageSyncEnabled, setAutoImageSyncEnabled] = useState<boolean>(() =>
+    loadJson<boolean>(STORAGE_KEYS.autoImageSyncEnabled, true)
+  );
+  const [pendingDocSyncConfirm, setPendingDocSyncConfirm] = useState<
+    { kind: 'enable-global' } | { kind: 'sync-single'; scriptId: string } | null
+  >(null);
+  const [docSyncingIds, setDocSyncingIds] = useState<Set<string>>(() => new Set());
+  const [docSyncErrorMap, setDocSyncErrorMap] = useState<Record<string, string>>({});
+  const [isAutoSyncingDocs, setIsAutoSyncingDocs] = useState(false);
+
+  const [cloudPhotoIds, setCloudPhotoIds] = useState<Set<string>>(() => new Set());
+  const [localPhotoIds, setLocalPhotoIds] = useState<Set<string>>(() => new Set());
+  const [photoSyncVersion, setPhotoSyncVersion] = useState(0);
+  const [isSyncingImages, setIsSyncingImages] = useState(false);
+
+  const canProbeSystemHealth = Boolean(googleUser || guestSession || isAutostartPreview);
+  const {
+    health: systemHealth,
+    loading: systemHealthLoading,
+    error: systemHealthError,
+    status: systemStatus,
+    refresh: refreshSystemHealth,
+  } = useSystemHealth(60_000, canProbeSystemHealth);
+
+  useEffect(() => {
+    if (
+      (activeTab === 'system-status' ||
+        (activeSection === 'dna' && activeSubTabs.dna === 'system-status')) &&
+      canProbeSystemHealth
+    ) {
+      void refreshSystemHealth();
+    }
+  }, [activeTab, activeSection, activeSubTabs.dna, canProbeSystemHealth, refreshSystemHealth]);
+
+  useEffect(() => {
+    if (!canProbeSystemHealth || landingPreviewActive) return;
+    syncWorkspaceUrl(activeSection, activeSubTabs[activeSection], {
+      discoverTrackedMode,
+      pipelineMode,
+    });
+  }, [
+    canProbeSystemHealth,
+    landingPreviewActive,
+    activeSection,
+    activeSubTabs,
+    discoverTrackedMode,
+    pipelineMode,
+  ]);
+
+  const autoDocSyncEnabledRef = useRef(autoDocSyncEnabled);
+  autoDocSyncEnabledRef.current = autoDocSyncEnabled;
+  const autoImageSyncEnabledRef = useRef(autoImageSyncEnabled);
+  autoImageSyncEnabledRef.current = autoImageSyncEnabled;
+  const cloudPhotosRef = useRef<Map<string, CarouselPhotoCloudRecord>>(new Map());
+  const docSyncInFlightRef = useRef<Set<string>>(new Set());
+  const permanentlyFailedPhotoSyncIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    permanentlyFailedPhotoSyncIdsRef.current.clear();
+  }, [googleUser?.uid]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.autoDocSyncEnabled,
+        JSON.stringify(autoDocSyncEnabled)
+      );
+    } catch {
+      // ignore
+    }
+  }, [autoDocSyncEnabled]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.autoImageSyncEnabled,
+        JSON.stringify(autoImageSyncEnabled)
+      );
+    } catch {
+      // ignore
+    }
+  }, [autoImageSyncEnabled]);
+
+  googleUserRef.current = googleUser;
+
+  const dueReminderNotes = useMemo(
+    () => getDueReminderNotes(ideaNotes, reminderNowMs),
+    [ideaNotes, reminderNowMs]
+  );
+
+  // Background clock + window focus check so automatic reminders fire right on time
+  // without causing redundant re-render churn every time the user switches tabs.
+  useEffect(() => {
+    let lastTickMs = Date.now();
+    const tick = (force = false) => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (!force && now - lastTickMs < 15_000) return;
+      lastTickMs = now;
+      setReminderNowMs(now);
+    };
+    const onInterval = () => tick(true);
+    const onVisibleOrFocus = () => tick(false);
+    const interval = window.setInterval(onInterval, 30_000);
+    window.addEventListener('focus', onVisibleOrFocus);
+    document.addEventListener('visibilitychange', onVisibleOrFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onVisibleOrFocus);
+      document.removeEventListener('visibilitychange', onVisibleOrFocus);
+    };
+  }, []);
+
+  // Smoothly scroll back to the top whenever switching primary studio tabs
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeTab]);
+
+  // Global Cmd/Ctrl + K Quick Jump shortcut & ? Keyboard Shortcuts modal
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickJumpOpen((prev) => !prev);
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase() || '';
+      const isEditable =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        Boolean(target?.isContentEditable);
+      if (!isEditable && e.key === '?') {
+        e.preventDefault();
+        setShortcutsModalOpen((prev) => !prev);
+      } else if (e.key === 'Escape' && shortcutsModalOpen) {
+        e.preventDefault();
+        setShortcutsModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [shortcutsModalOpen]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    if (!quickJumpOpen || quickJumpReels.length > 0) return;
+    let cancelled = false;
+    void aiFetch('/api/reels/feed?limit=24', { method: 'GET' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { reels?: GlobalReelItem[]; creators?: GlobalCreatorItem[] } | null) => {
+        if (cancelled || !data) return;
+        if (Array.isArray(data.reels)) setQuickJumpReels(data.reels);
+        if (Array.isArray(data.creators)) setQuickJumpCreators(data.creators);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [quickJumpOpen, quickJumpReels.length]);
+
+  // Optional native browser notifications when opted-in and a reminder comes due
+  useEffect(() => {
+    if (
+      !browserAlertsEnabled ||
+      typeof window === 'undefined' ||
+      !('Notification' in window) ||
+      Notification.permission !== 'granted'
+    ) {
+      return;
+    }
+    for (const note of dueReminderNotes) {
+      const key = `${note.id}:${note.remindAt}`;
+      if (notifiedReminderKeysRef.current.has(key)) continue;
+      notifiedReminderKeysRef.current.add(key);
+      try {
+        const notif = new Notification(`YouTuMax Idea Reminder`, {
+          body: note.title,
+          tag: note.id,
+        });
+        notif.onclick = () => {
+          window.focus();
+          setActiveTab('notes');
+        };
+      } catch {
+        // Ignore browsers where Notification constructor is restricted in iframes
+      }
+    }
+  }, [browserAlertsEnabled, dueReminderNotes]);
+
+  const scriptSaveTimersRef = useRef<Record<string, number>>({});
+  const carouselSaveTimersRef = useRef<Record<string, number>>({});
+  const boardSaveTimersRef = useRef<Record<string, number>>({});
+  const scenePlanSaveTimersRef = useRef<Record<string, number>>({});
+  const brainstormSaveTimerRef = useRef<number | null>(null);
+  const workspaceSaveTimerRef = useRef<number | null>(null);
+  const workspaceSyncReadyRef = useRef(false);
+
+  const activeStyle = useMemo(
+    () => styleProfiles.find((p) => p.id === activeStyleId) ?? styleProfiles[0],
+    [styleProfiles, activeStyleId]
+  );
+
+  const activeScript = useMemo(
+    () =>
+      savedScripts.find((s) => s.id === activeScriptId) ??
+      savedScripts.find((s) => !s.archived) ??
+      savedScripts[0],
+    [savedScripts, activeScriptId]
+  );
+
+  // Reference Vault adapts to the user's calibrated niches & auto-vaulted Bangers.
+  // Built-in example scripts are opt-in via "Load Example Pack" so new users start clean.
+  const effectiveVaultScripts = useMemo(() => {
+    const personalized = creatorProfile?.onboardingCompletedAt
+      ? buildPersonalizedVaultScripts(creatorProfile)
+      : [];
+    const baseRefs = examplePackLoaded
+      ? [...personalized, ...REFERENCE_SCRIPTS]
+      : personalized;
+    return mergeReferenceVaultScripts(baseRefs, savedScripts);
+  }, [creatorProfile, savedScripts, examplePackLoaded]);
+
+  const filmingScript = useMemo(
+    () => (filmingScriptId ? savedScripts.find((s) => s.id === filmingScriptId) ?? null : null),
+    [filmingScriptId, savedScripts]
+  );
+
+  const consistencyStats = useMemo(
+    () => computeWeeklyConsistencyStats(savedScripts, focusSprints, reminderNowMs),
+    [savedScripts, focusSprints, reminderNowMs]
+  );
+
+  const viralFormula = useMemo(
+    () => computePersonalViralFormula(savedScripts, scriptLearnings),
+    [savedScripts, scriptLearnings]
+  );
+
+  const performanceInsights = useMemo(() => {
+    const base = buildPerformanceInsightsForAI(savedScripts, scriptLearnings);
+    const mergedDigest = [base.promptDigest, viralFormula.promptBiasText]
+      .filter(Boolean)
+      .join('\n\n')
+      .slice(0, 1800);
+    return {
+      ...base,
+      promptDigest: mergedDigest,
+    };
+  }, [savedScripts, scriptLearnings, viralFormula.promptBiasText]);
+
+  const recordResumeActivity = (
+    tab: ResumeActivityRecord['tab'],
+    itemTitle: string,
+    actionLabel: string,
+    itemId?: string
+  ) => {
+    const nextActivity: ResumeActivityRecord = {
+      tab,
+      itemId,
+      itemTitle: itemTitle.trim() || 'Untitled Draft',
+      actionLabel,
+      updatedAt: new Date().toISOString(),
+    };
+    setLastActivity(nextActivity);
+    persistWorkspaceDebounced({ lastActivity: nextActivity });
+  };
+
+  // Keep latest collection snapshots in refs for conflict-free initial backfill & synchronous update handlers
+  const savedScriptsRef = useRef(savedScripts);
+  savedScriptsRef.current = savedScripts;
+  const styleProfilesRef = useRef(styleProfiles);
+  styleProfilesRef.current = styleProfiles;
+  const brainstormHistoryRef = useRef(brainstormHistory);
+  brainstormHistoryRef.current = brainstormHistory;
+  const chatThreadsRef = useRef(chatThreads);
+  chatThreadsRef.current = chatThreads;
+  const musicTracksRef = useRef(musicTracks);
+  musicTracksRef.current = musicTracks;
+  const savedAnalysesRef = useRef(savedAnalyses);
+  savedAnalysesRef.current = savedAnalyses;
+  const ideaNotesRef = useRef(ideaNotes);
+  ideaNotesRef.current = ideaNotes;
+  const calendarTasksRef = useRef(calendarTasks);
+  calendarTasksRef.current = calendarTasks;
+  const carouselDecksRef = useRef(carouselDecks);
+  carouselDecksRef.current = carouselDecks;
+  const carouselBlueprintsRef = useRef(carouselBlueprints);
+  carouselBlueprintsRef.current = carouselBlueprints;
+  const carouselStyleRefsRef = useRef(carouselStyleRefs);
+  carouselStyleRefsRef.current = carouselStyleRefs;
+  const focusSprintsRef = useRef(focusSprints);
+  focusSprintsRef.current = focusSprints;
+  const scriptLearningsRef = useRef(scriptLearnings);
+  scriptLearningsRef.current = scriptLearnings;
+  const productionBoardsRef = useRef(productionBoards);
+  productionBoardsRef.current = productionBoards;
+  const sceneLocationsRef = useRef(sceneLocations);
+  sceneLocationsRef.current = sceneLocations;
+  const scenePlansRef = useRef(scenePlans);
+  scenePlansRef.current = scenePlans;
+  const productionSettingsRef = useRef(productionSettings);
+  productionSettingsRef.current = productionSettings;
+  const activeStyleIdRef = useRef(activeStyleId);
+  activeStyleIdRef.current = activeStyleId;
+  const activeScriptIdRef = useRef(activeScriptId);
+  activeScriptIdRef.current = activeScriptId;
+  const activeCarouselDeckIdRef = useRef(activeCarouselDeckId);
+  activeCarouselDeckIdRef.current = activeCarouselDeckId;
+  const ultraEcoModeRef = useRef(ultraEcoMode);
+  ultraEcoModeRef.current = ultraEcoMode;
+  const reasoningLevelRef = useRef(reasoningLevel);
+  reasoningLevelRef.current = reasoningLevel;
+  const browserAlertsEnabledRef = useRef(browserAlertsEnabled);
+  browserAlertsEnabledRef.current = browserAlertsEnabled;
+  const lastActivityRef = useRef(lastActivity);
+  lastActivityRef.current = lastActivity;
+  const exportHistoryRef = useRef(exportHistory);
+  exportHistoryRef.current = exportHistory;
+  const aiBoardBrandsRef = useRef(aiBoardBrands);
+  aiBoardBrandsRef.current = aiBoardBrands;
+  const aiBoardsRef = useRef(aiBoards);
+  aiBoardsRef.current = aiBoards;
+  const aiBoardFoldersRef = useRef(aiBoardFolders);
+  aiBoardFoldersRef.current = aiBoardFolders;
+  const aiBoardVaultRef = useRef(aiBoardVault);
+  aiBoardVaultRef.current = aiBoardVault;
+
+  const SYNC_COLLECTION_KEYS = [
+    'scripts',
+    'styles',
+    'brainstorms',
+    'chats',
+    'tracks',
+    'analyses',
+    'notes',
+    'calendarTasks',
+    'carousels',
+    'carouselBlueprints',
+    'carouselStyleRefs',
+    'sprints',
+    'scriptLearnings',
+    'productionBoards',
+    'sceneLocations',
+    'scenePlans',
+    'brandProfiles',
+    'aiBoards',
+    'vaultItems',
+    'settings',
+  ] as const;
+
+  type SyncCollectionKey = (typeof SYNC_COLLECTION_KEYS)[number];
+
+  const makeCollectionSetMap = (): Record<SyncCollectionKey, Set<string>> => ({
+    scripts: new Set(),
+    styles: new Set(),
+    brainstorms: new Set(),
+    chats: new Set(),
+    tracks: new Set(),
+    analyses: new Set(),
+    notes: new Set(),
+    calendarTasks: new Set(),
+    carousels: new Set(),
+    carouselBlueprints: new Set(),
+    carouselStyleRefs: new Set(),
+    sprints: new Set(),
+    scriptLearnings: new Set(),
+    productionBoards: new Set(),
+    sceneLocations: new Set(),
+    scenePlans: new Set(),
+    brandProfiles: new Set(),
+    aiBoards: new Set(),
+    vaultItems: new Set(),
+    settings: new Set(),
+  });
+
+  const makeCollectionCountMap = (): Record<SyncCollectionKey, Map<string, number>> => ({
+    scripts: new Map(),
+    styles: new Map(),
+    brainstorms: new Map(),
+    chats: new Map(),
+    tracks: new Map(),
+    analyses: new Map(),
+    notes: new Map(),
+    calendarTasks: new Map(),
+    carousels: new Map(),
+    carouselBlueprints: new Map(),
+    carouselStyleRefs: new Map(),
+    sprints: new Map(),
+    scriptLearnings: new Map(),
+    productionBoards: new Map(),
+    sceneLocations: new Map(),
+    scenePlans: new Map(),
+    brandProfiles: new Map(),
+    aiBoards: new Map(),
+    vaultItems: new Map(),
+    settings: new Map(),
+  });
+
+  const pendingUploadsRef = useRef<Record<SyncCollectionKey, Set<string>>>(makeCollectionSetMap());
+
+  // Tracks any locally created/edited doc whose cloud write is pending or happened offline,
+  // persisted in localStorage so reloads or quota-reset days never discard offline edits!
+  const unsyncedLocalIdsRef = useRef<Record<SyncCollectionKey, Set<string>>>(
+    loadPersistedPendingSyncIds(
+      typeof window !== 'undefined' ? window.localStorage : undefined,
+      SYNC_COLLECTION_KEYS
+    ) as Record<SyncCollectionKey, Set<string>>
+  );
+  const [pendingCloudSyncCount, setPendingCloudSyncCount] = useState<number>(() =>
+    countPendingSyncIds(unsyncedLocalIdsRef.current)
+  );
+
+  const syncPendingQueueToStorage = () => {
+    const count = savePersistedPendingSyncIds(
+      typeof window !== 'undefined' ? window.localStorage : undefined,
+      unsyncedLocalIdsRef.current
+    );
+    setPendingCloudSyncCount(count);
+  };
+
+  const pendingUploadCountsRef = useRef<Record<SyncCollectionKey, Map<string, number>>>(
+    makeCollectionCountMap()
+  );
+
+  // Tracks whether the user has explicitly selected a script in this session so initial cloud hydration never snaps back
+  const userSelectedScriptRef = useRef(false);
+  const workspacePendingOverridesRef = useRef<Partial<Omit<WorkspaceCloudState, 'updatedAt'>>>({});
+
+  const [liveVoiceActive, setLiveVoiceActive] = useState(false);
+  const [endLiveSignal, setEndLiveSignal] = useState(0);
+
+  const trackCloudWrite = (
+    collectionKey: SyncCollectionKey,
+    docId: string,
+    writePromise: Promise<void>,
+    fallbackErrorMessage: string
+  ) => {
+    if (isSigningOutRef.current || revokedSessionGuardRef.current) {
+      return;
+    }
+    const pendingSet = pendingUploadsRef.current[collectionKey];
+    const countsMap = pendingUploadCountsRef.current[collectionKey];
+    const unsyncedSet = unsyncedLocalIdsRef.current[collectionKey];
+    const reportCloudErr = (err: unknown, fallbackMessage: string) => {
+      if (isUnauthorizedCloudSyncError(err) || revokedSessionGuardRef.current) {
+        return;
+      }
+      setCloudError(err instanceof Error ? err.message : fallbackMessage);
+    };
+
+    countsMap.set(docId, (countsMap.get(docId) ?? 0) + 1);
+    pendingSet.add(docId);
+    writePromise
+      .then(() => {
+        unsyncedSet.delete(docId);
+        syncPendingQueueToStorage();
+        setCloudError(null);
+      })
+      .catch((err) => {
+        if (!isUnauthorizedCloudSyncError(err) && !revokedSessionGuardRef.current) {
+          unsyncedSet.add(docId);
+          syncPendingQueueToStorage();
+        }
+        reportCloudErr(err, fallbackErrorMessage);
+      })
+      .finally(() => {
+        const remaining = (countsMap.get(docId) ?? 1) - 1;
+        if (remaining <= 0) {
+          countsMap.delete(docId);
+          pendingSet.delete(docId);
+        } else {
+          countsMap.set(docId, remaining);
+        }
+      });
+  };
+
+  function persistWorkspaceDebounced(
+    overrides?: Partial<Omit<WorkspaceCloudState, 'updatedAt'>>,
+    immediate = false
+  ) {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.workspaceUpdatedAt, JSON.stringify(new Date().toISOString()));
+    } catch {
+      // ignore storage quota errors
+    }
+    if (overrides) {
+      workspacePendingOverridesRef.current = {
+        ...workspacePendingOverridesRef.current,
+        ...overrides,
+      };
+    }
+    const user = googleUserRef.current;
+    if (!user?.emailVerified) return;
+    if (workspaceSaveTimerRef.current) {
+      window.clearTimeout(workspaceSaveTimerRef.current);
+      workspaceSaveTimerRef.current = null;
+    }
+    const flush = () => {
+      workspaceSaveTimerRef.current = null;
+      const current = googleUserRef.current;
+      const mergedOverrides = workspacePendingOverridesRef.current;
+      workspacePendingOverridesRef.current = {};
+      if (!current?.emailVerified) return;
+      // Always build payload at flush time from latest refs + accumulated overrides so stale timers never overwrite fresh selection
+      const payload: Omit<WorkspaceCloudState, 'updatedAt'> = {
+        productionSettings: mergedOverrides.productionSettings ?? productionSettingsRef.current,
+        activeStyleId: mergedOverrides.activeStyleId ?? activeStyleIdRef.current,
+        activeScriptId: mergedOverrides.activeScriptId ?? activeScriptIdRef.current,
+        activeCarouselDeckId: mergedOverrides.activeCarouselDeckId ?? activeCarouselDeckIdRef.current,
+        ultraEcoMode: mergedOverrides.ultraEcoMode ?? ultraEcoModeRef.current,
+        reasoningLevel: mergedOverrides.reasoningLevel ?? reasoningLevelRef.current,
+        browserAlertsEnabled: mergedOverrides.browserAlertsEnabled ?? browserAlertsEnabledRef.current,
+        autoDocSyncEnabled: mergedOverrides.autoDocSyncEnabled ?? autoDocSyncEnabledRef.current,
+        autoImageSyncEnabled:
+          mergedOverrides.autoImageSyncEnabled ?? autoImageSyncEnabledRef.current,
+        carouselFavorites: mergedOverrides.carouselFavorites ?? carouselFavoritesRef.current,
+        lastActivity:
+          'lastActivity' in mergedOverrides
+            ? mergedOverrides.lastActivity ?? null
+            : lastActivityRef.current,
+        exportHistory: mergedOverrides.exportHistory ?? exportHistoryRef.current,
+        creatorMemory: mergedOverrides.creatorMemory ?? creatorMemoryRef.current,
+      };
+      trackCloudWrite(
+        'settings',
+        'workspace',
+        saveWorkspaceSettingsToCloud(current.uid, payload),
+        'Failed to sync studio settings & preferences to cloud.'
+      );
+    };
+    if (immediate) {
+      flush();
+    } else {
+      workspaceSaveTimerRef.current = window.setTimeout(flush, 300);
+    }
+  }
+
+  const handleToggleCarouselFavorite = (kind: CarouselFavoriteKind, id: string) => {
+    const next = toggleCarouselFavorite(carouselFavoritesRef.current, kind, id);
+    carouselFavoritesRef.current = next;
+    setCarouselFavorites(next);
+    persistWorkspaceDebounced({ carouselFavorites: next });
+  };
+
+  const handleSelectScript = (id: string, recordActivity = false) => {
+    userSelectedScriptRef.current = true;
+    activeScriptIdRef.current = id;
+    setActiveScriptId(id);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.activeScriptId, JSON.stringify(id));
+    } catch {
+      // ignore storage quota errors
+    }
+    if (recordActivity) {
+      const sc = savedScriptsRef.current.find((s) => s.id === id);
+      if (sc) {
+        recordResumeActivity('studio', sc.title, 'Continue Script', sc.id);
+      }
+    }
+    persistWorkspaceDebounced({ activeScriptId: id });
+  };
+
+  // Persistent Auth observer (stays logged in across reloads via Supabase session persistence).
+  // Guards against silent TOKEN_REFRESHED / INITIAL_SESSION / duplicate SIGNED_IN events on
+  // tab focus or iPhone unlock so active workspace state, scroll position, and media never reset.
+  useEffect(() => {
+    let settled = false;
+    const fallbackTimer = window.setTimeout(() => {
+      if (!settled) {
+        hasBootstrappedRef.current = true;
+        setAuthReady(true);
+      }
+    }, 3000);
+    const unsub = initAuth(
+      (user, token, meta) => {
+        settled = true;
+        window.clearTimeout(fallbackTimer);
+
+        if (isSigningOutRef.current && user) {
+          return;
+        }
+
+        const prevUserId = currentUserIdRef.current;
+        const nextUserId = user?.uid ?? null;
+        const transition = classifyAuthTransition({
+          event: meta?.event || 'INITIAL_SESSION',
+          hasBootstrapped: hasBootstrappedRef.current,
+          prevUserId,
+          nextUserId,
+          prevEmailVerified: currentUserEmailVerifiedRef.current,
+          nextEmailVerified: Boolean(user?.emailVerified),
+        });
+
+        // Silent session refresh for the same signed-in user: update token quietly
+        // without re-hydrating workspace, overwriting creatorProfile, or flashing loaders.
+        if (transition === 'silent-refresh') {
+          setAccessToken((prev) => (prev === token ? prev : token));
+          return;
+        }
+
+        hasBootstrappedRef.current = true;
+        currentUserIdRef.current = nextUserId;
+        currentUserEmailVerifiedRef.current = Boolean(user?.emailVerified);
+
+        if (transition === 'signed-out') {
+          hydratedProfileUidRef.current = null;
+          purgeBrowserSupabaseAuthStorage();
+          setGoogleUser(null);
+          setAccessToken(null);
+          setAuthReady(true);
+          setIsSigningIn(false);
+          clearMinimizedVideoDetails();
+          resetWorkspaceToCleanStarter({ clearLocalStorage: true });
+          clearAllUserLocalStorageKeys();
+          void deleteCarouselPhotoDb();
+          return;
+        }
+
+        // Genuine account switch (userA -> userB): isolate per-user local state cleanly
+        if (transition === 'user-changed' && prevUserId !== null && nextUserId !== prevUserId) {
+          hydratedProfileUidRef.current = null;
+          clearMinimizedVideoDetails();
+          resetWorkspaceToCleanStarter({ clearLocalStorage: true });
+        }
+
+        setGoogleUser(user);
+        setAccessToken(token);
+        setAuthReady(true);
+        if (user) {
+          revokedSessionGuardRef.current = false;
+          setAuthError(null);
+          setAuthErrorMeta(null);
+          setIsSigningIn(false);
+          // Real authenticated account overrides any prior temporary guest preview
+          setGuestSession(null);
+          setGuestRemainingMs(null);
+          setGuestNotice(null);
+          // Immediately restore THIS user's memorized calibration (or clear previous user's profile)
+          const userIdentity: CalibrationUserIdentity = {
+            uid: user.uid,
+            email: user.email,
+            displayName: user.displayName,
+            isGuest: false,
+          };
+          const rememberedProfile = restoreRememberedCalibrationForIdentity(userIdentity);
+          if (
+            rememberedProfile ||
+            !shouldPreserveInMemoryCreatorProfile(creatorProfileRef.current, null, user.uid)
+          ) {
+            setCreatorProfile(rememberedProfile);
+          }
+          if (guestTokenRef.current) {
+            const priorToken = guestTokenRef.current;
+            guestTokenRef.current = null;
+            void fetch('/api/auth/guest/logout', {
+              method: 'POST',
+              credentials: 'include',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'fetch',
+                Authorization: `Bearer ${priorToken}`,
+              },
+              body: '{}',
+            }).catch(() => {});
+          }
+        }
+      },
+      (flowErr) => {
+        settled = true;
+        window.clearTimeout(fallbackTimer);
+        hasBootstrappedRef.current = true;
+        setAuthReady(true);
+        setIsSigningIn(false);
+        setAuthError(flowErr.message);
+        setAuthErrorMeta({
+          inIframeBlocked: flowErr.isPopupBlocked && flowErr.inIframe,
+          canOfferRedirect: !flowErr.inIframe,
+          oauthUrl: flowErr.authUrl,
+        });
+      }
+    );
+    return () => {
+      window.clearTimeout(fallbackTimer);
+      unsub();
+    };
+  }, []);
+
+  // When opened via the new-tab non-popup fallback link (`?ytm_google_auth=signin|docs`),
+  // strip the query param and automatically initiate top-level same-tab redirect sign-in.
+  useEffect(() => {
+    if (!authReady || googleUser || isAutostartPreview) return;
+    if (isRunningInsideIframe()) return;
+    const pendingAction = readPendingUrlGoogleSignInAction(window.location.search);
+    if (!pendingAction) return;
+
+    const cleanHref = stripGoogleSignInQueryParam(window.location.href);
+    window.history.replaceState({}, '', cleanHref);
+    setAuthError(null);
+    setAuthErrorMeta(null);
+    setIsSigningIn(true);
+    void googleSignInWithRedirect({ requireDocsScope: pendingAction.requireDocsScope }).catch(
+      (err) => {
+        const flowErr = err instanceof GoogleAuthFlowError ? err : null;
+        setAuthError(err instanceof Error ? err.message : 'Google sign-in could not be started.');
+        setAuthErrorMeta({
+          inIframeBlocked: Boolean(flowErr?.isPopupBlocked && flowErr?.inIframe),
+          canOfferRedirect: flowErr ? !flowErr.inIframe : true,
+          oauthUrl: flowErr?.authUrl,
+        });
+        setIsSigningIn(false);
+      }
+    );
+  }, [authReady, googleUser, isAutostartPreview]);
+
+  // Restore active 30-minute guest sandbox session across page reloads if server cookie is valid
+  useEffect(() => {
+    let cancelled = false;
+    const checkGuestStatus = async () => {
+      try {
+        const res = await fetch('/api/auth/guest/status', {
+          credentials: 'include',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          active?: boolean;
+          expired?: boolean;
+          expiresAtMs?: number;
+          serverNowMs?: number;
+          maxDurationMs?: number;
+        };
+        if (cancelled || googleUserRef.current) return;
+        if (data.active && typeof data.expiresAtMs === 'number') {
+          const nowMs = Date.now();
+          const remainingMs = getGuestRemainingMs(data.expiresAtMs, data.serverNowMs ?? nowMs);
+          if (remainingMs > 0) {
+            const localExpiresAtMs = clampGuestExpiry(nowMs, nowMs + remainingMs);
+            resetWorkspaceToCleanStarter({
+              clearLocalStorage: false,
+              preserveCalibrationProfile: true,
+            });
+            const rememberedGuest = restoreRememberedCalibrationForIdentity({ isGuest: true });
+            setCreatorProfile(rememberedGuest);
+            setGuestSession({
+              issuedAtMs: nowMs,
+              expiresAtMs: localExpiresAtMs,
+              maxDurationMs: GUEST_MAX_DURATION_MS,
+            });
+            setGuestRemainingMs(remainingMs);
+            setGuestNotice(null);
+          } else {
+            setGuestSession(null);
+            setGuestRemainingMs(null);
+            setGuestNotice(
+              'Your 30-minute guest test session has ended. Sign in with Google to save your work permanently.'
+            );
+          }
+        } else if (data.expired) {
+          setGuestNotice(
+            'Your 30-minute guest test session has ended. Sign in with Google to save your work permanently.'
+          );
+        }
+      } catch {
+        // ignore network failures on initial guest status check
+      } finally {
+        if (!cancelled) {
+          setGuestChecked(true);
+        }
+      }
+    };
+    void checkGuestStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Real-time Cloud SQL (PostgreSQL + WebSocket) Sync whenever user is authenticated & verified
+  const syncedUid = googleUser?.emailVerified ? googleUser.uid : null;
+
+  // Also hydrate creator calibration profile directly for signed-in users whose email is not yet verified
+  useEffect(() => {
+    if (!googleUser || syncedUid) return;
+    let cancelled = false;
+    const activeIdentity = getActiveCalibrationIdentity(googleUser, false);
+    const localProfile = loadCalibrationRecordFromStorage(activeIdentity)?.profile || null;
+    if (localProfile) {
+      setCreatorProfile(localProfile);
+    }
+    if (hydratedProfileUidRef.current !== googleUser.uid) {
+      setCloudProfileHydrated(false);
+    }
+    void loadCreatorProfileFromCloud()
+      .then((cloudProfile) => {
+        if (cancelled) return;
+        const merged = mergeCalibrationProfiles(localProfile, cloudProfile);
+        if (merged) {
+          const stamped = sanitizeCreatorProfilePayload({
+            ...merged,
+            userUid: googleUser.uid,
+            calibratedByUid: googleUser.uid,
+            calibratedByEmail: merged.calibratedByEmail || googleUser.email || undefined,
+            calibratedByName: merged.calibratedByName || googleUser.displayName || undefined,
+          });
+          setCreatorProfile(stamped);
+          saveCalibrationRecordToStorage(activeIdentity, stamped);
+          if (!cloudProfile && hasResolvedOnboarding(stamped)) {
+            saveCreatorProfileToCloud(googleUser.uid, stamped).catch(() => {});
+          }
+        }
+      })
+      .catch(() => {
+        // Keep local remembered calibration when cloud is unavailable
+      })
+      .finally(() => {
+        if (!cancelled) {
+          hydratedProfileUidRef.current = googleUser.uid;
+          setCloudProfileHydrated(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [googleUser?.uid, syncedUid]);
+
+  useEffect(() => {
+    const currentUser = googleUserRef.current;
+    if (!syncedUid || !currentUser || !currentUser.emailVerified) {
+      workspaceSyncReadyRef.current = false;
+      return;
+    }
+    // Only show initial hydration gate before the first profile sync for this user;
+    // background retries or reconnects must NEVER unmount WorkspaceShell.
+    if (hydratedProfileUidRef.current !== syncedUid) {
+      setCloudProfileHydrated(false);
+    }
+
+    const uid = syncedUid;
+    workspaceSyncReadyRef.current = false;
+    const initialDone: Record<SyncCollectionKey, boolean> = {
+      scripts: false,
+      styles: false,
+      brainstorms: false,
+      chats: false,
+      tracks: false,
+      analyses: false,
+      notes: false,
+      calendarTasks: false,
+      carousels: false,
+      carouselBlueprints: false,
+      carouselStyleRefs: false,
+      sprints: false,
+      scriptLearnings: false,
+      productionBoards: false,
+      sceneLocations: false,
+      scenePlans: false,
+      brandProfiles: false,
+      aiBoards: false,
+      vaultItems: false,
+      settings: false,
+    };
+
+    setCloudError(null);
+    syncUserProfile(currentUser).catch((err) => {
+      setCloudError(err instanceof Error ? err.message : 'Cloud SQL profile sync error.');
+    });
+
+    const unsub = subscribeToUserCloudData(uid, {
+      onScripts: (cloudScripts) => {
+        let nextScripts: ScriptBlueprint[];
+        if (!initialDone.scripts) {
+          initialDone.scripts = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            savedScriptsRef.current,
+            cloudScripts,
+            {
+              shouldUploadLocal: (s) =>
+                s.id !== 'starter-day-31' ||
+                cloudScripts.length === 0 ||
+                s.updatedAt !== s.createdAt,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.scripts,
+            }
+          );
+          for (const localScript of toUpload) {
+            trackCloudWrite(
+              'scripts',
+              localScript.id,
+              saveScriptToCloud(uid, localScript),
+              'Failed to sync local script to cloud.'
+            );
+          }
+          nextScripts = merged.length > 0 ? merged : savedScriptsRef.current;
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            savedScriptsRef.current,
+            cloudScripts,
+            pendingUploadsRef.current.scripts,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.scripts }
+          );
+          nextScripts = reconciled.length > 0 ? reconciled : [createStarterSavedScript()];
+        }
+        setSavedScripts(nextScripts);
+        setActiveScriptId((curr) => {
+          const safeId = pickSafeActiveScriptId(nextScripts, curr, { preferNonArchived: false });
+          activeScriptIdRef.current = safeId;
+          return safeId;
+        });
+        setDocsSelectedScriptId((curr) =>
+          pickSafeActiveScriptId(nextScripts, curr, { preferNonArchived: true })
+        );
+      },
+      onStyles: (cloudStyles) => {
+        let customStyles: StyleDNA[];
+        if (!initialDone.styles) {
+          initialDone.styles = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            styleProfilesRef.current,
+            cloudStyles,
+            {
+              shouldUploadLocal: (s) => !isBuiltInStyleId(s.id),
+              preserveOrder: true,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.styles,
+            }
+          );
+          for (const localStyle of toUpload) {
+            trackCloudWrite(
+              'styles',
+              localStyle.id,
+              saveStyleToCloud(uid, localStyle),
+              'Failed to sync local style profile to cloud.'
+            );
+          }
+          customStyles = filterCustomStyleProfiles(merged);
+        } else {
+          customStyles = reconcileLiveCloudSnapshot(
+            filterCustomStyleProfiles(styleProfilesRef.current),
+            filterCustomStyleProfiles(cloudStyles),
+            pendingUploadsRef.current.styles,
+            { preserveOrder: true, unsyncedLocalIds: unsyncedLocalIdsRef.current.styles }
+          );
+        }
+        setStyleProfiles([...BUILT_IN_STYLE_PROFILES, ...customStyles]);
+      },
+      onBrainstorms: (cloudSessions) => {
+        if (!initialDone.brainstorms) {
+          initialDone.brainstorms = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            brainstormHistoryRef.current,
+            cloudSessions,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.brainstorms }
+          );
+          for (const localSession of toUpload) {
+            trackCloudWrite(
+              'brainstorms',
+              localSession.id,
+              saveBrainstormToCloud(uid, localSession),
+              'Failed to sync local brainstorm session to cloud.'
+            );
+          }
+          setBrainstormHistory(merged.slice(0, 12));
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            brainstormHistoryRef.current,
+            cloudSessions,
+            pendingUploadsRef.current.brainstorms,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.brainstorms }
+          );
+          setBrainstormHistory(reconciled.slice(0, 12));
+        }
+      },
+      onChats: (cloudThreads) => {
+        let nextThreads: ChatThread[];
+        if (!initialDone.chats) {
+          initialDone.chats = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            chatThreadsRef.current,
+            cloudThreads,
+            {
+              shouldUploadLocal: (t) => t.messages.length > 0,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.chats,
+            }
+          );
+          for (const localThread of toUpload) {
+            trackCloudWrite(
+              'chats',
+              localThread.id,
+              saveChatThreadToCloud(uid, localThread),
+              'Failed to sync local AI Director chat to cloud.'
+            );
+          }
+          nextThreads = merged.length > 0 ? merged : chatThreadsRef.current;
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            chatThreadsRef.current,
+            cloudThreads,
+            pendingUploadsRef.current.chats,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.chats }
+          );
+          nextThreads = reconciled.length > 0 ? reconciled : [createInitialChatThread()];
+        }
+        setChatThreads(nextThreads);
+        setActiveChatId((curr) =>
+          nextThreads.some((t) => t.id === curr) ? curr : (nextThreads[0]?.id ?? '')
+        );
+      },
+      onTracks: (cloudTracks) => {
+        const audioById = new Map(musicTracksRef.current.map((t) => [t.id, t.audioDataUrl]));
+        let nextTracks: MusicTrackRecord[];
+        if (!initialDone.tracks) {
+          initialDone.tracks = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            musicTracksRef.current,
+            cloudTracks,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.tracks }
+          );
+          for (const localTrack of toUpload) {
+            trackCloudWrite(
+              'tracks',
+              localTrack.id,
+              saveMusicTrackToCloud(uid, localTrack),
+              'Failed to sync local music track to cloud.'
+            );
+          }
+          nextTracks = merged;
+        } else {
+          nextTracks = reconcileLiveCloudSnapshot(
+            musicTracksRef.current,
+            cloudTracks,
+            pendingUploadsRef.current.tracks,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.tracks }
+          );
+        }
+        setMusicTracks(
+          nextTracks.map((ct) => ({
+            ...ct,
+            audioDataUrl: ct.audioDataUrl ?? audioById.get(ct.id),
+          }))
+        );
+      },
+      onAnalyses: (cloudAnalyses) => {
+        let nextAnalyses: VideoAnalysisResult[];
+        if (!initialDone.analyses) {
+          initialDone.analyses = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            savedAnalysesRef.current.map((a) => ({ ...a, updatedAt: a.analyzedAt })),
+            cloudAnalyses.map((a) => ({ ...a, updatedAt: a.analyzedAt })),
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.analyses }
+          );
+          for (const localAnalysis of toUpload) {
+            trackCloudWrite(
+              'analyses',
+              localAnalysis.id,
+              saveVideoAnalysisToCloud(uid, localAnalysis),
+              'Failed to sync local video analysis to cloud.'
+            );
+          }
+          nextAnalyses = merged;
+        } else {
+          nextAnalyses = reconcileLiveCloudSnapshot(
+            savedAnalysesRef.current.map((a) => ({ ...a, updatedAt: a.analyzedAt })),
+            cloudAnalyses.map((a) => ({ ...a, updatedAt: a.analyzedAt })),
+            pendingUploadsRef.current.analyses,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.analyses }
+          );
+        }
+        setSavedAnalyses(nextAnalyses);
+        setAnalyzerResult((curr) =>
+          curr && nextAnalyses.some((a) => a.id === curr.id) ? curr : (nextAnalyses[0] ?? curr)
+        );
+      },
+      onNotes: (cloudNotes) => {
+        if (!initialDone.notes) {
+          initialDone.notes = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            ideaNotesRef.current,
+            cloudNotes,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.notes }
+          );
+          for (const localNote of toUpload) {
+            trackCloudWrite(
+              'notes',
+              localNote.id,
+              saveNoteToCloud(uid, localNote),
+              'Failed to sync local idea note to cloud.'
+            );
+          }
+          setIdeaNotes(merged);
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            ideaNotesRef.current,
+            cloudNotes,
+            pendingUploadsRef.current.notes,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.notes }
+          );
+          setIdeaNotes(reconciled);
+        }
+      },
+      onCalendarTasks: (cloudTasks) => {
+        if (!initialDone.calendarTasks) {
+          initialDone.calendarTasks = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            calendarTasksRef.current,
+            cloudTasks,
+            {
+              shouldUploadLocal: (t) => !t.id.startsWith('starter-plan-') || cloudTasks.length === 0,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.calendarTasks,
+            }
+          );
+          for (const localTask of toUpload) {
+            trackCloudWrite(
+              'calendarTasks',
+              localTask.id,
+              saveCalendarTaskToCloud(uid, localTask),
+              'Failed to sync local calendar task to cloud.'
+            );
+          }
+          setCalendarTasks(merged);
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            calendarTasksRef.current,
+            cloudTasks,
+            pendingUploadsRef.current.calendarTasks,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.calendarTasks }
+          );
+          setCalendarTasks(reconciled);
+        }
+      },
+      onCarousels: (cloudDecks) => {
+        let nextDecks: CarouselDeck[];
+        if (!initialDone.carousels) {
+          initialDone.carousels = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            carouselDecksRef.current,
+            cloudDecks,
+            {
+              shouldUploadLocal: (d) =>
+                d.title !== 'Untitled Carousel Deck' ||
+                d.createdAt !== d.updatedAt ||
+                cloudDecks.length === 0,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.carousels,
+            }
+          );
+          for (const localDeck of toUpload) {
+            trackCloudWrite(
+              'carousels',
+              localDeck.id,
+              saveCarouselDeckToCloud(uid, localDeck),
+              'Failed to sync local carousel deck to cloud.'
+            );
+          }
+          nextDecks = merged.length > 0 ? merged : carouselDecksRef.current;
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            carouselDecksRef.current,
+            cloudDecks,
+            pendingUploadsRef.current.carousels,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.carousels }
+          );
+          nextDecks =
+            reconciled.length > 0
+              ? reconciled
+              : [createBlankCarouselDeck(7, 'Life → Filmmaking Lesson')];
+        }
+        setCarouselDecks(nextDecks);
+        setActiveCarouselDeckId((curr) =>
+          nextDecks.some((d) => d.id === curr) ? curr : (nextDecks[0]?.id ?? '')
+        );
+      },
+      onCarouselBlueprints: (cloudBlueprints) => {
+        if (!initialDone.carouselBlueprints) {
+          initialDone.carouselBlueprints = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            carouselBlueprintsRef.current.map((b) => ({ ...b, updatedAt: b.createdAt })),
+            cloudBlueprints.map((b) => ({ ...b, updatedAt: b.createdAt })),
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.carouselBlueprints }
+          );
+          for (const localBp of toUpload) {
+            trackCloudWrite(
+              'carouselBlueprints',
+              localBp.id,
+              saveCarouselBlueprintToCloud(uid, localBp),
+              'Failed to sync carousel blueprint to cloud.'
+            );
+          }
+          setCarouselBlueprints(merged.slice(0, 12));
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            carouselBlueprintsRef.current.map((b) => ({ ...b, updatedAt: b.createdAt })),
+            cloudBlueprints.map((b) => ({ ...b, updatedAt: b.createdAt })),
+            pendingUploadsRef.current.carouselBlueprints,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.carouselBlueprints }
+          );
+          setCarouselBlueprints(reconciled.slice(0, 12));
+        }
+      },
+      onCarouselStyleRefs: (cloudRefs) => {
+        if (!initialDone.carouselStyleRefs) {
+          initialDone.carouselStyleRefs = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            carouselStyleRefsRef.current.map((r) => ({ ...r, updatedAt: r.createdAt })),
+            cloudRefs.map((r) => ({ ...r, updatedAt: r.createdAt })),
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.carouselStyleRefs }
+          );
+          for (const localRef of toUpload) {
+            trackCloudWrite(
+              'carouselStyleRefs',
+              localRef.id,
+              saveCarouselStyleRefToCloud(uid, localRef),
+              'Failed to sync carousel style reference to cloud.'
+            );
+          }
+          setCarouselStyleRefs(merged.slice(0, 24));
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            carouselStyleRefsRef.current.map((r) => ({ ...r, updatedAt: r.createdAt })),
+            cloudRefs.map((r) => ({ ...r, updatedAt: r.createdAt })),
+            pendingUploadsRef.current.carouselStyleRefs,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.carouselStyleRefs }
+          );
+          setCarouselStyleRefs(reconciled.slice(0, 24));
+        }
+      },
+      onSprints: (cloudSprints) => {
+        if (!initialDone.sprints) {
+          initialDone.sprints = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            focusSprintsRef.current.map((s) => ({ ...s, updatedAt: s.completedAt })),
+            cloudSprints.map((s) => ({ ...s, updatedAt: s.completedAt })),
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.sprints }
+          );
+          for (const localSprint of toUpload) {
+            trackCloudWrite(
+              'sprints',
+              localSprint.id,
+              saveFocusSprintToCloud(uid, localSprint),
+              'Failed to sync focus sprint to cloud.'
+            );
+          }
+          setFocusSprints(merged.slice(0, 200));
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            focusSprintsRef.current.map((s) => ({ ...s, updatedAt: s.completedAt })),
+            cloudSprints.map((s) => ({ ...s, updatedAt: s.completedAt })),
+            pendingUploadsRef.current.sprints,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.sprints }
+          );
+          setFocusSprints(reconciled.slice(0, 200));
+        }
+      },
+      onScriptLearnings: (cloudLearnings) => {
+        if (!initialDone.scriptLearnings) {
+          initialDone.scriptLearnings = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            scriptLearningsRef.current,
+            cloudLearnings,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.scriptLearnings }
+          );
+          for (const localLearning of toUpload) {
+            trackCloudWrite(
+              'scriptLearnings',
+              localLearning.id,
+              saveScriptLearningToCloud(uid, localLearning),
+              'Failed to sync AI script learning to cloud.'
+            );
+          }
+          setScriptLearnings(merged.slice(0, 100));
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            scriptLearningsRef.current,
+            cloudLearnings,
+            pendingUploadsRef.current.scriptLearnings,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.scriptLearnings }
+          );
+          setScriptLearnings(reconciled.slice(0, 100));
+        }
+      },
+      onProductionBoards: (cloudBoards) => {
+        let nextBoards: ProductionBoard[];
+        if (!initialDone.productionBoards) {
+          initialDone.productionBoards = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            productionBoardsRef.current,
+            cloudBoards,
+            {
+              shouldUploadLocal: (b) =>
+                b.createdAt !== b.updatedAt ||
+                b.linkedScriptId !== 'starter-day-31' ||
+                cloudBoards.length === 0,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.productionBoards,
+            }
+          );
+          for (const localBoard of toUpload) {
+            trackCloudWrite(
+              'productionBoards',
+              localBoard.id,
+              saveProductionBoardToCloud(uid, localBoard),
+              'Failed to sync production board to cloud.'
+            );
+          }
+          nextBoards = merged.length > 0 ? merged : productionBoardsRef.current;
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            productionBoardsRef.current,
+            cloudBoards,
+            pendingUploadsRef.current.productionBoards,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.productionBoards }
+          );
+          nextBoards =
+            reconciled.length > 0
+              ? reconciled
+              : [
+                  savedScriptsRef.current[0]
+                    ? createStoryboardFromScript(savedScriptsRef.current[0])
+                    : createBlankProductionBoard(),
+                ];
+        }
+        setProductionBoards(nextBoards.slice(0, 30));
+        setActiveBoardId((curr) =>
+          nextBoards.some((b) => b.id === curr) ? curr : (nextBoards[0]?.id ?? '')
+        );
+      },
+      onSceneLocations: (cloudLocations) => {
+        let nextLocations: SceneLocation[];
+        if (!initialDone.sceneLocations) {
+          initialDone.sceneLocations = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            sceneLocationsRef.current,
+            cloudLocations,
+            {
+              shouldUploadLocal: (loc) => !loc.isDefaultGym || cloudLocations.length === 0,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.sceneLocations,
+            }
+          );
+          for (const localLoc of toUpload) {
+            trackCloudWrite(
+              'sceneLocations',
+              localLoc.id,
+              saveSceneLocationToCloud(uid, localLoc),
+              'Failed to sync mapped location to cloud.'
+            );
+          }
+          nextLocations = merged.length > 0 ? merged : sceneLocationsRef.current;
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            sceneLocationsRef.current,
+            cloudLocations,
+            pendingUploadsRef.current.sceneLocations,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.sceneLocations }
+          );
+          nextLocations = reconciled.length > 0 ? reconciled : [BUILT_IN_STUDIO_ROOM_PRESETS[0]];
+        }
+        nextLocations = upgradeDefaultGymLocationIfStale(nextLocations);
+        setSceneLocations(nextLocations.slice(0, 20));
+        setActiveSceneLocationId((curr) =>
+          nextLocations.some((l) => l.id === curr) ? curr : (nextLocations[0]?.id ?? BUILT_IN_STUDIO_ROOM_PRESETS[0].id)
+        );
+      },
+      onScenePlans: (cloudPlans) => {
+        let nextPlans: ScenePlan[];
+        if (!initialDone.scenePlans) {
+          initialDone.scenePlans = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            scenePlansRef.current,
+            cloudPlans,
+            {
+              shouldUploadLocal: (p) =>
+                p.id !== 'scene-plan-push-day-starter' ||
+                p.createdAt !== p.updatedAt,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.scenePlans,
+            }
+          );
+          for (const localPlan of toUpload) {
+            trackCloudWrite(
+              'scenePlans',
+              localPlan.id,
+              saveScenePlanToCloud(uid, localPlan),
+              'Failed to sync scene plan to cloud.'
+            );
+          }
+          nextPlans = merged.length > 0 ? merged : scenePlansRef.current;
+        } else {
+          const reconciled = reconcileLiveCloudSnapshot(
+            scenePlansRef.current,
+            cloudPlans,
+            pendingUploadsRef.current.scenePlans,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.scenePlans }
+          );
+          nextPlans = reconciled;
+        }
+        nextPlans = upgradeStarterScenePlanIfStale(nextPlans, BUILT_IN_STUDIO_ROOM_PRESETS[0]);
+        setScenePlans(nextPlans.slice(0, 30));
+        setActiveScenePlanId((curr) =>
+          nextPlans.some((p) => p.id === curr) ? curr : (nextPlans[0]?.id ?? '')
+        );
+      },
+      onBrandProfiles: (cloudBrands) => {
+        let nextBrands: BrandProfile[];
+        if (!initialDone.brandProfiles) {
+          initialDone.brandProfiles = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            aiBoardBrandsRef.current,
+            cloudBrands.map(migrateLegacyBrandProfile),
+            {
+              shouldUploadLocal: (b) =>
+                b.id !== DEFAULT_OTTERCREW_BRAND_ID ||
+                cloudBrands.length === 0 ||
+                b.updatedAt !== b.createdAt,
+              preserveOrder: true,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.brandProfiles,
+            }
+          );
+          for (const localBrand of toUpload) {
+            trackCloudWrite(
+              'brandProfiles',
+              localBrand.id,
+              saveBrandProfileToCloud(uid, localBrand),
+              'Failed to sync brand profile to cloud.'
+            );
+          }
+          nextBrands = merged.length > 0 ? merged : aiBoardBrandsRef.current;
+        } else {
+          nextBrands = reconcileLiveCloudSnapshot(
+            aiBoardBrandsRef.current,
+            cloudBrands.map(migrateLegacyBrandProfile),
+            pendingUploadsRef.current.brandProfiles,
+            { preserveOrder: true, unsyncedLocalIds: unsyncedLocalIdsRef.current.brandProfiles }
+          );
+          if (nextBrands.length === 0) nextBrands = [createDefaultOtterCrewBrand()];
+        }
+        setAiBoardBrands(nextBrands.map(migrateLegacyBrandProfile));
+        setActiveAiBrandId((curr) =>
+          nextBrands.some((b) => b.id === curr) ? curr : (nextBrands[0]?.id ?? DEFAULT_OTTERCREW_BRAND_ID)
+        );
+      },
+      onAiBoards: (cloudBoards) => {
+        let nextBoards: AiBoard[];
+        if (!initialDone.aiBoards) {
+          initialDone.aiBoards = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            aiBoardsRef.current,
+            cloudBoards.map(migrateLegacyAiBoard),
+            {
+              shouldUploadLocal: (b) =>
+                b.id !== 'board-ottercrew-starter' ||
+                cloudBoards.length === 0 ||
+                b.updatedAt !== b.createdAt,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.aiBoards,
+            }
+          );
+          for (const localBoard of toUpload) {
+            trackCloudWrite(
+              'aiBoards',
+              localBoard.id,
+              saveAiBoardToCloud(uid, localBoard),
+              'Failed to sync YouTuMax Agent to cloud.'
+            );
+          }
+          nextBoards = merged.length > 0 ? merged : aiBoardsRef.current;
+        } else {
+          nextBoards = reconcileLiveCloudSnapshot(
+            aiBoardsRef.current,
+            cloudBoards.map(migrateLegacyAiBoard),
+            pendingUploadsRef.current.aiBoards,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.aiBoards }
+          );
+          if (nextBoards.length === 0) nextBoards = [createStarterOtterCrewBoard()];
+        }
+        setAiBoards(nextBoards.slice(0, 30).map(migrateLegacyAiBoard));
+        setActiveAiBoardId((curr) =>
+          nextBoards.some((b) => b.id === curr) ? curr : (nextBoards[0]?.id ?? '')
+        );
+      },
+      onVaultItems: (cloudVault) => {
+        let nextVault: VaultItem[];
+        if (!initialDone.vaultItems) {
+          initialDone.vaultItems = true;
+          const { merged, toUpload } = mergeInitialSyncCollection(
+            aiBoardVaultRef.current,
+            cloudVault.map(migrateLegacyVaultItem),
+            {
+              shouldUploadLocal: (v) =>
+                !v.id.startsWith('vault-starter-') ||
+                cloudVault.length === 0 ||
+                v.updatedAt !== v.createdAt,
+              unsyncedLocalIds: unsyncedLocalIdsRef.current.vaultItems,
+            }
+          );
+          for (const localVault of toUpload) {
+            trackCloudWrite(
+              'vaultItems',
+              localVault.id,
+              saveVaultItemToCloud(uid, localVault),
+              'Failed to sync swipe vault item to cloud.'
+            );
+          }
+          nextVault = merged.length > 0 ? merged : aiBoardVaultRef.current;
+        } else {
+          nextVault = reconcileLiveCloudSnapshot(
+            aiBoardVaultRef.current,
+            cloudVault.map(migrateLegacyVaultItem),
+            pendingUploadsRef.current.vaultItems,
+            { unsyncedLocalIds: unsyncedLocalIdsRef.current.vaultItems }
+          );
+        }
+        setAiBoardVault(nextVault.slice(0, 120).map(migrateLegacyVaultItem));
+      },
+      onWorkspaceSettings: (cloudSettings) => {
+        if (!initialDone.settings) {
+          initialDone.settings = true;
+          workspaceSyncReadyRef.current = true;
+          if (!cloudSettings) {
+            persistWorkspaceDebounced(undefined, true);
+            return;
+          }
+          const localWorkspaceTs = loadJson<string>(STORAGE_KEYS.workspaceUpdatedAt, '');
+          const localSettingsNewer =
+            unsyncedLocalIdsRef.current.settings.has('workspace') ||
+            (Boolean(localWorkspaceTs) &&
+              Boolean(cloudSettings.updatedAt) &&
+              Date.parse(localWorkspaceTs) - Date.parse(cloudSettings.updatedAt) > 2000);
+          if (localSettingsNewer) {
+            persistWorkspaceDebounced(undefined, true);
+            return;
+          }
+          setProductionSettings(cloudSettings.productionSettings);
+          const resolvedInitialLevel = resolveCloudReasoningLevel(
+            reasoningLevelRef.current,
+            cloudSettings.reasoningLevel,
+            cloudSettings.ultraEcoMode
+          );
+          reasoningLevelRef.current = resolvedInitialLevel;
+          ultraEcoModeRef.current = resolvedInitialLevel === 'LOW';
+          setReasoningLevel(persistReasoningLevel(resolvedInitialLevel));
+          setBrowserAlertsEnabled(cloudSettings.browserAlertsEnabled);
+          setAutoDocSyncEnabled(Boolean(cloudSettings.autoDocSyncEnabled));
+          setAutoImageSyncEnabled(cloudSettings.autoImageSyncEnabled !== false);
+          if (cloudSettings.activeStyleId) {
+            setActiveStyleId(cloudSettings.activeStyleId);
+          }
+          if (cloudSettings.activeScriptId && !userSelectedScriptRef.current) {
+            const safeInitialId = pickSafeActiveScriptId(
+              savedScriptsRef.current,
+              cloudSettings.activeScriptId,
+              { preferNonArchived: true }
+            );
+            if (safeInitialId) {
+              activeScriptIdRef.current = safeInitialId;
+              setActiveScriptId(safeInitialId);
+            }
+          }
+          if (cloudSettings.activeCarouselDeckId) {
+            setActiveCarouselDeckId(cloudSettings.activeCarouselDeckId);
+          }
+          // Merge export history (keep cloud + any unsynced local exports)
+          const mergedExports = [...cloudSettings.exportHistory];
+          const seenDocIds = new Set(mergedExports.map((e) => e.documentId));
+          let localExportsAdded = false;
+          for (const localExp of exportHistoryRef.current) {
+            if (!seenDocIds.has(localExp.documentId)) {
+              mergedExports.push(localExp);
+              seenDocIds.add(localExp.documentId);
+              localExportsAdded = true;
+            }
+          }
+          const finalExports = mergedExports.slice(0, 15);
+          setExportHistory(finalExports);
+          // Merge local + cloud carousel favorites so offline stars are never lost
+          const cloudFavs = sanitizeCarouselFavorites(cloudSettings.carouselFavorites);
+          const mergedFavs = mergeCarouselFavorites(carouselFavoritesRef.current, cloudFavs);
+          const localFavsAdded =
+            mergedFavs.fonts.length !== cloudFavs.fonts.length ||
+            mergedFavs.colorCombos.length !== cloudFavs.colorCombos.length ||
+            mergedFavs.stylePresets.length !== cloudFavs.stylePresets.length;
+          carouselFavoritesRef.current = mergedFavs;
+          setCarouselFavorites(mergedFavs);
+          // Pick whichever lastActivity is newer
+          const localLast = lastActivityRef.current;
+          const cloudLast = cloudSettings.lastActivity;
+          let finalLast = cloudLast ?? localLast;
+          if (localLast && cloudLast) {
+            finalLast = localLast.updatedAt > cloudLast.updatedAt ? localLast : cloudLast;
+          }
+          setLastActivity(finalLast ?? null);
+          if (
+            localExportsAdded ||
+            localFavsAdded ||
+            (localLast && (!cloudLast || localLast.updatedAt > cloudLast.updatedAt))
+          ) {
+            persistWorkspaceDebounced(
+              {
+                productionSettings: cloudSettings.productionSettings,
+                activeStyleId: cloudSettings.activeStyleId || activeStyleIdRef.current,
+                activeScriptId: activeScriptIdRef.current,
+                activeCarouselDeckId:
+                  cloudSettings.activeCarouselDeckId || activeCarouselDeckIdRef.current,
+                ultraEcoMode: resolvedInitialLevel === 'LOW',
+                reasoningLevel: resolvedInitialLevel,
+                browserAlertsEnabled: cloudSettings.browserAlertsEnabled,
+                autoDocSyncEnabled: Boolean(cloudSettings.autoDocSyncEnabled),
+                autoImageSyncEnabled: cloudSettings.autoImageSyncEnabled !== false,
+                carouselFavorites: mergedFavs,
+                lastActivity: finalLast ?? null,
+                exportHistory: finalExports,
+              },
+              true
+            );
+          }
+          return;
+        }
+
+        // On live cloud workspace updates, NEVER overwrite activeScriptId / activeCarouselDeckId / activeStyleId:
+        // local UI navigation selection must never snap back from a stale in-flight workspace echo!
+        if (
+          cloudSettings &&
+          !workspaceSaveTimerRef.current &&
+          !pendingUploadsRef.current.settings.has('workspace') &&
+          !unsyncedLocalIdsRef.current.settings.has('workspace')
+        ) {
+          setProductionSettings(cloudSettings.productionSettings);
+          const resolvedLiveLevel = resolveCloudReasoningLevel(
+            reasoningLevelRef.current,
+            cloudSettings.reasoningLevel,
+            cloudSettings.ultraEcoMode
+          );
+          reasoningLevelRef.current = resolvedLiveLevel;
+          ultraEcoModeRef.current = resolvedLiveLevel === 'LOW';
+          setReasoningLevel(persistReasoningLevel(resolvedLiveLevel));
+          setBrowserAlertsEnabled(cloudSettings.browserAlertsEnabled);
+          setAutoDocSyncEnabled(Boolean(cloudSettings.autoDocSyncEnabled));
+          setAutoImageSyncEnabled(cloudSettings.autoImageSyncEnabled !== false);
+          if (cloudSettings.carouselFavorites) {
+            const safeCloudFavs = sanitizeCarouselFavorites(cloudSettings.carouselFavorites);
+            carouselFavoritesRef.current = safeCloudFavs;
+            setCarouselFavorites(safeCloudFavs);
+          }
+          if (cloudSettings.exportHistory.length > 0) {
+            setExportHistory(cloudSettings.exportHistory);
+          }
+          if (cloudSettings.lastActivity) {
+            setLastActivity(cloudSettings.lastActivity);
+          }
+        }
+      },
+      onCarouselPhotos: (cloudPhotos) => {
+        const nextMap = new Map<string, CarouselPhotoCloudRecord>();
+        const idSet = new Set<string>();
+        for (const p of cloudPhotos) {
+          nextMap.set(p.photoId, p);
+          idSet.add(p.photoId);
+        }
+        cloudPhotosRef.current = nextMap;
+        setCloudPhotoIds(idSet);
+
+        if (autoImageSyncEnabledRef.current && cloudPhotos.length > 0) {
+          void (async () => {
+            let hydratedAny = false;
+            for (const photo of cloudPhotos) {
+              try {
+                const exists = await hasCarouselPhotoBlob(photo.photoId);
+                if (!exists) {
+                  const blob = dataUrlToBlob(photo.dataUrl);
+                  await saveCarouselPhotoBlob(photo.photoId, blob);
+                  hydratedAny = true;
+                }
+              } catch {
+                // ignore malformed cloud blob
+              }
+            }
+            if (hydratedAny) {
+              const keys = await listLocalCarouselPhotoIds();
+              setLocalPhotoIds(new Set(keys));
+              setPhotoSyncVersion((v) => v + 1);
+            }
+          })();
+        }
+      },
+      onCreatorProfile: (cloudProfile) => {
+        hydratedProfileUidRef.current = uid;
+        setCloudProfileHydrated(true);
+        const activeIdentity = getActiveCalibrationIdentity(currentUser, false);
+        const localProfile = loadCalibrationRecordFromStorage(activeIdentity)?.profile || null;
+        const cleanCloud = cloudProfile ? sanitizeCreatorProfilePayload(cloudProfile) : null;
+        const merged = mergeCalibrationProfiles(localProfile, cleanCloud);
+        if (merged) {
+          const stamped = sanitizeCreatorProfilePayload({
+            ...merged,
+            userUid: currentUser.uid,
+            calibratedByUid: currentUser.uid,
+            calibratedByEmail: merged.calibratedByEmail || currentUser.email || undefined,
+            calibratedByName: merged.calibratedByName || currentUser.displayName || undefined,
+          });
+          setCreatorProfile(stamped);
+          saveCalibrationRecordToStorage(activeIdentity, stamped);
+          if (
+            hasResolvedOnboarding(stamped) &&
+            (!cleanCloud || (stamped.onboardingCompletedAt && !cleanCloud.onboardingCompletedAt))
+          ) {
+            saveCreatorProfileToCloud(uid, stamped).catch(() => {});
+          }
+        } else if (
+          !shouldPreserveInMemoryCreatorProfile(creatorProfileRef.current, null, currentUser.uid)
+        ) {
+          setCreatorProfile(null);
+        }
+      },
+      onInstagramReelContexts: (records) => {
+        cloudReelContextsRef.current = records;
+        if (records.length > 0) {
+          setIgPulseState((prev) => mergeCloudReelContextsIntoPulseState(prev, records));
+        }
+      },
+      onError: (err) => {
+        hydratedProfileUidRef.current = uid;
+        setCloudProfileHydrated(true);
+        if (isUnauthorizedCloudSyncError(err)) {
+          return;
+        }
+        setCloudError(err.message);
+      },
+    });
+
+    return () => {
+      unsub();
+    };
+  }, [syncedUid, emailVerifiedTick, cloudSyncRetryTick]);
+
+  // Refresh known local IndexedDB photo IDs
+  const refreshLocalPhotoIds = async () => {
+    const keys = await listLocalCarouselPhotoIds();
+    setLocalPhotoIds(new Set(keys));
+    return keys;
+  };
+
+  useEffect(() => {
+    void refreshLocalPhotoIds();
+  }, [carouselDecks]);
+
+  const imageSyncSummary = useMemo(
+    () => computeImageSyncSummary(carouselDecks, cloudPhotoIds, localPhotoIds),
+    [carouselDecks, cloudPhotoIds, localPhotoIds]
+  );
+
+  const handleCarouselPhotoUploaded = async (
+    photoId: string,
+    blob: Blob,
+    fileName: string
+  ) => {
+    setLocalPhotoIds((prev) => new Set([...prev, photoId]));
+    permanentlyFailedPhotoSyncIdsRef.current.delete(photoId);
+    const currentUser = googleUserRef.current;
+    if (
+      !autoImageSyncEnabledRef.current ||
+      !currentUser?.emailVerified ||
+      isSigningOutRef.current ||
+      revokedSessionGuardRef.current
+    ) {
+      return;
+    }
+    try {
+      const compressed = await compressBlobForCloudSync(blob, 320_000, fileName);
+      await saveCarouselPhotoToCloud(currentUser.uid, {
+        photoId,
+        fileName,
+        mimeType: compressed.mimeType,
+        width: compressed.width,
+        height: compressed.height,
+        byteSize: compressed.byteSize,
+        dataUrl: compressed.dataUrl,
+      });
+      setCloudPhotoIds((prev) => new Set([...prev, photoId]));
+    } catch (err) {
+      if (isUnauthorizedCloudSyncError(err) || revokedSessionGuardRef.current) {
+        return;
+      }
+      const msg = err instanceof Error ? err.message : 'Failed to sync carousel photo to cloud.';
+      if (
+        msg.toLowerCase().includes('decode') ||
+        msg.toLowerCase().includes('heic') ||
+        msg.toLowerCase().includes('empty')
+      ) {
+        permanentlyFailedPhotoSyncIdsRef.current.add(photoId);
+      }
+      setCloudError(msg);
+    }
+  };
+
+  const handleSyncImagesNow = async (manual = false) => {
+    const currentUser = googleUserRef.current;
+    if (
+      !currentUser?.emailVerified ||
+      isSyncingImages ||
+      isSigningOutRef.current ||
+      revokedSessionGuardRef.current
+    ) {
+      return;
+    }
+    if (manual) {
+      permanentlyFailedPhotoSyncIdsRef.current.clear();
+    }
+    setIsSyncingImages(true);
+    let firstSyncError: string | null = null;
+    let syncedAnyCount = 0;
+    try {
+      const referencedIds = collectReferencedCarouselPhotoIds(carouselDecksRef.current);
+      let hydratedAny = false;
+      for (const photoId of referencedIds) {
+        try {
+          const existsLocally = await hasCarouselPhotoBlob(photoId);
+          if (!existsLocally) {
+            const cloudRecord = cloudPhotosRef.current.get(photoId);
+            if (cloudRecord?.dataUrl) {
+              const blob = dataUrlToBlob(cloudRecord.dataUrl);
+              await saveCarouselPhotoBlob(photoId, blob);
+              hydratedAny = true;
+            }
+            continue;
+          }
+          if (!cloudPhotosRef.current.has(photoId)) {
+            if (!manual && permanentlyFailedPhotoSyncIdsRef.current.has(photoId)) {
+              continue;
+            }
+            const localBlob = await loadCarouselPhotoBlob(photoId);
+            if (localBlob) {
+              const compressed = await compressBlobForCloudSync(localBlob, 320_000);
+              await saveCarouselPhotoToCloud(currentUser.uid, {
+                photoId,
+                fileName: `${photoId}.webp`,
+                mimeType: compressed.mimeType,
+                width: compressed.width,
+                height: compressed.height,
+                byteSize: compressed.byteSize,
+                dataUrl: compressed.dataUrl,
+              });
+              permanentlyFailedPhotoSyncIdsRef.current.delete(photoId);
+              setCloudPhotoIds((prev) => new Set([...prev, photoId]));
+              syncedAnyCount += 1;
+            }
+          }
+        } catch (photoErr) {
+          const msg =
+            photoErr instanceof Error ? photoErr.message : 'Failed syncing carousel photo.';
+          const isDecodeIssue =
+            msg.toLowerCase().includes('decode') ||
+            msg.toLowerCase().includes('heic') ||
+            msg.toLowerCase().includes('empty');
+          if (isDecodeIssue) {
+            permanentlyFailedPhotoSyncIdsRef.current.add(photoId);
+          }
+          if (!firstSyncError) {
+            firstSyncError = msg;
+          }
+        }
+      }
+      await refreshLocalPhotoIds();
+      if (hydratedAny) {
+        setPhotoSyncVersion((v) => v + 1);
+      }
+      if (firstSyncError) {
+        if (manual || syncedAnyCount === 0) {
+          setCloudError(firstSyncError);
+        }
+      } else {
+        setCloudError((prev) =>
+          prev &&
+          (prev.toLowerCase().includes('decode photo') ||
+            prev.toLowerCase().includes('heic') ||
+            prev.toLowerCase().includes('carousel photo'))
+            ? null
+            : prev
+        );
+      }
+    } catch (err) {
+      if (isUnauthorizedCloudSyncError(err) || revokedSessionGuardRef.current) {
+        return;
+      }
+      setCloudError(err instanceof Error ? err.message : 'Failed syncing carousel photos.');
+    } finally {
+      setIsSyncingImages(false);
+    }
+  };
+
+  // Automatic backfill upload for referenced local photos not yet in cloud
+  useEffect(() => {
+    if (
+      !autoImageSyncEnabled ||
+      !syncedUid ||
+      isSigningOutRef.current ||
+      revokedSessionGuardRef.current
+    ) {
+      return;
+    }
+    if (imageSyncSummary.missingFromCloud === 0 && imageSyncSummary.missingLocally === 0) return;
+    const timer = window.setTimeout(() => {
+      void handleSyncImagesNow(false);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [autoImageSyncEnabled, syncedUid, imageSyncSummary.missingFromCloud, imageSyncSummary.missingLocally]);
+
+  // Granular compressed localStorage sync for scripts (minimizes memory & write churn on low-end mobile devices)
+  const flushScriptsToLocalStorage = (scriptsToSync: ScriptBlueprint[]) => {
+    const result = syncScriptsToStorage(
+      window.localStorage,
+      scriptsToSync,
+      scriptStorageFingerprintsRef.current,
+      scriptStorageOrderedIdsRef.current
+    );
+    scriptStorageFingerprintsRef.current = result.fingerprints;
+    scriptStorageOrderedIdsRef.current = scriptsToSync.map((s) => s.id);
+  };
+
+  useEffect(() => {
+    const prevIds = scriptStorageOrderedIdsRef.current;
+    const isStructuralChange =
+      prevIds.length !== savedScripts.length ||
+      prevIds.some((id, idx) => id !== savedScripts[idx]?.id);
+
+    // Flush immediately when creating/deleting/reordering scripts; lightly debounce rapid keystrokes
+    if (isStructuralChange) {
+      flushScriptsToLocalStorage(savedScripts);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      flushScriptsToLocalStorage(savedScripts);
+    }, 220);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [savedScripts]);
+
+  // Guarantee any pending debounced script edit is flushed cleanly before tab close or mobile backgrounding
+  useEffect(() => {
+    const handleFlush = () => {
+      flushScriptsToLocalStorage(savedScriptsRef.current);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        handleFlush();
+      }
+    };
+    window.addEventListener('pagehide', handleFlush);
+    window.addEventListener('beforeunload', handleFlush);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', handleFlush);
+      window.removeEventListener('beforeunload', handleFlush);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem(STORAGE_KEYS.styles, JSON.stringify(styleProfiles));
+  }, [styleProfiles]);
+
+  useEffect(() => {
+    window.localStorage.setItem(STORAGE_KEYS.activeStyle, JSON.stringify(activeStyleId));
+  }, [activeStyleId]);
+
+  useEffect(() => {
+    window.localStorage.setItem(STORAGE_KEYS.brainstorms, JSON.stringify(brainstormHistory));
+  }, [brainstormHistory]);
+
+  useEffect(() => {
+    window.localStorage.setItem(STORAGE_KEYS.exports, JSON.stringify(exportHistory));
+  }, [exportHistory]);
+
+  useEffect(() => {
+    window.localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(chatThreads));
+  }, [chatThreads]);
+
+  useEffect(() => {
+    const metadataOnly = musicTracks.map(({ audioDataUrl: _audio, ...rest }) => rest);
+    window.localStorage.setItem(STORAGE_KEYS.tracks, JSON.stringify(metadataOnly));
+  }, [musicTracks]);
+
+  useEffect(() => {
+    try {
+      const extractedAll: Array<{ id: string; blueprintId: string; dataUrl: string }> = [];
+      const strippedHistory = savedAnalyses.slice(0, 20).map((item) => {
+        const { stripped, extracted } = stripVideoAnalysisThumbnailsForStorage(item);
+        if (extracted.length > 0) extractedAll.push(...extracted);
+        return stripped;
+      });
+      if (extractedAll.length > 0) {
+        void saveBlueprintThumbnailsToDb(extractedAll);
+      }
+      window.localStorage.setItem(
+        STORAGE_KEYS.videoAnalysesHistory,
+        JSON.stringify(strippedHistory)
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [savedAnalyses]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.notes,
+        JSON.stringify(ideaNotes.map(sanitizeIdeaNoteForStorage))
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [ideaNotes]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.calendarTasks, JSON.stringify(calendarTasks));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [calendarTasks]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.browserAlerts, JSON.stringify(browserAlertsEnabled));
+    } catch {
+      // ignore
+    }
+  }, [browserAlertsEnabled]);
+
+  const persistScriptDebounced = (script: ScriptBlueprint) => {
+    if (!googleUser?.emailVerified) return;
+    const existingTimer = scriptSaveTimersRef.current[script.id];
+    if (existingTimer) window.clearTimeout(existingTimer);
+    scriptSaveTimersRef.current[script.id] = window.setTimeout(() => {
+      trackCloudWrite(
+        'scripts',
+        script.id,
+        saveScriptToCloud(googleUser.uid, script),
+        'Failed to save script to cloud.'
+      );
+    }, 600);
+  };
+
+  const buildReferenceSummary = () => {
+    return buildReferenceSummaryWithBangers(effectiveVaultScripts);
+  };
+
+  const handleUpdateSession = (updated: BrainstormSession) => {
+    setCurrentSession(updated);
+    if (updated.rawThought.trim() && (updated.questions.length > 0 || updated.ideas.length > 0)) {
+      setBrainstormHistory((prev) => {
+        const filtered = prev.filter((item) => item.id !== updated.id);
+        return [updated, ...filtered].slice(0, 12);
+      });
+      if (googleUser?.emailVerified) {
+        if (brainstormSaveTimerRef.current) {
+          window.clearTimeout(brainstormSaveTimerRef.current);
+        }
+        brainstormSaveTimerRef.current = window.setTimeout(() => {
+          trackCloudWrite(
+            'brainstorms',
+            updated.id,
+            saveBrainstormToCloud(googleUser.uid, updated),
+            'Failed to save brainstorm session to cloud.'
+          );
+        }, 700);
+      }
+    }
+  };
+
+  const draftScriptCore = async (params: {
+    idea: BrainstormIdea;
+    targetDurationSeconds: number;
+    personalNotes: string;
+    category: string;
+    seriesTotal?: number;
+  }) => {
+    setDraftingIdeaId(params.idea.id);
+    try {
+      const nextDayNumber =
+        params.idea.dayNumber ?? savedScripts.reduce((m, s) => Math.max(m, s.dayNumber), 30) + 1;
+      const targetSeriesTotal = params.seriesTotal ?? productionSettings.seriesTotal;
+      const effectiveTargetSeconds = resolvePitchTargetDurationSeconds({
+        pitchTargetLength: params.idea.targetLength,
+        selectedDurationSeconds: params.targetDurationSeconds,
+        styleTargetSeconds: activeStyle.targetDurationSeconds,
+        fallbackSeconds: 50,
+      });
+
+      const res = await aiFetch('/api/scripts/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: params.idea.title,
+          subtitle: params.idea.subtitle,
+          contrarianAngle: params.idea.contrarianAngle,
+          visualHookConcept: params.idea.visualHookConcept,
+          secretSauceTwist: params.idea.secretSauceTwist,
+          whyOriginal: params.idea.whyOriginal,
+          nextDayBridge: params.idea.nextDayBridge,
+          pitchTargetLength: params.idea.targetLength,
+          personalNotes: params.personalNotes,
+          category: params.category,
+          dayNumber: nextDayNumber,
+          seriesTotal: targetSeriesTotal,
+          seriesModeEnabled: productionSettings.seriesModeEnabled,
+          targetDurationSeconds: effectiveTargetSeconds,
+          styleDNA: activeStyle,
+          referenceSummary: buildReferenceSummary(),
+          performanceContext: performanceInsights.promptDigest || undefined,
+          ecoMode: ultraEcoMode,
+        }),
+      });
+      const data = await parseJsonResponse<Record<string, unknown>>(res);
+      if (!res.ok) {
+        const errCode = typeof data.code === 'string' && data.code ? `[${data.code}] ` : '';
+        const errText =
+          typeof data.error === 'string' && data.error.trim()
+            ? data.error.trim()
+            : 'Could not generate full script.';
+        throw new Error(errText.startsWith(errCode) ? errText : `${errCode}${errText}`);
+      }
+
+      // Strict client-side completeness gate (never open/save a truncated 1-beat draft)
+      const completeness = validateGeneratedScriptCompleteness(data, {
+        targetDurationSeconds: effectiveTargetSeconds,
+      });
+      if (!completeness.ok) {
+        throw new Error(completeness.summary);
+      }
+
+      const resolvedDurationSec = resolvePitchTargetDurationSeconds({
+        pitchTargetLength:
+          typeof data.targetDurationSeconds === 'number'
+            ? data.targetDurationSeconds
+            : typeof data.targetLength === 'string'
+              ? data.targetLength
+              : null,
+        selectedDurationSeconds: effectiveTargetSeconds,
+        fallbackSeconds: 50,
+      });
+
+      const now = new Date().toISOString();
+      const rawTimeline = Array.isArray(data.timeline)
+        ? (data.timeline as Array<Omit<ScriptBlueprint['timeline'][number], 'id'>>)
+        : [];
+      const normalizedHooks = normalizeSixTextHooks(data.textHooks);
+      const newScript: ScriptBlueprint = {
+        id: `gen-${Date.now()}`,
+        dayNumber: typeof data.dayNumber === 'number' ? data.dayNumber : nextDayNumber,
+        seriesTotal: typeof data.seriesTotal === 'number' ? data.seriesTotal : targetSeriesTotal,
+        title: (typeof data.title === 'string' && data.title.trim()) || params.idea.title,
+        subtitle: (typeof data.subtitle === 'string' && data.subtitle.trim()) || params.idea.subtitle,
+        category: (typeof data.category === 'string' && data.category.trim()) || params.category,
+        targetDurationSeconds: resolvedDurationSec,
+        targetLength: `~${resolvedDurationSec} seconds`,
+        goal: (typeof data.goal === 'string' && data.goal.trim()) || params.idea.contrarianAngle,
+        studioSetup: (data.studioSetup as ScriptBlueprint['studioSetup']) || {
+          framingAndLighting: activeStyle.defaultFraming,
+          bRollNeeded: params.idea.visualHookConcept,
+        },
+        timeline: rawTimeline.map((b, i) => ({
+          ...b,
+          id: `b-${Date.now()}-${i}`,
+        })),
+        textHooks: normalizedHooks.map((h, i) => ({
+          ...h,
+          id: h.id || `hook-${Date.now()}-${i}`,
+        })),
+        caption: typeof data.caption === 'string' ? data.caption : '',
+        source: 'generated',
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      setSavedScripts((prev) => [newScript, ...prev]);
+      handleSelectScript(newScript.id);
+      setDocsSelectedScriptId(newScript.id);
+      navigateTab('studio', { studioScreen: 'editor' });
+      if (typeof window !== 'undefined') {
+        const prefersReducedMotion =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+        });
+      }
+      if (googleUser?.emailVerified) {
+        trackCloudWrite(
+          'scripts',
+          newScript.id,
+          saveScriptToCloud(googleUser.uid, newScript),
+          'Failed to save generated script to cloud.'
+        );
+      }
+    } finally {
+      setDraftingIdeaId(null);
+    }
+  };
+
+  const handleDraftScriptFromIdea = async (idea: BrainstormIdea, session: BrainstormSession) => {
+    const qaNotes = session.questions
+      .filter((q) => q.answer.trim())
+      .map((q) => `${q.question} -> ${q.answer.trim()}`)
+      .join('\n');
+
+    const resolvedTargetSeconds = resolvePitchTargetDurationSeconds({
+      pitchTargetLength: idea.targetLength,
+      selectedDurationSeconds: session.targetDurationSeconds,
+      styleTargetSeconds: activeStyle.targetDurationSeconds,
+      fallbackSeconds: 50,
+    });
+
+    await draftScriptCore({
+      idea,
+      targetDurationSeconds: resolvedTargetSeconds,
+      personalNotes: `Raw creator thought: ${session.rawThought}\n${qaNotes}`,
+      category: session.niche.split(',')[0]?.trim() || 'Custom Production',
+      seriesTotal: session.seriesTotal,
+    });
+  };
+
+  const handleDraftScriptFromAnalyzer = async (
+    idea: BrainstormIdea,
+    targetSeconds: number,
+    sourceNotes: string
+  ) => {
+    const resolvedTargetSeconds = resolvePitchTargetDurationSeconds({
+      pitchTargetLength: idea.targetLength,
+      selectedDurationSeconds: targetSeconds,
+      styleTargetSeconds: activeStyle.targetDurationSeconds,
+      fallbackSeconds: 50,
+    });
+    await draftScriptCore({
+      idea,
+      targetDurationSeconds: resolvedTargetSeconds,
+      personalNotes: sourceNotes,
+      category: 'Adapted Viral Blueprint',
+    });
+  };
+
+  const handleQuickGenerateScript = async (payload: {
+    topic: string;
+    personalNotes: string;
+    dayNumber: number;
+    seriesTotal: number;
+    targetDurationSeconds: number;
+  }) => {
+    setIsGeneratingQuick(true);
+    try {
+      const effectiveTargetSeconds = resolvePitchTargetDurationSeconds({
+        selectedDurationSeconds: payload.targetDurationSeconds,
+        styleTargetSeconds: activeStyle.targetDurationSeconds,
+        fallbackSeconds: 50,
+      });
+      const res = await aiFetch('/api/scripts/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: payload.topic,
+          personalNotes: payload.personalNotes,
+          dayNumber: payload.dayNumber,
+          seriesTotal: payload.seriesTotal,
+          seriesModeEnabled: productionSettings.seriesModeEnabled,
+          targetDurationSeconds: effectiveTargetSeconds,
+          styleDNA: activeStyle,
+          referenceSummary: buildReferenceSummary(),
+          performanceContext: performanceInsights.promptDigest || undefined,
+          ecoMode: ultraEcoMode,
+        }),
+      });
+      const data = await parseJsonResponse<Record<string, unknown>>(res);
+      if (!res.ok) {
+        throw new Error(
+          (typeof data.error === 'string' && data.error.trim()) || 'Failed to generate script.'
+        );
+      }
+
+      const completeness = validateGeneratedScriptCompleteness(data, {
+        targetDurationSeconds: effectiveTargetSeconds,
+      });
+      if (!completeness.ok) {
+        throw new Error(completeness.summary);
+      }
+
+      const resolvedDurationSec = resolvePitchTargetDurationSeconds({
+        pitchTargetLength:
+          typeof data.targetDurationSeconds === 'number'
+            ? data.targetDurationSeconds
+            : typeof data.targetLength === 'string'
+              ? data.targetLength
+              : null,
+        selectedDurationSeconds: effectiveTargetSeconds,
+        fallbackSeconds: 50,
+      });
+
+      const now = new Date().toISOString();
+      const rawTimeline = Array.isArray(data.timeline)
+        ? (data.timeline as Array<Omit<ScriptBlueprint['timeline'][number], 'id'>>)
+        : [];
+      const normalizedHooks = normalizeSixTextHooks(data.textHooks);
+      const newScript: ScriptBlueprint = {
+        id: `quick-${Date.now()}`,
+        dayNumber: typeof data.dayNumber === 'number' ? data.dayNumber : payload.dayNumber,
+        seriesTotal: typeof data.seriesTotal === 'number' ? data.seriesTotal : payload.seriesTotal,
+        title: (typeof data.title === 'string' && data.title.trim()) || payload.topic,
+        subtitle: typeof data.subtitle === 'string' ? data.subtitle : '',
+        category: (typeof data.category === 'string' && data.category.trim()) || 'Custom Production',
+        targetDurationSeconds: resolvedDurationSec,
+        targetLength: `~${resolvedDurationSec} seconds`,
+        goal: typeof data.goal === 'string' ? data.goal : '',
+        studioSetup: (data.studioSetup as ScriptBlueprint['studioSetup']) || {
+          framingAndLighting: activeStyle.defaultFraming,
+          bRollNeeded: '',
+        },
+        timeline: rawTimeline.map((b, i) => ({
+          ...b,
+          id: `qb-${Date.now()}-${i}`,
+        })),
+        textHooks: normalizedHooks.map((h, i) => ({
+          ...h,
+          id: h.id || `qhook-${Date.now()}-${i}`,
+        })),
+        caption: typeof data.caption === 'string' ? data.caption : '',
+        source: 'generated',
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      setSavedScripts((prev) => [newScript, ...prev]);
+      handleSelectScript(newScript.id);
+      setDocsSelectedScriptId(newScript.id);
+      if (googleUser?.emailVerified) {
+        trackCloudWrite(
+          'scripts',
+          newScript.id,
+          saveScriptToCloud(googleUser.uid, newScript),
+          'Failed to save generated script to cloud.'
+        );
+      }
+    } finally {
+      setIsGeneratingQuick(false);
+    }
+  };
+
+  const handleCreateBlankScript = () => {
+    const maxDay = savedScripts.reduce((m, s) => Math.max(m, s.dayNumber), 30);
+    const nextDay = productionSettings.seriesModeEnabled ? maxDay + 1 : 1;
+    const blank = createBlankBlueprint(nextDay, 30, activeStyle.defaultFraming, {
+      seriesModeEnabled: productionSettings.seriesModeEnabled,
+    });
+    setSavedScripts((prev) => [blank, ...prev]);
+    handleSelectScript(blank.id);
+    setDocsSelectedScriptId(blank.id);
+    navigateTab('studio', { studioScreen: 'editor' });
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        blank.id,
+        saveScriptToCloud(googleUser.uid, blank),
+        'Failed to save new script to cloud.'
+      );
+    }
+  };
+
+  const handleUpdateScript = (updated: ScriptBlueprint) => {
+    setSavedScripts((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    recordResumeActivity('studio', updated.title || `Day ${updated.dayNumber}`, 'Continue Script', updated.id);
+    persistScriptDebounced(updated);
+  };
+
+  const handleDeleteScript = (id: string) => {
+    unsyncedLocalIdsRef.current.scripts.delete(id);
+    syncPendingQueueToStorage();
+    setSavedScripts((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      if (activeScriptIdRef.current === id) {
+        const nextSafeId = pickSafeActiveScriptId(next, '', { preferNonArchived: true });
+        handleSelectScript(nextSafeId);
+      }
+      return next;
+    });
+    if (googleUser?.emailVerified) {
+      deleteScriptFromCloud(googleUser.uid, id).catch((err) => {
+        setCloudError(err instanceof Error ? err.message : 'Failed to delete script from cloud.');
+      });
+    }
+  };
+
+  const handleToggleArchiveScript = (scriptId: string, archived: boolean) => {
+    const target = savedScriptsRef.current.find((s) => s.id === scriptId);
+    if (!target) return;
+    const updated = setScriptArchiveState(target, archived);
+    const existingTimer = scriptSaveTimersRef.current[scriptId];
+    if (existingTimer) {
+      window.clearTimeout(existingTimer);
+      delete scriptSaveTimersRef.current[scriptId];
+    }
+    const nextScripts = savedScriptsRef.current.map((s) => (s.id === scriptId ? updated : s));
+    setSavedScripts(nextScripts);
+    if (archived && activeScriptIdRef.current === scriptId) {
+      const nextActiveId = pickNextVisibleScriptId(savedScriptsRef.current, scriptId, 'active');
+      if (nextActiveId) {
+        handleSelectScript(nextActiveId);
+      }
+    }
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        updated.id,
+        saveScriptToCloud(googleUserRef.current.uid, updated),
+        archived
+          ? 'Failed to archive script in cloud.'
+          : 'Failed to restore script in cloud.'
+      );
+    }
+  };
+
+  const handleCloneReferenceToStudio = (refScript: ScriptBlueprint) => {
+    const maxDay = savedScripts.reduce((m, s) => Math.max(m, s.dayNumber), 30);
+    const now = new Date().toISOString();
+    const cloned: ScriptBlueprint = {
+      ...refScript,
+      id: `clone-${Date.now()}`,
+      dayNumber: maxDay + 1,
+      title: `${refScript.title} (Custom Adaptation)`,
+      timeline: refScript.timeline.map((b, i) => ({ ...b, id: `cl-${Date.now()}-${i}` })),
+      source: 'custom',
+      createdAt: now,
+      updatedAt: now,
+    };
+    setSavedScripts((prev) => [cloned, ...prev]);
+    handleSelectScript(cloned.id);
+    setDocsSelectedScriptId(cloned.id);
+    navigateTab('studio', { studioScreen: 'editor' });
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        cloned.id,
+        saveScriptToCloud(googleUser.uid, cloned),
+        'Failed to save cloned script to cloud.'
+      );
+    }
+  };
+
+  const handleBrainstormFromReference = (refScript: ScriptBlueprint) => {
+    setCurrentSession({
+      id: `session-${Date.now()}`,
+      rawThought: `Build an original sequel or fresh contrarian spin-off inspired by Day ${refScript.dayNumber} (${refScript.title} — ${refScript.subtitle}).`,
+      niche: refScript.category,
+      targetDurationSeconds: 40,
+      questions: [],
+      ideas: [],
+      updatedAt: new Date().toISOString(),
+    });
+    navigateTab('brainstorm');
+  };
+
+  const handleSendTextToBrainstorm = (rawThought: string, targetSeconds = 40) => {
+    setCurrentSession({
+      id: `session-${Date.now()}`,
+      rawThought,
+      niche: creatorProfile?.niche || 'Creator Growth & Short-Form Video',
+      targetDurationSeconds: targetSeconds,
+      questions: [],
+      ideas: [],
+      updatedAt: new Date().toISOString(),
+    });
+    navigateTab('brainstorm');
+  };
+
+  const handleGoogleSignIn = async (requireDocsScope = true) => {
+    setAuthError(null);
+    setAuthErrorMeta(null);
+    setIsSigningIn(true);
+    try {
+      const outcome = await googleSignIn({ requireDocsScope });
+      if (outcome.status === 'redirecting') {
+        // Same-tab redirect is in flight; keep loading indicator until navigation completes.
+        return;
+      }
+      setGoogleUser(outcome.user);
+      setAccessToken(outcome.accessToken);
+      setIsSigningIn(false);
+      exitLandingPreviewToWorkspace();
+    } catch (err) {
+      if (requireDocsScope) {
+        setAccessToken(null);
+      }
+      const flowErr = err instanceof GoogleAuthFlowError ? err : null;
+      setAuthError(
+        err instanceof Error ? err.message : 'Google sign-in was cancelled or blocked.'
+      );
+      setAuthErrorMeta({
+        inIframeBlocked: Boolean(flowErr?.isPopupBlocked && flowErr?.inIframe),
+        canOfferRedirect: flowErr ? !flowErr.inIframe : !isRunningInsideIframe(),
+        oauthUrl: flowErr?.authUrl,
+      });
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleGoogleSignInRedirect = async (requireDocsScope = false) => {
+    setAuthError(null);
+    setAuthErrorMeta(null);
+    setIsSigningIn(true);
+    try {
+      const outcome = await googleSignInWithRedirect({ requireDocsScope });
+      if (outcome.status === 'redirecting') {
+        return;
+      }
+      setIsSigningIn(false);
+    } catch (err) {
+      if (requireDocsScope) {
+        setAccessToken(null);
+      }
+      const flowErr = err instanceof GoogleAuthFlowError ? err : null;
+      setAuthError(
+        err instanceof Error ? err.message : 'Google sign-in redirect could not be started.'
+      );
+      setAuthErrorMeta({
+        inIframeBlocked: Boolean(flowErr?.isPopupBlocked && flowErr?.inIframe),
+        canOfferRedirect: flowErr ? !flowErr.inIframe : !isRunningInsideIframe(),
+        oauthUrl: flowErr?.authUrl,
+      });
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleEmailSignIn = async (email: string, password: string) => {
+    setAuthError(null);
+    const user = await signInWithEmail(email, password);
+    setGoogleUser(user);
+    setAccessToken(null);
+    exitLandingPreviewToWorkspace();
+  };
+
+  const handleEmailRegister = async (
+    name: string,
+    email: string,
+    password: string
+  ): Promise<EmailRegisterOutcome | void> => {
+    setAuthError(null);
+    const { user, verificationSent, needsEmailConfirmation } = await registerWithEmail(
+      name,
+      email,
+      password
+    );
+    if (needsEmailConfirmation || !user) {
+      const message = `Account created! Check ${email} for your confirmation link, then sign in.`;
+      setVerificationStatusMessage(message);
+      return {
+        needsEmailConfirmation: true,
+        message,
+      };
+    }
+    setGoogleUser(user);
+    setAccessToken(null);
+    if (verificationSent) {
+      setVerificationStatusMessage(
+        `We sent a verification link to ${email}. Click the link in your inbox, then tap "Refresh Verification" to unlock cloud sync.`
+      );
+    }
+    exitLandingPreviewToWorkspace();
+  };
+
+  const handleResetPassword = async (email: string) => {
+    await resetPassword(email);
+  };
+
+  const handleResendVerification = async () => {
+    setVerificationStatusMessage(null);
+    try {
+      await resendVerificationEmail();
+      setVerificationStatusMessage('Verification email sent. Check your inbox and spam folder.');
+    } catch (err) {
+      setVerificationStatusMessage(
+        err instanceof Error ? err.message : 'Could not resend verification email.'
+      );
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    setIsRefreshingVerification(true);
+    setVerificationStatusMessage(null);
+    try {
+      const refreshed = await reloadCurrentUser();
+      if (refreshed?.emailVerified) {
+        setGoogleUser(refreshed);
+        setEmailVerifiedTick((n) => n + 1);
+      } else {
+        setVerificationStatusMessage(
+          'Email is not verified yet. Open the link we sent to your inbox first, then tap Refresh.'
+        );
+      }
+    } catch (err) {
+      setVerificationStatusMessage(
+        err instanceof Error ? err.message : 'Could not refresh verification status.'
+      );
+    } finally {
+      setIsRefreshingVerification(false);
+    }
+  };
+
+  const resetWorkspaceToCleanStarter = ({
+    clearLocalStorage = true,
+    preserveCalibrationProfile = false,
+  }: { clearLocalStorage?: boolean; preserveCalibrationProfile?: boolean } = {}) => {
+    if (workspaceSaveTimerRef.current) {
+      window.clearTimeout(workspaceSaveTimerRef.current);
+      workspaceSaveTimerRef.current = null;
+    }
+    Object.values(aiBoardSaveTimersRef.current).forEach((timerId) => {
+      window.clearTimeout(timerId);
+    });
+    aiBoardSaveTimersRef.current = {};
+    (Object.keys(unsyncedLocalIdsRef.current) as SyncCollectionKey[]).forEach((collectionKey) => {
+      unsyncedLocalIdsRef.current[collectionKey].clear();
+    });
+    permanentlyFailedPhotoSyncIdsRef.current.clear();
+    if (clearLocalStorage) {
+      clearAllScriptStorage(window.localStorage);
+      scriptStorageFingerprintsRef.current = {};
+      scriptStorageOrderedIdsRef.current = [];
+      Object.values(STORAGE_KEYS).forEach((key) => {
+        try {
+          window.localStorage.removeItem(key);
+        } catch {
+          // ignore
+        }
+      });
+      const secondaryKeys = [
+        'cutline_ig_daily_pulse_v1',
+        'cutline_ai_board_custom_prompts_v1',
+        'cutline_ai_board_pinned_prompts_v1',
+        'cutline_ai_board_custom_templates_v1',
+        'cutline_ai_board_scouted_videos_v1',
+        'cutline_mr_agent_studio_posts_v1',
+        'cutline_ig_grid_refs_v1',
+        'cutline_calibration_memory_v1',
+        'youtumax_creator_memory_v1',
+        'youtumax_first_video_checklist',
+        'youtumax_example_pack_loaded',
+      ];
+      secondaryKeys.forEach((k) => {
+        try {
+          window.localStorage.removeItem(k);
+        } catch {
+          // ignore
+        }
+      });
+      syncPendingQueueToStorage();
+    }
+    const starter = createStarterSavedScript();
+    setSavedScripts([starter]);
+    setActiveScriptId(starter.id);
+    setDocsSelectedScriptId(starter.id);
+    setStyleProfiles([...BUILT_IN_STYLE_PROFILES]);
+    setActiveStyleId(DEFAULT_STYLE_DNA.id);
+    setBrainstormHistory([]);
+    setCurrentSession(createInitialSession());
+    const freshThread = createInitialChatThread();
+    setChatThreads([freshThread]);
+    setActiveChatId(freshThread.id);
+    setMusicTracks([]);
+    setSavedAnalyses([]);
+    setAnalyzerResult(null);
+    setAnalyzerJob(null);
+    setExportHistory([]);
+    setIdeaNotes([]);
+    setCalendarTasks(createStarterCalendarItems(toLocalDateKey(), starter.id));
+    setQuickNoteOpen(false);
+    const starterDeck = createBlankCarouselDeck(7, 'Life → Filmmaking Lesson');
+    setCarouselDecks([starterDeck]);
+    setActiveCarouselDeckId(starterDeck.id);
+    setCarouselBlueprints([]);
+    setFocusSprints([]);
+    setScriptLearnings([]);
+    setScriptAnalysisError(null);
+    const starterBoard = createStoryboardFromScript(starter);
+    setProductionBoards([starterBoard]);
+    setActiveBoardId(starterBoard.id);
+    setSceneLocations([BUILT_IN_STUDIO_ROOM_PRESETS[0]]);
+    setActiveSceneLocationId(BUILT_IN_STUDIO_ROOM_PRESETS[0].id);
+    setScenePlans([]);
+    setActiveScenePlanId('');
+    setAiBoardBrands([createDefaultOtterCrewBrand()]);
+    setActiveAiBrandId(DEFAULT_OTTERCREW_BRAND_ID);
+    const starterAiBoard = createStarterOtterCrewBoard();
+    setAiBoards([starterAiBoard]);
+    setActiveAiBoardId(starterAiBoard.id);
+    setAiBoardFolders([
+      {
+        id: 'folder-ottercrew-core',
+        name: 'YouTuMax Campaigns',
+        color: '#F28C28',
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+    setAiBoardVault(createStarterVaultItems());
+    setAiCustomSkills(createStarterCustomSkills());
+    setActiveAiSkillId(null);
+    setIgPulseState(loadInstagramPulseState(extractSharedInstagramHandle([createDefaultOtterCrewBrand()], DEFAULT_OTTERCREW_BRAND_ID)));
+    setIgPulseError(null);
+    igAutoSyncAttemptedRef.current = false;
+    igHydratedBucketRef.current = null;
+    setLastActivity(null);
+    setFilmingScriptId(null);
+    setRepurposeError(null);
+    setAutoDocSyncEnabled(false);
+    setAutoImageSyncEnabled(true);
+    setPendingDocSyncConfirm(null);
+    setDocSyncErrorMap({});
+    cloudPhotosRef.current = new Map();
+    setCloudPhotoIds(new Set());
+    if (!preserveCalibrationProfile) {
+      setCreatorProfile(null);
+      setActiveCreatorAIContext(null);
+    }
+    hydratedProfileUidRef.current = null;
+    setCloudProfileHydrated(false);
+    setOnboardingForceOpen(false);
+    setProductTourOpen(false);
+    setActiveSection('discover');
+    setActiveSubTabs({ ...DEFAULT_SUB_TABS });
+    setActiveTab('videoradar');
+  };
+
+  // Seed workspace immediately upon completing the 7-step AI Onboarding Calibration
+  // Preserves ALL existing user scripts, boards, notes, carousels, and custom brands.
+  const handleCompleteOnboarding = (
+    profile: CreatorProfile,
+    options: { launchTour: boolean }
+  ) => {
+    const wasRecalibrating = onboardingForceOpen;
+    const activeIdentity = getActiveCalibrationIdentity();
+    const cleanProfile = stampProfileWithIdentity(
+      profile,
+      activeIdentity,
+      'completed',
+      profile.onboardingCompletedAt || new Date().toISOString()
+    );
+    setCreatorProfile(cleanProfile);
+    setActiveCreatorAIContext(cleanProfile.aiContext);
+    setOnboardingForceOpen(false);
+    saveCalibrationRecordToStorage(activeIdentity, cleanProfile);
+
+    const activeUid = googleUserRef.current?.uid || syncedUid;
+    if (activeUid) {
+      saveCreatorProfileToCloud(activeUid, cleanProfile).catch((err) => {
+        setCloudError(err instanceof Error ? err.message : 'Failed to save creator profile.');
+      });
+    }
+
+    // 1. Seed / update default Brand Profile with calibrated niche(s) & Instagram identity (never deletes other brands)
+    const seededBrand = buildNicheBrandProfile(cleanProfile, activeAiBrandId || DEFAULT_OTTERCREW_BRAND_ID);
+    setAiBoardBrands((prev) => {
+      const idx = prev.findIndex((b) => b.id === seededBrand.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...prev[idx], ...seededBrand };
+        return next;
+      }
+      return [seededBrand, ...prev];
+    });
+    setActiveAiBrandId(seededBrand.id);
+    if (syncedUid) {
+      saveBrandProfileToCloud(syncedUid, seededBrand).catch(() => {});
+    }
+
+    // 2. Dynamically calibrate Style DNA to user's multi-select niches, skills, voices & viral winners
+    const calibratedStyle = buildPersonalizedStyleDNA(cleanProfile);
+    setStyleProfiles((prev) => {
+      const filtered = prev.filter((s) => s.id !== calibratedStyle.id);
+      return [calibratedStyle, ...filtered];
+    });
+    setActiveStyleId(calibratedStyle.id);
+    if (syncedUid) {
+      saveStyleToCloud(syncedUid, calibratedStyle).catch(() => {});
+    }
+
+    // 3. Dynamically adapt the starter Strategy Board if untouched (preserves all custom user boards)
+    const nowIso = new Date().toISOString();
+    const calibratedStarterBoard = createStarterOtterCrewBoard(nowIso, cleanProfile);
+    calibratedStarterBoard.brandId = seededBrand.id;
+    setAiBoards((prev) => {
+      const idx = prev.findIndex((b) => b.id === 'board-ottercrew-starter');
+      if (idx >= 0) {
+        const existing = prev[idx];
+        const isStarterUntouched =
+          existing.nodes.length <= 4 &&
+          existing.nodes.every((n) => n.id.startsWith('node-insp-') || n.id.startsWith('node-res-') || n.id === 'node-chat-main');
+        if (isStarterUntouched) {
+          const next = [...prev];
+          next[idx] = calibratedStarterBoard;
+          return next;
+        }
+        return prev;
+      }
+      return prev.length === 0 ? [calibratedStarterBoard] : prev;
+    });
+    if (syncedUid) {
+      const existingStarter = aiBoards.find((b) => b.id === 'board-ottercrew-starter');
+      if (
+        !existingStarter ||
+        (existingStarter.nodes.length <= 4 &&
+          existingStarter.nodes.every(
+            (n) => n.id.startsWith('node-insp-') || n.id.startsWith('node-res-') || n.id === 'node-chat-main'
+          ))
+      ) {
+        saveAiBoardToCloud(syncedUid, calibratedStarterBoard).catch(() => {});
+      }
+    }
+
+    // 4. Dynamically seed personalized Vault frameworks & viral patterns (preserving user-saved Vault items)
+    const personalizedVaultItems = buildPersonalizedVaultItems(cleanProfile, seededBrand.id);
+    setAiBoardVault((prev) => {
+      const userCustomItems = prev.filter(
+        (item) =>
+          !item.id.startsWith('vault-calibrated-') &&
+          !item.id.startsWith('vault-starter-') &&
+          !item.id.startsWith('vault-mr-')
+      );
+      return [...personalizedVaultItems, ...userCustomItems];
+    });
+    if (syncedUid) {
+      personalizedVaultItems.forEach((vItem) => {
+        saveVaultItemToCloud(syncedUid, vItem).catch(() => {});
+      });
+    }
+
+    // 5. Seed niche-native starter script ONLY if workspace is fresh / untouched default, or prepend cleanly for first-time calibration without deleting user scripts
+    const nicheStarterScript = buildNicheStarterScript(cleanProfile);
+    const hasExistingCustomScripts = savedScripts.some(
+      (s) => !(s.id === 'starter-day-31' && s.createdAt === s.updatedAt)
+    );
+    if (!hasExistingCustomScripts) {
+      setSavedScripts([nicheStarterScript]);
+      setActiveScriptId(nicheStarterScript.id);
+      setDocsSelectedScriptId(nicheStarterScript.id);
+    } else if (!wasRecalibrating) {
+      setSavedScripts((prev) =>
+        prev.some((s) => s.id === nicheStarterScript.id) ? prev : [nicheStarterScript, ...prev]
+      );
+    }
+
+    // 6. Calibrate active Brainstorm session niche
+    setCurrentSession((prev) => ({
+      ...prev,
+      niche: cleanProfile.niche || cleanProfile.aiContext.nicheLabel || prev.niche,
+      updatedAt: nowIso,
+    }));
+
+    // 7. Sync Instagram Pulse target URL if user entered an Instagram handle/URL
+    setIgPulseError(null);
+    if (cleanProfile.instagramUrl) {
+      setIgPulseState((prev) => ({
+        ...prev,
+        instagramUrlOrHandle: cleanProfile.instagramUrl,
+      }));
+    }
+
+    // 8. Kick off background VideoRadar analysis + DB-first warm-up, then run fresh ~2s DNA Transition Bridge into 01 Discover -> VideoRadar
+    void runRadarProfileAnalysisAndBootstrap(cleanProfile).catch(() => {});
+
+    updateFirstVideoChecklist({ dnaMapped: true });
+    const resolvedBridgeNiche =
+      cleanProfile.radarProfile?.nicheLabel ||
+      cleanProfile.aiContext?.nicheLabel ||
+      cleanProfile.niche ||
+      'your niche';
+    dnaBridgeLaunchTourRef.current = Boolean(options.launchTour);
+    setDnaBridgeNiche(resolvedBridgeNiche);
+    handleSelectWorkspaceSubTab('discover', 'videoradar');
+  };
+
+  // Single structured Gemini onboarding analysis + non-blocking DB-first VideoRadar warm-up
+  const runRadarProfileAnalysisAndBootstrap = async (
+    targetProfile: CreatorProfile
+  ): Promise<{
+    nicheLabel: string;
+    interestTags: string[];
+    source: string;
+    count: number;
+    radarStatus: string;
+  }> => {
+    const analyzePayload = {
+      niche: targetProfile.niche || targetProfile.aiContext?.nicheLabel || '',
+      niches: targetProfile.niches || [],
+      customNiches: targetProfile.customNiches || [],
+      occupationsSkills: targetProfile.occupationsSkills || [],
+      businessModels: targetProfile.businessModels || [],
+      brandVoices:
+        targetProfile.brandVoices || targetProfile.brandVoiceStyle?.toneAttributes || [],
+      speakingCadence: targetProfile.brandVoiceStyle?.speakingCadence || '',
+      targetAudience: targetProfile.brandVoiceStyle?.targetAudience || '',
+      coreOffer: targetProfile.brandVoiceStyle?.coreOffer || '',
+      primaryGrowthObjective: targetProfile.primaryGrowthObjective || '',
+      instagramHandle: targetProfile.instagramHandle || '',
+      voiceDnaSummary:
+        targetProfile.aiContext?.voiceDnaSummary ||
+        [targetProfile.voiceDna?.toneAndEnergy, targetProfile.voiceDna?.pacingAndRhythm]
+          .filter(Boolean)
+          .join(' · ') ||
+        '',
+      writingSample: targetProfile.brandVoiceStyle?.writingSample || '',
+      triggerBootstrap: false,
+    };
+
+    const analyzeRes = await aiFetch('/api/radar/analyze-profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(analyzePayload),
+    });
+    const analyzed = await analyzeRes.json().catch(() => ({}));
+    if (!analyzeRes.ok) {
+      throw new Error(analyzed.error || 'Could not analyze creator profile for VideoRadar.');
+    }
+
+    const nicheLabel = String(
+      analyzed.niche_label || targetProfile.aiContext?.nicheLabel || targetProfile.niche || ''
+    ).trim();
+    const nicheKey = String(analyzed.niche_key || '').trim();
+    const voiceSummary = String(analyzed.voice_summary || '').trim();
+    const interestTags: string[] = Array.isArray(analyzed.interest_tags)
+      ? analyzed.interest_tags.map((t: unknown) => String(t || '').trim()).filter(Boolean)
+      : [];
+
+    if (nicheLabel && nicheKey) {
+      const updatedProfile: CreatorProfile = {
+        ...targetProfile,
+        radarProfile: {
+          nicheLabel,
+          nicheKey,
+          voiceSummary,
+          interestTags,
+          analyzedAt: new Date().toISOString(),
+        },
+        updatedAt: new Date().toISOString(),
+      };
+      const activeIdentity = getActiveCalibrationIdentity();
+      setCreatorProfile(updatedProfile);
+      saveCalibrationRecordToStorage(activeIdentity, updatedProfile);
+      const activeUid = googleUserRef.current?.uid || syncedUid;
+      if (activeUid) {
+        saveCreatorProfileToCloud(activeUid, updatedProfile).catch(() => {});
+      }
+    }
+
+    const bootstrapRes = await aiFetch('/api/radar/bootstrap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nicheKey,
+        nicheLabel,
+        interestTags,
+        voiceSummary,
+      }),
+    });
+    const bootstrapData = await bootstrapRes.json().catch(() => ({}));
+    if (!bootstrapRes.ok) {
+      throw new Error(bootstrapData.error || 'Could not warm up VideoRadar library.');
+    }
+
+    return {
+      nicheLabel: String(bootstrapData.nicheLabel || nicheLabel),
+      interestTags: Array.isArray(bootstrapData.interestTags)
+        ? bootstrapData.interestTags
+        : interestTags,
+      source: String(bootstrapData.source || 'database'),
+      count: typeof bootstrapData.count === 'number' ? bootstrapData.count : 0,
+      radarStatus: String(bootstrapData.radarStatus || 'ready'),
+    };
+  };
+
+  // Remember skipped calibration (who, when, and any partial info entered) so users aren't prompted repeatedly
+  const handleSkipOnboarding = (draftProfile: CreatorProfile) => {
+    const activeIdentity = getActiveCalibrationIdentity();
+    const stamped = stampProfileWithIdentity(draftProfile, activeIdentity, 'skipped');
+    setCreatorProfile(stamped);
+    setActiveCreatorAIContext(stamped.aiContext);
+    setOnboardingForceOpen(false);
+    saveCalibrationRecordToStorage(activeIdentity, stamped);
+
+    const activeUid = googleUserRef.current?.uid || syncedUid;
+    if (activeUid) {
+      saveCreatorProfileToCloud(activeUid, stamped).catch(() => {});
+    }
+
+    if (stamped.instagramUrl) {
+      setIgPulseState((prev) => ({
+        ...prev,
+        instagramUrlOrHandle: stamped.instagramUrl,
+      }));
+    }
+
+    navigateTab('videoradar');
+  };
+
+  // Returning users (whether calibrated or skipped) opening "Recalibrate / Complete Calibration" can cancel back
+  const handleCancelRecalibrate = () => {
+    if (onboardingForceOpen && hasResolvedOnboarding(creatorProfile)) {
+      setOnboardingForceOpen(false);
+    }
+  };
+
+  const stampTourCompleted = () => {
+    if (!creatorProfile) return;
+    const activeIdentity = getActiveCalibrationIdentity();
+    const updated = sanitizeCreatorProfilePayload({
+      ...creatorProfile,
+      tourCompletedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    setCreatorProfile(updated);
+    saveCalibrationRecordToStorage(activeIdentity, updated);
+    const activeUid = googleUserRef.current?.uid || syncedUid;
+    if (activeUid) {
+      saveCreatorProfileToCloud(activeUid, updated).catch(() => {});
+    }
+  };
+
+  const handleSkipProductTour = () => {
+    setProductTourOpen(false);
+    stampTourCompleted();
+  };
+
+  const handleFinishProductTour = (prefillHook: string) => {
+    setProductTourOpen(false);
+    stampTourCompleted();
+    const cleanedHook = prefillHook.trim();
+    setCurrentSession((prev) => ({
+      ...prev,
+      rawThought: cleanedHook || prev.rawThought,
+      niche: creatorProfile?.niche || prev.niche,
+      updatedAt: new Date().toISOString(),
+    }));
+    navigateTab('brainstorm');
+  };
+
+  const handleStartQuickAction = (action: RecommendedFirstAction) => {
+    if (action.prefillThought) {
+      setCurrentSession((prev) => ({
+        ...prev,
+        rawThought: action.prefillThought || prev.rawThought,
+        niche: creatorProfile?.niche || prev.niche,
+        updatedAt: new Date().toISOString(),
+      }));
+    }
+    navigateTab(action.targetTab);
+  };
+
+  const handleNavigatePipelineStage = (stageTab: 'brainstorm' | 'studio' | 'aiboard' | 'home') => {
+    navigateTab(stageTab);
+  };
+
+  const handleExitGuestMode = async (reason: 'manual' | 'expired' = 'manual') => {
+    const token = guestTokenRef.current;
+    guestTokenRef.current = null;
+    setGuestSession(null);
+    setGuestRemainingMs(null);
+    setAuthError(null);
+    setCloudError(null);
+    setGuestNotice(
+      reason === 'expired'
+        ? 'Your 30-minute guest test session has ended. Sign in with Google to save your work permanently.'
+        : null
+    );
+    resetWorkspaceToCleanStarter({ clearLocalStorage: true });
+    try {
+      await fetch('/api/auth/guest/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'fetch',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: '{}',
+      });
+    } catch {
+      // ignore network error on cleanup
+    }
+  };
+
+  const handleEnterGuestMode = async () => {
+    setAuthError(null);
+    setGuestNotice(null);
+    setIsStartingGuest(true);
+    try {
+      const res = await fetch('/api/auth/guest', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'fetch',
+        },
+        body: '{}',
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        token?: string;
+        expiresAtMs?: number;
+        serverNowMs?: number;
+        maxDurationMs?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || typeof data.expiresAtMs !== 'number') {
+        throw new Error(data.error || 'Could not start temporary guest session.');
+      }
+      const clientNow = Date.now();
+      const remainingMs = getGuestRemainingMs(data.expiresAtMs, data.serverNowMs ?? clientNow);
+      const localExpiresAtMs = clampGuestExpiry(clientNow, clientNow + remainingMs);
+      guestTokenRef.current = typeof data.token === 'string' ? data.token : null;
+      resetWorkspaceToCleanStarter({ clearLocalStorage: true });
+      const rememberedGuest = restoreRememberedCalibrationForIdentity({ isGuest: true });
+      if (rememberedGuest) {
+        setCreatorProfile(rememberedGuest);
+      }
+      setGuestSession({
+        issuedAtMs: clientNow,
+        expiresAtMs: localExpiresAtMs,
+        maxDurationMs: GUEST_MAX_DURATION_MS,
+      });
+      setGuestRemainingMs(remainingMs);
+      setGuestChecked(true);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Unable to start 30-minute guest preview.'
+      );
+    } finally {
+      setIsStartingGuest(false);
+    }
+  };
+
+  // Enforce strict 30-minute guest countdown + automatic sandbox expiration
+  useEffect(() => {
+    if (!guestSession || googleUser) {
+      setGuestRemainingMs(null);
+      return;
+    }
+
+    let expiring = false;
+    const syncTimer = () => {
+      if (expiring) return;
+      const nowMs = Date.now();
+      if (isGuestSessionExpired(guestSession.expiresAtMs, nowMs)) {
+        expiring = true;
+        void handleExitGuestMode('expired');
+        return;
+      }
+      setGuestRemainingMs(getGuestRemainingMs(guestSession.expiresAtMs, nowMs));
+    };
+
+    const verifyServerStatus = async () => {
+      if (expiring) return;
+      try {
+        const token = guestTokenRef.current;
+        const res = await fetch('/api/auth/guest/status', {
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          active?: boolean;
+          expired?: boolean;
+          expiresAtMs?: number;
+          serverNowMs?: number;
+        };
+        if (!data.active && !expiring) {
+          expiring = true;
+          void handleExitGuestMode('expired');
+        } else if (data.active && typeof data.expiresAtMs === 'number') {
+          const clientNow = Date.now();
+          const serverRem = getGuestRemainingMs(data.expiresAtMs, data.serverNowMs ?? clientNow);
+          if (serverRem <= 0 && !expiring) {
+            expiring = true;
+            void handleExitGuestMode('expired');
+          } else {
+            setGuestRemainingMs(serverRem);
+          }
+        }
+      } catch {
+        // fallback to client monotonic cutoff when offline
+      }
+    };
+
+    syncTimer();
+    const tickInterval = window.setInterval(syncTimer, 1000);
+    const serverInterval = window.setInterval(() => {
+      void verifyServerStatus();
+    }, 30_000);
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      syncTimer();
+      void verifyServerStatus();
+    };
+    window.addEventListener('focus', handleVisibility);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(tickInterval);
+      window.clearInterval(serverInterval);
+      window.removeEventListener('focus', handleVisibility);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [guestSession, googleUser]);
+
+  const handleGoogleSignOut = async (options?: { skipRemoteRevoke?: boolean }) => {
+    if (isSigningOutRef.current) return;
+    isSigningOutRef.current = true;
+    try {
+      // Synchronously purge Supabase localStorage/sessionStorage auth keys, ALL private user
+      // storage keys (cutline_*, youtumax_*, mr_*), and IndexedDB FIRST so an immediate
+      // reload or storage audit never finds lingering user state or resurrects the session.
+      purgeBrowserSupabaseAuthStorage();
+      currentUserIdRef.current = null;
+      currentUserEmailVerifiedRef.current = false;
+      hydratedProfileUidRef.current = null;
+      guestTokenRef.current = null;
+      setGoogleUser(null);
+      setAccessToken(null);
+      setGuestSession(null);
+      setGuestRemainingMs(null);
+      setGuestNotice(null);
+      setAuthError(null);
+      setAuthErrorMeta(null);
+      setCloudError(null);
+      setVerificationStatusMessage(null);
+      setIsSigningIn(false);
+      // Clear any minimized Video Details sheet in memory on sign-out
+      clearMinimizedVideoDetails();
+      // Isolate local state so switching accounts on a shared phone/laptop never leaks previous drafts
+      resetWorkspaceToCleanStarter({ clearLocalStorage: true });
+      clearAllUserLocalStorageKeys();
+      void deleteCarouselPhotoDb();
+      await logout({ skipRemoteRevoke: Boolean(options?.skipRemoteRevoke) });
+    } finally {
+      isSigningOutRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    registerCloudSyncUnauthorizedHandler(() => {
+      if (revokedSessionGuardRef.current || isSigningOutRef.current) {
+        return;
+      }
+      if (!currentUserIdRef.current && !googleUserRef.current) {
+        return;
+      }
+      revokedSessionGuardRef.current = true;
+      void handleGoogleSignOut({ skipRemoteRevoke: true });
+    });
+    return () => {
+      registerCloudSyncUnauthorizedHandler(null);
+    };
+  }, []);
+
+  const handleAnalyzeScriptPerformance = async (input: AnalyzeScriptPerformanceInput) => {
+    setIsAnalyzingScriptPerformance(true);
+    setScriptAnalysisError(null);
+    try {
+      const hasNumericMetrics =
+        (typeof input.views === 'number' && input.views > 0) ||
+        (typeof input.likes === 'number' && input.likes > 0) ||
+        (typeof input.saves === 'number' && input.saves > 0) ||
+        (typeof input.shares === 'number' && input.shares > 0) ||
+        (typeof input.followersGained === 'number' && input.followersGained > 0);
+      const isUntested =
+        input.isHypothesisCheck === true ||
+        input.outcome === 'untested' ||
+        ((input.outcome === 'banger' || input.outcome === 'solid') && !hasNumericMetrics);
+      const effectiveOutcome: PerformanceOutcome = isUntested ? 'untested' : input.outcome;
+
+      const res = await aiFetch('/api/scripts/analyze-performance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: input.title,
+          scriptText: input.scriptText,
+          outcome: effectiveOutcome,
+          views: input.views,
+          likes: input.likes,
+          saves: input.saves,
+          shares: input.shares,
+          followersGained: input.followersGained,
+          retentionRatePercent: input.retentionRatePercent,
+          creatorNotes: input.creatorNotes,
+          isHypothesisCheck: isUntested,
+          ecoMode: ultraEcoModeRef.current,
+          ...(input.forceRefresh ? { forceRefresh: true } : {}),
+        }),
+      });
+      const data = await parseJsonResponse<{
+        verdictSummary?: string;
+        whatWorked?: string[];
+        whatDidNotWork?: string[];
+        hookFormulaLearned?: string;
+        pacingPatternLearned?: string;
+        ctaAndSaveTrigger?: string;
+        reusableRulesForAI?: string[];
+        error?: string;
+      }>(res);
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not analyze script performance.');
+      }
+
+      const nowIso = new Date().toISOString();
+      const existingForSource = input.sourceScriptId
+        ? scriptLearningsRef.current.find((l) => l.sourceScriptId === input.sourceScriptId)
+        : undefined;
+
+      const learning: ScriptLearningInsight = {
+        id: existingForSource?.id || `learn-${Date.now()}`,
+        ...(input.sourceScriptId ? { sourceScriptId: input.sourceScriptId } : {}),
+        title: input.title.trim().slice(0, 200) || 'Analyzed Script',
+        outcome: effectiveOutcome,
+        ...(typeof input.views === 'number' ? { views: input.views } : {}),
+        ...(typeof input.likes === 'number' ? { likes: input.likes } : {}),
+        ...(typeof input.saves === 'number' ? { saves: input.saves } : {}),
+        ...(typeof input.shares === 'number' ? { shares: input.shares } : {}),
+        ...(typeof input.followersGained === 'number'
+          ? { followersGained: input.followersGained }
+          : {}),
+        ...(typeof input.retentionRatePercent === 'number'
+          ? { retentionRatePercent: input.retentionRatePercent }
+          : {}),
+        verdictSummary: String(data.verdictSummary || '').trim(),
+        whatWorked: Array.isArray(data.whatWorked)
+          ? data.whatWorked.map(String).filter(Boolean).slice(0, 8)
+          : [],
+        whatDidNotWork: Array.isArray(data.whatDidNotWork)
+          ? data.whatDidNotWork.map(String).filter(Boolean).slice(0, 8)
+          : [],
+        hookFormulaLearned: String(data.hookFormulaLearned || '').trim(),
+        pacingPatternLearned: String(data.pacingPatternLearned || '').trim(),
+        ctaAndSaveTrigger: String(data.ctaAndSaveTrigger || '').trim(),
+        reusableRulesForAI: Array.isArray(data.reusableRulesForAI)
+          ? data.reusableRulesForAI.map(String).filter(Boolean).slice(0, 8)
+          : [],
+        activeForAI: !isUntested,
+        analyzedAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      setScriptLearnings((prev) => [
+        learning,
+        ...prev.filter((item) => item.id !== learning.id),
+      ].slice(0, 100));
+
+      if (syncedUid && !isUntested) {
+        trackCloudWrite(
+          'scriptLearnings',
+          learning.id,
+          saveScriptLearningToCloud(syncedUid, learning),
+          'Failed to save AI script learning to cloud.'
+        );
+      }
+    } catch (err) {
+      setScriptAnalysisError(
+        err instanceof Error ? err.message : 'Script performance analysis failed.'
+      );
+    } finally {
+      setIsAnalyzingScriptPerformance(false);
+    }
+  };
+
+  const handleToggleScriptLearningActive = (learningId: string) => {
+    const target = scriptLearningsRef.current.find((l) => l.id === learningId);
+    if (!target) return;
+    const hasMetrics =
+      (typeof target.views === 'number' && target.views > 0) ||
+      (typeof target.likes === 'number' && target.likes > 0) ||
+      (typeof target.saves === 'number' && target.saves > 0) ||
+      (typeof target.shares === 'number' && target.shares > 0) ||
+      (typeof target.followersGained === 'number' && target.followersGained > 0);
+    if (
+      target.outcome === 'untested' ||
+      ((target.outcome === 'banger' || target.outcome === 'solid') && !hasMetrics)
+    ) {
+      return;
+    }
+    const updated: ScriptLearningInsight = {
+      ...target,
+      activeForAI: target.activeForAI === false,
+      updatedAt: new Date().toISOString(),
+    };
+    setScriptLearnings((prev) => prev.map((l) => (l.id === learningId ? updated : l)));
+    if (syncedUid) {
+      trackCloudWrite(
+        'scriptLearnings',
+        updated.id,
+        saveScriptLearningToCloud(syncedUid, updated),
+        'Failed to update AI script learning status in cloud.'
+      );
+    }
+  };
+
+  const handleDeleteScriptLearning = (learningId: string) => {
+    setScriptLearnings((prev) => prev.filter((l) => l.id !== learningId));
+    unsyncedLocalIdsRef.current.scriptLearnings.delete(learningId);
+    syncPendingQueueToStorage();
+    if (syncedUid) {
+      deleteScriptLearningFromCloud(syncedUid, learningId).catch((err) => {
+        setCloudError(err instanceof Error ? err.message : 'Failed to delete AI learning from cloud.');
+      });
+    }
+  };
+
+  const handleChangeReasoningLevel = (level: ReasoningLevel) => {
+    const next = persistReasoningLevel(level);
+    reasoningLevelRef.current = next;
+    ultraEcoModeRef.current = next === 'LOW';
+    setReasoningLevel(next);
+    persistWorkspaceDebounced({ ultraEcoMode: next === 'LOW', reasoningLevel: next });
+  };
+
+  const handleSelectStyleProfile = (id: string) => {
+    setActiveStyleId(id);
+    persistWorkspaceDebounced({ activeStyleId: id });
+  };
+
+  const persistCarouselDebounced = (deck: CarouselDeck, immediate = false) => {
+    const user = googleUserRef.current;
+    if (!user?.emailVerified) return;
+    const existingTimer = carouselSaveTimersRef.current[deck.id];
+    if (existingTimer) window.clearTimeout(existingTimer);
+    const write = () => {
+      const current = googleUserRef.current;
+      if (!current?.emailVerified) return;
+      trackCloudWrite(
+        'carousels',
+        deck.id,
+        saveCarouselDeckToCloud(current.uid, deck),
+        'Failed to save carousel deck to cloud.'
+      );
+    };
+    if (immediate) {
+      write();
+    } else {
+      carouselSaveTimersRef.current[deck.id] = window.setTimeout(write, 450);
+    }
+  };
+
+  const handleSaveCarouselDeck = (deck: CarouselDeck) => {
+    const existing = carouselDecksRef.current.find((d) => d.id === deck.id);
+    const isNew = !existing;
+    const structureChanged = haveCarouselSlideOrderChanged(existing?.slides, deck.slides);
+    const nextDecks = existing
+      ? carouselDecksRef.current.map((d) => (d.id === deck.id ? deck : d))
+      : [deck, ...carouselDecksRef.current];
+    carouselDecksRef.current = nextDecks;
+    setCarouselDecks(nextDecks);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.carouselDecks, JSON.stringify(nextDecks));
+    } catch {
+      // ignore storage quota errors
+    }
+    setActiveCarouselDeckId(deck.id);
+    recordResumeActivity('carousels', deck.title || 'Carousel Deck', 'Continue Carousel', deck.id);
+    persistCarouselDebounced(deck, isNew || structureChanged);
+  };
+
+  const handleAdvanceCarouselStage = (deck: CarouselDeck, nextStage: ProductionStage) => {
+    const updatedDeck: CarouselDeck = {
+      ...deck,
+      productionStage: nextStage,
+      updatedAt: new Date().toISOString(),
+    };
+    setCarouselDecks((prev) => {
+      const exists = prev.some((d) => d.id === updatedDeck.id);
+      return exists
+        ? prev.map((d) => (d.id === updatedDeck.id ? updatedDeck : d))
+        : [updatedDeck, ...prev];
+    });
+    persistCarouselDebounced(updatedDeck, true);
+  };
+
+  const handleCompleteFocusSprint = (record: FocusSprintRecord) => {
+    setFocusSprints((prev) => [record, ...prev].slice(0, 200));
+    setReminderNowMs(Date.now());
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'sprints',
+        record.id,
+        saveFocusSprintToCloud(googleUserRef.current.uid, record),
+        'Failed to sync focus sprint to cloud.'
+      );
+    }
+  };
+
+  const persistBoardDebounced = (board: ProductionBoard, immediate = false) => {
+    const user = googleUserRef.current;
+    if (!user?.emailVerified) return;
+    const existingTimer = boardSaveTimersRef.current[board.id];
+    if (existingTimer) window.clearTimeout(existingTimer);
+    const write = () => {
+      const current = googleUserRef.current;
+      if (!current?.emailVerified) return;
+      trackCloudWrite(
+        'productionBoards',
+        board.id,
+        saveProductionBoardToCloud(current.uid, board),
+        'Failed to save production board to cloud.'
+      );
+    };
+    if (immediate) {
+      write();
+    } else {
+      boardSaveTimersRef.current[board.id] = window.setTimeout(write, 500);
+    }
+  };
+
+  const handleSaveProductionBoard = (board: ProductionBoard) => {
+    const isNew = !productionBoardsRef.current.some((b) => b.id === board.id);
+    setProductionBoards((prev) => {
+      const exists = prev.some((b) => b.id === board.id);
+      if (exists) {
+        return prev.map((b) => (b.id === board.id ? board : b));
+      }
+      return [board, ...prev].slice(0, 30);
+    });
+    setActiveBoardId(board.id);
+    recordResumeActivity('storyboard', board.title || 'Production Board', 'Continue Storyboard', board.id);
+    persistBoardDebounced(board, isNew);
+  };
+
+  // --- Poppy-Style Visual AI Board Handlers ---
+  const persistAiBoardDebounced = (board: AiBoard, immediate = false) => {
+    const user = googleUserRef.current;
+    if (!user?.emailVerified) return;
+    const prevTimer = aiBoardSaveTimersRef.current[board.id];
+    if (prevTimer) window.clearTimeout(prevTimer);
+    const run = () => {
+      const curr = googleUserRef.current;
+      if (!curr?.emailVerified) return;
+      trackCloudWrite(
+        'aiBoards',
+        board.id,
+        saveAiBoardToCloud(curr.uid, board),
+        'Failed to sync YouTuMax Agent to cloud.'
+      );
+    };
+    if (immediate) {
+      run();
+    } else {
+      aiBoardSaveTimersRef.current[board.id] = window.setTimeout(run, 650);
+    }
+  };
+
+  const handleSaveAiBrand = (brand: BrandProfile) => {
+    setAiBoardBrands((prev) => {
+      const exists = prev.some((b) => b.id === brand.id);
+      return exists ? prev.map((b) => (b.id === brand.id ? brand : b)) : [...prev, brand];
+    });
+    const user = googleUserRef.current;
+    if (user?.emailVerified) {
+      trackCloudWrite(
+        'brandProfiles',
+        brand.id,
+        saveBrandProfileToCloud(user.uid, brand),
+        'Failed to save brand profile to cloud.'
+      );
+    }
+  };
+
+  const handleSaveBrandIdentity = async (identity: BrandIdentityProfile): Promise<void> => {
+    const nowIso = new Date().toISOString();
+    const activeBrand =
+      aiBoardBrands.find((b) => b.id === activeAiBrandId) ||
+      aiBoardBrands[0] ||
+      createDefaultOtterCrewBrand();
+    const syncedBrand = syncBrandIdentityToBrandProfile(activeBrand, identity, nowIso);
+    const nextBrands = aiBoardBrands.some((b) => b.id === syncedBrand.id)
+      ? aiBoardBrands.map((b) => (b.id === syncedBrand.id ? syncedBrand : b))
+      : [...aiBoardBrands, syncedBrand];
+    setAiBoardBrands(nextBrands);
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEYS.aiBoardBrands,
+        JSON.stringify(nextBrands.slice(0, 20))
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+
+    const prevProfile = creatorProfileRef.current;
+    const baseProfile = prevProfile
+      ? sanitizeCreatorProfilePayload({
+          ...prevProfile,
+          brandIdentity: identity,
+          brandVoiceStyle: {
+            ...prevProfile.brandVoiceStyle,
+            targetAudience: identity.targetAudience || prevProfile.brandVoiceStyle.targetAudience,
+            coreOffer: identity.coreOffers || prevProfile.brandVoiceStyle.coreOffer,
+          },
+          aiContext: {
+            ...prevProfile.aiContext,
+            positioningStatement: identity.positioning || prevProfile.aiContext.positioningStatement,
+            voiceDnaSummary: identity.toneOfVoice || prevProfile.aiContext.voiceDnaSummary,
+            visualFramingGuidance: identity.visualVibe || prevProfile.aiContext.visualFramingGuidance,
+            brandIdentity: identity,
+          },
+          updatedAt: nowIso,
+        })
+      : sanitizeCreatorProfilePayload({
+          niche: identity.positioning || syncedBrand.niche || 'Creator Storytelling',
+          brandIdentity: identity,
+          brandVoiceStyle: {
+            toneAttributes: syncedBrand.toneAttributes || [],
+            speakingCadence: syncedBrand.speakingStyle || '',
+            targetAudience: identity.targetAudience || syncedBrand.targetAudience,
+            coreOffer: identity.coreOffers || syncedBrand.coreOffer,
+            avoidRules: syncedBrand.avoidRules || [],
+          },
+          onboardingSkippedAt: nowIso,
+          updatedAt: nowIso,
+        });
+
+    let stampedProfile: CreatorProfile | null = null;
+    if (baseProfile) {
+      const activeIdentity = getActiveCalibrationIdentity();
+      stampedProfile = stampProfileWithIdentity(
+        baseProfile,
+        activeIdentity,
+        baseProfile.onboardingCompletedAt ? 'completed' : 'skipped',
+        nowIso
+      );
+      creatorProfileRef.current = stampedProfile;
+      setCreatorProfile(stampedProfile);
+      setActiveCreatorAIContext(stampedProfile.aiContext);
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.creatorProfile, JSON.stringify(stampedProfile));
+      } catch {
+        // ignore storage quota errors
+      }
+      saveCalibrationRecordToStorage(activeIdentity, stampedProfile);
+    }
+
+    const user = googleUserRef.current;
+    if (user?.uid && !isSigningOutRef.current && !revokedSessionGuardRef.current) {
+      const cloudTasks: Promise<unknown>[] = [];
+      if (user.emailVerified) {
+        cloudTasks.push(
+          saveBrandProfileToCloud(user.uid, syncedBrand)
+            .then(() => {
+              unsyncedLocalIdsRef.current.brandProfiles.delete(syncedBrand.id);
+              syncPendingQueueToStorage();
+            })
+            .catch((err) => {
+              if (!isUnauthorizedCloudSyncError(err)) {
+                unsyncedLocalIdsRef.current.brandProfiles.add(syncedBrand.id);
+                syncPendingQueueToStorage();
+              }
+              throw err;
+            })
+        );
+      }
+      if (stampedProfile) {
+        cloudTasks.push(saveCreatorProfileToCloud(user.uid, stampedProfile));
+      }
+      await Promise.all(cloudTasks);
+    }
+
+    showBoardImportToast('Saved Brand Identity & DNA across AI Agent, Scripts & Analyzer');
+  };
+
+  const handleDeleteAiBrand = (brandId: string) => {
+    if (brandId === DEFAULT_OTTERCREW_BRAND_ID) return;
+    unsyncedLocalIdsRef.current.brandProfiles.delete(brandId);
+    syncPendingQueueToStorage();
+    setAiBoardBrands((prev) => {
+      const next = prev.filter((b) => b.id !== brandId);
+      return next.length > 0 ? next : [createDefaultOtterCrewBrand()];
+    });
+    setActiveAiBrandId((curr) => (curr === brandId ? DEFAULT_OTTERCREW_BRAND_ID : curr));
+    const user = googleUserRef.current;
+    if (user?.emailVerified) {
+      deleteBrandProfileFromCloud(user.uid, brandId).catch(() => {});
+    }
+  };
+
+  const handleCreateAiBoard = (board: AiBoard) => {
+    setAiBoards((prev) => [board, ...prev].slice(0, 30));
+    setActiveAiBoardId(board.id);
+    recordResumeActivity('aiboard', board.title, 'Continue YouTuMax Agent', board.id);
+    persistAiBoardDebounced(board, true);
+  };
+
+  const handleUpdateAiBoard = (boardId: string, updater: (prev: AiBoard) => AiBoard) => {
+    setAiBoards((prev) =>
+      prev.map((b) => {
+        if (b.id !== boardId) return b;
+        const updated = updater(b);
+        persistAiBoardDebounced(updated, false);
+        return updated;
+      })
+    );
+  };
+
+  const handleDeleteAiBoard = (boardId: string) => {
+    const prevTimer = aiBoardSaveTimersRef.current[boardId];
+    if (prevTimer) {
+      window.clearTimeout(prevTimer);
+      delete aiBoardSaveTimersRef.current[boardId];
+    }
+    unsyncedLocalIdsRef.current.aiBoards.delete(boardId);
+    syncPendingQueueToStorage();
+    setAiBoards((prev) => {
+      const next = prev.filter((b) => b.id !== boardId);
+      if (next.length === 0) {
+        const starter = createStarterOtterCrewBoard();
+        setActiveAiBoardId(starter.id);
+        return [starter];
+      }
+      if (activeAiBoardId === boardId) {
+        setActiveAiBoardId(next[0].id);
+      }
+      return next;
+    });
+    const user = googleUserRef.current;
+    if (user?.emailVerified) {
+      deleteAiBoardFromCloud(user.uid, boardId).catch(() => {});
+    }
+  };
+
+  const handleCreateAiBoardFolder = (name: string) => {
+    const palette = ['#F28C28', '#2BB3C0', '#6366F1', '#10B981', '#EC4899'];
+    setAiBoardFolders((prev) => [
+      ...prev,
+      {
+        id: `folder-${Date.now()}`,
+        name: name.slice(0, 60),
+        color: palette[prev.length % palette.length],
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+  };
+
+  const handleAddAiVaultItem = (item: VaultItem) => {
+    setAiBoardVault((prev) => [item, ...prev].slice(0, 120));
+    const user = googleUserRef.current;
+    if (user?.emailVerified) {
+      trackCloudWrite(
+        'vaultItems',
+        item.id,
+        saveVaultItemToCloud(user.uid, item),
+        'Failed to save swipe to cloud.'
+      );
+    }
+  };
+
+  const handleDeleteAiVaultItem = (itemId: string) => {
+    unsyncedLocalIdsRef.current.vaultItems.delete(itemId);
+    syncPendingQueueToStorage();
+    setAiBoardVault((prev) => prev.filter((i) => i.id !== itemId));
+    const user = googleUserRef.current;
+    if (user?.emailVerified) {
+      deleteVaultItemFromCloud(user.uid, itemId).catch(() => {});
+    }
+  };
+
+  const handleCreateScriptFromAiBoard = async (
+    title: string,
+    content: string,
+    options?: {
+      conversationContext?: string;
+      readyProject?: ReadyProjectPayload;
+      productionFormat?: ProductionFormat;
+      sourceChatNodeId?: string;
+      cameraGear?: string;
+      typedScript?: TypedAgentScriptPayload;
+    }
+  ) => {
+    const activeBrand = aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0];
+    const brandName = activeBrand?.name || creatorProfile?.aiContext?.nicheLabel || 'YouTuMax';
+    const dayNumber = savedScripts.length + 1;
+    const seriesTotal = productionSettings.seriesTotal || 30;
+    const rawContent = (content || '').trim();
+
+    let nextScript: ScriptBlueprint | null = null;
+
+    // 1. Primary Lossless Path: Direct TypedAgentScriptPayload handoff (100% verbatim, zero destructive rewrite)
+    if (options?.typedScript && options.typedScript.sections.length > 0) {
+      nextScript = convertTypedAgentScriptToBlueprint({
+        payload: options.typedScript,
+        brandName,
+        dayNumber,
+        seriesTotal,
+        sourceChatNodeId: options.sourceChatNodeId,
+      });
+    } else if (options?.readyProject?.hasValidDeliverable && options.readyProject.items.length >= 2) {
+      // 2. Structured Ready Post card conversion (synced with lossless spoken fields)
+      const converted = readyProjectToScriptBlueprint({
+        payload: options.readyProject,
+        brandName,
+        dayNumber,
+        seriesTotal,
+        sourceChatNodeId: options.sourceChatNodeId,
+      });
+      nextScript = {
+        ...converted,
+        ...syncScriptSpokenFieldsFromTimeline(converted.timeline),
+      };
+    } else if (rawContent) {
+      // 3. Deterministic Lossless Text-to-TypedScript Extraction (NEVER wipes spoken lines via secondary AI rewrite)
+      const formatOverride = options?.productionFormat
+        ? mapProductionFormatToAgentFormat(options.productionFormat, true)
+        : undefined;
+      const extractedTyped = extractTypedScriptFromAssistantText({
+        text: rawContent,
+        explicitFormat: formatOverride,
+        titleHint: title || 'AI Script Draft',
+      });
+      nextScript = convertTypedAgentScriptToBlueprint({
+        payload: extractedTyped,
+        brandName,
+        dayNumber,
+        seriesTotal,
+        sourceChatNodeId: options?.sourceChatNodeId,
+      });
+    }
+
+    if (!nextScript) return;
+
+    setSavedScripts((prev) => [nextScript!, ...prev]);
+    setActiveScriptId(nextScript.id);
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        nextScript.id,
+        saveScriptToCloud(googleUserRef.current.uid, nextScript),
+        'Failed to save converted script to cloud.'
+      );
+    }
+    setMrCopilotOpen(false);
+    navigateTab('studio', { studioScreen: 'editor' });
+  };
+
+  const handleStartFilmingFromReadyPost = (readyProject: ReadyProjectPayload) => {
+    const activeBrand = aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0];
+    const brandName = activeBrand?.name || creatorProfile?.aiContext?.nicheLabel || 'YouTuMax';
+    const dayNumber = savedScripts.length + 1;
+    const seriesTotal = productionSettings.seriesTotal || 30;
+    const nextScript = readyProjectToScriptBlueprint({
+      payload: readyProject,
+      brandName,
+      dayNumber,
+      seriesTotal,
+    });
+    setSavedScripts((prev) => [nextScript, ...prev]);
+    setActiveScriptId(nextScript.id);
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        nextScript.id,
+        saveScriptToCloud(googleUserRef.current.uid, nextScript),
+        'Failed to save script before launching Filming Mode.'
+      );
+    }
+    setFilmingVisualBlueprint(null);
+    setFilmingScriptId(nextScript.id);
+  };
+
+  const handleCreateCarouselFromAiBoard = (title: string, content: string) => {
+    const activeBrand = aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0];
+    const nextDeck = convertBoardOutputToCarouselDeck({
+      title,
+      content,
+      brandName: activeBrand?.name || 'MR',
+    });
+    setCarouselDecks((prev) => [nextDeck, ...prev]);
+    setActiveCarouselDeckId(nextDeck.id);
+    if (googleUserRef.current?.emailVerified) {
+      saveCarouselDeckToCloud(googleUserRef.current.uid, nextDeck).catch(() => {});
+    }
+    navigateTab('carousels', { carouselMode: 'photo-designer' });
+  };
+
+  const handleScheduleCalendarFromAiBoard = (params: {
+    dateKey: string;
+    title: string;
+    notes: string;
+  }) => {
+    handleCreateCalendarTask({
+      dateKey: params.dateKey,
+      title: params.title,
+      notes: params.notes,
+      category: 'post',
+      priority: 'normal',
+    });
+  };
+
+  const handleRescheduleCalendarTask = (taskId: string, nextDateKey: string) => {
+    setCalendarTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId ? { ...t, dateKey: nextDateKey, updatedAt: new Date().toISOString() } : t
+      )
+    );
+  };
+
+  // Daily Instagram Pulse sync & actions
+  const handleChangeIgPulseUrl = (nextUrl: string) => {
+    setIgPulseState((prev) => ({ ...prev, instagramUrlOrHandle: nextUrl }));
+  };
+
+  const handleToggleIgPulseAutoSync = (enabled: boolean) => {
+    setIgPulseState((prev) => ({ ...prev, autoSyncDaily: enabled }));
+  };
+
+  const handleChangeIgPulseTimelineWindow = (timelineWindow: PulseTimelineWindow) => {
+    setIgPulseState((prev) => ({ ...prev, timelineWindow }));
+    const snap = igPulseState.latestSnapshot;
+    if (snap?.username && (snap.recentPosts?.length || 0) < 25) {
+      const codes = (snap.recentPosts || []).map((p) => p.shortcode);
+      void hydrateCachedInstagramMetrics(codes, snap.username);
+    }
+  };
+
+  const handleUpdateIgPostVerifiedViews = (shortcode: string, exactViews: number | null) => {
+    setIgPulseState((prev) => applyManualVerifiedViews(prev, shortcode, exactViews));
+  };
+
+  const handleApplyBulkVerifiedIgViews = (viewsByShortcode: Record<string, number>) => {
+    setIgPulseState((prev) => applyBulkVerifiedViews(prev, viewsByShortcode));
+  };
+
+  const [sharedCustomPrompts, setSharedCustomPrompts] = useState<SlashPromptItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('cutline_ai_board_custom_prompts_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as SlashPromptItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('cutline_ai_board_custom_prompts_v1', JSON.stringify(sharedCustomPrompts));
+    } catch {
+      // ignore storage quota
+    }
+  }, [sharedCustomPrompts]);
+
+  const handleSaveSharedCustomPrompt = (prompt: SlashPromptItem) => {
+    setSharedCustomPrompts((prev) => [prompt, ...prev.filter((p) => p.id !== prompt.id)]);
+  };
+
+  const handleDeleteSharedCustomPrompt = (id: string) => {
+    setSharedCustomPrompts((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const igMetricsPollTimerRef = useRef<number | null>(null);
+
+  const hydrateCachedInstagramMetrics = useCallback(
+    async (shortcodes: string[], username?: string) => {
+      const clean = Array.from(
+        new Set(shortcodes.map((s) => s.trim()).filter((s) => /^[A-Za-z0-9_-]{5,32}$/.test(s)))
+      ).slice(0, 30);
+      const cleanUser = (username || '').trim().replace(/^@/, '');
+      if (clean.length === 0 && !cleanUser) return 0;
+      try {
+        const params = new URLSearchParams();
+        if (clean.length > 0) params.set('shortcodes', clean.join(','));
+        if (cleanUser) params.set('username', cleanUser);
+        const resp = await aiFetch(`/api/instagram/videos/metrics?${params.toString()}`);
+        if (!resp.ok) return 0;
+        const payload = (await resp.json()) as {
+          metrics?: Record<string, CachedEnrichedMetricEntry>;
+          profilePosts?: InstagramPulsePost[];
+          pendingCount?: number;
+          brightDataConfigured?: boolean;
+          lastError?: string | null;
+        };
+        const pending = Number(payload.pendingCount || 0);
+        setIgPulseState((prev) =>
+          mergeCachedEnrichedMetrics(prev, payload.metrics || {}, {
+            clearStalePending: pending === 0,
+            extraProfilePosts: Array.isArray(payload.profilePosts)
+              ? payload.profilePosts
+              : undefined,
+          })
+        );
+        if (payload.lastError && pending === 0) {
+          setIgPulseError(payload.lastError);
+        }
+        return pending;
+      } catch {
+        return 0;
+      }
+    },
+    []
+  );
+
+  const startIgMetricsPolling = useCallback(
+    (shortcodes: string[], initialDelayMs = 4000, username?: string) => {
+      const clean = Array.from(
+        new Set(shortcodes.map((s) => s.trim()).filter((s) => /^[A-Za-z0-9_-]{5,32}$/.test(s)))
+      ).slice(0, 30);
+      const cleanUser = (username || '').trim().replace(/^@/, '');
+      if (clean.length === 0 && !cleanUser) return;
+      if (igMetricsPollTimerRef.current) {
+        window.clearTimeout(igMetricsPollTimerRef.current);
+        igMetricsPollTimerRef.current = null;
+      }
+      const pollMetrics = (attempt: number) => {
+        if (attempt > 40) {
+          setIgPulseState((prev) =>
+            mergeCachedEnrichedMetrics(prev, {}, { clearStalePending: true })
+          );
+          igMetricsPollTimerRef.current = null;
+          return;
+        }
+        const delayMs = attempt === 1 ? initialDelayMs : 6000;
+        igMetricsPollTimerRef.current = window.setTimeout(() => {
+          void hydrateCachedInstagramMetrics(clean, cleanUser || undefined).then(
+            (pending: number) => {
+              if (pending > 0) {
+                pollMetrics(attempt + 1);
+              } else {
+                igMetricsPollTimerRef.current = null;
+              }
+            }
+          );
+        }, delayMs);
+      };
+      pollMetrics(1);
+    },
+    [hydrateCachedInstagramMetrics]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (igMetricsPollTimerRef.current) {
+        window.clearTimeout(igMetricsPollTimerRef.current);
+        igMetricsPollTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleSyncInstagramPulse = async (
+    overrideUrl?: string,
+    options?: { forceRefresh?: boolean }
+  ) => {
+    if (isSyncingIgPulse) return;
+    const targetUrl = (overrideUrl || igPulseState.instagramUrlOrHandle || '').trim();
+    if (!targetUrl) return;
+    if (igMetricsPollTimerRef.current) {
+      window.clearTimeout(igMetricsPollTimerRef.current);
+      igMetricsPollTimerRef.current = null;
+    }
+    setIsSyncingIgPulse(true);
+    setIgPulseError(null);
+    try {
+      const activeBrand = aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0];
+      const todayDateKey = toLocalDateKey(Date.now());
+      const res = await aiFetch('/api/instagram/daily-pulse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          instagramUrlOrHandle: targetUrl,
+          previousSnapshot: igPulseState.latestSnapshot,
+          manualVerifiedViews: igPulseState.manualVerifiedViews || {},
+          timelineWindow: igPulseState.timelineWindow || '30d',
+          brandName: activeBrand?.name || creatorProfile?.instagramHandle || 'Creator Studio',
+          brandNiche: activeBrand?.niche || creatorProfile?.niche || 'Creator & Content Growth',
+          brandVoiceSummary: activeBrand?.voiceSummary || '',
+          todayDateKey,
+          ultraEcoMode,
+          ...(options?.forceRefresh ? { forceRefresh: true } : {}),
+        }),
+      });
+      const data = await parseJsonResponse<{
+        snapshot?: InstagramDailySnapshot;
+        analysis?: InstagramPulseAnalysis;
+        enrichmentQueuedCount?: number;
+        error?: string;
+      }>(res);
+      if (!res.ok || !data.snapshot || !data.analysis) {
+        throw new Error(data.error || 'Could not pull Instagram Daily Pulse.');
+      }
+      setIgPulseState((prev) =>
+        mergeCloudReelContextsIntoPulseState(
+          mergeDailyPulseResult(prev, data.snapshot!, data.analysis!),
+          cloudReelContextsRef.current
+        )
+      );
+
+      // Distill new Bright Data top-performing / underperforming signals into Self-Cleaning Creator Memory
+      const brightDataSignals = extractBrightDataSignalsForMemory({
+        snapshot: data.snapshot,
+        analysis: data.analysis,
+      });
+      if (brightDataSignals.length > 0) {
+        const localMerged = mergeCreatorMemoryDeterministic({
+          currentMemory: creatorMemoryRef.current,
+          newSignals: brightDataSignals,
+        });
+        handleUpdateCreatorMemory(localMerged);
+        void aiFetch('/api/creator-memory/merge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            currentMemory: creatorMemoryRef.current,
+            newSignals: brightDataSignals,
+          }),
+        })
+          .then(async (mergeResp) => {
+            if (!mergeResp.ok) return;
+            const mergedPayload = (await mergeResp.json().catch(() => ({}))) as {
+              creatorMemory?: CreatorMemoryStore;
+            };
+            if (mergedPayload?.creatorMemory) {
+              handleUpdateCreatorMemory(mergedPayload.creatorMemory);
+            }
+          })
+          .catch(() => {});
+      }
+
+      const hasPendingPosts = (data.snapshot.recentPosts || []).some(
+        (p) => p.enrichmentStatus === 'pending' && (p.viewCount === null || p.viewCount <= 0)
+      );
+
+      // If Bright Data batch enrichment was queued or is already in-flight, poll cached DB metrics every 6s until ready
+      if ((data.enrichmentQueuedCount && data.enrichmentQueuedCount > 0) || hasPendingPosts) {
+        const codes = (data.snapshot.recentPosts || []).map((p) => p.shortcode);
+        startIgMetricsPolling(codes, 4000, data.snapshot.username);
+      }
+    } catch (err) {
+      setIgPulseError(err instanceof Error ? err.message : 'Instagram sync failed.');
+    } finally {
+      setIsSyncingIgPulse(false);
+    }
+  };
+
+  // On page load and when Firebase auth resolves: NEVER scrape Instagram — only read cached background-enriched DB metrics.
+  useEffect(() => {
+    const authBucketKey = syncedUid || googleUser?.uid || '__guest__';
+    if (igAutoSyncAttemptedRef.current && igHydratedBucketRef.current === authBucketKey) {
+      return;
+    }
+    igAutoSyncAttemptedRef.current = true;
+    igHydratedBucketRef.current = authBucketKey;
+    const storedCodes = (igPulseState.latestSnapshot?.recentPosts || []).map((p) => p.shortcode);
+    const storedUsername = igPulseState.latestSnapshot?.username;
+    if (storedCodes.length > 0 || storedUsername) {
+      void hydrateCachedInstagramMetrics(storedCodes, storedUsername).then((pending: number) => {
+        if (pending > 0) {
+          startIgMetricsPolling(storedCodes, 4000, storedUsername);
+        }
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncedUid, googleUser?.uid]);
+
+  const handleScheduleIgPulseReminder = (reminder: InstagramPulseReminder) => {
+    handleCreateCalendarTask({
+      dateKey: reminder.dateKey || toLocalDateKey(Date.now()),
+      title: reminder.title,
+      notes: reminder.notes,
+      category: reminder.category || 'film',
+      priority: reminder.priority || 'normal',
+    });
+    setIgPulseState((prev) => ({
+      ...prev,
+      scheduledReminderIds: Array.from(new Set([...(prev.scheduledReminderIds || []), reminder.id])),
+    }));
+  };
+
+  const handleScheduleAllIgPulseReminders = (reminders: InstagramPulseReminder[]) => {
+    const existing = new Set(igPulseState.scheduledReminderIds || []);
+    const addedIds: string[] = [];
+    for (const r of reminders) {
+      if (existing.has(r.id)) continue;
+      handleCreateCalendarTask({
+        dateKey: r.dateKey || toLocalDateKey(Date.now()),
+        title: r.title,
+        notes: r.notes,
+        category: r.category || 'film',
+        priority: r.priority || 'normal',
+      });
+      addedIds.push(r.id);
+    }
+    if (addedIds.length > 0) {
+      setIgPulseState((prev) => ({
+        ...prev,
+        scheduledReminderIds: Array.from(new Set([...(prev.scheduledReminderIds || []), ...addedIds])),
+      }));
+    }
+  };
+
+  const dropIgPulseSuggestionsInternal = (suggestions: InstagramBoardSuggestion[]) => {
+    const targetBoard = aiBoards.find((b) => b.id === activeAiBoardId) || aiBoards[0];
+    if (!targetBoard || suggestions.length === 0) return;
+    let lastInsertedId = '';
+    handleUpdateAiBoard(targetBoard.id, (prev) => {
+      let runningBoard = prev;
+      for (let idx = 0; idx < suggestions.length; idx += 1) {
+        const built = buildBoardNodeFromInstagramSuggestion(suggestions[idx], idx, { x: 80, y: 120 });
+        const placed = placeImportedNodeIntoExistingBoard(runningBoard, {
+          kind: built.kind,
+          title: built.title,
+          content: built.content,
+          platform: built.platform,
+          highlights: built.highlights,
+          width: built.width,
+          height: built.height,
+          accentColor: '#D6A662',
+          edgeLabel: 'IG Pulse',
+        });
+        runningBoard = placed.board;
+        lastInsertedId = placed.importedNodeId;
+      }
+      return runningBoard;
+    });
+    if (lastInsertedId) {
+      setBoardFocusNodeRequest({ nodeId: lastInsertedId, id: Date.now() });
+    }
+    setIgPulseState((prev) => ({
+      ...prev,
+      droppedSuggestionIds: Array.from(
+        new Set([...(prev.droppedSuggestionIds || []), ...suggestions.map((s) => s.id)])
+      ),
+    }));
+  };
+
+  const handleDropIgPulseSuggestion = (suggestion: InstagramBoardSuggestion) => {
+    const built = buildBoardNodeFromInstagramSuggestion(suggestion, 0, { x: 80, y: 120 });
+    setPendingBoardImport({
+      sourceLabel: 'Instagram Pulse',
+      defaultBoardTitle: suggestion.title,
+      nodeSpec: {
+        kind: built.kind,
+        title: built.title,
+        content: built.content,
+        platform: built.platform,
+        highlights: built.highlights,
+        width: built.width,
+        height: built.height,
+        accentColor: '#D6A662',
+        edgeLabel: 'IG Pulse',
+      },
+    });
+    setIgPulseState((prev) => ({
+      ...prev,
+      droppedSuggestionIds: Array.from(
+        new Set([...(prev.droppedSuggestionIds || []), suggestion.id])
+      ),
+    }));
+  };
+
+  const handleDropAllIgPulseSuggestions = (suggestions: InstagramBoardSuggestion[]) => {
+    dropIgPulseSuggestionsInternal(suggestions);
+  };
+
+  // Video Analyzer -> MR Agent Board / MR Agent Chat / Notes / Studio Copilot
+  const formatVideoAnalysisForTransfer = (
+    analysis: VideoAnalysisResult | null,
+    videoFile: File | null
+  ): { title: string; body: string; highlights: string[] } => {
+    const baseName = analysis?.fileName || videoFile?.name || 'Analyzed Video';
+    if (!analysis) {
+      return {
+        title: baseName,
+        body: `Uploaded video reference: ${baseName}${videoFile ? ` (${formatFileSizeLabel(videoFile.size)})` : ''}`,
+        highlights: ['Uploaded Video Reference'],
+      };
+    }
+    const shotsPreview = (analysis.shotByShot || [])
+      .slice(0, 6)
+      .map(
+        (s) =>
+          `• [${s.timestamp}] ${s.shotType}: ${s.visualDetail}${s.audioAndText ? ` — "${s.audioAndText}"` : ''} (${s.retentionPurpose})`
+      )
+      .join('\n');
+    const adaptChecklist = (analysis.brandAdaptationChecklist || [])
+      .slice(0, 5)
+      .map((c) => `• ${c.elementFromVideo} → ${c.howToApplyToRevencoFilm}`)
+      .join('\n');
+    const body = [
+      `SUMMARY (${analysis.estimatedDuration}): ${analysis.summary}`,
+      `WHY IT WORKED: ${analysis.overallScoreWhyItWorked}`,
+      `HOOK DECONSTRUCTION:\n• Visual: ${analysis.hookDeconstruction.visualHook}\n• Spoken: ${analysis.hookDeconstruction.spokenHook}\n• On-Screen Text: ${analysis.hookDeconstruction.onScreenTextStyle}\n• Audio/SFX: ${analysis.hookDeconstruction.audioAndSfxHook}`,
+      `PACING & EDITING:\n• Cut Cadence: ${analysis.pacingAndEditing.averageCutCadence}\n• B-Roll Ratio: ${analysis.pacingAndEditing.bRollRatio}\n• Camera/Lighting: ${analysis.pacingAndEditing.cameraAndLighting}\n• Sound: ${analysis.pacingAndEditing.soundDesignAndMusic}\n• Retention Triggers: ${(analysis.pacingAndEditing.retentionTriggers || []).join('; ')}`,
+      shotsPreview ? `SHOT-BY-SHOT BEATS:\n${shotsPreview}` : '',
+      adaptChecklist ? `BRAND ADAPTATION CHECKLIST:\n${adaptChecklist}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    const highlights = [
+      analysis.hookDeconstruction.visualHook,
+      analysis.hookDeconstruction.spokenHook,
+      `Cut cadence: ${analysis.pacingAndEditing.averageCutCadence}`,
+      analysis.overallScoreWhyItWorked,
+    ]
+      .filter(Boolean)
+      .slice(0, 4);
+    return { title: `Video Breakdown: ${baseName}`, body, highlights };
+  };
+
+  const handleTransferAnalyzerToBoard = async (payload: {
+    boardId: string;
+    groupId?: string;
+    newGroupTitle?: string;
+    openChat?: boolean;
+    analysis: VideoAnalysisResult | null;
+    videoFile: File | null;
+    previewUrl: string | null;
+  }) => {
+    const targetBoard =
+      aiBoards.find((b) => b.id === payload.boardId) ||
+      aiBoards.find((b) => b.id === activeAiBoardId) ||
+      aiBoards[0];
+    if (!targetBoard) return;
+
+    const { title, body, highlights } = formatVideoAnalysisForTransfer(
+      payload.analysis,
+      payload.videoFile
+    );
+
+    let localMediaId: string | undefined;
+    let compressionLabel: string | undefined;
+    let thumbnailDataUrl: string | undefined;
+
+    if (payload.videoFile) {
+      try {
+        const compressed = await compressVideoFileForBoard(payload.videoFile, 'ultra');
+        localMediaId = compressed.localMediaId;
+        compressionLabel = compressed.badgeText;
+        thumbnailDataUrl = compressed.posterDataUrl || compressed.frames[0]?.dataUrl;
+      } catch {
+        // If browser cannot re-encode video, still store original video blob if reasonably small
+        if (payload.videoFile.size <= 35 * 1024 * 1024) {
+          try {
+            const mediaId = `vid-transfer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+            await saveCompressedMediaBlob(mediaId, payload.videoFile);
+            localMediaId = mediaId;
+            compressionLabel = `${formatFileSizeLabel(payload.videoFile.size)} original`;
+          } catch {
+            // ignore IDB quota errors
+          }
+        }
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    handleUpdateAiBoard(targetBoard.id, (prev) => {
+      let nextGroups = [...prev.groups];
+      let targetGroup = payload.groupId
+        ? nextGroups.find((g) => g.id === payload.groupId)
+        : undefined;
+
+      if (payload.newGroupTitle?.trim()) {
+        const maxRight = nextGroups.reduce((m, g) => Math.max(m, g.x + g.width), 44);
+        const createdGroup = {
+          id: `grp-transfer-${Date.now()}`,
+          icon: '🎬',
+          title: payload.newGroupTitle.trim().slice(0, 64),
+          subtitle: 'Transferred from Video Analyzer',
+          x: Math.min(maxRight + 36, 980),
+          y: 44,
+          width: 390,
+          height: 410,
+          accentColor: '#2BB3C0',
+          createdAt: nowIso,
+        };
+        nextGroups.push(createdGroup);
+        targetGroup = createdGroup;
+      } else if (!targetGroup) {
+        targetGroup =
+          nextGroups.find((g) => /inspir/i.test(g.title)) || nextGroups[0];
+      }
+
+      let spawnX = 80;
+      let spawnY = 120;
+      const cardHeight = localMediaId || thumbnailDataUrl ? 340 : 250;
+      if (targetGroup) {
+        const members = prev.nodes.filter((n) => {
+          if (n.kind === 'chat') return false;
+          const cx = n.x + n.width / 2;
+          const cy = n.y + n.height / 2;
+          return (
+            cx >= targetGroup!.x &&
+            cx <= targetGroup!.x + targetGroup!.width &&
+            cy >= targetGroup!.y &&
+            cy <= targetGroup!.y + targetGroup!.height
+          );
+        });
+        const maxBottom = members.reduce(
+          (m, n) => Math.max(m, n.y + n.height),
+          targetGroup.y + 60
+        );
+        spawnX = targetGroup.x + 20;
+        spawnY = members.length > 0 ? maxBottom + 18 : targetGroup.y + 72;
+        const requiredHeight = Math.max(
+          targetGroup.height,
+          spawnY + cardHeight + 24 - targetGroup.y
+        );
+        nextGroups = nextGroups.map((g) =>
+          g.id === targetGroup!.id ? { ...g, height: requiredHeight } : g
+        );
+      }
+
+      const maxZ = Math.max(1, ...prev.nodes.map((n) => n.zIndex || 1)) + 1;
+      const nodeId = `node-analyzer-${Date.now()}`;
+      const newNode = {
+        id: nodeId,
+        kind: (localMediaId ? 'file' : 'note') as 'file' | 'note',
+        title,
+        x: spawnX,
+        y: spawnY,
+        width: 350,
+        height: cardHeight,
+        zIndex: maxZ,
+        accentColor: '#2BB3C0',
+        content: body,
+        highlights,
+        ...(localMediaId ? { localMediaId } : {}),
+        ...(compressionLabel ? { compressionLabel } : {}),
+        ...(thumbnailDataUrl ? { imageDataUrl: thumbnailDataUrl } : {}),
+        ...(payload.videoFile ? { fileName: payload.videoFile.name, fileMimeType: payload.videoFile.type } : {}),
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const nextEdges = [...prev.edges];
+      const primaryChat = prev.nodes.find((n) => n.kind === 'chat');
+      if (primaryChat) {
+        if (targetGroup) {
+          const alreadyWired = nextEdges.some(
+            (e) =>
+              e.sourceType === 'group' &&
+              e.sourceId === targetGroup!.id &&
+              e.targetId === primaryChat.id
+          );
+          if (!alreadyWired) {
+            nextEdges.push({
+              id: `edge-transfer-${Date.now()}`,
+              sourceId: targetGroup.id,
+              sourceType: 'group',
+              targetId: primaryChat.id,
+              label: targetGroup.title,
+            });
+          }
+        } else {
+          nextEdges.push({
+            id: `edge-transfer-${Date.now()}`,
+            sourceId: nodeId,
+            sourceType: 'node',
+            targetId: primaryChat.id,
+            label: 'Video Analysis',
+          });
+        }
+      }
+
+      return {
+        ...prev,
+        updatedAt: nowIso,
+        groups: nextGroups,
+        nodes: [...prev.nodes, newNode],
+        edges: nextEdges,
+      };
+    });
+
+    setActiveAiBoardId(targetBoard.id);
+    if (payload.openChat) {
+      setAiBoardExternalPrompt({
+        id: Date.now(),
+        toolMode: 'short-script',
+        text: `Using the transferred Video Analysis "${title}" now wired to this board, break down our strongest 3 remix angles in my brand voice and draft a shot-by-shot script matching its pacing & retention mechanics.`,
+      });
+    }
+    navigateTab('aiboard');
+  };
+
+  const handleTransferAnalyzerToNotes = (
+    analysis: VideoAnalysisResult | null,
+    videoFile: File | null
+  ) => {
+    const { title, body } = formatVideoAnalysisForTransfer(analysis, videoFile);
+    handleCreateIdeaNote({
+      title,
+      content: body,
+      category: 'film-idea',
+      priority: 'important',
+      remindAt: null,
+      pinned: true,
+    });
+    navigateTab('notes');
+  };
+
+  const handleTransferAnalyzerToCopilot = (
+    analysis: VideoAnalysisResult | null,
+    videoFile: File | null
+  ) => {
+    const { title, body } = formatVideoAnalysisForTransfer(analysis, videoFile);
+    handleSelectCopilotContext({
+      kind: 'video',
+      title,
+      subtitle: 'Transferred from Video Analyzer',
+      snippet: body.slice(0, 2600),
+    });
+    setMrCopilotOpen(true);
+  };
+
+  const handleUpdateAnalyzerResult = (updated: VideoAnalysisResult) => {
+    setAnalyzerResult(updated);
+    setSavedAnalyses((prev) => {
+      const idx = prev.findIndex((item) => item.id === updated.id);
+      if (idx === -1) return prev;
+      const next = [...prev];
+      next[idx] = updated;
+      return next;
+    });
+  };
+
+  const handleConfirmBoardImportNew = (boardTitle: string) => {
+    if (!pendingBoardImport) return;
+    const activeBrand = aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0];
+    const created = createCleanBoardWithImportedNode({
+      title: boardTitle,
+      brand: activeBrand,
+      nodeSpec: pendingBoardImport.nodeSpec,
+    });
+    handleCreateAiBoard(created.board);
+    setAiBoardSection('canvas');
+    navigateTab('aiboard');
+    setBoardFocusNodeRequest({ nodeId: created.importedNodeId, id: Date.now() });
+    setPendingBoardImport(null);
+    showBoardImportToast(`Created board "${created.board.title}"`);
+  };
+
+  const handleConfirmBoardImportExisting = (boardId: string) => {
+    if (!pendingBoardImport) return;
+    const targetBoard = aiBoards.find((b) => b.id === boardId && !b.deletedAt);
+    if (!targetBoard) return;
+    let importedNodeId = '';
+    handleUpdateAiBoard(targetBoard.id, (prev) => {
+      const placed = placeImportedNodeIntoExistingBoard(prev, pendingBoardImport.nodeSpec);
+      importedNodeId = placed.importedNodeId;
+      return placed.board;
+    });
+    setActiveAiBoardId(targetBoard.id);
+    setAiBoardSection('canvas');
+    navigateTab('aiboard');
+    if (importedNodeId) {
+      setBoardFocusNodeRequest({ nodeId: importedNodeId, id: Date.now() });
+    }
+    setPendingBoardImport(null);
+    showBoardImportToast(`Added to "${targetBoard.title}"`);
+  };
+
+  const handleImportBlueprintToBoard = async (analysis: VideoAnalysisResult) => {
+    const normalized = normalizeVisualBlueprintResult(analysis);
+    const nowIso = new Date().toISOString();
+    const bpData: VisualBlueprintBoardData = {
+      sourceAnalysisId: normalized.id,
+      videoTitle: normalized.fileName || 'Reference Video Blueprint',
+      blueprintSummary: normalized.blueprintSummary!,
+      critique: normalized.critique,
+      scenes: normalized.scenes || [],
+      ...(normalized.remixedConcept ? { remixedConcept: normalized.remixedConcept } : {}),
+      ...(normalized.remixedVoiceover ? { remixedVoiceover: normalized.remixedVoiceover } : {}),
+      importedAtIso: nowIso,
+    };
+
+    const summaryText = formatVisualBlueprintForCopilotMention(bpData).slice(0, 3600);
+    setPendingBoardImport({
+      sourceLabel: 'Video Analyzer',
+      defaultBoardTitle: bpData.videoTitle,
+      nodeSpec: {
+        kind: 'visual-blueprint',
+        title: `Blueprint: ${bpData.videoTitle}`,
+        content: summaryText,
+        width: 370,
+        height: 285,
+        accentColor: '#D6A662',
+        edgeLabel: 'Visual Blueprint',
+        highlights: [
+          `${bpData.blueprintSummary.totalCuts} visual cuts · ${bpData.blueprintSummary.averageShotLengthSec}s avg`,
+          `${bpData.blueprintSummary.hookCutsFirst3Sec} hook cuts (<3s)`,
+          bpData.remixedConcept ? `Remix: ${bpData.remixedConcept}` : bpData.blueprintSummary.pacingStyle,
+        ].filter(Boolean),
+        visualBlueprintData: bpData,
+      },
+    });
+  };
+
+  const handleAskCopilotAboutBlueprint = (node: AiBoardNode) => {
+    const bp = node.visualBlueprintData;
+    const rawTitle = (bp?.videoTitle || node.title || 'Visual Blueprint')
+      .replace(/^Blueprint:\s*/i, '')
+      .replace(/[@\r\n]+/g, ' ')
+      .trim()
+      .slice(0, 48);
+    const cleanTitle = rawTitle || 'Visual Blueprint';
+    const summarySnippet = bp
+      ? formatVisualBlueprintForCopilotMention(bp).slice(0, 2400)
+      : node.content.slice(0, 2400);
+
+    handleSelectCopilotContext({
+      kind: 'visual-blueprint',
+      id: node.id,
+      title: bp?.videoTitle || node.title,
+      subtitle: bp
+        ? `${bp.blueprintSummary.totalCuts} cuts · ${bp.blueprintSummary.averageShotLengthSec}s avg cut`
+        : 'Visual Blueprint Card',
+      snippet: summarySnippet,
+    });
+    setMrCopilotOpen(false);
+    setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+    setCopilotPendingMode({
+      id: Date.now(),
+      mode: 'general',
+      draftPrefill: `@Blueprint: ${cleanTitle} `,
+    });
+  };
+
+  const handleSendCopilotVideoToInspiration = (video: ReferenceVideoItem) => {
+    const activeBrand = aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0];
+    const embedInfo = resolveVideoEmbedInfo(video.sourceUrl);
+    const liveThumb = video.thumbnailUrl || embedInfo.thumbnailUrl;
+    setPendingBoardImport({
+      sourceLabel: 'YouTuMax AI Agent',
+      defaultBoardTitle: video.title,
+      nodeSpec: {
+        kind: 'link',
+        title: video.title,
+        content: `Creator: ${video.creatorHandle}\nHook: ${video.openingHook}\n${activeBrand?.name || 'Brand'} Fit: ${video.voiceFitReason}`,
+        platform: video.platform,
+        creatorHandle: video.creatorHandle,
+        ...(video.sourceUrl ? { sourceUrl: video.sourceUrl } : {}),
+        ...(liveThumb
+          ? { thumbnailUrl: liveThumb }
+          : { imageDataUrl: buildReferenceVideoPosterSvgDataUrl(video) }),
+        ...(video.viewsLabel ? { viewsLabel: video.viewsLabel } : {}),
+        width: 355,
+        height: 295,
+        accentColor: '#D6A662',
+        edgeLabel: 'Reference Video',
+      },
+    });
+  };
+
+  const handleDropCopilotReplyToBoard = (title: string, content: string) => {
+    setPendingBoardImport({
+      sourceLabel: 'YouTuMax AI Agent',
+      defaultBoardTitle: title,
+      nodeSpec: {
+        kind: 'output',
+        title,
+        content,
+        width: 350,
+        height: 225,
+        accentColor: '#D6A662',
+        edgeLabel: 'Copilot Strategy',
+      },
+    });
+  };
+
+  const copilotMentionCatalog = useMemo(
+    () =>
+      buildWorkspaceMentionCatalog({
+        board: aiBoards.find((b) => b.id === activeAiBoardId) || aiBoards[0] || null,
+        scripts: savedScripts,
+        brainstormSessions: brainstormHistory,
+        carouselDecks,
+        ideaNotes,
+        vaultItems: aiBoardVault,
+      }),
+    [aiBoards, activeAiBoardId, savedScripts, brainstormHistory, carouselDecks, ideaNotes, aiBoardVault]
+  );
+
+  const localWorkspaceSearchAssets = useMemo<WorkspaceSearchMatch[]>(() => {
+    const out: WorkspaceSearchMatch[] = [];
+
+    for (const script of savedScripts) {
+      if (!script?.id) continue;
+      out.push({
+        id: script.id,
+        type: 'script',
+        title: script.title || 'Untitled Script',
+        subtitle: `${script.format || script.productionFormat || 'talking_head'} · ${script.timeline?.length || 0} beats`,
+        payload: {
+          format: script.format || script.productionFormat,
+          full_spoken_script:
+            script.full_spoken_script ||
+            (script.timeline || [])
+              .map((b) => b.spokenScript)
+              .filter(Boolean)
+              .join('\n\n'),
+          timeline: script.timeline,
+        },
+      });
+    }
+
+    for (const tpl of [...aiCustomTemplates, ...BOARD_TEMPLATES]) {
+      if (!tpl?.id) continue;
+      out.push({
+        id: tpl.id,
+        type: 'template',
+        title: tpl.title,
+        subtitle: `${tpl.category} · ${tpl.formatLabel}`,
+        payload: {
+          category: tpl.category,
+          format: tpl.formatLabel,
+          description: tpl.description,
+          structure: Array.isArray(tpl.groupNames) ? tpl.groupNames.join(' -> ') : '',
+          prompt: tpl.starterPrompt,
+        },
+      });
+    }
+
+    for (const pr of sharedCustomPrompts) {
+      if (!pr?.id) continue;
+      out.push({
+        id: pr.id,
+        type: 'template',
+        title: pr.label,
+        subtitle: `${pr.command} · ${pr.category}`,
+        payload: {
+          command: pr.command,
+          description: pr.description,
+          prompt: pr.promptText,
+        },
+      });
+    }
+
+    for (const item of aiBoardVault) {
+      if (!item?.id) continue;
+      out.push({
+        id: item.id,
+        type: 'hook',
+        title: item.title,
+        subtitle: `${item.kind.toUpperCase()} · ${item.platform}`,
+        payload: {
+          content: item.content,
+          whyItWorks: item.whyItWorks,
+          platform: item.platform,
+          sourceUrl: item.sourceUrl,
+        },
+      });
+    }
+
+    const activeBoardObj = aiBoards.find((b) => b.id === activeAiBoardId) || aiBoards[0];
+    if (activeBoardObj) {
+      for (const node of activeBoardObj.nodes) {
+        if (!node?.id) continue;
+        out.push({
+          id: node.id,
+          type: 'board_item',
+          title: node.title || 'Board Note',
+          subtitle: `${node.platform || node.kind} · ${activeBoardObj.title}`,
+          payload: {
+            content: node.content,
+            highlights: node.highlights,
+            sourceUrl: node.sourceUrl,
+          },
+        });
+      }
+    }
+
+    for (const task of calendarTasks) {
+      if (!task?.id) continue;
+      out.push({
+        id: task.id,
+        type: 'timeline',
+        title: task.title,
+        subtitle: `${task.category} · ${task.dateKey}${task.completed ? ' · Done' : ''}`,
+        payload: {
+          date: task.dateKey,
+          category: task.category,
+          status: task.completed ? 'completed' : 'scheduled',
+          notes: task.notes || '',
+        },
+      });
+    }
+
+    for (const note of ideaNotes) {
+      if (!note?.id) continue;
+      out.push({
+        id: note.id,
+        type: 'timeline',
+        title: note.title || 'Priority Note',
+        subtitle: `Priority Note · ${note.category}`,
+        payload: {
+          content: note.content,
+          category: note.category,
+          status: note.status,
+        },
+      });
+    }
+
+    return out;
+  }, [
+    savedScripts,
+    aiCustomTemplates,
+    sharedCustomPrompts,
+    aiBoardVault,
+    aiBoards,
+    activeAiBoardId,
+    calendarTasks,
+    ideaNotes,
+  ]);
+
+  const fullWorkspaceSummary = useMemo(
+    () =>
+      buildFullWorkspaceContextSnapshot({
+        boards: aiBoards,
+        activeBoardId: activeAiBoardId,
+        brands: aiBoardBrands,
+        activeBrandId: activeAiBrandId,
+        vaultItems: aiBoardVault,
+        studioPosts: aiStudioPosts.map((p) => ({
+          id: p.id,
+          title: p.title,
+          status: p.status,
+          targetChannels: p.targetChannels,
+          scheduledDateKey: p.scheduledDateKey,
+          content: p.postText,
+        })),
+        customTemplates: aiCustomTemplates.map((t) => ({
+          id: t.id,
+          title: t.title,
+          category: t.category,
+          formatLabel: t.formatLabel,
+        })),
+        ideaNotes: ideaNotes.map((n) => ({
+          id: n.id,
+          title: n.title,
+          content: n.content,
+          category: n.category,
+          pinned: n.pinned,
+          updatedAt: n.updatedAt,
+        })),
+        scripts: savedScripts,
+        activeScriptId,
+        carouselDecks,
+        scoutedVideos: aiScoutedVideos.map((v) => ({
+          title: v.title,
+          creatorHandle: v.creatorHandle,
+          platform: v.platform,
+          sourceUrl: v.sourceUrl,
+          openingHook: v.openingHook,
+          visualFormula: v.visualFormula,
+        })),
+        igPulseSnapshot: igPulseState.latestSnapshot
+          ? {
+              username: igPulseState.latestSnapshot.username,
+              followersCount: igPulseState.latestSnapshot.followersCount,
+              totalViews: igPulseState.latestSnapshot.totalViews,
+              totalLikes: igPulseState.latestSnapshot.totalLikes,
+              avgEngagementRate: igPulseState.latestSnapshot.avgEngagementRate,
+              recentPosts: igPulseState.latestSnapshot.recentPosts.map((p) => ({
+                shortcode: p.shortcode,
+                title: p.title,
+                viewCount: p.viewCount,
+                likeCount: p.likeCount,
+                isVideo: p.isVideo,
+              })),
+            }
+          : null,
+        brainstormSessions: brainstormHistory.map((b) => ({
+          rawThought: b.rawThought,
+          ideas: b.ideas.map((id) => ({
+            title: id.title,
+            contrarianAngle: id.contrarianAngle,
+          })),
+        })),
+        calendarTasks: calendarTasks.map((t) => ({
+          id: t.id,
+          title: t.title,
+          dateKey: t.dateKey,
+          completed: t.completed,
+        })),
+        scriptLearnings: scriptLearnings.map((l) => ({
+          title: l.title,
+          verdictSummary: l.verdictSummary,
+          hookFormulaLearned: l.hookFormulaLearned,
+          reusableRulesForAI: l.reusableRulesForAI,
+        })),
+      }),
+    [
+      aiBoards,
+      activeAiBoardId,
+      aiBoardBrands,
+      activeAiBrandId,
+      aiBoardVault,
+      aiStudioPosts,
+      aiCustomTemplates,
+      aiScoutedVideos,
+      igPulseState.latestSnapshot,
+      brainstormHistory,
+      ideaNotes,
+      savedScripts,
+      activeScriptId,
+      carouselDecks,
+      calendarTasks,
+      scriptLearnings,
+    ]
+  );
+
+  const handleExecuteCopilotActions = (actions: CopilotWorkspaceAction[]) => {
+    const nowIso = new Date().toISOString();
+    const activeBrand = aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0];
+    const scheduleInfo = getUpcomingWeekScheduleBlock();
+
+    const validSubSections = new Set<BoardWorkspaceSection>([
+      'canvas',
+      'videos',
+      'ig-pulse',
+      'prompts',
+      'boards',
+      'vault',
+      'studio',
+      'templates',
+      'deleted',
+    ]);
+
+    for (const act of actions) {
+      if (act.type === 'save_to_vault') {
+        const lowerTitle = `${act.title} ${(act.tags || []).join(' ')}`.toLowerCase();
+        const inferredVaultKind: VaultItemKind =
+          act.vaultKind ||
+          (act.sourceUrl
+            ? 'video'
+            : lowerTitle.includes('hook') || lowerTitle.includes('cold open')
+              ? 'hook'
+              : lowerTitle.includes('carousel') || lowerTitle.includes('slide')
+                ? 'carousel'
+                : lowerTitle.includes('creator') || act.creatorHandle
+                  ? 'creator'
+                  : 'note');
+        handleAddAiVaultItem({
+          id: `vault-copilot-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          brandId: activeBrand?.id || DEFAULT_OTTERCREW_BRAND_ID,
+          kind: inferredVaultKind,
+          title: act.title,
+          platform: act.platform || 'instagram',
+          ...(act.sourceUrl ? { sourceUrl: act.sourceUrl } : {}),
+          ...(act.creatorHandle ? { creatorHandle: act.creatorHandle } : {}),
+          content: act.content || act.title,
+          whyItWorks: act.whyItWorks || 'Generated & saved by YouTuMax AI Agent',
+          tags: act.tags && act.tags.length > 0 ? act.tags : ['copilot', inferredVaultKind],
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+      } else if (act.type === 'create_board_group') {
+        const targetBoard = aiBoards.find((b) => b.id === activeAiBoardId) || aiBoards[0];
+        if (targetBoard) {
+          handleUpdateAiBoard(targetBoard.id, (prev) => {
+            const maxX = prev.groups.reduce((m, g) => Math.max(m, g.x + g.width), 40);
+            const newGrpX = prev.groups.length > 0 ? maxX + 48 : 80;
+            const newGrpY = 80;
+            const grpTitle = act.groupTitle || act.title || 'New Strategy Group';
+            const grpId = `grp-cp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+            const maxZ = Math.max(1, ...prev.nodes.map((n) => n.zIndex || 1)) + 1;
+            const starterNode = act.content
+              ? [
+                  {
+                    id: `node-cpgrp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                    kind: (act.cardKind || 'note') as 'note' | 'link' | 'output',
+                    title: act.title || grpTitle,
+                    x: newGrpX + 20,
+                    y: newGrpY + 72,
+                    width: 340,
+                    height: 210,
+                    zIndex: maxZ,
+                    accentColor: '#2BB3C0',
+                    content: act.content,
+                    createdAt: nowIso,
+                    updatedAt: nowIso,
+                  },
+                ]
+              : [];
+            const nextBoard: AiBoard = {
+              ...prev,
+              updatedAt: nowIso,
+              groups: [
+                ...prev.groups,
+                {
+                  id: grpId,
+                  title: grpTitle,
+                  x: newGrpX,
+                  y: newGrpY,
+                  width: 390,
+                  height: starterNode.length > 0 ? 330 : 280,
+                  accentColor: '#2BB3C0',
+                  createdAt: nowIso,
+                },
+              ],
+              nodes: [...prev.nodes, ...starterNode],
+            };
+            return wireAllBoardSourcesToChat(nextBoard, undefined, nowIso);
+          });
+        }
+      } else if (act.type === 'create_strategy_board') {
+        const created = createDefaultGuidedBoard({
+          brand: activeBrand,
+          boardCount: aiBoards.filter((b) => !b.deletedAt).length + 1,
+        });
+        const customized: AiBoard = {
+          ...created,
+          title: act.title || created.title,
+          description: act.whyItWorks || act.content?.slice(0, 180) || created.description,
+          nodes: act.content
+            ? [
+                ...created.nodes,
+                {
+                  id: `node-cpboard-${Date.now()}`,
+                  kind: 'note',
+                  title: `${act.title} — Campaign Brief`,
+                  x: (created.groups[0]?.x ?? 80) + 20,
+                  y: (created.groups[0]?.y ?? 80) + 74,
+                  width: 340,
+                  height: 220,
+                  zIndex: 10,
+                  accentColor: '#F28C28',
+                  content: act.content,
+                  createdAt: nowIso,
+                  updatedAt: nowIso,
+                },
+              ]
+            : created.nodes,
+        };
+        const wired = wireAllBoardSourcesToChat(customized, undefined, nowIso);
+        handleCreateAiBoard(wired);
+        setAiBoardSection('canvas');
+        setAiBoardSectionLabel('Active Board');
+      } else if (act.type === 'create_studio_post') {
+        const channels =
+          act.studioChannels && act.studioChannels.length > 0
+            ? act.studioChannels
+            : [act.platform && act.platform !== 'other' ? act.platform : 'instagram'];
+        handleSaveStudioPost({
+          id: `studio-cp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          brandId: activeBrand?.id || DEFAULT_OTTERCREW_BRAND_ID,
+          boardId: activeAiBoardId,
+          title: act.title,
+          postText: act.content || act.whyItWorks || act.title,
+          status: act.scheduledDateKey || act.targetDateKey ? 'scheduled' : 'draft',
+          targetChannels: channels,
+          ...(act.scheduledDateKey || act.targetDateKey
+            ? { scheduledDateKey: act.scheduledDateKey || act.targetDateKey }
+            : {}),
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+      } else if (act.type === 'create_board_template') {
+        const rawCat = (act.niche || '').toLowerCase();
+        const category: BoardTemplate['category'] = rawCat.includes('funnel') || rawCat.includes('sales')
+          ? 'Sales'
+          : rawCat.includes('carousel')
+            ? 'Carousels'
+            : rawCat.includes('youtube')
+              ? 'YouTube'
+              : rawCat.includes('ad') || rawCat.includes('hook')
+                ? 'Ads & Hooks'
+                : rawCat.includes('newsletter') || rawCat.includes('vsl')
+                  ? 'Newsletters & VSLs'
+                  : rawCat.includes('copy')
+                    ? 'Copywriting'
+                    : rawCat.includes('reel') || rawCat.includes('tiktok')
+                      ? 'IG Reels / TikTok'
+                      : 'Marketing';
+        handleSaveCustomBoardTemplate({
+          id: `tpl-cp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: act.title,
+          category,
+          formatLabel: 'Custom AI Template',
+          description:
+            act.whyItWorks ||
+            `Custom workflow template generated by YouTuMax AI Agent for ${activeBrand?.name || 'your brand'}.`,
+          starterPrompt:
+            act.content || `Use all connected notes and inspiration to execute "${act.title}".`,
+          groupNames: [act.groupTitle || 'Inspiration & Swipes', 'Execution & Hooks'],
+          sampleCardTitle: `${act.title} — Blueprint`,
+          sampleCardContent: act.content || act.whyItWorks || act.title,
+          toolMode: 'chat',
+          tags: act.tags && act.tags.length > 0 ? act.tags : ['custom', 'copilot'],
+          authorName: activeBrand?.name || 'Creator Studio',
+        });
+      } else if (act.type === 'create_brand_profile') {
+        const cleanHandle = (act.creatorHandle || `@${act.title.toLowerCase().replace(/[^a-z0-9]+/g, '')}`).slice(0, 40);
+        const newBrand: BrandProfile = {
+          id: `brand-cp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: act.title,
+          handle: cleanHandle.startsWith('@') ? cleanHandle : `@${cleanHandle}`,
+          niche: act.niche || activeBrand?.niche || 'Creator Storytelling',
+          avatarColor: '#2BB3C0',
+          socialLinks: { instagram: '', youtube: '', tiktok: '', linkedin: '', website: '' },
+          voiceSummary: act.voiceSummary || act.content || activeBrand?.voiceSummary || 'Sharp, practical, authentic creator voice.',
+          toneAttributes: act.tags && act.tags.length > 0 ? act.tags : ['Direct', 'Visual-First', 'Authentic'],
+          speakingStyle: activeBrand?.speakingStyle || 'Punchy spoken cadence with visual proof.',
+          topPhrases: act.tags && act.tags.length > 0 ? act.tags : ['Show proof first', 'Cut the fluff'],
+          targetAudience: activeBrand?.targetAudience || 'Ambitious creators & builders',
+          coreOffer: act.whyItWorks || activeBrand?.coreOffer || 'Signature content ecosystem',
+          avoidRules: ['Generic AI hype', 'Clickbait without payoff'],
+          sampleScripts: [],
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        handleSaveAiBrand(newBrand);
+        setActiveAiBrandId(newBrand.id);
+      } else if (act.type === 'create_board_card') {
+        const targetBoard = aiBoards.find((b) => b.id === activeAiBoardId && !b.deletedAt) || aiBoards[0];
+        if (targetBoard) {
+          let insertedId = '';
+          handleUpdateAiBoard(targetBoard.id, (prev) => {
+            const placed = placeImportedNodeIntoExistingBoard(prev, {
+              kind: act.cardKind || 'note',
+              title: act.title,
+              content: act.content || act.whyItWorks || act.title,
+              ...(act.sourceUrl ? { sourceUrl: act.sourceUrl } : {}),
+              width: 350,
+              height: 225,
+              accentColor: '#D6A662',
+              edgeLabel: act.groupTitle || 'Agent Card',
+            });
+            insertedId = placed.importedNodeId;
+            return placed.board;
+          });
+          if (insertedId) {
+            setBoardFocusNodeRequest({ nodeId: insertedId, id: Date.now() });
+          }
+          showBoardImportToast(`Added "${act.title}" to "${targetBoard.title}"`);
+        }
+      } else if (act.type === 'wire_all_board_sources') {
+        const targetBoard = aiBoards.find((b) => b.id === activeAiBoardId) || aiBoards[0];
+        if (targetBoard) {
+          handleUpdateAiBoard(targetBoard.id, (prev) =>
+            wireAllBoardSourcesToChat(prev, undefined, nowIso)
+          );
+        }
+      } else if (act.type === 'create_idea_note') {
+        handleCreateIdeaNote({
+          title: act.title,
+          content: act.content || act.whyItWorks || act.title,
+          category: 'film-idea',
+          priority: 'important',
+          remindAt: null,
+          pinned: true,
+        });
+      } else if (act.type === 'create_script_draft') {
+        handleCreateScriptFromAiBoard(act.title, act.content || act.title);
+        const dateKey = act.targetDateKey || act.scheduledDateKey;
+        if (dateKey) {
+          handleScheduleCalendarFromAiBoard({
+            dateKey,
+            title: act.title,
+            notes: act.content || 'Scheduled by YouTuMax AI Agent',
+          });
+        }
+      } else if (act.type === 'move_or_schedule_item') {
+        const targetDateKey =
+          act.targetDateKey || act.scheduledDateKey || scheduleInfo.nextMondayKey;
+        const query = (
+          act.sourceItemTitle ||
+          act.title ||
+          copilotContext?.title ||
+          savedScripts[0]?.title ||
+          'Script Shoot'
+        )
+          .trim()
+          .toLowerCase();
+
+        // 1. Check if an existing calendarTask matches
+        const existingTask =
+          calendarTasksRef.current.find(
+            (t) =>
+              (copilotContext?.kind === 'calendar-task' && t.id === copilotContext.id) ||
+              t.title.toLowerCase().includes(query) ||
+              query.includes(t.title.toLowerCase())
+          ) || null;
+
+        if (existingTask) {
+          handleUpdateCalendarTask(existingTask.id, {
+            dateKey: targetDateKey,
+            ...(act.content ? { notes: act.content.slice(0, 1000) } : {}),
+          });
+        } else {
+          // 2. Match against savedScripts or carouselDecks and create/move onto targetDateKey
+          const matchedScript =
+            savedScripts.find(
+              (s) =>
+                (copilotContext?.kind === 'script' && s.id === copilotContext.id) ||
+                s.title.toLowerCase().includes(query) ||
+                query.includes(s.title.toLowerCase())
+            ) || savedScripts[0];
+
+          const itemTitle =
+            act.sourceItemTitle ||
+            matchedScript?.title ||
+            copilotContext?.title ||
+            act.title ||
+            'Scheduled Script';
+
+          handleCreateCalendarTask({
+            dateKey: targetDateKey,
+            title: itemTitle,
+            notes:
+              act.content ||
+              (matchedScript ? `Linked script: ${matchedScript.title} (${matchedScript.targetLength})` : 'Moved by YouTuMax AI Agent'),
+            category: 'post',
+            priority: 'important',
+            ...(matchedScript ? { linkedScriptId: matchedScript.id } : {}),
+          });
+        }
+        setHomeFocusedDateKey(targetDateKey);
+      } else if (act.type === 'create_carousel_draft') {
+        handleCreateCarouselFromAiBoard(act.title, act.content || act.title);
+      } else if (act.type === 'schedule_calendar_post') {
+        const targetDate = act.scheduledDateKey || act.targetDateKey || scheduleInfo.todayKey;
+        handleScheduleCalendarFromAiBoard({
+          dateKey: targetDate,
+          title: act.title,
+          notes: act.content || act.whyItWorks || 'Scheduled via YouTuMax AI Agent',
+        });
+        setHomeFocusedDateKey(targetDate);
+      } else if (act.type === 'run_brainstorm') {
+        const rawBody = act.content || act.whyItWorks || act.title;
+        handleCreateIdeaNote({
+          title: `Brainstorm: ${act.title}`,
+          content: rawBody,
+          category: 'film-idea',
+          priority: 'important',
+          remindAt: null,
+          pinned: true,
+        });
+        const lines = rawBody
+          .split('\n')
+          .map((l) => l.replace(/^[\-*#\d.)\s]+/, '').trim())
+          .filter((l) => l.length > 8);
+        const sessionIdeas: BrainstormIdea[] = (lines.length > 0 ? lines.slice(0, 4) : [act.title]).map(
+          (line, idx) => ({
+            id: `bs-cp-${Date.now()}-${idx}`,
+            title: line.slice(0, 90),
+            subtitle: `YouTuMax AI Agent Brainstorm Concept #${idx + 1}`,
+            contrarianAngle: line,
+            visualHookConcept: 'High-contrast 0-3s visual pattern interrupt + tight talking-head cut',
+            secretSauceTwist: 'Anchored to active Brand Voice DNA and wired board context',
+            whyOriginal: 'Synthesized live from Brand Voice DNA and wired workspace context',
+            nextDayBridge: 'Save this breakdown for Part 2',
+            targetLength: '45s',
+          })
+        );
+        const newSession: BrainstormSession = {
+          id: `bs-session-cp-${Date.now()}`,
+          rawThought: act.title,
+          niche: activeBrand?.niche || 'Filmmaking & Visual Storytelling',
+          questions: [],
+          ideas: sessionIdeas,
+          updatedAt: nowIso,
+        };
+        setBrainstormHistory((prev) => [newSession, ...prev].slice(0, 30));
+      } else if (act.type === 'activate_or_train_skill') {
+        const needle = (act.skillName || act.title || '').toLowerCase();
+        const existingSkill = aiCustomSkills.find(
+          (s) =>
+            s.name.toLowerCase().includes(needle) ||
+            needle.includes(s.name.toLowerCase())
+        );
+        if (existingSkill) {
+          setActiveAiSkillId(existingSkill.id);
+        } else {
+          const newSkill = sanitizeCustomSkillForCloud({
+            id: `skill-${Date.now()}`,
+            name: act.skillName || act.title || 'Custom Specialist Skill',
+            tagline: 'Trained directly from YouTuMax AI Agent conversation',
+            userPrompt: act.skillPrompt || act.content || act.title,
+            scope: 'today',
+            dateKey: nowIso.slice(0, 10),
+            researchSummary:
+              act.content ||
+              `Acting as an elite specialist in ${act.skillName || act.title}: combining domain mastery, signature visual/verbal frameworks, and high-retention execution.`,
+            corePrinciples: [
+              `Operate at top-1% practitioner level in ${act.skillName || act.title}.`,
+              'Ground every hook, scene, and spoken line in concrete sensory proof.',
+              'Match the creator Brand Voice DNA seamlessly.',
+            ],
+            frameworks: [
+              {
+                title: `${act.skillName || act.title} Execution Loop`,
+                steps: ['Hook & Sensory Setup', 'Core Specialist Mechanism', 'Visual/Verbal Payoff'],
+              },
+            ],
+            signatureTechniques: ['High-contrast opening tension', 'Precision pacing & rhythm'],
+            antiPatterns: ['Generic surface-level advice', 'Robotic AI filler'],
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          });
+          handleSaveTrainedSkill(newSkill, true);
+        }
+      } else if (act.type === 'navigate_view' && act.targetView) {
+        const v = act.targetView.toLowerCase();
+        const sub = (act.targetSubSection || '').toLowerCase() as BoardWorkspaceSection;
+        if (v === 'aiboard') {
+          if (sub && validSubSections.has(sub)) {
+            setAiBoardSection(sub);
+          }
+          navigateTab('aiboard');
+        } else if (v === 'studio') {
+          if (sub === ('pipeline' as unknown as BoardWorkspaceSection)) {
+            setStudioViewMode('pipeline');
+            navigateTab('studio');
+          } else if (sub === ('editor' as unknown as BoardWorkspaceSection)) {
+            setStudioViewMode('editor');
+            navigateTab('studio', { studioScreen: 'editor' });
+          } else {
+            navigateTab('studio');
+          }
+        } else if (
+          v === 'home' ||
+          v === 'brainstorm' ||
+          v === 'notes' ||
+          v === 'storyboard' ||
+          v === 'carousels' ||
+          v === 'analyzer' ||
+          v === 'sound'
+        ) {
+          navigateTab(v as ActiveTab);
+        } else if (v === 'vault' || v === 'library') {
+          if (sub === 'vault') {
+            setAiBoardSection('vault');
+            navigateTab('aiboard');
+          } else {
+            navigateTab('library', { libraryTab: 'vault' });
+          }
+        }
+      }
+    }
+  };
+
+  const copilotActiveViewContext = useMemo(() => {
+    const viewLabel =
+      activeTab === 'aiboard'
+        ? !aiBoardSectionLabel ||
+          aiBoardSectionLabel === 'AI Agent Board' ||
+          aiBoardSectionLabel === 'Active Board'
+          ? 'AI Agent Board'
+          : `AI Agent Board · ${aiBoardSectionLabel}`
+        : activeTab === 'videoradar'
+          ? 'VideoRadar · Discovery Feed'
+          : activeTab === 'tracked'
+            ? 'Tracked Creators'
+            : activeTab === 'schedule' || activeTab === 'home'
+              ? 'Schedule & Focus · Planner'
+              : activeTab === 'notes'
+                ? 'Schedule & Focus · Priority Notes'
+                : activeTab === 'performance'
+                  ? 'My Channel Performance'
+                  : activeTab === 'vault' || activeTab === 'library'
+                    ? 'Saved Vault & Hooks'
+                    : activeTab === 'profile'
+                      ? 'Profile & Brand DNA'
+                      : activeTab === 'system-status'
+                        ? 'System Status'
+                        : activeTab === 'studio'
+                          ? 'Script Studio · Editor'
+                          : activeTab === 'carousels'
+                            ? 'Carousel Studio'
+                            : activeTab === 'analyzer'
+                              ? analyzerMode === 'script-learning'
+                                ? 'Script Analyzer · Learnings'
+                                : 'Video Analyzer · Breakdown'
+                              : String(activeTab).toUpperCase();
+    const activeCarousel =
+      carouselDecks.find((d) => d.id === activeCarouselDeckId) || carouselDecks[0] || null;
+    return buildActiveViewContext({
+      activePage: activeTab,
+      activeViewLabel: viewLabel,
+      activeScript,
+      activeVisualBlueprint: analyzerResult,
+      activeVisualBlueprintId: analyzerResult?.id || null,
+      activeVisualBlueprintTitle:
+        analyzerResult?.fileName || analyzerResult?.remixedConcept || null,
+      activeCarousel,
+      selectedContext: copilotContext
+        ? {
+            kind: copilotContext.kind,
+            id: copilotContext.id,
+            title: copilotContext.title,
+            summary: copilotContext.snippet,
+          }
+        : null,
+    });
+  }, [
+    activeTab,
+    aiBoardSectionLabel,
+    analyzerMode,
+    activeScript,
+    analyzerResult,
+    carouselDecks,
+    activeCarouselDeckId,
+    copilotContext,
+  ]);
+
+  const copilotUndoSnapshotsRef = useRef<
+    Map<
+      string,
+      {
+        savedScripts: ScriptBlueprint[];
+        activeScriptId: string;
+        carouselDecks: CarouselDeck[];
+        activeCarouselDeckId: string;
+        analyzerResult: VideoAnalysisResult | null;
+        aiBoards: AiBoard[];
+        aiStudioPosts: StudioPostProject[];
+        creatorMemory: CreatorMemoryStore;
+      }
+    >
+  >(new Map());
+
+  const handleApplyCopilotAgentMutations = (
+    mutations: CopilotStructuredMutation[]
+  ): { undoSnapshotId?: string; undoLabel?: string } | void => {
+    if (!Array.isArray(mutations) || mutations.length === 0) return;
+    const undoSnapshotId = `undo-c2-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    copilotUndoSnapshotsRef.current.set(undoSnapshotId, {
+      savedScripts: JSON.parse(JSON.stringify(savedScripts)),
+      activeScriptId,
+      carouselDecks: JSON.parse(JSON.stringify(carouselDecks)),
+      activeCarouselDeckId,
+      analyzerResult: analyzerResult ? JSON.parse(JSON.stringify(analyzerResult)) : null,
+      aiBoards: JSON.parse(JSON.stringify(aiBoards)),
+      aiStudioPosts: JSON.parse(JSON.stringify(aiStudioPosts)),
+      creatorMemory: JSON.parse(JSON.stringify(creatorMemory)),
+    });
+
+    const nowIso = new Date().toISOString();
+
+    for (const mut of mutations) {
+      if (mut.kind === 'upsert_script' && mut.scriptPayload) {
+        const sp = mut.scriptPayload;
+        const targetId = sp.id || `script-c2-${Date.now()}`;
+        const existing = savedScripts.find((s) => s.id === targetId);
+        const timeline: ScriptBlueprint['timeline'] = (sp.beats || []).map((b, idx) => ({
+          id: `beat-${idx + 1}-${Date.now()}`,
+          timeSegment: b.timeRange || `${idx * 3}-${(idx + 1) * 3}s`,
+          section: idx === 0 ? 'Hook' : idx === (sp.beats?.length || 1) - 1 ? 'Payoff & CTA' : `Beat ${idx + 1}`,
+          visualCue: [b.visualCue || 'Medium shot', b.bRollIdeas ? `B-Roll: ${b.bRollIdeas}` : '']
+            .filter(Boolean)
+            .join(' · '),
+          onScreenText: b.onScreenText || '',
+          spokenScript: b.spokenLine || '',
+          ...(b.cameraAndFraming ? { cameraAndFraming: b.cameraAndFraming } : {}),
+          ...(b.actionAndLighting ? { actionAndLighting: b.actionAndLighting } : {}),
+          ...(b.audioOrCutCue ? { audioOrCutCue: b.audioOrCutCue } : {}),
+          ...(b.voiceover ? { voiceover: b.voiceover } : {}),
+          ...(b.notesOrDeliverable ? { notesOrDeliverable: b.notesOrDeliverable } : {}),
+        }));
+        const firstBeat = timeline[0];
+        if (existing) {
+          const updated: ScriptBlueprint = {
+            ...existing,
+            title: sp.title || existing.title,
+            targetLength: sp.targetLength || existing.targetLength,
+            goal: sp.episodeGoal || existing.goal,
+            ...(sp.productionFormat ? { productionFormat: sp.productionFormat } : {}),
+            ...(sp.audioDirection ? { audioDirection: sp.audioDirection } : {}),
+            textHooks: firstBeat
+              ? [
+                  {
+                    id: `hook-c2-${Date.now()}`,
+                    style: 'curious',
+                    label: 'Voice-DNA Hook',
+                    text: firstBeat.onScreenText || firstBeat.spokenScript || sp.title,
+                  },
+                  ...(existing.textHooks || []).slice(1, 3),
+                ]
+              : existing.textHooks,
+            timeline: timeline.length > 0 ? timeline : existing.timeline,
+            updatedAt: nowIso,
+          };
+          handleUpdateScript(updated);
+          handleSelectScript(updated.id);
+        } else {
+          const maxDay = savedScripts.reduce((m, s) => Math.max(m, s.dayNumber || 0), 0);
+          const blank = createBlankBlueprint(maxDay + 1);
+          const created: ScriptBlueprint = {
+            ...blank,
+            id: targetId,
+            title: sp.title || 'Voice-DNA Script Draft',
+            targetLength: sp.targetLength || '30s',
+            goal: sp.episodeGoal || sp.title || 'High-retention short-form episode',
+            ...(sp.productionFormat ? { productionFormat: sp.productionFormat } : {}),
+            ...(sp.audioDirection ? { audioDirection: sp.audioDirection } : {}),
+            productionStage: 'scripted',
+            textHooks: [
+              {
+                id: `hook-c2-${Date.now()}`,
+                style: 'curious',
+                label: 'Voice-DNA Hook',
+                text: firstBeat?.onScreenText || firstBeat?.spokenScript || sp.title || 'Voice-DNA Hook',
+              },
+            ],
+            timeline: timeline.length > 0 ? timeline : blank.timeline,
+            updatedAt: nowIso,
+          };
+          setSavedScripts((prev) => [created, ...prev]);
+          handleSelectScript(created.id);
+          persistScriptDebounced(created);
+        }
+      } else if (mut.kind === 'upsert_carousel' && mut.carouselPayload) {
+        const cp = mut.carouselPayload;
+        const targetId = cp.id || `carousel-c2-${Date.now()}`;
+        const existing = carouselDecks.find((d) => d.id === targetId);
+        const mappedSlides = sanitizeCarouselSlides(
+          (cp.slides || []).map((sl, idx) => ({
+            id: `slide-c2-${idx + 1}-${Date.now()}`,
+            slideNumber: sl.slideNumber || idx + 1,
+            role: sl.role || (idx === 0 ? 'Hook' : idx === 6 ? 'CTA' : 'Insight'),
+            headline: sl.headline || `Slide ${idx + 1}`,
+            bodyCopy: sl.body || '',
+            visualDirection: sl.visualCue || 'High-contrast editorial layout',
+            layoutCue: idx === 0 ? 'SWIPE →' : `${idx + 1}/7`,
+          }))
+        );
+        const baseDeck: CarouselDeck = existing
+          ? {
+              ...existing,
+              title: cp.title || existing.title,
+              subtitle: cp.subtitle || existing.subtitle,
+              slides: mappedSlides,
+              updatedAt: nowIso,
+            }
+          : {
+              ...createBlankCarouselDeck(mappedSlides.length || 7),
+              id: targetId,
+              title: cp.title || '7-Slide Carousel Draft',
+              subtitle: cp.subtitle || cp.title || '7-Slide Authority Carousel',
+              slides: mappedSlides,
+              updatedAt: nowIso,
+            };
+        const styled = populateDeckSlideDesignsFromCopy(baseDeck);
+        handleSaveCarouselDeck(styled);
+        setActiveCarouselDeckId(styled.id);
+      } else if (mut.kind === 'upsert_stories' && mut.storiesPayload) {
+        const st = mut.storiesPayload;
+        const formattedFrames = (st.frames || [])
+          .map(
+            (f) =>
+              `Frame ${f.frameNumber} (${f.frameRole}):\n• On-Screen: ${f.onScreenText}\n• Direction: ${f.spokenOrVisualDirection}\n• Sticker: ${f.interactiveSticker}`
+          )
+          .join('\n\n');
+        handleSaveStudioPost({
+          id: st.id || `stories-c2-${Date.now()}`,
+          brandId: activeAiBrandId || DEFAULT_OTTERCREW_BRAND_ID,
+          boardId: activeAiBoardId,
+          title: st.title || 'Instagram Story Sequence',
+          postText: formattedFrames,
+          status: 'draft',
+          targetChannels: ['instagram'],
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+      } else if (mut.kind === 'remix_blueprint' && mut.blueprintRemixPayload && analyzerResult) {
+        const rp = mut.blueprintRemixPayload;
+        const updateMap = new Map(
+          (rp.sceneUpdates || []).map((u) => [Number(u.sceneNumber), u])
+        );
+        const updatedScenes = (analyzerResult.scenes || []).map((sc, idx) => {
+          const num = Number(sc.sceneNumber) || idx + 1;
+          const patch = updateMap.get(num);
+          if (!patch) return sc;
+          return {
+            ...sc,
+            yourRecreation: patch.yourRecreation || sc.yourRecreation,
+            onScreenText: patch.onScreenText || sc.onScreenText,
+            ...(patch.spokenLine
+              ? { cutAndAudioTrigger: `${sc.cutAndAudioTrigger || ''} · VO: ${patch.spokenLine}`.trim() }
+              : {}),
+          };
+        });
+        handleUpdateAnalyzerResult({
+          ...analyzerResult,
+          remixedConcept: rp.concept,
+          scenes: updatedScenes,
+        });
+      } else if (mut.kind === 'pin_board_card' && mut.boardCardPayload) {
+        const bp = mut.boardCardPayload;
+        const activeBrand = aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0];
+        const nodeSpec = {
+          kind: (bp.cardKind || 'note') as AiBoardNode['kind'],
+          title: bp.title,
+          content: bp.content,
+          width: 355,
+          height: 240,
+          accentColor: '#D6A662',
+          edgeLabel: bp.groupTitle || 'Agent Note',
+        };
+        if (bp.targetBoard === 'new') {
+          const created = createCleanBoardWithImportedNode({
+            title: bp.newBoardTitle || bp.title,
+            brand: activeBrand,
+            nodeSpec,
+          });
+          handleCreateAiBoard(created.board);
+          setBoardFocusNodeRequest({ nodeId: created.importedNodeId, id: Date.now() });
+          showBoardImportToast(`Created board "${created.board.title}"`);
+        } else {
+          const targetBoard =
+            (bp.boardId && aiBoards.find((b) => b.id === bp.boardId && !b.deletedAt)) ||
+            aiBoards.find((b) => b.id === activeAiBoardId && !b.deletedAt) ||
+            aiBoards[0];
+          if (targetBoard) {
+            let insertedId = '';
+            handleUpdateAiBoard(targetBoard.id, (prev) => {
+              const placed = placeImportedNodeIntoExistingBoard(prev, nodeSpec);
+              insertedId = placed.importedNodeId;
+              return placed.board;
+            });
+            setActiveAiBoardId(targetBoard.id);
+            if (insertedId) {
+              setBoardFocusNodeRequest({ nodeId: insertedId, id: Date.now() });
+            }
+            showBoardImportToast(`Added "${bp.title}" to "${targetBoard.title}"`);
+          }
+        }
+      } else if (mut.kind === 'send_to_filming_mode' && mut.filmingModePayload) {
+        const fp = mut.filmingModePayload;
+        if (fp.source === 'blueprint' && analyzerResult) {
+          setFilmingScriptId(null);
+          setFilmingBlueprintOrderMode(fp.orderMode || 'setup-grouped');
+          setFilmingVisualBlueprint(normalizeVisualBlueprintResult(analyzerResult));
+        } else {
+          const targetScriptId =
+            (fp.sourceId && savedScripts.some((s) => s.id === fp.sourceId) ? fp.sourceId : null) ||
+            activeScriptId;
+          setFilmingVisualBlueprint(null);
+          setFilmingScriptId(targetScriptId);
+        }
+      } else if (mut.kind === 'update_creator_memory' && mut.creatorMemoryPayload) {
+        handleUpdateCreatorMemory(mut.creatorMemoryPayload.store);
+      }
+    }
+
+    return {
+      undoSnapshotId,
+      undoLabel: 'Undo AI Edit',
+    };
+  };
+
+  const handleUndoCopilotAgentEdit = (undoSnapshotId: string) => {
+    const snap = copilotUndoSnapshotsRef.current.get(undoSnapshotId);
+    if (!snap) return;
+    setSavedScripts(snap.savedScripts);
+    setActiveScriptId(snap.activeScriptId);
+    setCarouselDecks(snap.carouselDecks);
+    setActiveCarouselDeckId(snap.activeCarouselDeckId);
+    setAnalyzerResult(snap.analyzerResult);
+    setAiBoards(snap.aiBoards);
+    setAiStudioPosts(snap.aiStudioPosts);
+    handleUpdateCreatorMemory(snap.creatorMemory);
+    setFilmingVisualBlueprint(null);
+    setFilmingScriptId(null);
+  };
+
+  const handleNavigateCopilotAssetLink = (
+    assetLink: CopilotStructuredMutation['assetLink']
+  ) => {
+    if (!assetLink) return;
+    if (assetLink.kind === 'script') {
+      if (assetLink.id && savedScripts.some((s) => s.id === assetLink.id)) {
+        handleSelectScript(assetLink.id, true);
+      }
+      navigateTab('studio', { studioScreen: 'editor' });
+    } else if (assetLink.kind === 'carousel') {
+      if (assetLink.id && carouselDecks.some((d) => d.id === assetLink.id)) {
+        setActiveCarouselDeckId(assetLink.id);
+      }
+      navigateTab('carousels', { carouselMode: 'photo-designer' });
+    } else if (assetLink.kind === 'stories' || assetLink.kind === 'board') {
+      setAiBoardSection(assetLink.kind === 'stories' ? 'studio' : 'canvas');
+      navigateTab('aiboard');
+    } else if (assetLink.kind === 'visual-blueprint') {
+      setAnalyzerMode('video');
+      navigateTab('analyzer');
+    } else if (assetLink.kind === 'filming-mode') {
+      if (analyzerResult && (analyzerResult.scenes || []).length > 0 && activeTab === 'analyzer') {
+        setFilmingScriptId(null);
+        setFilmingBlueprintOrderMode('setup-grouped');
+        setFilmingVisualBlueprint(normalizeVisualBlueprintResult(analyzerResult));
+      } else {
+        setFilmingVisualBlueprint(null);
+        setFilmingScriptId(activeScriptId);
+      }
+    } else if (assetLink.kind === 'creator-memory') {
+      setSettingsModalOpen(true);
+    }
+  };
+
+  const handleOpenActionReceipt = (receipt: AgentActionReceiptItem) => {
+    const page = receipt?.targetView || receipt?.destination?.page;
+    const tabName = receipt?.tabName || receipt?.destination?.tabName;
+    const scriptId =
+      receipt?.scriptBlueprint?.id ||
+      receipt?.destination?.scriptId ||
+      (page === 'studio' ? receipt?.itemId : undefined);
+    if (!page) return;
+    if (page === 'home') {
+      if (tabName) {
+        setFocusedTimelineTab(tabName);
+      }
+      navigateTab('schedule');
+      return;
+    }
+    if (page === 'aiboard') {
+      setAiBoardSection('canvas');
+      navigateTab('aiboard');
+      return;
+    }
+    if (page === 'studio') {
+      if (scriptId && savedScripts.some((s) => s.id === scriptId)) {
+        handleSelectScript(scriptId, true);
+      }
+      navigateTab('studio', { studioScreen: 'editor' });
+      return;
+    }
+    if (page === 'radar') {
+      const targetShortcode = receipt.shortcode || receipt.destination?.shortcode || null;
+      const targetSearchQuery = receipt.searchQuery || null;
+      if (targetSearchQuery) {
+        setFocusedRadarSearchQuery(targetSearchQuery);
+        setFocusedRadarReelShortcode(null);
+      } else if (targetShortcode) {
+        setFocusedRadarReelShortcode(targetShortcode);
+        setFocusedRadarSearchQuery(null);
+      }
+      navigateTab('videoradar');
+      return;
+    }
+    if (page === 'vault') {
+      navigateTab('vault');
+    }
+  };
+
+  const handleConfirmCopilotDestructiveAction = (confirmItem: CopilotPendingConfirmation) => {
+    if (confirmItem.toolName === 'delete_board_card') {
+      const targetBoard = aiBoards.find((b) => b.id === activeAiBoardId) || aiBoards[0];
+      if (!targetBoard) return;
+      const targetId = String(confirmItem.targetId || '').trim();
+      const targetTitle = String(confirmItem.targetTitle || '').toLowerCase();
+      handleUpdateAiBoard(targetBoard.id, (prev) => ({
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        nodes: prev.nodes.filter((n) => {
+          if (targetId && n.id === targetId) return false;
+          if (targetTitle && n.title.toLowerCase().includes(targetTitle)) return false;
+          return true;
+        }),
+      }));
+    } else if (confirmItem.toolName === 'create_or_update_script') {
+      const payload = confirmItem.payload || {};
+      handleApplyCopilotAgentMutations([
+        {
+          id: `mut-confirmed-${Date.now()}`,
+          kind: 'upsert_script',
+          title: String(payload.title || confirmItem.targetTitle || 'Confirmed Script Update'),
+          targetId: confirmItem.targetId,
+          isUpdate: true,
+          scriptPayload: {
+            id: confirmItem.targetId,
+            title: String(payload.title || confirmItem.targetTitle || 'Updated Script'),
+            targetLength: String(payload.targetLength || '30s'),
+            episodeGoal: String(payload.episodeGoal || ''),
+            beats: Array.isArray(payload.beats) ? (payload.beats as any) : [],
+          },
+          assetLink: {
+            kind: 'script',
+            id: confirmItem.targetId,
+            label: `Open Script: ${String(payload.title || confirmItem.targetTitle)}`,
+            targetView: 'studio',
+          },
+        },
+      ]);
+    }
+  };
+
+  const handleTriggerNextMoveChip = (chip: NextMoveActionChip) => {
+    if (chip.actionKind === 'open-filming-mode') {
+      if (analyzerResult && (analyzerResult.scenes || []).length > 0 && activeTab === 'analyzer') {
+        setFilmingScriptId(null);
+        setFilmingBlueprintOrderMode('setup-grouped');
+        setFilmingVisualBlueprint(normalizeVisualBlueprintResult(analyzerResult));
+      } else {
+        setFilmingVisualBlueprint(null);
+        setFilmingScriptId(activeScriptId);
+      }
+      return;
+    }
+    const promptText =
+      chip.prompt ||
+      `Execute next move: ${chip.label}`;
+    if (isStudioAiAgent) {
+      setMrCopilotOpen(false);
+      setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+    } else {
+      setMrCopilotOpen(true);
+    }
+    setCopilotPendingMode({
+      id: Date.now(),
+      mode: 'general',
+      autoPrompt: promptText,
+    });
+  };
+
+  const handleDissectGlobalReelIntoScript = ({
+    reel,
+    videoUrl,
+    transcript,
+    breakdown,
+  }: DissectReelPayload) => {
+    const resolvedBreakdown = breakdown || normalizeReelAiBreakdown(reel.ai_breakdown);
+    const breakdownSection = resolvedBreakdown
+      ? [
+          `\nSAVED AI VIDEO BREAKDOWN:`,
+          `- Hook Mechanics: ${resolvedBreakdown.hookMechanics}`,
+          `- Pacing & Retention Beats: ${resolvedBreakdown.pacingAndRetentionBeats.join(' | ')}`,
+          `- Visual, Lighting & Editing Style: ${resolvedBreakdown.visualLightingEditingStyle}`,
+          `- Story Structure: ${resolvedBreakdown.storyStructure}`,
+          `- Why It Outperformed: ${resolvedBreakdown.whyItOutperformed}`,
+          `- Reusable Takeaway: ${resolvedBreakdown.reusableTakeaway}`,
+        ].join('\n')
+      : '';
+
+    const promptLines = [
+      `Dissect this winning Instagram Reel into a fresh, original short-form script adapted to my voice and niche:`,
+      `- Title: "${reel.title}"`,
+      `- Creator: @${reel.creator_handle}`,
+      `- Instagram Permalink: ${reel.permalink}`,
+      videoUrl ? `- Permanent HD Video Stream (R2): ${videoUrl}` : '',
+      `- Performance: ${formatOutlierMultiplier(reel.outlier_score)} outlier · ${formatCompactMetric(reel.views)} views · ${formatEngagementPercent(reel.engagement_rate)} engagement (${formatCompactMetric(reel.likes)} likes, ${formatCompactMetric(reel.comments)} comments)`,
+      reel.caption ? `\nCAPTION:\n${reel.caption.trim().slice(0, 1400)}` : '',
+      transcript ? `\nSPOKEN TRANSCRIPT:\n${transcript.trim().slice(0, 2200)}` : '',
+      breakdownSection,
+      `\nBreak down why the opening hook, pacing, and structural payoff outperformed the channel median, then write a complete beat-by-beat script I can film next.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    handleTriggerNextMoveChip({
+      id: `dissect-reel-${reel.shortcode}-${Date.now()}`,
+      label: `Dissect "${reel.title}"`,
+      prompt: promptLines,
+      actionKind: 'dissect-winner-script',
+    });
+  };
+
+  const handleSendReelToVideoAnalyzer = ({
+    reel,
+    videoUrl,
+    transcript,
+    breakdown,
+  }: ReelWorkspaceTransferPayload) => {
+    const resolvedBreakdown = breakdown || normalizeReelAiBreakdown(reel.ai_breakdown);
+    const safeVideoUrl =
+      getSafeR2MediaUrl(videoUrl || reel.video_r2_url) ||
+      `/api/reels/${encodeURIComponent(reel.shortcode)}/stream`;
+    const safeThumbUrl =
+      getSafeR2MediaUrl(reel.thumb_r2_url) ||
+      `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`;
+    const safePermalink = getSafeInstagramPermalink(reel.permalink, reel.shortcode);
+    const cleanTranscript = (transcript || reel.transcript || '').trim();
+
+    setAnalyzerFile(null);
+    setAnalyzerError(null);
+    setAnalyzerJob(null);
+    setAnalyzerPreviewUrl(safeVideoUrl);
+    setAnalyzerLinkMeta({
+      platform: 'instagram',
+      shortcode: reel.shortcode,
+      canonicalUrl: safePermalink,
+      creatorHandle: reel.creator_handle,
+      title: reel.title,
+      caption: reel.caption || '',
+      views: reel.views,
+      likeCount: reel.likes,
+      commentCount: reel.comments,
+      thumbnailUrl: safeThumbUrl,
+      videoPreviewUrl: safeVideoUrl,
+    });
+
+    const notesParts = [
+      `Source Reel: "${reel.title}" by @${reel.creator_handle} (${safePermalink})`,
+      `Performance: ${formatCompactMetric(reel.views)} views · ${formatOutlierMultiplier(reel.outlier_score)} outlier · ${formatEngagementPercent(reel.engagement_rate)} engagement`,
+      cleanTranscript ? `Transcript:\n${cleanTranscript.slice(0, 1600)}` : '',
+      resolvedBreakdown ? `Reusable Takeaway:\n${resolvedBreakdown.reusableTakeaway}` : '',
+    ].filter(Boolean);
+    setAnalyzerBrandNotes(notesParts.join('\n\n'));
+
+    const nowIso = new Date().toISOString();
+    const preloadedAnalysis: VideoAnalysisResult = {
+      id: `reel-analysis-${reel.shortcode}`,
+      fileName: `@${reel.creator_handle} — ${reel.title}`,
+      analyzedAt: resolvedBreakdown?.generatedAt || nowIso,
+      summary:
+        resolvedBreakdown?.storyStructure ||
+        reel.caption?.slice(0, 320) ||
+        `Instagram Reel by @${reel.creator_handle} (${formatCompactMetric(reel.views)} views, ${formatOutlierMultiplier(reel.outlier_score)} outlier).`,
+      estimatedDuration: '30-45s',
+      overallScoreWhyItWorked:
+        resolvedBreakdown?.whyItOutperformed ||
+        `Outperformed channel median (${formatOutlierMultiplier(reel.outlier_score)}) with ${formatCompactMetric(reel.views)} views and ${formatEngagementPercent(reel.engagement_rate)} engagement.`,
+      hookDeconstruction: {
+        visualHook:
+          resolvedBreakdown?.hookMechanics ||
+          `High-contrast opening frame from @${reel.creator_handle}`,
+        spokenHook:
+          cleanTranscript.split(/(?<=[.!?])\s+/)[0] ||
+          reel.title ||
+          'Direct pattern-interrupt opening statement',
+        onScreenTextStyle: 'Bold high-contrast kinetic captions anchored in the center safe zone',
+        audioAndSfxHook: 'Immediate vocal entry paired with subtle riser/transient hit',
+      },
+      pacingAndEditing: {
+        averageCutCadence: '1.8s – 2.5s visual state change cadence',
+        bRollRatio: '60% visual proof / B-roll to 40% A-roll framing',
+        cameraAndLighting:
+          resolvedBreakdown?.visualLightingEditingStyle ||
+          'Crisp vertical 9:16 key-lit framing with intentional depth separation',
+        soundDesignAndMusic: 'Clean vocal presence over understated rhythmic bed',
+        retentionTriggers:
+          resolvedBreakdown?.pacingAndRetentionBeats &&
+          resolvedBreakdown.pacingAndRetentionBeats.length > 0
+            ? resolvedBreakdown.pacingAndRetentionBeats
+            : [
+                'Immediate visual + spoken hook in first 2.5 seconds',
+                'Mid-video escalation / pattern reset every 3–5 seconds',
+                'Clear payoff that rewards watch-through and saves',
+              ],
+      },
+      shotByShot: (
+        resolvedBreakdown?.pacingAndRetentionBeats &&
+        resolvedBreakdown.pacingAndRetentionBeats.length > 0
+          ? resolvedBreakdown.pacingAndRetentionBeats
+          : [
+              resolvedBreakdown?.hookMechanics || 'Opening hook & visual tension setup',
+              resolvedBreakdown?.storyStructure || 'Core demonstration & escalating proof',
+              resolvedBreakdown?.reusableTakeaway || 'Payoff & actionable takeaway',
+            ]
+      ).map((beat, idx) => ({
+        timestamp: `${idx * 4}s-${(idx + 1) * 4}s`,
+        shotType: idx === 0 ? 'Hook Close-Up' : idx === 1 ? 'Visual Proof B-Roll' : 'Payoff Frame',
+        visualDetail: beat,
+        audioAndText: idx === 0 && cleanTranscript ? cleanTranscript.slice(0, 120) : beat,
+        retentionPurpose:
+          idx === 0
+            ? 'Stop the scroll in under 2 seconds'
+            : 'Sustain curiosity through the midpoint',
+      })),
+      brandAdaptationChecklist: [
+        {
+          elementFromVideo: resolvedBreakdown?.hookMechanics || 'Opening Hook Structure',
+          howToApplyToRevencoFilm:
+            resolvedBreakdown?.reusableTakeaway ||
+            `Adapt @${reel.creator_handle}'s opening tension into our niche and voice DNA.`,
+        },
+        {
+          elementFromVideo:
+            resolvedBreakdown?.visualLightingEditingStyle || 'Visual & Editing Style',
+          howToApplyToRevencoFilm:
+            resolvedBreakdown?.whyItOutperformed ||
+            'Match the visual proof pacing while keeping our signature lighting and framing.',
+        },
+      ],
+      adaptedIdeas: [
+        {
+          id: `reel-idea-${reel.shortcode}`,
+          title: `Remix: ${reel.title.slice(0, 64)}`,
+          subtitle: `Inspired by @${reel.creator_handle} (${formatOutlierMultiplier(reel.outlier_score)} outlier)`,
+          contrarianAngle:
+            resolvedBreakdown?.hookMechanics ||
+            `Flip the core assumption behind "${reel.title}" in the first 3 seconds.`,
+          visualHookConcept:
+            resolvedBreakdown?.visualLightingEditingStyle ||
+            'Open on immediate visual proof before explaining the setup.',
+          secretSauceTwist:
+            resolvedBreakdown?.reusableTakeaway ||
+            'Deliver a concrete, save-worthy framework in the final 5 seconds.',
+          whyOriginal:
+            resolvedBreakdown?.whyItOutperformed ||
+            `Adapts @${reel.creator_handle}'s outlier retention pacing into our original creator angle.`,
+          nextDayBridge:
+            'Tease a part-two live test of this exact setup so viewers follow for the follow-up.',
+          targetLength: '35-45s',
+        },
+      ],
+      cached: true,
+      aiCalls: 0,
+    };
+
+    setAnalyzerResult(preloadedAnalysis);
+    setSavedAnalyses((prev) =>
+      [preloadedAnalysis, ...prev.filter((a) => a.id !== preloadedAnalysis.id)].slice(0, 30)
+    );
+    setAnalyzerMode('video');
+    navigateTab('analyzer');
+  };
+
+  const handleAddReelToBoard = useCallback(
+    async (reel: GlobalReelItem, options?: { skipCanvasInsert?: boolean }) => {
+      const boardUserId = syncedUid || googleUserRef.current?.uid || 'local-user';
+      const targetBoardObj =
+        aiBoards.find((b) => b.id === activeAiBoardId && !b.deletedAt) ||
+        aiBoards.find((b) => !b.deletedAt) ||
+        aiBoards[0];
+      const targetBoardId = targetBoardObj?.id || activeAiBoardId || 'default-board';
+      const safePermalink = getSafeInstagramPermalink(reel.permalink, reel.shortcode);
+      const safeVideoUrl =
+        getSafeR2MediaUrl(reel.video_r2_url) ||
+        `/api/reels/${encodeURIComponent(reel.shortcode)}/stream`;
+      const safeThumbUrl =
+        getSafeR2MediaUrl(reel.thumb_r2_url) ||
+        `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`;
+      const resolvedBreakdown = normalizeReelAiBreakdown(reel.ai_breakdown);
+
+      if (targetBoardObj && !options?.skipCanvasInsert) {
+        const summaryLines = [
+          `CREATOR: @${reel.creator_handle}`,
+          `PERFORMANCE: ${formatCompactMetric(reel.views)} views · ${formatOutlierMultiplier(reel.outlier_score)} outlier · ${formatEngagementPercent(reel.engagement_rate)} engagement`,
+          `PERMALINK: ${safePermalink}`,
+          resolvedBreakdown ? `HOOK: ${resolvedBreakdown.hookMechanics}` : '',
+          resolvedBreakdown ? `TAKEAWAY: ${resolvedBreakdown.reusableTakeaway}` : '',
+          reel.caption ? `CAPTION:\n${reel.caption.trim().slice(0, 600)}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+        let importedNodeId = '';
+        handleUpdateAiBoard(targetBoardObj.id, (prev) => {
+          const placed = placeImportedNodeIntoExistingBoard(prev, {
+            kind: 'link',
+            title: `@${reel.creator_handle}: ${reel.title || 'Viral Reel'}`,
+            content: summaryLines,
+            platform: 'instagram',
+            sourceUrl: safePermalink,
+            highlights: [
+              `@${reel.creator_handle} · ${formatCompactMetric(reel.views)} views`,
+              resolvedBreakdown?.hookMechanics || '',
+            ].filter(Boolean),
+            width: 350,
+            height: 260,
+            accentColor: '#E89D3C',
+            edgeLabel: 'VideoRadar Reel',
+          });
+          importedNodeId = placed.importedNodeId;
+          return placed.board;
+        });
+        if (importedNodeId) {
+          setBoardFocusNodeRequest({ nodeId: importedNodeId, id: Date.now() });
+        }
+      }
+
+      const { items: existing } = await fetchStrategyBoardItems(boardUserId, targetBoardId);
+      const pos = computeNextCardDropPosition(existing);
+
+      await createStrategyBoardItem(boardUserId, {
+        board_id: targetBoardId,
+        item_type: 'reel',
+        ref_id: reel.shortcode,
+        title: reel.title || `@${reel.creator_handle} Reel`,
+        body: (reel.caption || '').trim().slice(0, 400),
+        payload: {
+          creator_handle: reel.creator_handle,
+          shortcode: reel.shortcode,
+          permalink: safePermalink,
+          thumb_url: safeThumbUrl,
+          video_url: safeVideoUrl,
+          views: reel.views,
+          likes: reel.likes,
+          comments: reel.comments,
+          engagement_rate: reel.engagement_rate,
+          outlier_score: reel.outlier_score,
+        },
+        pos_x: pos.pos_x,
+        pos_y: pos.pos_y,
+        is_selected: true,
+      });
+
+      if (resolvedBreakdown) {
+        await createStrategyBoardItem(boardUserId, {
+          board_id: targetBoardId,
+          item_type: 'breakdown',
+          ref_id: reel.shortcode,
+          title: `${reel.title || `@${reel.creator_handle}`} · Breakdown`,
+          body: resolvedBreakdown.whyItOutperformed || resolvedBreakdown.storyStructure || '',
+          payload: {
+            source_shortcode: reel.shortcode,
+            hook_formula: resolvedBreakdown.hookMechanics,
+            beats: resolvedBreakdown.pacingAndRetentionBeats.slice(0, 4).map((b, idx) => ({
+              timecode: `BEAT ${idx + 1}`,
+              cue: b,
+            })),
+            contrast_mechanism: resolvedBreakdown.visualLightingEditingStyle,
+          },
+          pos_x: pos.pos_x + 310,
+          pos_y: pos.pos_y,
+          is_selected: true,
+        });
+      }
+
+      showBoardImportToast(`Added @${reel.creator_handle} Reel to AI Agent Board`);
+    },
+    [syncedUid, activeAiBoardId, aiBoards, showBoardImportToast]
+  );
+
+  const handleOpenReelByShortcode = useCallback(
+    async (shortcode: string) => {
+      const clean = shortcode.trim();
+      if (!clean) return;
+      const cached = quickJumpReels.find((r) => r.shortcode === clean);
+      if (cached) {
+        setPlayingJumpReel(cached);
+        return;
+      }
+      try {
+        const res = await aiFetch(`/api/reels/feed?limit=30`, { method: 'GET' });
+        if (res.ok) {
+          const data = (await res.json()) as { reels?: GlobalReelItem[] };
+          if (Array.isArray(data.reels)) {
+            setQuickJumpReels(data.reels);
+            const found = data.reels.find((r) => r.shortcode === clean);
+            if (found) {
+              setPlayingJumpReel(found);
+              return;
+            }
+          }
+        }
+      } catch {
+        // fallback to VideoRadar
+      }
+      navigateTab('videoradar');
+    },
+    [quickJumpReels]
+  );
+
+  const handleCreateBlankStrategyBoard = useCallback(() => {
+    const activeBrand =
+      aiBoardBrands.find((b) => b.id === activeAiBrandId) ||
+      aiBoardBrands[0] ||
+      createDefaultOtterCrewBrand();
+    const created = createDefaultGuidedBoard({
+      brand: activeBrand,
+      boardCount: aiBoards.filter((b) => !b.deletedAt).length + 1,
+    });
+    handleCreateAiBoard(created);
+    showBoardImportToast(`Created board "${created.title}"`);
+  }, [aiBoardBrands, activeAiBrandId, aiBoards, showBoardImportToast]);
+
+  const handleToggleFullscreen = useCallback(() => {
+    if (typeof document === 'undefined') return;
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen();
+      } else {
+        void document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // ignore iframe fullscreen restriction
+    }
+  }, []);
+
+  const handleSendReelToBoardAgent = ({
+    reel,
+    videoUrl,
+    transcript,
+    breakdown,
+  }: ReelWorkspaceTransferPayload) => {
+    const resolvedBreakdown = breakdown || normalizeReelAiBreakdown(reel.ai_breakdown);
+    const safeVideoUrl =
+      getSafeR2MediaUrl(videoUrl || reel.video_r2_url) ||
+      `/api/reels/${encodeURIComponent(reel.shortcode)}/stream`;
+    const safePermalink = getSafeInstagramPermalink(reel.permalink, reel.shortcode);
+    const cleanTranscript = (transcript || reel.transcript || '').trim();
+
+    const contentBlocks = [
+      `CREATOR: @${reel.creator_handle}`,
+      `PERFORMANCE: ${formatCompactMetric(reel.views)} views · ${formatOutlierMultiplier(reel.outlier_score)} outlier · ${formatEngagementPercent(reel.engagement_rate)} engagement (${formatCompactMetric(reel.likes)} likes, ${formatCompactMetric(reel.comments)} comments)`,
+      `PERMALINK: ${safePermalink}`,
+      `VIDEO STREAM: ${safeVideoUrl}`,
+      resolvedBreakdown
+        ? [
+            `AI VIDEO BREAKDOWN:`,
+            `• Hook Mechanics: ${resolvedBreakdown.hookMechanics}`,
+            `• Pacing & Retention Beats:\n  - ${resolvedBreakdown.pacingAndRetentionBeats.join('\n  - ')}`,
+            `• Visual / Lighting / Editing Style: ${resolvedBreakdown.visualLightingEditingStyle}`,
+            `• Story Structure: ${resolvedBreakdown.storyStructure}`,
+            `• Why It Outperformed: ${resolvedBreakdown.whyItOutperformed}`,
+            `• Reusable Takeaway: ${resolvedBreakdown.reusableTakeaway}`,
+          ].join('\n')
+        : '',
+      cleanTranscript ? `SPOKEN TRANSCRIPT:\n${cleanTranscript.slice(0, 1800)}` : '',
+      reel.caption ? `CAPTION:\n${reel.caption.trim().slice(0, 1000)}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const highlights = [
+      `@${reel.creator_handle} · ${formatCompactMetric(reel.views)} views (${formatOutlierMultiplier(reel.outlier_score)})`,
+      resolvedBreakdown?.hookMechanics || '',
+      resolvedBreakdown?.reusableTakeaway || '',
+    ]
+      .filter(Boolean)
+      .slice(0, 4);
+
+    const targetBoard =
+      aiBoards.find((b) => b.id === activeAiBoardId && !b.deletedAt) ||
+      aiBoards.find((b) => !b.deletedAt) ||
+      aiBoards[0];
+
+    if (targetBoard) {
+      let importedNodeId = '';
+      handleUpdateAiBoard(targetBoard.id, (prev) => {
+        const placed = placeImportedNodeIntoExistingBoard(prev, {
+          kind: 'link',
+          title: `@${reel.creator_handle}: ${reel.title}`,
+          content: contentBlocks,
+          platform: 'instagram',
+          sourceUrl: safePermalink,
+          highlights,
+          width: 360,
+          height: 300,
+          accentColor: '#D6A662',
+          edgeLabel: 'VideoRadar Reel',
+        });
+        importedNodeId = placed.importedNodeId;
+        return placed.board;
+      });
+      setActiveAiBoardId(targetBoard.id);
+      if (importedNodeId) {
+        setBoardFocusNodeRequest({ nodeId: importedNodeId, id: Date.now() });
+      }
+    }
+
+    void handleAddReelToBoard(reel, { skipCanvasInsert: true });
+
+    const promptText = `Using the VideoRadar Reel "${reel.title}" by @${reel.creator_handle} (${formatCompactMetric(reel.views)} views, ${formatOutlierMultiplier(reel.outlier_score)} outlier) now pinned on this AI Agent Board, propose 3 high-conviction adaptation angles in my brand voice and draft a complete beat-by-beat script.`;
+
+    linkAssetToAgent(
+      {
+        id: reel.shortcode,
+        type: 'reel',
+        title: (reel.title || `@${reel.creator_handle} Reel`).trim(),
+        subtitle: `@${reel.creator_handle} · ${formatCompactMetric(reel.views)} views`,
+        shortcode: reel.shortcode,
+        thumbnail_url: `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`,
+        payload: {
+          creator_handle: reel.creator_handle,
+          caption: reel.caption,
+          views: reel.views,
+          outlier_score: reel.outlier_score,
+          transcript: cleanTranscript,
+          ai_breakdown: resolvedBreakdown,
+        },
+      },
+      { silent: true }
+    );
+
+    handleSelectCopilotContext({
+      kind: 'video',
+      title: `@${reel.creator_handle}: ${reel.title}`,
+      subtitle: `${formatCompactMetric(reel.views)} views · ${formatOutlierMultiplier(reel.outlier_score)} outlier`,
+      snippet: contentBlocks.slice(0, 2600),
+    });
+
+    setAiBoardExternalPrompt({
+      id: Date.now(),
+      toolMode: 'short-script',
+      text: promptText,
+    });
+    clearMinimizedVideoDetails();
+    setPlayingJumpReel(null);
+    setMrCopilotOpen(false);
+    setCopilotPendingMode({
+      id: Date.now(),
+      mode: 'strategy',
+      autoPrompt: promptText,
+    });
+    setAiBoardSection('canvas');
+    setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+    handleSelectWorkspaceSubTab('studio', 'ai-agent');
+  };
+
+  const handleAttachReelContextAndDissect = async (
+    insight: PulseOutlierInsight,
+    result: ReelContextAttachResult
+  ) => {
+    const { record, savedAnalysis } = result;
+    const normalizedShortcode = record.shortcode.trim();
+
+    // 1. Update local ref & Pulse state immediately so the banner display title & context badge update permanently
+    if (normalizedShortcode) {
+      cloudReelContextsRef.current = [
+        record,
+        ...cloudReelContextsRef.current.filter((r) => r.shortcode !== normalizedShortcode),
+      ];
+    }
+    setIgPulseState((prev) => applyReelContextToPulseState(prev, record));
+
+    // 2. Persist attached Reel context to Cloud SQL
+    const signedInUid = googleUserRef.current?.emailVerified ? googleUserRef.current.uid : null;
+    if (signedInUid) {
+      saveInstagramReelContextToCloud(signedInUid, record).catch((err) => {
+        console.warn(
+          '[Cloud] Failed to persist attached Reel context:',
+          err instanceof Error ? err.message : err
+        );
+      });
+    }
+
+    // 3. If a Reel video was uploaded and analyzed via Gemini, persist it in Video Analyses history too
+    let nextAnalyses = savedAnalyses;
+    if (savedAnalysis) {
+      nextAnalyses = [
+        savedAnalysis,
+        ...savedAnalyses.filter((a) => a.id !== savedAnalysis.id),
+      ].slice(0, 30);
+      setSavedAnalyses(nextAnalyses);
+      if (signedInUid) {
+        saveVideoAnalysisToCloud(signedInUid, savedAnalysis).catch((err) => {
+          console.warn(
+            '[Cloud] Failed to persist attached Reel video analysis:',
+            err instanceof Error ? err.message : err
+          );
+        });
+      }
+    }
+
+    // 4. Rebuild grounded dissection prompt using the newly attached context and launch immediately
+    const updatedPost: InstagramPulsePost = {
+      ...insight.post,
+      id: record.reelId || insight.post.id,
+      permalink: record.permalink || insight.post.permalink,
+      caption: record.caption || insight.post.caption,
+      thumbnail_url: record.thumbnailUrl || insight.post.thumbnail_url,
+      media_url: record.mediaUrl || insight.post.media_url,
+      timestamp: record.timestamp || insight.post.timestamp,
+      customTitle: record.customTitle || insight.post.customTitle,
+      aiTopicTitle: record.aiTopicTitle || insight.post.aiTopicTitle,
+      linkedScriptId: record.linkedScriptId || insight.post.linkedScriptId,
+      attachedAnalysisId: record.attachedAnalysisId || insight.post.attachedAnalysisId,
+      attachedTranscript: record.attachedTranscript || insight.post.attachedTranscript,
+      attachedHookSummary: record.attachedHookSummary || insight.post.attachedHookSummary,
+      contextSource: record.contextSource || insight.post.contextSource,
+      contextUpdatedAt: record.updatedAt || new Date().toISOString(),
+    };
+
+    const updatedContext = evaluateReelContextStatus(updatedPost, savedScripts, nextAnalyses);
+    const updatedTitle = getReelDisplayTitle(updatedPost, savedScripts);
+    const updatedPermalink = getReelPermalink(updatedPost);
+    const updatedPostedDate = getReelFormattedPostedDate(updatedPost) || insight.postedDate;
+    const groundedPrompt = buildContextAwareDissectionPrompt({
+      kind: insight.kind,
+      reel: updatedPost,
+      displayTitle: updatedTitle,
+      permalink: updatedPermalink,
+      views: insight.views,
+      medianMultiplier: insight.multiplier,
+      metricLabel: insight.metricLabel,
+      postedDate: updatedPostedDate,
+      context: updatedContext,
+    });
+
+    handleTriggerNextMoveChip({
+      ...insight.chip,
+      prompt: groundedPrompt,
+    });
+  };
+
+  const handleDeleteProductionBoard = (boardId: string) => {
+    unsyncedLocalIdsRef.current.productionBoards.delete(boardId);
+    syncPendingQueueToStorage();
+    const pendingTimer = boardSaveTimersRef.current[boardId];
+    if (pendingTimer) {
+      window.clearTimeout(pendingTimer);
+      delete boardSaveTimersRef.current[boardId];
+    }
+    setProductionBoards((prev) => {
+      const next = prev.filter((b) => b.id !== boardId);
+      if (next.length === 0) {
+        const blank = createBlankProductionBoard();
+        setActiveBoardId(blank.id);
+        return [blank];
+      }
+      if (activeBoardId === boardId) {
+        setActiveBoardId(next[0].id);
+      }
+      return next;
+    });
+    if (googleUserRef.current?.emailVerified) {
+      deleteProductionBoardFromCloud(googleUserRef.current.uid, boardId).catch((err) => {
+        setCloudError(err instanceof Error ? err.message : 'Failed to delete production board from cloud.');
+      });
+    }
+  };
+
+  const handleCreateBlankBoard = () => {
+    const blank = createBlankProductionBoard();
+    handleSaveProductionBoard(blank);
+  };
+
+  const handleGenerateBoardFromScript = (script: ScriptBlueprint) => {
+    const created = createStoryboardFromScript(script);
+    handleSaveProductionBoard(created);
+  };
+
+  const handleOpenStoryboardForScript = (script: ScriptBlueprint) => {
+    const existing = productionBoardsRef.current.find((b) => b.linkedScriptId === script.id);
+    if (existing) {
+      setActiveBoardId(existing.id);
+      recordResumeActivity('storyboard', existing.title || script.title, 'Continue Storyboard', existing.id);
+      navigateTab('storyboard');
+      return;
+    }
+    const created = createStoryboardFromScript(script);
+    handleSaveProductionBoard(created);
+    navigateTab('storyboard');
+  };
+
+  const persistScenePlanDebounced = (plan: ScenePlan, immediate = false) => {
+    const user = googleUserRef.current;
+    if (!user?.emailVerified) return;
+    const existingTimer = scenePlanSaveTimersRef.current[plan.id];
+    if (existingTimer) window.clearTimeout(existingTimer);
+    const write = () => {
+      const current = googleUserRef.current;
+      if (!current?.emailVerified) return;
+      trackCloudWrite(
+        'scenePlans',
+        plan.id,
+        saveScenePlanToCloud(current.uid, plan),
+        'Failed to save scene plan to cloud.'
+      );
+    };
+    if (immediate) {
+      write();
+    } else {
+      scenePlanSaveTimersRef.current[plan.id] = window.setTimeout(write, 450);
+    }
+  };
+
+  const handleSaveSceneLocation = (location: SceneLocation) => {
+    setSceneLocations((prev) => {
+      const exists = prev.some((l) => l.id === location.id);
+      if (exists) return prev.map((l) => (l.id === location.id ? location : l));
+      return [location, ...prev].slice(0, 20);
+    });
+    setActiveSceneLocationId(location.id);
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'sceneLocations',
+        location.id,
+        saveSceneLocationToCloud(googleUserRef.current.uid, location),
+        'Failed to save mapped location to cloud.'
+      );
+    }
+  };
+
+  const handleDeleteSceneLocation = (locationId: string) => {
+    if (locationId === BUILT_IN_STUDIO_ROOM_PRESETS[0].id) return;
+    unsyncedLocalIdsRef.current.sceneLocations.delete(locationId);
+    syncPendingQueueToStorage();
+    setSceneLocations((prev) => {
+      const next = prev.filter((l) => l.id !== locationId);
+      const fallback = next[0] || BUILT_IN_STUDIO_ROOM_PRESETS[0];
+      if (activeSceneLocationId === locationId) {
+        setActiveSceneLocationId(fallback.id);
+      }
+      return next.length > 0 ? next : [BUILT_IN_STUDIO_ROOM_PRESETS[0]];
+    });
+    if (googleUserRef.current?.emailVerified) {
+      deleteSceneLocationFromCloud(googleUserRef.current.uid, locationId).catch((err) => {
+        setCloudError(err instanceof Error ? err.message : 'Failed to delete location from cloud.');
+      });
+    }
+  };
+
+  const handleSaveScenePlan = (plan: ScenePlan) => {
+    const isNew = !scenePlansRef.current.some((p) => p.id === plan.id);
+    setScenePlans((prev) => {
+      const exists = prev.some((p) => p.id === plan.id);
+      if (exists) return prev.map((p) => (p.id === plan.id ? plan : p));
+      return [plan, ...prev].slice(0, 30);
+    });
+    setActiveScenePlanId(plan.id);
+    recordResumeActivity('scenes', plan.title || 'Scene Plan', 'Continue Scene Map', plan.id);
+    persistScenePlanDebounced(plan, isNew);
+  };
+
+  const handleDeleteScenePlan = (planId: string) => {
+    unsyncedLocalIdsRef.current.scenePlans.delete(planId);
+    syncPendingQueueToStorage();
+    const timer = scenePlanSaveTimersRef.current[planId];
+    if (timer) {
+      window.clearTimeout(timer);
+      delete scenePlanSaveTimersRef.current[planId];
+    }
+    setScenePlans((prev) => {
+      const next = prev.filter((p) => p.id !== planId);
+      if (next.length === 0) {
+        setActiveScenePlanId('');
+        return [];
+      }
+      if (activeScenePlanId === planId) {
+        setActiveScenePlanId(next[0].id);
+      }
+      return next;
+    });
+    if (googleUserRef.current?.emailVerified) {
+      deleteScenePlanFromCloud(googleUserRef.current.uid, planId).catch((err) => {
+        setCloudError(err instanceof Error ? err.message : 'Failed to delete scene plan from cloud.');
+      });
+    }
+  };
+
+  const handleSendSceneToStoryboard = (plan: ScenePlan, location: SceneLocation) => {
+    const board = scenePlanToStoryboard(plan, location);
+    handleSaveProductionBoard(board);
+    navigateTab('storyboard');
+  };
+
+  const handleSendSceneToScript = (plan: ScenePlan, location: SceneLocation) => {
+    const nextDay = Math.max(31, savedScriptsRef.current.length + 1);
+    const script = scenePlanToScriptBlueprint(
+      plan,
+      location,
+      nextDay,
+      productionSettingsRef.current.seriesTotal || 30
+    );
+    setSavedScripts((prev) => [script, ...prev]);
+    handleSelectScript(script.id);
+    setDocsSelectedScriptId(script.id);
+    recordResumeActivity('studio', script.title, 'Continue Script', script.id);
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        script.id,
+        saveScriptToCloud(googleUserRef.current.uid, script),
+        'Failed to save scene script to cloud.'
+      );
+    }
+    navigateTab('studio', { studioScreen: 'editor' });
+  };
+
+  const handleResumeActivity = (activity: ResumeActivityRecord) => {
+    if (activity.tab === 'studio' && activity.itemId) {
+      if (savedScripts.some((s) => s.id === activity.itemId)) {
+        handleSelectScript(activity.itemId);
+      }
+      navigateTab('studio', { studioScreen: 'editor' });
+      return;
+    } else if (activity.tab === 'carousels' && activity.itemId) {
+      if (carouselDecks.some((d) => d.id === activity.itemId)) {
+        setActiveCarouselDeckId(activity.itemId);
+      }
+    } else if (activity.tab === 'storyboard' && activity.itemId) {
+      if (productionBoards.some((b) => b.id === activity.itemId)) {
+        setActiveBoardId(activity.itemId);
+      }
+    } else if (activity.tab === 'scenes' && activity.itemId) {
+      if (scenePlans.some((p) => p.id === activity.itemId)) {
+        setActiveScenePlanId(activity.itemId);
+      }
+    }
+    navigateTab(activity.tab);
+  };
+
+  const handleRepurposeScriptToCarousel = async (script: ScriptBlueprint) => {
+    setRepurposeError(null);
+    setIsRepurposingToCarousel(true);
+    try {
+      const payload = buildScriptToCarouselPayload(script);
+      const res = await aiFetch('/api/carousels/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...payload,
+          styleDNA: activeStyle,
+          ecoMode: ultraEcoMode,
+        }),
+      });
+      const data = await parseJsonResponse<{
+        title?: string;
+        subtitle?: string;
+        caption?: string;
+        slides?: unknown;
+        error?: string;
+      }>(res);
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not repurpose this script into a carousel.');
+      }
+      const now = new Date().toISOString();
+      const newDeck: CarouselDeck = {
+        id: `cdeck-${Date.now()}`,
+        title: data.title || payload.title,
+        subtitle: data.subtitle || script.subtitle || 'Repurposed from Reel Script',
+        formatLabel: payload.formatLabel,
+        slides: sanitizeCarouselSlides(data.slides, payload.slideCount),
+        caption: data.caption || script.caption || '',
+        productionStage: 'scripted',
+        createdAt: now,
+        updatedAt: now,
+      };
+      handleSaveCarouselDeck(newDeck);
+      navigateTab('carousels', { carouselMode: 'photo-designer' });
+    } catch (err) {
+      setRepurposeError(
+        err instanceof Error ? err.message : 'Unable to repurpose script into a carousel right now.'
+      );
+    } finally {
+      setIsRepurposingToCarousel(false);
+    }
+  };
+
+  const handleLoadMultipliedCarousel = (payload: {
+    title: string;
+    subtitle: string;
+    slides: Array<{
+      slideNumber: number;
+      role: string;
+      headline: string;
+      body: string;
+      visualCue: string;
+    }>;
+  }) => {
+    const now = new Date().toISOString();
+    const mappedSlides = payload.slides.map((s, idx) => ({
+      id: `cmult-${Date.now()}-${idx + 1}`,
+      slideNumber: s.slideNumber || idx + 1,
+      role: s.role || `Slide ${idx + 1}`,
+      headline: s.headline || '',
+      bodyCopy: s.body || '',
+      visualDirection: s.visualCue || '',
+      layoutCue: '4:5 editorial monochrome · bold safe-zone framing',
+    }));
+    const rawDeck: CarouselDeck = {
+      id: `cdeck-${Date.now()}`,
+      title: payload.title || 'Multiplied Carousel',
+      subtitle: payload.subtitle || 'Campaign Companion Deck',
+      formatLabel: `${mappedSlides.length}-Slide Companion Deck`,
+      slides: sanitizeCarouselSlides(mappedSlides, mappedSlides.length || 7),
+      caption: `${payload.title}\n\nSave this post before your next shoot.`,
+      productionStage: 'scripted',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const styledDeck = populateDeckSlideDesignsFromCopy(rawDeck, {
+      overwriteExistingText: true,
+    });
+    handleSaveCarouselDeck(styledDeck);
+    navigateTab('carousels', { carouselMode: 'photo-designer' });
+  };
+
+  const handleClonePacingToStoryboard = (
+    analysis: VideoAnalysisResult,
+    customTopic?: string
+  ) => {
+    const board = clonePacingToStoryboardBoard(analysis, customTopic || '');
+    handleSaveProductionBoard(board);
+    navigateTab('storyboard');
+  };
+
+  const handleClonePacingToScript = (
+    analysis: VideoAnalysisResult,
+    customTopic?: string
+  ) => {
+    const nextDay = Math.max(31, savedScriptsRef.current.length + 1);
+    const script = clonePacingToScriptBlueprint(analysis, customTopic || '', nextDay);
+    setSavedScripts((prev) => [script, ...prev]);
+    handleSelectScript(script.id);
+    setDocsSelectedScriptId(script.id);
+    recordResumeActivity('studio', script.title, 'Continue Script', script.id);
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        script.id,
+        saveScriptToCloud(googleUserRef.current.uid, script),
+        'Failed to save cloned pacing script to cloud.'
+      );
+    }
+    navigateTab('studio', { studioScreen: 'editor' });
+  };
+
+  const handleRepurposeCarouselToScript = async (deck: CarouselDeck) => {
+    setRepurposeError(null);
+    setIsRepurposingToScript(true);
+    try {
+      const payload = buildCarouselToScriptPayload(deck);
+      const nextDayNumber = savedScripts.reduce((m, s) => Math.max(m, s.dayNumber), 30) + 1;
+      const res = await aiFetch('/api/scripts/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: payload.topic,
+          subtitle: payload.subtitle,
+          contrarianAngle: payload.contrarianAngle,
+          visualHookConcept: payload.visualHookConcept,
+          secretSauceTwist: payload.secretSauceTwist,
+          personalNotes: payload.personalNotes,
+          category: payload.category,
+          dayNumber: nextDayNumber,
+          seriesTotal: productionSettings.seriesTotal,
+          seriesModeEnabled: productionSettings.seriesModeEnabled,
+          targetDurationSeconds: payload.targetDurationSeconds,
+          styleDNA: activeStyle,
+          referenceSummary: buildReferenceSummary(),
+          performanceContext: performanceInsights.promptDigest || undefined,
+          ecoMode: ultraEcoMode,
+        }),
+      });
+      const data = await parseJsonResponse<{
+        dayNumber?: number;
+        seriesTotal?: number;
+        title?: string;
+        subtitle?: string;
+        category?: string;
+        targetLength?: string;
+        goal?: string;
+        studioSetup?: ScriptBlueprint['studioSetup'];
+        timeline?: Array<Omit<ScriptBlueprint['timeline'][number], 'id'>>;
+        textHooks?: Array<{ id?: string; style?: string; label?: string; text?: string }>;
+        caption?: string;
+        error?: string;
+      }>(res);
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not repurpose this carousel into a Reel script.');
+      }
+      const now = new Date().toISOString();
+      const newScript: ScriptBlueprint = {
+        id: `rep-${Date.now()}`,
+        dayNumber: data.dayNumber ?? nextDayNumber,
+        seriesTotal: data.seriesTotal ?? productionSettings.seriesTotal,
+        title: data.title || payload.topic,
+        subtitle: data.subtitle || payload.subtitle,
+        category: data.category || payload.category,
+        targetLength: data.targetLength || `~${payload.targetDurationSeconds} seconds`,
+        goal: data.goal || payload.contrarianAngle,
+        studioSetup: data.studioSetup || {
+          framingAndLighting: activeStyle.defaultFraming,
+          bRollNeeded: payload.visualHookConcept,
+        },
+        timeline: (data.timeline || []).map((b, i) => ({
+          ...b,
+          id: `rb-${Date.now()}-${i}`,
+        })),
+        textHooks: Array.isArray(data.textHooks)
+          ? data.textHooks.map((h, i) => ({
+              id: h.id || `rhook-${Date.now()}-${i}`,
+              style: (h.style || 'simple') as NonNullable<ScriptBlueprint['textHooks']>[number]['style'],
+              label: h.label || 'Hook',
+              text: String(h.text || '').trim(),
+            }))
+          : undefined,
+        caption: data.caption || deck.caption || '',
+        source: 'generated',
+        productionStage: 'scripted',
+        createdAt: now,
+        updatedAt: now,
+      };
+      setSavedScripts((prev) => [newScript, ...prev]);
+      setActiveScriptId(newScript.id);
+      setDocsSelectedScriptId(newScript.id);
+      recordResumeActivity('studio', newScript.title, 'Continue Script', newScript.id);
+      navigateTab('studio', { studioScreen: 'editor' });
+      if (googleUser?.emailVerified) {
+        trackCloudWrite(
+          'scripts',
+          newScript.id,
+          saveScriptToCloud(googleUser.uid, newScript),
+          'Failed to save repurposed script to cloud.'
+        );
+      }
+    } catch (err) {
+      setRepurposeError(
+        err instanceof Error ? err.message : 'Unable to repurpose carousel into a script right now.'
+      );
+    } finally {
+      setIsRepurposingToScript(false);
+    }
+  };
+
+  const handleReviseScript = async (params: {
+    script: ScriptBlueprint;
+    adjustmentInstructions: string;
+    targetDurationSeconds: number;
+    mode: 'replace' | 'copy';
+  }) => {
+    setIsRevisingScript(true);
+    try {
+      const payload = buildScriptRevisionPayload({
+        script: params.script,
+        adjustmentInstructions: params.adjustmentInstructions,
+        targetDurationSeconds: params.targetDurationSeconds,
+        seriesModeEnabled: productionSettings.seriesModeEnabled,
+      });
+
+      const res = await aiFetch('/api/scripts/revise', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...payload,
+          styleDNA: activeStyle,
+          performanceContext: performanceInsights.promptDigest || undefined,
+          ecoMode: ultraEcoMode,
+        }),
+      });
+      const data = await parseJsonResponse<{
+        dayNumber?: number;
+        seriesTotal?: number;
+        title?: string;
+        subtitle?: string;
+        category?: string;
+        targetLength?: string;
+        goal?: string;
+        studioSetup?: ScriptBlueprint['studioSetup'];
+        timeline?: Array<Omit<ScriptBlueprint['timeline'][number], 'id'>>;
+        textHooks?: Array<{ id?: string; style?: string; label?: string; text?: string }>;
+        caption?: string;
+        error?: string;
+      }>(res);
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not redo this script right now.');
+      }
+
+      const now = new Date().toISOString();
+      const revisedTimeline = (data.timeline || []).map((b, i) => ({
+        ...b,
+        id: `rev-${Date.now()}-${i}`,
+      }));
+      const revisedHooks = Array.isArray(data.textHooks)
+        ? data.textHooks.map((h, i) => ({
+            id: h.id || `revhook-${Date.now()}-${i}`,
+            style: (h.style || 'simple') as NonNullable<ScriptBlueprint['textHooks']>[number]['style'],
+            label: h.label || 'Hook',
+            text: String(h.text || '').trim(),
+          }))
+        : params.script.textHooks;
+
+      const updatedScript: ScriptBlueprint = {
+        ...params.script,
+        id: params.mode === 'copy' ? `rev-${Date.now()}` : params.script.id,
+        dayNumber: data.dayNumber ?? params.script.dayNumber,
+        seriesTotal: data.seriesTotal ?? params.script.seriesTotal,
+        title: data.title || params.script.title,
+        subtitle: data.subtitle ?? params.script.subtitle,
+        category: data.category || params.script.category,
+        targetLength: data.targetLength || `~${params.targetDurationSeconds} seconds`,
+        goal: data.goal || params.script.goal,
+        studioSetup: data.studioSetup || params.script.studioSetup,
+        timeline: revisedTimeline.length > 0 ? revisedTimeline : params.script.timeline,
+        textHooks: revisedHooks,
+        caption: data.caption ?? params.script.caption,
+        source: params.mode === 'copy' ? 'generated' : params.script.source,
+        createdAt: params.mode === 'copy' ? now : params.script.createdAt,
+        updatedAt: now,
+      };
+
+      if (params.mode === 'copy') {
+        setSavedScripts((prev) => [updatedScript, ...prev]);
+        setActiveScriptId(updatedScript.id);
+        setDocsSelectedScriptId(updatedScript.id);
+        recordResumeActivity('studio', updatedScript.title, 'Continue Revised Script', updatedScript.id);
+        if (googleUser?.emailVerified) {
+          trackCloudWrite(
+            'scripts',
+            updatedScript.id,
+            saveScriptToCloud(googleUser.uid, updatedScript),
+            'Failed to save revised script copy to cloud.'
+          );
+        }
+      } else {
+        handleUpdateScript(updatedScript);
+        recordResumeActivity('studio', updatedScript.title, 'Continue Revised Script', updatedScript.id);
+      }
+    } finally {
+      setIsRevisingScript(false);
+    }
+  };
+
+  const handleDeleteCarouselDeck = (id: string) => {
+    unsyncedLocalIdsRef.current.carousels.delete(id);
+    syncPendingQueueToStorage();
+    const pendingTimer = carouselSaveTimersRef.current[id];
+    if (pendingTimer) {
+      window.clearTimeout(pendingTimer);
+      delete carouselSaveTimersRef.current[id];
+    }
+    setCarouselDecks((prev) => {
+      const next = prev.filter((d) => d.id !== id);
+      if (next.length === 0) {
+        const blank = createBlankCarouselDeck(7, 'Life → Filmmaking Lesson');
+        setActiveCarouselDeckId(blank.id);
+        return [blank];
+      }
+      if (activeCarouselDeckId === id) {
+        setActiveCarouselDeckId(next[0].id);
+      }
+      return next;
+    });
+    if (googleUserRef.current?.emailVerified) {
+      deleteCarouselDeckFromCloud(googleUserRef.current.uid, id).catch((err) => {
+        setCloudError(err instanceof Error ? err.message : 'Failed to delete carousel deck from cloud.');
+      });
+    }
+  };
+
+  const handleAddCarouselBlueprint = (bp: CarouselReferenceBlueprint) => {
+    setCarouselBlueprints((prev) => [bp, ...prev].slice(0, 12));
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'carouselBlueprints',
+        bp.id,
+        saveCarouselBlueprintToCloud(googleUserRef.current.uid, bp),
+        'Failed to save carousel blueprint to cloud.'
+      );
+    }
+  };
+
+  const handleSaveCarouselStyleRef = (refItem: CarouselStyleReference) => {
+    setCarouselStyleRefs((prev) => {
+      const exists = prev.some((r) => r.id === refItem.id);
+      const next = exists
+        ? prev.map((r) => (r.id === refItem.id ? refItem : r))
+        : [refItem, ...prev];
+      return next.slice(0, 24);
+    });
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'carouselStyleRefs',
+        refItem.id,
+        saveCarouselStyleRefToCloud(googleUserRef.current.uid, refItem),
+        'Failed to save carousel style reference to cloud.'
+      );
+    }
+  };
+
+  const handleDeleteCarouselStyleRef = (refId: string) => {
+    unsyncedLocalIdsRef.current.carouselStyleRefs.delete(refId);
+    syncPendingQueueToStorage();
+    setCarouselStyleRefs((prev) => prev.filter((r) => r.id !== refId));
+    if (googleUserRef.current?.emailVerified) {
+      deleteCarouselStyleRefFromCloud(googleUserRef.current.uid, refId).catch((err) => {
+        setCloudError(
+          err instanceof Error ? err.message : 'Failed to delete carousel style reference from cloud.'
+        );
+      });
+    }
+  };
+
+  const handleToggleBrowserAlerts = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (browserAlertsEnabled && Notification.permission === 'granted') {
+      setBrowserAlertsEnabled(false);
+      persistWorkspaceDebounced({ browserAlertsEnabled: false });
+      return;
+    }
+    try {
+      const permission =
+        Notification.permission === 'granted'
+          ? 'granted'
+          : await Notification.requestPermission();
+      setNotificationPermission(permission);
+      if (permission === 'granted') {
+        setBrowserAlertsEnabled(true);
+        persistWorkspaceDebounced({ browserAlertsEnabled: true });
+      }
+    } catch {
+      setBrowserAlertsEnabled(false);
+      persistWorkspaceDebounced({ browserAlertsEnabled: false });
+    }
+  };
+
+  const buildSanitizedIdeaNote = (payload: {
+    title?: string;
+    content: string;
+    category: IdeaNoteCategory;
+    priority?: IdeaNotePriority;
+    remindAt: string | null;
+    pinned?: boolean;
+    hashtags?: string[];
+    imageUrl?: string;
+    images?: IdeaNoteImageAttachment[];
+  }): IdeaNote => {
+    const nowIso = new Date().toISOString();
+    const { imageUrl, images } = sanitizeNoteImages(payload.images, payload.imageUrl);
+    const hasImages = Boolean(images && images.length > 0);
+    const cleanTags = sanitizeNoteHashtags(payload.hashtags);
+    return sanitizeIdeaNoteForStorage({
+      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: deriveNoteTitle(payload.content, payload.title, { hasImages }),
+      content: payload.content.trim(),
+      category: payload.category,
+      status: 'inbox',
+      priority: normalizeNotePriority(payload.priority),
+      ...(cleanTags.length > 0 ? { hashtags: cleanTags } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(images && images.length > 0 ? { images } : {}),
+      pinned: Boolean(payload.pinned),
+      remindAt: payload.remindAt,
+      snoozeCount: 0,
+      createdDevice: activeCaptureDevice,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+  };
+
+  const handleCreateIdeaNote = (payload: {
+    title?: string;
+    content: string;
+    category: IdeaNoteCategory;
+    priority?: IdeaNotePriority;
+    remindAt: string | null;
+    pinned?: boolean;
+    hashtags?: string[];
+    imageUrl?: string;
+    images?: IdeaNoteImageAttachment[];
+  }): IdeaNote => {
+    const newNote = buildSanitizedIdeaNote(payload);
+    setIdeaNotes((prev) => [newNote, ...prev]);
+    setReminderNowMs(Date.now());
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'notes',
+        newNote.id,
+        saveNoteToCloud(googleUser.uid, newNote),
+        'Failed to save idea note to cloud.'
+      );
+    }
+    return newNote;
+  };
+
+  const handleRouteQuickNoteToBoard = (
+    note: IdeaNote,
+    route: QuickNoteBoardRouteOptions
+  ) => {
+    const targetBoard =
+      aiBoards.find((b) => b.id === route.boardId) ||
+      aiBoards.find((b) => b.id === activeAiBoardId) ||
+      aiBoards[0];
+    if (!targetBoard) return;
+
+    const noteImages = getNoteImages(note);
+    const primaryImageUrl = noteImages[0]?.url;
+    const cleanTags = sanitizeNoteHashtags(note.hashtags);
+    const nowIso = new Date().toISOString();
+    let createdNodeId = '';
+
+    handleUpdateAiBoard(targetBoard.id, (prev) => {
+      const targetGroup = route.groupId
+        ? (prev.groups || []).find((g) => g.id === route.groupId)
+        : null;
+      const chatNode = (prev.nodes || []).find((n) => n.kind === 'chat');
+
+      if (targetGroup) {
+        const stamp = Date.now();
+        const rand = Math.random().toString(36).slice(2, 6);
+        const nodeId = `node-note-${stamp}-${rand}`;
+        createdNodeId = nodeId;
+        const memberIds = getGroupMemberNodeIds(targetGroup, prev.nodes || []);
+        const memberNodes = (prev.nodes || []).filter((n) => memberIds.includes(n.id));
+        const cardWidth = Math.max(
+          280,
+          Math.min(340, (targetGroup.width || 360) - BOARD_GROUP_PAD_X * 2)
+        );
+        const cardHeight = primaryImageUrl ? 268 : 196;
+        const lowestBottom = memberNodes.reduce(
+          (maxY, n) => Math.max(maxY, n.y + (n.height || 180)),
+          targetGroup.y + BOARD_GROUP_PAD_TOP - BOARD_GROUP_CARD_GAP
+        );
+        const nextY = Math.round(lowestBottom + BOARD_GROUP_CARD_GAP);
+        const nextX = Math.round(targetGroup.x + BOARD_GROUP_PAD_X);
+        const maxZ = (prev.nodes || []).reduce((acc, n) => Math.max(acc, n.zIndex || 1), 1);
+
+        const newNode: AiBoardNode = {
+          id: nodeId,
+          kind: primaryImageUrl ? 'image' : 'note',
+          title: note.title.slice(0, 120) || 'Quick Note',
+          x: nextX,
+          y: nextY,
+          width: cardWidth,
+          height: cardHeight,
+          zIndex: maxZ + 1,
+          accentColor: '#F59E0B',
+          content: note.content,
+          ...(primaryImageUrl ? { thumbnailUrl: primaryImageUrl } : {}),
+          ...(cleanTags.length > 0 ? { highlights: cleanTags.slice(0, 6) } : {}),
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+        const requiredGroupHeight = nextY + cardHeight + BOARD_GROUP_PAD_BOTTOM - targetGroup.y;
+        const requiredGroupWidth = cardWidth + BOARD_GROUP_PAD_X * 2;
+        const nextGroups = (prev.groups || []).map((g) =>
+          g.id === targetGroup.id
+            ? {
+                ...g,
+                width: Math.max(g.width, requiredGroupWidth),
+                height: Math.max(g.height, requiredGroupHeight),
+                collapsed: false,
+              }
+            : g
+        );
+
+        const groupAlreadyWired = Boolean(
+          chatNode &&
+            (prev.edges || []).some(
+              (e) =>
+                e.sourceType === 'group' &&
+                e.sourceId === targetGroup.id &&
+                e.targetId === chatNode.id &&
+                !e.isPaused
+            )
+        );
+
+        const nextEdges =
+          route.wireToAgent && chatNode && !groupAlreadyWired
+            ? [
+                ...(prev.edges || []),
+                {
+                  id: `edge-note-${stamp}-${rand}`,
+                  sourceId: nodeId,
+                  sourceType: 'node' as const,
+                  targetId: chatNode.id,
+                  label: 'Quick Note',
+                },
+              ]
+            : [...(prev.edges || [])];
+
+        return {
+          ...prev,
+          groups: nextGroups,
+          nodes: [...(prev.nodes || []), newNode],
+          edges: nextEdges,
+          updatedAt: nowIso,
+        };
+      }
+
+      const placed = placeImportedNodeIntoExistingBoard(prev, {
+        kind: primaryImageUrl ? 'image' : 'note',
+        title: note.title,
+        content: note.content,
+        ...(primaryImageUrl ? { thumbnailUrl: primaryImageUrl } : {}),
+        ...(cleanTags.length > 0 ? { highlights: cleanTags.slice(0, 6) } : {}),
+        width: 320,
+        height: primaryImageUrl ? 268 : 200,
+        accentColor: '#F59E0B',
+        edgeLabel: 'Quick Note',
+      });
+      createdNodeId = placed.importedNodeId;
+
+      if (!route.wireToAgent) {
+        return {
+          ...placed.board,
+          edges: (placed.board.edges || []).filter(
+            (e) => !(e.sourceType === 'node' && e.sourceId === placed.importedNodeId)
+          ),
+        };
+      }
+      return placed.board;
+    });
+
+    setActiveAiBoardId(targetBoard.id);
+    if (createdNodeId) {
+      setBoardFocusNodeRequest({ nodeId: createdNodeId, id: Date.now() });
+    }
+  };
+
+  const handleSaveQuickNoteFromModal = (payload: QuickNoteSavePayload) => {
+    let savedNote: IdeaNote;
+    if (payload.destination === 'board' && payload.boardRoute) {
+      savedNote = buildSanitizedIdeaNote(payload);
+      handleRouteQuickNoteToBoard(savedNote, payload.boardRoute);
+    } else {
+      savedNote = handleCreateIdeaNote(payload);
+    }
+
+    if (payload.sendToAiAgent) {
+      handleBuildNoteInStudio(savedNote);
+    }
+  };
+
+  const handleCreateCalendarTask = (payload: {
+    dateKey: string;
+    title: string;
+    notes?: string;
+    category: CalendarPlanCategory;
+    priority: IdeaNotePriority;
+    linkedScriptId?: string;
+    linkedNoteId?: string;
+  }) => {
+    const nowIso = new Date().toISOString();
+    const newTask: CalendarPlanItem = {
+      id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      dateKey: payload.dateKey,
+      title: payload.title.trim().slice(0, 180),
+      ...(payload.notes?.trim() ? { notes: payload.notes.trim().slice(0, 1000) } : {}),
+      category: payload.category,
+      priority: normalizeNotePriority(payload.priority),
+      completed: false,
+      ...(payload.linkedScriptId ? { linkedScriptId: payload.linkedScriptId } : {}),
+      ...(payload.linkedNoteId ? { linkedNoteId: payload.linkedNoteId } : {}),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    setCalendarTasks((prev) => [newTask, ...prev]);
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'calendarTasks',
+        newTask.id,
+        saveCalendarTaskToCloud(googleUser.uid, newTask),
+        'Failed to save calendar task to cloud.'
+      );
+    }
+  };
+
+  const handleAttachNoteToCalendar = (
+    note: IdeaNote,
+    dateKey: string,
+    category?: CalendarPlanCategory
+  ) => {
+    handleCreateCalendarTask(
+      buildCalendarTaskFromNote(note, dateKey, category ? { category } : undefined)
+    );
+  };
+
+  const handleOpenCalendarDate = (dateKey: string) => {
+    setHomeFocusedDateKey(dateKey);
+    navigateTab('home');
+  };
+
+  const handleUpdateCalendarTask = (taskId: string, patch: Partial<CalendarPlanItem>) => {
+    const existing = calendarTasksRef.current.find((t) => t.id === taskId);
+    if (!existing) return;
+    const updatedTask: CalendarPlanItem = {
+      ...existing,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    setCalendarTasks((prev) => prev.map((t) => (t.id === taskId ? updatedTask : t)));
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'calendarTasks',
+        updatedTask.id,
+        saveCalendarTaskToCloud(googleUser.uid, updatedTask),
+        'Failed to update calendar task in cloud.'
+      );
+    }
+  };
+
+  const handleDeleteCalendarTask = (taskId: string) => {
+    unsyncedLocalIdsRef.current.calendarTasks.delete(taskId);
+    syncPendingQueueToStorage();
+    setCalendarTasks((prev) => prev.filter((t) => t.id !== taskId));
+    if (googleUser?.emailVerified) {
+      deleteCalendarTaskFromCloud(googleUser.uid, taskId).catch((err) => {
+        setCloudError(
+          err instanceof Error ? err.message : 'Failed to delete calendar task from cloud.'
+        );
+      });
+    }
+  };
+
+  // Executes real-time hands-free voice commands triggered by Gemini 3.8 Live function calling
+  const handleExecuteVoiceTool = (call: LiveToolCallPayload): VoiceToolExecutionResult => {
+    const args = call.args || {};
+
+    if (call.name === 'create_idea_note') {
+      const title = typeof args.title === 'string' ? args.title.trim() : '';
+      const content = typeof args.content === 'string' ? args.content.trim() : title;
+      if (!title && !content) {
+        return { ok: false, summary: 'Note skipped: missing title or content.' };
+      }
+      const category = sanitizeVoiceNoteCategory(args.category);
+      const preset = sanitizeVoiceReminderPreset(args.reminderPreset);
+      const remindAt = preset === 'none' ? null : computeReminderPreset(preset);
+      handleCreateIdeaNote({
+        title: title || deriveNoteTitle(content),
+        content: content || title,
+        category,
+        remindAt,
+      });
+      return {
+        ok: true,
+        summary: `Saved note "${title || deriveNoteTitle(content)}"${
+          preset !== 'none' ? ` (reminder: ${preset})` : ''
+        } to Idea Notes.`,
+        details: { category, reminderPreset: preset, device: activeCaptureDevice },
+      };
+    }
+
+    if (call.name === 'update_active_script') {
+      const target =
+        savedScriptsRef.current.find((s) => s.id === activeScriptId) ?? savedScriptsRef.current[0];
+      if (!target) {
+        return { ok: false, summary: 'No active script found in Script Studio.' };
+      }
+      const changes: string[] = [];
+      let nextTimeline = target.timeline;
+      if (
+        (typeof args.openingOnScreenHook === 'string' && args.openingOnScreenHook.trim()) ||
+        (typeof args.openingSpokenHook === 'string' && args.openingSpokenHook.trim())
+      ) {
+        nextTimeline = target.timeline.map((beat, idx) => {
+          if (idx !== 0) return beat;
+          return {
+            ...beat,
+            ...(typeof args.openingOnScreenHook === 'string' && args.openingOnScreenHook.trim()
+              ? { onScreenText: args.openingOnScreenHook.trim() }
+              : {}),
+            ...(typeof args.openingSpokenHook === 'string' && args.openingSpokenHook.trim()
+              ? { spokenScript: args.openingSpokenHook.trim() }
+              : {}),
+          };
+        });
+        if (typeof args.openingOnScreenHook === 'string' && args.openingOnScreenHook.trim()) {
+          changes.push(`Beat 1 text hook -> "${args.openingOnScreenHook.trim()}"`);
+        }
+        if (typeof args.openingSpokenHook === 'string' && args.openingSpokenHook.trim()) {
+          changes.push('Beat 1 spoken hook');
+        }
+      }
+
+      const nextTitle =
+        typeof args.title === 'string' && args.title.trim() ? args.title.trim() : target.title;
+      if (nextTitle !== target.title) changes.push(`Title -> "${nextTitle}"`);
+
+      const nextGoal =
+        typeof args.goal === 'string' && args.goal.trim() ? args.goal.trim() : target.goal;
+      if (nextGoal !== target.goal) changes.push('Goal');
+
+      const nextCaption =
+        typeof args.caption === 'string' && args.caption.trim()
+          ? args.caption.trim()
+          : target.caption;
+      if (nextCaption !== target.caption) changes.push('Instagram Caption');
+
+      if (changes.length === 0) {
+        return { ok: false, summary: 'No valid script fields were provided to update.' };
+      }
+
+      const updated: ScriptBlueprint = {
+        ...target,
+        title: nextTitle,
+        goal: nextGoal,
+        timeline: nextTimeline,
+        caption: nextCaption,
+        updatedAt: new Date().toISOString(),
+      };
+      handleUpdateScript(updated);
+      return {
+        ok: true,
+        summary: `Updated "${updated.title}": ${changes.join(', ')}.`,
+        details: { scriptId: updated.id, changes },
+      };
+    }
+
+    if (call.name === 'navigate_studio_tab') {
+      const targetTab = sanitizeStudioTab(args.tab);
+      if (!targetTab) {
+        return { ok: false, summary: `Unknown studio section "${String(args.tab || '')}".` };
+      }
+      navigateTab(targetTab as ActiveTab);
+      return {
+        ok: true,
+        summary: `Switched website to ${targetTab.toUpperCase()} (Live Voice stayed connected).`,
+        details: { tab: targetTab },
+      };
+    }
+
+    if (call.name === 'send_to_brainstorm') {
+      const thought = typeof args.rawThought === 'string' ? args.rawThought.trim() : '';
+      if (!thought) {
+        return { ok: false, summary: 'Could not send empty idea to Brainstorm.' };
+      }
+      const duration =
+        typeof args.targetDurationSeconds === 'number' && Number.isFinite(args.targetDurationSeconds)
+          ? Math.max(15, Math.min(180, Math.round(args.targetDurationSeconds)))
+          : 40;
+      handleSendTextToBrainstorm(thought, duration);
+      return {
+        ok: true,
+        summary: `Loaded idea into Brainstorm (${duration}s target).`,
+        details: { targetDurationSeconds: duration },
+      };
+    }
+
+    if (call.name === 'toggle_ultra_eco_mode') {
+      const enabled = Boolean(args.enabled);
+      const nextLevel: ReasoningLevel = enabled ? 'LOW' : 'MEDIUM';
+      handleChangeReasoningLevel(nextLevel);
+      return {
+        ok: true,
+        summary: `Gemini 4 Hydrogen reasoning set to ${nextLevel}.`,
+        details: { reasoningLevel: nextLevel },
+      };
+    }
+
+    return { ok: false, summary: `Unrecognized command "${call.name}".` };
+  };
+
+  const handleUpdateIdeaNote = (noteId: string, patch: Partial<IdeaNote>) => {
+    const existing = ideaNotesRef.current.find((note) => note.id === noteId);
+    if (!existing) return;
+    const updatedNote = sanitizeIdeaNoteForStorage({
+      ...existing,
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    });
+    setIdeaNotes((prev) => prev.map((note) => (note.id === noteId ? updatedNote : note)));
+    setReminderNowMs(Date.now());
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'notes',
+        updatedNote.id,
+        saveNoteToCloud(googleUser.uid, updatedNote),
+        'Failed to update idea note in cloud.'
+      );
+    }
+  };
+
+  const handleSnoozeIdeaNote = (
+    noteId: string,
+    preset: ReminderPreset,
+    customIso?: string | null
+  ) => {
+    const existing = ideaNotesRef.current.find((note) => note.id === noteId);
+    if (!existing) return;
+    const nextRemindAt =
+      customIso !== undefined ? customIso : computeReminderPreset(preset, Date.now());
+    const updatedNote: IdeaNote = {
+      ...existing,
+      remindAt: nextRemindAt,
+      snoozeCount: nextRemindAt ? existing.snoozeCount + 1 : existing.snoozeCount,
+      updatedAt: new Date().toISOString(),
+    };
+    setIdeaNotes((prev) => prev.map((note) => (note.id === noteId ? updatedNote : note)));
+    setReminderNowMs(Date.now());
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'notes',
+        updatedNote.id,
+        saveNoteToCloud(googleUser.uid, updatedNote),
+        'Failed to update note reminder in cloud.'
+      );
+    }
+  };
+
+  const handleDeleteIdeaNote = (noteId: string) => {
+    unsyncedLocalIdsRef.current.notes.delete(noteId);
+    syncPendingQueueToStorage();
+    setIdeaNotes((prev) => prev.filter((n) => n.id !== noteId));
+    if (googleUser?.emailVerified) {
+      deleteNoteFromCloud(googleUser.uid, noteId).catch((err) => {
+        setCloudError(err instanceof Error ? err.message : 'Failed to delete note from cloud.');
+      });
+    }
+  };
+
+  const handleSendNoteToBrainstorm = (note: IdeaNote) => {
+    handleUpdateIdeaNote(note.id, {
+      status: 'in_progress',
+      remindAt: null,
+    });
+    handleSendTextToBrainstorm(noteToBrainstormPrompt(note), 40);
+  };
+
+  const handleSendNoteToCarousel = (note: IdeaNote) => {
+    handleUpdateIdeaNote(note.id, {
+      status: 'in_progress',
+      remindAt: null,
+    });
+    setPendingCarouselSeed(noteToCarouselSeed(note));
+    navigateTab('carousels', { carouselMode: 'script-planner' });
+  };
+
+  const handleAddStyleProfile = (profile: StyleDNA) => {
+    setStyleProfiles((prev) => [profile, ...prev]);
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'styles',
+        profile.id,
+        saveStyleToCloud(googleUser.uid, profile),
+        'Failed to save style profile to cloud.'
+      );
+    }
+  };
+
+  const handleRecordExport = (result: GoogleDocExportResult) => {
+    const next = [result, ...exportHistoryRef.current.filter((e) => e.documentId !== result.documentId)].slice(0, 15);
+    setExportHistory(next);
+    persistWorkspaceDebounced({ exportHistory: next });
+  };
+
+  const handleLinkScriptDoc = (
+    scriptId: string,
+    result: GoogleDocExportResult,
+    syncMode: 'dedicated' | 'appended'
+  ) => {
+    const nowIso = new Date().toISOString();
+    const target = savedScriptsRef.current.find((s) => s.id === scriptId);
+    if (!target) return;
+    const updated: ScriptBlueprint = {
+      ...target,
+      googleDocId: result.documentId,
+      googleDocUrl: result.documentUrl,
+      googleDocSyncMode: syncMode,
+      googleDocSyncedAt: nowIso,
+      autoDocSync: syncMode === 'dedicated' ? (target.autoDocSync ?? true) : false,
+    };
+    setSavedScripts((prev) => prev.map((s) => (s.id === scriptId ? updated : s)));
+    setDocSyncErrorMap((prev) => {
+      if (!prev[scriptId]) return prev;
+      const copy = { ...prev };
+      delete copy[scriptId];
+      return copy;
+    });
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        updated.id,
+        saveScriptToCloud(googleUserRef.current.uid, updated),
+        'Failed to save Google Doc link to cloud.'
+      );
+    }
+  };
+
+  const handleToggleScriptAutoDocSync = (scriptId: string, enabled: boolean) => {
+    const target = savedScriptsRef.current.find((s) => s.id === scriptId);
+    if (!target) return;
+    const updated: ScriptBlueprint = {
+      ...target,
+      autoDocSync: enabled,
+    };
+    setSavedScripts((prev) => prev.map((s) => (s.id === scriptId ? updated : s)));
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        updated.id,
+        saveScriptToCloud(googleUserRef.current.uid, updated),
+        'Failed to update script auto-sync preference in cloud.'
+      );
+    }
+  };
+
+  const executeSingleDocSync = async (script: ScriptBlueprint) => {
+    if (!script.googleDocId || !accessToken) return;
+    if (docSyncInFlightRef.current.has(script.id)) return;
+    docSyncInFlightRef.current.add(script.id);
+    setDocSyncingIds((prev) => new Set([...prev, script.id]));
+    setDocSyncErrorMap((prev) => {
+      if (!prev[script.id]) return prev;
+      const copy = { ...prev };
+      delete copy[script.id];
+      return copy;
+    });
+    try {
+      const result = await replaceGoogleDocWithScript(script.googleDocId, script, accessToken);
+      const syncedIso = new Date().toISOString();
+      const latest = savedScriptsRef.current.find((s) => s.id === script.id) ?? script;
+      // Preserve updatedAt so syncing does NOT falsely re-trigger isScriptDocOutOfSync
+      const stamped: ScriptBlueprint = {
+        ...latest,
+        googleDocId: result.documentId,
+        googleDocUrl: result.documentUrl,
+        googleDocSyncMode: 'dedicated',
+        googleDocSyncedAt: syncedIso,
+      };
+      setSavedScripts((prev) => prev.map((s) => (s.id === script.id ? stamped : s)));
+      handleRecordExport(result);
+      if (googleUserRef.current?.emailVerified) {
+        trackCloudWrite(
+          'scripts',
+          stamped.id,
+          saveScriptToCloud(googleUserRef.current.uid, stamped),
+          'Failed to save Doc sync timestamp to cloud.'
+        );
+      }
+    } catch (err) {
+      setDocSyncErrorMap((prev) => ({
+        ...prev,
+        [script.id]: err instanceof Error ? err.message : 'Failed to sync Google Doc.',
+      }));
+    } finally {
+      docSyncInFlightRef.current.delete(script.id);
+      setDocSyncingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(script.id);
+        return next;
+      });
+    }
+  };
+
+  const handleSyncPendingDocsNow = async () => {
+    if (!accessToken || isAutoSyncingDocs) return;
+    const queue = planAutoDocSyncQueue(savedScriptsRef.current, {
+      globalEnabled: true,
+      hasAccessToken: true,
+      inFlightIds: docSyncInFlightRef.current,
+    });
+    if (queue.length === 0) return;
+    setIsAutoSyncingDocs(true);
+    try {
+      for (const script of queue) {
+        await executeSingleDocSync(script);
+      }
+    } finally {
+      setIsAutoSyncingDocs(false);
+    }
+  };
+
+  const handleRequestToggleAutoDocSync = (nextEnabled: boolean) => {
+    if (!nextEnabled) {
+      setAutoDocSyncEnabled(false);
+      persistWorkspaceDebounced({ autoDocSyncEnabled: false });
+      return;
+    }
+    setPendingDocSyncConfirm({ kind: 'enable-global' });
+  };
+
+  const handleRequestManualSyncScriptDoc = (scriptId: string) => {
+    const target = savedScriptsRef.current.find((s) => s.id === scriptId);
+    if (!target || !target.googleDocId || target.googleDocSyncMode !== 'dedicated') return;
+    if (!accessToken) {
+      navigateTab('library', { libraryTab: 'docs' });
+      return;
+    }
+    if (autoDocSyncEnabled) {
+      void executeSingleDocSync(target);
+      return;
+    }
+    setPendingDocSyncConfirm({ kind: 'sync-single', scriptId });
+  };
+
+  const handleToggleAutoImageSync = (nextEnabled: boolean) => {
+    setAutoImageSyncEnabled(nextEnabled);
+    persistWorkspaceDebounced({ autoImageSyncEnabled: nextEnabled });
+  };
+
+  const pendingAutoDocQueue = useMemo(
+    () =>
+      savedScripts.filter(
+        (s) =>
+          Boolean(s.googleDocId) &&
+          s.googleDocSyncMode === 'dedicated' &&
+          s.autoDocSync !== false &&
+          (!s.googleDocSyncedAt || Date.parse(s.updatedAt || '') - Date.parse(s.googleDocSyncedAt || '') > 1500)
+      ),
+    [savedScripts]
+  );
+
+  const linkedDedicatedDocsCount = useMemo(
+    () =>
+      savedScripts.filter((s) => Boolean(s.googleDocId) && s.googleDocSyncMode === 'dedicated')
+        .length,
+    [savedScripts]
+  );
+
+  // Debounced background Auto Google Doc Sync loop when enabled & OAuth token is present
+  useEffect(() => {
+    if (!autoDocSyncEnabled || !accessToken) return;
+    const queue = planAutoDocSyncQueue(savedScripts, {
+      globalEnabled: autoDocSyncEnabled,
+      hasAccessToken: Boolean(accessToken),
+      inFlightIds: docSyncInFlightRef.current,
+    });
+    if (queue.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        setIsAutoSyncingDocs(true);
+        try {
+          for (const script of queue) {
+            await executeSingleDocSync(script);
+          }
+        } finally {
+          setIsAutoSyncingDocs(false);
+        }
+      })();
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [savedScripts, autoDocSyncEnabled, accessToken]);
+
+  const handleCreateChatThread = (model: ChatModelId, rolePreset: DirectorRolePreset) => {
+    const thread = createInitialChatThread(model, rolePreset);
+    setChatThreads((prev) => [thread, ...prev]);
+    setActiveChatId(thread.id);
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'chats',
+        thread.id,
+        saveChatThreadToCloud(googleUser.uid, thread),
+        'Failed to save AI Director chat to cloud.'
+      );
+    }
+  };
+
+  const handleUpdateChatThread = (updated: ChatThread) => {
+    setChatThreads((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'chats',
+        updated.id,
+        saveChatThreadToCloud(googleUser.uid, updated),
+        'Failed to sync AI Director chat to cloud.'
+      );
+    }
+  };
+
+  const handleDeleteChatThread = (id: string) => {
+    unsyncedLocalIdsRef.current.chats.delete(id);
+    syncPendingQueueToStorage();
+    setChatThreads((prev) => {
+      const next = prev.filter((t) => t.id !== id);
+      if (activeChatId === id) {
+        setActiveChatId(next[0]?.id ?? '');
+      }
+      return next;
+    });
+    if (googleUser?.emailVerified) {
+      deleteChatThreadFromCloud(googleUser.uid, id).catch((err) => {
+        setCloudError(err instanceof Error ? err.message : 'Failed to delete chat from cloud.');
+      });
+    }
+  };
+
+  const handleTrackGenerated = (track: MusicTrackRecord) => {
+    setMusicTracks((prev) => [track, ...prev].slice(0, 20));
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'tracks',
+        track.id,
+        saveMusicTrackToCloud(googleUser.uid, track),
+        'Failed to save Sound Lab track to cloud.'
+      );
+    }
+  };
+
+  const handleAnalyzerFilePicked = (file: File | null) => {
+    setAnalyzerError(null);
+    if (!file) return;
+    const inferredMime = inferVideoMimeType(file.name, file.type);
+    if (!inferredMime) {
+      setAnalyzerError('Please upload a valid video file (MP4, MOV, M4V, or WebM).');
+      return;
+    }
+    if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
+      setAnalyzerError(
+        `Video must be ${formatFileSizeLabel(MAX_VIDEO_UPLOAD_BYTES)} or smaller.`
+      );
+      return;
+    }
+    if (analyzerPreviewUrl && analyzerPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(analyzerPreviewUrl);
+    }
+    // Immediately clear any previous blueprint, job state, and metadata so older scenes NEVER render under a new video
+    setAnalyzerResult(null);
+    setAnalyzerJob(null);
+    setAnalyzerLinkMeta(null);
+    setAnalyzerVideoMeta(null);
+    setAnalyzerFile(file);
+    setAnalyzerPreviewUrl(URL.createObjectURL(file));
+    void inspectBrowserVideoFile(file)
+      .then((meta) => {
+        setAnalyzerVideoMeta(meta);
+      })
+      .catch(() => {
+        // ignore if metadata probe fails
+      });
+  };
+
+  const handleAnalyzerClearFile = () => {
+    if (analyzerPreviewUrl && analyzerPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(analyzerPreviewUrl);
+    }
+    setAnalyzerFile(null);
+    setAnalyzerPreviewUrl(null);
+    setAnalyzerResult(null);
+    setAnalyzerJob(null);
+    setAnalyzerLinkMeta(null);
+    setAnalyzerVideoMeta(null);
+    setAnalyzerError(null);
+  };
+
+  const handleAnalyzeVideoFromLink = async (rawUrl: string, options?: { forceRefresh?: boolean }) => {
+    const cleaned = rawUrl.trim();
+    if (!cleaned) return;
+    if (analyzerPreviewUrl && analyzerPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(analyzerPreviewUrl);
+    }
+    setAnalyzerError(null);
+    setAnalyzerFile(null);
+    setAnalyzerPreviewUrl(null);
+    setAnalyzerResult(null);
+    setAnalyzerLinkMeta(null);
+    setAnalyzerVideoMeta(null);
+    setAnalyzerJob({
+      jobId: 'link-initializing',
+      fileName: cleaned,
+      status: 'uploading_to_ai',
+      stageLabel: 'Enriching link via Bright Data Instagram Scraper & fetching Reel metadata...',
+      progressPercent: 22,
+    });
+
+    try {
+      const resp = await aiFetch('/api/video/analyze-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: cleaned,
+          targetDurationSeconds: analyzerTargetSeconds,
+          brandNotes: analyzerBrandNotes.trim(),
+          ecoMode: ultraEcoMode,
+          highDetail: analyzerHighDetail,
+          forceRefresh: Boolean(options?.forceRefresh),
+        }),
+      });
+      const data = await parseJsonResponse<{
+        mode?: 'job' | 'completed';
+        jobId?: string;
+        analysis?: VideoAnalysisResult;
+        metadata?: AnalyzedLinkMetadata;
+        videoPreviewUrl?: string;
+        error?: string;
+      }>(resp);
+
+      if (!resp.ok) {
+        throw new Error(data.error || 'Could not analyze this video link.');
+      }
+
+      if (data.metadata) {
+        setAnalyzerLinkMeta(data.metadata);
+      }
+      if (data.videoPreviewUrl) {
+        setAnalyzerPreviewUrl(data.videoPreviewUrl);
+      }
+
+      if (data.mode === 'job' && data.jobId) {
+        setAnalyzerJob({
+          jobId: data.jobId,
+          fileName: data.metadata?.title || cleaned,
+          status: 'uploading_to_ai',
+          stageLabel: 'Downloaded Reel directly — running Gemini multimodal breakdown...',
+          progressPercent: 42,
+        });
+        return;
+      }
+
+      if (data.analysis) {
+        const normalizedLinkAnalysis = normalizeVisualBlueprintResult(data.analysis);
+        setAnalyzerResult(normalizedLinkAnalysis);
+        setSavedAnalyses((prev) => [
+          normalizedLinkAnalysis,
+          ...prev.filter((item) => item.id !== normalizedLinkAnalysis.id),
+        ].slice(0, 20));
+        setAnalyzerJob({
+          jobId: `link-done-${Date.now()}`,
+          fileName: normalizedLinkAnalysis.fileName,
+          status: 'completed',
+          stageLabel: 'Analysis complete',
+          progressPercent: 100,
+        });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to analyze this video link right now.';
+      setAnalyzerError(msg);
+      setAnalyzerJob((prev) =>
+        prev ? { ...prev, status: 'failed', stageLabel: 'Analysis failed', error: msg } : null
+      );
+    }
+  };
+
+  const handleStartVideoAnalysis = async (options?: { forceRefresh?: boolean }) => {
+    setAnalyzerError(null);
+    if (!analyzerFile) {
+      setAnalyzerError('Upload a successful reference video first.');
+      return;
+    }
+
+    const initialMime = inferVideoMimeType(analyzerFile.name, analyzerFile.type);
+    if (!initialMime) {
+      setAnalyzerError('Unsupported video format. Please upload an MP4, MOV, M4V, or WebM video.');
+      return;
+    }
+
+    // Clear previous blueprint immediately so stale scenes never remain visible while analyzing
+    setAnalyzerResult(null);
+
+    try {
+      // 0a. Always inspect fresh HTML5 <video> metadata (never rely on stale React state)
+      const meta = await inspectBrowserVideoFile(analyzerFile);
+      setAnalyzerVideoMeta(meta);
+
+      // 0b. Run $0 client-side Visual Cut Scanner for precision cut anchors + exact duration lock
+      setAnalyzerJob({
+        jobId: 'scanning-cuts',
+        fileName: analyzerFile.name,
+        status: 'uploading',
+        stageLabel: 'Scanning visual cuts & transitions...',
+        progressPercent: 5,
+      });
+      const cutScan = await scanVideoVisualCutsInBrowser(analyzerFile, (pct) => {
+        setAnalyzerJob({
+          jobId: 'scanning-cuts',
+          fileName: analyzerFile.name,
+          status: 'uploading',
+          stageLabel: `Scanning visual cuts & transitions (${pct}%)...`,
+          progressPercent: Math.max(5, Math.min(16, 5 + Math.round((pct / 100) * 11))),
+        });
+      });
+      const actualDurationSec =
+        cutScan.actualDurationSec > 0
+          ? Number(cutScan.actualDurationSec.toFixed(1))
+          : meta.durationSec > 0
+            ? Number(meta.durationSec.toFixed(1))
+            : 0;
+
+      // 0c. Optionally compress video client-side to stay <=12 MB (1.0x real-time) for Vertex AI / fast upload
+      let fileToUpload: File = analyzerFile;
+      if (meta.needsCompression) {
+        setAnalyzerJob({
+          jobId: 'compressing',
+          fileName: analyzerFile.name,
+          status: 'uploading',
+          stageLabel: 'Compressing video for fast AI analysis...',
+          progressPercent: 18,
+        });
+        const compressedResult = await compressVideoFileClientSide(
+          analyzerFile,
+          meta,
+          (pct, stage) => {
+            setAnalyzerJob({
+              jobId: 'compressing',
+              fileName: analyzerFile.name,
+              status: 'uploading',
+              stageLabel: stage,
+              progressPercent: Math.max(18, Math.min(30, 18 + Math.round((pct / 100) * 12))),
+            });
+          }
+        );
+        fileToUpload = compressedResult.file;
+      }
+
+      const resolvedMime =
+        inferVideoMimeType(fileToUpload.name, fileToUpload.type) || initialMime;
+      const videoHash = await computeVideoFileSha256(analyzerFile);
+
+      const totalChunks = calculateVideoChunkCount(fileToUpload.size, VIDEO_UPLOAD_CHUNK_BYTES);
+      setAnalyzerJob({
+        jobId: 'initializing',
+        fileName: analyzerFile.name,
+        status: 'uploading',
+        stageLabel: `Preparing upload (${totalChunks} ${totalChunks === 1 ? 'chunk' : 'chunks'})...`,
+        progressPercent: 20,
+      });
+
+      // 1. Initialize chunked job session (checks persistent ai_cache by SHA-256 bytes + size + exact duration + routingProfile)
+      const initRes = await aiFetch('/api/video/jobs/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: analyzerFile.name,
+          mimeType: resolvedMime,
+          fileSize: fileToUpload.size,
+          originalFileSize: analyzerFile.size,
+          totalChunks,
+          targetDurationSeconds: analyzerTargetSeconds,
+          brandNotes: analyzerBrandNotes.trim(),
+          ecoMode: ultraEcoMode,
+          videoHash,
+          highDetail: analyzerHighDetail,
+          videoDurationSeconds: actualDurationSec > 0 ? actualDurationSec : undefined,
+          detectedCutTimestamps: cutScan.detectedCutTimestamps,
+          forceRefresh: Boolean(options?.forceRefresh),
+        }),
+      });
+      const initData = await parseJsonResponse<{
+        jobId?: string;
+        status?: VideoAnalysisJobState['status'];
+        stageLabel?: string;
+        progressPercent?: number;
+        result?: VideoAnalysisResult;
+        cached?: boolean;
+        error?: string;
+      }>(initRes);
+      if (!initRes.ok || !initData.jobId) {
+        throw new Error(initData.error || 'Could not initialize video upload session.');
+      }
+
+      // Instant persistent cache hit — zero upload or AI quota needed!
+      if (initData.status === 'completed' && initData.result) {
+        const normalizedHit = normalizeVisualBlueprintResult(
+          initData.result,
+          actualDurationSec > 0 ? actualDurationSec : undefined
+        );
+        setAnalyzerResult(normalizedHit);
+        setSavedAnalyses((prev) =>
+          [normalizedHit, ...prev.filter((item) => item.id !== normalizedHit.id)].slice(0, 20)
+        );
+        setAnalyzerJob({
+          jobId: initData.jobId,
+          fileName: normalizedHit.fileName || analyzerFile.name,
+          status: 'completed',
+          stageLabel: initData.stageLabel || 'Loaded from persistent AI cache',
+          progressPercent: 100,
+        });
+        return;
+      }
+
+      const jobId = initData.jobId;
+
+      // 2. Upload 4 MB chunks sequentially with automatic retry (safely handles >250 MB up to 2 GB)
+      const totalSizeLabel = formatFileSizeLabel(fileToUpload.size);
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * VIDEO_UPLOAD_CHUNK_BYTES;
+        const end = Math.min(fileToUpload.size, start + VIDEO_UPLOAD_CHUNK_BYTES);
+        const chunkBlob = fileToUpload.slice(start, end);
+        const uploadedLabel = formatFileSizeLabel(end);
+
+        setAnalyzerJob({
+          jobId,
+          fileName: analyzerFile.name,
+          status: 'uploading',
+          stageLabel: `Uploading chunk ${i + 1} of ${totalChunks} (${uploadedLabel} / ${totalSizeLabel})...`,
+          progressPercent: Math.min(36, Math.max(12, Math.round((i / totalChunks) * 36))),
+        });
+
+        let chunkOk = false;
+        let lastChunkErr: unknown = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const chunkRes = await aiFetch(`/api/video/jobs/${jobId}/chunk`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/octet-stream',
+                'x-chunk-index': String(i),
+                'x-chunk-end': String(end),
+              },
+              body: chunkBlob,
+            });
+            const chunkData = await parseJsonResponse<{ ok?: boolean; progressPercent?: number; error?: string }>(
+              chunkRes
+            );
+            if (chunkRes.ok) {
+              chunkOk = true;
+              break;
+            }
+            const retryable = chunkRes.status === 408 || chunkRes.status === 429 || chunkRes.status >= 500;
+            lastChunkErr = new Error(chunkData.error || `Failed uploading chunk ${i + 1} of ${totalChunks}.`);
+            if (!retryable) break;
+          } catch (err) {
+            lastChunkErr = err;
+          }
+          if (attempt < 2) {
+            await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+          }
+        }
+        if (!chunkOk) {
+          throw lastChunkErr instanceof Error
+            ? lastChunkErr
+            : new Error(`Failed uploading chunk ${i + 1} of ${totalChunks}.`);
+        }
+      }
+
+      // 3. Kick off asynchronous background Gemini multimodal analysis
+      const startRes = await aiFetch(`/api/video/jobs/${jobId}/start`, {
+        method: 'POST',
+      });
+      const startData = await parseJsonResponse<{
+        jobId?: string;
+        fileName?: string;
+        status?: VideoAnalysisJobState['status'];
+        stageLabel?: string;
+        progressPercent?: number;
+        error?: string;
+      }>(startRes);
+      if (!startRes.ok) {
+        throw new Error(startData.error || 'Could not start background AI video analysis.');
+      }
+
+      setAnalyzerJob({
+        jobId,
+        fileName: startData.fileName || analyzerFile.name,
+        status: startData.status || 'uploading_to_ai',
+        stageLabel: startData.stageLabel || 'Uploading video to Gemini multimodal engine...',
+        progressPercent: startData.progressPercent ?? 40,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to analyze this video right now.';
+      setAnalyzerError(msg);
+      setAnalyzerJob((prev) => (prev ? { ...prev, status: 'failed', stageLabel: 'Analysis failed', error: msg } : null));
+    }
+  };
+
+  const localWorkspaceItemCount = useMemo(
+    () =>
+      countTotalWorkspaceBackupItems({
+        scripts: savedScripts,
+        styles: styleProfiles,
+        brainstorms: brainstormHistory,
+        chats: chatThreads,
+        tracks: musicTracks,
+        analyses: savedAnalyses,
+        notes: ideaNotes,
+        calendarTasks,
+        carouselDecks,
+        carouselBlueprints,
+        carouselStyleRefs,
+        carouselFavorites,
+        focusSprints,
+        scriptLearnings,
+        productionBoards,
+        sceneLocations,
+        scenePlans,
+        aiBoardBrands,
+        aiBoards,
+        aiBoardFolders,
+        aiBoardVault,
+        productionSettings,
+        exportHistory,
+        lastActivity,
+      }),
+    [
+      savedScripts,
+      styleProfiles,
+      brainstormHistory,
+      chatThreads,
+      musicTracks,
+      savedAnalyses,
+      ideaNotes,
+      calendarTasks,
+      carouselDecks,
+      carouselBlueprints,
+      carouselStyleRefs,
+      carouselFavorites,
+      focusSprints,
+      scriptLearnings,
+      productionBoards,
+      sceneLocations,
+      scenePlans,
+      aiBoardBrands,
+      aiBoards,
+      aiBoardFolders,
+      aiBoardVault,
+      productionSettings,
+      exportHistory,
+      lastActivity,
+    ]
+  );
+
+  const handleRetryCloudSync = () => {
+    setCloudQuotaPaused(false);
+    setCloudError(null);
+    setCloudSyncRetryTick((t) => t + 1);
+  };
+
+  const handleDownloadWorkspaceBackup = (): string => {
+    const envelope = createWorkspaceBackupEnvelope({
+      scripts: savedScriptsRef.current,
+      styles: styleProfilesRef.current,
+      brainstorms: brainstormHistoryRef.current,
+      chats: chatThreadsRef.current,
+      tracks: musicTracksRef.current,
+      analyses: savedAnalysesRef.current,
+      notes: ideaNotesRef.current,
+      calendarTasks: calendarTasksRef.current,
+      carouselDecks: carouselDecksRef.current,
+      carouselBlueprints: carouselBlueprintsRef.current,
+      carouselStyleRefs: carouselStyleRefsRef.current,
+      carouselFavorites: carouselFavoritesRef.current,
+      focusSprints: focusSprintsRef.current,
+      scriptLearnings: scriptLearningsRef.current,
+      productionBoards: productionBoardsRef.current,
+      sceneLocations: sceneLocationsRef.current,
+      scenePlans: scenePlansRef.current,
+      aiBoardBrands: aiBoardBrandsRef.current,
+      aiBoards: aiBoardsRef.current,
+      aiBoardFolders: aiBoardFoldersRef.current,
+      aiBoardVault: aiBoardVaultRef.current,
+      productionSettings: productionSettingsRef.current,
+      exportHistory: exportHistoryRef.current,
+      lastActivity: lastActivityRef.current,
+    });
+    return triggerWorkspaceBackupDownload(envelope);
+  };
+
+  const handleRestoreWorkspaceBackupFile = async (
+    file: File
+  ): Promise<{ itemCount: number }> => {
+    const raw = await file.text();
+    const envelope = parseWorkspaceBackupEnvelope(raw);
+    const d = envelope.data;
+
+    if (d.scripts.length > 0) {
+      setSavedScripts(d.scripts);
+      d.scripts.forEach((s) => unsyncedLocalIdsRef.current.scripts.add(s.id));
+    }
+    if (d.styles.length > 0) {
+      const custom = filterCustomStyleProfiles(d.styles);
+      setStyleProfiles([...BUILT_IN_STYLE_PROFILES, ...custom]);
+      custom.forEach((st) => unsyncedLocalIdsRef.current.styles.add(st.id));
+    }
+    if (d.brainstorms.length > 0) {
+      setBrainstormHistory(d.brainstorms.slice(0, 12));
+      d.brainstorms.forEach((b) => unsyncedLocalIdsRef.current.brainstorms.add(b.id));
+    }
+    if (d.chats.length > 0) {
+      setChatThreads(d.chats);
+      d.chats.forEach((c) => unsyncedLocalIdsRef.current.chats.add(c.id));
+    }
+    if (d.tracks.length > 0) {
+      setMusicTracks(d.tracks);
+      d.tracks.forEach((t) => unsyncedLocalIdsRef.current.tracks.add(t.id));
+    }
+    if (d.analyses.length > 0) {
+      setSavedAnalyses(d.analyses);
+      d.analyses.forEach((a) => unsyncedLocalIdsRef.current.analyses.add(a.id));
+    }
+    if (d.notes.length > 0) {
+      setIdeaNotes(d.notes);
+      d.notes.forEach((n) => unsyncedLocalIdsRef.current.notes.add(n.id));
+    }
+    if (d.calendarTasks.length > 0) {
+      setCalendarTasks(d.calendarTasks);
+      d.calendarTasks.forEach((t) => unsyncedLocalIdsRef.current.calendarTasks.add(t.id));
+    }
+    if (d.carouselDecks.length > 0) {
+      setCarouselDecks(d.carouselDecks);
+      d.carouselDecks.forEach((c) => unsyncedLocalIdsRef.current.carousels.add(c.id));
+    }
+    if (d.carouselBlueprints.length > 0) {
+      setCarouselBlueprints(d.carouselBlueprints);
+      d.carouselBlueprints.forEach((b) =>
+        unsyncedLocalIdsRef.current.carouselBlueprints.add(b.id)
+      );
+    }
+    if (d.carouselStyleRefs.length > 0) {
+      setCarouselStyleRefs(d.carouselStyleRefs);
+      d.carouselStyleRefs.forEach((r) =>
+        unsyncedLocalIdsRef.current.carouselStyleRefs.add(r.id)
+      );
+    }
+    if (d.carouselFavorites) {
+      const cleanFavs = sanitizeCarouselFavorites(d.carouselFavorites);
+      carouselFavoritesRef.current = cleanFavs;
+      setCarouselFavorites(cleanFavs);
+    }
+    if (d.focusSprints.length > 0) {
+      setFocusSprints(d.focusSprints);
+      d.focusSprints.forEach((s) => unsyncedLocalIdsRef.current.sprints.add(s.id));
+    }
+    if (d.scriptLearnings.length > 0) {
+      setScriptLearnings(d.scriptLearnings);
+      d.scriptLearnings.forEach((l) => unsyncedLocalIdsRef.current.scriptLearnings.add(l.id));
+    }
+    if (d.productionBoards.length > 0) {
+      setProductionBoards(d.productionBoards);
+      d.productionBoards.forEach((b) =>
+        unsyncedLocalIdsRef.current.productionBoards.add(b.id)
+      );
+    }
+    if (d.sceneLocations.length > 0) {
+      setSceneLocations(d.sceneLocations);
+      d.sceneLocations.forEach((loc) => unsyncedLocalIdsRef.current.sceneLocations.add(loc.id));
+    }
+    if (d.scenePlans.length > 0) {
+      setScenePlans(d.scenePlans);
+      d.scenePlans.forEach((p) => unsyncedLocalIdsRef.current.scenePlans.add(p.id));
+    }
+    if (d.aiBoardBrands.length > 0) {
+      const migratedBrands = d.aiBoardBrands.map(migrateLegacyBrandProfile);
+      setAiBoardBrands(migratedBrands);
+      migratedBrands.forEach((b) => unsyncedLocalIdsRef.current.brandProfiles.add(b.id));
+    }
+    if (d.aiBoards.length > 0) {
+      const migratedBoards = d.aiBoards.map(migrateLegacyAiBoard);
+      setAiBoards(migratedBoards);
+      migratedBoards.forEach((b) => unsyncedLocalIdsRef.current.aiBoards.add(b.id));
+    }
+    if (d.aiBoardFolders.length > 0) {
+      setAiBoardFolders(d.aiBoardFolders);
+    }
+    if (d.aiBoardVault.length > 0) {
+      const migratedVault = d.aiBoardVault.map(migrateLegacyVaultItem);
+      setAiBoardVault(migratedVault);
+      migratedVault.forEach((v) => unsyncedLocalIdsRef.current.vaultItems.add(v.id));
+    }
+    if (d.productionSettings) {
+      setProductionSettings(sanitizeProductionSettings(d.productionSettings));
+      unsyncedLocalIdsRef.current.settings.add('workspace');
+    }
+    if (d.exportHistory.length > 0) {
+      setExportHistory(d.exportHistory);
+    }
+    if (d.lastActivity) {
+      setLastActivity(d.lastActivity);
+    }
+
+    syncPendingQueueToStorage();
+    return { itemCount: countTotalWorkspaceBackupItems(d) };
+  };
+
+  const activeStudioBrand = useMemo(
+    () => aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0] || null,
+    [aiBoardBrands, activeAiBrandId]
+  );
+
+  const creatorNervousSystemCtx = useMemo(
+    () => buildCreatorNervousSystemContext(creatorProfile, activeStudioBrand, igPulseState),
+    [creatorProfile, activeStudioBrand, igPulseState]
+  );
+
+  const creatorNervousSystemPrompt = useMemo(
+    () => formatNervousSystemPrompt(creatorNervousSystemCtx),
+    [creatorNervousSystemCtx]
+  );
+
+  const activeReferenceFormatFidelityPrompt = useMemo(() => {
+    if (studioInspirationStatus?.analysis) {
+      return buildFormatFidelitySystemPrompt(studioInspirationStatus.analysis);
+    }
+    const currentBoard = aiBoards.find((b) => b.id === activeAiBoardId) || aiBoards[0];
+    const analyzedCard = currentBoard?.nodes.find(
+      (n) => n.kind !== 'chat' && Boolean(n.referenceAnalysis)
+    );
+    if (analyzedCard?.referenceAnalysis) {
+      return buildFormatFidelitySystemPrompt(analyzedCard.referenceAnalysis);
+    }
+    return '';
+  }, [studioInspirationStatus, aiBoards, activeAiBoardId]);
+
+  // Always-Synced Group 2 (Step 2 · My Business & Creator DNA) when Studio AI Agent is open
+  useEffect(() => {
+    if (activeSection !== 'studio' || activeSubTabs.studio !== 'ai-agent') return;
+    const currentBoard = aiBoards.find((b) => b.id === activeAiBoardId) || aiBoards[0];
+    if (!currentBoard) return;
+    const synced = upsertBusinessDnaCardOnBoard(
+      currentBoard,
+      creatorNervousSystemCtx,
+      activeStudioBrand
+    );
+    if (synced.changed) {
+      handleUpdateAiBoard(currentBoard.id, (prev) =>
+        upsertBusinessDnaCardOnBoard(prev, creatorNervousSystemCtx, activeStudioBrand).board
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection, activeSubTabs.studio, activeAiBoardId, creatorNervousSystemCtx, activeStudioBrand]);
+
+  const clearAdaptPhaseTimers = () => {
+    for (const id of adaptPhaseTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    adaptPhaseTimersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => clearAdaptPhaseTimers();
+  }, []);
+
+  const toInspirationReelInput = (reel: GlobalReelItem): InspirationReelInput => {
+    const beatSheet =
+      typeof reel.ai_breakdown === 'string'
+        ? reel.ai_breakdown
+        : reel.ai_breakdown && typeof reel.ai_breakdown === 'object'
+          ? JSON.stringify(reel.ai_breakdown).slice(0, 1800)
+          : undefined;
+    return {
+      id: reel.shortcode,
+      shortcode: reel.shortcode,
+      title: (reel.title || `@${reel.creator_handle} Reel`).trim(),
+      caption: reel.caption || undefined,
+      transcript: reel.transcript || undefined,
+      creatorHandle: reel.creator_handle,
+      views: typeof reel.views === 'number' ? reel.views : undefined,
+      likes: typeof reel.likes === 'number' ? reel.likes : undefined,
+      outlierScore: typeof reel.outlier_score === 'number' ? reel.outlier_score : undefined,
+      thumbnailUrl: `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`,
+      remoteThumbnailUrl:
+        (reel.thumb_r2_url && /^https:\/\//i.test(reel.thumb_r2_url) ? reel.thumb_r2_url : undefined) ||
+        undefined,
+      videoUrl: reel.video_r2_url || `/api/reels/${encodeURIComponent(reel.shortcode)}/stream`,
+      url: reel.permalink || `https://www.instagram.com/reel/${encodeURIComponent(reel.shortcode)}/`,
+      beatSheet,
+    };
+  };
+
+  const runInspirationAdaptFlow = async (requestId: string, reel: GlobalReelItem) => {
+    activeAdaptRequestIdRef.current = requestId;
+    clearAdaptPhaseTimers();
+    setLastAdaptedReel(reel);
+
+    const reelInput = toInspirationReelInput(reel);
+    const cleanTitle = reelInput.title || `@${reel.creator_handle} Reel`;
+
+    // Guarantee an active board exists so Adapt in Studio NEVER lands in an empty Studio screen
+    let targetBoardId = activeAiBoardId;
+    const existingBoard = aiBoards.find((b) => b.id === targetBoardId) || aiBoards[0];
+    let createdFreshBoard: AiBoard | null = null;
+    if (!existingBoard && activeStudioBrand) {
+      createdFreshBoard = createDefaultGuidedBoard({
+        brand: activeStudioBrand,
+        boardCount: aiBoards.length + 1,
+      });
+      targetBoardId = createdFreshBoard.id;
+    } else if (existingBoard) {
+      targetBoardId = existingBoard.id;
+    }
+
+    const applyPlaceholderToBoard = (base: AiBoard): AiBoard => {
+      const withDna = upsertBusinessDnaCardOnBoard(
+        base,
+        creatorNervousSystemCtx,
+        activeStudioBrand
+      ).board;
+      return upsertInspirationReferenceCardOnBoard(withDna, reelInput, {
+        status: 'analyzing',
+      }).board;
+    };
+
+    if (createdFreshBoard) {
+      const readyBoard = applyPlaceholderToBoard(createdFreshBoard);
+      handleCreateAiBoard(readyBoard);
+      setActiveAiBoardId(readyBoard.id);
+    } else if (targetBoardId) {
+      setActiveAiBoardId(targetBoardId);
+      handleUpdateAiBoard(targetBoardId, applyPlaceholderToBoard);
+    }
+
+    setStudioInspirationStatus({
+      requestId,
+      phase: 'analyzing',
+      stepIndex: 0,
+      reelTitle: cleanTitle,
+      creatorHandle: reel.creator_handle,
+      thumbnailUrl: reelInput.thumbnailUrl,
+    });
+
+    adaptPhaseTimersRef.current = [
+      window.setTimeout(() => {
+        if (activeAdaptRequestIdRef.current !== requestId) return;
+        setStudioInspirationStatus((prev) =>
+          prev && prev.requestId === requestId && prev.phase === 'analyzing'
+            ? { ...prev, stepIndex: 1 }
+            : prev
+        );
+      }, 1300),
+      window.setTimeout(() => {
+        if (activeAdaptRequestIdRef.current !== requestId) return;
+        setStudioInspirationStatus((prev) =>
+          prev && prev.requestId === requestId && prev.phase === 'analyzing'
+            ? { ...prev, stepIndex: 2 }
+            : prev
+        );
+      }, 2800),
+    ];
+
+    try {
+      const resp = await aiFetch('/api/studio/analyze-inspiration', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reel: reelInput,
+          creatorDna: creatorNervousSystemCtx,
+        }),
+      });
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        analysis?: InspirationAnalysisResult;
+        error?: string;
+      };
+      if (!resp.ok || !data.analysis) {
+        throw new Error(data.error || 'Could not analyze reference format right now.');
+      }
+
+      if (activeAdaptRequestIdRef.current !== requestId) return;
+      clearAdaptPhaseTimers();
+
+      const analysis = data.analysis;
+      setStudioInspirationStatus({
+        requestId,
+        phase: 'ready',
+        stepIndex: 2,
+        reelTitle: cleanTitle,
+        creatorHandle: reel.creator_handle,
+        thumbnailUrl: reelInput.thumbnailUrl,
+        analysis,
+      });
+
+      // Hydrate Step 1 Reference Card + append AI Agent interview prompt to board chat node
+      if (targetBoardId) {
+        handleUpdateAiBoard(targetBoardId, (prev) => {
+          const withDna = upsertBusinessDnaCardOnBoard(
+            prev,
+            creatorNervousSystemCtx,
+            activeStudioBrand
+          ).board;
+          const withRef = upsertInspirationReferenceCardOnBoard(withDna, reelInput, {
+            status: 'ready',
+            analysis,
+          }).board;
+          const nowIso = new Date().toISOString();
+          const starterBoardMsg = {
+            id: `a-adapt-${requestId}`,
+            role: 'assistant' as const,
+            text: analysis.interviewPrompt,
+            createdAt: nowIso,
+          };
+          return {
+            ...withRef,
+            nodes: withRef.nodes.map((n) => {
+              if (n.kind !== 'chat') return n;
+              const existingMsgs = n.chatMessages || [];
+              if (existingMsgs.some((m) => m.id === starterBoardMsg.id)) return n;
+              return {
+                ...n,
+                chatMessages: [...existingMsgs, starterBoardMsg],
+                updatedAt: nowIso,
+              };
+            }),
+            updatedAt: nowIso,
+          };
+        });
+      }
+
+      // Upgrade pinned Reel context with full detected format & scene breakdown
+      linkAssetToAgent(
+        {
+          id: reel.shortcode,
+          type: 'reel',
+          title: cleanTitle,
+          subtitle: `@${reel.creator_handle} · ${analysis.formatLabel}`,
+          shortcode: reel.shortcode,
+          thumbnail_url: reelInput.thumbnailUrl,
+          payload: {
+            creator_handle: reel.creator_handle,
+            caption: reel.caption,
+            views: reel.views,
+            outlier_score: reel.outlier_score,
+            transcript: reel.transcript,
+            detectedFormat: analysis.detectedFormat,
+            formatLabel: analysis.formatLabel,
+            hasSpokenDialogue: analysis.hasSpokenDialogue,
+            whyItWorked: analysis.whyItWorked,
+            visualAndSceneStructure: analysis.visualAndSceneStructure,
+          },
+        },
+        { silent: true }
+      );
+
+      setPendingAgentStarter({
+        requestId,
+        text: analysis.interviewPrompt,
+        reelTitle: cleanTitle,
+        creatorHandle: reel.creator_handle,
+        analysis,
+      });
+    } catch (err) {
+      if (activeAdaptRequestIdRef.current !== requestId) return;
+      clearAdaptPhaseTimers();
+      const message = err instanceof Error ? err.message : 'Analysis unavailable right now.';
+      setStudioInspirationStatus({
+        requestId,
+        phase: 'error',
+        stepIndex: 0,
+        reelTitle: cleanTitle,
+        creatorHandle: reel.creator_handle,
+        thumbnailUrl: reelInput.thumbnailUrl,
+        errorMessage: message,
+      });
+      if (targetBoardId) {
+        handleUpdateAiBoard(targetBoardId, (prev) =>
+          upsertInspirationReferenceCardOnBoard(prev, reelInput, {
+            status: 'error',
+          }).board
+        );
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!pendingAdaptRequest) return;
+    if (activeAdaptRequestIdRef.current === pendingAdaptRequest.requestId) return;
+    const req = pendingAdaptRequest;
+    setPendingAdaptRequest(null);
+    void runInspirationAdaptFlow(req.requestId, req.reel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingAdaptRequest]);
+
+  const handleRetryInspirationAnalysis = () => {
+    if (!lastAdaptedReel) return;
+    const retryId = `adapt-retry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    void runInspirationAdaptFlow(retryId, lastAdaptedReel);
+  };
+
+  const handleSaveChatDetailsToCreatorDna = (detailsText: string) => {
+    const cleanSnippet = detailsText.trim().slice(0, 320);
+    if (!cleanSnippet) return;
+    const nowIso = new Date().toISOString();
+    setCreatorProfile((prev) => {
+      if (!prev) return prev;
+      const existingBi = prev.brandIdentity || {
+        brandName: activeStudioBrand?.name || prev.instagramHandle || 'Creator Studio',
+        positioning: '',
+        visualVibe: '',
+        targetAudience: prev.brandVoiceStyle?.targetAudience || '',
+        coreOffers: prev.brandVoiceStyle?.coreOffer || '',
+        toneOfVoice: prev.aiContext?.voiceDnaSummary || '',
+      };
+      const nextPositioning = existingBi.positioning?.trim()
+        ? `${existingBi.positioning.trim()} · ${cleanSnippet}`.slice(0, 280)
+        : cleanSnippet.slice(0, 280);
+      const nextCoreOffers = existingBi.coreOffers?.trim() || cleanSnippet.slice(0, 280);
+      const nextBi = {
+        ...existingBi,
+        positioning: nextPositioning,
+        coreOffers: nextCoreOffers,
+      };
+      return {
+        ...prev,
+        brandIdentity: nextBi,
+        brandVoiceStyle: {
+          ...prev.brandVoiceStyle,
+          coreOffer: prev.brandVoiceStyle?.coreOffer?.trim() || nextCoreOffers,
+        },
+        aiContext: {
+          ...prev.aiContext,
+          positioningStatement: prev.aiContext?.positioningStatement?.trim() || nextPositioning,
+          brandIdentity: nextBi,
+        },
+        updatedAt: nowIso,
+      };
+    });
+    showBoardImportToast('Saved your business details to Creator DNA & synced Step 2!');
+  };
+
+  // Keep private user-scoped localStorage keys completely purged while signed out on the landing page
+  useEffect(() => {
+    if (!authReady || !guestChecked) return;
+    if (googleUser || guestSession || isAutostartPreview) return;
+    clearAllUserLocalStorageKeys();
+  }, [authReady, guestChecked, googleUser, guestSession, isAutostartPreview]);
+
+  if ((!authReady || !guestChecked) && !isAutostartPreview) {
+    return (
+      <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
+        <div className="font-display text-3xl font-bold tracking-[0.03em]">
+          YouTu<span className="text-[#F28C28]">Max</span>
+        </div>
+        <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
+          <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
+          Loading your studio account...
+        </div>
+      </div>
+    );
+  }
+
+  if (landingPreviewActive && (googleUser || guestSession || isAutostartPreview)) {
+    return (
+      <LandingPage
+        isAuthenticated
+        onEnterWorkspace={exitLandingPreviewToWorkspace}
+      />
+    );
+  }
+
+  if (!googleUser && !guestSession && !isAutostartPreview) {
+    const standaloneSignInUrl =
+      authErrorMeta?.oauthUrl ||
+      (typeof window !== 'undefined'
+        ? buildStandaloneGoogleSignInUrl(window.location.href, false)
+        : '?ytm_google_auth=signin');
+    return (
+      <LandingPage
+        isSigningIn={isSigningIn}
+        authError={authError}
+        inIframePopupBlocked={Boolean(authErrorMeta?.inIframeBlocked)}
+        standaloneSignInUrl={standaloneSignInUrl}
+        guestNotice={guestNotice}
+        initialAuthOpen={initialAuthOpen}
+        initialSelectedPlan={initialSelectedPlan}
+        onClearAuthError={() => {
+          setAuthError(null);
+          setAuthErrorMeta(null);
+          setGuestNotice(null);
+        }}
+        onGoogleSignIn={() => handleGoogleSignIn(false)}
+        onGoogleSignInRedirect={() => handleGoogleSignInRedirect(false)}
+        onEmailSignIn={handleEmailSignIn}
+        onEmailRegister={handleEmailRegister}
+        onResetPassword={handleResetPassword}
+        onAuthSuccess={exitLandingPreviewToWorkspace}
+      />
+    );
+  }
+
+  const isGuestActive = Boolean(!googleUser && guestSession);
+  const activeCalibrationIdentity: CalibrationUserIdentity = googleUser
+    ? {
+        uid: googleUser.uid,
+        email: googleUser.email,
+        displayName: googleUser.displayName,
+        isGuest: false,
+      }
+    : { isGuest: true };
+
+  // Prevent flashing the uncalibrated dashboard while Cloud SQL creator profile hydration is still in flight
+  if (
+    googleUser &&
+    !isGuestActive &&
+    !isAutostartPreview &&
+    !hasResolvedOnboarding(creatorProfile) &&
+    !cloudProfileHydrated
+  ) {
+    return (
+      <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
+        <div className="font-display text-3xl font-bold tracking-[0.03em]">
+          YouTu<span className="text-[#F28C28]">Max</span>
+        </div>
+        <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
+          <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
+          Syncing your calibrated creator profile...
+        </div>
+      </div>
+    );
+  }
+
+  // Pre-Dashboard Onboarding Gate (remembers users who completed OR skipped calibration)
+  const showOnboardingGate = shouldShowOnboardingGate(creatorProfile, {
+    isAutostartPreview,
+    forceOpen: onboardingForceOpen,
+    cloudHydrated: isGuestActive ? true : cloudProfileHydrated,
+    isGuest: isGuestActive,
+  });
+
+  if (showOnboardingGate) {
+    return (
+      <OnboardingExperience
+        initialProfile={creatorProfile}
+        isRecalibrating={onboardingForceOpen && hasResolvedOnboarding(creatorProfile)}
+        isGuest={isGuestActive}
+        onComplete={handleCompleteOnboarding}
+        onSkip={handleSkipOnboarding}
+        onCancelRecalibrate={handleCancelRecalibrate}
+      />
+    );
+  }
+
+  const isStudioAiAgent =
+    activeSection === 'studio' && activeSubTabs.studio === 'ai-agent';
+
+  const isFullViewportStudio =
+    isStudioAiAgent ||
+    (activeSection === 'studio' &&
+      activeSubTabs.studio === 'scripts' &&
+      studioScriptsMode === 'storyboard') ||
+    (activeSection === 'studio' &&
+      activeSubTabs.studio === 'carousels' &&
+      carouselWorkspaceMode === 'photo-designer') ||
+    (activeSection === 'vault' &&
+      activeSubTabs.vault === 'blueprints' &&
+      vaultBlueprintsMode === 'analyzer' &&
+      analyzerMode === 'video');
+
+  const vaultQuickPickSubjects = ((): QuickPickSubjectChip[] => {
+    const chips: QuickPickSubjectChip[] = [];
+    for (const s of savedScripts.slice(0, 2)) {
+      chips.push({
+        id: `script-${s.id}`,
+        label: `Script: ${s.title.slice(0, 32)}`,
+        subject: `${s.title} — ${s.goal || s.timeline?.[0]?.spokenScript || ''}`.trim(),
+        sourceType: 'script',
+        productionFormat: s.productionFormat,
+      });
+    }
+    const currentBoard = aiBoards.find((b) => b.id === activeAiBoardId) || aiBoards[0];
+    if (currentBoard) {
+      for (const n of currentBoard.nodes) {
+        if (n.kind === 'visual-blueprint' && n.visualBlueprintData) {
+          chips.push({
+            id: `bp-${n.id}`,
+            label: `Blueprint: ${n.visualBlueprintData.videoTitle.slice(0, 28)}`,
+            subject:
+              n.visualBlueprintData.remixedConcept || n.visualBlueprintData.videoTitle,
+            sourceType: 'blueprint',
+            productionFormat: 'cinematic_visual',
+          });
+        } else if (n.kind === 'note' && n.title) {
+          chips.push({
+            id: `note-${n.id}`,
+            label: `Note: ${n.title.slice(0, 28)}`,
+            subject: `${n.title}: ${(n.content || '').slice(0, 100)}`.trim(),
+            sourceType: 'note',
+          });
+        }
+        if (chips.length >= 5) break;
+      }
+    }
+    return chips;
+  })();
+
+  const defaultNicheLabel =
+    creatorProfile?.radarProfile?.nicheLabel ||
+    creatorProfile?.aiContext?.nicheLabel ||
+    creatorProfile?.niche ||
+    '';
+
+  const workspaceBanners = (
+    <>
+      {rateLimitNotice && (
+        <div
+          role="alert"
+          data-testid="rate-limit-banner"
+          className="bg-[#1C140A] border-b border-[#F28C28]/45 px-4 py-2.5 text-xs text-[#FDE3C2]"
+        >
+          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <Clock className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+              <span className="font-mono text-[#F28C28] tabular-nums shrink-0">
+                COOLDOWN {rateLimitCountdownSec}s
+              </span>
+              <span className="truncate">{rateLimitNotice.message}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => clearRateLimitNotice()}
+                className="px-2 py-1 text-[11px] font-medium text-[#FDE3C2] hover:text-[#F1F5F6] border border-[#F28C28]/40 rounded cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {repurposeError && (
+        <div
+          role="alert"
+          className="bg-[#EF4444]/10 border-b border-[#EF4444]/30 px-4 py-2.5 text-xs text-[#FCA5A5]"
+        >
+          <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
+            <span>Repurpose error: {repurposeError}</span>
+            <button
+              type="button"
+              onClick={() => setRepurposeError(null)}
+              className="px-2 py-1 text-[11px] font-medium text-[#FCA5A5] hover:text-[#F1F5F6] border border-[#EF4444]/35 rounded cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {googleUser && !googleUser.emailVerified && (
+        <div
+          role="status"
+          className="bg-[#0D1A20] border-b border-[#2BB3C0]/35 px-4 py-3 text-xs text-[#D7E2E7]"
+        >
+          <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-start sm:items-center gap-2">
+              <MailCheck className="w-4 h-4 text-[#2BB3C0] shrink-0 mt-0.5 sm:mt-0" />
+              <span>
+                {verificationStatusMessage ||
+                  `Verify ${googleUser.email} to activate real-time cloud sync across your iPhone, iPad, and laptop.`}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={isRefreshingVerification}
+                onClick={handleRefreshVerification}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isRefreshingVerification ? 'animate-spin' : ''}`}
+                />
+                Refresh Verification
+              </button>
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                className="px-3 py-1.5 font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer"
+              >
+                Resend Link
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {cloudError &&
+        (() => {
+          let readable = cloudError;
+          try {
+            const parsed = JSON.parse(readable) as { error?: string };
+            if (parsed?.error) {
+              readable = parsed.error;
+            }
+          } catch {
+            // cloudError is already plain text
+          }
+          return (
+            <div
+              role="alert"
+              className="bg-[#EF4444]/10 border-b border-[#EF4444]/30 px-4 py-2.5 text-xs text-[#FCA5A5]"
+            >
+              <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+                <span className="leading-snug">
+                  Cloud sync notice: {readable} Your edits remain saved locally
+                  {pendingCloudSyncCount > 0 ? ` (${pendingCloudSyncCount} queued)` : ''}.
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="banner-download-backup-btn"
+                    onClick={() => handleDownloadWorkspaceBackup()}
+                    className="px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#4AD1DF] rounded cursor-pointer"
+                  >
+                    Backup (.json)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRetryCloudSync}
+                    className="px-2.5 py-1 text-[11px] font-medium text-[#FCA5A5] hover:text-[#F1F5F6] border border-[#EF4444]/35 rounded cursor-pointer"
+                  >
+                    Retry Sync
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCloudError(null)}
+                    className="px-2 py-1 text-[11px] font-medium text-[#FCA5A5] hover:text-[#F1F5F6] border border-[#EF4444]/35 rounded cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+    </>
+  );
+
+  // 1-Click Connective Tissue: Discover / Vault / Tracked Channels -> 03 Studio (AI Agent)
+  const handleAdaptReelInStudio = (reel: GlobalReelItem) => {
+    const cleanTitle = (reel.title || `@${reel.creator_handle} Reel`).trim();
+    const subtitle = `@${reel.creator_handle} · ${formatCompactMetric(reel.views)} views`;
+    linkAssetToAgent(
+      {
+        id: reel.shortcode,
+        type: 'reel',
+        title: cleanTitle,
+        subtitle,
+        shortcode: reel.shortcode,
+        thumbnail_url: `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`,
+        payload: {
+          creator_handle: reel.creator_handle,
+          caption: reel.caption,
+          views: reel.views,
+          outlier_score: reel.outlier_score,
+          transcript: reel.transcript,
+          ai_breakdown: reel.ai_breakdown,
+        },
+      },
+      { silent: true }
+    );
+    handleSelectCopilotContext({
+      kind: 'video',
+      title: cleanTitle,
+      subtitle,
+      snippet: [
+        `Creator: @${reel.creator_handle}`,
+        reel.caption ? `Caption: ${reel.caption.slice(0, 600)}` : '',
+        reel.transcript ? `Transcript: ${reel.transcript.slice(0, 1200)}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    });
+    updateFirstVideoChecklist({ pinnedReel: true });
+    clearMinimizedVideoDetails();
+    setPlayingJumpReel(null);
+    setMrCopilotOpen(false);
+    setStudioDesktopAgentOpen(true);
+    setAiBoardSection('canvas');
+    setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+    handleSelectWorkspaceSubTab('studio', 'ai-agent');
+    setPendingAdaptRequest({
+      requestId: `adapt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      reel,
+    });
+  };
+
+  const handleAdaptSoundInStudio = (track: GlobalAudioTrackRow) => {
+    const cleanTitle = (track.title || 'Trending Sound').trim();
+    const subtitle = `${track.artist || 'Original Audio'} · ${track.usage_count.toLocaleString()} uses`;
+    linkAssetToAgent(
+      {
+        id: `sound-${track.audio_id}`,
+        type: 'template',
+        title: cleanTitle,
+        subtitle,
+        payload: {
+          kind: 'sound',
+          audio_id: track.audio_id,
+          title: cleanTitle,
+          artist: track.artist || 'Original Audio',
+          usage_count: track.usage_count,
+          avg_reel_views: track.avg_reel_views,
+          stream_url: `/api/audio/${encodeURIComponent(track.audio_id)}/stream`,
+        },
+      },
+      { silent: true }
+    );
+    handleSelectCopilotContext({
+      kind: 'script',
+      title: `Sound: ${cleanTitle}`,
+      subtitle,
+      snippet: `Trending audio track "${cleanTitle}" by ${track.artist || 'Original Audio'} (${track.usage_count.toLocaleString()} uses, avg ${Math.round(track.avg_reel_views || 0).toLocaleString()} views). Help adapt a reel concept and pacing cues around this sound.`,
+    });
+    updateFirstVideoChecklist({ pinnedReel: true });
+    clearMinimizedVideoDetails();
+    setPlayingJumpReel(null);
+    setMrCopilotOpen(false);
+    setAiBoardSection('canvas');
+    setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+    handleSelectWorkspaceSubTab('studio', 'ai-agent');
+  };
+
+  const handleBuildBlueprintInStudio = (script: ScriptBlueprint) => {
+    const cleanTitle = (script.title || 'Reference Blueprint').trim();
+    const subtitle = `${script.category || 'Blueprint'} · Reference Blueprint`;
+    const firstBeat = script.timeline?.[0]?.spokenScript || script.timeline?.[0]?.visualCue || '';
+    linkAssetToAgent(
+      {
+        id: `blueprint-${script.id}`,
+        type: 'template',
+        title: cleanTitle,
+        subtitle,
+        payload: {
+          kind: 'blueprint',
+          scriptId: script.id,
+          title: cleanTitle,
+          goal: script.goal,
+          category: script.category,
+        },
+      },
+      { silent: true }
+    );
+    handleSelectCopilotContext({
+      kind: 'script',
+      title: cleanTitle,
+      subtitle,
+      snippet: [script.goal, firstBeat].filter(Boolean).join('\n').slice(0, 1200),
+    });
+    clearMinimizedVideoDetails();
+    setPlayingJumpReel(null);
+    setMrCopilotOpen(false);
+    setAiBoardSection('canvas');
+    setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+    handleSelectWorkspaceSubTab('studio', 'ai-agent');
+  };
+
+  const handleBuildNoteInStudio = (note: IdeaNote) => {
+    const noteImages = getNoteImages(note);
+    const primaryImageUrl = noteImages[0]?.url;
+    const cleanTitle = (note.title || note.content.slice(0, 64) || 'Quick Note').trim();
+    const subtitle = primaryImageUrl
+      ? `Photo Note · ${note.category}`
+      : `Quick Note · ${note.category}`;
+    linkAssetToAgent(
+      {
+        id: `note-${note.id}`,
+        type: 'board_item',
+        title: cleanTitle,
+        subtitle,
+        ...(primaryImageUrl ? { thumbnail_url: primaryImageUrl } : {}),
+        payload: {
+          kind: 'note',
+          noteId: note.id,
+          title: cleanTitle,
+          content: note.content,
+          category: note.category,
+          ...(primaryImageUrl ? { imageUrl: primaryImageUrl } : {}),
+          ...(noteImages.length > 0 ? { images: noteImages } : {}),
+          ...(note.hashtags && note.hashtags.length > 0 ? { hashtags: note.hashtags } : {}),
+        },
+      },
+      { silent: true }
+    );
+    const snippetParts = [
+      note.content ? note.content.slice(0, 1200) : '',
+      primaryImageUrl ? `Attached image URL: ${primaryImageUrl}` : '',
+      noteImages.length > 1
+        ? `Additional image URLs: ${noteImages
+            .slice(1)
+            .map((img) => img.url)
+            .join(', ')}`
+        : '',
+    ].filter(Boolean);
+    handleSelectCopilotContext({
+      kind: 'note',
+      title: cleanTitle,
+      subtitle,
+      ...(primaryImageUrl ? { sourceUrl: primaryImageUrl } : {}),
+      snippet: snippetParts.join('\n').slice(0, 1800),
+    });
+    clearMinimizedVideoDetails();
+    setPlayingJumpReel(null);
+    setMrCopilotOpen(false);
+    setAiBoardSection('canvas');
+    setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+    handleSelectWorkspaceSubTab('studio', 'ai-agent');
+  };
+
+  // 1-Click Connective Tissue: 03 Studio (Scripts & Carousels) -> 04 Pipeline ("Ready to Film")
+  const handleAddScriptToPipeline = (script: ScriptBlueprint) => {
+    const linked = getLinkedAssets();
+    const refAsset =
+      linked.find((a) => a.type === 'reel') ||
+      linked.find((a) => (a.payload as { kind?: string } | undefined)?.kind === 'sound');
+    const refNote = refAsset ? `Ref: ${refAsset.title}` : '';
+    const updatedScript: ScriptBlueprint = {
+      ...script,
+      productionStage: 'scripted',
+      ...(refNote && !script.audioDirection?.trim() ? { audioDirection: refNote } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    handleUpdateScript(updatedScript);
+    updateFirstVideoChecklist({ draftedScript: true });
+    showPipelineToast(script.title || 'Untitled Script', 'script');
+  };
+
+  const handleAddCarouselToPipeline = (deck: CarouselDeck) => {
+    handleSaveCarouselDeck({
+      ...deck,
+      productionStage: 'scripted',
+      updatedAt: new Date().toISOString(),
+    });
+    updateFirstVideoChecklist({ draftedScript: true });
+    showPipelineToast(deck.title || 'Untitled Carousel', 'carousel');
+  };
+
+  // Returning-user minimal 1-line resume target (prioritizes Ready to Film, then latest active draft)
+  const workspaceResumeTarget: WorkspaceResumeTarget | null = (() => {
+    const visibleScripts = savedScripts
+      .filter((s) => !s.archived)
+      .slice()
+      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+    const sortedCarousels = carouselDecks
+      .slice()
+      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+
+    const readyScript = visibleScripts.find((s) => s.productionStage === 'scripted');
+    if (readyScript) {
+      return {
+        id: readyScript.id,
+        kind: 'script',
+        title: readyScript.title || 'Untitled Script',
+        stageLabel: 'Ready to Film',
+      };
+    }
+    const readyCarousel = sortedCarousels.find((d) => d.productionStage === 'scripted');
+    if (readyCarousel) {
+      return {
+        id: readyCarousel.id,
+        kind: 'carousel',
+        title: readyCarousel.title || 'Untitled Carousel',
+        stageLabel: 'Ready to Film',
+      };
+    }
+    const latestScript = visibleScripts.find((s) => s.productionStage !== 'posted');
+    if (latestScript) {
+      return {
+        id: latestScript.id,
+        kind: 'script',
+        title: latestScript.title || 'Untitled Script',
+        stageLabel:
+          latestScript.productionStage === 'edited'
+            ? 'In Edit'
+            : latestScript.productionStage === 'shot'
+              ? 'Filmed'
+              : 'Draft',
+      };
+    }
+    const latestCarousel = sortedCarousels.find((d) => d.productionStage !== 'posted');
+    if (latestCarousel) {
+      return {
+        id: latestCarousel.id,
+        kind: 'carousel',
+        title: latestCarousel.title || 'Untitled Carousel',
+        stageLabel: 'Carousel Draft',
+      };
+    }
+    return null;
+  })();
+
+  const discoverTopStrip = (
+    <WorkspaceTopStrip
+      checklist={firstVideoChecklist}
+      resumeTarget={workspaceResumeTarget}
+      onDismissChecklist={() => updateFirstVideoChecklist({ dismissed: true })}
+      onTriggerStepDna={() => handleSelectWorkspaceSection('dna')}
+      onTriggerStepPinReel={() => {
+        handleSelectWorkspaceSubTab('discover', 'videoradar');
+        requestAnimationFrame(() => {
+          const firstCard = document.querySelector<HTMLElement>(
+            '[data-testid="videoradar-reels-grid"] article'
+          );
+          firstCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }}
+      onTriggerStepDraftScript={() => handleSelectWorkspaceSubTab('studio', 'scripts')}
+      onResumeTarget={(target) => {
+        if (target.kind === 'script') {
+          handleSelectScript(target.id, true);
+          setStudioScriptsMode('scripts');
+          handleSelectWorkspaceSubTab('studio', 'scripts');
+        } else {
+          setActiveCarouselDeckId(target.id);
+          persistWorkspaceDebounced({ activeCarouselDeckId: target.id });
+          handleSelectWorkspaceSubTab('studio', 'carousels');
+        }
+      }}
+    />
+  );
+
+  const renderSavedVaultView = (
+    controlledTab: 'reels' | 'hooks' | 'blueprints' | 'dm-inbox' | 'docs'
+  ) => (
+    <SavedVaultHooksView
+      controlledTab={controlledTab}
+      hideInternalTabs
+      user={googleUser}
+      accessToken={accessToken}
+      isSigningIn={isSigningIn}
+      authError={authError}
+      onSignIn={() => handleGoogleSignIn(true)}
+      onSignOut={handleGoogleSignOut}
+      defaultNicheLabel={defaultNicheLabel}
+      savedScripts={savedScripts}
+      referenceScripts={effectiveVaultScripts}
+      styleProfiles={styleProfiles}
+      activeStyleId={activeStyleId}
+      activeStyle={activeStyle}
+      carouselDecks={carouselDecks}
+      aiBoards={aiBoards}
+      activeAiBoardId={activeAiBoardId}
+      docsSelectedScriptId={docsSelectedScriptId}
+      onSelectDocsScriptId={setDocsSelectedScriptId}
+      exportHistory={exportHistory}
+      onRecordExport={handleRecordExport}
+      onSelectStyle={handleSelectStyleProfile}
+      onAddStyleProfile={handleAddStyleProfile}
+      onCloneToStudio={handleCloneReferenceToStudio}
+      onBrainstormFromReference={handleBrainstormFromReference}
+      examplePackLoaded={examplePackLoaded}
+      onLoadExamplePack={handleLoadExamplePack}
+      ultraEcoMode={ultraEcoMode}
+      seriesModeEnabled={productionSettings.seriesModeEnabled}
+      cameraGear={productionSettings.cameraGear || ''}
+      nicheSummary={creatorProfile?.aiContext?.nicheLabel || ''}
+      quickPickSubjects={vaultQuickPickSubjects}
+      onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
+      onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
+      onSendReelToBoardAgent={handleSendReelToBoardAgent}
+      onAddReelToBoard={handleAddReelToBoard}
+      onAdaptReelInStudio={handleAdaptReelInStudio}
+      onBuildBlueprintInStudio={handleBuildBlueprintInStudio}
+      onSendHookToBoard={(payload) => {
+        setPendingBoardImport({
+          sourceLabel: 'Hook Bank (210+)',
+          defaultBoardTitle: payload.title,
+          nodeSpec: {
+            kind: 'note',
+            title: payload.title,
+            content: payload.content,
+            highlights: [payload.categoryTag],
+            width: 320,
+            height: 220,
+            accentColor: '#E89D3C',
+            edgeLabel: 'Adapted Hook',
+          },
+        });
+      }}
+      onOpenHookInStudio={({
+        subject,
+        variation,
+        sourceTemplate,
+        category,
+        productionFormat,
+      }) => {
+        const isSilent = productionFormat === 'cinematic_visual';
+        const readyPayload: ReadyProjectPayload = {
+          hasValidDeliverable: true,
+          title: `${subject.slice(0, 48)} (${variation.style})`,
+          productionFormat,
+          platforms: ['instagram', 'tiktok', 'youtube'],
+          summaryLine: `Adapted from Vault Hook Bank (${category}): ${sourceTemplate}`,
+          audioDirection: variation.audioCue,
+          totalDurationSec: 20,
+          cameraGearUsed:
+            productionSettings.cameraGear ||
+            '35mm f/1.8 prime · 24fps · 1/50 shutter · single side-key + negative fill',
+          captionOrNotes: variation.hookText,
+          items: [
+            {
+              id: 'hook-beat-1',
+              timecode: '0:00–0:03',
+              label: 'Beat 1 · Hook (0–3s)',
+              cameraFraming: 'Tight high-contrast opening frame · 35mm f/1.8',
+              actionLighting: '45° directional key light + deep negative fill',
+              visual: variation.visualDirection,
+              spokenOrVoiceover: isSilent ? '' : variation.hookText,
+              onScreenText: variation.onScreenText,
+              audioCue: variation.audioCue,
+              notes: variation.whyItWorks,
+            },
+            {
+              id: 'hook-beat-2',
+              timecode: '0:03–0:12',
+              label: 'Beat 2 · Visual Proof & Execution (3–12s)',
+              cameraFraming: 'Medium 3/4 tracking or locked tripod angle',
+              actionLighting: 'Maintain consistent shadow side toward the lens',
+              visual: `Medium-wide three-quarter angle demonstrating ${subject} in continuous motion.`,
+              spokenOrVoiceover: isSilent
+                ? ''
+                : `Here is how the setup locks in for ${subject} step by step.`,
+              onScreenText: subject.slice(0, 36).toUpperCase(),
+              audioCue: 'Rhythmic foley transitions synced to cuts',
+              notes: 'Core proof sequence',
+            },
+            {
+              id: 'hook-beat-3',
+              timecode: '0:12–0:20',
+              label: 'Beat 3 · Payoff & Resolution (12–20s)',
+              cameraFraming: 'Hero composition with foreground depth',
+              actionLighting: 'Sculpted practical rim + key balance',
+              visual: `Side-by-side or final hero payoff shot of ${subject}.`,
+              spokenOrVoiceover: isSilent
+                ? ''
+                : 'Compare the starting frame with the final sculpted result.',
+              onScreenText: 'BEFORE → AFTER',
+              audioCue: 'Resonant low sub-bass hit + room tone tail',
+              notes: 'Final payoff & save trigger',
+            },
+          ],
+        };
+
+        void handleCreateScriptFromAiBoard(readyPayload.title, variation.hookText, {
+          readyProject: readyPayload,
+          productionFormat,
+          cameraGear: productionSettings.cameraGear,
+        });
+      }}
+      onOpenSettingsIntegrations={() => setSettingsModalOpen(true)}
+      onNotify={showBoardImportToast}
+      onSendDmConceptToBoard={({ concept, sourceUrl, senderNote, whyItWorked }) => {
+        const beatsLines = concept.beats
+          .map(
+            (b: {
+              timing: string;
+              label: string;
+              visualDirection: string;
+              audioOrDialogue: string;
+              onScreenText?: string;
+            }) =>
+              `- [${b.timing}] ${b.label}: ${b.visualDirection} | Audio: ${b.audioOrDialogue}${
+                b.onScreenText ? ` | Text: "${b.onScreenText}"` : ''
+              }`
+          )
+          .join('\n');
+
+        const noteBody = [
+          `FORMAT: ${concept.productionFormat}`,
+          `HOOK: ${concept.hook}`,
+          `ANGLE: ${concept.angleSummary}`,
+          senderNote ? `DM NOTE: ${senderNote}` : '',
+          whyItWorked ? `WHY SOURCE WORKED: ${whyItWorked}` : '',
+          sourceUrl ? `SOURCE REEL: ${sourceUrl}` : '',
+          '',
+          'SHOOT-READY BEATS:',
+          beatsLines,
+        ]
+          .filter(Boolean)
+          .join('\n');
+
+        setPendingBoardImport({
+          sourceLabel: 'Instagram DM Inbox',
+          defaultBoardTitle: concept.title,
+          nodeSpec: {
+            kind: 'note',
+            title: concept.title,
+            content: noteBody,
+            highlights: ['DM Inbox', concept.productionFormat],
+            width: 320,
+            height: 260,
+            accentColor: '#E89D3C',
+            edgeLabel: 'DM Concept',
+          },
+        });
+      }}
+      onOpenDmConceptInStudio={({ concept, senderNote, whyItWorked }) => {
+        const isSilent = concept.productionFormat === 'cinematic_visual';
+        const readyPayload: ReadyProjectPayload = {
+          hasValidDeliverable: true,
+          title: concept.title,
+          productionFormat: concept.productionFormat,
+          platforms: ['instagram', 'tiktok', 'youtube'],
+          summaryLine: concept.angleSummary,
+          audioDirection:
+            concept.beats[0]?.audioOrDialogue ||
+            (isSilent
+              ? 'Foley + tactile sound design (zero spoken dialogue)'
+              : 'Crisp spoken delivery'),
+          totalDurationSec: Math.max(12, concept.beats.length * 5),
+          cameraGearUsed:
+            productionSettings.cameraGear ||
+            '35mm f/1.8 prime · 24fps · 1/50 shutter · directional key + negative fill',
+          captionOrNotes: [
+            concept.hook,
+            senderNote ? `Sender Note: ${senderNote}` : '',
+            whyItWorked ? `Reference Mechanic: ${whyItWorked}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+          items: concept.beats.map(
+            (
+              b: {
+                id?: string;
+                timing?: string;
+                label?: string;
+                visualDirection: string;
+                audioOrDialogue: string;
+                onScreenText?: string;
+              },
+              idx: number
+            ) => ({
+              id: b.id || `dm-beat-${idx + 1}`,
+              timecode: b.timing || `0:0${idx * 4}–0:0${(idx + 1) * 4}`,
+              label: b.label || `Beat ${idx + 1}`,
+              cameraFraming:
+                idx === 0
+                  ? 'Tight pattern-interrupt frame · 35mm f/1.8'
+                  : 'Intentional medium/wide angle',
+              actionLighting: 'High-contrast directional key + negative fill',
+              visual: b.visualDirection,
+              spokenOrVoiceover: isSilent ? '' : b.audioOrDialogue,
+              onScreenText: b.onScreenText || '',
+              audioCue: isSilent
+                ? b.audioOrDialogue
+                : 'Clean vocal pocket + subtle transition foley',
+              notes: idx === 0 ? concept.hook : concept.angleSummary,
+            })
+          ),
+        };
+
+        void handleCreateScriptFromAiBoard(concept.title, concept.hook, {
+          readyProject: readyPayload,
+          productionFormat: concept.productionFormat,
+          cameraGear: productionSettings.cameraGear,
+        });
+      }}
+      onUpdateCreatorMemory={handleUpdateCreatorMemory}
+      onOpenAutoCreatedBoard={(autoBoard) => {
+        const exists = aiBoards.some((b) => b.id === autoBoard.id);
+        if (!exists) {
+          handleCreateAiBoard(autoBoard);
+        } else {
+          setActiveAiBoardId(autoBoard.id);
+        }
+        setAiBoardSection('canvas');
+        navigateTab('aiboard');
+        showBoardImportToast(
+          `Opened Auto-Created 3-Zone Strategy Board: "${autoBoard.title}"`
+        );
+      }}
+      onOpenScript={(scriptId) => {
+        handleSelectScript(scriptId, true);
+        navigateTab('studio', { studioScreen: 'editor' });
+      }}
+      onStartFilmingScript={(scriptId) => {
+        handleSelectScript(scriptId);
+        setFilmingScriptId(scriptId);
+      }}
+      onAdvanceScriptStage={(script, nextStage) =>
+        handleUpdateScript({
+          ...script,
+          productionStage: nextStage,
+          updatedAt: new Date().toISOString(),
+        })
+      }
+      onOpenCarousel={(deckId) => {
+        setActiveCarouselDeckId(deckId);
+        persistWorkspaceDebounced({ activeCarouselDeckId: deckId });
+        navigateTab('carousels', { carouselMode: 'photo-designer' });
+      }}
+      onAdvanceCarouselStage={handleAdvanceCarouselStage}
+      onLinkScriptDoc={handleLinkScriptDoc}
+      autoDocSyncEnabled={autoDocSyncEnabled}
+      onRequestToggleAutoDocSync={handleRequestToggleAutoDocSync}
+      pendingAutoDocQueueCount={pendingAutoDocQueue.length}
+      onSyncPendingDocsNow={handleSyncPendingDocsNow}
+      isAutoSyncingDocs={isAutoSyncingDocs}
+      onManualSyncSingleScript={async (scriptId) =>
+        handleRequestManualSyncScriptDoc(scriptId)
+      }
+      docSyncingScriptIds={docSyncingIds}
+      docSyncErrorMap={docSyncErrorMap}
+    />
+  );
+
+  const renderUnifiedAiAgent = (variant: 'sheet' | 'embedded') => {
+    if (!aiBoardBrands[0]) return null;
+    const activeViewLabel =
+      activeTab === 'aiboard'
+        ? !aiBoardSectionLabel ||
+          aiBoardSectionLabel === 'AI Agent Board' ||
+          aiBoardSectionLabel === 'Active Board'
+          ? 'AI Agent Board'
+          : `AI Agent Board · ${aiBoardSectionLabel}`
+        : activeTab === 'videoradar'
+          ? 'VideoRadar · Discovery Feed'
+          : activeTab === 'tracked'
+            ? 'Tracked Creators'
+            : activeTab === 'schedule' || activeTab === 'home'
+              ? 'Schedule & Focus · Planner'
+              : activeTab === 'notes'
+                ? 'Schedule & Focus · Priority Notes'
+                : activeTab === 'performance'
+                  ? 'My Channel Performance'
+                  : activeTab === 'vault' || activeTab === 'library'
+                    ? 'Saved Vault & Hooks'
+                    : activeTab === 'profile'
+                      ? 'Profile & Brand DNA'
+                      : activeTab === 'system-status'
+                        ? 'System Status'
+                        : activeTab === 'studio'
+                          ? studioViewMode === 'pipeline'
+                            ? 'Script Studio · Pipeline'
+                            : studioMobileScreen === 'editor'
+                              ? 'Script Studio · Editor'
+                              : 'Script Studio · Overview'
+                          : activeTab === 'carousels'
+                            ? carouselWorkspaceMode === 'photo-designer'
+                              ? 'Carousel Studio · Photo Designer'
+                              : 'Carousel Studio · Deck Builder'
+                            : activeTab === 'brainstorm'
+                              ? 'Brainstorm · Idea Engine'
+                              : activeTab === 'analyzer'
+                                ? analyzerMode === 'script-learning'
+                                  ? 'Script Analyzer · Learnings'
+                                  : 'Video Analyzer · Breakdown'
+                                : activeTab === 'storyboard'
+                                  ? 'Storyboard · Shot Planner'
+                                  : activeTab === 'sound'
+                                    ? 'Sound Lab · Audio & SFX'
+                                    : String(activeTab).toUpperCase();
+    return (
+      <AiBoardCopilotDrawer
+        variant={variant}
+        isOpen={variant === 'embedded' ? true : mrCopilotOpen}
+        onOpen={() => setMrCopilotOpen(true)}
+        hideFloatingTrigger
+        activeBrand={aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0]}
+        creatorProfile={creatorProfile}
+        creatorMemory={creatorMemory}
+        onUpdateCreatorMemory={handleUpdateCreatorMemory}
+        cameraGear={productionSettings.cameraGear}
+        userId={syncedUid || googleUser?.uid || 'guest'}
+        activeViewContext={copilotActiveViewContext}
+        brands={aiBoardBrands}
+        onSelectBrand={setActiveAiBrandId}
+        reasoningLevel={reasoningLevel}
+        onChangeReasoningLevel={handleChangeReasoningLevel}
+        advancedMode={advancedMode}
+        activeProjectContext={buildActiveProjectCopilotContext({
+          activeTab,
+          activeScript,
+          activeCarousel:
+            carouselDecks.find((d) => d.id === activeCarouselDeckId) || carouselDecks[0] || null,
+          activeNote: ideaNotes.find((n) => n.status !== 'implemented') || ideaNotes[0] || null,
+        })}
+        pendingModeRequest={copilotPendingMode}
+        onConsumePendingModeRequest={() => setCopilotPendingMode(null)}
+        activeViewLabel={activeViewLabel}
+        selectedContext={copilotContext}
+        onClearSelectedContext={() => setCopilotContext(null)}
+        selectedBoardCards={selectedBoardCards}
+        allBoardCards={allBoardCards}
+        recentActions={copilotRecentActions}
+        workspaceSummary={fullWorkspaceSummary}
+        workspaceMentionCatalog={copilotMentionCatalog}
+        localSearchAssets={localWorkspaceSearchAssets}
+        customSkills={aiCustomSkills}
+        activeSkillId={activeAiSkillId}
+        onSelectSkill={setActiveAiSkillId}
+        onOpenSkillTrainer={() => setSkillTrainerOpen(true)}
+        onClose={() => setMrCopilotOpen(false)}
+        onSendVideoToInspiration={handleSendCopilotVideoToInspiration}
+        onSaveToVault={handleAddAiVaultItem}
+        onDropReplyToBoard={handleDropCopilotReplyToBoard}
+        onCreateIdeaNoteFromCopilot={(title, content) =>
+          handleCreateIdeaNote({
+            title,
+            content,
+            category: 'film-idea',
+            priority: 'important',
+            remindAt: null,
+            pinned: true,
+          })
+        }
+        onCreateScriptFromCopilot={handleCreateScriptFromAiBoard}
+        onCreateCarouselFromCopilot={handleCreateCarouselFromAiBoard}
+        onCreateStudioPostFromCopilot={(title, content) =>
+          handleSaveStudioPost({
+            id: `studio-cpbtn-${Date.now()}`,
+            brandId: activeAiBrandId || DEFAULT_OTTERCREW_BRAND_ID,
+            boardId: activeAiBoardId,
+            title,
+            postText: content,
+            status: 'draft',
+            targetChannels: ['instagram'],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          })
+        }
+        onExecuteWorkspaceActions={handleExecuteCopilotActions}
+        onApplyAgentMutations={handleApplyCopilotAgentMutations}
+        onUndoAgentEdit={handleUndoCopilotAgentEdit}
+        onNavigateAssetLink={handleNavigateCopilotAssetLink}
+        onOpenActionReceipt={handleOpenActionReceipt}
+        onConfirmPendingDestructiveAction={handleConfirmCopilotDestructiveAction}
+        onTriggerNextMoveChip={handleTriggerNextMoveChip}
+        customPrompts={sharedCustomPrompts}
+        onSaveCustomPrompt={handleSaveSharedCustomPrompt}
+        onDeleteCustomPrompt={handleDeleteSharedCustomPrompt}
+        inspirationStatus={studioInspirationStatus}
+        onRetryInspirationAnalysis={handleRetryInspirationAnalysis}
+        pendingAssistantStarter={pendingAgentStarter}
+        onConsumePendingAssistantStarter={() => setPendingAgentStarter(null)}
+        creatorNervousSystemPrompt={creatorNervousSystemPrompt}
+        referenceFormatFidelityPrompt={activeReferenceFormatFidelityPrompt}
+        missingBusinessFields={creatorNervousSystemCtx.missingBusinessFields}
+        onSaveChatDetailsToCreatorDna={handleSaveChatDetailsToCreatorDna}
+      />
+    );
+  };
+
+  return (
+    <MotionConfig reducedMotion="user">
+    <OverlayProvider
+      activeRouteKey={`${activeSection}:${activeSubTabs[activeSection]}:${aiBoardSection}:${studioViewMode}:${studioMobileScreen}:${carouselWorkspaceMode}:${analyzerMode}`}
+    >
+      <>
+      <WorkspaceShell
+        key={googleUser?.uid ?? (isGuestActive ? 'guest' : 'preview')}
+        activeSection={activeSection}
+        activeSubTabs={activeSubTabs}
+        onSelectSection={handleSelectWorkspaceSection}
+        onSelectSubTab={handleSelectWorkspaceSubTab}
+        onSelectDockItem={handleSelectFloatingDockItem}
+        discoverTrackedMode={discoverTrackedMode}
+        pipelineMode={pipelineMode}
+        onOpenQuickNote={() => setQuickNoteOpen(true)}
+        onToggleAiAgent={() => {
+          if (isStudioAiAgent) {
+            setMrCopilotOpen(false);
+            setStudioDesktopAgentOpen(true);
+            setAiBoardSection('canvas');
+            setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+            if (typeof window !== 'undefined') {
+              window.requestAnimationFrame(() => {
+                const el = document.querySelector<HTMLTextAreaElement>(
+                  '[data-testid="studio-embedded-ai-agent-pane"] textarea, [data-testid="ai-board-mobile-agent-tab"] textarea'
+                );
+                el?.focus();
+              });
+            }
+          } else {
+            setMrCopilotOpen((o) => !o);
+          }
+        }}
+        onOpenQuickJump={() => setQuickJumpOpen(true)}
+        aiAgentOpen={isStudioAiAgent ? studioDesktopAgentOpen : mrCopilotOpen}
+        hideAiAgentTrigger={isStudioAiAgent}
+        fullViewportContent={isFullViewportStudio}
+        resetHeaderKey={`${aiBoardSection}:${studioViewMode}:${studioMobileScreen}:${carouselWorkspaceMode}:${analyzerMode}:${discoverSoundsMode}:${discoverTrackedMode}:${pipelineMode}`}
+        creatorHandle={creatorProfile?.instagramHandle || igPulseState.instagramUrlOrHandle || null}
+        creatorDisplayName={googleUser?.displayName || googleUser?.email || null}
+        userEmail={googleUser?.email || null}
+        isGuestSession={isGuestActive}
+        cloudSynced={Boolean(syncedUid)}
+        pendingCloudSyncCount={pendingCloudSyncCount}
+        onRetryCloudSync={handleRetryCloudSync}
+        onSignIn={() => handleGoogleSignIn(false)}
+        onSignOut={handleGoogleSignOut}
+        onExitGuest={() => handleExitGuestMode('manual')}
+        onOpenSettings={() => setSettingsModalOpen(true)}
+        dueReminderCount={dueReminderNotes.length}
+        reminderSlot={
+          dueReminderNotes.length > 0 ? (
+            <ReminderBanner
+              dueNotes={dueReminderNotes}
+              onSendToBrainstorm={handleSendNoteToBrainstorm}
+              onSendToCarousel={handleSendNoteToCarousel}
+              onSnooze={(noteId, preset) => handleSnoozeIdeaNote(noteId, preset)}
+              onMarkImplemented={(noteId) =>
+                handleUpdateIdeaNote(noteId, { status: 'implemented', remindAt: null })
+              }
+              onOpenNotes={() => navigateTab('notes')}
+            />
+          ) : null
+        }
+        banners={workspaceBanners}
+        videoRadarSlot={
+          <>
+            {discoverTopStrip}
+            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
+              <ReelsResearchFeedView
+                initialMode="feed"
+                enableMobileCardSnap
+                defaultNicheLabel={defaultNicheLabel}
+                userId={syncedUid || googleUser?.uid || 'local-user'}
+                initialReelShortcode={focusedRadarReelShortcode}
+                onConsumeInitialReelShortcode={() => setFocusedRadarReelShortcode(null)}
+                initialSearchQuery={focusedRadarSearchQuery}
+                onConsumeInitialSearchQuery={() => setFocusedRadarSearchQuery(null)}
+                onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
+                onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
+                onSendReelToBoardAgent={handleSendReelToBoardAgent}
+                onAddReelToBoard={handleAddReelToBoard}
+                onAdaptInStudio={handleAdaptReelInStudio}
+              />
+            </div>
+          </>
+        }
+      >
+        {/* ============================================================
+            01 DISCOVER · SOUNDS LIBRARY & SOUND LAB
+            ============================================================ */}
+        {activeSection === 'discover' && activeSubTabs.discover === 'sounds' && (
+          <div key={`discover-sounds-${discoverSoundsMode}`} className="animate-view-enter">
+            {discoverTopStrip}
+            {discoverSoundsMode === 'library' ? (
+              <SoundsLibraryView
+                mode="library"
+                creatorProfile={creatorProfile}
+                onOpenSoundLab={() => setDiscoverSoundsMode('sound-lab')}
+                onSelectReel={(reel) => setPlayingJumpReel(reel)}
+                onAdaptSoundInStudio={handleAdaptSoundInStudio}
+              />
+            ) : (
+              <div>
+                <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setDiscoverSoundsMode('library')}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-amber-500/40 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+                  >
+                    ← Back to Sounds Library
+                  </button>
+                </div>
+                <SoundLabView
+                  savedScripts={savedScripts}
+                  tracks={musicTracks}
+                  onTrackGenerated={handleTrackGenerated}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ============================================================
+            01 DISCOVER · TRACKED CHANNELS (+ MY CHANNEL PULSE)
+            ============================================================ */}
+        {activeSection === 'discover' && activeSubTabs.discover === 'tracked' && (
+          <div key={`discover-tracked-${discoverTrackedMode}`} className="animate-view-enter">
+            {discoverTopStrip}
+            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              <button
+                type="button"
+                onClick={() => setDiscoverTrackedMode('creators')}
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  discoverTrackedMode === 'creators'
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
+                    : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
+                }`}
+              >
+                Tracked Channels
+              </button>
+              <button
+                type="button"
+                onClick={() => setDiscoverTrackedMode('my-channel')}
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  discoverTrackedMode === 'my-channel'
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
+                    : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
+                }`}
+              >
+                My Channel Pulse
+              </button>
+            </div>
+
+            {discoverTrackedMode === 'creators' ? (
+              <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                <ReelsResearchFeedView
+                  initialMode="tracked"
+                  defaultNicheLabel={defaultNicheLabel}
+                  userId={syncedUid || googleUser?.uid || 'local-user'}
+                  onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
+                  onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
+                  onSendReelToBoardAgent={handleSendReelToBoardAgent}
+                  onAddReelToBoard={handleAddReelToBoard}
+                  onAdaptInStudio={handleAdaptReelInStudio}
+                />
+              </div>
+            ) : (
+              <ChannelPerformanceView
+                igPulseState={igPulseState}
+                isSyncingIgPulse={isSyncingIgPulse}
+                igPulseError={igPulseError}
+                connectedIgHandle={
+                  creatorProfile?.instagramHandle || igPulseState.instagramUrlOrHandle || null
+                }
+                vaultScripts={savedScripts}
+                savedAnalyses={savedAnalyses}
+                ultraEcoMode={ultraEcoMode}
+                onChangeIgPulseUrl={handleChangeIgPulseUrl}
+                onToggleIgPulseAutoSync={handleToggleIgPulseAutoSync}
+                onChangeIgPulseTimelineWindow={handleChangeIgPulseTimelineWindow}
+                onSyncIgPulseNow={handleSyncInstagramPulse}
+                onScheduleIgPulseReminder={handleScheduleIgPulseReminder}
+                onScheduleAllIgPulseReminders={handleScheduleAllIgPulseReminders}
+                onDropIgPulseSuggestion={handleDropIgPulseSuggestion}
+                onDropAllIgPulseSuggestions={handleDropAllIgPulseSuggestions}
+                onUpdateIgPostVerifiedViews={handleUpdateIgPostVerifiedViews}
+                onApplyBulkVerifiedViews={handleApplyBulkVerifiedIgViews}
+                onOpenStrategyBoard={() => navigateTab('aiboard')}
+                onOpenProfileSettings={() => navigateTab('profile')}
+                onTriggerPulseOutlierAction={handleTriggerNextMoveChip}
+                onAttachReelContextAndDissect={handleAttachReelContextAndDissect}
+                onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
+                onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
+                onSendReelToBoardAgent={handleSendReelToBoardAgent}
+              />
+            )}
+          </div>
+        )}
+
+        {/* ============================================================
+            02 VAULT · SAVED REELS
+            ============================================================ */}
+        {activeSection === 'vault' && activeSubTabs.vault === 'saved-reels' && (
+          <div key="vault-saved-reels" data-tour="reference-vault" className="animate-view-enter">
+            {renderSavedVaultView('reels')}
+          </div>
+        )}
+
+        {/* ============================================================
+            02 VAULT · BLUEPRINTS (+ HOOK BANK, VIDEO ANALYZER, DM INBOX, DOCS)
+            ============================================================ */}
+        {activeSection === 'vault' && activeSubTabs.vault === 'blueprints' && (
+          <div
+            key={`vault-blueprints-${vaultBlueprintsMode}`}
+            data-tour="reference-vault"
+            className={`animate-view-enter ${
+              vaultBlueprintsMode === 'analyzer' && analyzerMode === 'video'
+                ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+                : ''
+            }`}
+          >
+            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
+              {(
+                [
+                  { id: 'blueprints', label: `Reference Blueprints (${effectiveVaultScripts.length})` },
+                  { id: 'hooks', label: 'Hook Bank (210+)' },
+                  { id: 'analyzer', label: 'Video Analyzer' },
+                  { id: 'dm-inbox', label: 'DM Inbox' },
+                  { id: 'docs', label: 'Google Docs' },
+                ] as const
+              ).map((item) => {
+                const active = vaultBlueprintsMode === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-testid={`vault-submode-${item.id}`}
+                    onClick={() => setVaultBlueprintsMode(item.id)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
+                        : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {vaultBlueprintsMode === 'analyzer' ? (
+              <div
+                className={
+                  analyzerMode === 'video'
+                    ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+                    : ''
+                }
+              >
+                <VideoAnalyzerView
+                  selectedFile={analyzerFile}
+                  previewUrl={analyzerPreviewUrl}
+                  linkMetadata={analyzerLinkMeta}
+                  videoMetadata={analyzerVideoMeta}
+                  highDetail={analyzerHighDetail}
+                  onHighDetailChange={setAnalyzerHighDetail}
+                  brandNotes={analyzerBrandNotes}
+                  targetSeconds={analyzerTargetSeconds}
+                  jobState={analyzerJob}
+                  analysis={analyzerResult}
+                  savedAnalyses={savedAnalyses}
+                  onSelectSavedAnalysis={(item) => setAnalyzerResult(item)}
+                  error={analyzerError}
+                  onFilePicked={(file) => {
+                    setAnalyzerLinkMeta(null);
+                    handleAnalyzerFilePicked(file);
+                  }}
+                  onClearFile={handleAnalyzerClearFile}
+                  onBrandNotesChange={setAnalyzerBrandNotes}
+                  onTargetSecondsChange={setAnalyzerTargetSeconds}
+                  onStartAnalysis={handleStartVideoAnalysis}
+                  onAnalyzeFromLink={handleAnalyzeVideoFromLink}
+                  onDraftFromIdea={handleDraftScriptFromAnalyzer}
+                  onSendIdeaToBrainstorm={(idea, targetSec) =>
+                    handleSendTextToBrainstorm(
+                      `${idea.title} — ${idea.subtitle}\nContrarian Hook: ${idea.contrarianAngle}\nVisual Proof: ${idea.visualHookConcept}\nSecret Sauce: ${idea.secretSauceTwist}`,
+                      targetSec
+                    )
+                  }
+                  draftingIdeaId={draftingIdeaId}
+                  scripts={savedScripts}
+                  scriptLearnings={scriptLearnings}
+                  isAnalyzingScriptPerformance={isAnalyzingScriptPerformance}
+                  scriptAnalysisError={scriptAnalysisError}
+                  ultraEcoMode={ultraEcoMode}
+                  onAnalyzeScriptPerformance={handleAnalyzeScriptPerformance}
+                  onToggleScriptLearningActive={handleToggleScriptLearningActive}
+                  onDeleteScriptLearning={handleDeleteScriptLearning}
+                  analyzerMode={analyzerMode}
+                  onChangeAnalyzerMode={setAnalyzerMode}
+                  onClonePacingToStoryboard={handleClonePacingToStoryboard}
+                  onClonePacingToScript={handleClonePacingToScript}
+                  aiBoards={aiBoards
+                    .filter((b) => !b.deletedAt && !b.archived)
+                    .map((b) => ({
+                      id: b.id,
+                      title: b.title,
+                      groups: b.groups.map((g) => ({ id: g.id, title: g.title })),
+                    }))}
+                  activeAiBoardId={activeAiBoardId}
+                  onTransferToBoard={handleTransferAnalyzerToBoard}
+                  onTransferToNotes={handleTransferAnalyzerToNotes}
+                  onTransferToCopilot={handleTransferAnalyzerToCopilot}
+                  onUpdateAnalysis={handleUpdateAnalyzerResult}
+                  onImportBlueprintToBoard={handleImportBlueprintToBoard}
+                  onSendBlueprintToFilmingMode={(analysis, orderMode) => {
+                    setFilmingScriptId(null);
+                    setFilmingBlueprintOrderMode(orderMode);
+                    setFilmingVisualBlueprint(normalizeVisualBlueprintResult(analysis));
+                  }}
+                  creatorCameraGear={productionSettings.cameraGear}
+                  onTriggerBlueprintNextMoveChip={handleTriggerNextMoveChip}
+                />
+              </div>
+            ) : (
+              renderSavedVaultView(vaultBlueprintsMode)
+            )}
+          </div>
+        )}
+
+        {/* ============================================================
+            02 VAULT · SAVED SOUNDS
+            ============================================================ */}
+        {activeSection === 'vault' && activeSubTabs.vault === 'saved-sounds' && (
+          <div key="vault-saved-sounds" className="animate-view-enter">
+            <SoundsLibraryView
+              mode="saved"
+              onOpenDiscoverSounds={() => handleSelectWorkspaceSubTab('discover', 'sounds')}
+              onSelectReel={(reel) => setPlayingJumpReel(reel)}
+              onAdaptSoundInStudio={handleAdaptSoundInStudio}
+            />
+          </div>
+        )}
+
+        {/* ============================================================
+            02 VAULT · QUICK NOTES
+            ============================================================ */}
+        {activeSection === 'vault' && activeSubTabs.vault === 'quick-notes' && (
+          <div key="vault-quick-notes" className="animate-view-enter">
+            <IdeaNotesView
+              notes={ideaNotes}
+              calendarTasks={calendarTasks}
+              nowMs={reminderNowMs}
+              activeCaptureDevice={activeCaptureDevice}
+              deviceOverride={deviceOverride}
+              onChangeDeviceOverride={setDeviceOverride}
+              browserAlertsEnabled={browserAlertsEnabled}
+              notificationPermission={notificationPermission}
+              onToggleBrowserAlerts={handleToggleBrowserAlerts}
+              creatorNiche={defaultNicheLabel}
+              onOpenStudioSettings={() => setSettingsModalOpen(true)}
+              onCreateNote={handleCreateIdeaNote}
+              onUpdateNote={handleUpdateIdeaNote}
+              onSnoozeNote={handleSnoozeIdeaNote}
+              onDeleteNote={handleDeleteIdeaNote}
+              onSendToBrainstorm={handleSendNoteToBrainstorm}
+              onSendToCarousel={handleSendNoteToCarousel}
+              onBuildInStudio={handleBuildNoteInStudio}
+              onOpenQuickNoteModal={() => setQuickNoteOpen(true)}
+              onOpenPhotoCapture={(files) => {
+                setQuickNoteInitialFiles(files);
+                setQuickNoteOpen(true);
+              }}
+              onAttachNoteToCalendar={handleAttachNoteToCalendar}
+              onOpenCalendarDate={(dateKey) => {
+                handleOpenCalendarDate(dateKey);
+                setPipelineMode('timeline');
+                handleSelectWorkspaceSection('pipeline');
+              }}
+            />
+          </div>
+        )}
+
+        {/* ============================================================
+            03 STUDIO · AI AGENT BOARD
+            ============================================================ */}
+        {activeSection === 'studio' && activeSubTabs.studio === 'ai-agent' && (
+          <div
+            key="studio-ai-agent"
+            data-tour="strategy-board"
+            className="animate-view-enter flex-1 min-h-0 flex flex-col overflow-hidden"
+          >
+            <AiBoardWorkspaceView
+              brands={aiBoardBrands}
+              activeBrandId={activeAiBrandId}
+              boards={aiBoards}
+              activeBoardId={activeAiBoardId}
+              folders={aiBoardFolders}
+              vaultItems={aiBoardVault}
+              themeMode={aiBoardTheme}
+              ultraEcoMode={ultraEcoMode}
+              scripts={savedScripts}
+              carouselDecks={carouselDecks}
+              brainstormSessions={brainstormHistory}
+              ideaNotes={ideaNotes}
+              calendarTasks={calendarTasks}
+              onChangeThemeMode={setAiBoardTheme}
+              onSelectBrand={setActiveAiBrandId}
+              onSaveBrand={handleSaveAiBrand}
+              onDeleteBrand={handleDeleteAiBrand}
+              onSelectBoard={(id) => {
+                setActiveAiBoardId(id);
+                const bd = aiBoards.find((b) => b.id === id);
+                if (bd) recordResumeActivity('aiboard', bd.title, 'Continue AI Agent Board', bd.id);
+              }}
+              onCreateBoard={handleCreateAiBoard}
+              onUpdateBoard={handleUpdateAiBoard}
+              onDeleteBoard={handleDeleteAiBoard}
+              onCreateFolder={handleCreateAiBoardFolder}
+              onAddVaultItem={handleAddAiVaultItem}
+              onDeleteVaultItem={handleDeleteAiVaultItem}
+              onSendToScriptStudio={handleCreateScriptFromAiBoard}
+              onSelectedBoardNodeIdsChange={setSelectedBoardNodeIds}
+              onSendToCarouselStudio={handleCreateCarouselFromAiBoard}
+              onScheduleCalendarPost={handleScheduleCalendarFromAiBoard}
+              onRescheduleCalendarTask={handleRescheduleCalendarTask}
+              copilotOpen={isStudioAiAgent ? false : mrCopilotOpen}
+              onToggleCopilot={() => {
+                if (isStudioAiAgent) {
+                  setMrCopilotOpen(false);
+                  setStudioDesktopAgentOpen(true);
+                  setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+                  if (typeof window !== 'undefined') {
+                    window.requestAnimationFrame(() => {
+                      const el = document.querySelector<HTMLTextAreaElement>(
+                        '[data-testid="studio-embedded-ai-agent-pane"] textarea, [data-testid="ai-board-mobile-agent-tab"] textarea'
+                      );
+                      el?.focus();
+                    });
+                  }
+                } else {
+                  setMrCopilotOpen((o) => !o);
+                }
+              }}
+              onSelectCopilotContext={handleSelectCopilotContext}
+              onAskCopilotAboutBlueprint={handleAskCopilotAboutBlueprint}
+              onActiveSectionChange={(secLabel) => {
+                setAiBoardSectionLabel(secLabel);
+                setCopilotRecentActions((prev) => [...prev.slice(-7), `Opened ${secLabel}`]);
+              }}
+              onOpenExistingScript={(scriptId) => {
+                handleSelectScript(scriptId, true);
+                navigateTab('studio', { studioScreen: 'editor' });
+              }}
+              onOpenExistingCarousel={(deckId) => {
+                setActiveCarouselDeckId(deckId);
+                navigateTab('carousels', { carouselMode: 'photo-designer' });
+              }}
+              customSkills={aiCustomSkills}
+              activeSkillId={activeAiSkillId}
+              onSelectSkill={setActiveAiSkillId}
+              onOpenSkillTrainer={() => setSkillTrainerOpen(true)}
+              igPulseState={igPulseState}
+              isSyncingIgPulse={isSyncingIgPulse}
+              igPulseError={igPulseError}
+              onChangeIgPulseUrl={handleChangeIgPulseUrl}
+              onToggleIgPulseAutoSync={handleToggleIgPulseAutoSync}
+              onChangeIgPulseTimelineWindow={handleChangeIgPulseTimelineWindow}
+              onSyncIgPulseNow={handleSyncInstagramPulse}
+              onScheduleIgPulseReminder={handleScheduleIgPulseReminder}
+              onScheduleAllIgPulseReminders={handleScheduleAllIgPulseReminders}
+              onDropIgPulseSuggestion={handleDropIgPulseSuggestion}
+              onDropAllIgPulseSuggestions={handleDropAllIgPulseSuggestions}
+              onUpdateIgPostVerifiedViews={handleUpdateIgPostVerifiedViews}
+              onApplyBulkVerifiedViews={handleApplyBulkVerifiedIgViews}
+              savedAnalyses={savedAnalyses}
+              onTriggerPulseOutlierAction={handleTriggerNextMoveChip}
+              onDissectOutlierInsight={(insight) => {
+                if (!insight.context.hasRichContext) {
+                  setBoardPendingAttachInsight(insight);
+                  return;
+                }
+                handleTriggerNextMoveChip(insight.chip);
+              }}
+              customPrompts={sharedCustomPrompts}
+              onSaveCustomPrompt={handleSaveSharedCustomPrompt}
+              onDeleteCustomPrompt={handleDeleteSharedCustomPrompt}
+              externalPendingPrompt={aiBoardExternalPrompt}
+              onConsumeExternalPendingPrompt={() => setAiBoardExternalPrompt(null)}
+              activeSection={aiBoardSection}
+              onChangeSection={setAiBoardSection}
+              customTemplates={aiCustomTemplates}
+              onSaveCustomTemplate={handleSaveCustomBoardTemplate}
+              onDeleteCustomTemplate={handleDeleteCustomBoardTemplate}
+              studioPosts={aiStudioPosts}
+              onSaveStudioPost={handleSaveStudioPost}
+              onUpdateStudioPostStatus={handleUpdateStudioPostStatus}
+              onDeleteStudioPost={handleDeleteStudioPost}
+              scoutedVideos={aiScoutedVideos}
+              onChangeScoutedVideos={setAiScoutedVideos}
+              onRequestBoardImport={setPendingBoardImport}
+              externalFocusNodeRequest={boardFocusNodeRequest}
+              cameraGear={productionSettings.cameraGear}
+              onStartFilmingFromReadyPost={handleStartFilmingFromReadyPost}
+              onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
+              onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
+              onSendReelToBoardAgent={handleSendReelToBoardAgent}
+              externalMobileTabRequest={boardMobileTabRequest}
+              onConsumeExternalMobileTabRequest={() => setBoardMobileTabRequest(null)}
+              renderEmbeddedAgentChat={() => renderUnifiedAiAgent('embedded')}
+              desktopAgentOpen={studioDesktopAgentOpen}
+              onChangeDesktopAgentOpen={(next) => {
+                setMrCopilotOpen(false);
+                setStudioDesktopAgentOpen(next);
+              }}
+              onRetryInspirationAnalysis={handleRetryInspirationAnalysis}
+            />
+          </div>
+        )}
+
+        {/* ============================================================
+            03 STUDIO · SCRIPT STUDIO (+ BRAINSTORM & STORYBOARD)
+            ============================================================ */}
+        {activeSection === 'studio' && activeSubTabs.studio === 'scripts' && (
+          <div
+            key={`studio-scripts-${studioScriptsMode}`}
+            data-tour="script-studio"
+            className={`animate-view-enter ${
+              studioScriptsMode === 'storyboard'
+                ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+                : ''
+            }`}
+          >
+            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
+              {(
+                [
+                  { id: 'scripts', label: 'Script Editor' },
+                  { id: 'brainstorm', label: 'Brainstorm' },
+                  { id: 'storyboard', label: 'Storyboard' },
+                ] as const
+              ).map((item) => {
+                const active = studioScriptsMode === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setStudioScriptsMode(item.id)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
+                        : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {studioScriptsMode === 'brainstorm' ? (
+              <BrainstormView
+                creatorProfile={creatorProfile}
+                activeStyle={activeStyle}
+                styleProfiles={styleProfiles}
+                onSelectStyle={handleSelectStyleProfile}
+                savedScripts={savedScripts}
+                referenceScripts={effectiveVaultScripts}
+                ideaNotes={ideaNotes}
+                sceneLocations={sceneLocations}
+                session={currentSession}
+                onUpdateSession={handleUpdateSession}
+                pastSessions={brainstormHistory}
+                onLoadPastSession={(s) => setCurrentSession(s)}
+                onResetSession={() =>
+                  setCurrentSession(createInitialSession(creatorProfile?.niche))
+                }
+                onDraftScriptFromIdea={handleDraftScriptFromIdea}
+                onSaveNote={(payload) => handleCreateIdeaNote({ ...payload, remindAt: null })}
+                onOpenScenesTab={() => navigateTab('aiboard')}
+                draftingIdeaId={draftingIdeaId}
+                ultraEcoMode={ultraEcoMode}
+                seriesModeEnabled={productionSettings.seriesModeEnabled}
+                performanceContext={performanceInsights.promptDigest}
+                performanceWinsCount={performanceInsights.totalLogged}
+              />
+            ) : studioScriptsMode === 'storyboard' ? (
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <StoryboardStudioView
+                  boards={productionBoards}
+                  activeBoardId={activeBoardId}
+                  scripts={savedScripts}
+                  ultraEcoMode={ultraEcoMode}
+                  onSelectBoard={(id) => {
+                    setActiveBoardId(id);
+                    const bd = productionBoards.find((b) => b.id === id);
+                    if (bd) {
+                      recordResumeActivity(
+                        'storyboard',
+                        bd.title || 'Production Board',
+                        'Continue Storyboard',
+                        bd.id
+                      );
+                    }
+                  }}
+                  onSaveBoard={handleSaveProductionBoard}
+                  onDeleteBoard={handleDeleteProductionBoard}
+                  onCreateBlankBoard={handleCreateBlankBoard}
+                  onGenerateBoardFromScript={handleGenerateBoardFromScript}
+                  onOpenLinkedScript={(scriptId) => {
+                    if (savedScripts.some((s) => s.id === scriptId)) {
+                      handleSelectScript(scriptId, true);
+                    }
+                    setStudioScriptsMode('scripts');
+                    navigateTab('studio', { studioScreen: 'editor' });
+                  }}
+                  onOpenSceneDirector={() => navigateTab('aiboard')}
+                />
+              </div>
+            ) : (
+              <ScriptStudioView
+                scripts={savedScripts}
+                activeScriptId={activeScriptId}
+                onSelectScript={(id) => handleSelectScript(id, true)}
+                onUpdateScript={handleUpdateScript}
+                onCreateBlankScript={handleCreateBlankScript}
+                onDeleteScript={handleDeleteScript}
+                onQuickGenerateScript={handleQuickGenerateScript}
+                onOpenGoogleDocsExport={(scriptId) => {
+                  setDocsSelectedScriptId(scriptId);
+                  navigateTab('library', { libraryTab: 'docs' });
+                }}
+                activeStyle={activeStyle}
+                isGeneratingQuick={isGeneratingQuick}
+                ultraEcoMode={ultraEcoMode}
+                carouselDecks={carouselDecks}
+                onOpenCarousel={(deckId) => {
+                  setActiveCarouselDeckId(deckId);
+                  persistWorkspaceDebounced({ activeCarouselDeckId: deckId });
+                  navigateTab('carousels', { carouselMode: 'photo-designer' });
+                }}
+                onAdvanceCarouselStage={handleAdvanceCarouselStage}
+                onStartFilmingMode={(scriptId) => setFilmingScriptId(scriptId)}
+                onRepurposeToCarousel={handleRepurposeScriptToCarousel}
+                isRepurposingToCarousel={isRepurposingToCarousel}
+                onReviseScript={handleReviseScript}
+                isRevisingScript={isRevisingScript}
+                performanceContext={performanceInsights.promptDigest}
+                consistencyStats={consistencyStats}
+                productionSettings={productionSettings}
+                onUpdateProductionSettings={handleUpdateProductionSettings}
+                onOpenSettings={() => setSettingsModalOpen(true)}
+                scriptLearnings={scriptLearnings}
+                onAnalyzeScriptPerformance={handleAnalyzeScriptPerformance}
+                isAnalyzingScriptPerformance={isAnalyzingScriptPerformance}
+                scriptAnalysisError={scriptAnalysisError}
+                onToggleArchiveScript={handleToggleArchiveScript}
+                onOpenStoryboardForScript={handleOpenStoryboardForScript}
+                mobileScreen={studioMobileScreen}
+                onChangeMobileScreen={(nextScreen) => {
+                  if (nextScreen === 'editor') {
+                    navigateToLocation({ tab: 'studio', subView: 'editor' });
+                  } else {
+                    navigateToLocation({ tab: 'studio', subView: 'overview' });
+                  }
+                }}
+                viewMode={studioViewMode}
+                onChangeViewMode={(nextMode) => {
+                  navigateToLocation({
+                    tab: 'studio',
+                    subView: nextMode === 'pipeline' ? 'pipeline' : studioMobileScreen,
+                  });
+                }}
+                autoDocSyncEnabled={autoDocSyncEnabled}
+                hasGoogleDocsToken={Boolean(accessToken)}
+                docSyncingScriptIds={docSyncingIds}
+                docSyncErrorMap={docSyncErrorMap}
+                onManualSyncScriptDoc={handleRequestManualSyncScriptDoc}
+                onToggleScriptAutoDocSync={handleToggleScriptAutoDocSync}
+                viralFormulaBias={viralFormula.promptBiasText}
+                onLoadMultipliedCarousel={handleLoadMultipliedCarousel}
+                onTriggerScriptNextMoveChip={handleTriggerNextMoveChip}
+                onAddToPipeline={handleAddScriptToPipeline}
+              />
+            )}
+          </div>
+        )}
+
+        {/* ============================================================
+            03 STUDIO · CAROUSELS
+            ============================================================ */}
+        {activeSection === 'studio' && activeSubTabs.studio === 'carousels' && (
+          <div
+            key="studio-carousels"
+            className={`animate-view-enter ${
+              carouselWorkspaceMode === 'photo-designer'
+                ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+                : ''
+            }`}
+          >
+            <CarouselStudioView
+              creatorProfile={creatorProfile}
+              decks={carouselDecks}
+              activeDeckId={activeCarouselDeckId}
+              onSelectDeck={(id) => {
+                setActiveCarouselDeckId(id);
+                persistWorkspaceDebounced({ activeCarouselDeckId: id });
+                const dk = carouselDecks.find((d) => d.id === id);
+                if (dk) recordResumeActivity('carousels', dk.title, 'Continue Carousel', dk.id);
+              }}
+              onSaveDeck={handleSaveCarouselDeck}
+              onDeleteDeck={handleDeleteCarouselDeck}
+              referenceBlueprints={carouselBlueprints}
+              onAddReferenceBlueprint={handleAddCarouselBlueprint}
+              styleReferences={carouselStyleRefs}
+              onSaveStyleReference={handleSaveCarouselStyleRef}
+              onDeleteStyleReference={handleDeleteCarouselStyleRef}
+              activeStyle={activeStyle}
+              ultraEcoMode={ultraEcoMode}
+              incomingSeed={pendingCarouselSeed}
+              onConsumeIncomingSeed={() => setPendingCarouselSeed(null)}
+              onRepurposeToScript={handleRepurposeCarouselToScript}
+              isRepurposingToScript={isRepurposingToScript}
+              workspaceMode={carouselWorkspaceMode}
+              onChangeWorkspaceMode={(nextMode) =>
+                navigateToLocation({ tab: 'carousels', subView: nextMode })
+              }
+              onPhotoUploaded={handleCarouselPhotoUploaded}
+              photoSyncVersion={photoSyncVersion}
+              imageSyncSummary={imageSyncSummary}
+              onSyncImagesNow={() => handleSyncImagesNow(true)}
+              isSyncingImages={isSyncingImages}
+              autoImageSyncEnabled={autoImageSyncEnabled}
+              carouselFavorites={carouselFavorites}
+              onToggleCarouselFavorite={handleToggleCarouselFavorite}
+              onAddToPipeline={handleAddCarouselToPipeline}
+            />
+          </div>
+        )}
+
+        {/* ============================================================
+            04 PIPELINE · SHOOT BOARD & TIMELINE / CALENDAR
+            ============================================================ */}
+        {activeSection === 'pipeline' && (
+          <div key={`pipeline-${pipelineMode}`} className="animate-view-enter">
+            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              <button
+                type="button"
+                data-testid="pipeline-mode-board"
+                onClick={() => setPipelineMode('shoot-board')}
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  pipelineMode === 'shoot-board'
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
+                    : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
+                }`}
+              >
+                Shoot Board
+              </button>
+              <button
+                type="button"
+                data-testid="pipeline-mode-timeline"
+                onClick={() => setPipelineMode('timeline')}
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  pipelineMode === 'timeline'
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
+                    : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
+                }`}
+              >
+                Timeline &amp; Calendar
+              </button>
+            </div>
+
+            {pipelineMode === 'shoot-board' ? (
+              <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                <PipelineBoardSection
+                  scripts={savedScripts.filter((s) => !s.archived)}
+                  carouselDecks={carouselDecks}
+                  seriesModeEnabled={productionSettings.seriesModeEnabled}
+                  onOpenScript={(scriptId) => {
+                    handleSelectScript(scriptId, true);
+                    navigateTab('studio', { studioScreen: 'editor' });
+                  }}
+                  onStartFilmingScript={(scriptId) => {
+                    handleSelectScript(scriptId);
+                    setFilmingScriptId(scriptId);
+                  }}
+                  onAdvanceScriptStage={(script, nextStage) =>
+                    handleUpdateScript({
+                      ...script,
+                      productionStage: nextStage,
+                      updatedAt: new Date().toISOString(),
+                    })
+                  }
+                  onOpenCarousel={(deckId) => {
+                    setActiveCarouselDeckId(deckId);
+                    persistWorkspaceDebounced({ activeCarouselDeckId: deckId });
+                    navigateTab('carousels', { carouselMode: 'photo-designer' });
+                  }}
+                  onAdvanceCarouselStage={handleAdvanceCarouselStage}
+                />
+              </div>
+            ) : (
+              <HomeDashboardView
+                notes={ideaNotes}
+                scripts={savedScripts}
+                learnings={scriptLearnings}
+                calendarTasks={calendarTasks}
+                lastActivity={lastActivity}
+                nowMs={reminderNowMs}
+                weekStreak={consistencyStats.weekStreak}
+                sprintsThisWeek={consistencyStats.sprintsThisWeek}
+                productionSettings={productionSettings}
+                focusedDateKey={homeFocusedDateKey}
+                onConsumeFocusedDateKey={() => setHomeFocusedDateKey(null)}
+                onUpdateProductionSettings={handleUpdateProductionSettings}
+                onOpenSettings={() => setSettingsModalOpen(true)}
+                onCreateCalendarTask={handleCreateCalendarTask}
+                onUpdateCalendarTask={handleUpdateCalendarTask}
+                onDeleteCalendarTask={handleDeleteCalendarTask}
+                onCreateNote={handleCreateIdeaNote}
+                onUpdateNote={handleUpdateIdeaNote}
+                onDeleteNote={handleDeleteIdeaNote}
+                onSendNoteToBrainstorm={handleSendNoteToBrainstorm}
+                onSendNoteToCarousel={handleSendNoteToCarousel}
+                onOpenNotesTab={() => handleSelectWorkspaceSubTab('vault', 'quick-notes')}
+                onOpenBrainstorm={() => navigateTab('brainstorm')}
+                onOpenScript={(scriptId) => {
+                  handleSelectScript(scriptId, true);
+                  navigateTab('studio', { studioScreen: 'editor' });
+                }}
+                onStartFilmingScript={(scriptId) => {
+                  handleSelectScript(scriptId);
+                  setFilmingScriptId(scriptId);
+                }}
+                onResumeActivity={handleResumeActivity}
+                onCompleteSprint={handleCompleteFocusSprint}
+                onOpenViralFormulaLab={() => {
+                  setAnalyzerMode('script-learning');
+                  navigateTab('analyzer');
+                }}
+                igPulseState={igPulseState}
+                isSyncingIgPulse={isSyncingIgPulse}
+                igPulseError={igPulseError}
+                onChangeIgPulseUrl={handleChangeIgPulseUrl}
+                onToggleIgPulseAutoSync={handleToggleIgPulseAutoSync}
+                onChangeIgPulseTimelineWindow={handleChangeIgPulseTimelineWindow}
+                onSyncIgPulseNow={handleSyncInstagramPulse}
+                onScheduleIgPulseReminder={handleScheduleIgPulseReminder}
+                onScheduleAllIgPulseReminders={handleScheduleAllIgPulseReminders}
+                onDropIgPulseSuggestion={handleDropIgPulseSuggestion}
+                onDropAllIgPulseSuggestions={handleDropAllIgPulseSuggestions}
+                onUpdateIgPostVerifiedViews={handleUpdateIgPostVerifiedViews}
+                onApplyBulkVerifiedViews={handleApplyBulkVerifiedIgViews}
+                onOpenAiBoardTab={() => navigateTab('aiboard')}
+                creatorProfile={creatorProfile}
+                onStartQuickAction={handleStartQuickAction}
+                onNavigatePipelineStage={handleNavigatePipelineStage}
+                onStartProductTour={() => {
+                  navigateTab('videoradar');
+                  setProductTourOpen(true);
+                }}
+                onRecalibrateProfile={() => setOnboardingForceOpen(true)}
+                onTriggerPulseOutlierAction={handleTriggerNextMoveChip}
+                savedAnalyses={savedAnalyses}
+                ultraEcoMode={ultraEcoMode}
+                onAttachReelContextAndDissect={handleAttachReelContextAndDissect}
+                onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
+                onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
+                onSendReelToBoardAgent={handleSendReelToBoardAgent}
+                focusedTimelineTab={focusedTimelineTab}
+                onConsumeFocusedTimelineTab={() => setFocusedTimelineTab(null)}
+                onOpenReelByShortcode={() => navigateTab('videoradar')}
+              />
+            )}
+          </div>
+        )}
+
+        {/* ============================================================
+            CREATOR DNA · PROFILE, PLAN & USAGE, SYSTEM STATUS
+            ============================================================ */}
+        {activeSection === 'dna' && activeSubTabs.dna === 'profile' && (
+          <div key="dna-profile" className="animate-view-enter">
+            <ProfileVoiceDnaView
+              user={googleUser}
+              isGuestSession={isGuestActive}
+              isSigningIn={isSigningIn}
+              onSignIn={() => handleGoogleSignIn(false)}
+              onSignOut={handleGoogleSignOut}
+              onExitGuest={() => handleExitGuestMode('manual')}
+              creatorProfile={creatorProfile}
+              activeBrand={
+                aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0]
+              }
+              onSaveBrandIdentity={handleSaveBrandIdentity}
+              voiceDna={voiceDna}
+              onUpdateVoiceDna={handleUpdateVoiceDna}
+              creatorMemory={creatorMemory}
+              onUpdateCreatorMemory={handleUpdateCreatorMemory}
+              onReanalyzeRadarProfile={
+                creatorProfile
+                  ? () => runRadarProfileAnalysisAndBootstrap(creatorProfile)
+                  : undefined
+              }
+              onRecalibrateProfile={() => setOnboardingForceOpen(true)}
+              onOpenFullSettings={() => setSettingsModalOpen(true)}
+              onStartTour={() => {
+                navigateTab('videoradar');
+                setProductTourOpen(true);
+              }}
+              onOpenDmInbox={() => navigateTab('library', { libraryTab: 'dm-inbox' })}
+            />
+          </div>
+        )}
+
+        {activeSection === 'dna' && activeSubTabs.dna === 'usage' && (
+          <div key="dna-usage" className="animate-view-enter">
+            <WorkspacePlanUsageView
+              user={googleUser}
+              isGuestSession={isGuestActive}
+              isSigningIn={isSigningIn}
+              selectedPlan={initialSelectedPlan}
+              scriptsCount={savedScripts.filter((s) => !s.archived).length}
+              carouselsCount={carouselDecks.length}
+              notesCount={ideaNotes.length}
+              boardsCount={aiBoards.filter((b) => !b.deletedAt && !b.archived).length}
+              blueprintsCount={effectiveVaultScripts.length}
+              cloudSynced={Boolean(syncedUid)}
+              pendingCloudSyncCount={pendingCloudSyncCount}
+              onSignIn={() => handleGoogleSignIn(false)}
+              onSignOut={handleGoogleSignOut}
+              onExitGuest={() => handleExitGuestMode('manual')}
+              onOpenSettings={() => setSettingsModalOpen(true)}
+              onDownloadBackup={() => handleDownloadWorkspaceBackup()}
+              onOpenSystemStatus={() => handleSelectWorkspaceSubTab('dna', 'system-status')}
+            />
+          </div>
+        )}
+
+        {activeSection === 'dna' && activeSubTabs.dna === 'system-status' && (
+          <div key="dna-system-status" className="animate-view-enter">
+            <SystemStatusView
+              health={systemHealth}
+              loading={systemHealthLoading}
+              error={systemHealthError}
+              status={systemStatus}
+              onRefresh={() => void refreshSystemHealth()}
+            />
+          </div>
+        )}
+      </WorkspaceShell>
+
+      <QuickNoteCaptureModal
+        open={quickNoteOpen}
+        activeCaptureDevice={activeCaptureDevice}
+        creatorNiche={defaultNicheLabel}
+        boards={aiBoards}
+        activeBoardId={activeAiBoardId}
+        initialFiles={quickNoteInitialFiles}
+        onConsumeInitialFiles={() => setQuickNoteInitialFiles([])}
+        onClose={() => setQuickNoteOpen(false)}
+        onSaveNote={handleSaveQuickNoteFromModal}
+      />
+
+      <FilmingModeModal
+        script={filmingScript}
+        visualBlueprint={filmingVisualBlueprint}
+        initialOrderMode={filmingBlueprintOrderMode}
+        seriesModeEnabled={productionSettings.seriesModeEnabled}
+        onClose={() => {
+          setFilmingScriptId(null);
+          setFilmingVisualBlueprint(null);
+        }}
+        onMarkShot={(script) =>
+          handleUpdateScript({
+            ...script,
+            productionStage: 'shot',
+            updatedAt: new Date().toISOString(),
+          })
+        }
+      />
+
+      <StudioSettingsModal
+        open={settingsModalOpen}
+        onClose={() => setSettingsModalOpen(false)}
+        settings={productionSettings}
+        onUpdateSettings={handleUpdateProductionSettings}
+        postedScriptsCount={consistencyStats.postedScriptsCount}
+        reasoningLevel={reasoningLevel}
+        onChangeReasoningLevel={handleChangeReasoningLevel}
+        advancedMode={advancedMode}
+        onToggleAdvancedMode={handleToggleAdvancedMode}
+        autoDocSyncEnabled={autoDocSyncEnabled}
+        onRequestToggleAutoDocSync={handleRequestToggleAutoDocSync}
+        hasGoogleDocsToken={Boolean(accessToken)}
+        linkedDocsCount={linkedDedicatedDocsCount}
+        pendingDocsCount={pendingAutoDocQueue.length}
+        onSyncDocsNow={() => void handleSyncPendingDocsNow()}
+        isSyncingDocs={isAutoSyncingDocs}
+        autoImageSyncEnabled={autoImageSyncEnabled}
+        onToggleAutoImageSync={handleToggleAutoImageSync}
+        imageSyncSummary={imageSyncSummary}
+        onSyncImagesNow={() => void handleSyncImagesNow(true)}
+        isSyncingImages={isSyncingImages}
+        isCloudSignedIn={Boolean(syncedUid)}
+        isGuestSession={isGuestActive}
+        cloudQuotaPaused={cloudQuotaPaused}
+        pendingCloudSyncCount={pendingCloudSyncCount}
+        localWorkspaceItemCount={localWorkspaceItemCount}
+        onRetryCloudSync={handleRetryCloudSync}
+        onDownloadWorkspaceBackup={handleDownloadWorkspaceBackup}
+        onRestoreWorkspaceBackupFile={handleRestoreWorkspaceBackupFile}
+        creatorProfile={creatorProfile}
+        activeUserIdentity={activeCalibrationIdentity}
+        voiceDna={voiceDna}
+        onUpdateVoiceDna={handleUpdateVoiceDna}
+        creatorMemory={creatorMemory}
+        onUpdateCreatorMemory={handleUpdateCreatorMemory}
+        onReplayProductTour={() => {
+          setSettingsModalOpen(false);
+          navigateTab('home');
+          setProductTourOpen(true);
+        }}
+        onRecalibrateProfile={() => {
+          setSettingsModalOpen(false);
+          setOnboardingForceOpen(true);
+        }}
+        onReanalyzeRadarProfile={
+          creatorProfile
+            ? () => runRadarProfileAnalysisAndBootstrap(creatorProfile)
+            : undefined
+        }
+        onOpenDmInbox={() => {
+          setSettingsModalOpen(false);
+          navigateTab('library', { libraryTab: 'dm-inbox' });
+        }}
+      />
+
+      <InteractiveStudioTour
+        open={productTourOpen}
+        creatorProfile={creatorProfile}
+        activeTab={activeTab}
+        onNavigateTab={(tab) => {
+          if (tab === 'library') {
+            navigateTab('library', { libraryTab: 'vault' });
+          } else {
+            navigateTab(tab);
+          }
+        }}
+        onSkipTour={handleSkipProductTour}
+        onFinishTour={handleFinishProductTour}
+      />
+
+      {/* Explicit Confirmation Before Enabling Auto Google Doc Sync or Overwriting a Linked Doc */}
+      <ConfirmDialog
+        open={pendingDocSyncConfirm !== null}
+        title={
+          pendingDocSyncConfirm?.kind === 'enable-global'
+            ? 'Enable Automatic Google Doc Sync?'
+            : 'Update Linked Google Doc?'
+        }
+        description={
+          pendingDocSyncConfirm?.kind === 'enable-global'
+            ? 'When turned on, edits made in Script Studio will automatically replace the body of dedicated Google Docs created from those scripts. Master series documents where you appended episodes remain manual and will never be overwritten.'
+            : 'This will replace the contents of the linked dedicated Google Doc with your latest Script Studio edits.'
+        }
+        details={
+          pendingDocSyncConfirm?.kind === 'enable-global'
+            ? [
+                `${linkedDedicatedDocsCount} linked single-script Doc${linkedDedicatedDocsCount === 1 ? '' : 's'} currently connected`,
+                `${pendingAutoDocQueue.length} pending Doc update${pendingAutoDocQueue.length === 1 ? '' : 's'} queued`,
+                'You can pause or disable auto-sync anytime in Settings or Vault → Docs.',
+              ]
+            : (() => {
+                const target = pendingDocSyncConfirm?.scriptId
+                  ? savedScripts.find((s) => s.id === pendingDocSyncConfirm.scriptId)
+                  : null;
+                return target
+                  ? [
+                      `Script: ${target.title}`,
+                      `Doc ID: ${target.googleDocId || ''}`,
+                    ]
+                  : [];
+              })()
+        }
+        confirmLabel={
+          pendingDocSyncConfirm?.kind === 'enable-global'
+            ? 'Enable Auto Doc Sync'
+            : 'Update Google Doc'
+        }
+        isBusy={isAutoSyncingDocs}
+        onCancel={() => setPendingDocSyncConfirm(null)}
+        onConfirm={() => {
+          if (!pendingDocSyncConfirm) return;
+          if (pendingDocSyncConfirm.kind === 'enable-global') {
+            setAutoDocSyncEnabled(true);
+            persistWorkspaceDebounced({ autoDocSyncEnabled: true });
+            setPendingDocSyncConfirm(null);
+            return;
+          }
+          const target = savedScriptsRef.current.find(
+            (s) => s.id === pendingDocSyncConfirm.scriptId
+          );
+          setPendingDocSyncConfirm(null);
+          if (target) {
+            void executeSingleDocSync(target);
+          }
+        }}
+      />
+
+      {/* Global Unified AI Agent Quick Sheet (rendered outside 03 Studio -> AI Agent so it never competes with the embedded Studio AI Agent) */}
+      {!isStudioAiAgent && renderUnifiedAiAgent('sheet')}
+
+      {/* Non-intrusive 0ms Link to Agent Toast ("Linked to AI Agent · [Open ->]") */}
+      <LinkedAssetToast
+        copilotOpen={mrCopilotOpen || isStudioAiAgent}
+        onOpenAgent={() => {
+          if (isStudioAiAgent) {
+            setMrCopilotOpen(false);
+            setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+          } else {
+            setMrCopilotOpen(true);
+          }
+        }}
+      />
+
+      <QuickJumpModal
+        isOpen={quickJumpOpen}
+        onClose={() => setQuickJumpOpen(false)}
+        onNavigateTab={(tab, subView) => {
+          if (tab === 'library' && isLibrarySubTab(subView)) {
+            navigateTab('library', { libraryTab: subView });
+          } else {
+            navigateTab(tab);
+          }
+        }}
+        onOpenScript={(scriptId) => {
+          handleSelectScript(scriptId, true);
+          navigateTab('studio', { studioScreen: 'editor' });
+        }}
+        onOpenQuickNote={() => setQuickNoteOpen(true)}
+        onOpenReel={(reel) => setPlayingJumpReel(reel)}
+        scripts={savedScripts.filter((s) => !s.archived)}
+        cachedReels={quickJumpReels}
+        trackedCreators={quickJumpCreators}
+      />
+
+      {playingJumpReel && (
+        <ReelNativePlayerModal
+          reel={playingJumpReel}
+          userId={syncedUid || googleUser?.uid || 'local-user'}
+          onClose={() => setPlayingJumpReel(null)}
+          onReelUpdated={(updated) => {
+            setPlayingJumpReel(updated);
+            setQuickJumpReels((prev) =>
+              prev.map((r) => (r.shortcode === updated.shortcode ? updated : r))
+            );
+          }}
+          onDissectIntoScript={(payload) => {
+            setPlayingJumpReel(null);
+            handleDissectGlobalReelIntoScript(payload);
+          }}
+          onSendToVideoAnalyzer={(payload) => {
+            setPlayingJumpReel(null);
+            handleSendReelToVideoAnalyzer(payload);
+          }}
+          onSendToBoardAgent={(payload) => {
+            setPlayingJumpReel(null);
+            handleSendReelToBoardAgent(payload);
+          }}
+          onAddReelToBoard={handleAddReelToBoard}
+        />
+      )}
+
+      <MinimizedVideoDetailsHost />
+
+      {shortcutsModalOpen && (
+        <OverlayPortal
+          tier="MODAL_DIALOG"
+          overlayId="stitch-keyboard-shortcuts-modal"
+          onForceClose={() => setShortcutsModalOpen(false)}
+          lockScroll
+        >
+          <div
+            className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} flex items-center justify-center p-4 bg-[#0B0E11]/80 backdrop-blur-xs`}
+            onClick={() => setShortcutsModalOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-label="Keyboard Shortcuts"
+              data-testid="keyboard-shortcuts-modal"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md bg-[#13181E] border border-[#222B35] rounded-[12px] overflow-hidden shadow-2xl"
+            >
+              <div className="px-4 py-3 border-b border-[#222B35] flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 font-label text-[12px] font-bold uppercase tracking-[0.06em] text-[#F3F5F7]">
+                  <Keyboard className="w-4 h-4 text-[#E89D3C]" />
+                  KEYBOARD SHORTCUTS
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShortcutsModalOpen(false)}
+                  aria-label="Close Keyboard Shortcuts"
+                  className="p-1 text-[#8D99A6] hover:text-[#F3F5F7] rounded cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 space-y-2.5 text-[12px] text-[#D6DEE6]">
+                {[
+                  ['⌘K / Ctrl+K', 'Open Quick Jump palette'],
+                  ['?', 'Toggle Keyboard Shortcuts'],
+                  ['Esc', 'Close active drawer or modal'],
+                  ['← / →', 'Previous / Next Reel in Video Player'],
+                  ['A', 'Analyze Reel in Video Player'],
+                  ['B', 'Pin Reel to Strategy Board'],
+                  ['H', 'Save Hook to Hook Vault'],
+                  ['T', 'Track / Untrack Creator'],
+                  ['E', 'Copy Script Prompt'],
+                ].map(([key, label]) => (
+                  <div key={key} className="flex items-center justify-between gap-3">
+                    <span className="text-[#8D99A6]">{label}</span>
+                    <kbd className="font-mono text-[11px] px-2 py-0.5 rounded-[4px] bg-[#0B0E11] border border-[#222B35] text-[#F3F5F7]">
+                      {key}
+                    </kbd>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </OverlayPortal>
+      )}
+
+      {aiBoardBrands[0] && (
+        <AiSkillTrainerModal
+          isOpen={skillTrainerOpen}
+          activeBrand={aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0]}
+          skills={aiCustomSkills}
+          activeSkillId={activeAiSkillId}
+          onSelectSkill={setActiveAiSkillId}
+          onSaveAndActivateSkill={(skill) => handleSaveTrainedSkill(skill, true)}
+          onDeleteSkill={handleDeleteTrainedSkill}
+          onClose={() => setSkillTrainerOpen(false)}
+        />
+      )}
+      <BoardImportModal
+        isOpen={Boolean(pendingBoardImport)}
+        request={pendingBoardImport}
+        boards={aiBoards}
+        activeBoardId={activeAiBoardId}
+        onConfirmNewBoard={handleConfirmBoardImportNew}
+        onConfirmExistingBoard={handleConfirmBoardImportExisting}
+        onClose={() => setPendingBoardImport(null)}
+      />
+
+      <ReelContextAttachModal
+        open={Boolean(boardPendingAttachInsight)}
+        insight={boardPendingAttachInsight}
+        vaultScripts={savedScripts}
+        ultraEcoMode={ultraEcoMode}
+        onClose={() => setBoardPendingAttachInsight(null)}
+        onAttachAndDissect={async (result) => {
+          const target = boardPendingAttachInsight;
+          setBoardPendingAttachInsight(null);
+          if (target) {
+            await handleAttachReelContextAndDissect(target, result);
+          }
+        }}
+      />
+
+      {boardImportToast && (
+        <div
+          data-testid="board-import-toast"
+          role="status"
+          aria-live="polite"
+          className={`fixed top-16 right-5 ${LAYER_CLASS.TOAST_TOOLTIP} flex items-center gap-2 px-3.5 py-2 rounded-[8px] border border-[#222B35] bg-[#13181E]/95 text-[#F3F5F7] text-xs font-medium shadow-2xl backdrop-blur-md`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[#E89D3C] shrink-0" />
+          <span>{boardImportToast}</span>
+        </div>
+      )}
+
+      {structuringScriptNotice && (
+        <div
+          data-testid="chat-to-script-loading-banner"
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-[calc(80px+env(safe-area-inset-bottom))] md:bottom-6 left-1/2 -translate-x-1/2 ${LAYER_CLASS.TOAST_TOOLTIP} flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-[#2BB3C0]/50 bg-[#0A1419]/95 text-[#E8F4F6] text-xs font-medium shadow-2xl backdrop-blur-md`}
+        >
+          <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin shrink-0" />
+          <span>{structuringScriptNotice}</span>
+        </div>
+      )}
+
+      {pipelineToast && (
+        <div
+          data-testid="pipeline-added-toast"
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-[calc(80px+env(safe-area-inset-bottom))] md:bottom-6 left-4 right-4 sm:left-auto sm:right-6 ${LAYER_CLASS.TOAST_TOOLTIP} sm:max-w-sm rounded-xl border border-amber-500/35 bg-[#111419]/96 text-[#F8FAFC] px-3.5 py-3 shadow-[0_16px_48px_rgba(0,0,0,0.7)] backdrop-blur-md flex items-center justify-between gap-3`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#F8FAFC] truncate">
+                {pipelineToast.title}
+              </p>
+              <p className="text-[11px] text-[#A1A1AA] truncate">
+                Added to Pipeline · Ready to Film
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-testid="pipeline-toast-view-btn"
+              onClick={() => {
+                setPipelineToast(null);
+                setPipelineMode('shoot-board');
+                handleSelectWorkspaceSection('pipeline');
+              }}
+              className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[11px] font-semibold text-[#0B0D10] whitespace-nowrap cursor-pointer transition-colors"
+            >
+              <span>View in Pipeline</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPipelineToast(null)}
+              aria-label="Dismiss notification"
+              className="flex items-center justify-center w-7 h-7 rounded-md text-[#71717A] hover:text-[#F8FAFC] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {dnaBridgeNiche && (
+        <DnaTransitionBridge
+          nicheLabel={dnaBridgeNiche}
+          onComplete={handleCompleteDnaBridge}
+        />
+      )}
+      </>
+    </OverlayProvider>
+    </MotionConfig>
+  );
+}

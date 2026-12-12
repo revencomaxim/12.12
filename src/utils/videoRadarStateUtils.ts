@@ -1,0 +1,405 @@
+import type { GlobalReelItem, ReelsFeedSortOption, ReelsFeedTabOption } from '../types/reelsFeed.ts';
+import { buildFreshMixOrder, type ReelImpressionRecord } from './freshMixUtils.ts';
+import {
+  formatLaneDisplayLabel,
+  type UniversalSearchLane,
+  type UniversalSearchScope,
+} from './universalSearchUtils.ts';
+
+export type VideoRadarMode = 'feed' | 'search';
+export type VideoRadarSearchSortParam = 'fresh_mix' | 'top_views' | 'highest_outlier' | 'newest';
+
+export function normalizeRadarSortOption(raw: unknown): ReelsFeedSortOption {
+  const val = String(raw || '').trim().toLowerCase();
+  if (!val || val === 'fresh_mix') return 'fresh_mix';
+  if (val === 'views' || val === 'top_views') return 'views';
+  if (val === 'outlier_score' || val === 'highest_outlier') return 'outlier_score';
+  if (val === 'posted_at' || val === 'newest') return 'posted_at';
+  if (val === 'engagement_rate' || val === 'engagement') return 'engagement_rate';
+  return 'fresh_mix';
+}
+
+export function toSearchApiSortParam(sort: ReelsFeedSortOption): VideoRadarSearchSortParam {
+  if (sort === 'views') return 'top_views';
+  if (sort === 'outlier_score' || sort === 'engagement_rate') return 'highest_outlier';
+  if (sort === 'posted_at') return 'newest';
+  return 'fresh_mix';
+}
+
+export function parseNumericMinViews(raw: string | number | null | undefined): number {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw >= 0 ? Math.round(raw) : 0;
+  }
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return 0;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : 0;
+}
+
+function getReelTimestampMs(reel: { posted_at?: string | null; updated_at?: string | null }): number {
+  const posted = reel.posted_at ? Date.parse(reel.posted_at) : Number.NaN;
+  if (Number.isFinite(posted)) return posted;
+  const updated = reel.updated_at ? Date.parse(reel.updated_at) : Number.NaN;
+  return Number.isFinite(updated) ? updated : 0;
+}
+
+/**
+ * Deterministic sorting used by Universal Search across all 4 sort modes.
+ * On `fresh_mix`, uses `buildFreshMixOrder(seed)` and boosts `boostShortcodes`
+ * (e.g. newly discovered live Instagram reels on page 1) to the front without duplicates.
+ */
+export function sortSearchReels<
+  T extends {
+    shortcode: string;
+    views?: number | null;
+    outlier_score?: number | null;
+    engagement_rate?: number | null;
+    posted_at?: string | null;
+    updated_at?: string | null;
+  },
+>(params: {
+  reels: readonly T[];
+  sort: unknown;
+  seed?: string;
+  impressionsByShortcode?: ReadonlyMap<string, Pick<ReelImpressionRecord, 'interaction' | 'last_seen_at'>>;
+  nowMs?: number;
+  boostShortcodes?: ReadonlySet<string>;
+}): T[] {
+  const sortMode = normalizeRadarSortOption(params.sort);
+  const input = [...params.reels];
+
+  if (sortMode === 'views') {
+    return input.sort((a, b) => {
+      const av = typeof a.views === 'number' && Number.isFinite(a.views) ? a.views : -1;
+      const bv = typeof b.views === 'number' && Number.isFinite(b.views) ? b.views : -1;
+      if (bv !== av) return bv - av;
+      return a.shortcode.localeCompare(b.shortcode);
+    });
+  }
+
+  if (sortMode === 'outlier_score') {
+    return input.sort((a, b) => {
+      const ao =
+        typeof a.outlier_score === 'number' && Number.isFinite(a.outlier_score) ? a.outlier_score : -1;
+      const bo =
+        typeof b.outlier_score === 'number' && Number.isFinite(b.outlier_score) ? b.outlier_score : -1;
+      if (bo !== ao) return bo - ao;
+      const av = typeof a.views === 'number' && Number.isFinite(a.views) ? a.views : -1;
+      const bv = typeof b.views === 'number' && Number.isFinite(b.views) ? b.views : -1;
+      if (bv !== av) return bv - av;
+      return a.shortcode.localeCompare(b.shortcode);
+    });
+  }
+
+  if (sortMode === 'posted_at') {
+    return input.sort((a, b) => {
+      const diff = getReelTimestampMs(b) - getReelTimestampMs(a);
+      if (diff !== 0) return diff;
+      const av = typeof a.views === 'number' && Number.isFinite(a.views) ? a.views : -1;
+      const bv = typeof b.views === 'number' && Number.isFinite(b.views) ? b.views : -1;
+      return bv - av;
+    });
+  }
+
+  if (sortMode === 'engagement_rate') {
+    return input.sort((a, b) => {
+      const ae =
+        typeof a.engagement_rate === 'number' && Number.isFinite(a.engagement_rate)
+          ? a.engagement_rate
+          : -1;
+      const be =
+        typeof b.engagement_rate === 'number' && Number.isFinite(b.engagement_rate)
+          ? b.engagement_rate
+          : -1;
+      if (be !== ae) return be - ae;
+      return (b.views || 0) - (a.views || 0);
+    });
+  }
+
+  // fresh_mix
+  const impressions =
+    params.impressionsByShortcode ?? new Map<string, Pick<ReelImpressionRecord, 'interaction' | 'last_seen_at'>>();
+  const mixed = buildFreshMixOrder({
+    reels: input,
+    impressionsByShortcode: impressions,
+    seed: params.seed || 'default-session',
+    nowMs: params.nowMs,
+  }).orderedReels;
+
+  if (!params.boostShortcodes || params.boostShortcodes.size === 0) {
+    return mixed;
+  }
+
+  const boosted: T[] = [];
+  const rest: T[] = [];
+  for (const r of mixed) {
+    if (params.boostShortcodes.has(r.shortcode)) {
+      boosted.push(r);
+    } else {
+      rest.push(r);
+    }
+  }
+  return [...boosted, ...rest];
+}
+
+/**
+ * Deduplicates incoming reels against `existing` by `shortcode`, preserving `existing` order.
+ */
+export function mergeDeduplicatedReels<T extends Pick<GlobalReelItem, 'shortcode'>>(
+  existing: readonly T[],
+  incoming: readonly T[]
+): T[] {
+  const seen = new Set(existing.map((r) => r.shortcode));
+  const additions: T[] = [];
+  for (const item of incoming) {
+    if (!item?.shortcode || seen.has(item.shortcode)) continue;
+    seen.add(item.shortcode);
+    additions.push(item);
+  }
+  return additions.length > 0 ? [...existing, ...additions] : [...existing];
+}
+
+export interface VideoRadarControllerSnapshot {
+  activeMode: VideoRadarMode;
+  activeTab: ReelsFeedTabOption;
+  activeQuery: string | null;
+  searchScope: UniversalSearchScope;
+  sortBy: ReelsFeedSortOption;
+  minViews: string;
+  offset: number;
+  livePage: number;
+  consecutiveEmptyLiveCount: number;
+  hasMoreLocal: boolean;
+  canFetchMoreLive: boolean;
+}
+
+export function createInitialRadarControllerState(
+  initialTab: ReelsFeedTabOption = 'all'
+): VideoRadarControllerSnapshot {
+  return {
+    activeMode: 'feed',
+    activeTab: initialTab,
+    activeQuery: null,
+    searchScope: 'auto',
+    sortBy: 'fresh_mix',
+    minViews: '25000',
+    offset: 0,
+    livePage: 1,
+    consecutiveEmptyLiveCount: 0,
+    hasMoreLocal: false,
+    canFetchMoreLive: initialTab !== 'vault',
+  };
+}
+
+/**
+ * Entering a search switches `activeMode` to `'search'`, resets pagination offsets cleanly,
+ * and preserves the user's current `sortBy` and `minViews` filter selections!
+ */
+export function reduceSearchSubmitState(
+  prev: VideoRadarControllerSnapshot,
+  query: string,
+  scope: UniversalSearchScope
+): VideoRadarControllerSnapshot {
+  const cleaned = query.trim();
+  if (!cleaned) return prev;
+  return {
+    ...prev,
+    activeMode: 'search',
+    activeTab: 'all',
+    activeQuery: cleaned,
+    searchScope: scope,
+    offset: 0,
+    livePage: 1,
+    consecutiveEmptyLiveCount: 0,
+    hasMoreLocal: false,
+    canFetchMoreLive: true,
+  };
+}
+
+/**
+ * CRITICAL BUGFIX (#1): Changing Sort or View Floor (`minViews`) NEVER clears `activeMode` or `activeQuery`.
+ * It resets pagination offset to 0 so results re-query/re-sort cleanly for the current mode.
+ */
+export function reduceFilterChangeState(
+  prev: VideoRadarControllerSnapshot,
+  updates: { sortBy?: ReelsFeedSortOption; minViews?: string }
+): VideoRadarControllerSnapshot {
+  return {
+    ...prev,
+    ...(updates.sortBy !== undefined ? { sortBy: updates.sortBy } : {}),
+    ...(updates.minViews !== undefined ? { minViews: updates.minViews } : {}),
+    offset: 0,
+    livePage: prev.activeMode === 'search' ? 1 : 2,
+    consecutiveEmptyLiveCount: 0,
+  };
+}
+
+export function reduceExitSearchState(
+  prev: VideoRadarControllerSnapshot
+): VideoRadarControllerSnapshot {
+  return {
+    ...prev,
+    activeMode: 'feed',
+    activeQuery: null,
+    offset: 0,
+    livePage: 2,
+    consecutiveEmptyLiveCount: 0,
+    hasMoreLocal: false,
+    canFetchMoreLive: prev.activeTab !== 'vault',
+  };
+}
+
+export function reduceTabChangeState(
+  prev: VideoRadarControllerSnapshot,
+  nextTab: ReelsFeedTabOption
+): VideoRadarControllerSnapshot {
+  return {
+    ...prev,
+    activeTab: nextTab,
+    activeMode: 'feed',
+    activeQuery: null,
+    offset: 0,
+    livePage: 2,
+    consecutiveEmptyLiveCount: 0,
+    hasMoreLocal: false,
+    canFetchMoreLive: nextTab !== 'vault',
+  };
+}
+
+export function formatSearchSourceBannerText(params: {
+  source: 'local_cache' | 'live_instagram';
+  shownCount: number;
+  totalMatching: number;
+  query: string;
+  newlyAddedCount: number;
+  livePageShown: number;
+  liveCount?: number;
+  localCount?: number;
+  lane?: UniversalSearchLane | string | null;
+}): string {
+  const laneLabel = params.lane ? ` · Lane: ${formatLaneDisplayLabel(params.lane)}` : '';
+  if (params.source === 'live_instagram') {
+    const liveN =
+      typeof params.liveCount === 'number'
+        ? Math.max(0, params.liveCount)
+        : Math.max(0, params.newlyAddedCount);
+    const localN = typeof params.localCount === 'number' ? Math.max(0, params.localCount) : 0;
+    const localSuffix = localN > 0 ? ` + ${localN} library cached` : '';
+    return `LIVE INSTAGRAM · ${liveN} new live${localSuffix}${laneLabel || ` (Page ${Math.max(1, params.livePageShown)})`}`;
+  }
+  return `LOCAL LIBRARY · Showing ${params.shownCount} of ${params.totalMatching} cached for "${params.query}"${laneLabel}`;
+}
+
+/**
+ * Skeleton cards must ONLY render while the initial load is in-flight AND zero reels are loaded.
+ * Whenever `reelsCount > 0`, loaded video cards must remain visible.
+ */
+export function shouldRenderVideoRadarSkeletons(
+  isLoadingInitial: boolean,
+  reelsCount: number
+): boolean {
+  return Boolean(isLoadingInitial) && reelsCount === 0;
+}
+
+/**
+ * Allows endless IntersectionObserver live pagination in Search mode whenever `hasMore` is true
+ * and auto-trigger isn't paused due to consecutive empty filtered batches.
+ */
+export function canAutoTriggerSearchLoadMore(params: {
+  activeMode: VideoRadarMode;
+  hasMoreLocal: boolean;
+  canFetchMoreLive: boolean;
+  hasMoreSearch?: boolean;
+  pausedAfterEmpty?: boolean;
+}): boolean {
+  if (params.activeMode === 'search') {
+    if (params.pausedAfterEmpty) return false;
+    return params.hasMoreSearch ?? (params.hasMoreLocal || params.canFetchMoreLive);
+  }
+  return Boolean(params.hasMoreLocal || params.canFetchMoreLive);
+}
+
+export function matchesVideoRadarSearchQuery(
+  reel: Pick<
+    GlobalReelItem,
+    | 'shortcode'
+    | 'creator_handle'
+    | 'title'
+    | 'caption'
+    | 'transcript'
+    | 'niche_tags'
+    | 'trend_keywords'
+    | 'search_tags'
+    | 'ai_breakdown'
+  >,
+  rawQuery: string
+): boolean {
+  const normalized = String(rawQuery || '').trim().toLowerCase();
+  if (!normalized) return true;
+
+  const tokens = normalized
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (tokens.length === 0) return true;
+
+  const parts: string[] = [
+    reel.creator_handle || '',
+    reel.creator_handle ? `@${reel.creator_handle.replace(/^@+/, '')}` : '',
+    reel.title || '',
+    reel.caption || '',
+    reel.transcript || '',
+    reel.shortcode || '',
+    ...(Array.isArray(reel.niche_tags) ? reel.niche_tags : []),
+    ...(Array.isArray(reel.trend_keywords) ? reel.trend_keywords : []),
+    ...(Array.isArray(reel.search_tags) ? reel.search_tags : []),
+  ];
+  if (reel.ai_breakdown) {
+    if (typeof reel.ai_breakdown === 'string') {
+      parts.push(reel.ai_breakdown);
+    } else if (typeof reel.ai_breakdown === 'object') {
+      parts.push(JSON.stringify(reel.ai_breakdown));
+    }
+  }
+
+  const haystack = parts.join(' ').toLowerCase();
+  return tokens.every((token) => {
+    const clean = token.startsWith('@') ? token.slice(1) : token;
+    if (!clean) return true;
+    return haystack.includes(token) || haystack.includes(clean);
+  });
+}
+
+export function filterReelsBySearchInput<
+  T extends Pick<
+    GlobalReelItem,
+    | 'shortcode'
+    | 'creator_handle'
+    | 'title'
+    | 'caption'
+    | 'transcript'
+    | 'niche_tags'
+    | 'trend_keywords'
+    | 'search_tags'
+    | 'ai_breakdown'
+  >,
+>(params: {
+  reels: readonly T[];
+  inputQuery: string;
+  activeMode: VideoRadarMode;
+  activeSearchQuery: string | null;
+}): T[] {
+  const trimmed = params.inputQuery.trim();
+  if (!trimmed) {
+    return [...params.reels];
+  }
+  // If we're displaying server search results for this exact query, keep all returned cards intact
+  if (
+    params.activeMode === 'search' &&
+    params.activeSearchQuery &&
+    trimmed.toLowerCase() === params.activeSearchQuery.trim().toLowerCase()
+  ) {
+    return [...params.reels];
+  }
+  return params.reels.filter((reel) => matchesVideoRadarSearchQuery(reel, trimmed));
+}
