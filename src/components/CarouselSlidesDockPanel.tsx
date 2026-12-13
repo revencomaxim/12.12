@@ -137,10 +137,10 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                 type="button"
                 data-testid={`designer-slide-preset-${n}`}
                 onClick={() => onSetSlideCount(n)}
-                className={`px-1.5 py-0.5 text-[11px] font-mono tabular-nums rounded border cursor-pointer ${
+                className={`px-1.5 py-0.5 text-[11px] font-mono tabular-nums rounded md:rounded-lg border cursor-pointer ${
                   deck.slides.length === n
-                    ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
-                    : 'bg-[#080D11] text-[#8CA0AB] border-[#24353F] hover:border-[#2BB3C0]'
+                    ? 'bg-[#F28C28] md:bg-[#F59E0B] text-[#070B0E] border-[#F28C28] md:border-[#F59E0B] font-semibold'
+                    : 'bg-[#080D11] md:bg-white/[0.04] text-[#8CA0AB] border-[#24353F] md:border-white/[0.08] hover:border-[#2BB3C0]'
                 }`}
               >
                 {n}
@@ -151,7 +151,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
               aria-label="Exact deck slide count 1 to 15"
               value={clampCarouselSlideCount(deck.slides.length, 7)}
               onChange={(e) => onSetSlideCount(Number(e.target.value))}
-              className="h-6 px-1 text-[11px] font-mono tabular-nums text-[#F1F5F6] bg-[#080D11] border border-[#24353F] rounded cursor-pointer"
+              className="h-6 px-1 text-[11px] font-mono tabular-nums text-[#F1F5F6] bg-[#080D11] md:bg-[#0B0D10]/80 border border-[#24353F] md:border-white/[0.08] rounded md:rounded-lg cursor-pointer"
             >
               {Array.from({ length: MAX_CAROUSEL_SLIDES }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
@@ -315,7 +315,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
         data-testid="carousel-filmstrip"
         data-slide-order={slideOrder.join(',')}
         data-visual-refresh-tick={visualRefreshTick}
-        className={`flex items-stretch gap-2 overflow-x-auto pb-1 ${draggedSlideIdx !== null ? 'select-none' : ''}`}
+        className={`flex items-stretch gap-2 overflow-x-auto pb-1.5 pr-4 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-white/15 hover:[&::-webkit-scrollbar-thumb]:bg-white/25 [&::-webkit-scrollbar-thumb]:rounded-full ${draggedSlideIdx !== null ? 'select-none' : ''}`}
       >
         {deck.slides.map((slide, idx) => {
           const displaySlideNum = slide.slideNumber || idx + 1;
@@ -412,14 +412,14 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
               }}
               className={`group relative shrink-0 select-none ${
                 aspectRatio === '16:9' ? 'w-32' : 'w-[82px]'
-              } rounded border overflow-hidden transition-all cursor-grab active:cursor-grabbing ${
+              } rounded md:rounded-xl border overflow-hidden transition-all cursor-grab active:cursor-grabbing ${
                 isDropTarget
                   ? 'border-[#2BB3C0] ring-2 ring-[#2BB3C0]/80 scale-[1.03] bg-[#132630]'
                   : isRecentlyMoved
                     ? 'border-[#2BB3C0] ring-2 ring-[#2BB3C0]/60 bg-[#11242D]'
                     : isSelected
-                      ? 'border-[#F28C28] bg-[#132028]'
-                      : 'border-[#1E2E37] bg-[#0D1418] hover:border-[#2C424E]'
+                      ? 'border-[#F28C28] md:border-[#F59E0B] bg-[#132028] md:bg-white/[0.06]'
+                      : 'border-[#1E2E37] md:border-white/[0.08] bg-[#0D1418] md:bg-white/[0.03] hover:border-[#2C424E] md:hover:border-white/[0.18]'
               } ${isDragged ? 'opacity-45 scale-[0.97]' : ''}`}
             >
               {isDropTarget && dropEdge === 'before' && (
@@ -546,7 +546,7 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
           <button
             type="button"
             onClick={onAddSlide}
-            className="shrink-0 w-16 flex flex-col items-center justify-center gap-1 rounded border border-dashed border-[#24353F] hover:border-[#F28C28] bg-[#080D11] text-[#7D939E] hover:text-[#F1F5F6] cursor-pointer"
+            className="shrink-0 w-16 flex flex-col items-center justify-center gap-1 rounded md:rounded-xl border border-dashed border-[#24353F] md:border-white/[0.12] hover:border-[#F28C28] bg-[#080D11] md:bg-white/[0.02] text-[#7D939E] hover:text-[#F1F5F6] cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span className="text-[10px] font-medium">Add</span>

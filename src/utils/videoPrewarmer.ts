@@ -1,4 +1,4 @@
-import { releaseMediaElement } from './mediaCleanupUtils';
+import { releaseMediaElement } from './mediaCleanupUtils.ts';
 
 export const HOVER_PREWARM_DEBOUNCE_MS = 120;
 const CLIENT_R2_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours

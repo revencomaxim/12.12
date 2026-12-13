@@ -9,9 +9,11 @@ import {
   detectPeakDropWindow,
   formatAudioSeconds,
   formatSegmentRangeLabel,
+  getCachedTrackPeakWindow,
   getTrackPeakStartSec,
   recordLocalClipDownload,
   resolveTrackSegmentHighlight,
+  setCachedTrackPeakWindow,
   sliceAudioBufferToWavBlob,
   slideClipRangeWindow,
 } from '../utils/audioClipUtils';
@@ -33,6 +35,11 @@ interface SoundScrubberProps {
   onHotspotUpdated?: (
     audioId: string,
     hotspot: { startSec: number; endSec: number; count: number }
+  ) => void;
+  onPeakWindowResolved?: (
+    audioId: string,
+    window: { startSec: number; endSec: number },
+    durationSec: number
   ) => void;
 }
 
@@ -61,6 +68,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
   onUpdateLoopBounds,
   onStopLoopRange,
   onHotspotUpdated,
+  onPeakWindowResolved,
 }) => {
   const trackId = track.audio_id;
   const barTrackRef = useRef<HTMLDivElement | null>(null);
@@ -68,14 +76,19 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
   const decodingPromiseRef = useRef<Promise<AudioBuffer | null> | null>(null);
   const pendingBlobUrlsRef = useRef<Set<string>>(new Set());
 
-  const [decodedDuration, setDecodedDuration] = useState<number | null>(null);
+  const initialCachedPeak = getCachedTrackPeakWindow(trackId);
+  const [decodedDuration, setDecodedDuration] = useState<number | null>(
+    initialCachedPeak?.durationSec ?? null
+  );
   const [waveformBars, setWaveformBars] = useState<number[]>(() =>
     buildSeededWaveformBars(trackId, WAVEFORM_BAR_COUNT)
   );
   const [decodedPeakWindow, setDecodedPeakWindow] = useState<{
     startSec: number;
     endSec: number;
-  } | null>(null);
+  } | null>(() =>
+    initialCachedPeak ? { startSec: initialCachedPeak.startSec, endSec: initialCachedPeak.endSec } : null
+  );
   const [localHotspotBump, setLocalHotspotBump] = useState(0);
   const [analyzingWave, setAnalyzingWave] = useState(false);
   const [exportingClip, setExportingClip] = useState(false);
@@ -131,13 +144,14 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
     }
   }, [highlight.startSec, highlight.endSec, effectiveDuration]);
 
-  // Reset per-track decode cache when trackId changes
+  // Reset per-track decode cache when trackId changes (hydrating any canonical cached peak)
   useEffect(() => {
     decodedBufferRef.current = null;
     decodingPromiseRef.current = null;
     userTouchedRangeRef.current = false;
-    setDecodedDuration(null);
-    setDecodedPeakWindow(null);
+    const cached = getCachedTrackPeakWindow(trackId);
+    setDecodedDuration(cached?.durationSec ?? null);
+    setDecodedPeakWindow(cached ? { startSec: cached.startSec, endSec: cached.endSec } : null);
     setClipError(null);
     setWaveformBars(buildSeededWaveformBars(trackId, WAVEFORM_BAR_COUNT));
   }, [trackId]);
@@ -241,9 +255,14 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
         setDecodedDuration(decoded.duration);
         const channel0 = decoded.getChannelData(0);
         setWaveformBars(computeWaveformPeaks(channel0, WAVEFORM_BAR_COUNT));
-        setDecodedPeakWindow(
-          detectPeakDropWindow(channel0, decoded.sampleRate, decoded.duration, 12)
-        );
+        const detectedPeak = detectPeakDropWindow(channel0, decoded.sampleRate, decoded.duration, 12);
+        setDecodedPeakWindow(detectedPeak);
+        setCachedTrackPeakWindow(trackId, {
+          startSec: detectedPeak.startSec,
+          endSec: detectedPeak.endSec,
+          durationSec: decoded.duration,
+        });
+        onPeakWindowResolved?.(trackId, detectedPeak, decoded.duration);
         return decoded;
       } catch (err) {
         setClipError(
@@ -260,7 +279,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
 
     decodingPromiseRef.current = work;
     return work;
-  }, [trackId, track.audio_stream_url, track.title, track.artist]);
+  }, [trackId, track.audio_stream_url, track.title, track.artist, onPeakWindowResolved]);
 
   // Lazily decode real waveform + peak drop when user plays/opens the scrubber
   useEffect(() => {

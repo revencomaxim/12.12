@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 
 export const DEFAULT_INSTAGRAM_BOT_HANDLE = 'youtumaxapp';
-export const PAIRING_STATUS_POLL_INTERVAL_MS = 2000;
+export const PAIRING_STATUS_POLL_INTERVAL_MS = 2500;
 export const QR_QUIET_ZONE_MODULES = 4;
 
 const VALID_IG_DM_URL_REGEX = /^https:\/\/ig\.me\/m\/[A-Za-z0-9._%-]+$/;

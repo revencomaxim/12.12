@@ -439,7 +439,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   rectHeight: entry.boundingClientRect.height,
                   isIntersecting: entry.isIntersecting,
                   intersectionRatio: entry.intersectionRatio,
-                  threshold: 0.15,
+                  threshold: 0.35,
                 })
               ) {
                 pauseIfStillActive();
@@ -447,7 +447,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             },
             {
               root: effectiveRoot,
-              threshold: [0, 0.15],
+              threshold: [0, 0.35],
             }
           )
         : null;
@@ -474,7 +474,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           rectHeight: rect.height,
           isIntersecting: visibleHeight > 0,
           intersectionRatio: ratio,
-          threshold: 0.15,
+          threshold: 0.35,
         })
       ) {
         pauseIfStillActive();
@@ -2223,6 +2223,37 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     setActiveReel((curr) => (curr && curr.shortcode === updated.shortcode ? updated : curr));
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onVaultChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{
+        shortcode?: string;
+        vault_saved?: boolean;
+        reel?: GlobalReelItem;
+      }>).detail;
+      if (!detail?.shortcode) return;
+      const targetCode = detail.shortcode;
+      const savedFlag = Boolean(detail.vault_saved);
+      setReels((prev) => {
+        if (activeTab === 'vault' && !savedFlag) {
+          return prev.filter((item) => item.shortcode !== targetCode);
+        }
+        return prev.map((item) =>
+          item.shortcode === targetCode
+            ? { ...(detail.reel || item), vault_saved: savedFlag }
+            : item
+        );
+      });
+      setActiveReel((curr) =>
+        curr && curr.shortcode === targetCode
+          ? { ...(detail.reel || curr), vault_saved: savedFlag }
+          : curr
+      );
+    };
+    window.addEventListener('youtumax:reel-vault-changed', onVaultChanged);
+    return () => window.removeEventListener('youtumax:reel-vault-changed', onVaultChanged);
+  }, [activeTab]);
+
   const missingCoverShortcodes = useMemo(
     () =>
       reels
@@ -2348,11 +2379,25 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not update Vault.');
+        const resolvedReel: GlobalReelItem = data.reel
+          ? (data.reel as GlobalReelItem)
+          : { ...reel, vault_saved: nextSaved };
         if (data.reel) {
-          handleReelUpdated(data.reel as GlobalReelItem);
+          handleReelUpdated(resolvedReel);
         }
         if (activeTab === 'vault' && !nextSaved) {
           setReels((prev) => prev.filter((item) => item.shortcode !== reel.shortcode));
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('youtumax:reel-vault-changed', {
+              detail: {
+                shortcode: reel.shortcode,
+                vault_saved: nextSaved,
+                reel: resolvedReel,
+              },
+            })
+          );
         }
       } catch (err) {
         handleReelUpdated(reel);
@@ -2545,7 +2590,17 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 type="text"
                 data-testid="videoradar-universal-search-input"
                 value={universalQuery}
-                onChange={(e) => setUniversalQuery(e.target.value)}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setUniversalQuery(nextVal);
+                  if (nextVal.trim() === '') {
+                    if (activeMode === 'search') {
+                      handleExitSearchMode();
+                    } else {
+                      setLocalPreview(null);
+                    }
+                  }
+                }}
                 placeholder="Search topics, @creator..."
                 aria-label="Search topics, creators, hashtags, or audio"
                 className="w-full min-w-0 min-h-[40px] rounded-[8px] border border-[#222B35] bg-[#13181E] pl-9 pr-8 py-2 text-base sm:text-sm text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"

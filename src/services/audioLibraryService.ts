@@ -831,19 +831,58 @@ export async function queryAudioLibrary(
     return { tracks: [], total_cached: uniqueTotal, has_more: false, sort };
   }
 
+  if (sort === 'saved') {
+    const [poolRes, savedOnlyRes] = await Promise.all([
+      queryGlobalAudioCandidates(supabase, {
+        q: params.q,
+        sort: 'trending',
+        limit: Math.max(limit + offset + 240, 500),
+      }),
+      queryGlobalAudioCandidates(supabase, {
+        q: params.q,
+        sort: 'saved',
+        savedIds,
+        limit: Math.max(savedIds.length + 50, 150),
+      }),
+    ]);
+
+    const combinedByAudioId = new Map<string, GlobalAudioTrackRow>();
+    for (const row of poolRes.rows) {
+      combinedByAudioId.set(row.audio_id, row);
+    }
+    for (const row of savedOnlyRes.rows) {
+      if (!combinedByAudioId.has(row.audio_id)) {
+        combinedByAudioId.set(row.audio_id, row);
+      }
+    }
+
+    const annotatedPool = annotateSavedFlag(Array.from(combinedByAudioId.values()), savedMap);
+    const dedupedPool = normalizeAndDedupeSounds(annotatedPool, {
+      includeOriginalAudio: true,
+      preserveSaved: true,
+    });
+    const savedDeduped = dedupedPool.filter((track) => Boolean(track.is_saved));
+    const sorted = sortAudioTracks(savedDeduped, 'saved', savedMap);
+    const pageTracks = sorted.slice(offset, offset + limit);
+
+    return {
+      tracks: pageTracks,
+      total_cached: sorted.length,
+      has_more: offset + pageTracks.length < sorted.length,
+      sort,
+    };
+  }
+
   const { rows } = await queryGlobalAudioCandidates(supabase, {
     q: params.q,
     sort,
-    savedIds: sort === 'saved' ? savedIds : undefined,
     limit: Math.max(limit + offset + 120, 300),
   });
 
-  const savedFiltered =
-    sort === 'saved' ? rows.filter((r) => savedMap.has(r.audio_id)) : rows;
-  const annotated = annotateSavedFlag(savedFiltered, savedMap);
+  const annotated = annotateSavedFlag(rows, savedMap);
   const deduped = normalizeAndDedupeSounds(annotated, {
     includeOriginalAudio,
-    preserveSaved: sort === 'saved',
+    preserveSaved: false,
   });
   const sorted = sortAudioTracks(deduped, sort, savedMap);
   const pageTracks = sorted.slice(offset, offset + limit);

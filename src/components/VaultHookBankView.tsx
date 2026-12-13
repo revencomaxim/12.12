@@ -18,10 +18,12 @@ import {
 import {
   VAULT_HOOK_BANK,
   VAULT_HOOK_CATEGORIES,
+  countSavedOrCustomHooks,
   filterVaultHooks,
   loadCustomVaultHooks,
   loadSavedVaultHookIds,
   parseHookTemplateSegments,
+  reconcileSavedHookIds,
   sanitizeAdaptedHookVariants,
   saveCustomVaultHooks,
   saveSavedVaultHookIds,
@@ -51,6 +53,8 @@ export interface VaultHookBankViewProps {
   voiceDnaSummary?: string;
   cameraGearSummary?: string;
   nicheSummary?: string;
+  contentOutputLanguage?: string;
+  tabooWords?: string[];
   quickPickSubjects?: QuickPickSubjectChip[];
   onSendToBoard: (payload: {
     title: string;
@@ -112,6 +116,8 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
   voiceDnaSummary = '',
   cameraGearSummary = '',
   nicheSummary = '',
+  contentOutputLanguage = '',
+  tabooWords = [],
   quickPickSubjects = [],
   onSendToBoard,
   onOpenInProductionStudio,
@@ -125,9 +131,15 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
   const [customHooks, setCustomHooks] = useState<VaultHookItem[]>(() =>
     loadCustomVaultHooks(userId),
   );
-  const [savedHookIds, setSavedHookIds] = useState<string[]>(() =>
-    loadSavedVaultHookIds(userId),
-  );
+  const [savedHookIds, setSavedHookIds] = useState<string[]>(() => {
+    const initialCustom = loadCustomVaultHooks(userId);
+    const rawSaved = loadSavedVaultHookIds(userId);
+    const reconciled = reconcileSavedHookIds(rawSaved, [...initialCustom, ...VAULT_HOOK_BANK]);
+    if (reconciled.length !== rawSaved.length) {
+      saveSavedVaultHookIds(userId, reconciled);
+    }
+    return reconciled;
+  });
   const [selectedHookIds, setSelectedHookIds] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -156,9 +168,21 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
   const [adaptedResults, setAdaptedResults] = useState<AdaptedHookResultItem[]>([]);
 
   useEffect(() => {
-    setCustomHooks(loadCustomVaultHooks(userId));
-    setSavedHookIds(loadSavedVaultHookIds(userId));
+    const nextCustom = loadCustomVaultHooks(userId);
+    const rawSaved = loadSavedVaultHookIds(userId);
+    const nextSaved = reconcileSavedHookIds(rawSaved, [...nextCustom, ...VAULT_HOOK_BANK]);
+    if (nextSaved.length !== rawSaved.length) {
+      saveSavedVaultHookIds(userId, nextSaved);
+    }
+    setCustomHooks(nextCustom);
+    setSavedHookIds(nextSaved);
   }, [userId]);
+
+  useEffect(() => {
+    if (!isAdaptModalOpen) {
+      setAdaptFormat(defaultProductionFormat);
+    }
+  }, [defaultProductionFormat, isAdaptModalOpen]);
 
   const allHooks = useMemo<VaultHookItem[]>(
     () => [...customHooks, ...VAULT_HOOK_BANK],
@@ -271,6 +295,11 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
       const nextCustom = customHooks.filter((h) => h.id !== hookId);
       setCustomHooks(nextCustom);
       saveCustomVaultHooks(userId, nextCustom);
+      setSavedHookIds((prevSaved) => {
+        const nextSaved = prevSaved.filter((id) => id !== hookId);
+        saveSavedVaultHookIds(userId, nextSaved);
+        return nextSaved;
+      });
       setSelectedHookIds((prev) => prev.filter((id) => id !== hookId));
       onNotify?.('Custom hook removed');
     },
@@ -333,6 +362,8 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
           voiceDnaSummary: useVoiceDna ? voiceDnaSummary : '',
           cameraGearSummary: useVoiceDna ? cameraGearSummary : '',
           nicheSummary: useVoiceDna ? nicheSummary : '',
+          contentOutputLanguage: useVoiceDna ? contentOutputLanguage : '',
+          tabooWords: useVoiceDna ? tabooWords : [],
         }),
       });
 
@@ -519,7 +550,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
               }`}
             >
               <Bookmark className="h-3 w-3" />
-              Saved / Custom ({savedSet.size + customHooks.length})
+              Saved / Custom ({countSavedOrCustomHooks(savedHookIds, customHooks, allHooks)})
             </button>
           </div>
         </div>

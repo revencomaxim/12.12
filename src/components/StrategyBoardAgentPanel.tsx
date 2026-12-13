@@ -32,6 +32,7 @@ interface StrategyBoardAgentPanelProps {
   activeBrandName?: string;
   activeBrandVoice?: string;
   workspaceSummary?: string;
+  creatorNervousSystemPrompt?: string;
   reasoningLevel?: ReasoningLevel;
   externalPromptRequest?: { id: number; text: string } | null;
   onConsumeExternalPrompt?: () => void;
@@ -90,6 +91,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
   activeBrandName = 'Creator Studio',
   activeBrandVoice = '',
   workspaceSummary = '',
+  creatorNervousSystemPrompt = '',
   reasoningLevel = 'MEDIUM',
   externalPromptRequest,
   onConsumeExternalPrompt,
@@ -220,6 +222,7 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
             .filter(Boolean)
             .join('\n\n'),
           creatorProfile: creatorProfile || undefined,
+          ...(creatorNervousSystemPrompt ? { creatorNervousSystemPrompt } : {}),
         }),
       });
 

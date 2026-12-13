@@ -52,6 +52,69 @@ export interface WebhookActivityLogItem {
   payload_format: 'messaging' | 'changes' | 'mixed' | 'unknown';
 }
 
+export interface LiveWebhookReceiptItem {
+  id: string;
+  receivedAt: string;
+  method: 'GET' | 'POST';
+  path: string;
+  signatureStatus: 'valid' | 'invalid' | 'missing' | 'unconfigured' | 'not_applicable';
+  matchedSecretEnv?: string | null;
+  object: string | null;
+  eventCount: number;
+  senderIdMasked: string | null;
+  extractedCode: string | null;
+  actionOutcome:
+    | 'VERIFIED_CHALLENGE'
+    | 'PAIRED_SUCCESS'
+    | 'CODE_NOT_FOUND_OR_EXPIRED'
+    | 'REEL_INGESTED'
+    | 'IGNORED_ECHO'
+    | 'SIGNATURE_FAILED'
+    | 'UNPAIRED_SENDER'
+    | 'NO_ACTIONABLE_EVENT';
+  dbWriteStatus?: string | null;
+  replyStatus: string;
+  detail: string | null;
+}
+
+export interface MaskedSecretStatusItem {
+  envName: string;
+  configured: boolean;
+  maskedTail: string | null;
+}
+
+export interface SupabaseTableCheckItem {
+  name: string;
+  exists: boolean;
+  error?: string;
+}
+
+export interface SupabaseTableCheckSummary {
+  ok: boolean;
+  serviceRoleConfigured: boolean;
+  tables: SupabaseTableCheckItem[];
+}
+
+export interface LiveWebhookDiagnosticsPayload {
+  webhookUrl?: string;
+  callbackUrl: string;
+  webhookPath: string;
+  secrets?: MaskedSecretStatusItem[];
+  pairingStoreMode?: 'supabase_service_role' | 'cloud_sql' | 'ram_fallback';
+  supabaseTableCheck?: SupabaseTableCheckSummary;
+  config: {
+    hasVerifyToken: boolean;
+    hasAppSecret: boolean;
+    hasAccessToken: boolean;
+    hasServiceRoleDb: boolean;
+    webhookPath: string;
+    botHandle?: string;
+    tokenApiMode?: string;
+  };
+  recentReceipts?: LiveWebhookReceiptItem[];
+  receipts: LiveWebhookReceiptItem[];
+}
+
 const DEFAULT_BOT_HANDLE = 'youtumaxapp';
 const DEFAULT_IG_ACCOUNT_ID = '17841475114186248';
 const DEFAULT_LOGIN_CONFIG_ID = '1888120895693987';
@@ -110,31 +173,81 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
   const [copiedWebhookUrl, setCopiedWebhookUrl] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [webhookLogs, setWebhookLogs] = useState<WebhookActivityLogItem[]>([]);
+  const [liveDiagnostics, setLiveDiagnostics] = useState<LiveWebhookDiagnosticsPayload | null>(
+    null
+  );
+  const [diagnosticsError, setDiagnosticsError] = useState<string | null>(null);
   const [loadingWebhookLogs, setLoadingWebhookLogs] = useState(false);
+  const [isSyncingDoppler, setIsSyncingDoppler] = useState(false);
+  const [dopplerSyncNotice, setDopplerSyncNotice] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [isSimulatingPairInDiag, setIsSimulatingPairInDiag] = useState(false);
+  const [diagSimNotice, setDiagSimNotice] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const webhookCallbackUrl =
-    typeof window !== 'undefined'
+    liveDiagnostics?.webhookUrl ||
+    liveDiagnostics?.callbackUrl ||
+    (typeof window !== 'undefined'
       ? `${window.location.origin}/api/webhooks/instagram`
-      : '/api/webhooks/instagram';
+      : 'https://revencofilms.ai.studio/api/webhooks/instagram');
 
   const loadWebhookLogs = useCallback(async () => {
     if (!canAttemptAdminFetch) {
       setWebhookLogs([]);
+      setLiveDiagnostics(null);
+      setDiagnosticsError(null);
       return;
     }
     setLoadingWebhookLogs(true);
     try {
-      const res = await aiFetch('/api/admin/instagram/webhook-logs?limit=10', {
-        cache: 'no-store',
-      });
-      if (res.ok) {
-        const data = (await res.json().catch(() => ({}))) as {
+      const bust = Date.now();
+      const [diagRes, logsRes] = await Promise.all([
+        aiFetch(`/api/instagram/dm/webhook-diagnostics?limit=20&t=${bust}`, {
+          cache: 'no-store',
+        }).catch((err) => err as Error),
+        aiFetch(`/api/admin/instagram/webhook-logs?limit=10&t=${bust}`, {
+          cache: 'no-store',
+        }).catch(() => null),
+      ]);
+
+      if (diagRes instanceof Error) {
+        setDiagnosticsError(
+          `Could not reach /api/instagram/dm/webhook-diagnostics (${diagRes.message || 'network error'}).`
+        );
+      } else if (diagRes.ok) {
+        const diagData = (await diagRes.json().catch(() => null)) as
+          | LiveWebhookDiagnosticsPayload
+          | null;
+        if (diagData && typeof diagData === 'object') {
+          setLiveDiagnostics(diagData);
+          setDiagnosticsError(null);
+        } else {
+          setDiagnosticsError('Diagnostics returned an unreadable response payload.');
+        }
+      } else {
+        const errPayload = (await diagRes.json().catch(() => ({}))) as { error?: string };
+        setDiagnosticsError(
+          `HTTP ${diagRes.status} from /api/instagram/dm/webhook-diagnostics: ${
+            errPayload.error || diagRes.statusText || 'Access denied or server error'
+          }`
+        );
+      }
+
+      if (logsRes && logsRes.ok) {
+        const data = (await logsRes.json().catch(() => ({}))) as {
           logs?: WebhookActivityLogItem[];
         };
         setWebhookLogs(Array.isArray(data.logs) ? data.logs : []);
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      setDiagnosticsError(
+        err instanceof Error ? err.message : 'Unable to load webhook diagnostics.'
+      );
     } finally {
       setLoadingWebhookLogs(false);
     }
@@ -155,6 +268,8 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
       }
 
       if (canAttemptAdminFetch) {
+        // Always load Live Webhook Diagnostics independently so 401/403/500 errors render visibly inline
+        void loadWebhookLogs();
         const adminRes = await aiFetch('/api/admin/instagram/config', { cache: 'no-store' });
         if (adminRes.status === 401 || adminRes.status === 403) {
           setServerDeniedAdmin(true);
@@ -162,7 +277,6 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
           setAccessToken('');
           setAppSecret('');
           setWebhookVerifyToken('');
-          setWebhookLogs([]);
         } else if (adminRes.ok) {
           setServerDeniedAdmin(false);
           const data = (await adminRes.json()) as { config: MaskedAdminIgConfig };
@@ -175,7 +289,6 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
             setAppSecret(data.config.appSecretMasked || '');
             setWebhookVerifyToken(data.config.webhookVerifyTokenMasked || '');
           }
-          void loadWebhookLogs();
         }
       } else {
         setServerDeniedAdmin(false);
@@ -184,6 +297,8 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
         setAppSecret('');
         setWebhookVerifyToken('');
         setWebhookLogs([]);
+        setLiveDiagnostics(null);
+        setDiagnosticsError(null);
       }
     } catch {
       // ignore
@@ -196,13 +311,122 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
   }, [loadConfig]);
 
   const handleCopyWebhookUrl = async () => {
-    if (!showAdminCredentials) return;
+    if (!canAttemptAdminFetch) return;
     try {
       await navigator.clipboard.writeText(webhookCallbackUrl);
       setCopiedWebhookUrl(true);
       window.setTimeout(() => setCopiedWebhookUrl(false), 2000);
     } catch {
       // ignore
+    }
+  };
+
+  const handleSyncMetaEnvFromDoppler = async () => {
+    if (!canAttemptAdminFetch) return;
+    setIsSyncingDoppler(true);
+    setDopplerSyncNotice(null);
+    try {
+      const res = await aiFetch('/api/instagram/dm/sync-env', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        updatedKeys?: string[];
+        checkedKeys?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setDopplerSyncNotice({
+          kind: 'error',
+          text: data.error || `Doppler sync failed (HTTP ${res.status}).`,
+        });
+      } else {
+        const count = Array.isArray(data.updatedKeys) ? data.updatedKeys.length : 0;
+        setDopplerSyncNotice({
+          kind: 'success',
+          text:
+            count > 0
+              ? `Synced ${count} Meta env key${count === 1 ? '' : 's'} from Doppler (${data.updatedKeys!.join(', ')}).`
+              : `Checked ${data.checkedKeys ?? 0} Meta env keys in Doppler — already up to date.`,
+        });
+        await loadWebhookLogs();
+      }
+    } catch (err) {
+      setDopplerSyncNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Unable to sync Meta env from Doppler.',
+      });
+    } finally {
+      setIsSyncingDoppler(false);
+    }
+  };
+
+  const handleSimulatePairingCodeDmFromDiagnostics = async () => {
+    if (!canAttemptAdminFetch) return;
+    setIsSimulatingPairInDiag(true);
+    setDiagSimNotice(null);
+    try {
+      const codeRes = await aiFetch('/api/instagram/pairing-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const codeData = (await codeRes.json().catch(() => ({}))) as {
+        code?: string;
+        error?: string;
+      };
+      if (!codeRes.ok || !codeData.code) {
+        setDiagSimNotice({
+          kind: 'error',
+          text: codeData.error || `Could not generate pairing code (HTTP ${codeRes.status}).`,
+        });
+        return;
+      }
+
+      const simRes = await aiFetch('/api/admin/instagram/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'pair',
+          code: codeData.code,
+          mockIgsid: 'igsid_diag_sim_9001',
+        }),
+      });
+      const simData = (await simRes.json().catch(() => ({}))) as {
+        mode?: string;
+        pairingSuccess?: boolean;
+        simulated?: boolean;
+        reason?: string | null;
+        linkedUserId?: string | null;
+        action?: { pairingSuccess?: boolean; reason?: string };
+        error?: string;
+      };
+      if (!simRes.ok) {
+        setDiagSimNotice({
+          kind: 'error',
+          text: simData.error || `Pairing DM simulation failed (HTTP ${simRes.status}).`,
+        });
+        return;
+      }
+
+      const pairedOk = Boolean(simData.pairingSuccess ?? simData.action?.pairingSuccess);
+      const failureReason = simData.reason || simData.action?.reason || simData.error || null;
+      setDiagSimNotice({
+        kind: pairedOk ? 'success' : 'error',
+        text: pairedOk
+          ? `Pairing confirmed — simulated DM for code #${codeData.code} linked successfully (PAIRED_SUCCESS).`
+          : `Simulated DM for code #${codeData.code} did not pair${
+              failureReason ? ` (${failureReason})` : ''
+            }.`,
+      });
+      await Promise.all([loadWebhookLogs(), loadConfig()]);
+    } catch (err) {
+      setDiagSimNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Unable to simulate pairing code DM.',
+      });
+    } finally {
+      setIsSimulatingPairInDiag(false);
     }
   };
 
@@ -276,6 +500,9 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
         igAccountId?: string;
         apiMode?: string;
         apiBaseUrl?: string;
+        detectedPrefix?: string;
+        tokenSource?: string;
+        tokenMasked?: string;
         message?: string;
         error?: string;
       };
@@ -290,9 +517,16 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
             }`,
         });
       } else {
+        const diagBits = [
+          data.apiBaseUrl ? data.apiBaseUrl.replace(/^https?:\/\//, '') : null,
+          data.tokenSource ? `source: ${data.tokenSource}` : null,
+          data.tokenMasked ? `token: ${data.tokenMasked}` : null,
+        ].filter(Boolean);
         setNotice({
           kind: 'error',
-          text: data.error || 'Instagram API connection test failed.',
+          text: `${data.error || 'Instagram API connection test failed.'}${
+            diagBits.length ? ` (${diagBits.join(' · ')})` : ''
+          }`,
         });
       }
     } catch (err) {
@@ -306,11 +540,15 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
   };
 
   const detectedTokenModeLabel = (() => {
-    const trimmed = accessToken.trim();
-    if (trimmed.startsWith('EAA')) {
+    const cleaned = accessToken
+      .trim()
+      .replace(/^["']+|["']+$/g, '')
+      .replace(/^bearer\s+/i, '')
+      .trim();
+    if (cleaned.startsWith('EAA')) {
       return `Unified Login · graph.facebook.com/v27.0/${igAccountId.trim() || DEFAULT_IG_ACCOUNT_ID}`;
     }
-    if (trimmed.startsWith('IGAA')) {
+    if (cleaned.startsWith('IGAA') || cleaned.startsWith('IGQ')) {
       return 'Instagram Login · graph.instagram.com/v21.0';
     }
     if (maskedMeta?.tokenApiMode === 'unified_login') {
@@ -319,7 +557,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
     if (maskedMeta?.tokenApiMode === 'instagram_login') {
       return 'Instagram Login · graph.instagram.com/v21.0';
     }
-    return 'Auto-routes EAA... -> graph.facebook.com/v27.0 or IGAA... -> graph.instagram.com/v21.0';
+    return 'Auto-routes EAA... -> graph.facebook.com/v27.0 or IGAA.../IGQ... -> graph.instagram.com/v21.0';
   })();
 
   return (
@@ -373,6 +611,462 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
           </button>
         )}
       </div>
+
+      {/* Admin-Only Live Webhook Diagnostics Card — immediately visible below summary header */}
+      {canAttemptAdminFetch && (
+        <div
+          data-testid="ig-bot-webhook-logs-card"
+          className="bg-[#121417] border border-white/[0.08] rounded-xl p-3.5 sm:p-4 space-y-3"
+        >
+          <div
+            data-testid="ig-bot-live-webhook-diagnostics-card"
+            className="flex items-start justify-between gap-2 flex-wrap"
+          >
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#D6A662]">
+                Live Webhook Diagnostics · Recent Webhook Activity
+              </span>
+              <p className="text-[11px] text-zinc-400 mt-0.5">
+                Real-time GET handshake &amp; POST deliveries hitting{' '}
+                <span className="font-mono text-zinc-200">
+                  {liveDiagnostics?.webhookPath || '/api/webhooks/instagram'}
+                </span>
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => void handleSyncMetaEnvFromDoppler()}
+                disabled={isSyncingDoppler}
+                data-testid="ig-bot-sync-doppler-env-btn"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] hover:bg-white/[0.06] border border-white/[0.08] text-[11px] font-medium text-zinc-200 cursor-pointer disabled:opacity-50"
+              >
+                {isSyncingDoppler ? (
+                  <Loader2 className="w-3 h-3 animate-spin text-[#D6A662]" />
+                ) : (
+                  <KeyRound className="w-3 h-3 text-[#D6A662]" />
+                )}
+                Sync Meta Env from Doppler
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSimulatePairingCodeDmFromDiagnostics()}
+                disabled={isSimulatingPairInDiag}
+                data-testid="ig-bot-diag-simulate-pair-btn"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] hover:bg-white/[0.06] border border-[#D6A662]/30 text-[11px] font-semibold text-[#D6A662] cursor-pointer disabled:opacity-50"
+              >
+                {isSimulatingPairInDiag ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Play className="w-3 h-3" />
+                )}
+                Simulate Pairing Code DM
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadWebhookLogs()}
+                disabled={loadingWebhookLogs}
+                data-testid="ig-bot-refresh-webhook-logs-btn"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] hover:bg-white/[0.06] border border-white/[0.08] text-[11px] font-medium text-zinc-200 cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3 h-3 ${loadingWebhookLogs ? 'animate-spin text-[#D6A662]' : 'text-[#D6A662]'}`}
+                />
+                Refresh
+              </button>
+            </div>
+          </div>
+
+          {/* Exact Live Callback URL */}
+          <div className="flex items-center gap-2">
+            <code
+              data-testid="ig-bot-diag-callback-url"
+              className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] border border-white/[0.06] font-mono text-[11px] text-zinc-200 truncate"
+            >
+              {webhookCallbackUrl}
+            </code>
+            <button
+              type="button"
+              onClick={handleCopyWebhookUrl}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] font-medium text-zinc-200 shrink-0 cursor-pointer"
+            >
+              {copiedWebhookUrl ? (
+                <>
+                  <Check className="w-3 h-3 text-[#D6A662]" />
+                  Copied
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" />
+                  Copy URL
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Inline Error Alert (never hide silently on 401/403/500) */}
+          {diagnosticsError && (
+            <div
+              role="alert"
+              data-testid="ig-bot-diagnostics-error"
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-200"
+            >
+              <span className="font-mono break-all">{diagnosticsError}</span>
+              <button
+                type="button"
+                onClick={() => void loadWebhookLogs()}
+                className="px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-[10px] font-semibold text-rose-100 shrink-0 cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {dopplerSyncNotice && (
+            <div
+              role="status"
+              data-testid="ig-bot-doppler-sync-notice"
+              className={`px-3 py-2 rounded-lg border text-[11px] ${
+                dopplerSyncNotice.kind === 'success'
+                  ? 'bg-[#0B0C0E] border-[#D6A662]/30 text-zinc-200'
+                  : 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+              }`}
+            >
+              {dopplerSyncNotice.text}
+            </div>
+          )}
+
+          {diagSimNotice && (
+            <div
+              role="status"
+              data-testid="ig-bot-diag-sim-notice"
+              className={`px-3 py-2 rounded-lg border text-[11px] flex items-center gap-2 ${
+                diagSimNotice.kind === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                  : 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+              }`}
+            >
+              {diagSimNotice.kind === 'success' && (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              )}
+              <span>{diagSimNotice.text}</span>
+            </div>
+          )}
+
+          {/* Readiness Booleans + Pairing Store Mode */}
+          <div
+            data-testid="ig-bot-diagnostics-readiness-row"
+            className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]"
+          >
+            {[
+              {
+                label: 'Verify Token',
+                ok: liveDiagnostics?.config.hasVerifyToken ?? Boolean(maskedMeta?.hasWebhookVerifyToken),
+                value:
+                  (liveDiagnostics?.config.hasVerifyToken ?? Boolean(maskedMeta?.hasWebhookVerifyToken))
+                    ? 'OK'
+                    : 'MISSING',
+              },
+              {
+                label: 'App Secret',
+                ok: liveDiagnostics?.config.hasAppSecret ?? Boolean(maskedMeta?.hasAppSecret),
+                value:
+                  (liveDiagnostics?.config.hasAppSecret ?? Boolean(maskedMeta?.hasAppSecret))
+                    ? 'OK'
+                    : 'MISSING',
+              },
+              {
+                label: 'Access Token',
+                ok: liveDiagnostics?.config.hasAccessToken ?? Boolean(maskedMeta?.hasAccessToken),
+                value:
+                  (liveDiagnostics?.config.hasAccessToken ?? Boolean(maskedMeta?.hasAccessToken))
+                    ? 'OK'
+                    : 'MISSING',
+              },
+              {
+                label: 'Service Role DB',
+                ok: liveDiagnostics?.config.hasServiceRoleDb ?? false,
+                value: liveDiagnostics?.config.hasServiceRoleDb ? 'OK' : 'MISSING',
+              },
+              {
+                label: 'Store Mode',
+                ok: liveDiagnostics?.pairingStoreMode === 'supabase_service_role',
+                value: liveDiagnostics?.pairingStoreMode || 'checking…',
+              },
+            ].map((flag) => (
+              <div
+                key={flag.label}
+                className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] border border-white/[0.06]"
+              >
+                <span className="text-zinc-400 truncate">{flag.label}</span>
+                <span
+                  className={`font-mono text-[10px] font-semibold shrink-0 ${
+                    flag.ok ? 'text-[#D6A662]' : 'text-zinc-400'
+                  }`}
+                >
+                  {flag.value}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Masked Secret Tails (ONLY ****XXXX, zero raw secrets) */}
+          {(liveDiagnostics?.secrets?.length ?? 0) > 0 && (
+            <div
+              data-testid="ig-bot-diagnostics-secrets-grid"
+              className="rounded-lg bg-[#0B0C0E] border border-white/[0.06] p-2.5 space-y-1.5"
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Loaded Meta / Doppler Env Aliases (Masked Last-4 Tails Only)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 font-mono text-[10px]">
+                {(liveDiagnostics?.secrets || []).map((item) => (
+                  <div
+                    key={item.envName}
+                    className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[#121417] border border-white/[0.05]"
+                  >
+                    <span className="text-zinc-400 truncate">{item.envName}</span>
+                    <span
+                      className={
+                        item.configured ? 'text-[#D6A662] shrink-0' : 'text-zinc-600 shrink-0'
+                      }
+                    >
+                      {item.configured ? item.maskedTail || '****' : 'NOT SET'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Supabase Service Role Table Health Probe */}
+          {liveDiagnostics?.supabaseTableCheck && (
+            <div
+              data-testid="ig-bot-diagnostics-supabase-health"
+              className="rounded-lg bg-[#0B0C0E] border border-white/[0.06] p-2.5 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Supabase Service Role Table Health
+                </span>
+                <span
+                  className={`font-mono text-[10px] font-semibold ${
+                    liveDiagnostics.supabaseTableCheck.ok ? 'text-[#D6A662]' : 'text-rose-400'
+                  }`}
+                >
+                  {liveDiagnostics.supabaseTableCheck.ok
+                    ? `ALL ${liveDiagnostics.supabaseTableCheck.tables.length} TABLES READY`
+                    : liveDiagnostics.supabaseTableCheck.serviceRoleConfigured
+                      ? 'TABLE SCHEMA ISSUE DETECTED'
+                      : 'SERVICE ROLE ENV MISSING'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono text-[10px]">
+                {liveDiagnostics.supabaseTableCheck.tables.map((tbl) => (
+                  <div
+                    key={tbl.name}
+                    className="px-2 py-1 rounded bg-[#121417] border border-white/[0.05] space-y-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-zinc-300 truncate">{tbl.name}</span>
+                      <span className={tbl.exists ? 'text-[#D6A662]' : 'text-rose-400'}>
+                        {tbl.exists ? 'OK' : 'MISSING'}
+                      </span>
+                    </div>
+                    {!tbl.exists && tbl.error && (
+                      <div className="text-[9px] text-rose-300/80 break-all">{tbl.error}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Last 20 Webhook Receipts */}
+          {((liveDiagnostics?.recentReceipts ?? liveDiagnostics?.receipts)?.length ?? 0) > 0 ? (
+            <div className="overflow-x-auto rounded-lg bg-[#0B0C0E] border border-white/[0.06]">
+              <table className="w-full text-left text-[11px]">
+                <thead>
+                  <tr className="border-b border-white/[0.08] text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    <th className="py-1.5 px-2.5">Time</th>
+                    <th className="py-1.5 px-2.5">Req / Obj</th>
+                    <th className="py-1.5 px-2.5">Signature / Secret</th>
+                    <th className="py-1.5 px-2.5">Sender / Code</th>
+                    <th className="py-1.5 px-2.5">Outcome</th>
+                    <th className="py-1.5 px-2.5">DB / Reply / Detail</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05] font-mono text-[10px] text-zinc-300">
+                  {(liveDiagnostics?.recentReceipts || liveDiagnostics?.receipts || [])
+                    .slice(0, 20)
+                    .map((rcpt) => (
+                      <tr key={rcpt.id} data-testid="ig-bot-webhook-log-row">
+                        <td className="py-1.5 px-2.5 whitespace-nowrap text-zinc-400">
+                          {new Date(rcpt.receivedAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                          })}
+                        </td>
+                        <td className="py-1.5 px-2.5 whitespace-nowrap">
+                          <span className="text-zinc-200">{rcpt.method}</span>
+                          {rcpt.object && (
+                            <span className="ml-1 text-zinc-500">({rcpt.object})</span>
+                          )}
+                        </td>
+                        <td className="py-1.5 px-2.5 whitespace-nowrap">
+                          <span
+                            className={
+                              rcpt.signatureStatus === 'valid'
+                                ? 'text-[#D6A662]'
+                                : rcpt.signatureStatus === 'not_applicable'
+                                  ? 'text-zinc-400'
+                                  : 'text-rose-400'
+                            }
+                          >
+                            {rcpt.signatureStatus.toUpperCase()}
+                          </span>
+                          {rcpt.matchedSecretEnv && (
+                            <span className="ml-1 text-zinc-500">({rcpt.matchedSecretEnv})</span>
+                          )}
+                        </td>
+                        <td className="py-1.5 px-2.5 whitespace-nowrap">
+                          <span className="text-zinc-400">{rcpt.senderIdMasked || '—'}</span>
+                          {rcpt.extractedCode && (
+                            <span className="ml-1.5 text-[#D6A662]">#{rcpt.extractedCode}</span>
+                          )}
+                        </td>
+                        <td className="py-1.5 px-2.5 whitespace-nowrap">
+                          <span
+                            className={
+                              rcpt.actionOutcome === 'PAIRED_SUCCESS' ||
+                              rcpt.actionOutcome === 'REEL_INGESTED' ||
+                              rcpt.actionOutcome === 'VERIFIED_CHALLENGE'
+                                ? 'text-[#D6A662]'
+                                : rcpt.actionOutcome === 'SIGNATURE_FAILED' ||
+                                    rcpt.actionOutcome === 'CODE_NOT_FOUND_OR_EXPIRED'
+                                  ? 'text-rose-400'
+                                  : 'text-zinc-400'
+                            }
+                          >
+                            {rcpt.actionOutcome}
+                          </span>
+                        </td>
+                        <td
+                          className="py-1.5 px-2.5 max-w-[260px] truncate text-zinc-400"
+                          title={[rcpt.dbWriteStatus, rcpt.replyStatus, rcpt.detail]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        >
+                          {rcpt.dbWriteStatus && (
+                            <span
+                              className={
+                                rcpt.dbWriteStatus.includes('error')
+                                  ? 'text-rose-400 mr-1'
+                                  : 'text-zinc-300 mr-1'
+                              }
+                            >
+                              [{rcpt.dbWriteStatus}]
+                            </span>
+                          )}
+                          <span className="text-zinc-300">{rcpt.replyStatus}</span>
+                          {rcpt.detail && <span className="ml-1 text-zinc-500">· {rcpt.detail}</span>}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          ) : webhookLogs.length === 0 ? (
+            <div
+              data-testid="ig-bot-webhook-logs-empty"
+              className="px-3 py-4 rounded-lg bg-[#0B0C0E] border border-white/[0.06] text-center text-[11px] text-zinc-500"
+            >
+              No webhook deliveries logged yet. Send a DM to @{botHandle}, click Simulate Pairing
+              Code DM, or click Refresh.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-lg bg-[#0B0C0E] border border-white/[0.06]">
+              <table className="w-full text-left text-[11px]">
+                <thead>
+                  <tr className="border-b border-white/[0.08] text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    <th className="py-1.5 px-2.5">Time</th>
+                    <th className="py-1.5 px-2.5">HTTP</th>
+                    <th className="py-1.5 px-2.5">Signature</th>
+                    <th className="py-1.5 px-2.5">Sender / Match</th>
+                    <th className="py-1.5 px-2.5">Outbound Reply</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05] font-mono text-[10px] text-zinc-300">
+                  {webhookLogs.slice(0, 10).map((log) => (
+                    <tr key={log.id} data-testid="ig-bot-webhook-log-row">
+                      <td className="py-1.5 px-2.5 whitespace-nowrap text-zinc-400">
+                        {new Date(log.received_at).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}
+                      </td>
+                      <td className="py-1.5 px-2.5 whitespace-nowrap">
+                        <span
+                          className={
+                            log.http_status >= 200 && log.http_status < 300
+                              ? 'text-[#D6A662]'
+                              : 'text-zinc-400'
+                          }
+                        >
+                          {log.http_status}
+                        </span>
+                      </td>
+                      <td className="py-1.5 px-2.5 whitespace-nowrap">
+                        <span className={log.signature_valid ? 'text-zinc-200' : 'text-zinc-400'}>
+                          {log.signature_valid ? 'PASS' : 'FAIL'}
+                        </span>
+                        {log.signature_detail && log.signature_detail !== 'verified' && (
+                          <span className="ml-1 text-zinc-500">({log.signature_detail})</span>
+                        )}
+                      </td>
+                      <td className="py-1.5 px-2.5 max-w-[220px] truncate">
+                        <span className="text-zinc-400">{log.sender_igsid || '—'}</span>
+                        {log.matched_code && (
+                          <span className="ml-1.5 text-[#D6A662]">code:{log.matched_code}</span>
+                        )}
+                        {log.matched_reel_url && (
+                          <span className="ml-1.5 text-zinc-200" title={log.matched_reel_url}>
+                            reel
+                          </span>
+                        )}
+                        {!log.matched_code && !log.matched_reel_url && log.action_kind && (
+                          <span className="ml-1.5 text-zinc-500">{log.action_kind}</span>
+                        )}
+                      </td>
+                      <td
+                        className="py-1.5 px-2.5 max-w-[220px] truncate"
+                        title={log.outbound_reply_error || log.outbound_reply_status}
+                      >
+                        <span
+                          className={
+                            log.outbound_reply_status === 'sent'
+                              ? 'text-[#D6A662]'
+                              : log.outbound_reply_status === 'failed'
+                                ? 'text-zinc-200'
+                                : 'text-zinc-500'
+                          }
+                        >
+                          {log.outbound_reply_status}
+                        </span>
+                        {log.outbound_reply_error && (
+                          <span className="ml-1 text-zinc-400">· {log.outbound_reply_error}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Admin-Only Setup & Credentials Form */}
       {showAdminCredentials ? (
@@ -581,127 +1275,6 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
               )}
               Save Configuration
             </button>
-          </div>
-
-          {/* Compact Recent Webhook Activity Diagnostics (Last 10 POST /api/webhooks/instagram events) */}
-          <div
-            data-testid="ig-bot-webhook-logs-card"
-            className="bg-[#121417] border border-white/[0.08] rounded-xl p-3.5 space-y-2.5"
-          >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-                  Recent Webhook Activity
-                </span>
-                <p className="text-[11px] text-zinc-500">
-                  Last 10 live POST /api/webhooks/instagram deliveries from Meta.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void loadWebhookLogs()}
-                disabled={loadingWebhookLogs}
-                data-testid="ig-bot-refresh-webhook-logs-btn"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] hover:bg-white/[0.06] border border-white/[0.08] text-[11px] font-medium text-zinc-200 cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`w-3 h-3 ${loadingWebhookLogs ? 'animate-spin text-[#D6A662]' : 'text-[#D6A662]'}`}
-                />
-                Refresh
-              </button>
-            </div>
-
-            {webhookLogs.length === 0 ? (
-              <div
-                data-testid="ig-bot-webhook-logs-empty"
-                className="px-3 py-4 rounded-lg bg-[#0B0C0E] border border-white/[0.06] text-center text-[11px] text-zinc-500"
-              >
-                No webhook deliveries logged yet. Send a DM to @{botHandle} and click Refresh.
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-lg bg-[#0B0C0E] border border-white/[0.06]">
-                <table className="w-full text-left text-[11px]">
-                  <thead>
-                    <tr className="border-b border-white/[0.08] text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                      <th className="py-1.5 px-2.5">Time</th>
-                      <th className="py-1.5 px-2.5">HTTP</th>
-                      <th className="py-1.5 px-2.5">Signature</th>
-                      <th className="py-1.5 px-2.5">Sender / Match</th>
-                      <th className="py-1.5 px-2.5">Outbound Reply</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.05] font-mono text-[10px] text-zinc-300">
-                    {webhookLogs.slice(0, 10).map((log) => (
-                      <tr key={log.id} data-testid="ig-bot-webhook-log-row">
-                        <td className="py-1.5 px-2.5 whitespace-nowrap text-zinc-400">
-                          {new Date(log.received_at).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            second: '2-digit',
-                          })}
-                        </td>
-                        <td className="py-1.5 px-2.5 whitespace-nowrap">
-                          <span
-                            className={
-                              log.http_status >= 200 && log.http_status < 300
-                                ? 'text-[#D6A662]'
-                                : 'text-zinc-400'
-                            }
-                          >
-                            {log.http_status}
-                          </span>
-                        </td>
-                        <td className="py-1.5 px-2.5 whitespace-nowrap">
-                          <span className={log.signature_valid ? 'text-zinc-200' : 'text-zinc-400'}>
-                            {log.signature_valid ? 'PASS' : 'FAIL'}
-                          </span>
-                          {log.signature_detail && log.signature_detail !== 'verified' && (
-                            <span className="ml-1 text-zinc-500">({log.signature_detail})</span>
-                          )}
-                        </td>
-                        <td className="py-1.5 px-2.5 max-w-[220px] truncate">
-                          <span className="text-zinc-400">
-                            {log.sender_igsid || '—'}
-                          </span>
-                          {log.matched_code && (
-                            <span className="ml-1.5 text-[#D6A662]">code:{log.matched_code}</span>
-                          )}
-                          {log.matched_reel_url && (
-                            <span className="ml-1.5 text-zinc-200" title={log.matched_reel_url}>
-                              reel
-                            </span>
-                          )}
-                          {!log.matched_code && !log.matched_reel_url && log.action_kind && (
-                            <span className="ml-1.5 text-zinc-500">{log.action_kind}</span>
-                          )}
-                        </td>
-                        <td
-                          className="py-1.5 px-2.5 max-w-[220px] truncate"
-                          title={log.outbound_reply_error || log.outbound_reply_status}
-                        >
-                          <span
-                            className={
-                              log.outbound_reply_status === 'sent'
-                                ? 'text-[#D6A662]'
-                                : log.outbound_reply_status === 'failed'
-                                  ? 'text-zinc-200'
-                                  : 'text-zinc-500'
-                            }
-                          >
-                            {log.outbound_reply_status}
-                          </span>
-                          {log.outbound_reply_error && (
-                            <span className="ml-1 text-zinc-400">
-                              · {log.outbound_reply_error}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </div>
         </div>
       ) : (
@@ -1086,7 +1659,33 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
             </label>
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const res = await aiFetch(`/api/instagram/status?t=${Date.now()}`, {
+                    cache: 'no-store',
+                  });
+                  if (res.ok) {
+                    const statusData = (await res.json()) as {
+                      activePairingCode?: { code?: string } | null;
+                    };
+                    if (statusData.activePairingCode?.code) {
+                      setPairingCodeInput(statusData.activePairingCode.code);
+                    }
+                  }
+                } catch {
+                  // ignore
+                }
+              }}
+              data-testid="ig-sim-load-active-code-btn"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#121417] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-[#D6A662]" />
+              Load Active Code
+            </button>
+
             <button
               type="button"
               onClick={handleSimulatePairing}

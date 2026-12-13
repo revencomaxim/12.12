@@ -37,9 +37,16 @@ import {
   shouldPrefetchNextSoundsBatch,
 } from '../utils/soundPrefetchUtils';
 import { formatCompactMetric, type GlobalReelItem } from '../types/reelsFeed';
-import { releaseMediaElement } from '../utils/mediaCleanupUtils';
+import { getSharedAudioContext, releaseMediaElement } from '../utils/mediaCleanupUtils';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
-import { getTrackPeakStartSec, type TrackPeakCandidate } from '../utils/audioClipUtils';
+import {
+  detectPeakDropWindow,
+  encodeAudioBufferToWavBlob,
+  getCachedTrackPeakWindow,
+  getTrackPeakStartSec,
+  setCachedTrackPeakWindow,
+  type TrackPeakCandidate,
+} from '../utils/audioClipUtils';
 import { splitIntoMasonryColumns, useIsDesktop } from '../hooks/useIsDesktop';
 import { SoundScrubber } from './SoundScrubber';
 
@@ -50,6 +57,7 @@ interface SoundsLibraryViewProps {
   onOpenDiscoverSounds?: () => void;
   onSelectReel?: (reel: GlobalReelItem) => void;
   onAdaptSoundInStudio?: (track: GlobalAudioTrackRow) => void;
+  preferredAudioFormat?: 'wav' | 'm4a';
 }
 
 const PAGE_SIZE = 20;
@@ -112,7 +120,8 @@ interface SoundTrackCardProps {
   onPlayRange: (track: GlobalAudioTrackRow, startSec: number, endSec: number) => void;
   onUpdateLoopBounds: (audioId: string, startSec: number, endSec: number) => void;
   onStopLoopRange: () => void;
-  onDownloadM4a: (track: GlobalAudioTrackRow) => void;
+  onDownloadAudio: (track: GlobalAudioTrackRow, format: 'wav' | 'm4a') => void;
+  downloadingFormat?: 'wav' | 'm4a' | null;
   onToggleSave: (track: GlobalAudioTrackRow) => void;
   onToggleReels: (audioId: string) => void;
   onSelectReel?: (reel: GlobalReelItem) => void;
@@ -121,6 +130,12 @@ interface SoundTrackCardProps {
     audioId: string,
     hotspot: { startSec: number; endSec: number; count: number }
   ) => void;
+  onPeakWindowResolved?: (
+    audioId: string,
+    window: { startSec: number; endSec: number },
+    durationSec: number
+  ) => void;
+  preferredAudioFormat?: 'wav' | 'm4a';
 }
 
 const SoundTrackCard = memo<SoundTrackCardProps>(
@@ -147,12 +162,15 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
     onPlayRange,
     onUpdateLoopBounds,
     onStopLoopRange,
-    onDownloadM4a,
+    onDownloadAudio,
+    downloadingFormat = null,
     onToggleSave,
     onToggleReels,
     onSelectReel,
     onAdaptSoundInStudio,
     onHotspotUpdated,
+    onPeakWindowResolved,
+    preferredAudioFormat = 'wav',
   }) => {
     const durationStr = formatDurationMs(track.duration_ms);
     const usageLabel = formatTrackUsageDisplay(track);
@@ -291,6 +309,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
             onUpdateLoopBounds={onUpdateLoopBounds}
             onStopLoopRange={onStopLoopRange}
             onHotspotUpdated={onHotspotUpdated}
+            onPeakWindowResolved={onPeakWindowResolved}
           />
         )}
 
@@ -375,12 +394,13 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
               </button>
             </div>
 
+            {/* Mobile (<768px) Frozen Single Download Button */}
             <button
               type="button"
-              data-testid={`sound-download-m4a-btn-${track.audio_id}`}
+              data-testid={`sound-download-m4a-mobile-btn-${track.audio_id}`}
               disabled={isDownloading}
-              onClick={() => onDownloadM4a(track)}
-              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border border-white/[0.08] bg-[#0B0D10] text-[11px] font-medium text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
+              onClick={() => onDownloadAudio(track, 'm4a')}
+              className="inline-flex md:hidden items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border border-white/[0.08] bg-[#0B0D10] text-[11px] font-medium text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
             >
               {isDownloading ? (
                 <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
@@ -389,6 +409,93 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
               )}
               <span>{isDownloading ? 'Downloading...' : 'Download .m4a'}</span>
             </button>
+
+            {/* Desktop (>=768px) Creator DNA Preferred Audio Format (.WAV NLE or .M4A) + Secondary */}
+            <div className="hidden md:inline-flex items-center gap-1.5">
+              {preferredAudioFormat === 'wav' ? (
+                <>
+                  <button
+                    type="button"
+                    data-testid={`sound-download-wav-btn-${track.audio_id}`}
+                    disabled={isDownloading}
+                    onClick={() => onDownloadAudio(track, 'wav')}
+                    title="Download uncompressed 16-bit PCM .WAV ready for DaVinci Resolve / Premiere / CapCut"
+                    className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border border-amber-500/45 bg-amber-500/[0.12] text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/[0.18] text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
+                  >
+                    {isDownloading && downloadingFormat === 'wav' ? (
+                      <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                    ) : (
+                      <Download className="w-3 h-3" />
+                    )}
+                    <span>
+                      {isDownloading && downloadingFormat === 'wav'
+                        ? 'Preparing .WAV...'
+                        : 'Download .WAV'}
+                    </span>
+                    {!isDownloading && (
+                      <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-amber-500/20 text-amber-200">
+                        NLE
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid={`sound-download-m4a-btn-${track.audio_id}`}
+                    disabled={isDownloading}
+                    onClick={() => onDownloadAudio(track, 'm4a')}
+                    title="Download compact .M4A audio"
+                    className="inline-flex items-center gap-1 min-h-[32px] px-2 rounded-md border border-white/[0.08] bg-[#0B0D10] text-[11px] font-mono text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
+                  >
+                    {isDownloading && downloadingFormat === 'm4a' ? (
+                      <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                    ) : (
+                      <span>.M4A</span>
+                    )}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    data-testid={`sound-download-m4a-btn-${track.audio_id}`}
+                    disabled={isDownloading}
+                    onClick={() => onDownloadAudio(track, 'm4a')}
+                    title="Download compact .M4A audio"
+                    className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border border-amber-500/45 bg-amber-500/[0.12] text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/[0.18] text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
+                  >
+                    {isDownloading && downloadingFormat === 'm4a' ? (
+                      <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                    ) : (
+                      <Download className="w-3 h-3" />
+                    )}
+                    <span>
+                      {isDownloading && downloadingFormat === 'm4a'
+                        ? 'Downloading...'
+                        : 'Download .M4A'}
+                    </span>
+                    {!isDownloading && (
+                      <span className="text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-amber-500/20 text-amber-200">
+                        Pref
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid={`sound-download-wav-btn-${track.audio_id}`}
+                    disabled={isDownloading}
+                    onClick={() => onDownloadAudio(track, 'wav')}
+                    title="Download uncompressed .WAV for NLE timelines"
+                    className="inline-flex items-center gap-1 min-h-[32px] px-2 rounded-md border border-white/[0.08] bg-[#0B0D10] text-[11px] font-mono text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
+                  >
+                    {isDownloading && downloadingFormat === 'wav' ? (
+                      <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                    ) : (
+                      <span>.WAV</span>
+                    )}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -442,6 +549,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
   onOpenDiscoverSounds,
   onSelectReel,
   onAdaptSoundInStudio,
+  preferredAudioFormat = 'wav',
 }) => {
   const isDesktop = useIsDesktop();
   const [tracks, setTracks] = useState<GlobalAudioTrackRow[]>([]);
@@ -491,7 +599,9 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
   const [scrubberAudioId, setScrubberAudioId] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadingFormat, setDownloadingFormat] = useState<'wav' | 'm4a' | null>(null);
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
+  const peakDecodeInFlightRef = useRef<Map<string, Promise<{ startSec: number; endSec: number; durationSec: number } | null>>>(new Map());
 
   // Expanded Reels for a track
   const [expandedAudioId, setExpandedAudioId] = useState<string | null>(null);
@@ -731,8 +841,81 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
     [playingId, stopActiveAudio, loadAndPlaySharedTrack]
   );
 
+  const decodeAndCacheTrackPeak = useCallback(
+    async (
+      track: GlobalAudioTrackRow
+    ): Promise<{ startSec: number; endSec: number; durationSec: number } | null> => {
+      const id = track.audio_id;
+      const existing = getCachedTrackPeakWindow(id);
+      if (existing && existing.durationSec) {
+        return {
+          startSec: existing.startSec,
+          endSec: existing.endSec,
+          durationSec: existing.durationSec,
+        };
+      }
+      const inFlight = peakDecodeInFlightRef.current.get(id);
+      if (inFlight) return inFlight;
+
+      const ctx = getSharedAudioContext();
+      if (!ctx) return null;
+
+      const work = (async () => {
+        try {
+          const controller = new AbortController();
+          const timer = window.setTimeout(() => controller.abort(), 9_000);
+          const streamParams = new URLSearchParams({ full: '1' });
+          if (track.title) streamParams.set('title', track.title);
+          if (track.artist) streamParams.set('artist', track.artist);
+          const res = await fetch(
+            `/api/audio/${encodeURIComponent(id)}/stream?${streamParams.toString()}`,
+            { method: 'GET', signal: controller.signal }
+          ).finally(() => window.clearTimeout(timer));
+          if (!res.ok) return null;
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('application/json') || ct.includes('text/html')) return null;
+          const buf = await res.arrayBuffer();
+          if (!buf || buf.byteLength < 64) return null;
+          const decoded = await ctx.decodeAudioData(buf.slice(0));
+          const detected = detectPeakDropWindow(
+            decoded.getChannelData(0),
+            decoded.sampleRate,
+            decoded.duration,
+            12
+          );
+          const cached = {
+            startSec: detected.startSec,
+            endSec: detected.endSec,
+            durationSec: decoded.duration,
+          };
+          setCachedTrackPeakWindow(id, cached);
+          return cached;
+        } catch {
+          return null;
+        } finally {
+          peakDecodeInFlightRef.current.delete(id);
+        }
+      })();
+
+      peakDecodeInFlightRef.current.set(id, work);
+      return work;
+    },
+    []
+  );
+
+  const handlePeakWindowResolved = useCallback(
+    (audioId: string, window: { startSec: number; endSec: number }, durationSec: number) => {
+      setCachedTrackPeakWindow(audioId, {
+        startSec: window.startSec,
+        endSec: window.endSec,
+        durationSec,
+      });
+    },
+    []
+  );
+
   const handleJumpToPeakDrop = useCallback(
-    (track: GlobalAudioTrackRow, explicitStartSec?: number) => {
+    async (track: GlobalAudioTrackRow, explicitStartSec?: number) => {
       const audio = getOrCreateSharedAudio();
       const sameTrackLoaded =
         activeTrackIdRef.current === track.audio_id && Boolean(audio.getAttribute('src'));
@@ -740,15 +923,6 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
         sameTrackLoaded && Number.isFinite(audio.duration) && audio.duration > 0.5
           ? audio.duration
           : undefined;
-
-      const peakCandidate: TrackPeakCandidate =
-        typeof explicitStartSec === 'number' &&
-        Number.isFinite(explicitStartSec) &&
-        explicitStartSec > 0
-          ? { ...track, peakStartSec: explicitStartSec }
-          : track;
-
-      const targetSec = getTrackPeakStartSec(peakCandidate, loadedDuration);
 
       if (peakFlashTimerRef.current) {
         window.clearTimeout(peakFlashTimerRef.current);
@@ -759,13 +933,45 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
         peakFlashTimerRef.current = null;
       }, 950);
 
+      // Ensure canonical peak window is resolved (decoded RMS peak when no IG highlight / community hotspot exists)
+      const hasExplicitOrMetaPeak =
+        (typeof explicitStartSec === 'number' &&
+          Number.isFinite(explicitStartSec) &&
+          explicitStartSec > 0) ||
+        Boolean(track.most_downloaded_segment && track.most_downloaded_segment.count > 0) ||
+        (typeof track.highlight_start_ms === 'number' &&
+          Number.isFinite(track.highlight_start_ms) &&
+          track.highlight_start_ms > 0) ||
+        Boolean(getCachedTrackPeakWindow(track.audio_id));
+
+      let resolvedDuration = loadedDuration;
+      if (!hasExplicitOrMetaPeak) {
+        setAudioLoadingId(track.audio_id);
+        const decodedPeak = await decodeAndCacheTrackPeak(track);
+        if (decodedPeak?.durationSec && !resolvedDuration) {
+          resolvedDuration = decodedPeak.durationSec;
+        }
+      }
+
+      const cachedPeak = getCachedTrackPeakWindow(track.audio_id);
+      const peakCandidate: TrackPeakCandidate =
+        typeof explicitStartSec === 'number' &&
+        Number.isFinite(explicitStartSec) &&
+        explicitStartSec > 0
+          ? { ...track, peakStartSec: explicitStartSec }
+          : cachedPeak
+            ? { ...track, peakStartSec: cachedPeak.startSec }
+            : track;
+
+      const targetSec = getTrackPeakStartSec(peakCandidate, resolvedDuration);
+
       void loadAndPlaySharedTrack(track, {
         startSec: targetSec,
         peakCandidate,
         loopRange: null,
       });
     },
-    [getOrCreateSharedAudio, loadAndPlaySharedTrack]
+    [decodeAndCacheTrackPeak, getOrCreateSharedAudio, loadAndPlaySharedTrack]
   );
 
   const handleSeek = useCallback(
@@ -1119,76 +1325,111 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
     [mode, sort]
   );
 
-  const handleDownloadM4a = useCallback(async (track: GlobalAudioTrackRow) => {
-    const id = track.audio_id;
-    setDownloadingId(id);
-    setDownloadToast(null);
-    const { utf8Filename } = sanitizeAudioDownloadFilename(track.artist, track.title);
+  const handleDownloadAudio = useCallback(
+    async (track: GlobalAudioTrackRow, format: 'wav' | 'm4a' = 'm4a') => {
+      const id = track.audio_id;
+      const safeFormat: 'wav' | 'm4a' = format === 'wav' ? 'wav' : 'm4a';
+      setDownloadingId(id);
+      setDownloadingFormat(safeFormat);
+      setDownloadToast(null);
+      const { utf8Filename } = sanitizeAudioDownloadFilename(track.artist, track.title, safeFormat);
 
-    const isValidAudioResponse = (resp: Response): boolean => {
-      if (!resp.ok) return false;
-      const ct = (resp.headers.get('content-type') || '').toLowerCase();
-      if (ct.includes('application/json') || ct.includes('text/html') || ct.includes('text/plain')) {
-        return false;
-      }
-      return ct === '' || ct.startsWith('audio/') || ct.includes('application/octet-stream') || ct.startsWith('video/');
-    };
-
-    try {
-      let audioBlob: Blob | null = null;
-      const dlParams = new URLSearchParams();
-      if (track.title) dlParams.set('title', track.title);
-      if (track.artist) dlParams.set('artist', track.artist);
-      const dlQuery = dlParams.toString();
-      const res = await aiFetch(
-        `/api/audio/${encodeURIComponent(id)}/download${dlQuery ? `?${dlQuery}` : ''}`,
-        {
-          method: 'GET',
+      const isValidAudioResponse = (resp: Response): boolean => {
+        if (!resp.ok) return false;
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('application/json') || ct.includes('text/html') || ct.includes('text/plain')) {
+          return false;
         }
-      );
-      if (isValidAudioResponse(res)) {
-        const candidateBlob = await res.blob();
-        if (candidateBlob.size > 0 && !candidateBlob.type.toLowerCase().includes('json')) {
-          audioBlob = candidateBlob;
-        }
-      }
+        return (
+          ct === '' ||
+          ct.startsWith('audio/') ||
+          ct.includes('application/octet-stream') ||
+          ct.startsWith('video/')
+        );
+      };
 
-      if (!audioBlob && isDirectCatalogPreviewUrl(track.audio_stream_url)) {
-        const previewRes = await fetch(track.audio_stream_url!);
-        if (isValidAudioResponse(previewRes)) {
-          const previewBlob = await previewRes.blob();
-          if (previewBlob.size > 0 && !previewBlob.type.toLowerCase().includes('json')) {
-            audioBlob = previewBlob;
+      try {
+        let audioBlob: Blob | null = null;
+        const dlParams = new URLSearchParams();
+        if (track.title) dlParams.set('title', track.title);
+        if (track.artist) dlParams.set('artist', track.artist);
+        if (safeFormat === 'wav') dlParams.set('format', 'wav');
+        const dlQuery = dlParams.toString();
+        const res = await aiFetch(
+          `/api/audio/${encodeURIComponent(id)}/download${dlQuery ? `?${dlQuery}` : ''}`,
+          {
+            method: 'GET',
+          }
+        );
+        if (isValidAudioResponse(res)) {
+          const candidateBlob = await res.blob();
+          if (candidateBlob.size > 0 && !candidateBlob.type.toLowerCase().includes('json')) {
+            audioBlob = candidateBlob;
           }
         }
-      }
 
-      if (!audioBlob) {
-        setDownloadToast('Audio stream expired — try refreshing or Download Clip');
-        return;
-      }
-
-      const objectUrl = URL.createObjectURL(audioBlob);
-      const anchor = document.createElement('a');
-      anchor.href = objectUrl;
-      anchor.download = utf8Filename;
-      anchor.style.display = 'none';
-      document.body.appendChild(anchor);
-      anchor.click();
-      window.setTimeout(() => {
-        try {
-          anchor.remove();
-        } catch {
-          // ignore if detached
+        // Client-side WebAudio PCM WAV fallback if server WAV transcoding was unavailable
+        if (!audioBlob && safeFormat === 'wav') {
+          const streamParams = new URLSearchParams({ full: '1' });
+          if (track.title) streamParams.set('title', track.title);
+          if (track.artist) streamParams.set('artist', track.artist);
+          let fallbackRes = await fetch(
+            `/api/audio/${encodeURIComponent(id)}/stream?${streamParams.toString()}`
+          ).catch(() => null);
+          if ((!fallbackRes || !isValidAudioResponse(fallbackRes)) && isDirectCatalogPreviewUrl(track.audio_stream_url)) {
+            fallbackRes = await fetch(track.audio_stream_url!).catch(() => null);
+          }
+          if (fallbackRes && isValidAudioResponse(fallbackRes)) {
+            const ctx = getSharedAudioContext();
+            if (ctx) {
+              const rawBuf = await fallbackRes.arrayBuffer();
+              if (rawBuf.byteLength > 64) {
+                const decoded = await ctx.decodeAudioData(rawBuf.slice(0));
+                audioBlob = encodeAudioBufferToWavBlob(decoded);
+              }
+            }
+          }
         }
-      }, 1_000);
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 5_000);
-    } catch {
-      setDownloadToast('Audio stream expired — try refreshing or Download Clip');
-    } finally {
-      setDownloadingId((curr) => (curr === id ? null : curr));
-    }
-  }, []);
+
+        if (!audioBlob && safeFormat === 'm4a' && isDirectCatalogPreviewUrl(track.audio_stream_url)) {
+          const previewRes = await fetch(track.audio_stream_url!);
+          if (isValidAudioResponse(previewRes)) {
+            const previewBlob = await previewRes.blob();
+            if (previewBlob.size > 0 && !previewBlob.type.toLowerCase().includes('json')) {
+              audioBlob = previewBlob;
+            }
+          }
+        }
+
+        if (!audioBlob) {
+          setDownloadToast('Audio stream expired — try refreshing or Download Clip');
+          return;
+        }
+
+        const objectUrl = URL.createObjectURL(audioBlob);
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = utf8Filename;
+        anchor.style.display = 'none';
+        document.body.appendChild(anchor);
+        anchor.click();
+        window.setTimeout(() => {
+          try {
+            anchor.remove();
+          } catch {
+            // ignore if detached
+          }
+        }, 1_000);
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 5_000);
+      } catch {
+        setDownloadToast('Audio stream expired — try refreshing or Download Clip');
+      } finally {
+        setDownloadingId((curr) => (curr === id ? null : curr));
+        setDownloadingFormat((curr) => (curr === safeFormat ? null : curr));
+      }
+    },
+    []
+  );
 
   const handlePullAudio = useCallback(
     async (
@@ -1924,12 +2165,15 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   onPlayRange={handlePlayRange}
                   onUpdateLoopBounds={handleUpdateLoopBounds}
                   onStopLoopRange={handleStopLoopRange}
-                  onDownloadM4a={handleDownloadM4a}
+                  onDownloadAudio={handleDownloadAudio}
+                  downloadingFormat={downloadingId === track.audio_id ? downloadingFormat : null}
                   onToggleSave={handleToggleSave}
                   onToggleReels={handleToggleReelsForAudio}
                   onSelectReel={onSelectReel}
                   onAdaptSoundInStudio={onAdaptSoundInStudio}
                   onHotspotUpdated={handleHotspotUpdated}
+                  onPeakWindowResolved={handlePeakWindowResolved}
+                  preferredAudioFormat={preferredAudioFormat}
                 />
               );
             };

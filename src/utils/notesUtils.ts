@@ -156,15 +156,135 @@ export function getNoteImages(
   return sanitizeNoteImages(note.images, note.imageUrl).images || [];
 }
 
+export function normalizeReminderIso(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = Date.parse(trimmed);
+  if (Number.isNaN(parsed)) return null;
+  return new Date(parsed).toISOString();
+}
+
+export function extractNoteReminderIso(
+  noteLike: Partial<IdeaNote> & {
+    reminderAt?: unknown;
+    dueAt?: unknown;
+    remind_at?: unknown;
+    reminder_at?: unknown;
+  }
+): string | null {
+  return (
+    normalizeReminderIso(noteLike.remindAt) ??
+    normalizeReminderIso(noteLike.reminderAt) ??
+    normalizeReminderIso(noteLike.dueAt) ??
+    normalizeReminderIso(noteLike.remind_at) ??
+    normalizeReminderIso(noteLike.reminder_at) ??
+    null
+  );
+}
+
+export function formatIsoForDateTimeLocal(iso?: string | null): string {
+  const normalized = normalizeReminderIso(iso);
+  if (!normalized) return '';
+  const d = new Date(normalized);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export type IdeaNotePatch = Partial<IdeaNote> & {
+  reminderAt?: string | null;
+  dueAt?: string | null;
+  remind_at?: string | null;
+  reminder_at?: string | null;
+};
+
+/**
+ * Merges a partial update onto an existing IdeaNote while preserving `remindAt`
+ * unless the caller explicitly provides a new valid ISO timestamp or clears it with `null` / `""`.
+ */
+export function mergeIdeaNotePatch(
+  existing: IdeaNote,
+  patch: IdeaNotePatch,
+  nowIso: string = new Date().toISOString()
+): IdeaNote {
+  const hasExplicitReminderKey =
+    'remindAt' in patch ||
+    'reminderAt' in patch ||
+    'dueAt' in patch ||
+    'remind_at' in patch ||
+    'reminder_at' in patch;
+
+  const rawReminderVal =
+    'remindAt' in patch
+      ? patch.remindAt
+      : 'reminderAt' in patch
+        ? patch.reminderAt
+        : 'dueAt' in patch
+          ? patch.dueAt
+          : 'remind_at' in patch
+            ? patch.remind_at
+            : 'reminder_at' in patch
+              ? patch.reminder_at
+              : undefined;
+
+  let nextRemindAt: string | null = extractNoteReminderIso(existing);
+  if (hasExplicitReminderKey) {
+    if (rawReminderVal === null || rawReminderVal === '') {
+      nextRemindAt = null;
+    } else if (rawReminderVal !== undefined) {
+      const normalized = normalizeReminderIso(rawReminderVal);
+      if (normalized) {
+        nextRemindAt = normalized;
+      }
+    }
+  }
+
+  const {
+    reminderAt: _r1,
+    dueAt: _r2,
+    remind_at: _r3,
+    reminder_at: _r4,
+    remindAt: _r5,
+    ...restPatch
+  } = patch;
+
+  return sanitizeIdeaNoteForStorage({
+    ...existing,
+    ...restPatch,
+    id: existing.id,
+    createdAt: existing.createdAt,
+    remindAt: nextRemindAt,
+    updatedAt: restPatch.updatedAt || nowIso,
+  });
+}
+
 /**
  * Normalizes an IdeaNote for safe persistence in localStorage and Cloud Sync.
- * Guarantees no raw base64 `data:image/` strings are ever persisted.
+ * Guarantees no raw base64 `data:image/` strings are ever persisted and normalizes
+ * reminder aliases (`remindAt`, `reminderAt`, `dueAt`, `remind_at`) into canonical `remindAt`.
  */
-export function sanitizeIdeaNoteForStorage(note: IdeaNote): IdeaNote {
+export function sanitizeIdeaNoteForStorage(
+  note: IdeaNote & {
+    reminderAt?: string | null;
+    dueAt?: string | null;
+    remind_at?: string | null;
+    reminder_at?: string | null;
+  }
+): IdeaNote {
   const { imageUrl, images } = sanitizeNoteImages(note.images, note.imageUrl);
-  const { imageUrl: _oldUrl, images: _oldImages, ...rest } = note;
+  const normalizedRemindAt = extractNoteReminderIso(note);
+  const {
+    imageUrl: _oldUrl,
+    images: _oldImages,
+    reminderAt: _r1,
+    dueAt: _r2,
+    remind_at: _r3,
+    reminder_at: _r4,
+    ...rest
+  } = note;
   return {
     ...rest,
+    remindAt: normalizedRemindAt,
     ...(imageUrl ? { imageUrl } : {}),
     ...(images && images.length > 0 ? { images } : {}),
   };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowDownUp,
   Check,
@@ -25,6 +25,9 @@ interface InstagramCaptionToolbarProps {
   defaultHook?: string;
   sourceBuildLabel?: string;
   onBuildFromSource?: () => string[];
+  defaultListStyle?: CaptionListStyle;
+  savedCtas?: Array<{ id: string; label?: string; text: string }>;
+  creatorHandle?: string;
   testIdPrefix?: string;
 }
 
@@ -41,9 +44,20 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
   defaultHook,
   sourceBuildLabel,
   onBuildFromSource,
+  defaultListStyle = 'cinematic',
+  savedCtas = [],
+  creatorHandle,
   testIdPrefix = 'ig-caption',
 }) => {
-  const [listStyle, setListStyle] = useState<CaptionListStyle>('cinematic');
+  const displayHandle = (() => {
+    const clean = String(creatorHandle || '').trim();
+    if (!clean) return '@yourhandle';
+    return clean.startsWith('@') ? clean : `@${clean}`;
+  })();
+  const [listStyle, setListStyle] = useState<CaptionListStyle>(defaultListStyle);
+  useEffect(() => {
+    setListStyle(defaultListStyle);
+  }, [defaultListStyle]);
   const [showEmojiTray, setShowEmojiTray] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -276,6 +290,34 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
         </span>
       </div>
 
+      {/* Saved Profile CTAs (1-click insert) */}
+      {savedCtas.length > 0 && (
+        <div
+          data-testid={`${testIdPrefix}-saved-ctas`}
+          className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#18252C]"
+        >
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#7C919C]">
+            Saved CTAs:
+          </span>
+          {savedCtas.slice(0, 6).map((cta) => (
+            <button
+              key={cta.id}
+              type="button"
+              onClick={() => {
+                const trimmed = value.trimEnd();
+                const next = trimmed ? `${trimmed}\n\n${cta.text}` : cta.text;
+                onChange(next);
+                flashNote(`Inserted CTA${cta.label ? ` (${cta.label})` : ''}`);
+              }}
+              title={cta.text}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0D1418] hover:bg-[#15242C] border border-[#24353F] hover:border-[#F28C28]/50 text-[11px] text-[#D6E1E7] transition-colors cursor-pointer max-w-[220px] truncate"
+            >
+              <span className="truncate">{cta.label || cta.text}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Quick Creator Emoji Bar */}
       {showEmojiTray && (
         <div
@@ -305,12 +347,12 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
         >
           <div className="max-w-md bg-[#05080A] border border-[#24353F] rounded-lg p-3.5 space-y-2">
             <div className="flex items-center justify-between text-[11px] font-mono text-[#7C919C] border-b border-[#141F26] pb-2">
-              <span className="text-[#F1F5F6] font-semibold font-sans text-xs">@yourhandle</span>
+              <span className="text-[#F1F5F6] font-semibold font-sans text-xs">{displayHandle}</span>
               <span>Instagram Mobile Caption Preview</span>
             </div>
             {value.trim() ? (
               <div className="text-[13px] leading-relaxed text-[#E6EEF2] whitespace-pre-wrap break-words font-sans">
-                <span className="font-semibold text-[#F1F5F6]">@yourhandle </span>
+                <span className="font-semibold text-[#F1F5F6]">{displayHandle} </span>
                 <span>{firstLine}</span>
                 {restLines && (
                   <>

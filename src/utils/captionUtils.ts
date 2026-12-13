@@ -300,3 +300,52 @@ export function insertEmojiAtCursor(
     nextCursor: safeStart + insertion.length,
   };
 }
+
+/**
+ * Resolves the active creator's display `@handle` for Instagram caption & carousel previews:
+ * 1. Explicit `watermarkHandle` from active Creator DNA Visual Kit
+ * 2. Profile `instagramHandle` or `aiContext.creatorHandle`
+ * 3. Slugified `brandName` fallback
+ * 4. `@yourhandle` only when all sources are empty
+ */
+export function resolveCreatorHandleForPreview(params: {
+  watermarkHandle?: string | null;
+  instagramHandle?: string | null;
+  brandName?: string | null;
+  fallback?: string;
+}): string {
+  const normalize = (raw: string | null | undefined): string => {
+    if (typeof raw !== 'string') return '';
+    const cleaned = raw
+      .trim()
+      .replace(/^https?:\/\/(?:www\.)?instagram\.com\//i, '')
+      .replace(/[/?#].*$/, '')
+      .replace(/^@+/, '')
+      .replace(/\s+/g, '')
+      .trim();
+    if (!cleaned || cleaned.toLowerCase() === 'yourhandle' || cleaned.toLowerCase() === 'creator') {
+      return '';
+    }
+    return `@${cleaned}`;
+  };
+
+  const fromWatermark = normalize(params.watermarkHandle);
+  if (fromWatermark) return fromWatermark;
+
+  const fromIg = normalize(params.instagramHandle);
+  if (fromIg) return fromIg;
+
+  if (typeof params.brandName === 'string' && params.brandName.trim()) {
+    const slug = params.brandName
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._]+/g, '')
+      .slice(0, 30);
+    if (slug && slug !== 'creatorstudio') {
+      return `@${slug}`;
+    }
+  }
+
+  return params.fallback ?? '@yourhandle';
+}
+

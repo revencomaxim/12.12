@@ -4,8 +4,11 @@ import { OverlayPortal } from './OverlayPortal';
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   Brain,
   CheckCircle2,
+  Clapperboard,
+  Download,
   Eye,
   Film,
   FolderPlus,
@@ -17,11 +20,14 @@ import {
   Maximize2,
   MessageSquare,
   Minimize2,
+  MoreHorizontal,
   RefreshCw,
+  Search,
   Send,
   Sparkles,
   StickyNote,
   Target,
+  Trash2,
   Upload,
   X,
   Zap,
@@ -60,6 +66,12 @@ import {
   normalizeVisualBlueprintResult,
 } from '../utils/visualBlueprintUtils';
 import type { NextMoveActionChip } from '../utils/copilotAgentUtils';
+import {
+  buildNleProjectFromVideoAnalysis,
+  generateEdl,
+  generateResolveCsvMarkers,
+  triggerTextFileDownload,
+} from '../utils/nleExportUtils';
 
 export interface AnalyzedLinkMetadata {
   platform: 'instagram' | 'tiktok' | 'youtube';
@@ -90,6 +102,8 @@ interface VideoAnalyzerViewProps {
   analysis: VideoAnalysisResult | null;
   savedAnalyses?: VideoAnalysisResult[];
   onSelectSavedAnalysis?: (item: VideoAnalysisResult) => void;
+  onDeleteSavedAnalysis?: (analysisId: string) => void;
+  onLoadDemoSample?: () => void;
   error: string | null;
   onFilePicked: (file: File | null) => void;
   onClearFile: () => void;
@@ -151,6 +165,8 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
   analysis,
   savedAnalyses = [],
   onSelectSavedAnalysis,
+  onDeleteSavedAnalysis,
+  onLoadDemoSample,
   error,
   onFilePicked,
   onClearFile,
@@ -192,14 +208,25 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
   };
 
   const [isDragging, setIsDragging] = useState(false);
-  const [activeDockGroup, setActiveDockGroup] = useState<AnalyzerDockGroupId | null>(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 768) return null;
-    return analysis ? null : 'setup';
-  });
+  const [activeDockGroup, setActiveDockGroup] = useState<AnalyzerDockGroupId | null>(null);
   const [isTallTray, setIsTallTray] = useState(false);
   const [dismissedNotice, setDismissedNotice] = useState(false);
   const [linkUrlInput, setLinkUrlInput] = useState('');
   const [showToolbarLinkInput, setShowToolbarLinkInput] = useState(false);
+  const [historyFilterQuery, setHistoryFilterQuery] = useState('');
+  const [headerMoreOpen, setHeaderMoreOpen] = useState(false);
+  const headerMoreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!headerMoreOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (headerMoreRef.current && !headerMoreRef.current.contains(e.target as Node)) {
+        setHeaderMoreOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleClickOutside);
+    return () => window.removeEventListener('mousedown', handleClickOutside);
+  }, [headerMoreOpen]);
 
   const handleSubmitLinkAnalysis = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -645,142 +672,237 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
         }}
       />
 
-      {/* Slim Responsive Studio Top Bar (zero horizontal clipping) */}
-      <div className="shrink-0 px-2.5 sm:px-4 py-1.5 border-b border-[#17232B] bg-[#0A1014] flex flex-wrap items-center justify-between gap-2 overflow-x-hidden">
-        <div className="flex items-center gap-2 min-w-0">
-          {renderModeSwitcher(true)}
-          {(selectedFile || analysis) && (
-            <span className="hidden md:inline-block font-mono text-[11px] text-[#7DE3ED] truncate max-w-[200px]">
-              {selectedFile?.name || analysis?.fileName}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            data-testid="analyzer-fullscreen-btn"
-            aria-pressed={isFullscreen}
-            aria-label={isFullscreen ? 'Exit fullscreen video analyzer' : 'Enter fullscreen video analyzer'}
-            title={isFullscreen ? 'Exit Fullscreen (Esc / F)' : 'Fullscreen Analyzer Mode (F)'}
-            onClick={() => setIsFullscreen((prev) => !prev)}
-            className={`inline-flex items-center gap-1 min-h-[34px] sm:min-h-0 px-2 py-1 text-[11px] font-medium rounded border cursor-pointer whitespace-nowrap ${
-              isFullscreen
-                ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
-                : 'text-[#E2EBEE] bg-[#0D1418] hover:bg-[#14232C] border-[#24353F]'
-            }`}
-          >
-            {isFullscreen ? (
-              <Minimize2 className="w-3.5 h-3.5" />
-            ) : (
-              <Maximize2 className="w-3.5 h-3.5 text-[#2BB3C0]" />
-            )}
-            <span>{isFullscreen ? 'Exit' : 'Full'}</span>
-          </button>
-
-          {onAnalyzeFromLink && (
-            <button
-              type="button"
-              data-testid="analyzer-toolbar-link-toggle"
-              disabled={isRunning}
-              onClick={() => setShowToolbarLinkInput((v) => !v)}
-              className={`inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 px-2.5 py-1 text-[11px] font-medium rounded border cursor-pointer disabled:opacity-50 whitespace-nowrap ${
-                showToolbarLinkInput
-                  ? 'bg-[#2BB3C0]/20 text-[#9CF2FA] border-[#2BB3C0]'
-                  : 'text-[#E2EBEE] bg-[#0D1418] hover:bg-[#14232C] border-[#24353F]'
-              }`}
-            >
-              <Link2 className="w-3 h-3 text-[#2BB3C0]" />
-              <span>From Link</span>
-            </button>
-          )}
-
-          {!normalizedAnalysis && (
+      {/* Single Unified Slim Top Bar (eliminates dual stacked header clutter) */}
+      <div className="shrink-0 px-3 sm:px-5 py-2 border-b border-white/[0.08] bg-[#0B0E14]/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+          {normalizedAnalysis ? (
             <>
               <button
                 type="button"
-                disabled={isRunning}
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 px-2.5 py-1 text-[11px] font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#14232C] border border-[#24353F] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                data-testid="analyzer-back-to-history-btn"
+                onClick={onClearFile}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-zinc-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Upload className="w-3 h-3 text-[#2BB3C0]" />
-                <span>{selectedFile ? 'Replace' : 'Upload'}</span>
+                <ArrowLeft className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <span>New / History</span>
               </button>
 
-              {onHighDetailChange && (
-                <label
-                  data-testid="analyzer-high-detail-toggle"
-                  title="Enable Text-Heavy / High Detail Video (MEDIA_RESOLUTION_HIGH) for dense on-screen text or B-roll inspection. Default OFF (MEDIA_RESOLUTION_LOW) saves ~60% quota."
-                  className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2 py-1 text-[11px] font-medium text-[#D7E2E7] bg-[#0D1418] hover:bg-[#14232C] border border-[#24353F] rounded cursor-pointer whitespace-nowrap select-none"
+              <span className="hidden md:inline-block text-xs font-semibold text-[#F8FAFC] truncate max-w-[200px] lg:max-w-[260px]">
+                {selectedFile?.name || normalizedAnalysis.fileName}
+              </span>
+
+              {/* Desktop inline Visual Blueprint | Critique & Hook switch */}
+              <div
+                role="tablist"
+                aria-label="Breakdown views"
+                className="hidden md:inline-flex items-center bg-[#07090D] border border-white/[0.08] rounded-lg p-0.5 shrink-0"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={blueprintTab === 'blueprint'}
+                  data-testid="analyzer-topbar-tab-blueprint"
+                  onClick={() => setBlueprintTab('blueprint')}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    blueprintTab === 'blueprint'
+                      ? 'bg-[#F59E0B]/18 text-[#F59E0B] border border-[#F59E0B]/35'
+                      : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+                  }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={highDetail}
-                    disabled={isRunning}
-                    onChange={(e) => onHighDetailChange(e.target.checked)}
-                    className="accent-[#2BB3C0] rounded cursor-pointer"
-                  />
-                  <span>Text-Heavy / High Detail Video</span>
-                </label>
-              )}
+                  <Clapperboard className="w-3.5 h-3.5" />
+                  <span>Visual Blueprint</span>
+                  <span className="font-mono text-[10px] opacity-80">
+                    {normalizedAnalysis.scenes?.length ?? normalizedAnalysis.shotByShot.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={blueprintTab === 'critique'}
+                  data-testid="analyzer-topbar-tab-critique"
+                  onClick={() => setBlueprintTab('critique')}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    blueprintTab === 'critique'
+                      ? 'bg-[#F59E0B]/18 text-[#F59E0B] border border-[#F59E0B]/35'
+                      : 'text-zinc-400 hover:text-zinc-100 border border-transparent'
+                  }`}
+                >
+                  <Target className="w-3.5 h-3.5" />
+                  <span>Critique &amp; Hook</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                data-testid="analyzer-tab-script-learning"
+                onClick={() => setAnalyzerMode('script-learning')}
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Brain className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <span>Script Lab</span>
+              </button>
             </>
+          ) : (
+            renderModeSwitcher(true)
           )}
+        </div>
 
-          <button
-            type="button"
-            disabled={isRunning || !selectedFile}
-            onClick={() => void onStartAnalysis()}
-            className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 px-2.5 sm:px-3 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer disabled:opacity-45 whitespace-nowrap"
-          >
-            {isRunning ? (
-              <>
-                <Loader2 className="w-3 h-3 animate-spin" />
-                <span>{jobState ? `${jobState.progressPercent}%` : 'Analyzing'}</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-3 h-3" />
-                <span>Analyze</span>
-              </>
-            )}
-          </button>
+        {/* Grouped Right Actions */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {normalizedAnalysis ? (
+            <>
+              {(onTransferToBoard || onTransferToNotes || onTransferToCopilot) && (
+                <button
+                  type="button"
+                  data-testid="analyzer-transfer-btn"
+                  onClick={() => {
+                    if (activeTargetBoard && !selectedGroupId && activeTargetBoard.groups[0]) {
+                      setSelectedGroupId(activeTargetBoard.groups[0].id);
+                    }
+                    setTransferModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.08] border border-white/[0.10] text-xs font-semibold text-zinc-100 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Send className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  <span>Send to Board</span>
+                </button>
+              )}
 
-          {(selectedFile || linkMetadata?.canonicalUrl) && analysis && (
+              {onSendBlueprintToFilmingMode && (
+                <button
+                  type="button"
+                  data-testid="analyzer-topbar-filming-btn"
+                  onClick={() => onSendBlueprintToFilmingMode(normalizedAnalysis, 'chronological')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#fbbf24] text-[#070B0E] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Clapperboard className="w-3.5 h-3.5" />
+                  <span>Filming Mode</span>
+                </button>
+              )}
+
+              {/* Grouped More / Export Dropdown */}
+              <div ref={headerMoreRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="analyzer-header-more-btn"
+                  aria-expanded={headerMoreOpen}
+                  onClick={() => setHeaderMoreOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.08] border border-white/[0.10] text-xs font-medium text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                  <span className="hidden sm:inline">Export</span>
+                </button>
+
+                {headerMoreOpen && (
+                  <div className="absolute right-0 mt-1.5 w-52 rounded-xl bg-[#111419] border border-white/[0.12] shadow-2xl py-1.5 z-40">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const project = buildNleProjectFromVideoAnalysis(normalizedAnalysis, 30);
+                        const slug = normalizedAnalysis.fileName
+                          .replace(/\.[^.]+$/, '')
+                          .replace(/[^a-z0-9]+/gi, '_');
+                        triggerTextFileDownload(
+                          `${slug || 'blueprint'}_YouTuMax.edl`,
+                          generateEdl(project),
+                          'text/plain;charset=utf-8'
+                        );
+                        setHeaderMoreOpen(false);
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#F59E0B]" />
+                      <span>Export EDL (Premiere/Resolve)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const project = buildNleProjectFromVideoAnalysis(normalizedAnalysis, 30);
+                        const slug = normalizedAnalysis.fileName
+                          .replace(/\.[^.]+$/, '')
+                          .replace(/[^a-z0-9]+/gi, '_');
+                        triggerTextFileDownload(
+                          `${slug || 'blueprint'}_ResolveMarkers.csv`,
+                          generateResolveCsvMarkers(project),
+                          'text/csv;charset=utf-8'
+                        );
+                        setHeaderMoreOpen(false);
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>Export Resolve CSV Markers</span>
+                    </button>
+                    {(selectedFile || linkMetadata?.canonicalUrl) && (
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => {
+                          setHeaderMoreOpen(false);
+                          if (selectedFile) {
+                            void onStartAnalysis({ forceRefresh: true });
+                          } else if (linkMetadata?.canonicalUrl && onAnalyzeFromLink) {
+                            void onAnalyzeFromLink(linkMetadata.canonicalUrl, { forceRefresh: true });
+                          }
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Re-run Fresh Analysis</span>
+                      </button>
+                    )}
+                    {onAnalyzeFromLink && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowToolbarLinkInput((v) => !v);
+                          setHeaderMoreOpen(false);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Link2 className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Analyze Another Link</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsFullscreen((prev) => !prev);
+                        setHeaderMoreOpen(false);
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer border-t border-white/[0.08] mt-1 pt-2"
+                    >
+                      {isFullscreen ? (
+                        <Minimize2 className="w-3.5 h-3.5 text-[#F59E0B]" />
+                      ) : (
+                        <Maximize2 className="w-3.5 h-3.5 text-zinc-400" />
+                      )}
+                      <span>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mode (F)'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
             <button
               type="button"
-              data-testid="analyzer-rerun-fresh-btn"
-              disabled={isRunning}
-              title="Re-run fresh (bypass cached breakdown)"
-              aria-label="Re-run fresh analysis"
-              onClick={() => {
-                if (selectedFile) {
-                  void onStartAnalysis({ forceRefresh: true });
-                } else if (linkMetadata?.canonicalUrl && onAnalyzeFromLink) {
-                  void onAnalyzeFromLink(linkMetadata.canonicalUrl, { forceRefresh: true });
-                }
-              }}
-              className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 px-2 py-1 text-[11px] font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#14232C] border border-[#24353F] rounded cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              data-testid="analyzer-fullscreen-btn"
+              aria-pressed={isFullscreen}
+              aria-label={isFullscreen ? 'Exit fullscreen video analyzer' : 'Enter fullscreen video analyzer'}
+              title={isFullscreen ? 'Exit Fullscreen (Esc / F)' : 'Fullscreen Analyzer Mode (F)'}
+              onClick={() => setIsFullscreen((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border cursor-pointer whitespace-nowrap transition-colors ${
+                isFullscreen
+                  ? 'bg-[#F59E0B] text-[#070B0E] border-[#F59E0B] font-semibold'
+                  : 'text-zinc-300 bg-[#111419] hover:bg-white/[0.07] border-white/[0.08]'
+              }`}
             >
-              <RefreshCw className="w-3 h-3 text-[#2BB3C0]" />
-              <span className="hidden sm:inline">Re-run fresh</span>
-            </button>
-          )}
-
-          {(analysis || selectedFile) && (onTransferToBoard || onTransferToNotes || onTransferToCopilot) && (
-            <button
-              type="button"
-              data-testid="analyzer-transfer-btn"
-              onClick={() => {
-                if (activeTargetBoard && !selectedGroupId && activeTargetBoard.groups[0]) {
-                  setSelectedGroupId(activeTargetBoard.groups[0].id);
-                }
-                setTransferModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 px-2.5 sm:px-3 py-1 text-[11px] font-semibold text-[#F1F5F6] bg-[#102630] hover:bg-[#173645] border border-[#2BB3C0]/55 rounded cursor-pointer whitespace-nowrap"
-            >
-              <Send className="w-3 h-3 text-[#2BB3C0]" />
-              <span className="sm:hidden">Transfer</span>
-              <span className="hidden sm:inline">Transfer to Board / Notes / AI Agent</span>
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5 text-[#F59E0B]" />
+              )}
+              <span>{isFullscreen ? 'Exit' : 'Full'}</span>
             </button>
           )}
         </div>
@@ -802,23 +924,23 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
       {showToolbarLinkInput && onAnalyzeFromLink && (
         <form
           onSubmit={(e) => void handleSubmitLinkAnalysis(e)}
-          className="shrink-0 px-3 sm:px-4 py-2 border-b border-[#17232B] bg-[#081016] flex flex-wrap sm:flex-nowrap items-center gap-2"
+          className="shrink-0 px-3 sm:px-4 py-2 border-b border-white/[0.08] bg-[#0B0E14] flex flex-wrap sm:flex-nowrap items-center gap-2"
         >
           <div className="relative flex-1 min-w-[200px]">
-            <Link2 className="w-3.5 h-3.5 text-[#2BB3C0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Link2 className="w-3.5 h-3.5 text-[#F59E0B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="url"
               aria-label="Paste Instagram Reel, TikTok, or YouTube URL to analyze"
               value={linkUrlInput}
               onChange={(e) => setLinkUrlInput(e.target.value)}
-              placeholder="https://www.instagram.com/reel/... (uses Bright Data Instagram views + AI breakdown)"
-              className="w-full min-h-[36px] pl-9 pr-3 py-1 rounded-lg border border-[#24353F] bg-[#060B0F] text-xs text-[#F1F5F6] focus:outline-none focus:border-[#2BB3C0]"
+              placeholder="https://www.instagram.com/reel/... (paste public Reel or Short URL)"
+              className="w-full min-h-[36px] pl-9 pr-3 py-1 rounded-lg border border-white/[0.10] bg-[#07090D] text-xs text-[#F8FAFC] focus:outline-none focus:border-[#F59E0B]/50"
             />
           </div>
           <button
             type="submit"
             disabled={isRunning || !linkUrlInput.trim()}
-            className="min-h-[36px] px-3 py-1 rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 whitespace-nowrap"
+            className="min-h-[36px] px-3.5 py-1 rounded-lg bg-[#F59E0B] hover:bg-[#fbbf24] text-[#070B0E] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 whitespace-nowrap"
           >
             {isRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
             <span>Analyze Link</span>
@@ -826,24 +948,24 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
         </form>
       )}
 
-      {linkMetadata && (
+      {linkMetadata && normalizedAnalysis && (
         <div
           data-testid="analyzer-link-metadata-bar"
-          className="shrink-0 px-3 sm:px-4 py-1.5 border-b border-[#17232B] bg-[#081118] flex flex-wrap items-center justify-between gap-2 text-[11px]"
+          className="shrink-0 px-3 sm:px-5 py-1.5 border-b border-white/[0.08] bg-[#090C11] flex flex-wrap items-center justify-between gap-2 text-[11px]"
         >
           <div className="flex items-center gap-2 min-w-0">
             <span className="px-1.5 py-0.5 rounded bg-pink-500/15 border border-pink-400/35 text-pink-200 font-mono text-[10px] uppercase">
               {linkMetadata.platform}
             </span>
             {linkMetadata.creatorHandle && (
-              <span className="font-mono text-[#7DE3ED] font-semibold">{linkMetadata.creatorHandle}</span>
+              <span className="font-mono text-[#F59E0B] font-semibold">{linkMetadata.creatorHandle}</span>
             )}
-            <span className="text-[#C6D6DF] truncate max-w-[340px]">{linkMetadata.title}</span>
+            <span className="text-zinc-300 truncate max-w-[340px]">{linkMetadata.title}</span>
           </div>
-          <div className="flex items-center gap-3 font-mono text-[11px] text-[#9BB0BC]">
+          <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-400">
             {typeof linkMetadata.views === 'number' && linkMetadata.views > 0 && (
               <span data-testid="analyzer-link-views" className="inline-flex items-center gap-1 text-white font-semibold">
-                <Eye className="w-3 h-3 text-[#F28C28]" />
+                <Eye className="w-3 h-3 text-[#F59E0B]" />
                 {linkMetadata.views.toLocaleString()} views
               </span>
             )}
@@ -853,13 +975,14 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
         </div>
       )}
 
-      {/* Studio Workspace: Compact 2-Column Top Workspace + Scannable Filmmaker Storyboard */}
+      {/* Main Content: Active Breakdown OR Clean Upload/Link + Persistent Recent Analyses History */}
       {normalizedAnalysis ? (
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-[#060A0D]">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-[#07090D]">
           <VisualBlueprintPanel
             analysis={normalizedAnalysis}
             activeTab={blueprintTab}
             onChangeTab={setBlueprintTab}
+            hideTopTabs
             hasVideoPreview={Boolean(effectiveVideoPreviewUrl)}
             videoRef={videoRef}
             videoPreviewUrl={effectiveVideoPreviewUrl}
@@ -925,153 +1048,358 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
             const dropped = e.dataTransfer.files?.[0] ?? null;
             if (dropped) onFilePicked(dropped);
           }}
-          className="flex-1 min-h-0 relative flex items-center justify-center overflow-hidden p-2 sm:p-4 bg-[radial-gradient(circle_at_50%_40%,#0E1820_0%,#060A0D_78%)]"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-[#07090D]"
         >
-          {/* Floating Error / Completion / Background Progress Pill */}
-          {!dismissedNotice && (error || isRunning) && (
-            <div
-              className={`absolute top-2 left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-3 py-1 rounded-md bg-[#0A141B]/95 border shadow-lg flex items-center gap-2 text-[11px] backdrop-blur-sm ${
-                error
-                  ? 'border-[#F87171]/60 text-[#FCA5A5]'
-                  : 'border-[#2BB3C0]/55 text-[#7DE3ED]'
-              }`}
-            >
-              {isRunning && jobState ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                  <span className="truncate">
-                    {jobState.stageLabel} ({jobState.progressPercent}%)
-                  </span>
-                </>
-              ) : (
-                <span role="alert" className="truncate">{error}</span>
-              )}
-              {!isRunning && (
-                <button
-                  type="button"
-                  aria-label="Dismiss analyzer notice"
-                  onClick={() => setDismissedNotice(true)}
-                  className="text-[#8CA0AB] hover:text-white shrink-0 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          )}
-
-          {effectiveVideoPreviewUrl ? (
-            <div className="relative h-full w-full flex items-center justify-center">
-              <video
-                ref={videoRef}
-                controls
-                playsInline
-                src={effectiveVideoPreviewUrl}
-                data-testid="analyzer-live-video"
-                className="max-h-full max-w-full rounded-md bg-black border border-[#1E2E37] shadow-[0_18px_48px_rgba(0,0,0,0.65)] object-contain"
-              />
-              {selectedFile && !isRunning && (
-                <button
-                  type="button"
-                  onClick={onClearFile}
-                  aria-label="Clear reference clip"
-                  className="absolute top-2 right-2 z-20 inline-flex items-center gap-1 px-2 py-1 rounded bg-[#0A1116]/85 hover:bg-[#16242D] border border-[#24353F] text-[10px] font-medium text-[#D7E2E7] cursor-pointer"
-                >
-                  <X className="w-3 h-3" />
-                  <span>Clear</span>
-                </button>
-              )}
-            </div>
-          ) : (
-            <div
-              className={`w-full max-w-lg rounded-xl border border-dashed p-5 sm:p-7 text-center transition-colors ${
-                isDragging
-                  ? 'border-[#F28C28] bg-[#131E24]'
-                  : 'border-[#273B47] bg-[#090F13]/90 hover:border-[#2BB3C0]'
-              }`}
-            >
-              <div className="w-11 h-11 rounded-full bg-[#10242D] border border-[#2BB3C0]/40 flex items-center justify-center mx-auto mb-3">
-                <Film className="w-5 h-5 text-[#2BB3C0]" />
-              </div>
-              <h2 className="text-sm sm:text-base font-semibold text-[#F1F5F6]">
-                {jobState?.fileName && isRunning
-                  ? `Analyzing ${jobState.fileName}...`
-                  : 'Drop a Reel or Short'}
-              </h2>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  disabled={isRunning}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md cursor-pointer disabled:opacity-50"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Reference Video</span>
-                </button>
-                {savedAnalyses.length > 0 && (
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-28 space-y-8">
+            {/* Inline Error or Running Progress Banner */}
+            {!dismissedNotice && (error || isRunning) && (
+              <div
+                className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-3 text-xs ${
+                  error
+                    ? 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+                    : 'border-[#F59E0B]/40 bg-[#F59E0B]/10 text-amber-200'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {isRunning && jobState ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-[#F59E0B] shrink-0" />
+                      <span className="truncate font-medium">
+                        {jobState.stageLabel} ({jobState.progressPercent}%)
+                      </span>
+                    </>
+                  ) : (
+                    <span role="alert" className="truncate">
+                      {error}
+                    </span>
+                  )}
+                </div>
+                {!isRunning && (
                   <button
                     type="button"
-                    onClick={() => setActiveDockGroup('history')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#D7E2E7] bg-[#0D161C] hover:bg-[#13222B] border border-[#24353F] rounded-md cursor-pointer"
+                    aria-label="Dismiss analyzer notice"
+                    onClick={() => setDismissedNotice(true)}
+                    className="text-zinc-400 hover:text-white shrink-0 cursor-pointer"
                   >
-                    <History className="w-3.5 h-3.5 text-[#2BB3C0]" />
-                    <span>Saved ({savedAnalyses.length})</span>
+                    <X className="w-4 h-4" />
                   </button>
                 )}
               </div>
+            )}
 
-              {onAnalyzeFromLink && (
-                <form
-                  onSubmit={(e) => void handleSubmitLinkAnalysis(e)}
-                  className="mt-4 pt-3.5 border-t border-[#18252E] text-left space-y-2"
-                >
-                  <label
-                    htmlFor="analyzer-link-input"
-                    className="block text-[11px] font-medium text-[#9BB0BC]"
-                  >
-                    Or analyze directly from an Instagram Reel / Video Link
-                  </label>
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <div className="relative flex-1 min-w-0">
-                      <Link2 className="w-3.5 h-3.5 text-[#2BB3C0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="analyzer-link-input"
-                        data-testid="analyzer-link-input"
-                        type="url"
-                        disabled={isRunning}
-                        value={linkUrlInput}
-                        onChange={(e) => setLinkUrlInput(e.target.value)}
-                        placeholder="https://www.instagram.com/reel/..."
-                        className="w-full min-h-[38px] pl-9 pr-3 py-1.5 rounded-lg border border-[#24353F] bg-[#060B0F] text-base sm:text-xs text-[#F1F5F6] focus:outline-none focus:border-[#2BB3C0]"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      data-testid="analyzer-link-btn"
-                      disabled={isRunning || !linkUrlInput.trim()}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 whitespace-nowrap"
-                    >
-                      {isRunning ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-3.5 h-3.5" />
-                      )}
-                      <span>Analyze Link</span>
-                    </button>
+            {/* Clean Obsidian Upload & Link Hero Card */}
+            <div
+              data-testid="analyzer-empty-upload-card"
+              className={`rounded-2xl border bg-[#111419]/90 backdrop-blur-md p-6 sm:p-8 transition-colors ${
+                isDragging
+                  ? 'border-[#F59E0B] bg-[#161922]'
+                  : 'border-white/[0.08] hover:border-white/[0.14]'
+              }`}
+            >
+              {effectiveVideoPreviewUrl ? (
+                <div className="space-y-4">
+                  <div className="relative rounded-xl overflow-hidden bg-black border border-white/[0.08] flex items-center justify-center max-h-[340px]">
+                    <video
+                      ref={videoRef}
+                      controls
+                      playsInline
+                      src={effectiveVideoPreviewUrl}
+                      data-testid="analyzer-live-video"
+                      className="max-h-[340px] max-w-full object-contain"
+                    />
                   </div>
-                </form>
-              )}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#F8FAFC] truncate">
+                        {selectedFile?.name || 'Staged Reference Video'}
+                      </p>
+                      {selectedFile && (
+                        <p className="text-xs text-zinc-400 font-mono">
+                          {formatFileSizeLabel(selectedFile.size)}
+                          {videoMetadata?.durationSec ? ` · ${Math.round(videoMetadata.durationSec)}s` : ''}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onHighDetailChange && (
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#090C11] border border-white/[0.08] text-xs text-zinc-300 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={highDetail}
+                            disabled={isRunning}
+                            onChange={(e) => onHighDetailChange(e.target.checked)}
+                            className="accent-[#F59E0B] rounded cursor-pointer"
+                          />
+                          <span>High-Detail</span>
+                        </label>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-3 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-medium text-zinc-200 cursor-pointer"
+                      >
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={onClearFile}
+                        className="px-3 py-2 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isRunning || !selectedFile}
+                        onClick={() => void onStartAnalysis()}
+                        data-testid="analyzer-start-cta"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#fbbf24] text-[#070B0E] text-xs font-semibold cursor-pointer disabled:opacity-45"
+                      >
+                        {isRunning ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isRunning ? 'Analyzing...' : 'Analyze Video'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  <div className="text-center space-y-2">
+                    <div className="w-12 h-12 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-center justify-center mx-auto">
+                      <Film className="w-5 h-5 text-[#F59E0B]" />
+                    </div>
+                    <h2 className="text-lg sm:text-xl font-semibold text-[#F8FAFC] tracking-tight">
+                      {jobState?.fileName && isRunning
+                        ? `Analyzing ${jobState.fileName}…`
+                        : 'Reverse-Engineer Any Reel or Short'}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">
+                      Drop an MP4/MOV clip or paste a public Instagram Reel URL to extract its exact cut pacing, hooks, shot list, and remake blueprint.
+                    </p>
+                  </div>
 
-              <p className="mt-2.5 text-[10px] font-mono text-[#647B86]">
-                MP4, MOV, WebM · Resilient chunked upload up to {formatFileSizeLabel(MAX_VIDEO_UPLOAD_BYTES)}
-              </p>
+                  {/* Primary Upload Drop Action */}
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      disabled={isRunning}
+                      onClick={() => fileInputRef.current?.click()}
+                      data-testid="analyzer-upload-video-btn"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#fbbf24] text-[#070B0E] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>Upload MP4 / MOV Video</span>
+                    </button>
+
+                    {onHighDetailChange && (
+                      <label
+                        data-testid="analyzer-high-detail-toggle"
+                        title="Enable High Detail for dense on-screen text or intricate B-roll."
+                        className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#090C11] border border-white/[0.08] text-xs text-zinc-300 cursor-pointer select-none"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={highDetail}
+                          disabled={isRunning}
+                          onChange={(e) => onHighDetailChange(e.target.checked)}
+                          className="accent-[#F59E0B] rounded cursor-pointer"
+                        />
+                        <span>High-Detail Frame Scan</span>
+                      </label>
+                    )}
+                  </div>
+
+                  {/* Or Paste Public Reel / Video Link */}
+                  {onAnalyzeFromLink && (
+                    <form
+                      onSubmit={(e) => void handleSubmitLinkAnalysis(e)}
+                      className="pt-5 border-t border-white/[0.08] space-y-2.5"
+                    >
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <div className="relative flex-1 min-w-0">
+                          <Link2 className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            id="analyzer-link-input"
+                            data-testid="analyzer-link-input"
+                            type="url"
+                            disabled={isRunning}
+                            value={linkUrlInput}
+                            onChange={(e) => setLinkUrlInput(e.target.value)}
+                            placeholder="Paste Instagram Reel, TikTok, or YouTube Short URL..."
+                            className="w-full min-h-[40px] pl-10 pr-3 py-2 rounded-xl border border-white/[0.08] bg-[#090C11] text-sm sm:text-xs text-[#F8FAFC] placeholder:text-zinc-500 focus:outline-none focus:border-[#F59E0B]/50"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          data-testid="analyzer-link-btn"
+                          disabled={isRunning || !linkUrlInput.trim()}
+                          className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#fbbf24] text-[#070B0E] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                        >
+                          {isRunning ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="w-3.5 h-3.5" />
+                          )}
+                          <span>Analyze Video</span>
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 pt-1">
+                    <span className="font-mono">
+                      MP4, MOV, WebM · Up to {formatFileSizeLabel(MAX_VIDEO_UPLOAD_BYTES)}
+                    </span>
+                    {onLoadDemoSample && (
+                      <button
+                        type="button"
+                        onClick={onLoadDemoSample}
+                        data-testid="analyzer-try-demo-sample-btn"
+                        className="text-zinc-400 hover:text-[#F59E0B] underline underline-offset-4 transition-colors cursor-pointer"
+                      >
+                        Try Demo Sample
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+
+            {/* Persistent Analysis History Grid ("Recent Analyses") */}
+            <section data-testid="analyzer-recent-history" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <History className="w-4 h-4 text-[#F59E0B]" />
+                  <h3 className="text-sm font-semibold text-[#F8FAFC]">
+                    Recent Analyses
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] font-mono text-[11px] text-zinc-400">
+                    {savedAnalyses.length}
+                  </span>
+                </div>
+
+                {savedAnalyses.length > 3 && (
+                  <div className="relative w-full sm:w-60">
+                    <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={historyFilterQuery}
+                      onChange={(e) => setHistoryFilterQuery(e.target.value)}
+                      placeholder="Filter history..."
+                      className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#111419] border border-white/[0.08] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#F59E0B]/50"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {savedAnalyses.length === 0 ? (
+                <div className="rounded-2xl border border-white/[0.06] bg-[#111419]/50 px-5 py-8 text-center">
+                  <p className="text-xs text-zinc-400">
+                    Every video you analyze is saved here automatically so you can reopen shot lists, hooks, and pacing blueprints anytime.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {savedAnalyses
+                    .filter((item) => {
+                      const q = historyFilterQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        (item.fileName || '').toLowerCase().includes(q) ||
+                        (item.summary || '').toLowerCase().includes(q) ||
+                        (item.blueprintSummary?.pacingStyle || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((item) => {
+                      const thumb = item.scenes?.find((sc) => Boolean(sc.thumbnailDataUrl))?.thumbnailDataUrl;
+                      const cutCount =
+                        item.blueprintSummary?.totalCuts ??
+                        item.scenes?.length ??
+                        item.shotByShot.length;
+                      const durationLabel =
+                        item.estimatedDuration ||
+                        (item.blueprintSummary?.totalDurationSec
+                          ? `${item.blueprintSummary.totalDurationSec}s`
+                          : 'Analyzed');
+                      const pacingLabel = item.blueprintSummary?.pacingStyle || 'Breakdown';
+                      const dateStr = item.analyzedAt
+                        ? new Date(item.analyzedAt).toLocaleDateString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                          })
+                        : '';
+
+                      return (
+                        <div
+                          key={item.id}
+                          data-testid={`analyzer-history-card-${item.id}`}
+                          className="group relative rounded-xl border border-white/[0.08] hover:border-[#F59E0B]/40 bg-[#111419]/90 p-3 flex items-center gap-3 transition-colors"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onSelectSavedAnalysis?.(item)}
+                            className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <div className="w-12 h-16 rounded-lg overflow-hidden bg-[#090C11] border border-white/[0.08] shrink-0 flex items-center justify-center">
+                              {thumb ? (
+                                <img
+                                  src={thumb}
+                                  alt={item.fileName}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <Film className="w-4 h-4 text-zinc-500" />
+                              )}
+                            </div>
+
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="text-xs font-semibold text-[#F8FAFC] truncate group-hover:text-[#F59E0B] transition-colors">
+                                {item.fileName}
+                              </div>
+                              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono text-zinc-400">
+                                <span>{durationLabel}</span>
+                                <span className="text-zinc-600">·</span>
+                                <span>{cutCount} cuts</span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-500">
+                                <span className="truncate">{pacingLabel}</span>
+                                {dateStr && <span className="shrink-0">{dateStr}</span>}
+                              </div>
+                            </div>
+                          </button>
+
+                          {onDeleteSavedAnalysis && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteSavedAnalysis(item.id);
+                              }}
+                              title="Delete analysis from history"
+                              aria-label={`Delete ${item.fileName}`}
+                              data-testid={`analyzer-history-delete-${item.id}`}
+                              className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </section>
+          </div>
         </div>
       )}
 
-      {/* CapCut-Style Bottom Categorized Tool Dock */}
+      {/* Floating Glass Bottom Pill on Desktop (>= 768px) / Standard Dock Bar on Mobile (< 768px) */}
       <StudioBottomDock
+        variant="floating-pill"
         items={analyzerDockItems}
         activeGroup={activeDockGroup}
         onSelectGroup={(id) => {
@@ -1109,6 +1437,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
               onSelectSavedAnalysis?.(item);
               setActiveDockGroup(null);
             }}
+            onDeleteSavedAnalysis={onDeleteSavedAnalysis}
             onClonePacingToStoryboard={onClonePacingToStoryboard}
             onClonePacingToScript={onClonePacingToScript}
           />

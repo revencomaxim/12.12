@@ -94,6 +94,8 @@ interface VisualBlueprintPanelProps {
   draftingIdeaId?: string | null;
   targetSeconds?: number;
   brandNotes?: string;
+  /** Hides the duplicate sticky top tab bar on desktop when parent renders unified top bar */
+  hideTopTabs?: boolean;
 }
 
 async function compressReferenceImageDataUrl(file: File): Promise<string | null> {
@@ -173,6 +175,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
   draftingIdeaId = null,
   targetSeconds = 40,
   brandNotes = '',
+  hideTopTabs = false,
 }) => {
   const normalized = useMemo(() => normalizeVisualBlueprintResult(analysis), [analysis]);
   const scenes = normalized.scenes ?? [];
@@ -185,6 +188,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
 
   const [remixConcept, setRemixConcept] = useState(analysis.remixedConcept || '');
   const [showRemixBar, setShowRemixBar] = useState(Boolean(analysis.remixedConcept));
+  const [showLookAudioNotes, setShowLookAudioNotes] = useState(false);
   const [isRemixing, setIsRemixing] = useState(false);
   const [remixError, setRemixError] = useState<string | null>(null);
   const [showVoiceoverScript, setShowVoiceoverScript] = useState(false);
@@ -393,12 +397,20 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
         }}
       />
 
-      {/* Sticky Sub-Header: Tabs + Inline Status */}
-      <div className="sticky top-0 z-20 px-3 sm:px-5 py-2 border-b border-[#16222A] bg-[#091015]/95 backdrop-blur-sm flex flex-wrap items-center justify-between gap-2">
+      {/* Sticky Sub-Header: hidden on desktop when parent unified top bar owns the tabs (kept on mobile < 768px) */}
+      <div
+        className={`${
+          hideTopTabs &&
+          (dismissedNotice || (!statusError && !isRunning)) &&
+          !(isExtractingFrames && frameProgress)
+            ? 'md:hidden '
+            : ''
+        }sticky top-0 z-20 px-3 sm:px-5 py-2 border-b border-white/[0.08] bg-[#090C11]/95 backdrop-blur-sm flex flex-wrap items-center justify-between gap-2`}
+      >
         <div
           role="tablist"
           aria-label="Analysis views"
-          className="inline-flex items-center bg-[#060A0D] border border-[#1E2E37] rounded-lg p-0.5 max-w-full"
+          className={`${hideTopTabs ? 'md:hidden ' : ''}inline-flex items-center bg-[#060A0D] border border-[#1E2E37] rounded-lg p-0.5 max-w-full`}
         >
           <button
             type="button"
@@ -495,11 +507,11 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
       </div>
 
       {activeTab === 'blueprint' ? (
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 py-3.5 space-y-4">
-          {/* Compact 2-Column Top Workspace: Left = Video Player + Controls, Right = Metrics + Timeline + Look/Audio + Actions */}
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 pt-4 pb-28 space-y-4">
+          {/* Compact 2-Column Top Workspace: Left = Video Player + Controls, Right = Metrics + Timeline + Collapsible Look/Audio + Actions */}
           <div
             data-testid="blueprint-top-workspace"
-            className="grid grid-cols-1 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)] gap-4 items-start"
+            className="grid grid-cols-1 lg:grid-cols-[minmax(260px,330px)_minmax(0,1fr)] gap-4 items-start rounded-2xl border border-white/[0.08] bg-[#111419]/85 p-3.5 sm:p-4"
           >
             {/* LEFT COLUMN: Video Player + Direct Controls Underneath */}
             <div data-testid="analyzer-live-monitor-stage" className="min-w-0 space-y-2">
@@ -749,27 +761,45 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                 </div>
               </div>
 
-              {/* 2 Crisp 1-Line Look & Audio Callouts */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="rounded-lg border border-[#1B2B34] bg-[#0A1116] px-3 py-2 flex items-start gap-2 min-w-0">
-                  <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0 mt-0.5" />
-                  <p className="text-xs text-[#DCE6EA] leading-snug min-w-0 break-words">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#7DE3ED] mr-1.5">
-                      Look
-                    </span>
-                    {visualLookText}
-                  </p>
-                </div>
+              {/* Collapsible Look & Audio Notes (clean by default, 1-click expandable) */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLookAudioNotes((prev) => !prev)}
+                  data-testid="blueprint-toggle-look-audio"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+                >
+                  {showLookAudioNotes ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  )}
+                  <span>{showLookAudioNotes ? 'Hide Look & Audio Notes' : 'Look & Audio Notes'}</span>
+                </button>
 
-                <div className="rounded-lg border border-[#1B2B34] bg-[#0A1116] px-3 py-2 flex items-start gap-2 min-w-0">
-                  <Volume2 className="w-3.5 h-3.5 text-[#F28C28] shrink-0 mt-0.5" />
-                  <p className="text-xs text-[#DCE6EA] leading-snug min-w-0 break-words">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#F7B267] mr-1.5">
-                      Audio
-                    </span>
-                    {audioPaceText}
-                  </p>
-                </div>
+                {showLookAudioNotes && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="rounded-lg border border-white/[0.08] bg-[#090C11] px-3 py-2 flex items-start gap-2 min-w-0">
+                      <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" />
+                      <p className="text-xs text-zinc-200 leading-snug min-w-0 break-words">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#F59E0B] mr-1.5">
+                          Look
+                        </span>
+                        {visualLookText}
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-white/[0.08] bg-[#090C11] px-3 py-2 flex items-start gap-2 min-w-0">
+                      <Volume2 className="w-3.5 h-3.5 text-[#F59E0B] shrink-0 mt-0.5" />
+                      <p className="text-xs text-zinc-200 leading-snug min-w-0 break-words">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-[#F59E0B] mr-1.5">
+                          Audio
+                        </span>
+                        {audioPaceText}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Primary Action Bar: Remix, Agent Board, Filming Mode, EDL/CSV */}
@@ -1313,7 +1343,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
       ) : (
         /* Secondary Tab: Critique & Hook Audit */
         <div
-          className="max-w-[1440px] mx-auto px-3 sm:px-5 py-4 space-y-4"
+          className="max-w-[1440px] mx-auto px-3 sm:px-5 pt-4 pb-28 space-y-4"
           data-testid="blueprint-critique-view"
         >
           <div className="rounded-xl border border-[#1B2B34] bg-[#090F13] p-4 space-y-1.5">

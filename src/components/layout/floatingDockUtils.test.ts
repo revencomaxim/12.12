@@ -29,11 +29,13 @@ import {
   saveSecondaryDockOrder,
 } from './floatingDockUtils';
 
-test('primary and secondary defaults match D1 9+3 desktop dock architecture', () => {
+test('primary and secondary defaults match D5 11+3 desktop dock architecture', () => {
   assert.deepEqual(sanitizePrimaryDockOrder(null), [
     'discover',
     'brainstorm',
     'vault',
+    'dm-inbox',
+    'video-analyzer',
     'studio',
     'carousels',
     'content-studio',
@@ -42,15 +44,17 @@ test('primary and secondary defaults match D1 9+3 desktop dock architecture', ()
     'dna',
   ]);
   assert.deepEqual(sanitizeSecondaryDockOrder(null), ['notes', 'calendar', 'storyboard']);
-  assert.equal(DEFAULT_PRIMARY_DOCK_ORDER.length, 9);
+  assert.equal(DEFAULT_PRIMARY_DOCK_ORDER.length, 11);
   assert.equal(DEFAULT_SECONDARY_DOCK_ORDER.length, 3);
-  assert.equal(DEFAULT_FLOATING_DOCK_ORDER.length, 12);
+  assert.equal(DEFAULT_FLOATING_DOCK_ORDER.length, 14);
 });
 
 test('primary and secondary sanitizers keep pills strictly disjoint and strip invalid/duplicate entries', () => {
   assert.deepEqual(sanitizePrimaryDockOrder(['notes', 'dna', 'calendar', 'vault', 'dna', 'storyboard']), [
     'dna',
     'vault',
+    'dm-inbox',
+    'video-analyzer',
     'discover',
     'brainstorm',
     'studio',
@@ -67,7 +71,7 @@ test('primary and secondary sanitizers keep pills strictly disjoint and strip in
   ]);
 });
 
-test('localStorage migration slots brainstorm after discover, carousels after studio, content-studio after carousels, and storyboard after calendar', () => {
+test('localStorage migration slots dm-inbox and video-analyzer after vault while preserving custom order', () => {
   const store = new Map<string, string>();
   const mockStorage = {
     getItem: (k: string) => store.get(k) ?? null,
@@ -76,7 +80,36 @@ test('localStorage migration slots brainstorm after discover, carousels after st
     },
   };
 
-  // Pre-D1 saved 7-item primary order (has content-studio, lacks brainstorm & carousels)
+  // Pre-D5 saved 9-item primary order (lacks dm-inbox & video-analyzer)
+  store.set(
+    PRIMARY_DOCK_STORAGE_KEY,
+    JSON.stringify([
+      'discover',
+      'brainstorm',
+      'vault',
+      'studio',
+      'carousels',
+      'content-studio',
+      'pipeline',
+      'pulse',
+      'dna',
+    ])
+  );
+  assert.deepEqual(loadPrimaryDockOrder(mockStorage), [
+    'discover',
+    'brainstorm',
+    'vault',
+    'dm-inbox',
+    'video-analyzer',
+    'studio',
+    'carousels',
+    'content-studio',
+    'pipeline',
+    'pulse',
+    'dna',
+  ]);
+
+  // Pre-D1 saved 7-item primary order (has content-studio, lacks brainstorm, carousels, dm-inbox, video-analyzer)
   store.set(
     PRIMARY_DOCK_STORAGE_KEY,
     JSON.stringify(['discover', 'vault', 'studio', 'content-studio', 'pipeline', 'pulse', 'dna'])
@@ -85,6 +118,8 @@ test('localStorage migration slots brainstorm after discover, carousels after st
     'discover',
     'brainstorm',
     'vault',
+    'dm-inbox',
+    'video-analyzer',
     'studio',
     'carousels',
     'content-studio',
@@ -103,6 +138,8 @@ test('localStorage migration slots brainstorm after discover, carousels after st
     'discover',
     'brainstorm',
     'vault',
+    'dm-inbox',
+    'video-analyzer',
     'studio',
     'carousels',
     'content-studio',
@@ -128,6 +165,8 @@ test('localStorage migration slots brainstorm after discover, carousels after st
     'brainstorm',
     'dna',
     'vault',
+    'dm-inbox',
+    'video-analyzer',
     'pipeline',
     'pulse',
   ]);
@@ -199,6 +238,20 @@ test('resolveActiveDockId enforces mutually exclusive active highlighting across
       activeSubTabs: { ...DEFAULT_SUB_TABS, vault: 'quick-notes' },
     }),
     'notes'
+  );
+  assert.equal(
+    resolveActiveDockId({
+      activeSection: 'dm-inbox',
+      activeSubTabs: { ...DEFAULT_SUB_TABS },
+    }),
+    'dm-inbox'
+  );
+  assert.equal(
+    resolveActiveDockId({
+      activeSection: 'video-analyzer',
+      activeSubTabs: { ...DEFAULT_SUB_TABS },
+    }),
+    'video-analyzer'
   );
   assert.equal(
     resolveActiveDockId({
@@ -373,6 +426,36 @@ test('desktop sub-tab filtering cleanly de-mixes pills while keeping mobile tabs
     ['profile', 'usage', 'system-status']
   );
 
+  // Standalone DM Inbox & Video Analyzer have zero top sub-tabs and clean labels
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'dm-inbox',
+      activeSubTabs: { ...DEFAULT_SUB_TABS },
+    }),
+    []
+  );
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'video-analyzer',
+      activeSubTabs: { ...DEFAULT_SUB_TABS },
+    }),
+    []
+  );
+  assert.equal(
+    getDesktopStandaloneSectionLabel({
+      activeSection: 'dm-inbox',
+      activeSubTabs: { ...DEFAULT_SUB_TABS },
+    }).label,
+    'DM Inbox'
+  );
+  assert.equal(
+    getDesktopStandaloneSectionLabel({
+      activeSection: 'video-analyzer',
+      activeSubTabs: { ...DEFAULT_SUB_TABS },
+    }).label,
+    'Video Analyzer'
+  );
+
   // URL parsing for standalone desktop destinations
   assert.equal(
     parseWorkspaceLocationFromUrl('https://app.local/?section=brainstorm').studioScriptsMode,
@@ -389,5 +472,13 @@ test('desktop sub-tab filtering cleanly de-mixes pills while keeping mobile tabs
   assert.equal(
     parseWorkspaceLocationFromUrl('https://app.local/?section=notes').subTabs.vault,
     'quick-notes'
+  );
+  assert.equal(
+    parseWorkspaceLocationFromUrl('https://app.local/?section=dm-inbox').section,
+    'dm-inbox'
+  );
+  assert.equal(
+    parseWorkspaceLocationFromUrl('https://app.local/?section=video-analyzer').section,
+    'video-analyzer'
   );
 });

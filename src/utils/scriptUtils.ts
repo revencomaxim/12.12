@@ -1,4 +1,4 @@
-import type { ScriptBlueprint, TimelineBeat } from '../types/script.ts';
+import type { ProductionFormat, ScriptBlueprint, TimelineBeat } from '../types/script.ts';
 
 export const DEFAULT_SHORTFORM_WPM = 150;
 export const HARD_MAX_SHORTFORM_WPM = 180;
@@ -1609,10 +1609,18 @@ export function createBlankBlueprint(
   dayNumber: number = 1,
   seriesTotal: number = 30,
   defaultFraming: string = '',
-  options?: { seriesModeEnabled?: boolean }
+  options?: {
+    seriesModeEnabled?: boolean;
+    targetDurationSeconds?: number;
+    productionFormat?: ProductionFormat;
+  }
 ): ScriptBlueprint {
   const now = new Date().toISOString();
   const useSeriesMode = options?.seriesModeEnabled === true;
+  const targetSec =
+    typeof options?.targetDurationSeconds === 'number' && Number.isFinite(options.targetDurationSeconds)
+      ? Math.max(15, Math.min(180, Math.round(options.targetDurationSeconds)))
+      : 36;
 
   return {
     id: `script-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -1621,7 +1629,9 @@ export function createBlankBlueprint(
     title: 'Untitled Script',
     subtitle: '',
     category: 'General',
-    targetLength: '~36 seconds',
+    targetLength: `~${targetSec} seconds`,
+    targetDurationSeconds: targetSec,
+    ...(options?.productionFormat ? { productionFormat: options.productionFormat } : {}),
     goal: '',
     productionStage: 'idea',
     studioSetup: {

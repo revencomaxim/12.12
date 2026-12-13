@@ -11,34 +11,49 @@ import {
   deleteAllInstagramDataForIgsid,
   deleteInstagramDmInboxItem,
   getActiveInstagramPairingCodeForUser,
+  getConfiguredInstagramAppSecrets,
+  getConfiguredInstagramVerifyTokens,
+  getEnvInstagramAccessToken,
   getInstagramBotConfig,
   getInstagramDmDailyQuotaStatus,
   getInstagramDmInboxItemById,
   getInstagramDmInboxItemByIdSystem,
+  getInstagramSecretsMaskedSummary,
   getInstagramUserLinkByIgsid,
   getInstagramUserLinkByUserId,
+  getLastSupabaseErrorForTable,
   getMaskedInstagramBotConfig,
   getMetaDataDeletionConfirmation,
+  getNamedInstagramAppSecrets,
   getUsageLedgerSummary,
   getUserAnalyzedDmCount,
   getUserCreatorMemorySnapshot,
+  hasInstagramServiceRoleDb,
+  isCloudSqlConfigured,
   listInstagramDmInboxItems,
   listInstagramWebhookLogs,
   listUsageLedgerEntries,
   lookupInstagramPairingCode,
   maskSecretToken,
+  probeInstagramSupabaseTables,
   recordInstagramWebhookLog,
   resolveInstagramGraphApiTarget,
   resolveOptionalInfraEnv,
+  sanitizeInstagramAccessToken,
   saveInstagramBotConfig,
   setInstagramDmInboxItemArchived,
+  syncMetaEnvFromDoppler,
   touchInstagramUserLinkLastMessage,
   unlinkInstagramAccountByUserId,
+  updateInstagramDmInboxItemSystem,
+  updateInstagramUserLinkUsernameHint,
   upsertInstagramUserLink,
   type InstagramDmInboxRecord,
   type InstagramDmMediaType,
   type InstagramWebhookOutboundReplyStatus,
+  type NamedInstagramSecret,
 } from '../db/index.ts';
+import { resolveAndMirrorDmReelThumbnail } from '../services/instagramMediaStorage.ts';
 import {
   requireVerifiedAdmin,
   requireVerifiedUserOrGuest,
@@ -61,6 +76,18 @@ import {
   ingestReelByUrl,
 } from '../services/reelsDatabaseService.ts';
 import type { DnsLookupFn } from '../utils/ssrfGuard.ts';
+import {
+  extractFourDigitPairingCode,
+  flushWebhookReceiptWrites,
+  listWebhookReceiptsPersisted,
+  recordWebhookReceipt,
+  updateWebhookReceipt,
+  type IgWebhookActionOutcome,
+  type IgWebhookSignatureStatus,
+} from '../../server/igDmWebhookLog.ts';
+
+const LIVE_WEBHOOK_CALLBACK_URL = 'https://revencofilms.ai.studio/api/webhooks/instagram';
+const LIVE_WEBHOOK_PATH = '/api/webhooks/instagram';
 
 export interface RawBodyRequest extends AuthRequest {
   rawBody?: Buffer;
@@ -121,6 +148,129 @@ export function verifyMetaWebhookSignature(params: {
     return false;
   }
   return crypto.timingSafeEqual(providedBuf, expectedBuf);
+}
+
+/**
+ * Verifies Meta's `X-Hub-Signature-256` (or `X-Hub-Signature` SHA-1 fallback)
+ * against the exact raw request body bytes across all configured app secret aliases
+ * using constant-time `crypto.timingSafeEqual`.
+ */
+export function verifyMetaWebhookSignatureAcrossSecrets(params: {
+  rawBody: Buffer | string | undefined;
+  signatureHeader256: string | undefined;
+  signatureHeaderSha1?: string | undefined;
+  appSecrets?: string[];
+  namedSecrets?: NamedInstagramSecret[];
+}): {
+  valid: boolean;
+  signatureStatus: IgWebhookSignatureStatus;
+  matchedSecretEnv: string | null;
+  detail: string;
+} {
+  const secretEntries: NamedInstagramSecret[] = [];
+  const seen = new Set<string>();
+  if (Array.isArray(params.namedSecrets)) {
+    for (const entry of params.namedSecrets) {
+      const clean = typeof entry?.secret === 'string' ? entry.secret.trim() : '';
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      secretEntries.push({ envName: entry.envName || 'CONFIGURED_SECRET', secret: clean });
+    }
+  }
+  if (Array.isArray(params.appSecrets)) {
+    for (const raw of params.appSecrets) {
+      const clean = typeof raw === 'string' ? raw.trim() : '';
+      if (!clean || seen.has(clean)) continue;
+      seen.add(clean);
+      secretEntries.push({ envName: 'CONFIGURED_SECRET', secret: clean });
+    }
+  }
+
+  const sig256 = typeof params.signatureHeader256 === 'string' ? params.signatureHeader256.trim() : '';
+  const sigSha1 = typeof params.signatureHeaderSha1 === 'string' ? params.signatureHeaderSha1.trim() : '';
+
+  if (secretEntries.length === 0) {
+    return {
+      valid: false,
+      signatureStatus: 'unconfigured',
+      matchedSecretEnv: null,
+      detail: 'missing_app_secret',
+    };
+  }
+  if (!sig256 && !sigSha1) {
+    return {
+      valid: false,
+      signatureStatus: 'missing',
+      matchedSecretEnv: null,
+      detail: 'missing_signature_header',
+    };
+  }
+  if (!params.rawBody) {
+    return {
+      valid: false,
+      signatureStatus: 'invalid',
+      matchedSecretEnv: null,
+      detail: 'missing_raw_body',
+    };
+  }
+
+  if (sig256) {
+    for (const entry of secretEntries) {
+      if (
+        verifyMetaWebhookSignature({
+          rawBody: params.rawBody,
+          signatureHeader: sig256,
+          appSecret: entry.secret,
+        })
+      ) {
+        return {
+          valid: true,
+          signatureStatus: 'valid',
+          matchedSecretEnv: entry.envName,
+          detail: `verified:${entry.envName}`,
+        };
+      }
+    }
+    return {
+      valid: false,
+      signatureStatus: 'invalid',
+      matchedSecretEnv: null,
+      detail: 'SIGNATURE_MISMATCH',
+    };
+  }
+
+  // Optional SHA-1 fallback (`X-Hub-Signature: sha1=<40-hex>`) if SHA-256 header was omitted
+  if (sigSha1.toLowerCase().startsWith('sha1=')) {
+    const providedHex = sigSha1.slice('sha1='.length).trim().toLowerCase();
+    if (/^[0-9a-f]{40}$/.test(providedHex)) {
+      const bodyBuf = Buffer.isBuffer(params.rawBody)
+        ? params.rawBody
+        : Buffer.from(String(params.rawBody), 'utf8');
+      const providedBuf = Buffer.from(providedHex, 'hex');
+      for (const entry of secretEntries) {
+        const expectedHex = crypto.createHmac('sha1', entry.secret).update(bodyBuf).digest('hex');
+        const expectedBuf = Buffer.from(expectedHex, 'hex');
+        if (
+          providedBuf.byteLength === expectedBuf.byteLength &&
+          crypto.timingSafeEqual(providedBuf, expectedBuf)
+        ) {
+          return {
+            valid: true,
+            signatureStatus: 'valid',
+            matchedSecretEnv: entry.envName,
+            detail: `verified_sha1:${entry.envName}`,
+          };
+        }
+      }
+    }
+  }
+
+  return {
+    valid: false,
+    signatureStatus: 'invalid',
+    matchedSecretEnv: null,
+    detail: 'SIGNATURE_MISMATCH',
+  };
 }
 
 function base64UrlToBuffer(input: string): Buffer {
@@ -234,10 +384,8 @@ export interface ParsedMessagingEventAction {
   dispatchedVia?: 'cloud_tasks' | 'in_process';
 }
 
-const EXACT_FOUR_DIGIT_CODE_REGEX = /^\d{4}$/;
-const FOUR_DIGIT_CANDIDATE_REGEX = /\b(\d{4})\b/g;
 const IG_REEL_OR_POST_URL_REGEX =
-  /https?:\/\/(?:www\.)?instagram\.com\/(?:reel|reels|p|tv)\/[A-Za-z0-9_-]+[^\s]*/i;
+  /https?:\/\/(?:www\.)?instagram\.com\/(?:reel|reels|p|tv|share)\/[A-Za-z0-9_/-]+[^\s]*/i;
 
 /**
  * Extracts normalized Instagram Messaging events from a Meta webhook `entry` object.
@@ -353,19 +501,25 @@ function detectSharedMediaFromMessage(message: Record<string, unknown>): {
         ? (att.payload as Record<string, unknown>)
         : {};
     const payloadUrl = typeof payload.url === 'string' ? payload.url.trim() : null;
+    const payloadReelVideoId =
+      typeof payload.reel_video_id === 'string' || typeof payload.reel_video_id === 'number'
+        ? String(payload.reel_video_id).trim()
+        : null;
     const payloadTitle =
       typeof payload.title === 'string' && payload.title.trim()
         ? payload.title.trim()
         : null;
 
-    if (
+    const isKnownMediaAttachment =
       rawType === 'ig_reel' ||
       rawType === 'reel' ||
       rawType === 'share' ||
       rawType === 'ig_post' ||
       rawType === 'video' ||
-      rawType === 'image'
-    ) {
+      rawType === 'image' ||
+      (rawType === 'fallback' && Boolean(payloadUrl || payloadReelVideoId));
+
+    if (isKnownMediaAttachment) {
       let mediaType: InstagramDmMediaType = 'ig_reel';
       if (rawType === 'ig_post') mediaType = 'ig_post';
       else if (rawType === 'video') mediaType = 'video';
@@ -464,13 +618,25 @@ export async function handleInstagramMessagingEvent(params: {
   dnsLookup?: DnsLookupFn;
   fetchImpl?: typeof fetch;
   invokeModelFn?: Parameters<typeof processIncomingInstagramDm>[0]['invokeModelFn'];
+  onAsyncReplySettled?: (res: Awaited<ReturnType<typeof sendInstagramBotTextReply>>) => void;
 }): Promise<ParsedMessagingEventAction> {
   const event = params.messagingEvent;
   const sender =
     event.sender && typeof event.sender === 'object'
       ? (event.sender as Record<string, unknown>)
       : null;
-  const senderIgsid = typeof sender?.id === 'string' ? sender.id.trim() : '';
+  const recipient =
+    event.recipient && typeof event.recipient === 'object'
+      ? (event.recipient as Record<string, unknown>)
+      : null;
+  const senderIgsid =
+    typeof sender?.id === 'string' || typeof sender?.id === 'number'
+      ? String(sender.id).trim()
+      : '';
+  const recipientIgsid =
+    typeof recipient?.id === 'string' || typeof recipient?.id === 'number'
+      ? String(recipient.id).trim()
+      : '';
 
   if (event.read || event.delivery || event.reaction) {
     return {
@@ -495,7 +661,11 @@ export async function handleInstagramMessagingEvent(params: {
     };
   }
 
-  if (message.is_echo === true || message.is_deleted === true) {
+  if (
+    message.is_echo === true ||
+    message.is_deleted === true ||
+    (recipientIgsid && senderIgsid === recipientIgsid)
+  ) {
     return {
       kind: 'ignored',
       senderIgsid,
@@ -525,24 +695,89 @@ export async function handleInstagramMessagingEvent(params: {
   const hasInlineSimulatedVideo = Boolean(
     params.inlineVideoBase64 && params.inlineVideoBase64.trim()
   );
+  const shouldAwaitOutboundReply = Boolean(params.awaitProcessing || params.isSimulated);
+
+  const dispatchReply = async (
+    replyText: string,
+    onAsyncSettled?: (res: Awaited<ReturnType<typeof sendInstagramBotTextReply>>) => void
+  ): Promise<Awaited<ReturnType<typeof sendInstagramBotTextReply>> & { queuedAsync?: boolean }> => {
+    const sendPromise = sendInstagramBotTextReply({
+      recipientIgsid: senderIgsid,
+      text: replyText,
+      isSimulated: params.isSimulated,
+      fetchImpl: params.fetchImpl,
+    }).catch((replyErr) => {
+      const errMsg = replyErr instanceof Error ? replyErr.message : String(replyErr);
+      console.error('[Instagram DM Bot] Outbound DM reply failed:', errMsg);
+      return {
+        sentLive: false,
+        clampedText: replyText,
+        byteLength: Buffer.byteLength(replyText, 'utf8'),
+        error: errMsg,
+      };
+    });
+
+    if (shouldAwaitOutboundReply) {
+      return sendPromise;
+    }
+
+    // Non-blocking outbound reply so Meta always gets a fast 200 OK
+    void sendPromise.then((res) => {
+      onAsyncSettled?.(res);
+    });
+
+    return {
+      sentLive: false,
+      clampedText: replyText,
+      byteLength: Buffer.byteLength(replyText, 'utf8'),
+      queuedAsync: true,
+    };
+  };
+
+  // Optional best-effort username hint lookup after pairing (never blocks or fails pairing)
+  const triggerLazyUsernameEnrichment = (igsid: string, existingHint: string | null) => {
+    if (existingHint || params.isSimulated) return;
+    void (async () => {
+      try {
+        const cfg = await getInstagramBotConfig();
+        const token = cfg.access_token.trim();
+        if (!token) return;
+        const graphTarget = resolveInstagramGraphApiTarget({
+          accessToken: token,
+          igAccountId: cfg.ig_account_id,
+        });
+        if (!graphTarget.baseUrl) return;
+        const fetchFn = params.fetchImpl ?? fetch;
+        const profileUrl = `${graphTarget.baseUrl}/${encodeURIComponent(igsid)}?fields=username,name`;
+        const profileRes = await fetchFn(profileUrl, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(4000),
+        });
+        if (!profileRes.ok) return;
+        const parsed = (await profileRes.json().catch(() => null)) as { username?: string } | null;
+        if (parsed?.username && typeof parsed.username === 'string') {
+          await updateInstagramUserLinkUsernameHint(igsid, parsed.username);
+        }
+      } catch {
+        // Non-fatal: pairing already succeeded without username hint
+      }
+    })();
+  };
 
   // Flow A — 4-Digit Numeric Pairing Code (`1000`–`9999`)
-  // Prefer an exact 4-digit message or match an active unexpired pending code in storage
-  // (ignore random 4-digit numbers inside normal DMs or shared Reels).
+  // Matches `"4821"`, `"code: 4821"`, `"code 4821"`, or a 4-digit candidate in text.
   if (!detectedMedia.detected && !hasInlineSimulatedVideo && text) {
-    const isExactFourDigit = EXACT_FOUR_DIGIT_CODE_REGEX.test(text);
-    const candidateMatches = isExactFourDigit
-      ? [text]
-      : Array.from(new Set(Array.from(text.matchAll(FOUR_DIGIT_CANDIDATE_REGEX), (m) => m[1])));
+    const parsedCode = extractFourDigitPairingCode(text);
+    const candidateMatches = parsedCode.allCandidates;
 
     if (candidateMatches.length > 0) {
       let chosenCode: string | null = null;
       const nowMs = Date.now();
 
-      if (isExactFourDigit) {
-        chosenCode = text;
+      if (parsedCode.isDirectCodeMessage && parsedCode.code) {
+        chosenCode = parsedCode.code;
       } else {
-        // First pass: look for an active, unexpired, unused pending code
         for (const candidate of candidateMatches) {
           const found = await lookupInstagramPairingCode(candidate);
           if (found && found.used_at === null && found.expires_at > nowMs) {
@@ -550,7 +785,6 @@ export async function handleInstagramMessagingEvent(params: {
             break;
           }
         }
-        // Second pass: if no active pending code matched, check if a candidate matches an expired/used code record
         if (!chosenCode) {
           for (const candidate of candidateMatches) {
             const found = await lookupInstagramPairingCode(candidate);
@@ -563,39 +797,22 @@ export async function handleInstagramMessagingEvent(params: {
       }
 
       if (chosenCode) {
-        // Confirm and persist pairing BEFORE attempting any outbound Meta Graph API reply
+        // Commit pairing to DB FIRST before attempting any outbound Meta Graph API reply
+        const senderUsername =
+          typeof sender?.username === 'string' && sender.username.trim()
+            ? sender.username.trim()
+            : null;
         const consumed = await consumeInstagramPairingCode({
           code: chosenCode,
           igsid: senderIgsid,
-          igUsernameHint:
-            typeof sender?.username === 'string' ? sender.username.trim() : null,
+          igUsernameHint: senderUsername,
         });
 
         if (consumed.ok) {
+          triggerLazyUsernameEnrichment(senderIgsid, consumed.link.ig_username_hint);
           const successText =
             'Connected to YouTuMax. Share any public Reel or Post here anytime to turn it into tailored content ideas.';
-          let replyRes: Awaited<ReturnType<typeof sendInstagramBotTextReply>> = {
-            sentLive: false,
-            clampedText: successText,
-            byteLength: Buffer.byteLength(successText, 'utf8'),
-          };
-          try {
-            replyRes = await sendInstagramBotTextReply({
-              recipientIgsid: senderIgsid,
-              text: successText,
-              isSimulated: params.isSimulated,
-              fetchImpl: params.fetchImpl,
-            });
-          } catch (replyErr) {
-            const errMsg = replyErr instanceof Error ? replyErr.message : String(replyErr);
-            console.error('[Instagram DM Bot] Pairing confirmation reply failed:', errMsg);
-            replyRes = {
-              sentLive: false,
-              clampedText: successText,
-              byteLength: Buffer.byteLength(successText, 'utf8'),
-              error: errMsg,
-            };
-          }
+          const replyRes = await dispatchReply(successText, params.onAsyncReplySettled);
 
           return {
             kind: 'pairing',
@@ -606,11 +823,13 @@ export async function handleInstagramMessagingEvent(params: {
             matchedCode: chosenCode,
             outboundReplyPreview: replyRes.clampedText,
             outboundReplyBytes: replyRes.byteLength,
-            outboundReplyStatus: classifyOutboundReplyStatus({
-              isSimulated: params.isSimulated,
-              sentLive: replyRes.sentLive,
-              error: replyRes.error,
-            }),
+            outboundReplyStatus: replyRes.queuedAsync
+              ? 'sent'
+              : classifyOutboundReplyStatus({
+                  isSimulated: params.isSimulated,
+                  sentLive: replyRes.sentLive,
+                  error: replyRes.error,
+                }),
             outboundReplyError: replyRes.error || null,
           };
         }
@@ -622,27 +841,7 @@ export async function handleInstagramMessagingEvent(params: {
               ? 'That 4-digit pairing code has already been used. If you need to re-link, click "Generate Code" in YouTuMax -> Vault & Docs -> DM Inbox.'
               : 'Could not find that 4-digit pairing code. Open YouTuMax -> Vault & Docs -> DM Inbox and click "Generate Code".';
 
-        let replyRes: Awaited<ReturnType<typeof sendInstagramBotTextReply>> = {
-          sentLive: false,
-          clampedText: reasonText,
-          byteLength: Buffer.byteLength(reasonText, 'utf8'),
-        };
-        try {
-          replyRes = await sendInstagramBotTextReply({
-            recipientIgsid: senderIgsid,
-            text: reasonText,
-            isSimulated: params.isSimulated,
-            fetchImpl: params.fetchImpl,
-          });
-        } catch (replyErr) {
-          const errMsg = replyErr instanceof Error ? replyErr.message : String(replyErr);
-          replyRes = {
-            sentLive: false,
-            clampedText: reasonText,
-            byteLength: Buffer.byteLength(reasonText, 'utf8'),
-            error: errMsg,
-          };
-        }
+        const replyRes = await dispatchReply(reasonText, params.onAsyncReplySettled);
 
         return {
           kind: 'pairing',
@@ -653,11 +852,13 @@ export async function handleInstagramMessagingEvent(params: {
           matchedCode: chosenCode,
           outboundReplyPreview: replyRes.clampedText,
           outboundReplyBytes: replyRes.byteLength,
-          outboundReplyStatus: classifyOutboundReplyStatus({
-            isSimulated: params.isSimulated,
-            sentLive: replyRes.sentLive,
-            error: replyRes.error,
-          }),
+          outboundReplyStatus: replyRes.queuedAsync
+            ? 'sent'
+            : classifyOutboundReplyStatus({
+                isSimulated: params.isSimulated,
+                sentLive: replyRes.sentLive,
+                error: replyRes.error,
+              }),
           outboundReplyError: replyRes.error || null,
         };
       }
@@ -676,26 +877,7 @@ export async function handleInstagramMessagingEvent(params: {
         'Your Instagram isn’t linked to a YouTuMax Studio account yet. Open YouTuMax -> Vault & Docs -> DM Inbox, click "Generate Code", and DM your 4-digit code here first.',
         MAX_INSTAGRAM_DM_REPLY_UTF8_BYTES
       );
-      let replyRes: Awaited<ReturnType<typeof sendInstagramBotTextReply>> = {
-        sentLive: false,
-        clampedText: unpairedReply,
-        byteLength: Buffer.byteLength(unpairedReply, 'utf8'),
-      };
-      try {
-        replyRes = await sendInstagramBotTextReply({
-          recipientIgsid: senderIgsid,
-          text: unpairedReply,
-          isSimulated: params.isSimulated,
-          fetchImpl: params.fetchImpl,
-        });
-      } catch (replyErr) {
-        replyRes = {
-          sentLive: false,
-          clampedText: unpairedReply,
-          byteLength: Buffer.byteLength(unpairedReply, 'utf8'),
-          error: replyErr instanceof Error ? replyErr.message : String(replyErr),
-        };
-      }
+      const replyRes = await dispatchReply(unpairedReply, params.onAsyncReplySettled);
 
       return {
         kind: 'unpaired_media',
@@ -704,11 +886,13 @@ export async function handleInstagramMessagingEvent(params: {
         matchedReelUrl: detectedMedia.sourceUrl,
         outboundReplyPreview: replyRes.clampedText,
         outboundReplyBytes: replyRes.byteLength,
-        outboundReplyStatus: classifyOutboundReplyStatus({
-          isSimulated: params.isSimulated,
-          sentLive: replyRes.sentLive,
-          error: replyRes.error,
-        }),
+        outboundReplyStatus: replyRes.queuedAsync
+          ? 'sent'
+          : classifyOutboundReplyStatus({
+              isSimulated: params.isSimulated,
+              sentLive: replyRes.sentLive,
+              error: replyRes.error,
+            }),
         outboundReplyError: replyRes.error || null,
       };
     }
@@ -823,10 +1007,13 @@ export interface InstagramBotRouterOptions {
   dnsLookup?: DnsLookupFn;
   awaitWebhookProcessing?: boolean;
   invokeModelFn?: Parameters<typeof processIncomingInstagramDm>[0]['invokeModelFn'];
+  /** Optional test hook overriding requireVerifiedAdmin for isolated unit tests */
+  adminAuthMiddleware?: express.RequestHandler;
 }
 
 export function createInstagramBotRouter(options?: InstagramBotRouterOptions): express.Router {
   const router = express.Router();
+  const resolveAdminGate = options?.adminAuthMiddleware ?? requireVerifiedAdmin;
 
   // ==========================================================================
   // 1. PUBLIC META WEBHOOK HANDSHAKE, EVENT INGESTION & DATA DELETION CALLBACK
@@ -846,71 +1033,125 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
       typeof req.query['hub.challenge'] === 'string' ? req.query['hub.challenge'] : '';
 
     const cfg = await getInstagramBotConfig();
-    const acceptedTokens = Array.from(
-      new Set(
-        [
-          cfg.webhook_verify_token,
-          process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN,
-          DEFAULT_INSTAGRAM_WEBHOOK_VERIFY_TOKEN,
-        ]
-          .map((t) => (typeof t === 'string' ? t.trim() : ''))
-          .filter(Boolean)
-      )
-    );
+    const acceptedTokens = getConfiguredInstagramVerifyTokens(cfg.webhook_verify_token);
 
     const tokenMatched =
       Boolean(verifyToken) &&
       acceptedTokens.some((expected) => constantTimeTokenEqual(verifyToken, expected));
 
     if (mode === 'subscribe' && tokenMatched) {
+      recordWebhookReceipt({
+        method: 'GET',
+        path: req.path || LIVE_WEBHOOK_PATH,
+        signatureStatus: 'not_applicable',
+        object: 'webhook_verify',
+        eventCount: 0,
+        actionOutcome: 'VERIFIED_CHALLENGE',
+        replyStatus: '200_challenge',
+        detail: 'hub.mode=subscribe verified',
+      });
+      await flushWebhookReceiptWrites();
       return res.status(200).type('text/plain').send(challenge);
     }
+
+    const mismatchDetail =
+      mode !== 'subscribe'
+        ? `invalid_hub_mode:${mode || 'empty'}`
+        : !verifyToken
+          ? 'missing_verify_token'
+          : 'verify_token_mismatch';
+
+    recordWebhookReceipt({
+      method: 'GET',
+      path: req.path || LIVE_WEBHOOK_PATH,
+      signatureStatus: 'invalid',
+      object: 'webhook_verify',
+      eventCount: 0,
+      actionOutcome: 'SIGNATURE_FAILED',
+      replyStatus: '403_rejected',
+      detail: mismatchDetail,
+    });
+    await flushWebhookReceiptWrites();
 
     return res.status(403).json({
       error: 'Webhook verification failed: invalid hub.mode or hub.verify_token.',
     });
   });
 
+  function mapActionToOutcome(action: ParsedMessagingEventAction): IgWebhookActionOutcome {
+    if (action.kind === 'pairing') {
+      return action.pairingSuccess ? 'PAIRED_SUCCESS' : 'CODE_NOT_FOUND_OR_EXPIRED';
+    }
+    if (action.kind === 'queued_media') {
+      return 'REEL_INGESTED';
+    }
+    if (action.kind === 'unpaired_media') {
+      return 'UNPAIRED_SENDER';
+    }
+    if (action.kind === 'ignored' && action.reason === 'is_echo') {
+      return 'IGNORED_ECHO';
+    }
+    return 'NO_ACTIONABLE_EVENT';
+  }
+
   /**
    * POST /api/webhooks/instagram
    * Strictly HMAC-verified official Instagram Messaging webhook receiver.
-   * Supports both `entry[].messaging[]` and Unified Login `entry[].changes[]` (`field === "messages"`).
+   * Supports BOTH `body.object === "instagram"` AND `body.object === "page"`,
+   * and BOTH `entry[].messaging[]` and Unified Login `entry[].changes[]` (`field === "messages"`).
    */
   router.post('/api/webhooks/instagram', async (req: RawBodyRequest, res: Response) => {
-    const signatureHeader =
+    const signatureHeader256 =
       req.header('x-hub-signature-256') || req.header('X-Hub-Signature-256');
+    const signatureHeaderSha1 =
+      req.header('x-hub-signature') || req.header('X-Hub-Signature');
     const cfg = await getInstagramBotConfig();
+    const namedAppSecrets = getNamedInstagramAppSecrets(cfg.app_secret);
 
-    const isValidHmac = verifyMetaWebhookSignature({
+    const sigCheck = verifyMetaWebhookSignatureAcrossSecrets({
       rawBody: req.rawBody,
-      signatureHeader,
-      appSecret: cfg.app_secret,
+      signatureHeader256,
+      signatureHeaderSha1,
+      namedSecrets: namedAppSecrets,
     });
 
-    if (!isValidHmac) {
-      const signatureDetail = !cfg.app_secret
-        ? 'missing_app_secret'
-        : !signatureHeader
-          ? 'missing_signature_header'
-          : !req.rawBody
-            ? 'missing_raw_body'
-            : 'hmac_mismatch';
+    if (!sigCheck.valid) {
+      const signatureDetail = sigCheck.detail;
 
-      console.warn('[Instagram Webhook] X-Hub-Signature-256 verification failed:', {
+      console.warn('[Instagram Webhook] Signature verification failed:', {
         detail: signatureDetail,
-        hasAppSecret: Boolean(cfg.app_secret),
-        hasSignatureHeader: Boolean(signatureHeader),
+        signatureStatus: sigCheck.signatureStatus,
+        configuredSecretAliases: namedAppSecrets.map((s) => s.envName),
+        hasSignatureHeader: Boolean(signatureHeader256 || signatureHeaderSha1),
         rawBodyBytes: req.rawBody ? req.rawBody.byteLength : 0,
+      });
+
+      recordWebhookReceipt({
+        method: 'POST',
+        path: req.path || LIVE_WEBHOOK_PATH,
+        signatureStatus: sigCheck.signatureStatus,
+        matchedSecretEnv: sigCheck.signatureStatus === 'invalid' ? 'SIGNATURE_MISMATCH' : null,
+        object:
+          req.body && typeof req.body === 'object' && typeof (req.body as Record<string, unknown>).object === 'string'
+            ? String((req.body as Record<string, unknown>).object)
+            : null,
+        eventCount: 0,
+        actionOutcome: 'SIGNATURE_FAILED',
+        dbWriteStatus: 'skipped',
+        replyStatus: '401_rejected',
+        detail: signatureDetail,
       });
 
       await recordInstagramWebhookLog({
         http_status: 401,
         signature_valid: false,
-        signature_detail: signatureDetail,
+        signature_detail:
+          signatureDetail === 'SIGNATURE_MISMATCH' ? 'hmac_mismatch' : signatureDetail,
         action_kind: 'signature_rejected',
         outbound_reply_status: 'skipped',
         payload_format: 'unknown',
       });
+      await flushWebhookReceiptWrites();
 
       return res.status(401).json({
         error: 'Invalid or missing X-Hub-Signature-256 webhook signature.',
@@ -919,9 +1160,22 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
 
     const body =
       req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-    if (body.object !== 'instagram') {
+    const bodyObject = typeof body.object === 'string' ? body.object.trim().toLowerCase() : '';
+    if (bodyObject !== 'instagram' && bodyObject !== 'page') {
       console.warn('[Instagram Webhook] Unsupported webhook object received:', {
-        object: typeof body.object === 'string' ? body.object : typeof body.object,
+        object: bodyObject || typeof body.object,
+      });
+      recordWebhookReceipt({
+        method: 'POST',
+        path: req.path || LIVE_WEBHOOK_PATH,
+        signatureStatus: sigCheck.signatureStatus,
+        matchedSecretEnv: sigCheck.matchedSecretEnv,
+        object: bodyObject || null,
+        eventCount: 0,
+        actionOutcome: 'NO_ACTIONABLE_EVENT',
+        dbWriteStatus: 'skipped',
+        replyStatus: '400_unsupported_object',
+        detail: `unsupported_object:${String(body.object ?? 'empty').slice(0, 40)}`,
       });
       await recordInstagramWebhookLog({
         http_status: 400,
@@ -931,8 +1185,9 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
         outbound_reply_status: 'skipped',
         payload_format: 'unknown',
       });
+      await flushWebhookReceiptWrites();
       return res.status(400).json({
-        error: 'Unsupported webhook object type (expected "instagram").',
+        error: 'Unsupported webhook object type (expected "instagram" or "page").',
       });
     }
 
@@ -941,15 +1196,23 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
       : [];
 
     const actions: ParsedMessagingEventAction[] = [];
+    const receiptIdsByActionIdx = new Map<number, string>();
+    const settledReplyByActionIdx = new Map<
+      number,
+      { replyStatus: string; detail?: string }
+    >();
     let sawMessaging = false;
     let sawChanges = false;
+    let totalExtractedEvents = 0;
 
     for (const entry of entries) {
       const extracted = extractMessagingEventsFromWebhookEntry(entry);
       if (extracted.sawMessaging) sawMessaging = true;
       if (extracted.sawChanges) sawChanges = true;
+      totalExtractedEvents += extracted.events.length;
 
       for (const messagingEvent of extracted.events) {
+        const actionIndex = actions.length;
         const action = await handleInstagramMessagingEvent({
           messagingEvent,
           isSimulated: false,
@@ -957,6 +1220,18 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
           dnsLookup: options?.dnsLookup,
           fetchImpl: options?.fetchImpl,
           invokeModelFn: options?.invokeModelFn,
+          onAsyncReplySettled: (replyRes) => {
+            const patch = {
+              replyStatus: replyRes.sentLive ? 'sent' : replyRes.error ? 'failed' : 'skipped',
+              detail: replyRes.error ? `reply_error: ${replyRes.error}` : undefined,
+            };
+            const receiptId = receiptIdsByActionIdx.get(actionIndex);
+            if (receiptId) {
+              updateWebhookReceipt(receiptId, patch);
+            } else {
+              settledReplyByActionIdx.set(actionIndex, patch);
+            }
+          },
         });
         actions.push(action);
       }
@@ -971,21 +1246,77 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
             ? 'messaging'
             : 'unknown';
 
+    const resolveDbWriteStatus = (actionKind: ParsedMessagingEventAction['kind']): string => {
+      if (actionKind === 'pairing') {
+        const err =
+          getLastSupabaseErrorForTable('instagram_user_links') ||
+          getLastSupabaseErrorForTable('instagram_pairing_codes');
+        if (err) return `supabase_error: ${err}`;
+        if (isCloudSqlConfigured()) return 'cloud_sql_ok';
+        if (hasInstagramServiceRoleDb()) return 'supabase_ok';
+        return 'ram_only';
+      }
+      if (actionKind === 'queued_media') {
+        const err = getLastSupabaseErrorForTable('instagram_dm_inbox');
+        if (err) return `supabase_error: ${err}`;
+        if (isCloudSqlConfigured()) return 'cloud_sql_ok';
+        if (hasInstagramServiceRoleDb()) return 'supabase_ok';
+        return 'ram_only';
+      }
+      return 'none';
+    };
+
     if (actions.length === 0) {
+      recordWebhookReceipt({
+        method: 'POST',
+        path: req.path || LIVE_WEBHOOK_PATH,
+        signatureStatus: sigCheck.signatureStatus,
+        matchedSecretEnv: sigCheck.matchedSecretEnv,
+        object: bodyObject,
+        eventCount: totalExtractedEvents,
+        actionOutcome: 'NO_ACTIONABLE_EVENT',
+        dbWriteStatus: 'none',
+        replyStatus: 'skipped',
+        detail: `empty_entry (${payloadFormat})`,
+      });
       await recordInstagramWebhookLog({
         http_status: 200,
         signature_valid: true,
-        signature_detail: 'verified',
+        signature_detail: sigCheck.detail,
         action_kind: 'empty_entry',
         outbound_reply_status: 'skipped',
         payload_format: payloadFormat,
       });
     } else {
-      for (const action of actions) {
+      for (let i = 0; i < actions.length; i += 1) {
+        const action = actions[i];
+        const outcome = mapActionToOutcome(action);
+        const earlyReply = settledReplyByActionIdx.get(i);
+        const dbWriteStatus = resolveDbWriteStatus(action.kind);
+        const receipt = recordWebhookReceipt({
+          method: 'POST',
+          path: req.path || LIVE_WEBHOOK_PATH,
+          signatureStatus: sigCheck.signatureStatus,
+          matchedSecretEnv: sigCheck.matchedSecretEnv,
+          object: bodyObject,
+          eventCount: totalExtractedEvents,
+          senderId: action.senderIgsid || null,
+          extractedCode: action.matchedCode || null,
+          actionOutcome: outcome,
+          dbWriteStatus,
+          replyStatus: earlyReply?.replyStatus || action.outboundReplyStatus || 'skipped',
+          detail:
+            earlyReply?.detail ||
+            action.outboundReplyError ||
+            action.reason ||
+            (action.matchedReelUrl ? 'shared_reel_queued' : payloadFormat),
+        });
+        receiptIdsByActionIdx.set(i, receipt.id);
+
         await recordInstagramWebhookLog({
           http_status: 200,
           signature_valid: true,
-          signature_detail: 'verified',
+          signature_detail: sigCheck.detail,
           sender_igsid: action.senderIgsid || null,
           matched_code: action.matchedCode || null,
           matched_reel_url: action.matchedReelUrl || null,
@@ -996,6 +1327,8 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
         });
       }
     }
+
+    await flushWebhookReceiptWrites();
 
     return res.status(200).json({
       received: true,
@@ -1164,7 +1497,8 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
         .map((r) => r.text);
 
       const resolvedHandle = maskedConfig.botHandle || DEFAULT_INSTAGRAM_BOT_HANDLE;
-      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
       return res.json({
         botHandle: resolvedHandle,
         botDmUrl: `https://ig.me/m/${encodeURIComponent(resolvedHandle)}`,
@@ -1249,6 +1583,7 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
           : 'all';
 
       const items = await listInstagramDmInboxItems(userId, { filter });
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       return res.json({
         items,
       });
@@ -1353,6 +1688,50 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
   );
 
   /**
+   * POST /api/instagram/inbox/:id/refresh-thumbnail
+   * Resolves the real Instagram Reel cover image via ScrapeCreators, mirrors it to Cloudflare R2,
+   * and updates `instagram_dm_inbox.thumbnail_url` so legacy fake SVG or missing thumbnails backfill cleanly.
+   */
+  router.post(
+    '/api/instagram/inbox/:id/refresh-thumbnail',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      const userId = req.verifiedActor!.id;
+      const id = String(req.params.id || '').trim();
+      const existing = await getInstagramDmInboxItemById(userId, id);
+      if (!existing) {
+        return res.status(404).json({ error: 'Inbox item not found.' });
+      }
+
+      if (!existing.source_url) {
+        return res.json({ item: existing, refreshed: false });
+      }
+
+      const resolvedThumb = await resolveAndMirrorDmReelThumbnail({
+        sourceUrl: existing.source_url,
+        inboxItemId: existing.id,
+        mid: existing.mid,
+      });
+
+      // Clear any legacy fake SVG data URL even if upstream Reel is unavailable
+      const nextThumbnailUrl =
+        resolvedThumb ||
+        (existing.thumbnail_url && !existing.thumbnail_url.startsWith('data:image/svg+xml')
+          ? existing.thumbnail_url
+          : null);
+
+      const updated = await updateInstagramDmInboxItemSystem(existing.id, {
+        thumbnail_url: nextThumbnailUrl,
+      });
+
+      return res.json({
+        item: updated || { ...existing, thumbnail_url: nextThumbnailUrl },
+        refreshed: Boolean(resolvedThumb),
+      });
+    }
+  );
+
+  /**
    * DELETE /api/instagram/inbox/:id
    */
   router.delete(
@@ -1384,6 +1763,82 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
       const masked = await getMaskedInstagramBotConfig();
       return res.json({
         config: masked,
+      });
+    }
+  );
+
+  /**
+   * GET /api/instagram/dm/webhook-diagnostics
+   * Admin-only live webhook receipt monitor, masked secret tails, and live Supabase table health probe.
+   * Strictly gated by `requireVerifiedAdmin` — never exposes raw tokens, secrets, or DM bodies.
+   */
+  router.get(
+    '/api/instagram/dm/webhook-diagnostics',
+    requireVerifiedAdmin,
+    async (req: AuthRequest, res: Response) => {
+      const rawLimit = Number(req.query.limit);
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(20, Math.floor(rawLimit)) : 20;
+      const [cfg, masked, supabaseTableCheck, persistedReceipts] = await Promise.all([
+        getInstagramBotConfig(),
+        getMaskedInstagramBotConfig(),
+        probeInstagramSupabaseTables(),
+        listWebhookReceiptsPersisted(limit),
+      ]);
+      const configuredSecrets = getConfiguredInstagramAppSecrets(cfg.app_secret);
+      const configuredVerifyTokens = getConfiguredInstagramVerifyTokens(cfg.webhook_verify_token);
+      const secrets = getInstagramSecretsMaskedSummary(cfg);
+      const recentReceipts = persistedReceipts.receipts;
+      const pairingStoreMode: 'supabase_service_role' | 'cloud_sql' | 'ram_fallback' =
+        supabaseTableCheck.ok
+          ? 'supabase_service_role'
+          : isCloudSqlConfigured()
+            ? 'cloud_sql'
+            : 'ram_fallback';
+
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      return res.json({
+        webhookUrl: LIVE_WEBHOOK_CALLBACK_URL,
+        callbackUrl: LIVE_WEBHOOK_CALLBACK_URL,
+        webhookPath: LIVE_WEBHOOK_PATH,
+        secrets,
+        pairingStoreMode,
+        receiptsSource: persistedReceipts.source,
+        supabaseTableCheck,
+        config: {
+          hasVerifyToken: configuredVerifyTokens.length > 0,
+          hasAppSecret: configuredSecrets.length > 0,
+          hasAccessToken: masked.hasAccessToken,
+          hasServiceRoleDb: supabaseTableCheck.ok || isCloudSqlConfigured(),
+          webhookPath: LIVE_WEBHOOK_PATH,
+          botHandle: masked.botHandle,
+          tokenApiMode: masked.tokenApiMode,
+        },
+        recentReceipts,
+        receipts: recentReceipts,
+      });
+    }
+  );
+
+  /**
+   * POST /api/instagram/dm/sync-env
+   * Admin-only live refresh of Meta/Instagram env vars from Doppler into `process.env`
+   * (never modifies GEMINI_API_KEY and never returns raw secrets).
+   */
+  router.post(
+    '/api/instagram/dm/sync-env',
+    requireVerifiedAdmin,
+    async (_req: AuthRequest, res: Response) => {
+      const result = await syncMetaEnvFromDoppler({ fetchImpl: options?.fetchImpl });
+      const cfg = await getInstagramBotConfig();
+      const secrets = getInstagramSecretsMaskedSummary(cfg);
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      return res.status(result.ok ? 200 : 400).json({
+        ok: result.ok,
+        updatedKeys: result.updatedKeys,
+        checkedKeys: result.checkedKeys,
+        secrets,
+        ...(result.error ? { error: result.error } : {}),
       });
     }
   );
@@ -1465,24 +1920,43 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
 
   /**
    * POST /api/admin/instagram/test
-   * Auto-selects the Meta Graph API host based on token prefix:
+   * Auto-selects the Meta Graph API host based on sanitized token prefix:
    * - `EAA...` (Unified Login): `GET https://graph.facebook.com/v27.0/{numericIgAccountId}?fields=id,username`
-   * - `IGAA...` (Legacy Instagram Login): `GET https://graph.instagram.com/v21.0/me?fields=id,username`
+   * - `IGAA...` / `IGQ...` (Instagram Login): `GET https://graph.instagram.com/v21.0/me?fields=id,username`
+   * Automatically strips quotes / `Bearer ` / whitespace, ignores masked placeholders (`••••`/`****`),
+   * and falls back once to the Doppler env token if a stale saved DB token fails OAuth parsing.
    */
   router.post(
     '/api/admin/instagram/test',
-    requireVerifiedAdmin,
+    resolveAdminGate,
     async (req: AuthRequest, res: Response) => {
       const body =
         req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
       const cfg = await getInstagramBotConfig();
 
-      const candidateToken =
-        typeof body.accessToken === 'string' &&
-        body.accessToken.trim() &&
-        !body.accessToken.trim().startsWith('••••')
-          ? body.accessToken.trim()
-          : cfg.access_token;
+      const requestOverrideToken = sanitizeInstagramAccessToken(body.accessToken);
+      const savedConfigToken = sanitizeInstagramAccessToken(cfg.access_token);
+      const dopplerEnvToken = getEnvInstagramAccessToken();
+
+      type InstagramTestTokenSource =
+        | 'request_override'
+        | 'saved_db'
+        | 'doppler_env'
+        | 'doppler_env_fallback';
+      let candidateToken = '';
+      let tokenSource: InstagramTestTokenSource = 'saved_db';
+
+      if (requestOverrideToken) {
+        candidateToken = requestOverrideToken;
+        tokenSource = 'request_override';
+      } else if (savedConfigToken) {
+        candidateToken = savedConfigToken;
+        tokenSource =
+          dopplerEnvToken && savedConfigToken === dopplerEnvToken ? 'doppler_env' : 'saved_db';
+      } else if (dopplerEnvToken) {
+        candidateToken = dopplerEnvToken;
+        tokenSource = 'doppler_env';
+      }
 
       const candidateIgAccountId =
         typeof body.igAccountId === 'string' && body.igAccountId.trim()
@@ -1497,63 +1971,176 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
         });
       }
 
-      const target = resolveInstagramGraphApiTarget({
-        accessToken: candidateToken,
-        igAccountId: candidateIgAccountId,
-      });
       const fetchFn = options?.fetchImpl ?? fetch;
 
-      try {
-        const apiRes = await fetchFn(target.profileTestEndpoint, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${candidateToken}`,
-            Accept: 'application/json',
-          },
+      const probeToken = async (
+        tokenToProbe: string,
+        source: InstagramTestTokenSource
+      ): Promise<
+        | {
+            ok: true;
+            igAccountId: string;
+            username: string;
+            apiMode: string;
+            apiBaseUrl: string;
+            detectedPrefix: string;
+            tokenSource: InstagramTestTokenSource;
+            tokenMasked: string;
+            message: string;
+          }
+        | {
+            ok: false;
+            apiMode: string;
+            apiBaseUrl: string;
+            detectedPrefix: string;
+            tokenSource: InstagramTestTokenSource;
+            tokenMasked: string;
+            error: string;
+            isOAuthParseFailure: boolean;
+          }
+      > => {
+        const probeTarget = resolveInstagramGraphApiTarget({
+          accessToken: tokenToProbe,
+          igAccountId: candidateIgAccountId,
         });
+        const tokenMasked = maskSecretToken(tokenToProbe);
 
-        const data = (await apiRes.json().catch(() => ({}))) as Record<string, unknown>;
-        if (!apiRes.ok) {
-          const metaErr =
-            data.error && typeof data.error === 'object'
-              ? String((data.error as Record<string, unknown>).message || `HTTP ${apiRes.status}`)
-              : `Meta Graph API returned HTTP ${apiRes.status}`;
-          return res.status(200).json({
-            connected: false,
-            apiMode: target.apiMode,
-            apiBaseUrl: target.baseUrl,
-            error: metaErr,
-          });
+        if (!probeTarget.tokenPrefixValid) {
+          return {
+            ok: false,
+            apiMode: probeTarget.apiMode,
+            apiBaseUrl: probeTarget.baseUrl,
+            detectedPrefix: probeTarget.detectedPrefix,
+            tokenSource: source,
+            tokenMasked,
+            error:
+              'Unrecognized Meta access token format (expected EAA... for Unified Login or IGAA.../IGQ... for Instagram Login). Check for truncated, masked, or placeholder values in Studio Settings or Doppler.',
+            isOAuthParseFailure: true,
+          };
         }
 
-        const igId = typeof data.id === 'string' && data.id.trim() ? data.id.trim() : target.igAccountId;
-        const username = typeof data.username === 'string' && data.username.trim()
-          ? data.username.trim()
-          : cfg.bot_handle;
-        const modeLabel =
-          target.apiMode === 'unified_login'
-            ? 'Unified Login · graph.facebook.com/v27.0'
-            : 'Instagram Login · graph.instagram.com/v21.0';
+        try {
+          const apiRes = await fetchFn(probeTarget.profileTestEndpoint, {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${tokenToProbe}`,
+              Accept: 'application/json',
+            },
+          });
 
+          const data = (await apiRes.json().catch(() => ({}))) as Record<string, unknown>;
+          if (!apiRes.ok) {
+            const errObj =
+              data.error && typeof data.error === 'object'
+                ? (data.error as Record<string, unknown>)
+                : null;
+            const metaErr = errObj
+              ? String(errObj.message || `HTTP ${apiRes.status}`)
+              : `Meta Graph API returned HTTP ${apiRes.status}`;
+            const metaCode = errObj ? Number(errObj.code) : NaN;
+            const isOAuthParseFailure =
+              metaCode === 190 ||
+              /cannot parse access token|invalid oauth access token/i.test(metaErr);
+            return {
+              ok: false,
+              apiMode: probeTarget.apiMode,
+              apiBaseUrl: probeTarget.baseUrl,
+              detectedPrefix: probeTarget.detectedPrefix,
+              tokenSource: source,
+              tokenMasked,
+              error: metaErr,
+              isOAuthParseFailure,
+            };
+          }
+
+          const igId =
+            typeof data.id === 'string' && data.id.trim()
+              ? data.id.trim()
+              : probeTarget.igAccountId;
+          const username =
+            typeof data.username === 'string' && data.username.trim()
+              ? data.username.trim()
+              : cfg.bot_handle;
+          const modeLabel =
+            probeTarget.apiMode === 'unified_login'
+              ? 'Unified Login · graph.facebook.com/v27.0'
+              : 'Instagram Login · graph.instagram.com/v21.0';
+
+          return {
+            ok: true,
+            igAccountId: igId,
+            username,
+            apiMode: probeTarget.apiMode,
+            apiBaseUrl: probeTarget.baseUrl,
+            detectedPrefix: probeTarget.detectedPrefix,
+            tokenSource: source,
+            tokenMasked,
+            message: `Connected as @${username} (${modeLabel})`,
+          };
+        } catch (err) {
+          return {
+            ok: false,
+            apiMode: probeTarget.apiMode,
+            apiBaseUrl: probeTarget.baseUrl,
+            detectedPrefix: probeTarget.detectedPrefix,
+            tokenSource: source,
+            tokenMasked,
+            error:
+              err instanceof Error
+                ? err.message
+                : `Unable to reach ${probeTarget.baseUrl}.`,
+            isOAuthParseFailure: false,
+          };
+        }
+      };
+
+      const primaryResult = await probeToken(candidateToken, tokenSource);
+      if (primaryResult.ok) {
         return res.json({
           connected: true,
-          igAccountId: igId,
-          username,
-          apiMode: target.apiMode,
-          apiBaseUrl: target.baseUrl,
-          message: `Connected as @${username} (${modeLabel})`,
-        });
-      } catch (err) {
-        return res.status(200).json({
-          connected: false,
-          apiMode: target.apiMode,
-          apiBaseUrl: target.baseUrl,
-          error:
-            err instanceof Error
-              ? err.message
-              : `Unable to reach ${target.baseUrl}.`,
+          igAccountId: primaryResult.igAccountId,
+          username: primaryResult.username,
+          apiMode: primaryResult.apiMode,
+          apiBaseUrl: primaryResult.apiBaseUrl,
+          detectedPrefix: primaryResult.detectedPrefix,
+          tokenSource: primaryResult.tokenSource,
+          tokenMasked: primaryResult.tokenMasked,
+          message: primaryResult.message,
         });
       }
+
+      // If a stale/corrupt saved DB token failed OAuth parsing, retry once with the Doppler env token.
+      if (
+        primaryResult.isOAuthParseFailure &&
+        tokenSource === 'saved_db' &&
+        dopplerEnvToken &&
+        dopplerEnvToken !== candidateToken
+      ) {
+        const fallbackResult = await probeToken(dopplerEnvToken, 'doppler_env_fallback');
+        if (fallbackResult.ok) {
+          return res.json({
+            connected: true,
+            igAccountId: fallbackResult.igAccountId,
+            username: fallbackResult.username,
+            apiMode: fallbackResult.apiMode,
+            apiBaseUrl: fallbackResult.apiBaseUrl,
+            detectedPrefix: fallbackResult.detectedPrefix,
+            tokenSource: fallbackResult.tokenSource,
+            tokenMasked: fallbackResult.tokenMasked,
+            message: `${fallbackResult.message} (via Doppler env fallback)`,
+          });
+        }
+      }
+
+      return res.status(200).json({
+        connected: false,
+        apiMode: primaryResult.apiMode,
+        apiBaseUrl: primaryResult.apiBaseUrl,
+        detectedPrefix: primaryResult.detectedPrefix,
+        tokenSource: primaryResult.tokenSource,
+        tokenMasked: primaryResult.tokenMasked,
+        error: primaryResult.error,
+      });
     }
   );
 

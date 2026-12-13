@@ -5,7 +5,7 @@
  * with `net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin`.
  */
 
-import { getCachedResolvedReelPlayback } from './videoPrewarmer';
+import { getCachedResolvedReelPlayback } from './videoPrewarmer.ts';
 
 const INSTAGRAM_CDN_HOST_PATTERN =
   /(^|\.)(cdninstagram\.com|fbcdn\.net|instagram\.com)$|scontent/i;

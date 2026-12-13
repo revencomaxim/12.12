@@ -56,6 +56,7 @@ import {
   DEFAULT_GRAVITY_MASTER_PROMPT,
   GRAVITY_MASTER_PROMPT_STORAGE_KEY,
 } from '../utils/gravityPromptUtils';
+import { isAdminUser } from '../utils/adminAccess';
 
 interface StudioSettingsModalProps {
   open: boolean;
@@ -194,6 +195,8 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
   } | null>(null);
   const [isLoadingDiagnostics, setIsLoadingDiagnostics] = useState<boolean>(false);
   const [canManageProvider, setCanManageProvider] = useState<boolean>(false);
+  const isEffectiveAdmin =
+    !isGuestSession && (canManageProvider || isAdminUser(activeUserIdentity?.email));
   const [activeServerProvider, setActiveServerProvider] = useState<'ai_studio' | 'vertex_ai'>('ai_studio');
   const [activeProviderLabel, setActiveProviderLabel] = useState<string>('Google AI Studio');
   const [vertexPowerMode, setVertexPowerMode] = useState<boolean>(true);
@@ -702,11 +705,11 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
           ) : activeSettingsTab === 'integrations' ? (
             <div className="space-y-4" data-testid="settings-integrations-panel">
               <InstagramDmBotIntegrationsPanel
-                isAdmin={canManageProvider && !isGuestSession}
+                isAdmin={isEffectiveAdmin}
                 isGuestSession={isGuestSession}
                 onOpenDmInbox={handleOpenDmInbox}
               />
-              {canManageProvider && !isGuestSession && (
+              {isEffectiveAdmin && (
                 <InstagramDmBotSimulatorCard onOpenDmInbox={handleOpenDmInbox} />
               )}
             </div>
@@ -1955,7 +1958,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
                   })}
                 </div>
 
-                {canManageProvider && !isGuestSession && (
+                {isEffectiveAdmin && (
                   <div className="pt-3 border-t border-[#1A2830]">
                     <InstagramDmBotSimulatorCard onOpenDmInbox={handleOpenDmInbox} />
                   </div>
@@ -1966,7 +1969,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
 
           {/* Integrations: Instagram DM Bot */}
           <InstagramDmBotIntegrationsPanel
-            isAdmin={canManageProvider && !isGuestSession}
+            isAdmin={isEffectiveAdmin}
             isGuestSession={isGuestSession}
             onOpenDmInbox={handleOpenDmInbox}
           />

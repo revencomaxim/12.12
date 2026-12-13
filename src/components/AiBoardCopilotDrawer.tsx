@@ -1728,13 +1728,10 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             effectiveBoardScope === 'entire_board' && resolvedTurnIntent.mode === 'workspace'
               ? enrichedWorkspaceSummary
               : '',
-          creatorProfile:
-            resolvedTurnIntent.mode === 'workspace' ? creatorProfile || undefined : undefined,
+          creatorProfile: creatorProfile || undefined,
           creatorMemory:
             resolvedTurnIntent.mode === 'workspace' ? creatorMemory || undefined : undefined,
-          ...(creatorNervousSystemPrompt && resolvedTurnIntent.mode === 'workspace'
-            ? { creatorNervousSystemPrompt }
-            : {}),
+          ...(creatorNervousSystemPrompt ? { creatorNervousSystemPrompt } : {}),
           ...(referenceFormatFidelityPrompt && resolvedTurnIntent.mode === 'workspace'
             ? { referenceFormatFidelityPrompt }
             : {}),

@@ -4,6 +4,7 @@ import {
   addOrUpdateBadgeOnDesign,
   applyHookVariantToDeck,
   applyPanoramicSplitToSlides,
+  applyVisualKitToCarouselDeck,
   buildBrandKitFromSlideDesign,
   clearPanoramicGroupFromSlides,
   computePanoramicDrawRect,
@@ -286,3 +287,44 @@ test('Favorites filtering and Version Snapshot create/restore/delete + capping w
   const afterDelete = deleteDeckSnapshot(restored, v1Id);
   assert.equal(afterDelete.snapshots, undefined);
 });
+
+test('applyVisualKitToCarouselDeck applies aspectRatio, fonts, accents, scrim, watermark, and closing CTA immutably', () => {
+  const deck = createBlankCarouselDeck(5);
+  const originalTitle = deck.title;
+  const updated = applyVisualKitToCarouselDeck(
+    deck,
+    {
+      defaultAspectRatio: '3:4',
+      defaultSlideCount: 5,
+      fontPairingId: 'editorial-serif-luxury',
+      primaryAccentHex: '#F28C28',
+      secondaryAccentHex: '#2BB3C0',
+      scrimIntensity: 'deep',
+      watermarkHandle: '@northstar',
+      showWatermark: true,
+    },
+    { defaultCta: 'Comment KIT for the breakdown' }
+  );
+
+  assert.equal(deck.aspectRatio, '4:5'); // Input deck not mutated
+  assert.equal(updated.title, originalTitle);
+  assert.equal(updated.aspectRatio, '3:4');
+
+  const slide0 = updated.slides[0];
+  assert.equal(slide0.design?.scrim.opacity, 0.88);
+  assert.equal(
+    slide0.design?.textLayers.find((l) => l.role === 'headline')?.accentColor,
+    '#F28C28'
+  );
+  assert.equal(
+    slide0.design?.textLayers.find((l) => l.role === 'body')?.accentColor,
+    '#2BB3C0'
+  );
+  const watermarkBadge = slide0.design?.badges?.find((b) => b.id === 'badge-visual-kit-watermark');
+  assert.equal(watermarkBadge?.label, '@northstar');
+  assert.equal(watermarkBadge?.corner, 'top-left');
+
+  const closingSlide = updated.slides[updated.slides.length - 1];
+  assert.equal(closingSlide.bodyCopy, 'Comment KIT for the breakdown');
+});
+

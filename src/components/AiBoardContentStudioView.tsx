@@ -1,24 +1,26 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Archive,
+  AlignLeft,
+  ArrowRight,
+  Bookmark,
   Calendar,
+  Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Clock,
+  Copy,
+  FileText,
   Film,
-  GripVertical,
+  Hash,
   Layers,
-  LayoutGrid,
   Loader2,
   Mail,
-  PenTool,
-  Plus,
+  MessageSquare,
+  Package,
   Repeat2,
-  Send,
+  RotateCcw,
+  Search,
   Sparkles,
   Trash2,
-  TrendingUp,
   Wand2,
   Zap,
 } from 'lucide-react';
@@ -28,23 +30,44 @@ import {
   BrandProfile,
   ContentStudioSubTab,
   CopilotSelectedContext,
+  PackagingPlatformId,
+  PlatformPackFields,
   RepurposePack,
-  SocialPlatform,
   StudioPostProject,
 } from '../types/aiBoard';
-import { CalendarPlanItem, ScriptBlueprint } from '../types/script';
+import { CalendarPlanItem, IdeaNote, ScriptBlueprint, StyleDNA } from '../types/script';
 import { CarouselDeck } from '../utils/carouselUtils';
 import { aiFetch } from '../utils/aiClientUtils';
 import { toLocalDateKey } from '../utils/plannerUtils';
+import type { CreatorPersonalization } from '../types/creatorPersonalization';
+import { getDefaultCtaItem } from '../utils/creatorProfiles';
+import {
+  ActiveRepurposeTab,
+  MyContentPlatformFilter,
+  MyContentStatusFilter,
+  PACKAGING_PLATFORMS,
+  PACKAGING_PLATFORM_MAP,
+  REPURPOSE_OUTPUT_TARGETS,
+  RepurposeOutputTargetId,
+  buildImportableSources,
+  buildPackagingFieldsFromPost,
+  buildRepurposeVoiceAndStyleBlock,
+  buildStudioPostFromDesk,
+  buildStudioPostFromRepurposePack,
+  createEmptyPlatformPacksMap,
+  filterStudioPosts,
+  formatCopyablePlatformPack,
+  formatHashtagsLine,
+  formatInstagramLineBreaks,
+  formatScheduledChipDate,
+  mapActivePlatformsToPackagingIds,
+  normalizeRepurposeTab,
+  parseHashtagsInput,
+  parseStructuredPlatformPackResponse,
+  resolvePrimaryPlatform,
+  tightenHookLine,
+} from '../utils/repurposePackagingUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
-
-interface StudioDragPayload {
-  sourceType: 'output' | 'script' | 'carousel' | 'calendar' | 'post';
-  id: string;
-  title: string;
-  content: string;
-  dateKey?: string;
-}
 
 interface AiBoardContentStudioViewProps {
   activeBrand: BrandProfile;
@@ -55,6 +78,9 @@ interface AiBoardContentStudioViewProps {
   calendarTasks: CalendarPlanItem[];
   ultraEcoMode: boolean;
   studioPosts?: StudioPostProject[];
+  ideaNotes?: IdeaNote[];
+  styleProfiles?: StyleDNA[];
+  referenceBlueprints?: ScriptBlueprint[];
   onSaveStudioPost?: (post: StudioPostProject) => void;
   onUpdateStudioPostStatus?: (id: string, status: StudioPostProject['status']) => void;
   onDeleteStudioPost?: (id: string) => void;
@@ -65,6 +91,8 @@ interface AiBoardContentStudioViewProps {
   onSendToScriptStudio: (title: string, content: string) => void;
   onSendToCarouselStudio: (title: string, content: string) => void;
   onScheduleCalendarPost: (params: { dateKey: string; title: string; notes: string }) => void;
+  onSaveHooksToVault?: (params: { title: string; hooks: string[] }) => void;
+  onOpenTimelineCalendar?: (dateKey?: string) => void;
   onRescheduleCalendarTask?: (taskId: string, nextDateKey: string) => void;
   onDropItemToBoard?: (payload: {
     title: string;
@@ -74,23 +102,31 @@ interface AiBoardContentStudioViewProps {
   onSelectCopilotContext?: (ctx: CopilotSelectedContext) => void;
   onOpenExistingScript: (scriptId: string) => void;
   onOpenExistingCarousel: (deckId: string) => void;
+  personalization?: CreatorPersonalization | null;
+  isHydrating?: boolean;
 }
 
-const POST_CHANNELS: Array<{ id: SocialPlatform; label: string; short: string }> = [
-  { id: 'instagram', label: 'Instagram', short: 'IG' },
-  { id: 'tiktok', label: 'TikTok', short: 'TT' },
-  { id: 'youtube', label: 'YouTube', short: 'YT' },
-  { id: 'linkedin', label: 'LinkedIn', short: 'LI' },
-  { id: 'facebook', label: 'Facebook', short: 'FB' },
-  { id: 'x', label: 'X / Twitter', short: 'X' },
+const DEFAULT_SELECTED_TARGETS: RepurposeOutputTargetId[] = [
+  'reels',
+  'carousel',
+  'hooks',
+  'newsletter',
 ];
 
-const STATUS_BADGE_MAP: Record<StudioPostProject['status'], string> = {
-  draft: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
-  ready: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
-  scheduled: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35',
-  published: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
-  archived: 'bg-zinc-500/15 text-zinc-400 border-zinc-500/30',
+const STATUS_FILTERS: Array<{ id: MyContentStatusFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'draft', label: 'Draft' },
+  { id: 'ready', label: 'Ready' },
+  { id: 'scheduled', label: 'Scheduled' },
+];
+
+const PLATFORM_SHORT_MAP: Record<string, string> = {
+  instagram: 'IG',
+  tiktok: 'TT',
+  youtube: 'YT',
+  linkedin: 'LI',
+  x: 'X',
+  facebook: 'FB',
 };
 
 export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> = ({
@@ -99,47 +135,65 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
   activeBoardId,
   scripts,
   carouselDecks,
-  calendarTasks,
   ultraEcoMode,
   studioPosts: externalStudioPosts,
+  ideaNotes = [],
+  styleProfiles = [],
+  referenceBlueprints = [],
   onSaveStudioPost,
-  onUpdateStudioPostStatus,
   onDeleteStudioPost,
-  onOpenBoardById,
   initialSubTab = 'studio',
   initialRepurposeSeed,
   onConsumeRepurposeSeed,
   onSendToScriptStudio,
   onSendToCarouselStudio,
   onScheduleCalendarPost,
-  onRescheduleCalendarTask,
-  onDropItemToBoard,
+  onSaveHooksToVault,
+  onOpenTimelineCalendar,
   onSelectCopilotContext,
-  onOpenExistingScript,
-  onOpenExistingCarousel,
+  personalization = null,
+  isHydrating = false,
 }) => {
-  const [subTab, setSubTab] = useState<ContentStudioSubTab>(initialSubTab);
+  const defaultCtaText = useMemo(
+    () => (personalization ? getDefaultCtaItem(personalization)?.text || '' : ''),
+    [personalization]
+  );
+  const activePackagingPlatformIds = useMemo(
+    () =>
+      personalization?.channelsRhythm.activePlatforms?.length
+        ? mapActivePlatformsToPackagingIds(personalization.channelsRhythm.activePlatforms)
+        : PACKAGING_PLATFORMS.map((p) => p.id),
+    [personalization?.channelsRhythm.activePlatforms]
+  );
+  const [showAllPlatforms, setShowAllPlatforms] = useState(false);
+  const displayedPlatforms = useMemo(() => {
+    if (showAllPlatforms) return PACKAGING_PLATFORMS;
+    return PACKAGING_PLATFORMS.filter((p) => activePackagingPlatformIds.includes(p.id));
+  }, [showAllPlatforms, activePackagingPlatformIds]);
+  const [subTab, setSubTab] = useState<ActiveRepurposeTab>(() =>
+    normalizeRepurposeTab(initialSubTab)
+  );
+
+  // Sync incoming legacy/initial tab cleanly while dropping deprecated Calendar/Performance views
+  useEffect(() => {
+    setSubTab(normalizeRepurposeTab(initialSubTab));
+  }, [initialSubTab]);
 
   // Fallback internal studioPosts when caller does not supply state
-  const [internalPosts, setInternalPosts] = useState<StudioPostProject[]>(() => STARTER_STUDIO_POSTS);
+  const [internalPosts, setInternalPosts] = useState<StudioPostProject[]>(
+    () => STARTER_STUDIO_POSTS
+  );
   const studioPosts = externalStudioPosts ?? internalPosts;
+  const activeSavedPosts = useMemo(
+    () => studioPosts.filter((p) => p.status !== 'archived'),
+    [studioPosts]
+  );
 
   const upsertStudioPost = (post: StudioPostProject) => {
     if (onSaveStudioPost) {
       onSaveStudioPost(post);
     } else {
       setInternalPosts((prev) => [post, ...prev.filter((p) => p.id !== post.id)]);
-    }
-  };
-
-  const changePostStatus = (id: string, status: StudioPostProject['status']) => {
-    if (onUpdateStudioPostStatus) {
-      onUpdateStudioPostStatus(id, status);
-    } else {
-      const nowIso = new Date().toISOString();
-      setInternalPosts((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, status, updatedAt: nowIso } : p))
-      );
     }
   };
 
@@ -151,1863 +205,1889 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
     }
   };
 
-  // Post Composer state
-  const [editingPostId, setEditingPostId] = useState<string | null>(null);
-  const [composerTitle, setComposerTitle] = useState('');
-  const [composerText, setComposerText] = useState('');
-  const [composerChannels, setComposerChannels] = useState<SocialPlatform[]>(['instagram', 'tiktok']);
-  const [composerMediaKind, setComposerMediaKind] = useState<'image' | 'video' | 'script'>('video');
-  const [composerSchedDate, setComposerSchedDate] = useState(() => toLocalDateKey());
-  const [composerSchedTime, setComposerSchedTime] = useState('09:30');
-  const [isAssistingCopy, setIsAssistingCopy] = useState(false);
+  // Unified workspace source pool (Script Studio, AI Agent Board, Quick Notes, Carousels)
+  const importableSources = useMemo(
+    () =>
+      buildImportableSources({
+        scripts,
+        boards,
+        ideaNotes,
+        carouselDecks,
+      }),
+    [scripts, boards, ideaNotes, carouselDecks]
+  );
 
-  // My Content pipeline filter
-  const [pipelineFilter, setPipelineFilter] = useState<'all' | StudioPostProject['status']>('all');
-  // Verified post metric logger state (no fake/estimated numbers)
-  const [loggingMetricsPostId, setLoggingMetricsPostId] = useState<string | null>(null);
-  const [metricDraft, setMetricDraft] = useState<{
-    views: string;
-    likes: string;
-    comments: string;
-    saves: string;
-  }>({ views: '', likes: '', comments: '', saves: '' });
+  const groupedImportSources = useMemo(() => {
+    const groups: Record<string, typeof importableSources> = {
+      'Script Studio': [],
+      'AI Agent Board': [],
+      'Quick Notes': [],
+      Carousels: [],
+    };
+    for (const src of importableSources) {
+      if (groups[src.groupLabel]) {
+        groups[src.groupLabel].push(src);
+      }
+    }
+    return groups;
+  }, [importableSources]);
 
-  // Calendar view state
-  const [calendarMonthAnchor, setCalendarMonthAnchor] = useState(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
-  });
+  // Subtle toast & clipboard feedback state
+  const [toast, setToast] = useState<{
+    message: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const packagingDeskRef = useRef<HTMLElement | null>(null);
 
-  // Performance window
-  const [perfRange, setPerfRange] = useState<'7d' | '30d' | '90d'>('30d');
-
-  // Repurpose Pack state
-  const [sourceTitle, setSourceTitle] = useState('');
-  const [sourceContent, setSourceContent] = useState('');
-  const [isRepurposing, setIsRepurposing] = useState(false);
-  const [repurposeError, setRepurposeError] = useState<string | null>(null);
-  const [pack, setPack] = useState<RepurposePack | null>(null);
-
-  // Quick calendar schedule form
-  const [schedDate, setSchedDate] = useState(() => toLocalDateKey());
-  const [schedTitle, setSchedTitle] = useState('');
-  const [schedNotes, setSchedNotes] = useState('');
-
-  // Universal cross-studio drag-and-drop state
-  const [draggingItem, setDraggingItem] = useState<StudioDragPayload | null>(null);
-  const [activeDropZone, setActiveDropZone] = useState<string | null>(null);
-  const [dropFeedback, setDropFeedback] = useState<string | null>(null);
-
-  const showDropFeedback = (msg: string) => {
-    setDropFeedback(msg);
-    window.setTimeout(() => setDropFeedback((cur) => (cur === msg ? null : cur)), 2800);
+  const showToast = (message: string, actionLabel?: string, onAction?: () => void) => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    setToast({ message, actionLabel, onAction });
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 5000);
   };
 
   useEffect(() => {
-    if (initialRepurposeSeed && initialRepurposeSeed.content) {
-      setSourceTitle(initialRepurposeSeed.title);
-      setSourceContent(initialRepurposeSeed.content);
-      setComposerTitle(initialRepurposeSeed.title);
-      setComposerText(initialRepurposeSeed.content);
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const copyToClipboard = async (text: string, key: string, toastMsg = 'Copied ✓') => {
+    const clean = text.trim();
+    if (!clean) {
+      showToast('Nothing to copy yet.');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(clean);
+      setCopiedKey(key);
+      showToast(toastMsg);
+      window.setTimeout(() => {
+        setCopiedKey((prev) => (prev === key ? null : prev));
+      }, 2000);
+    } catch {
+      showToast('Clipboard blocked in this browser frame.');
+    }
+  };
+
+  // =========================================================================
+  // SECTION 1: MULTI-FORMAT REPURPOSE ENGINE STATE
+  // =========================================================================
+  const [repurposeTitle, setRepurposeTitle] = useState('');
+  const [repurposeInput, setRepurposeInput] = useState('');
+  const [importedSourceLabel, setImportedSourceLabel] = useState<string | null>(null);
+  const [selectedTargets, setSelectedTargets] = useState<RepurposeOutputTargetId[]>(
+    DEFAULT_SELECTED_TARGETS
+  );
+  const [applyVoiceDna, setApplyVoiceDna] = useState(true);
+  const [selectedStyleKey, setSelectedStyleKey] = useState<string>('');
+  const [isRepurposing, setIsRepurposing] = useState(false);
+  const [repurposeError, setRepurposeError] = useState<string | null>(null);
+  const [repurposePack, setRepurposePack] = useState<RepurposePack | null>(null);
+  const [hooksSavedToVault, setHooksSavedToVault] = useState(false);
+
+  // Absorb incoming repurpose seed from other sections (e.g. Board / Script Studio)
+  useEffect(() => {
+    if (initialRepurposeSeed) {
+      setRepurposeTitle(initialRepurposeSeed.title || '');
+      setRepurposeInput(initialRepurposeSeed.content || '');
+      setImportedSourceLabel(initialRepurposeSeed.title || 'Workspace Seed');
       setSubTab('studio');
       onConsumeRepurposeSeed?.();
     }
   }, [initialRepurposeSeed, onConsumeRepurposeSeed]);
 
-  const boardOutputs = useMemo(() => {
-    const out: Array<{ id: string; boardId: string; boardTitle: string; title: string; content: string; updatedAt: string }> = [];
-    for (const b of boards) {
-      if (b.deletedAt) continue;
-      for (const n of b.nodes) {
-        if ((n.kind === 'output' || n.kind === 'content-project') && (n.content.trim() || n.contentProjectData?.postText)) {
-          out.push({
-            id: n.id,
-            boardId: b.id,
-            boardTitle: b.title,
-            title: n.title,
-            content: n.contentProjectData?.postText || n.content,
-            updatedAt: n.updatedAt,
-          });
-        }
+  const resolvedStyleSelection = useMemo(() => {
+    if (!selectedStyleKey) return { styleProfile: null, referenceBlueprint: null };
+    if (selectedStyleKey.startsWith('style:')) {
+      const id = selectedStyleKey.slice(6);
+      return {
+        styleProfile: styleProfiles.find((s) => s.id === id) || null,
+        referenceBlueprint: null,
+      };
+    }
+    if (selectedStyleKey.startsWith('blueprint:')) {
+      const id = selectedStyleKey.slice(10);
+      return {
+        styleProfile: null,
+        referenceBlueprint: referenceBlueprints.find((b) => b.id === id) || null,
+      };
+    }
+    return { styleProfile: null, referenceBlueprint: null };
+  }, [selectedStyleKey, styleProfiles, referenceBlueprints]);
+
+  const toggleOutputTarget = (targetId: RepurposeOutputTargetId) => {
+    setSelectedTargets((prev) => {
+      if (prev.includes(targetId)) {
+        if (prev.length === 1) return prev; // always keep at least 1 output target active
+        return prev.filter((id) => id !== targetId);
       }
-    }
-    return out;
-  }, [boards]);
-
-  const formatScriptContent = (s: ScriptBlueprint) =>
-    s.timeline.map((b) => `${b.section}: ${b.spokenScript}`).join('\n\n') || s.title;
-
-  const formatCarouselContent = (d: CarouselDeck) =>
-    d.slides
-      .map((sl, i) => `Slide ${i + 1}: ${sl.headline || ''}\n${sl.bodyCopy || ''}`.trim())
-      .join('\n\n') || d.title;
-
-  const toggleChannel = (ch: SocialPlatform) => {
-    setComposerChannels((prev) =>
-      prev.includes(ch) ? (prev.length > 1 ? prev.filter((c) => c !== ch) : prev) : [...prev, ch]
-    );
+      return [...prev, targetId];
+    });
   };
 
-  const handleComposerAiAssist = async () => {
-    if (isAssistingCopy) return;
-    setIsAssistingCopy(true);
-    try {
-      const brandVoiceBlock = `Brand: ${activeBrand.name} (${activeBrand.handle})\nVoice: ${activeBrand.voiceSummary}\nStyle: ${activeBrand.speakingStyle}\nOffer: ${activeBrand.coreOffer}`;
-      const resp = await aiFetch('/api/agent/composer-assist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: composerTitle.trim() || `${activeBrand.name} Content Post`,
-          existingText: composerText.trim(),
-          channels: composerChannels,
-          brandVoiceBlock,
-          promptGoal: 'Write crisp, scroll-stopping, native platform copy with a strong 1-line hook and clear save/comment CTA.',
-        }),
-      });
-      const data = (await resp.json()) as { postText?: string; error?: string };
-      if (!resp.ok || !data.postText) throw new Error(data.error || 'Assist failed');
-      setComposerText(data.postText);
-      showDropFeedback(`Refined post copy in ${activeBrand.name}'s voice`);
-    } catch (err) {
-      showDropFeedback(err instanceof Error ? err.message : 'Unable to assist copy');
-    } finally {
-      setIsAssistingCopy(false);
-    }
+  const handleImportSourceToRepurpose = (sourceId: string) => {
+    if (!sourceId) return;
+    const found = importableSources.find((s) => s.id === sourceId);
+    if (!found) return;
+    setRepurposeTitle(found.title);
+    setRepurposeInput(found.content);
+    setImportedSourceLabel(`${found.groupLabel}: ${found.title}`);
+    setRepurposeError(null);
+    onSelectCopilotContext?.({
+      kind:
+        found.kind === 'script'
+          ? 'script'
+          : found.kind === 'carousel'
+            ? 'carousel'
+            : found.kind === 'note'
+              ? 'note'
+              : 'board-card',
+      title: found.title,
+      subtitle: found.groupLabel,
+      snippet: found.content.slice(0, 240),
+    });
   };
 
-  const handleSavePostAction = (status: StudioPostProject['status']) => {
-    const title = composerTitle.trim() || `${activeBrand.name} Post`;
-    const postText = composerText.trim();
-    if (!postText) {
-      showDropFeedback('Write or assist your post copy before saving.');
+  const handleRunRepurpose = async () => {
+    const cleanContent = repurposeInput.trim();
+    if (cleanContent.length < 20) {
+      setRepurposeError('Paste or import at least 20 characters of source text to multiply.');
       return;
     }
-    const nowIso = new Date().toISOString();
-    const post: StudioPostProject = {
-      id: editingPostId || `post-${Date.now()}`,
-      brandId: activeBrand.id,
-      ...(activeBoardId ? { boardId: activeBoardId } : {}),
-      title,
-      postText,
-      status,
-      targetChannels: composerChannels,
-      ...(status === 'scheduled'
-        ? { scheduledDateKey: composerSchedDate, scheduledTime: composerSchedTime }
-        : {}),
-      mediaKind: composerMediaKind,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-    upsertStudioPost(post);
-
-    if (status === 'scheduled') {
-      onScheduleCalendarPost({
-        dateKey: composerSchedDate,
-        title,
-        notes: `[${composerChannels.map((c) => c.toUpperCase()).join(' + ')} @ ${composerSchedTime}] ${postText.slice(0, 180)}`,
-      });
-      showDropFeedback(`Scheduled "${title}" for ${composerSchedDate} at ${composerSchedTime}`);
-    } else if (status === 'published') {
-      showDropFeedback(`Marked "${title}" as Published!`);
-    } else if (status === 'ready') {
-      showDropFeedback(`Moved "${title}" to Ready-to-Post queue`);
-    } else {
-      showDropFeedback(`Saved "${title}" as Draft`);
-    }
-
-    setEditingPostId(null);
-    setComposerTitle('');
-    setComposerText('');
-  };
-
-  const loadIntoComposer = (post: StudioPostProject) => {
-    setEditingPostId(post.id);
-    setComposerTitle(post.title);
-    setComposerText(post.postText);
-    setComposerChannels(post.targetChannels.length > 0 ? post.targetChannels : ['instagram']);
-    if (post.scheduledDateKey) setComposerSchedDate(post.scheduledDateKey);
-    if (post.scheduledTime) setComposerSchedTime(post.scheduledTime);
-    setSubTab('studio');
-  };
-
-  const serializeDragStart = (e: React.DragEvent, payload: StudioDragPayload) => {
-    setDraggingItem(payload);
-    try {
-      e.dataTransfer.setData('application/x-mr-content', JSON.stringify(payload));
-      e.dataTransfer.setData('text/plain', `${payload.title}\n\n${payload.content}`);
-      e.dataTransfer.effectAllowed = 'copyMove';
-    } catch {
-      // ignore synthetic DragEvent limitations
-    }
-  };
-
-  const readDropPayload = (e: React.DragEvent): StudioDragPayload | null => {
-    try {
-      const raw = e.dataTransfer?.getData('application/x-mr-content');
-      if (raw) {
-        const parsed = JSON.parse(raw) as StudioDragPayload;
-        if (parsed && parsed.title) return parsed;
-      }
-    } catch {
-      // fallback
-    }
-    return draggingItem;
-  };
-
-  const handleDropToTarget = (
-    target: 'ai-board' | 'scripts' | 'carousels' | 'calendar',
-    e: React.DragEvent
-  ) => {
-    e.preventDefault();
-    setActiveDropZone(null);
-    const payload = readDropPayload(e);
-    setDraggingItem(null);
-    if (!payload) return;
-
-    if (target === 'ai-board') {
-      onDropItemToBoard?.({
-        title: payload.title,
-        content: payload.content,
-        kind:
-          payload.sourceType === 'carousel'
-            ? 'carousel'
-            : payload.sourceType === 'calendar'
-              ? 'calendar'
-              : payload.sourceType === 'output'
-                ? 'output'
-                : 'note',
-      });
-      showDropFeedback(`Moved "${payload.title}" to YouTuMax AI Agent Board`);
-    } else if (target === 'scripts') {
-      if (payload.sourceType === 'script') {
-        showDropFeedback(`"${payload.title}" is already in Studio Scripts`);
-        return;
-      }
-      onSendToScriptStudio(payload.title, payload.content);
-      showDropFeedback(`Created Script Studio draft from "${payload.title}"`);
-    } else if (target === 'carousels') {
-      if (payload.sourceType === 'carousel') {
-        showDropFeedback(`"${payload.title}" is already in Carousel Decks`);
-        return;
-      }
-      onSendToCarouselStudio(payload.title, payload.content);
-      showDropFeedback(`Created Carousel Deck from "${payload.title}"`);
-    } else if (target === 'calendar') {
-      if (payload.sourceType === 'calendar' && onRescheduleCalendarTask) {
-        onRescheduleCalendarTask(payload.id, schedDate);
-        showDropFeedback(`Rescheduled "${payload.title}" to ${schedDate}`);
-      } else {
-        onScheduleCalendarPost({
-          dateKey: schedDate,
-          title: payload.title,
-          notes: `[${payload.sourceType.toUpperCase()}] ${payload.content.slice(0, 260)}`,
-        });
-        showDropFeedback(`Scheduled "${payload.title}" on ${schedDate}`);
-      }
-    }
-  };
-
-  const renderDropDock = () => (
-    <div
-      data-testid="content-studio-drop-dock"
-      className="rounded-2xl border border-dashed border-[var(--ab-border)] p-3.5 space-y-2.5"
-      style={{ backgroundColor: 'var(--ab-surface)' }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-xs font-medium flex items-center gap-2">
-          <GripVertical className="w-3.5 h-3.5 text-[var(--ab-accent)]" />
-          <span>
-            Drag any Post, Carousel, Script, Board Output, or Calendar Task onto a target:
-          </span>
-        </div>
-        {dropFeedback && (
-          <span
-            data-testid="content-studio-drop-feedback"
-            className="text-xs font-semibold text-[var(--ab-accent)]"
-          >
-            {dropFeedback}
-          </span>
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div
-          data-testid="drop-target-ai-board"
-          onDragOver={(e) => {
-            e.preventDefault();
-            setActiveDropZone('ai-board');
-          }}
-          onDragLeave={() => setActiveDropZone((z) => (z === 'ai-board' ? null : z))}
-          onDrop={(e) => handleDropToTarget('ai-board', e)}
-          className={`rounded-xl border-2 border-dashed px-3 py-2.5 transition-colors flex items-center gap-2 text-xs font-semibold ${
-            activeDropZone === 'ai-board'
-              ? 'border-[var(--ab-accent)] bg-[var(--ab-accent-soft)] text-[var(--ab-accent)]'
-              : 'border-[var(--ab-border)] text-[var(--ab-text)]'
-          }`}
-          style={activeDropZone === 'ai-board' ? undefined : { backgroundColor: 'var(--ab-surface-subtle)' }}
-        >
-          <LayoutGrid className="w-4 h-4 text-[var(--ab-accent)] shrink-0" />
-          <div className="min-w-0">
-            <div className="truncate">YouTuMax AI Agent Board</div>
-            <div className="text-[10px] font-normal text-[var(--ab-muted)] truncate">
-              Drop to wire into Chat
-            </div>
-          </div>
-        </div>
-
-        <div
-          data-testid="drop-target-scripts"
-          onDragOver={(e) => {
-            e.preventDefault();
-            setActiveDropZone('scripts');
-          }}
-          onDragLeave={() => setActiveDropZone((z) => (z === 'scripts' ? null : z))}
-          onDrop={(e) => handleDropToTarget('scripts', e)}
-          className={`rounded-xl border-2 border-dashed px-3 py-2.5 transition-colors flex items-center gap-2 text-xs font-semibold ${
-            activeDropZone === 'scripts'
-              ? 'border-[var(--ab-accent)] bg-[var(--ab-accent-soft)] text-[var(--ab-accent)]'
-              : 'border-[var(--ab-border)] text-[var(--ab-text)]'
-          }`}
-          style={activeDropZone === 'scripts' ? undefined : { backgroundColor: 'var(--ab-surface-subtle)' }}
-        >
-          <Film className="w-4 h-4 text-[var(--ab-accent)] shrink-0" />
-          <div className="min-w-0">
-            <div className="truncate">Studio Scripts</div>
-            <div className="text-[10px] font-normal text-[var(--ab-muted)] truncate">
-              Drop to adapt into script
-            </div>
-          </div>
-        </div>
-
-        <div
-          data-testid="drop-target-carousels"
-          onDragOver={(e) => {
-            e.preventDefault();
-            setActiveDropZone('carousels');
-          }}
-          onDragLeave={() => setActiveDropZone((z) => (z === 'carousels' ? null : z))}
-          onDrop={(e) => handleDropToTarget('carousels', e)}
-          className={`rounded-xl border-2 border-dashed px-3 py-2.5 transition-colors flex items-center gap-2 text-xs font-semibold ${
-            activeDropZone === 'carousels'
-              ? 'border-[var(--ab-accent)] bg-[var(--ab-accent-soft)] text-[var(--ab-accent)]'
-              : 'border-[var(--ab-border)] text-[var(--ab-text)]'
-          }`}
-          style={activeDropZone === 'carousels' ? undefined : { backgroundColor: 'var(--ab-surface-subtle)' }}
-        >
-          <Layers className="w-4 h-4 text-[var(--ab-accent)] shrink-0" />
-          <div className="min-w-0">
-            <div className="truncate">Carousel Decks</div>
-            <div className="text-[10px] font-normal text-[var(--ab-muted)] truncate">
-              Drop to turn into slides
-            </div>
-          </div>
-        </div>
-
-        <div
-          data-testid="drop-target-calendar"
-          onDragOver={(e) => {
-            e.preventDefault();
-            setActiveDropZone('calendar');
-          }}
-          onDragLeave={() => setActiveDropZone((z) => (z === 'calendar' ? null : z))}
-          onDrop={(e) => handleDropToTarget('calendar', e)}
-          className={`rounded-xl border-2 border-dashed px-3 py-2 transition-colors flex items-center justify-between gap-2 text-xs font-semibold ${
-            activeDropZone === 'calendar'
-              ? 'border-[var(--ab-accent)] bg-[var(--ab-accent-soft)] text-[var(--ab-accent)]'
-              : 'border-[var(--ab-border)] text-[var(--ab-text)]'
-          }`}
-          style={activeDropZone === 'calendar' ? undefined : { backgroundColor: 'var(--ab-surface-subtle)' }}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <Calendar className="w-4 h-4 text-[var(--ab-accent)] shrink-0" />
-            <div className="min-w-0">
-              <div className="truncate">Calendar</div>
-              <input
-                type="date"
-                aria-label="Target calendar drop date"
-                value={schedDate}
-                onChange={(e) => setSchedDate(e.target.value)}
-                onClick={(e) => e.stopPropagation()}
-                className="bg-transparent text-[10px] font-mono text-[var(--ab-muted)] focus:outline-none cursor-pointer"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  const filteredPosts = useMemo(() => {
-    if (pipelineFilter === 'all') return studioPosts;
-    return studioPosts.filter((p) => p.status === pipelineFilter);
-  }, [studioPosts, pipelineFilter]);
-
-  const readyPosts = useMemo(
-    () => studioPosts.filter((p) => p.status === 'ready' || p.status === 'draft'),
-    [studioPosts]
-  );
-
-  // Month calendar matrix
-  const monthDays = useMemo(() => {
-    const year = calendarMonthAnchor.getFullYear();
-    const month = calendarMonthAnchor.getMonth();
-    const firstDay = new Date(year, month, 1);
-    const startOffset = firstDay.getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const cells: Array<{ dateKey: string | null; dayNum: number | null }> = [];
-    for (let i = 0; i < startOffset; i++) cells.push({ dateKey: null, dayNum: null });
-    for (let d = 1; d <= daysInMonth; d++) {
-      const mm = String(month + 1).padStart(2, '0');
-      const dd = String(d).padStart(2, '0');
-      cells.push({ dateKey: `${year}-${mm}-${dd}`, dayNum: d });
-    }
-    return cells;
-  }, [calendarMonthAnchor]);
-
-  const todayKey = toLocalDateKey();
-
-  const performanceStats = useMemo(() => {
-    const cutoffDays = perfRange === '7d' ? 7 : perfRange === '30d' ? 30 : 90;
-    const cutoffTs = Date.now() - cutoffDays * 86400000;
-
-    const publishedPosts = studioPosts.filter(
-      (p) =>
-        p.status === 'published' &&
-        (new Date(p.updatedAt).getTime() >= cutoffTs || Number.isNaN(new Date(p.updatedAt).getTime()))
-    );
-    const loggedScripts = scripts.filter((s) => Boolean(s.performanceLog));
-
-    const postViews = publishedPosts.reduce((acc, p) => acc + (p.views || 0), 0);
-    const postLikes = publishedPosts.reduce((acc, p) => acc + (p.likes || 0), 0);
-    const postComments = publishedPosts.reduce((acc, p) => acc + (p.comments || 0), 0);
-    const postSaves = publishedPosts.reduce((acc, p) => acc + (p.saves || 0), 0);
-
-    const scriptViews = loggedScripts.reduce((acc, s) => acc + (s.performanceLog?.views || 0), 0);
-    const scriptSaves = loggedScripts.reduce((acc, s) => acc + (s.performanceLog?.saves || 0), 0);
-    const scriptFollowers = loggedScripts.reduce((acc, s) => acc + (s.performanceLog?.followersGained || 0), 0);
-
-    const hasVerifiedPostMetrics = publishedPosts.some(
-      (p) =>
-        (typeof p.views === 'number' && p.views > 0) ||
-        (typeof p.likes === 'number' && p.likes > 0) ||
-        (typeof p.comments === 'number' && p.comments > 0) ||
-        (typeof p.saves === 'number' && p.saves > 0)
-    );
-    const hasVerifiedMetrics = hasVerifiedPostMetrics || loggedScripts.length > 0;
-
-    return {
-      publishedPosts,
-      loggedScripts,
-      hasVerifiedMetrics,
-      totalViews: postViews + scriptViews,
-      totalLikesComments: postLikes + postComments,
-      totalSaves: postSaves + scriptSaves,
-      totalFollowers: scriptFollowers,
-    };
-  }, [studioPosts, scripts, perfRange]);
-
-  const startLoggingPostMetrics = (p: StudioPostProject) => {
-    setLoggingMetricsPostId(p.id);
-    setMetricDraft({
-      views: typeof p.views === 'number' && p.views > 0 ? String(p.views) : '',
-      likes: typeof p.likes === 'number' && p.likes > 0 ? String(p.likes) : '',
-      comments: typeof p.comments === 'number' && p.comments > 0 ? String(p.comments) : '',
-      saves: typeof p.saves === 'number' && p.saves > 0 ? String(p.saves) : '',
-    });
-  };
-
-  const saveLoggedPostMetrics = (p: StudioPostProject) => {
-    const parseNonNeg = (raw: string): number | undefined => {
-      const cleaned = raw.replace(/,/g, '').trim();
-      if (!cleaned) return undefined;
-      const n = Math.max(0, Math.round(Number(cleaned)));
-      return Number.isFinite(n) ? n : undefined;
-    };
-    upsertStudioPost({
-      ...p,
-      views: parseNonNeg(metricDraft.views),
-      likes: parseNonNeg(metricDraft.likes),
-      comments: parseNonNeg(metricDraft.comments),
-      saves: parseNonNeg(metricDraft.saves),
-      updatedAt: new Date().toISOString(),
-    });
-    setLoggingMetricsPostId(null);
-    showDropFeedback(`Saved verified metrics for "${p.title}"`);
-  };
-
-  const handleGenerateRepurpose = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (sourceContent.trim().length < 20 || isRepurposing) return;
-    setRepurposeError(null);
     setIsRepurposing(true);
+    setRepurposeError(null);
+    setHooksSavedToVault(false);
     try {
-      const brandVoiceBlock = `Brand: ${activeBrand.name} (${activeBrand.handle})\nVoice: ${activeBrand.voiceSummary}\nStyle: ${activeBrand.speakingStyle}\nAudience: ${activeBrand.targetAudience}\nOffer: ${activeBrand.coreOffer}`;
+      const voiceAndStyleBlock = buildRepurposeVoiceAndStyleBlock({
+        activeBrand,
+        applyVoiceDna,
+        styleProfile: resolvedStyleSelection.styleProfile,
+        referenceBlueprint: resolvedStyleSelection.referenceBlueprint,
+        contentOutputLanguage: personalization?.identityVoice.contentOutputLanguage,
+        tabooWords: personalization?.identityVoice.tabooWords,
+        hashtagStrategy: personalization?.channelsRhythm.hashtagStrategy,
+        defaultCta: defaultCtaText,
+      });
+
       const resp = await aiFetch('/api/board/repurpose', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sourceTitle: sourceTitle.trim() || `${activeBrand.name} Content Idea`,
-          sourceContent: sourceContent.trim(),
-          brandVoiceBlock,
+          sourceTitle: repurposeTitle.trim() || 'Creator Idea',
+          sourceContent: cleanContent,
+          brandVoiceBlock: voiceAndStyleBlock,
+          applyVoiceDna,
+          selectedTargets,
           ecoMode: ultraEcoMode,
         }),
       });
-      const data = (await resp.json()) as { pack?: RepurposePack; error?: string };
+      const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.pack) {
-        throw new Error(data.error || 'Repurpose Pack generation failed.');
+        throw new Error(data.error || 'Could not generate repurpose pack right now.');
       }
-      setPack(data.pack);
+      setRepurposePack(data.pack as RepurposePack);
+      showToast('Content pack generated.');
     } catch (err) {
-      setRepurposeError(err instanceof Error ? err.message : 'Unable to generate Repurpose Pack.');
+      setRepurposeError(err instanceof Error ? err.message : 'Repurpose generation failed.');
     } finally {
       setIsRepurposing(false);
     }
   };
 
-  const handleScheduleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!schedTitle.trim()) return;
-    onScheduleCalendarPost({
-      dateKey: schedDate,
-      title: schedTitle.trim(),
-      notes: schedNotes.trim(),
+  const handleSaveFullRepurposePack = () => {
+    if (!repurposePack) return;
+    const saved = buildStudioPostFromRepurposePack({
+      pack: repurposePack,
+      brandId: activeBrand.id,
+      boardId: activeBoardId,
+      selectedTargets,
     });
-    showDropFeedback(`Scheduled "${schedTitle.trim()}" for ${schedDate}`);
-    setSchedTitle('');
-    setSchedNotes('');
+    upsertStudioPost(saved);
+    showToast('Saved full pack to My Content', 'View My Content', () => setSubTab('my-content'));
   };
+
+  // =========================================================================
+  // SECTION 2: PLATFORM PACKAGING DESK STATE
+  // =========================================================================
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editingPostCreatedAt, setEditingPostCreatedAt] = useState<string | undefined>(undefined);
+  const [deskPlatform, setDeskPlatform] = useState<PackagingPlatformId>(
+    () => activePackagingPlatformIds[0] || 'instagram'
+  );
+  const [platformPacks, setPlatformPacks] = useState<
+    Record<PackagingPlatformId, PlatformPackFields>
+  >(() => createEmptyPlatformPacksMap());
+  const [deskSourceLabel, setDeskSourceLabel] = useState<string>('');
+  const [deskSourceContext, setDeskSourceContext] = useState<string>('');
+  const [deskSchedDate, setDeskSchedDate] = useState<string>(() => toLocalDateKey());
+  const [deskSchedTime, setDeskSchedTime] = useState<string>(
+    () => personalization?.channelsRhythm.defaultPostingTime || '11:00'
+  );
+  const [isGeneratingPack, setIsGeneratingPack] = useState(false);
+
+  useEffect(() => {
+    if (!editingPostId && !showAllPlatforms && !activePackagingPlatformIds.includes(deskPlatform)) {
+      setDeskPlatform(activePackagingPlatformIds[0] || 'instagram');
+    }
+  }, [activePackagingPlatformIds, deskPlatform, editingPostId, showAllPlatforms]);
+
+  useEffect(() => {
+    if (!editingPostId && personalization?.channelsRhythm.defaultPostingTime) {
+      setDeskSchedTime(personalization.channelsRhythm.defaultPostingTime);
+    }
+  }, [personalization?.channelsRhythm.defaultPostingTime, editingPostId]);
+
+  const activePlatformMeta = PACKAGING_PLATFORM_MAP[deskPlatform];
+  const activeDeskFields = platformPacks[deskPlatform];
+
+  const updateActiveDeskField = (field: keyof PlatformPackFields, value: string) => {
+    setPlatformPacks((prev) => ({
+      ...prev,
+      [deskPlatform]: {
+        ...prev[deskPlatform],
+        [field]: value,
+      },
+    }));
+  };
+
+  const resetPackagingDesk = () => {
+    setEditingPostId(null);
+    setEditingPostCreatedAt(undefined);
+    setPlatformPacks(createEmptyPlatformPacksMap());
+    setDeskSourceLabel('');
+    setDeskSourceContext('');
+    setDeskSchedDate(toLocalDateKey());
+    setDeskSchedTime(personalization?.channelsRhythm.defaultPostingTime || '11:00');
+  };
+
+  const loadContentIntoPackagingDesk = (params: {
+    platform?: PackagingPlatformId;
+    coverTitle: string;
+    caption: string;
+    pinnedComment?: string;
+    hashtags?: string;
+    sourceLabel: string;
+    sourceContext?: string;
+  }) => {
+    const targetPlatform = params.platform || deskPlatform;
+    setEditingPostId(null);
+    setEditingPostCreatedAt(undefined);
+    setDeskPlatform(targetPlatform);
+    setDeskSourceLabel(params.sourceLabel);
+    setDeskSourceContext(params.sourceContext || params.caption);
+    setPlatformPacks((prev) => ({
+      ...prev,
+      [targetPlatform]: {
+        coverTitle: params.coverTitle,
+        caption: params.caption,
+        pinnedComment: params.pinnedComment || prev[targetPlatform].pinnedComment || defaultCtaText,
+        hashtags: params.hashtags || prev[targetPlatform].hashtags,
+      },
+    }));
+    showToast(`Loaded into ${PACKAGING_PLATFORM_MAP[targetPlatform].label} Packaging Desk`);
+    window.requestAnimationFrame(() => {
+      packagingDeskRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleAttachSourceToDesk = (sourceId: string) => {
+    if (!sourceId) return;
+    if (sourceId === 'repurpose:active' && repurposePack) {
+      const firstReel = repurposePack.reelsScripts[0];
+      loadContentIntoPackagingDesk({
+        platform: deskPlatform,
+        coverTitle: firstReel?.hook || repurposePack.sourceTitle,
+        caption: firstReel
+          ? `${firstReel.hook}\n\n${firstReel.body}\n\n${firstReel.cta}`
+          : repurposePack.newsletterEmail?.body || '',
+        pinnedComment: firstReel?.cta || '',
+        sourceLabel: `Repurpose: ${repurposePack.sourceTitle}`,
+        sourceContext: JSON.stringify(repurposePack).slice(0, 3500),
+      });
+      return;
+    }
+    const found = importableSources.find((s) => s.id === sourceId);
+    if (!found) return;
+    loadContentIntoPackagingDesk({
+      platform: deskPlatform,
+      coverTitle: found.title,
+      caption: found.content.slice(0, activePlatformMeta.captionLimit),
+      sourceLabel: `${found.groupLabel}: ${found.title}`,
+      sourceContext: found.content,
+    });
+  };
+
+  const handleGeneratePlatformPack = async () => {
+    const topicHint =
+      activeDeskFields.coverTitle.trim() ||
+      repurposeTitle.trim() ||
+      deskSourceLabel ||
+      'Creator Post';
+    const rawContext =
+      deskSourceContext.trim() ||
+      activeDeskFields.caption.trim() ||
+      repurposeInput.trim() ||
+      topicHint;
+
+    if (rawContext.length < 6) {
+      showToast('Add a title, caption draft, or attach a source first.');
+      return;
+    }
+
+    setIsGeneratingPack(true);
+    try {
+      const voiceAndStyleBlock = buildRepurposeVoiceAndStyleBlock({
+        activeBrand,
+        applyVoiceDna,
+        styleProfile: resolvedStyleSelection.styleProfile,
+        referenceBlueprint: resolvedStyleSelection.referenceBlueprint,
+        contentOutputLanguage: personalization?.identityVoice.contentOutputLanguage,
+        tabooWords: personalization?.identityVoice.tabooWords,
+        hashtagStrategy: personalization?.channelsRhythm.hashtagStrategy,
+        defaultCta: defaultCtaText,
+      });
+
+      const resp = await aiFetch('/api/agent/composer-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          structuredPack: true,
+          platform: deskPlatform,
+          platformLabel: activePlatformMeta.label,
+          captionLimit: activePlatformMeta.captionLimit,
+          coverTitleLimit: activePlatformMeta.coverTitleLimit,
+          channels: [activePlatformMeta.label],
+          title: topicHint,
+          existingText: activeDeskFields.caption,
+          sourceContent: rawContext,
+          brandVoiceBlock: voiceAndStyleBlock,
+          applyVoiceDna,
+          hashtagStrategy: personalization?.channelsRhythm.hashtagStrategy,
+          contentOutputLanguage: applyVoiceDna
+            ? personalization?.identityVoice.contentOutputLanguage
+            : undefined,
+          tabooWords: applyVoiceDna ? personalization?.identityVoice.tabooWords : undefined,
+          defaultCta: applyVoiceDna ? defaultCtaText : undefined,
+          promptGoal: `Create a high-retention ${activePlatformMeta.label} packaging pack with hook/cover title, scannable caption, pinned first comment CTA, and discovery hashtags.`,
+          ecoMode: ultraEcoMode,
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.error || 'Platform pack generation failed.');
+      }
+      const parsed = parseStructuredPlatformPackResponse(data, topicHint);
+      setPlatformPacks((prev) => ({
+        ...prev,
+        [deskPlatform]: {
+          coverTitle: parsed.coverTitle || prev[deskPlatform].coverTitle,
+          caption: parsed.caption || prev[deskPlatform].caption,
+          pinnedComment: parsed.pinnedComment || prev[deskPlatform].pinnedComment,
+          hashtags: parsed.hashtags || prev[deskPlatform].hashtags,
+        },
+      }));
+      showToast(`Generated ${activePlatformMeta.label} pack.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not generate platform pack.');
+    } finally {
+      setIsGeneratingPack(false);
+    }
+  };
+
+  const handleSaveDeskPost = (status: 'draft' | 'ready' | 'scheduled') => {
+    const hasContent =
+      activeDeskFields.coverTitle.trim().length > 0 || activeDeskFields.caption.trim().length > 0;
+    if (!hasContent) {
+      showToast('Add a hook title or caption before saving.');
+      return;
+    }
+
+    const safeDateKey = deskSchedDate || toLocalDateKey();
+    const post = buildStudioPostFromDesk({
+      existingPostId: editingPostId,
+      existingCreatedAt: editingPostCreatedAt,
+      brandId: activeBrand.id,
+      boardId: activeBoardId,
+      activePlatform: deskPlatform,
+      platformPacks,
+      status,
+      scheduledDateKey: status === 'scheduled' ? safeDateKey : undefined,
+      scheduledTime: status === 'scheduled' ? deskSchedTime : undefined,
+      sourceLabel: deskSourceLabel || undefined,
+    });
+
+    upsertStudioPost(post);
+    setEditingPostId(post.id);
+    setEditingPostCreatedAt(post.createdAt);
+
+    if (status === 'scheduled') {
+      const formattedPack = formatCopyablePlatformPack(deskPlatform, activeDeskFields);
+      const timeSuffix = deskSchedTime ? ` (${deskSchedTime})` : '';
+      onScheduleCalendarPost({
+        dateKey: safeDateKey,
+        title: `[${activePlatformMeta.short}] ${post.title}${timeSuffix}`,
+        notes: formattedPack || post.postText,
+      });
+      showToast(
+        `Scheduled for ${formatScheduledChipDate(safeDateKey)}${deskSchedTime ? ` at ${deskSchedTime}` : ''} in Timeline & Calendar`,
+        onOpenTimelineCalendar ? 'Open Timeline' : 'View My Content',
+        () => {
+          if (onOpenTimelineCalendar) {
+            onOpenTimelineCalendar(safeDateKey);
+          } else {
+            setSubTab('my-content');
+          }
+        }
+      );
+      return;
+    }
+
+    showToast(
+      status === 'ready' ? 'Marked Ready in My Content' : 'Saved Draft to My Content',
+      'View My Content',
+      () => setSubTab('my-content')
+    );
+  };
+
+  // =========================================================================
+  // SECTION 3: MY CONTENT LIBRARY FILTERING & INLINE SCHEDULING
+  // =========================================================================
+  const [statusFilter, setStatusFilter] = useState<MyContentStatusFilter>('all');
+  const [platformFilter, setPlatformFilter] = useState<MyContentPlatformFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [inlineSchedulePostId, setInlineSchedulePostId] = useState<string | null>(null);
+  const [inlineScheduleDate, setInlineScheduleDate] = useState<string>(() => toLocalDateKey());
+
+  const filteredPosts = useMemo(
+    () =>
+      filterStudioPosts(activeSavedPosts, {
+        statusFilter,
+        platformFilter,
+        searchQuery,
+      }),
+    [activeSavedPosts, statusFilter, platformFilter, searchQuery]
+  );
+
+  const handleOpenPostInDesk = (post: StudioPostProject) => {
+    const hydrated = buildPackagingFieldsFromPost(post);
+    setEditingPostId(post.id);
+    setEditingPostCreatedAt(post.createdAt);
+    setDeskPlatform(hydrated.primaryPlatform);
+    setPlatformPacks(hydrated.platformPacks);
+    setDeskSourceLabel(post.sourceLabel || post.title);
+    setDeskSourceContext(post.postText || '');
+    if (post.scheduledDateKey) setDeskSchedDate(post.scheduledDateKey);
+    if (post.scheduledTime) setDeskSchedTime(post.scheduledTime);
+    setSubTab('studio');
+    window.requestAnimationFrame(() => {
+      packagingDeskRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleCopySavedPostPack = (post: StudioPostProject) => {
+    const hydrated = buildPackagingFieldsFromPost(post);
+    const fields = hydrated.platformPacks[hydrated.primaryPlatform];
+    const text = formatCopyablePlatformPack(hydrated.primaryPlatform, fields);
+    void copyToClipboard(text || post.postText, `post:${post.id}`, 'Copied pack ✓');
+  };
+
+  const handleQuickScheduleSavedPost = (post: StudioPostProject, dateKey: string) => {
+    const safeDate = dateKey || toLocalDateKey();
+    const primary = resolvePrimaryPlatform(post.targetChannels, post.primaryPlatform);
+    const hydrated = buildPackagingFieldsFromPost(post);
+    const formatted = formatCopyablePlatformPack(primary, hydrated.platformPacks[primary]);
+
+    upsertStudioPost({
+      ...post,
+      status: 'scheduled',
+      scheduledDateKey: safeDate,
+      updatedAt: new Date().toISOString(),
+    });
+    onScheduleCalendarPost({
+      dateKey: safeDate,
+      title: `[${PACKAGING_PLATFORM_MAP[primary].short}] ${post.title}`,
+      notes: formatted || post.postText,
+    });
+    setInlineSchedulePostId(null);
+    showToast(
+      `Scheduled for ${formatScheduledChipDate(safeDate)}`,
+      onOpenTimelineCalendar ? 'Open Timeline' : undefined,
+      onOpenTimelineCalendar ? () => onOpenTimelineCalendar(safeDate) : undefined
+    );
+  };
+
+  const coverTitleLength = activeDeskFields.coverTitle.length;
+  const captionLength = activeDeskFields.caption.length;
+  const coverTitleOverLimit = coverTitleLength > activePlatformMeta.coverTitleLimit;
+  const captionOverLimit = captionLength > activePlatformMeta.captionLimit;
+  const parsedHashtagsPreview = useMemo(
+    () => parseHashtagsInput(activeDeskFields.hashtags),
+    [activeDeskFields.hashtags]
+  );
+
+  const brandDisplayName = (activeBrand?.name || 'your creator').trim();
 
   return (
     <div
       data-testid="ai-board-content-studio-view"
-      className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 pb-20 lg:pb-8"
-      style={{ backgroundColor: 'var(--ab-canvas-bg)', color: 'var(--ab-text)' }}
+      className="w-full min-h-full px-4 sm:px-6 py-6 md:py-8 text-zinc-100"
     >
-      <div className="max-w-6xl mx-auto space-y-5">
-        {/* Header + 4-Tab Studio Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">Repurpose</h1>
-            <p className="text-xs sm:text-sm text-[var(--ab-muted)] mt-0.5">
-              Compose posts, repurpose scripts in {activeBrand.name}&apos;s voice, manage your pipeline, and schedule across channels.
+      {/* Centered Workspace Container */}
+      <div className="max-w-5xl mx-auto space-y-6">
+        {/* ============================================================
+            CENTERED HEADER + 2-TAB SEGMENTED GLASS PILL
+            ============================================================ */}
+        <header className="flex flex-col items-center text-center space-y-4">
+          <div className="space-y-1.5 max-w-2xl">
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-100">
+              Repurpose
+            </h1>
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              Turn one idea or script into multi-platform assets and publish-ready packs in{' '}
+              <span className="text-zinc-200 font-medium">{brandDisplayName}&apos;s</span> voice.
             </p>
           </div>
+
           <div
-            className="flex flex-wrap sm:inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--ab-border)] max-w-full"
-            style={{ backgroundColor: 'var(--ab-surface)' }}
+            role="tablist"
+            aria-label="Repurpose workspace tabs"
+            data-testid="repurpose-tab-bar"
+            className="inline-flex items-center p-1 rounded-2xl bg-[#111419]/90 border border-white/[0.08] shadow-[0_8px_28px_rgba(0,0,0,0.35)]"
           >
-            {(
-              [
-                ['studio', 'Studio Composer'],
-                ['my-content', 'My Content'],
-                ['calendar', 'Calendar'],
-                ['performance', 'Performance'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                data-testid={`content-studio-tab-${id}`}
-                onClick={() => setSubTab(id)}
-                className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
-                  subTab === id
-                    ? 'text-white'
-                    : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
-                }`}
-                style={subTab === id ? { backgroundColor: 'var(--ab-accent)' } : undefined}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* 1. STUDIO COMPOSER + MULTI-FORMAT REPURPOSE */}
-        {subTab === 'studio' && (
-          <div className="space-y-5">
-            {dropFeedback && (
-              <div className="rounded-xl border border-[var(--ab-accent)]/40 bg-[var(--ab-accent-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--ab-accent)]">
-                {dropFeedback}
-              </div>
-            )}
-
-            {/* Post Composer Card */}
-            <section
-              data-testid="content-studio-post-composer"
-              className="rounded-2xl border border-[var(--ab-border)] p-5 space-y-4"
-              style={{ backgroundColor: 'var(--ab-surface)' }}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'studio'}
+              data-testid="content-studio-tab-studio"
+              onClick={() => setSubTab('studio')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
+                subTab === 'studio'
+                  ? 'bg-[#F59E0B] text-black font-semibold shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+              }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <PenTool className="w-4 h-4 text-[var(--ab-accent)]" />
-                  <h2 className="text-sm font-semibold">
-                    {editingPostId ? 'Edit Studio Post' : 'Post Composer'}
-                  </h2>
+              <Repeat2 className="w-4 h-4" />
+              <span>Repurpose &amp; Package</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'my-content'}
+              data-testid="content-studio-tab-my-content"
+              onClick={() => setSubTab('my-content')}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
+                subTab === 'my-content'
+                  ? 'bg-[#F59E0B] text-black font-semibold shadow-sm'
+                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+              }`}
+            >
+              <Package className="w-4 h-4" />
+              <span>My Content</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums ${
+                  subTab === 'my-content'
+                    ? 'bg-black/15 text-black'
+                    : 'bg-white/[0.06] text-zinc-300'
+                }`}
+              >
+                {activeSavedPosts.length}
+              </span>
+            </button>
+          </div>
+        </header>
+
+        {/* Subtle Floating Toast */}
+        {toast && (
+          <div
+            role="status"
+            data-testid="repurpose-toast"
+            className="fixed bottom-20 md:bottom-8 right-6 z-[80] flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#111419]/95 border border-[#F59E0B]/40 text-zinc-100 text-xs font-medium shadow-[0_14px_36px_rgba(0,0,0,0.55)] backdrop-blur-md"
+          >
+            <CheckCircle2 className="w-4 h-4 text-[#F59E0B] shrink-0" />
+            <span>{toast.message}</span>
+            {toast.actionLabel && toast.onAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.onAction?.();
+                  setToast(null);
+                }}
+                className="ml-1 px-2.5 py-1 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 text-[#FBBF24] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {toast.actionLabel}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* ============================================================
+            TAB 1: REPURPOSE & PACKAGE
+            ============================================================ */}
+        {subTab === 'studio' && (
+          <div className="space-y-6">
+            {/* ----------------------------------------------------------
+                CARD 1: MULTI-FORMAT REPURPOSE ENGINE (PRIMARY STAR CARD)
+                ---------------------------------------------------------- */}
+            <section
+              data-testid="repurpose-engine-card"
+              className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.4)] p-5 sm:p-6 space-y-5"
+            >
+              {/* Card Header + Smart Source Importer */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center text-[#F59E0B] shrink-0">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <h2 className="text-base sm:text-lg font-semibold text-zinc-100">
+                      Multi-Format Repurpose Engine
+                    </h2>
+                  </div>
+                  <p className="text-xs text-zinc-400">
+                    Start from any workspace script, board output, note, or raw transcript — multiply into actionable drafts.
+                  </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {(boardOutputs.length > 0 || scripts.length > 0) && (
-                    <select
-                      aria-label="Pull draft from Board Output or Script"
-                      defaultValue=""
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (!val) return;
-                        const bo = boardOutputs.find((o) => `bo:${o.id}` === val);
-                        if (bo) {
-                          setComposerTitle(bo.title);
-                          setComposerText(bo.content);
-                          return;
-                        }
-                        const sc = scripts.find((s) => `sc:${s.id}` === val);
-                        if (sc) {
-                          setComposerTitle(sc.title);
-                          setComposerText(formatScriptContent(sc));
-                        }
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs cursor-pointer max-w-[230px]"
-                    >
-                      <option value="">Attach Board Output or Script...</option>
-                      {boardOutputs.slice(0, 8).map((o) => (
-                        <option key={o.id} value={`bo:${o.id}`}>
-                          Board · {o.title}
-                        </option>
-                      ))}
-                      {scripts.slice(0, 8).map((s) => (
-                        <option key={s.id} value={`sc:${s.id}`}>
-                          Script · {s.title}
-                        </option>
-                      ))}
-                    </select>
-                  )}
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <select
+                    aria-label="Import source from workspace"
+                    data-testid="repurpose-source-importer"
+                    value=""
+                    onChange={(e) => handleImportSourceToRepurpose(e.target.value)}
+                    className="h-9 max-w-[240px] px-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] hover:border-[#F59E0B]/40 focus:border-[#F59E0B]/50 focus:outline-none text-xs text-zinc-200 cursor-pointer"
+                  >
+                    <option value="">Import from workspace…</option>
+                    {Object.entries(groupedImportSources).map(([groupName, items]) =>
+                      items.length > 0 ? (
+                        <optgroup key={groupName} label={groupName}>
+                          {items.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.title.slice(0, 56)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : null
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              {/* Active imported source badge */}
+              {importedSourceLabel && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B0D11] border border-[#F59E0B]/25 text-xs">
+                  <span className="text-zinc-300 truncate">
+                    <span className="text-[#F59E0B] font-medium">Imported:</span>{' '}
+                    {importedSourceLabel}
+                  </span>
                   <button
                     type="button"
-                    data-testid="composer-help-me-write-btn"
-                    disabled={isAssistingCopy}
-                    onClick={() => void handleComposerAiAssist()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--ab-accent)]/50 bg-[var(--ab-accent-soft)] text-[var(--ab-accent)] text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    onClick={() => {
+                      setImportedSourceLabel(null);
+                      setRepurposeTitle('');
+                      setRepurposeInput('');
+                    }}
+                    className="text-[11px] text-zinc-400 hover:text-zinc-100 cursor-pointer shrink-0"
                   >
-                    {isAssistingCopy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
-                    {isAssistingCopy ? 'Writing...' : 'Help me write'}
+                    Clear
                   </button>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-8 space-y-3">
-                  <AutoResizeTextarea
-                    minHeight={38}
-                    maxHeight={120}
-                    rows={1}
-                    value={composerTitle}
-                    onChange={(e) => setComposerTitle(e.target.value)}
-                    placeholder="Post title or campaign headline..."
-                    className="w-full px-3.5 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs font-semibold focus:outline-none focus:border-[var(--ab-accent)]"
-                  />
-                  <AutoResizeTextarea
-                    minHeight={120}
-                    maxHeight={460}
-                    rows={5}
-                    value={composerText}
-                    onChange={(e) => setComposerText(e.target.value)}
-                    placeholder={`Write your caption, LinkedIn post, or spoken hook script in ${activeBrand.name}'s voice — or click "Help me write"...`}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs leading-relaxed focus:outline-none focus:border-[var(--ab-accent)]"
-                  />
-                </div>
-
-                <div className="lg:col-span-4 space-y-3 rounded-xl border border-[var(--ab-border)] p-3.5" style={{ backgroundColor: 'var(--ab-surface-subtle)' }}>
-                  <div>
-                    <div className="text-[11px] font-semibold text-[var(--ab-muted)] mb-1.5">Post To Channels</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {POST_CHANNELS.map((ch) => {
-                        const active = composerChannels.includes(ch.id);
-                        return (
-                          <button
-                            key={ch.id}
-                            type="button"
-                            onClick={() => toggleChannel(ch.id)}
-                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
-                              active
-                                ? 'border-[var(--ab-accent)] text-white'
-                                : 'border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
-                            }`}
-                            style={active ? { backgroundColor: 'var(--ab-accent)' } : undefined}
-                          >
-                            {ch.short} · {ch.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-[11px] font-semibold text-[var(--ab-muted)] mb-1">Media Format</div>
-                    <div className="grid grid-cols-3 gap-1">
-                      {(['video', 'image', 'script'] as const).map((mk) => (
-                        <button
-                          key={mk}
-                          type="button"
-                          onClick={() => setComposerMediaKind(mk)}
-                          className={`py-1 rounded-md border text-[11px] font-medium capitalize cursor-pointer ${
-                            composerMediaKind === mk
-                              ? 'border-[var(--ab-accent)] text-[var(--ab-accent)] bg-[var(--ab-accent-soft)]'
-                              : 'border-[var(--ab-border)] text-[var(--ab-muted)]'
-                          }`}
-                        >
-                          {mk}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-[11px] font-semibold text-[var(--ab-muted)] mb-1">Schedule Slot</div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <input
-                        type="date"
-                        aria-label="Schedule post date"
-                        value={composerSchedDate}
-                        onChange={(e) => setComposerSchedDate(e.target.value)}
-                        className="px-2 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs"
-                      />
-                      <input
-                        type="time"
-                        aria-label="Schedule post time"
-                        value={composerSchedTime}
-                        onChange={(e) => setComposerSchedTime(e.target.value)}
-                        className="px-2 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-1.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => handleSavePostAction('draft')}
-                      className="py-2 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs font-semibold hover:border-[var(--ab-accent)] cursor-pointer"
-                    >
-                      Save Draft
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSavePostAction('ready')}
-                      className="py-2 rounded-lg border border-cyan-500/40 bg-cyan-500/15 text-cyan-300 text-xs font-semibold hover:bg-cyan-500/25 cursor-pointer"
-                    >
-                      Mark Ready
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSavePostAction('scheduled')}
-                      className="py-2 rounded-lg text-white text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1"
-                      style={{ backgroundColor: 'var(--ab-accent)' }}
-                    >
-                      <Clock className="w-3 h-3" /> Schedule
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSavePostAction('published')}
-                      className="py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1"
-                    >
-                      <Send className="w-3 h-3" /> Publish
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Multi-Format Repurpose Engine */}
-            <form
-              onSubmit={handleGenerateRepurpose}
-              className="rounded-2xl border border-[var(--ab-border)] p-5 space-y-4"
-              style={{ backgroundColor: 'var(--ab-surface)' }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold flex items-center gap-2">
-                    <Repeat2 className="w-4 h-4 text-[var(--ab-accent)]" />
-                    Multi-Format Repurpose Engine
-                  </h2>
-                  <p className="text-xs text-[var(--ab-muted)] mt-0.5">
-                    Multiply one raw voice spark, script, or board summary into 2 Reels, 1 Carousel, 1 Newsletter, and 10 Hooks.
-                  </p>
-                </div>
-                {scripts.length > 0 && (
-                  <select
-                    aria-label="Load an existing studio script"
-                    defaultValue=""
-                    onChange={(e) => {
-                      const s = scripts.find((item) => item.id === e.target.value);
-                      if (!s) return;
-                      setSourceTitle(s.title);
-                      setSourceContent(formatScriptContent(s));
-                    }}
-                    className="px-3 py-2 sm:py-1.5 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs cursor-pointer max-w-full sm:max-w-[240px]"
-                  >
-                    <option value="">Import from Script Studio...</option>
-                    {scripts.slice(0, 15).map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.title}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              <AutoResizeTextarea
-                minHeight={38}
-                maxHeight={120}
-                rows={1}
-                value={sourceTitle}
-                onChange={(e) => setSourceTitle(e.target.value)}
-                placeholder="Core topic or working title..."
-                className="w-full px-3.5 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs focus:outline-none focus:border-[var(--ab-accent)]"
-              />
-              <AutoResizeTextarea
-                minHeight={104}
-                maxHeight={420}
-                rows={4}
-                required
-                value={sourceContent}
-                onChange={(e) => setSourceContent(e.target.value)}
-                placeholder="Paste your raw idea, voice note transcript, winning video breakdown, or script draft..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs leading-relaxed focus:outline-none focus:border-[var(--ab-accent)]"
-              />
-
-              {repurposeError && (
-                <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">
-                  {repurposeError}
-                </div>
               )}
 
-              <div className="flex items-center justify-end">
-                <button
-                  type="submit"
-                  disabled={isRepurposing || sourceContent.trim().length < 20}
-                  className="min-h-[44px] sm:min-h-0 w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-                  style={{ backgroundColor: 'var(--ab-accent)' }}
-                >
-                  {isRepurposing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                  {isRepurposing ? 'Multiplying Across Formats...' : 'Generate Multi-Format Repurpose Pack'}
-                </button>
-              </div>
-            </form>
+              {/* Topic & Raw Content Inputs */}
+              <div className="space-y-3">
+                <input
+                  type="text"
+                  data-testid="repurpose-topic-input"
+                  value={repurposeTitle}
+                  onChange={(e) => setRepurposeTitle(e.target.value)}
+                  placeholder="Topic or working title (e.g., 3-Second Hook Fix for High-Retention Reels)"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors"
+                />
 
-            {pack && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div
-                  className="rounded-2xl border border-[var(--ab-border)] p-5 space-y-3"
-                  style={{ backgroundColor: 'var(--ab-surface)' }}
-                >
-                  <h3 className="text-sm font-semibold flex items-center gap-2">
-                    <Film className="w-4 h-4 text-[var(--ab-accent)]" />
-                    Reels / TikTok Scripts ({pack.reelsScripts.length})
-                  </h3>
-                  {pack.reelsScripts.map((reel, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-xl border border-[var(--ab-border)] p-3.5 space-y-2"
-                      style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="text-xs font-semibold">{reel.title}</div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setComposerTitle(reel.title);
-                              setComposerText(`${reel.hook}\n\n${reel.body}\n\n${reel.cta}`);
-                            }}
-                            className="text-[11px] font-semibold text-cyan-400 hover:underline cursor-pointer whitespace-nowrap"
-                          >
-                            Load in Composer
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onSendToScriptStudio(
-                                reel.title,
-                                `${reel.hook}\n\n${reel.body}\n\n${reel.cta}\n\nVisual: ${reel.visualDirection}`
-                              )
-                            }
-                            className="text-[11px] font-semibold text-[var(--ab-accent)] hover:underline cursor-pointer whitespace-nowrap"
-                          >
-                            Script Studio
-                          </button>
-                        </div>
-                      </div>
-                      <p className="text-xs font-medium">Hook: {reel.hook}</p>
-                      <p className="text-xs text-[var(--ab-muted)] whitespace-pre-wrap">{reel.body}</p>
-                      <p className="text-[11px] text-[var(--ab-muted)]">CTA: {reel.cta}</p>
-                    </div>
-                  ))}
-                </div>
-
-                <div
-                  className="rounded-2xl border border-[var(--ab-border)] p-5 space-y-3"
-                  style={{ backgroundColor: 'var(--ab-surface)' }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-[var(--ab-accent)]" />
-                      Carousel Outline ({pack.carouselOutline.slides.length} Slides)
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSendToCarouselStudio(
-                          pack.carouselOutline.title,
-                          pack.carouselOutline.slides
-                            .map((s) => `Slide ${s.slideNumber}: ${s.headline}\n${s.body}`)
-                            .join('\n\n')
-                        )
-                      }
-                      className="text-[11px] font-semibold text-[var(--ab-accent)] hover:underline cursor-pointer whitespace-nowrap"
-                    >
-                      Open in Carousel Designer
-                    </button>
-                  </div>
-                  <div className="space-y-2">
-                    {pack.carouselOutline.slides.map((s) => (
-                      <div
-                        key={s.slideNumber}
-                        className="rounded-xl border border-[var(--ab-border)] px-3 py-2 text-xs"
-                        style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
-                      >
-                        <div className="font-semibold">
-                          <span className="font-mono text-[var(--ab-accent)] mr-1.5">0{s.slideNumber}</span>
-                          {s.headline}
-                        </div>
-                        <div className="text-[var(--ab-muted)] mt-0.5">{s.body}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div
-                  className="rounded-2xl border border-[var(--ab-border)] p-5 space-y-2.5"
-                  style={{ backgroundColor: 'var(--ab-surface)' }}
-                >
-                  <h3 className="text-sm font-semibold flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-[var(--ab-accent)]" />
-                    Newsletter Dispatch
-                  </h3>
-                  <div className="text-xs font-semibold">Subject: {pack.newsletterEmail.subject}</div>
-                  <div className="text-[11px] text-[var(--ab-muted)]">
-                    Preview: {pack.newsletterEmail.previewText}
-                  </div>
-                  <p className="text-xs leading-relaxed whitespace-pre-wrap pt-1">
-                    {pack.newsletterEmail.body}
-                  </p>
-                </div>
-
-                <div
-                  className="rounded-2xl border border-[var(--ab-border)] p-5 space-y-2.5"
-                  style={{ backgroundColor: 'var(--ab-surface)' }}
-                >
-                  <h3 className="text-sm font-semibold flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-[var(--ab-accent)]" />
-                    10 Hook Variations
-                  </h3>
-                  <ol className="space-y-1.5 text-xs">
-                    {pack.hookVariations.map((h, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <span className="font-mono text-[var(--ab-muted)] tabular-nums w-5 shrink-0">
-                          {String(i + 1).padStart(2, '0')}
-                        </span>
-                        <span>{h}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* 2. MY CONTENT (Pipeline Posts + Cross-Studio Library) */}
-        {subTab === 'my-content' && (
-          <div className="space-y-5">
-            {renderDropDock()}
-
-            {/* Studio Posts Pipeline */}
-            <section
-              className="rounded-2xl border border-[var(--ab-border)] p-5 space-y-4"
-              style={{ backgroundColor: 'var(--ab-surface)' }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(['all', 'draft', 'ready', 'scheduled', 'published', 'archived'] as const).map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setPipelineFilter(st)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold capitalize cursor-pointer border transition-colors ${
-                        pipelineFilter === st
-                          ? 'border-[var(--ab-accent)] bg-[var(--ab-accent-soft)] text-[var(--ab-accent)]'
-                          : 'border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
-                      }`}
-                    >
-                      {st === 'all' ? `All Posts (${studioPosts.length})` : st}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSubTab('studio')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
-                  style={{ backgroundColor: 'var(--ab-accent)' }}
-                >
-                  <Plus className="w-3.5 h-3.5" /> New Post
-                </button>
+                <AutoResizeTextarea
+                  data-testid="repurpose-source-textarea"
+                  value={repurposeInput}
+                  onChange={(e) => setRepurposeInput(e.target.value)}
+                  placeholder="Paste a script, rough idea, video transcript, or voice note dump (20+ chars)…"
+                  rows={4}
+                  maxHeight={280}
+                  className="w-full px-3.5 py-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed transition-colors"
+                />
               </div>
 
-              {filteredPosts.length === 0 ? (
-                <p className="text-xs text-[var(--ab-muted)] py-3">
-                  No posts match this pipeline filter yet. Compose a new post in Studio Composer or send a script card here.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {filteredPosts.map((post) => (
-                    <article
-                      key={post.id}
-                      draggable
-                      onDragStart={(e) =>
-                        serializeDragStart(e, {
-                          sourceType: 'post',
-                          id: post.id,
-                          title: post.title,
-                          content: post.postText,
-                        })
-                      }
-                      className="rounded-xl border border-[var(--ab-border)] p-3.5 flex flex-col justify-between gap-3 hover:border-[var(--ab-accent)] cursor-grab active:cursor-grabbing"
-                      style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <span
-                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${
-                              STATUS_BADGE_MAP[post.status]
-                            }`}
-                          >
-                            {post.status}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            {post.targetChannels.slice(0, 4).map((ch) => (
-                              <span
-                                key={ch}
-                                className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--ab-surface)] border border-[var(--ab-border)] text-[var(--ab-muted)]"
-                              >
-                                {ch.slice(0, 2)}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                        <h3 className="text-xs font-bold leading-snug">{post.title}</h3>
-                        <p className="text-[11px] text-[var(--ab-muted)] line-clamp-3 whitespace-pre-wrap">
-                          {post.postText}
-                        </p>
-                        {post.scheduledDateKey && (
-                          <div className="text-[10px] font-mono text-indigo-300">
-                            Scheduled: {post.scheduledDateKey} {post.scheduledTime || ''}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-[var(--ab-border)] text-[11px]">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => loadIntoComposer(post)}
-                            className="text-[var(--ab-accent)] font-semibold hover:underline cursor-pointer"
-                          >
-                            Edit
-                          </button>
-                          {post.status !== 'published' && (
-                            <button
-                              type="button"
-                              onClick={() => changePostStatus(post.id, 'published')}
-                              className="text-emerald-400 hover:underline cursor-pointer"
-                            >
-                              Publish
-                            </button>
-                          )}
-                          {post.status !== 'archived' && (
-                            <button
-                              type="button"
-                              onClick={() => changePostStatus(post.id, 'archived')}
-                              aria-label={`Archive ${post.title}`}
-                              className="text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-                            >
-                              <Archive className="w-3 h-3 inline" />
-                            </button>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {post.boardId && onOpenBoardById && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenBoardById(post.boardId!)}
-                              className="text-[10px] font-mono text-cyan-400 hover:underline cursor-pointer"
-                            >
-                              Board →
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            aria-label={`Delete ${post.title}`}
-                            onClick={() => removeStudioPost(post.id)}
-                            className="text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* Existing 3-Column Cross-Studio Assets */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <section
-                data-testid="my-content-col-outputs"
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setActiveDropZone('col-board');
-                }}
-                onDragLeave={() => setActiveDropZone((z) => (z === 'col-board' ? null : z))}
-                onDrop={(e) => handleDropToTarget('ai-board', e)}
-                className={`rounded-2xl border p-4 space-y-3 transition-colors ${
-                  activeDropZone === 'col-board'
-                    ? 'border-[var(--ab-accent)] ring-1 ring-[var(--ab-accent)]'
-                    : 'border-[var(--ab-border)]'
-                }`}
-                style={{ backgroundColor: 'var(--ab-surface)' }}
-              >
-                <div className="flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-wider text-[var(--ab-muted)]">
-                  <span>Board Outputs ({boardOutputs.length})</span>
-                  <span className="text-[10px]">Drop → Board</span>
-                </div>
-                {boardOutputs.length === 0 ? (
-                  <p className="text-xs text-[var(--ab-muted)]">
-                    Click &ldquo;Card&rdquo; on any YouTuMax Agent reply or drag a Carousel/Script here.
-                  </p>
-                ) : (
-                  boardOutputs.slice(0, 12).map((o) => (
-                    <div
-                      key={o.id}
-                      draggable
-                      data-testid={`draggable-output-${o.id}`}
-                      onDragStart={(e) =>
-                        serializeDragStart(e, {
-                          sourceType: 'output',
-                          id: o.id,
-                          title: o.title,
-                          content: o.content,
-                        })
-                      }
-                      onDragEnd={() => {
-                        setDraggingItem(null);
-                        setActiveDropZone(null);
-                      }}
-                      onClick={() =>
-                        onSelectCopilotContext?.({
-                          kind: 'board-card',
-                          id: o.id,
-                          title: o.title,
-                          subtitle: `Strategy Board Output · ${o.boardTitle}`,
-                          snippet: o.content.slice(0, 500),
-                        })
-                      }
-                      className="rounded-xl border border-[var(--ab-border)] p-3 space-y-1.5 cursor-grab active:cursor-grabbing hover:border-[var(--ab-accent)] transition-colors"
-                      style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="text-xs font-semibold truncate">{o.title}</div>
-                        <GripVertical className="w-3.5 h-3.5 text-[var(--ab-muted)] shrink-0" />
-                      </div>
-                      <div className="text-[11px] text-[var(--ab-muted)] truncate">{o.boardTitle}</div>
-                      <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setComposerTitle(o.title);
-                            setComposerText(o.content);
-                            setSubTab('studio');
-                          }}
-                          className="text-cyan-400 hover:underline cursor-pointer"
-                        >
-                          Composer
-                        </button>
-                        <span>·</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSendToScriptStudio(o.title, o.content);
-                          }}
-                          className="text-[var(--ab-accent)] hover:underline cursor-pointer"
-                        >
-                          To Script
-                        </button>
-                        <span>·</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSendToCarouselStudio(o.title, o.content);
-                          }}
-                          className="text-[var(--ab-accent)] hover:underline cursor-pointer"
-                        >
-                          To Carousel
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </section>
-
-              <section
-                data-testid="my-content-col-scripts"
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setActiveDropZone('col-scripts');
-                }}
-                onDragLeave={() => setActiveDropZone((z) => (z === 'col-scripts' ? null : z))}
-                onDrop={(e) => handleDropToTarget('scripts', e)}
-                className={`rounded-2xl border p-4 space-y-3 transition-colors ${
-                  activeDropZone === 'col-scripts'
-                    ? 'border-[var(--ab-accent)] ring-1 ring-[var(--ab-accent)]'
-                    : 'border-[var(--ab-border)]'
-                }`}
-                style={{ backgroundColor: 'var(--ab-surface)' }}
-              >
-                <div className="flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-wider text-[var(--ab-muted)]">
-                  <span>Studio Scripts ({scripts.length})</span>
-                  <span className="text-[10px]">Draggable</span>
-                </div>
-                {scripts.slice(0, 12).map((s) => {
-                  const scriptText = formatScriptContent(s);
-                  return (
-                    <div
-                      key={s.id}
-                      draggable
-                      data-testid={`draggable-script-${s.id}`}
-                      onDragStart={(e) =>
-                        serializeDragStart(e, {
-                          sourceType: 'script',
-                          id: s.id,
-                          title: s.title,
-                          content: scriptText,
-                        })
-                      }
-                      onDragEnd={() => {
-                        setDraggingItem(null);
-                        setActiveDropZone(null);
-                      }}
-                      className="rounded-xl border border-[var(--ab-border)] p-3 hover:border-[var(--ab-accent)] cursor-grab active:cursor-grabbing transition-colors space-y-1.5"
-                      style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onOpenExistingScript(s.id)}
-                          className="text-left text-xs font-semibold truncate hover:text-[var(--ab-accent)] cursor-pointer"
-                        >
-                          {s.title}
-                        </button>
-                        <GripVertical className="w-3.5 h-3.5 text-[var(--ab-muted)] shrink-0" />
-                      </div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[var(--ab-muted)]">
-                        <span className="truncate">
-                          {s.category} · {s.productionStage || 'scripted'}
-                        </span>
-                        <div className="flex items-center gap-2 shrink-0 font-sans">
-                          {onDropItemToBoard && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onDropItemToBoard({
-                                  title: s.title,
-                                  content: scriptText,
-                                  kind: 'note',
-                                });
-                                showDropFeedback(`Sent "${s.title}" to Strategy Board`);
-                              }}
-                              className="text-[10px] font-semibold text-[var(--ab-accent)] hover:underline cursor-pointer"
-                            >
-                              → Board
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </section>
-
-              <section
-                data-testid="my-content-col-carousels"
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setActiveDropZone('col-carousels');
-                }}
-                onDragLeave={() => setActiveDropZone((z) => (z === 'col-carousels' ? null : z))}
-                onDrop={(e) => handleDropToTarget('carousels', e)}
-                className={`rounded-2xl border p-4 space-y-3 transition-colors ${
-                  activeDropZone === 'col-carousels'
-                    ? 'border-[var(--ab-accent)] ring-1 ring-[var(--ab-accent)]'
-                    : 'border-[var(--ab-border)]'
-                }`}
-                style={{ backgroundColor: 'var(--ab-surface)' }}
-              >
-                <div className="flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-wider text-[var(--ab-muted)]">
-                  <span>Carousel Decks ({carouselDecks.length})</span>
-                  <span className="text-[10px]">Draggable</span>
-                </div>
-                {carouselDecks.slice(0, 12).map((d) => {
-                  const carouselText = formatCarouselContent(d);
-                  return (
-                    <div
-                      key={d.id}
-                      draggable
-                      data-testid={`draggable-carousel-${d.id}`}
-                      onDragStart={(e) =>
-                        serializeDragStart(e, {
-                          sourceType: 'carousel',
-                          id: d.id,
-                          title: d.title,
-                          content: carouselText,
-                        })
-                      }
-                      onDragEnd={() => {
-                        setDraggingItem(null);
-                        setActiveDropZone(null);
-                      }}
-                      className="rounded-xl border border-[var(--ab-border)] p-3 hover:border-[var(--ab-accent)] cursor-grab active:cursor-grabbing transition-colors space-y-1.5"
-                      style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onOpenExistingCarousel(d.id)}
-                          className="text-left text-xs font-semibold truncate hover:text-[var(--ab-accent)] cursor-pointer"
-                        >
-                          {d.title}
-                        </button>
-                        <GripVertical className="w-3.5 h-3.5 text-[var(--ab-muted)] shrink-0" />
-                      </div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[var(--ab-muted)]">
-                        <span>
-                          {d.slides.length} slides · {d.aspectRatio || '4:5'}
-                        </span>
-                        {onDropItemToBoard && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onDropItemToBoard({
-                                title: d.title,
-                                content: carouselText,
-                                kind: 'carousel',
-                              });
-                              showDropFeedback(`Sent "${d.title}" to Strategy Board`);
-                            }}
-                            className="text-[10px] font-semibold text-[var(--ab-accent)] hover:underline cursor-pointer font-sans"
-                          >
-                            → Board
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </section>
-            </div>
-          </div>
-        )}
-
-        {/* 3. CALENDAR (Month Grid + Ready-to-Post Queue + Synced Form) */}
-        {subTab === 'calendar' && (
-          <div className="space-y-4">
-            {renderDropDock()}
-
-            {/* Month Grid + Ready-to-Post Queue */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div
-                className="lg:col-span-8 rounded-2xl border border-[var(--ab-border)] p-4 space-y-3"
-                style={{ backgroundColor: 'var(--ab-surface)' }}
-              >
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-[var(--ab-accent)]" />
-                    {calendarMonthAnchor.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
-                  </h2>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      aria-label="Previous month"
-                      onClick={() =>
-                        setCalendarMonthAnchor(
-                          (d) => new Date(d.getFullYear(), d.getMonth() - 1, 1)
-                        )
-                      }
-                      className="p-1.5 rounded-lg border border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const now = new Date();
-                        setCalendarMonthAnchor(new Date(now.getFullYear(), now.getMonth(), 1));
-                        setSchedDate(todayKey);
-                      }}
-                      className="px-2.5 py-1 rounded-lg border border-[var(--ab-border)] text-xs font-medium cursor-pointer"
-                    >
-                      Today
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Next month"
-                      onClick={() =>
-                        setCalendarMonthAnchor(
-                          (d) => new Date(d.getFullYear(), d.getMonth() + 1, 1)
-                        )
-                      }
-                      className="p-1.5 rounded-lg border border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-mono uppercase text-[var(--ab-muted)]">
-                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                    <div key={d} className="py-1">
-                      {d}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-7 gap-1">
-                  {monthDays.map((cell, idx) => {
-                    if (!cell.dateKey) {
-                      return <div key={`empty-${idx}`} className="min-h-[68px] rounded-lg opacity-30" />;
-                    }
-                    const isToday = cell.dateKey === todayKey;
-                    const isSelected = cell.dateKey === schedDate;
-                    const itemsForDay = [
-                      ...calendarTasks
-                        .filter((t) => t.dateKey === cell.dateKey)
-                        .map((t) => ({ id: t.id, title: t.title, kind: 'task' as const })),
-                      ...studioPosts
-                        .filter((p) => p.scheduledDateKey === cell.dateKey)
-                        .map((p) => ({ id: p.id, title: p.title, kind: 'post' as const })),
-                    ];
+              {/* Output Targets + Voice DNA + Script Style + Primary CTA */}
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 mr-1">
+                    Outputs
+                  </span>
+                  {REPURPOSE_OUTPUT_TARGETS.map((target) => {
+                    const active = selectedTargets.includes(target.id);
                     return (
                       <button
-                        key={cell.dateKey}
+                        key={target.id}
                         type="button"
-                        onClick={() => setSchedDate(cell.dateKey!)}
-                        className={`min-h-[72px] p-1.5 rounded-lg border text-left flex flex-col gap-1 transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'border-[var(--ab-accent)] bg-[var(--ab-accent-soft)]'
-                            : isToday
-                              ? 'border-cyan-400/60 bg-cyan-500/10'
-                              : 'border-[var(--ab-border)] hover:border-[var(--ab-muted)]'
+                        data-testid={`repurpose-target-${target.id}`}
+                        aria-pressed={active}
+                        onClick={() => toggleOutputTarget(target.id)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#F59E0B]/15 border-[#F59E0B]/45 text-[#FBBF24]'
+                            : 'bg-white/[0.03] border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.06]'
                         }`}
                       >
-                        <span
-                          className={`text-[11px] font-mono tabular-nums ${
-                            isToday ? 'text-cyan-400 font-bold' : 'text-[var(--ab-muted)]'
-                          }`}
-                        >
-                          {cell.dayNum}
-                        </span>
-                        {itemsForDay.slice(0, 2).map((item) => (
-                          <span
-                            key={item.id}
-                            className="text-[10px] leading-tight truncate px-1 py-0.5 rounded bg-[var(--ab-surface-subtle)] text-[var(--ab-text)] w-full"
-                          >
-                            {item.title}
-                          </span>
-                        ))}
-                        {itemsForDay.length > 2 && (
-                          <span className="text-[9px] text-[var(--ab-accent)] font-mono">
-                            +{itemsForDay.length - 2} more
-                          </span>
-                        )}
+                        {active && <Check className="w-3.5 h-3.5" />}
+                        <span>{target.label}</span>
                       </button>
                     );
                   })}
                 </div>
+
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* Apply Creator Voice DNA Toggle */}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={applyVoiceDna}
+                      data-testid="repurpose-voice-dna-toggle"
+                      onClick={() => setApplyVoiceDna((v) => !v)}
+                      className={`inline-flex items-center gap-2.5 h-9 px-3 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                        applyVoiceDna
+                          ? 'bg-[#F59E0B]/10 border-[#F59E0B]/35 text-zinc-100'
+                          : 'bg-[#0B0D11] border-white/[0.10] text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      <span
+                        className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
+                          applyVoiceDna ? 'bg-[#F59E0B] justify-end' : 'bg-zinc-700 justify-start'
+                        }`}
+                      >
+                        <span className="w-3 h-3 rounded-full bg-black shadow-sm" />
+                      </span>
+                      <span>Apply Creator Voice DNA</span>
+                    </button>
+
+                    {/* Optional D2 Script Style / Blueprint Selector */}
+                    {(styleProfiles.length > 0 || referenceBlueprints.length > 0) && (
+                      <label className="inline-flex items-center gap-2 text-xs text-zinc-400">
+                        <span className="whitespace-nowrap">Script Style</span>
+                        <select
+                          aria-label="Script Style"
+                          data-testid="repurpose-script-style-select"
+                          value={selectedStyleKey}
+                          onChange={(e) => setSelectedStyleKey(e.target.value)}
+                          className="h-9 max-w-[210px] px-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] hover:border-[#F59E0B]/40 focus:border-[#F59E0B]/50 focus:outline-none text-xs text-zinc-200 cursor-pointer"
+                        >
+                          <option value="">Default Voice Cadence</option>
+                          {styleProfiles.length > 0 && (
+                            <optgroup label="Creator Style Profiles">
+                              {styleProfiles.map((style) => (
+                                <option key={style.id} value={`style:${style.id}`}>
+                                  {style.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {referenceBlueprints.length > 0 && (
+                            <optgroup label="Reference Blueprints">
+                              {referenceBlueprints.slice(0, 20).map((bp) => (
+                                <option key={bp.id} value={`blueprint:${bp.id}`}>
+                                  {bp.title.slice(0, 48)}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="repurpose-generate-btn"
+                    disabled={isRepurposing || repurposeInput.trim().length < 20}
+                    onClick={handleRunRepurpose}
+                    className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#F59E0B] hover:bg-[#F59E0B]/90 disabled:opacity-45 disabled:cursor-not-allowed text-black text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {isRepurposing ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Multiplying…</span>
+                      </>
+                    ) : (
+                      <>
+                        <Wand2 className="w-4 h-4" />
+                        <span>Multiply Content Pack</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {repurposeError && (
+                  <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/25 rounded-xl px-3 py-2">
+                    {repurposeError}
+                  </p>
+                )}
               </div>
 
-              {/* Ready to Post Queue + Quick Form */}
-              <div className="lg:col-span-4 space-y-4">
+              {/* ========================================================
+                  ACTIONABLE GENERATED OUTPUT CARDS
+                  ======================================================== */}
+              {repurposePack && (
                 <div
-                  className="rounded-2xl border border-[var(--ab-border)] p-4 space-y-2.5"
-                  style={{ backgroundColor: 'var(--ab-surface)' }}
+                  data-testid="repurpose-results-area"
+                  className="pt-5 border-t border-white/[0.08] space-y-5"
                 >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-                      Ready to Post ({readyPosts.length})
-                    </h3>
-                    <span className="text-[10px] text-[var(--ab-muted)] font-mono">Target: {schedDate}</span>
-                  </div>
-                  {readyPosts.length === 0 ? (
-                    <p className="text-xs text-[var(--ab-muted)]">
-                      No ready posts queued yet. Create one in Studio Composer.
-                    </p>
-                  ) : (
-                    <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                      {readyPosts.map((post) => (
-                        <div
-                          key={post.id}
-                          className="rounded-xl border border-[var(--ab-border)] p-2.5 flex items-center justify-between gap-2 text-xs"
-                          style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
-                        >
-                          <div className="min-w-0">
-                            <div className="font-semibold truncate">{post.title}</div>
-                            <div className="text-[10px] text-[var(--ab-muted)] uppercase font-mono">
-                              {post.targetChannels.join(' · ')}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              upsertStudioPost({
-                                ...post,
-                                status: 'scheduled',
-                                scheduledDateKey: schedDate,
-                                updatedAt: new Date().toISOString(),
-                              });
-                              onScheduleCalendarPost({
-                                dateKey: schedDate,
-                                title: post.title,
-                                notes: post.postText.slice(0, 180),
-                              });
-                              showDropFeedback(`Scheduled "${post.title}" on ${schedDate}`);
-                            }}
-                            className="px-2 py-1 rounded-md text-[11px] font-semibold text-white shrink-0 cursor-pointer"
-                            style={{ backgroundColor: 'var(--ab-accent)' }}
-                          >
-                            Schedule
-                          </button>
-                        </div>
-                      ))}
+                  {/* Top Result Bar */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-medium uppercase tracking-wider text-[#F59E0B]">
+                        Generated Content Pack
+                      </p>
+                      <h3 className="text-base font-semibold text-zinc-100">
+                        {repurposePack.sourceTitle}
+                      </h3>
                     </div>
+                    <button
+                      type="button"
+                      data-testid="repurpose-save-full-pack-btn"
+                      onClick={handleSaveFullRepurposePack}
+                      className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.10] hover:border-[#F59E0B]/40 text-xs font-semibold text-zinc-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Bookmark className="w-3.5 h-3.5 text-[#F59E0B]" />
+                      <span>Save Full Pack to My Content</span>
+                    </button>
+                  </div>
+
+                  {/* 1. Short-Form Reel Scripts */}
+                  {selectedTargets.includes('reels') && repurposePack.reelsScripts?.length > 0 && (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+                        <Film className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        <span>Short-Form Reel Scripts ({repurposePack.reelsScripts.length})</span>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        {repurposePack.reelsScripts.map((reel, idx) => {
+                          const fullScriptText = `HOOK: ${reel.hook}\n\n${reel.body}\n\nCTA: ${reel.cta}\n\nVISUAL DIRECTION: ${reel.visualDirection}`;
+                          const copyId = `reel:${idx}`;
+                          return (
+                            <div
+                              key={idx}
+                              className="p-4 rounded-xl bg-[#0B0D11]/90 border border-white/[0.08] flex flex-col justify-between gap-3.5"
+                            >
+                              <div className="space-y-2">
+                                <div className="flex items-start justify-between gap-2">
+                                  <h4 className="text-sm font-semibold text-zinc-100 leading-snug">
+                                    {reel.title}
+                                  </h4>
+                                  <span className="text-[11px] font-mono tabular-nums text-zinc-500 shrink-0">
+                                    0{idx + 1}
+                                  </span>
+                                </div>
+                                <p className="text-xs font-medium text-[#FBBF24] leading-relaxed">
+                                  “{reel.hook}”
+                                </p>
+                                <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">
+                                  {reel.body}
+                                </p>
+                                {reel.cta && (
+                                  <p className="text-[11px] text-zinc-400">
+                                    <span className="text-zinc-500 font-medium">CTA:</span> {reel.cta}
+                                  </p>
+                                )}
+                                {reel.visualDirection && (
+                                  <p className="text-[11px] text-zinc-500">
+                                    Visual: {reel.visualDirection}
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/[0.06]">
+                                <button
+                                  type="button"
+                                  data-testid={`repurpose-open-script-${idx}`}
+                                  onClick={() => onSendToScriptStudio(reel.title, fullScriptText)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[#FBBF24] text-[11px] font-semibold transition-colors cursor-pointer"
+                                >
+                                  <span>Open in Script Studio</span>
+                                  <ArrowRight className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    loadContentIntoPackagingDesk({
+                                      platform: 'instagram',
+                                      coverTitle: reel.hook || reel.title,
+                                      caption: formatInstagramLineBreaks(
+                                        `${reel.hook}\n\n${reel.body}\n\n${reel.cta}`
+                                      ),
+                                      pinnedComment: reel.cta || '',
+                                      sourceLabel: `Reel: ${reel.title}`,
+                                      sourceContext: fullScriptText,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-200 text-[11px] font-medium transition-colors cursor-pointer"
+                                >
+                                  <Package className="w-3 h-3" />
+                                  <span>Package for Posting</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void copyToClipboard(fullScriptText, copyId)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 text-[11px] font-medium transition-colors cursor-pointer ml-auto"
+                                >
+                                  {copiedKey === copyId ? (
+                                    <Check className="w-3 h-3 text-[#F59E0B]" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                  <span>{copiedKey === copyId ? 'Copied' : 'Copy'}</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 2. Carousel Outline */}
+                  {selectedTargets.includes('carousel') &&
+                    repurposePack.carouselOutline?.slides?.length > 0 && (
+                      <div className="p-4 rounded-xl bg-[#0B0D11]/90 border border-white/[0.08] space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Layers className="w-4 h-4 text-[#F59E0B]" />
+                            <h4 className="text-sm font-semibold text-zinc-100">
+                              Carousel Outline · {repurposePack.carouselOutline.title}
+                            </h4>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              data-testid="repurpose-build-carousel-btn"
+                              onClick={() => {
+                                const outlineText = repurposePack.carouselOutline.slides
+                                  .map((s) => `Slide ${s.slideNumber}: ${s.headline}\n${s.body}`)
+                                  .join('\n\n');
+                                onSendToCarouselStudio(
+                                  repurposePack.carouselOutline.title,
+                                  outlineText
+                                );
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[#FBBF24] text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              <span>Build in Carousels</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const outlineText = `${repurposePack.carouselOutline.title}\n\n${repurposePack.carouselOutline.slides
+                                  .map((s) => `Slide ${s.slideNumber}: ${s.headline} — ${s.body}`)
+                                  .join('\n')}`;
+                                void copyToClipboard(outlineText, 'carousel-outline');
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 text-[11px] font-medium transition-colors cursor-pointer"
+                            >
+                              {copiedKey === 'carousel-outline' ? (
+                                <Check className="w-3 h-3 text-[#F59E0B]" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                              <span>{copiedKey === 'carousel-outline' ? 'Copied' : 'Copy'}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                          {repurposePack.carouselOutline.slides.map((slide) => (
+                            <div
+                              key={slide.slideNumber}
+                              className="p-3 rounded-lg bg-[#111419]/80 border border-white/[0.06] space-y-1"
+                            >
+                              <div className="text-[10px] font-mono tabular-nums uppercase tracking-wider text-zinc-500">
+                                Slide {String(slide.slideNumber).padStart(2, '0')}
+                              </div>
+                              <div className="text-xs font-semibold text-zinc-100 leading-snug">
+                                {slide.headline}
+                              </div>
+                              <p className="text-[11px] text-zinc-400 leading-relaxed">
+                                {slide.body}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                  {/* 3. 10 Scroll-Stopping Hooks */}
+                  {selectedTargets.includes('hooks') &&
+                    repurposePack.hookVariations?.length > 0 && (
+                      <div className="p-4 rounded-xl bg-[#0B0D11]/90 border border-white/[0.08] space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Zap className="w-4 h-4 text-[#F59E0B]" />
+                            <h4 className="text-sm font-semibold text-zinc-100">
+                              Hook Bank ({repurposePack.hookVariations.length})
+                            </h4>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {onSaveHooksToVault && (
+                              <button
+                                type="button"
+                                data-testid="repurpose-save-hooks-vault-btn"
+                                onClick={() => {
+                                  onSaveHooksToVault({
+                                    title: `${repurposePack.sourceTitle} · Hooks`,
+                                    hooks: repurposePack.hookVariations,
+                                  });
+                                  setHooksSavedToVault(true);
+                                  showToast('Saved hooks to Vault ✓');
+                                }}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                                  hooksSavedToVault
+                                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                                    : 'bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border-[#F59E0B]/35 text-[#FBBF24]'
+                                }`}
+                              >
+                                {hooksSavedToVault ? (
+                                  <Check className="w-3 h-3" />
+                                ) : (
+                                  <Bookmark className="w-3 h-3" />
+                                )}
+                                <span>{hooksSavedToVault ? 'Saved to Vault' : 'Save to Vault'}</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyToClipboard(
+                                  repurposePack.hookVariations
+                                    .map((h, i) => `${i + 1}. ${h}`)
+                                    .join('\n'),
+                                  'all-hooks',
+                                  'Copied all hooks ✓'
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 text-[11px] font-medium transition-colors cursor-pointer"
+                            >
+                              {copiedKey === 'all-hooks' ? (
+                                <Check className="w-3 h-3 text-[#F59E0B]" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                              <span>{copiedKey === 'all-hooks' ? 'Copied' : 'Copy All'}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          {repurposePack.hookVariations.map((hook, idx) => {
+                            const key = `hook:${idx}`;
+                            return (
+                              <div
+                                key={idx}
+                                className="group flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg bg-[#111419]/80 border border-white/[0.06] hover:border-[#F59E0B]/30 transition-colors"
+                              >
+                                <div className="flex items-start gap-2 min-w-0">
+                                  <span className="text-[11px] font-mono tabular-nums text-zinc-500 pt-0.5 shrink-0">
+                                    {String(idx + 1).padStart(2, '0')}
+                                  </span>
+                                  <p className="text-xs text-zinc-200 leading-snug">{hook}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  aria-label={`Copy hook ${idx + 1}`}
+                                  onClick={() => void copyToClipboard(hook, key, 'Hook copied ✓')}
+                                  className="px-2 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.09] text-[10px] font-medium text-zinc-300 shrink-0 cursor-pointer transition-colors"
+                                >
+                                  {copiedKey === key ? 'Copied ✓' : 'Copy'}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                  {/* 4. Newsletter / Thread */}
+                  {selectedTargets.includes('newsletter') &&
+                    repurposePack.newsletterEmail?.body && (
+                      <div className="p-4 rounded-xl bg-[#0B0D11]/90 border border-white/[0.08] space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Mail className="w-4 h-4 text-[#F59E0B] shrink-0" />
+                            <h4 className="text-sm font-semibold text-zinc-100 truncate">
+                              Newsletter / Thread · {repurposePack.newsletterEmail.subject}
+                            </h4>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                loadContentIntoPackagingDesk({
+                                  platform: 'linkedin',
+                                  coverTitle: repurposePack.newsletterEmail.subject,
+                                  caption: formatInstagramLineBreaks(
+                                    repurposePack.newsletterEmail.body
+                                  ),
+                                  pinnedComment: 'Which step are you applying first?',
+                                  sourceLabel: `Newsletter: ${repurposePack.newsletterEmail.subject}`,
+                                  sourceContext: repurposePack.newsletterEmail.body,
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[#FBBF24] text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              <Package className="w-3 h-3" />
+                              <span>Load into Packaging Desk</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyToClipboard(
+                                  `Subject: ${repurposePack.newsletterEmail.subject}\nPreview: ${repurposePack.newsletterEmail.previewText}\n\n${repurposePack.newsletterEmail.body}`,
+                                  'newsletter'
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 text-[11px] font-medium transition-colors cursor-pointer"
+                            >
+                              {copiedKey === 'newsletter' ? (
+                                <Check className="w-3 h-3 text-[#F59E0B]" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                              <span>{copiedKey === 'newsletter' ? 'Copied' : 'Copy'}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {repurposePack.newsletterEmail.previewText && (
+                          <p className="text-xs text-zinc-400">
+                            Preview: {repurposePack.newsletterEmail.previewText}
+                          </p>
+                        )}
+                        <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap">
+                          {repurposePack.newsletterEmail.body}
+                        </p>
+                      </div>
+                    )}
+                </div>
+              )}
+            </section>
+
+            {/* ----------------------------------------------------------
+                CARD 2: PLATFORM PACKAGING DESK (REPLACES OLD COMPOSER)
+                ---------------------------------------------------------- */}
+            <section
+              ref={packagingDeskRef}
+              data-testid="platform-packaging-desk"
+              className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.4)] p-5 sm:p-6 space-y-5"
+            >
+              {/* Desk Header + Source Picker + Generate Platform Pack */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-white/[0.05] border border-white/[0.10] flex items-center justify-center text-[#F59E0B] shrink-0">
+                      <Package className="w-4 h-4" />
+                    </div>
+                    <h2 className="text-base sm:text-lg font-semibold text-zinc-100">
+                      Platform Packaging Desk
+                    </h2>
+                    {editingPostId && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[11px] font-medium text-[#FBBF24]">
+                        Editing saved pack
+                        <button
+                          type="button"
+                          onClick={resetPackagingDesk}
+                          title="Start fresh pack"
+                          className="hover:text-white cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-zinc-400">
+                    Finalize platform-native hooks, captions, pinned comments, and hashtags — copy in 1 click or schedule to Timeline.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Attach source to packaging desk"
+                    data-testid="packaging-source-picker"
+                    value=""
+                    onChange={(e) => handleAttachSourceToDesk(e.target.value)}
+                    className="h-9 max-w-[220px] px-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] hover:border-[#F59E0B]/40 focus:border-[#F59E0B]/50 focus:outline-none text-xs text-zinc-200 cursor-pointer"
+                  >
+                    <option value="">Attach source…</option>
+                    {repurposePack && (
+                      <optgroup label="Current Repurpose Pack">
+                        <option value="repurpose:active">
+                          {repurposePack.sourceTitle.slice(0, 50)}
+                        </option>
+                      </optgroup>
+                    )}
+                    {Object.entries(groupedImportSources).map(([groupName, items]) =>
+                      items.length > 0 ? (
+                        <optgroup key={groupName} label={groupName}>
+                          {items.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.title.slice(0, 52)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ) : null
+                    )}
+                  </select>
+
+                  <button
+                    type="button"
+                    data-testid="generate-platform-pack-btn"
+                    disabled={isGeneratingPack}
+                    onClick={handleGeneratePlatformPack}
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/40 text-[#FBBF24] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  >
+                    {isGeneratingPack ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span>
+                      {isGeneratingPack ? 'Packaging…' : 'Generate Platform Pack'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Platform Switcher Pills */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div
+                  role="tablist"
+                  aria-label="Target platform selector"
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  {displayedPlatforms.map((platform) => {
+                    const isActive = deskPlatform === platform.id;
+                    const slot = platformPacks[platform.id];
+                    const hasDraft = Boolean(slot.coverTitle.trim() || slot.caption.trim());
+                    return (
+                      <button
+                        key={platform.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        data-testid={`packaging-platform-${platform.id}`}
+                        onClick={() => setDeskPlatform(platform.id)}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-[#F59E0B] border-[#F59E0B] text-black font-semibold'
+                            : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.10] hover:border-[#F59E0B]/40 text-zinc-200'
+                        }`}
+                      >
+                        <span>{platform.label}</span>
+                        {hasDraft && !isActive && (
+                          <span
+                            aria-hidden="true"
+                            className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                  {activePackagingPlatformIds.length < PACKAGING_PLATFORMS.length && (
+                    <button
+                      type="button"
+                      data-testid="packaging-platform-show-all-toggle"
+                      onClick={() => setShowAllPlatforms((prev) => !prev)}
+                      className="px-2.5 py-1.5 rounded-xl text-[11px] font-medium border border-white/[0.08] bg-white/[0.02] hover:bg-white/[0.06] text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+                    >
+                      {showAllPlatforms ? 'Active only' : 'Show all'}
+                    </button>
                   )}
                 </div>
 
-                <form
-                  onSubmit={handleScheduleSubmit}
-                  className="rounded-2xl border border-[var(--ab-border)] p-4 space-y-3"
-                  style={{ backgroundColor: 'var(--ab-surface)' }}
-                >
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--ab-muted)]">
-                    Quick Add Slot ({activeBrand.name})
-                  </h2>
-                  <input
-                    type="date"
-                    value={schedDate}
-                    onChange={(e) => setSchedDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs"
-                  />
-                  <input
-                    required
-                    value={schedTitle}
-                    onChange={(e) => setSchedTitle(e.target.value)}
-                    placeholder="e.g. Top 3 Mistakes Holding Beginners Back"
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs"
-                  />
-                  <textarea
-                    rows={2}
-                    value={schedNotes}
-                    onChange={(e) => setSchedNotes(e.target.value)}
-                    placeholder="IG Reels + TikTok cross-post, pinned CTA..."
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-xs"
-                  />
-                  <button
-                    type="submit"
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
-                    style={{ backgroundColor: 'var(--ab-accent)' }}
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add to Studio Calendar
-                  </button>
-                </form>
+                {deskSourceLabel && (
+                  <span className="text-[11px] text-zinc-400 truncate max-w-[260px]">
+                    Source: <span className="text-zinc-200">{deskSourceLabel}</span>
+                  </span>
+                )}
               </div>
-            </div>
 
-            {/* Upcoming Synced Task Stream */}
-            <section
-              data-testid="calendar-drop-list"
-              onDragOver={(e) => {
-                e.preventDefault();
-                setActiveDropZone('calendar-list');
-              }}
-              onDragLeave={() => setActiveDropZone((z) => (z === 'calendar-list' ? null : z))}
-              onDrop={(e) => handleDropToTarget('calendar', e)}
-              className={`rounded-2xl border p-4 space-y-3 transition-colors ${
-                activeDropZone === 'calendar-list'
-                  ? 'border-[var(--ab-accent)] ring-1 ring-[var(--ab-accent)]'
-                  : 'border-[var(--ab-border)]'
-              }`}
-              style={{ backgroundColor: 'var(--ab-surface)' }}
-            >
-              <div className="flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-wider text-[var(--ab-muted)]">
-                <span>Upcoming Scheduled Posts &amp; Tasks ({calendarTasks.length})</span>
-                <span className="text-[10px]">Drag to Strategy Board / Scripts / Carousels</span>
-              </div>
-              {calendarTasks.length === 0 ? (
-                <p className="text-xs text-[var(--ab-muted)]">
-                  No posts scheduled yet. Click any day on the calendar or schedule a ready post above.
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1">
-                  {[...calendarTasks]
-                    .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
-                    .slice(0, 16)
-                    .map((task) => (
-                      <div
-                        key={task.id}
-                        draggable
-                        data-testid={`draggable-calendar-${task.id}`}
-                        onDragStart={(e) =>
-                          serializeDragStart(e, {
-                            sourceType: 'calendar',
-                            id: task.id,
-                            title: task.title,
-                            content: `${task.title}\nScheduled Date: ${task.dateKey}\n${task.notes || ''}`.trim(),
-                            dateKey: task.dateKey,
-                          })
-                        }
-                        className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ab-border)] px-3 py-2 cursor-grab active:cursor-grabbing hover:border-[var(--ab-accent)]"
-                        style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
+              {/* 2-Column Calm Desktop Interior */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* LEFT COLUMN: Cover/Hook Title + Platform Caption */}
+                <div className="lg:col-span-7 space-y-4">
+                  {/* Field 1: Hook / Cover Title Text */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="packaging-cover-title"
+                        className="text-xs font-medium text-zinc-300"
                       >
-                        <div className="flex items-start gap-2 min-w-0">
-                          <GripVertical className="w-3.5 h-3.5 text-[var(--ab-muted)] shrink-0 mt-0.5" />
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold flex items-center gap-1.5">
-                              {task.completed && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
-                              <span className={task.completed ? 'line-through text-[var(--ab-muted)] truncate' : 'truncate'}>
-                                {task.title}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                        <span className="text-[11px] font-mono tabular-nums text-[var(--ab-muted)] shrink-0">
-                          {task.dateKey}
+                        {activePlatformMeta.coverTitleLabel}
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          data-testid="packaging-tighten-hook-btn"
+                          onClick={() => {
+                            const current =
+                              activeDeskFields.coverTitle.trim() ||
+                              activeDeskFields.caption.split('\n')[0] ||
+                              '';
+                            if (!current) return;
+                            updateActiveDeskField(
+                              'coverTitle',
+                              tightenHookLine(current, activePlatformMeta.coverTitleLimit)
+                            );
+                            showToast('Tightened hook line.');
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
+                        >
+                          <Zap className="w-3 h-3 text-[#F59E0B]" />
+                          <span>Tighten Hook</span>
+                        </button>
+                        <span
+                          data-testid="packaging-cover-counter"
+                          className={`text-[11px] font-mono tabular-nums ${
+                            coverTitleOverLimit ? 'text-red-400 font-semibold' : 'text-zinc-500'
+                          }`}
+                        >
+                          {coverTitleLength}/{activePlatformMeta.coverTitleLimit}
                         </span>
                       </div>
-                    ))}
+                    </div>
+
+                    <input
+                      id="packaging-cover-title"
+                      type="text"
+                      data-testid="packaging-cover-title-input"
+                      value={activeDeskFields.coverTitle}
+                      onChange={(e) => updateActiveDeskField('coverTitle', e.target.value)}
+                      placeholder={activePlatformMeta.coverTitlePlaceholder}
+                      className={`w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none transition-colors ${
+                        coverTitleOverLimit
+                          ? 'border-red-500/60 focus:border-red-500'
+                          : 'border-white/[0.10] focus:border-[#F59E0B]/50'
+                      }`}
+                    />
+                  </div>
+
+                  {/* Field 2: Platform Caption / Post Body */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="packaging-caption"
+                        className="text-xs font-medium text-zinc-300"
+                      >
+                        Platform Caption / Post Body
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          data-testid="packaging-format-breaks-btn"
+                          onClick={() => {
+                            if (!activeDeskFields.caption.trim()) return;
+                            updateActiveDeskField(
+                              'caption',
+                              formatInstagramLineBreaks(activeDeskFields.caption)
+                            );
+                            showToast('Formatted scannable line breaks.');
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
+                        >
+                          <AlignLeft className="w-3 h-3 text-[#F59E0B]" />
+                          <span>Format IG Line Breaks</span>
+                        </button>
+                        <span
+                          data-testid="packaging-caption-counter"
+                          className={`text-[11px] font-mono tabular-nums ${
+                            captionOverLimit ? 'text-red-400 font-semibold' : 'text-zinc-500'
+                          }`}
+                        >
+                          {captionLength.toLocaleString()}/
+                          {activePlatformMeta.captionLimit.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+
+                    <AutoResizeTextarea
+                      id="packaging-caption"
+                      data-testid="packaging-caption-textarea"
+                      value={activeDeskFields.caption}
+                      onChange={(e) => updateActiveDeskField('caption', e.target.value)}
+                      placeholder={activePlatformMeta.captionPlaceholder}
+                      rows={7}
+                      maxHeight={360}
+                      className={`w-full px-3.5 py-3 rounded-xl bg-[#0B0D11] border text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed focus:outline-none transition-colors ${
+                        captionOverLimit
+                          ? 'border-red-500/60 focus:border-red-500'
+                          : 'border-white/[0.10] focus:border-[#F59E0B]/50'
+                      }`}
+                    />
+                  </div>
                 </div>
-              )}
+
+                {/* RIGHT COLUMN: Pinned Comment + Hashtags + Real Working Actions */}
+                <div className="lg:col-span-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-4">
+                    {/* Field 3: Pinned First Comment / CTA */}
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="packaging-pinned-comment"
+                        className="flex items-center gap-1.5 text-xs font-medium text-zinc-300"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-zinc-500" />
+                        <span>Pinned First Comment / CTA</span>
+                      </label>
+                      <AutoResizeTextarea
+                        id="packaging-pinned-comment"
+                        data-testid="packaging-pinned-comment-input"
+                        value={activeDeskFields.pinnedComment}
+                        onChange={(e) => updateActiveDeskField('pinnedComment', e.target.value)}
+                        placeholder={activePlatformMeta.pinnedCommentPlaceholder}
+                        rows={2}
+                        maxHeight={140}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 leading-relaxed transition-colors"
+                      />
+                    </div>
+
+                    {/* Field 4: Hashtags / Discovery Tags */}
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="packaging-hashtags"
+                        className="flex items-center gap-1.5 text-xs font-medium text-zinc-300"
+                      >
+                        <Hash className="w-3.5 h-3.5 text-zinc-500" />
+                        <span>Hashtags / Discovery Tags</span>
+                      </label>
+                      <input
+                        id="packaging-hashtags"
+                        type="text"
+                        data-testid="packaging-hashtags-input"
+                        value={activeDeskFields.hashtags}
+                        onChange={(e) => updateActiveDeskField('hashtags', e.target.value)}
+                        onBlur={() => {
+                          if (activeDeskFields.hashtags.trim()) {
+                            updateActiveDeskField(
+                              'hashtags',
+                              formatHashtagsLine(activeDeskFields.hashtags)
+                            );
+                          }
+                        }}
+                        placeholder={activePlatformMeta.hashtagsPlaceholder}
+                        className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors"
+                      />
+                      {parsedHashtagsPreview.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {parsedHashtagsPreview.map((tag) => (
+                            <span
+                              key={tag}
+                              className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.07] text-[11px] text-zinc-400 font-mono"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Working Action Stack (NO fake Publish button) */}
+                  <div className="pt-4 border-t border-white/[0.06] space-y-3">
+                    <button
+                      type="button"
+                      data-testid="copy-platform-pack-btn"
+                      onClick={() => {
+                        const formatted = formatCopyablePlatformPack(
+                          deskPlatform,
+                          activeDeskFields
+                        );
+                        void copyToClipboard(
+                          formatted,
+                          'desk-pack',
+                          `Copied ${activePlatformMeta.label} pack ✓`
+                        );
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#F59E0B]/90 text-black text-sm font-semibold transition-colors cursor-pointer"
+                    >
+                      {copiedKey === 'desk-pack' ? (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>Copied ✓</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-4 h-4" />
+                          <span>Copy Platform Pack</span>
+                        </>
+                      )}
+                    </button>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        data-testid="save-draft-pack-btn"
+                        onClick={() => handleSaveDeskPost('draft')}
+                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] hover:border-[#F59E0B]/40 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Save Draft</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="mark-ready-pack-btn"
+                        onClick={() => handleSaveDeskPost('ready')}
+                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] hover:border-[#F59E0B]/40 text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        <span>Mark Ready</span>
+                      </button>
+                    </div>
+
+                    {/* Add to Timeline & Calendar (Local YYYY-MM-DD + Time) */}
+                    <div className="p-3 rounded-xl bg-[#0B0D11]/90 border border-white/[0.08] space-y-2.5">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-zinc-300">
+                          <Calendar className="w-3.5 h-3.5 text-[#F59E0B]" />
+                          Schedule to Timeline &amp; Calendar
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="date"
+                          aria-label="Schedule date"
+                          data-testid="packaging-schedule-date"
+                          value={deskSchedDate}
+                          onChange={(e) => setDeskSchedDate(e.target.value)}
+                          className="h-8 px-2.5 rounded-lg bg-[#111419] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-xs font-mono tabular-nums text-zinc-200"
+                        />
+                        <div className="relative flex items-center">
+                          <Clock className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 pointer-events-none" />
+                          <input
+                            type="time"
+                            aria-label="Schedule time"
+                            data-testid="packaging-schedule-time"
+                            value={deskSchedTime}
+                            onChange={(e) => setDeskSchedTime(e.target.value)}
+                            className="w-full h-8 pl-8 pr-2 rounded-lg bg-[#111419] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-xs font-mono tabular-nums text-zinc-200"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="add-to-timeline-calendar-btn"
+                        onClick={() => handleSaveDeskPost('scheduled')}
+                        className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-white/[0.05] hover:bg-[#F59E0B]/15 border border-white/[0.10] hover:border-[#F59E0B]/45 text-xs font-semibold text-zinc-100 hover:text-[#FBBF24] transition-colors cursor-pointer"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        <span>Add to Timeline &amp; Calendar</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </section>
           </div>
         )}
 
-        {/* 4. PERFORMANCE DASHBOARD */}
-        {subTab === 'performance' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ab-muted)]">
-                <TrendingUp className="w-4 h-4 text-[var(--ab-accent)]" />
-                <span>Cross-Channel Performance Analytics</span>
-              </div>
-              <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--ab-border)]" style={{ backgroundColor: 'var(--ab-surface)' }}>
-                {(['7d', '30d', '90d'] as const).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setPerfRange(r)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                      perfRange === r ? 'text-white' : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
-                    }`}
-                    style={perfRange === r ? { backgroundColor: 'var(--ab-accent)' } : undefined}
-                  >
-                    Last {r}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                {
-                  label: 'Verified Views',
-                  value: performanceStats.hasVerifiedMetrics
-                    ? performanceStats.totalViews.toLocaleString()
-                    : '—',
-                },
-                {
-                  label: 'Likes & Comments',
-                  value: performanceStats.hasVerifiedMetrics
-                    ? performanceStats.totalLikesComments.toLocaleString()
-                    : '—',
-                },
-                {
-                  label: 'Saves & Shares',
-                  value: performanceStats.hasVerifiedMetrics
-                    ? performanceStats.totalSaves.toLocaleString()
-                    : '—',
-                },
-                {
-                  label: 'Logged Followers Gained',
-                  value:
-                    performanceStats.loggedScripts.length > 0
-                      ? `+${performanceStats.totalFollowers.toLocaleString()}`
-                      : '—',
-                },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-2xl border border-[var(--ab-border)] p-4"
-                  style={{ backgroundColor: 'var(--ab-surface)' }}
-                >
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--ab-muted)]">
-                    {stat.label}
-                  </div>
-                  <div className="text-2xl font-display font-bold tabular-nums mt-1">{stat.value}</div>
-                </div>
-              ))}
-            </div>
-
-            {!performanceStats.hasVerifiedMetrics && (
-              <div
-                className="rounded-xl border border-dashed border-[var(--ab-border)] px-4 py-3 text-xs text-[var(--ab-muted)] flex flex-wrap items-center justify-between gap-2"
-                style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
-              >
-                <span>
-                  Connect your Instagram handle in Today HQ or log verified post metrics below to track real views—we never display estimated or placeholder counts.
-                </span>
-              </div>
-            )}
-
-            <div
-              className="rounded-2xl border border-[var(--ab-border)] p-5 space-y-3"
-              style={{ backgroundColor: 'var(--ab-surface)' }}
-            >
-              <h2 className="text-sm font-semibold">Published Posts &amp; Verified Script Logs</h2>
-              {performanceStats.publishedPosts.length === 0 && performanceStats.loggedScripts.length === 0 ? (
-                <p className="text-xs text-[var(--ab-muted)] leading-relaxed">
-                  Connect account or log post metrics to track real views. Mark a post as Published in Studio Composer or log real Insights numbers in Script Studio.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {performanceStats.publishedPosts.map((p) => {
-                    const isEditing = loggingMetricsPostId === p.id;
-                    const hasPostStats =
-                      (typeof p.views === 'number' && p.views > 0) ||
-                      (typeof p.likes === 'number' && p.likes > 0) ||
-                      (typeof p.saves === 'number' && p.saves > 0);
-                    return (
-                      <div
-                        key={p.id}
-                        className="rounded-xl border border-[var(--ab-border)] px-3.5 py-2.5 text-xs space-y-2"
-                        style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="font-semibold truncate">{p.title}</div>
-                            <div className="text-[11px] text-[var(--ab-muted)] truncate">
-                              Channels: {p.targetChannels.join(', ').toUpperCase()}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-3 shrink-0">
-                            <div className="font-mono text-[11px] tabular-nums text-[var(--ab-muted)]">
-                              {hasPostStats ? (
-                                <>
-                                  {(p.views || 0).toLocaleString()} views · {(p.likes || 0).toLocaleString()} likes ·{' '}
-                                  {(p.saves || 0).toLocaleString()} saves
-                                </>
-                              ) : (
-                                <span>No verified metrics logged yet</span>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                isEditing ? setLoggingMetricsPostId(null) : startLoggingPostMetrics(p)
-                              }
-                              className="px-2.5 py-1 rounded-lg border border-[var(--ab-border)] text-[11px] font-semibold hover:border-[var(--ab-accent)] cursor-pointer"
-                            >
-                              {isEditing ? 'Cancel' : hasPostStats ? 'Edit Stats' : 'Log Real Stats'}
-                            </button>
-                          </div>
-                        </div>
-
-                        {isEditing && (
-                          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-[var(--ab-border)]">
-                            <input
-                              type="number"
-                              min={0}
-                              placeholder="Views"
-                              value={metricDraft.views}
-                              onChange={(e) => setMetricDraft((d) => ({ ...d, views: e.target.value }))}
-                              className="px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs"
-                            />
-                            <input
-                              type="number"
-                              min={0}
-                              placeholder="Likes"
-                              value={metricDraft.likes}
-                              onChange={(e) => setMetricDraft((d) => ({ ...d, likes: e.target.value }))}
-                              className="px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs"
-                            />
-                            <input
-                              type="number"
-                              min={0}
-                              placeholder="Comments"
-                              value={metricDraft.comments}
-                              onChange={(e) => setMetricDraft((d) => ({ ...d, comments: e.target.value }))}
-                              className="px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs"
-                            />
-                            <input
-                              type="number"
-                              min={0}
-                              placeholder="Saves"
-                              value={metricDraft.saves}
-                              onChange={(e) => setMetricDraft((d) => ({ ...d, saves: e.target.value }))}
-                              className="px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-xs"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => saveLoggedPostMetrics(p)}
-                              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
-                              style={{ backgroundColor: 'var(--ab-accent)' }}
-                            >
-                              Save Verified
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {performanceStats.loggedScripts.map((s) => (
-                    <div
-                      key={s.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--ab-border)] px-3.5 py-2.5 text-xs"
-                      style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
+        {/* ============================================================
+            TAB 2: CENTERED MY CONTENT LIBRARY
+            ============================================================ */}
+        {subTab === 'my-content' && (
+          <section data-testid="my-content-library" className="space-y-5">
+            {/* Compact Filter Bar */}
+            <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Status filter pills */}
+                <div className="inline-flex items-center p-1 rounded-xl bg-[#0B0D11] border border-white/[0.08]">
+                  {STATUS_FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      data-testid={`my-content-status-${f.id}`}
+                      onClick={() => setStatusFilter(f.id)}
+                      className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        statusFilter === f.id
+                          ? 'bg-[#F59E0B] text-black font-semibold'
+                          : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
                     >
-                      <div className="min-w-0">
-                        <div className="font-semibold truncate">{s.title}</div>
-                        <div className="text-[11px] text-[var(--ab-muted)] truncate">
-                          {s.performanceLog?.lesson || 'Logged script outcome'}
-                        </div>
-                      </div>
-                      <div className="font-mono text-[11px] tabular-nums text-[var(--ab-muted)] shrink-0">
-                        {(s.performanceLog?.views || 0).toLocaleString()} views ·{' '}
-                        {(s.performanceLog?.saves || 0).toLocaleString()} saves · +
-                        {(s.performanceLog?.followersGained || 0).toLocaleString()} followers
-                      </div>
-                    </div>
+                      {f.label}
+                    </button>
                   ))}
                 </div>
-              )}
+
+                {/* Platform filter pills */}
+                <div className="inline-flex items-center p-1 rounded-xl bg-[#0B0D11] border border-white/[0.08]">
+                  <button
+                    type="button"
+                    onClick={() => setPlatformFilter('all')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      platformFilter === 'all'
+                        ? 'bg-white/[0.10] text-zinc-100'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    All
+                  </button>
+                  {PACKAGING_PLATFORMS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      data-testid={`my-content-platform-${p.id}`}
+                      onClick={() => setPlatformFilter(p.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-mono font-medium transition-colors cursor-pointer ${
+                        platformFilter === p.id
+                          ? 'bg-[#F59E0B]/20 text-[#FBBF24]'
+                          : 'text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {p.short}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Search Input */}
+              <div className="relative w-full lg:w-64">
+                <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  data-testid="my-content-search-input"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search saved packs…"
+                  className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-xs text-zinc-100 placeholder:text-zinc-500 transition-colors"
+                />
+              </div>
             </div>
-          </div>
+
+            {/* Saved Packs Grid or Loading / Empty State */}
+            {isHydrating && activeSavedPosts.length === 0 ? (
+              <div
+                data-testid="my-content-loading-skeleton"
+                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+              >
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-5 space-y-4 animate-pulse"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="h-5 w-20 rounded-full bg-white/[0.07]" />
+                      <div className="h-5 w-16 rounded-full bg-white/[0.06]" />
+                    </div>
+                    <div className="space-y-2">
+                      <div className="h-4 w-3/4 rounded bg-white/[0.08]" />
+                      <div className="h-3 w-full rounded bg-white/[0.05]" />
+                      <div className="h-3 w-5/6 rounded bg-white/[0.05]" />
+                    </div>
+                    <div className="pt-3 border-t border-white/[0.06] flex items-center gap-2">
+                      <div className="h-7 w-24 rounded-lg bg-white/[0.07]" />
+                      <div className="h-7 w-20 rounded-lg bg-white/[0.06]" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : activeSavedPosts.length === 0 ? (
+              <div
+                data-testid="my-content-empty-state"
+                className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-10 text-center space-y-3"
+              >
+                <div className="w-11 h-11 rounded-2xl bg-[#0B0D11] border border-white/[0.08] mx-auto flex items-center justify-center text-[#F59E0B]">
+                  <Package className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-semibold text-zinc-100">
+                  No saved content packs yet
+                </h3>
+                <p className="text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
+                  Multiply a script or raw idea in the Repurpose Engine, or package a platform post to save drafts, ready packs, and scheduled posts here.
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setSubTab('studio')}
+                    className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#F59E0B]/90 text-black text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <span>Go to Repurpose &amp; Package</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ) : filteredPosts.length === 0 ? (
+              <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-8 text-center space-y-3">
+                <p className="text-sm font-medium text-zinc-200">
+                  No content packs match your current filters.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('all');
+                    setPlatformFilter('all');
+                    setSearchQuery('');
+                  }}
+                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/[0.10] text-xs font-medium text-zinc-200 cursor-pointer"
+                >
+                  Reset Filters
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredPosts.map((post) => {
+                  const isScheduled = post.status === 'scheduled' && Boolean(post.scheduledDateKey);
+                  const previewLine = post.coverTitle || post.postText || 'No caption yet.';
+                  const postCopyId = `post:${post.id}`;
+                  const channels =
+                    post.targetChannels && post.targetChannels.length > 0
+                      ? post.targetChannels
+                      : [resolvePrimaryPlatform(post.targetChannels, post.primaryPlatform)];
+
+                  return (
+                    <article
+                      key={post.id}
+                      data-testid={`my-content-card-${post.id}`}
+                      className="bg-[#111419]/90 border border-white/[0.08] hover:border-[#F59E0B]/30 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.32)] p-4 sm:p-5 flex flex-col justify-between gap-4 transition-colors"
+                    >
+                      <div className="space-y-2.5">
+                        {/* Top Metadata Row */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {isScheduled ? (
+                              <button
+                                type="button"
+                                onClick={() => onOpenTimelineCalendar?.(post.scheduledDateKey)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-medium hover:bg-emerald-500/25 transition-colors cursor-pointer"
+                              >
+                                <Calendar className="w-3 h-3" />
+                                <span>
+                                  Scheduled · {formatScheduledChipDate(post.scheduledDateKey)}
+                                </span>
+                              </button>
+                            ) : post.status === 'ready' ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-[#FBBF24] text-[11px] font-medium">
+                                Ready
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.10] text-zinc-300 text-[11px] font-medium capitalize">
+                                {post.status}
+                              </span>
+                            )}
+
+                            {channels.map((ch) => (
+                              <span
+                                key={ch}
+                                className="px-1.5 py-0.5 rounded-md bg-[#0B0D11] border border-white/[0.08] text-[10px] font-mono text-zinc-400"
+                              >
+                                {PLATFORM_SHORT_MAP[ch] || ch.toUpperCase()}
+                              </span>
+                            ))}
+                          </div>
+
+                          <button
+                            type="button"
+                            aria-label={`Delete ${post.title}`}
+                            onClick={() => {
+                              removeStudioPost(post.id);
+                              if (editingPostId === post.id) resetPackagingDesk();
+                              showToast('Deleted content pack.');
+                            }}
+                            className="p-1.5 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Title & 2-Line Preview */}
+                        <div className="space-y-1">
+                          <h3 className="text-sm font-semibold text-zinc-100 leading-snug line-clamp-1">
+                            {post.title}
+                          </h3>
+                          <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">
+                            {previewLine}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Inline Quick Schedule Drawer (when toggled) */}
+                      {inlineSchedulePostId === post.id && (
+                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#0B0D11] border border-[#F59E0B]/30">
+                          <input
+                            type="date"
+                            value={inlineScheduleDate}
+                            onChange={(e) => setInlineScheduleDate(e.target.value)}
+                            className="flex-1 h-8 px-2 rounded-lg bg-[#111419] border border-white/[0.10] text-xs font-mono tabular-nums text-zinc-200 focus:outline-none focus:border-[#F59E0B]/50"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleQuickScheduleSavedPost(post, inlineScheduleDate)}
+                            className="h-8 px-3 rounded-lg bg-[#F59E0B] hover:bg-[#F59E0B]/90 text-black text-xs font-semibold cursor-pointer"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setInlineSchedulePostId(null)}
+                            className="h-8 px-2 rounded-lg text-zinc-400 hover:text-zinc-200 text-xs cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Action Footer */}
+                      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/[0.06]">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPostInDesk(post)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[#FBBF24] text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <span>Open in Desk</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopySavedPostPack(post)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-200 text-xs font-medium transition-colors cursor-pointer"
+                        >
+                          {copiedKey === postCopyId ? (
+                            <Check className="w-3.5 h-3.5 text-[#F59E0B]" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          <span>{copiedKey === postCopyId ? 'Copied' : 'Copy Pack'}</span>
+                        </button>
+
+                        {!isScheduled && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInlineSchedulePostId(
+                                inlineSchedulePostId === post.id ? null : post.id
+                              );
+                              setInlineScheduleDate(post.scheduledDateKey || toLocalDateKey());
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.10] text-zinc-300 hover:text-zinc-100 text-xs font-medium transition-colors cursor-pointer ml-auto"
+                          >
+                            <Calendar className="w-3.5 h-3.5 text-[#F59E0B]" />
+                            <span>Schedule</span>
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         )}
       </div>
     </div>

@@ -26,15 +26,19 @@ import type { ActiveTab } from './TopBar';
 import type { ScriptBlueprint } from '../types/script';
 import type { GlobalCreatorItem, GlobalReelItem } from '../types/reelsFeed';
 import { formatCompactMetric, formatOutlierMultiplier } from '../types/reelsFeed';
+import type { IdeaNote } from '../types/script';
+import { stripMarkdownForPreview } from '../utils/personalHelperBrief';
 
 interface QuickJumpModalProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigateTab: (tab: ActiveTab, subView?: string) => void;
   onOpenScript: (scriptId: string) => void;
+  onOpenNote?: (noteId: string) => void;
   onOpenQuickNote: () => void;
   onOpenReel?: (reel: GlobalReelItem) => void;
   scripts: ScriptBlueprint[];
+  notes?: IdeaNote[];
   cachedReels?: GlobalReelItem[];
   trackedCreators?: GlobalCreatorItem[];
   canViewSystemStatus?: boolean;
@@ -42,7 +46,13 @@ interface QuickJumpModalProps {
 
 interface QuickJumpEntry {
   id: string;
-  group: 'Views & Tools' | 'Quick Actions' | 'Scripts' | 'VideoRadar Reels' | 'Tracked Creators';
+  group:
+    | 'Views & Tools'
+    | 'Quick Actions'
+    | 'Scripts'
+    | 'Notes'
+    | 'VideoRadar Reels'
+    | 'Tracked Creators';
   title: string;
   subtitle: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -55,9 +65,11 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
   onClose,
   onNavigateTab,
   onOpenScript,
+  onOpenNote,
   onOpenQuickNote,
   onOpenReel,
   scripts,
+  notes = [],
   cachedReels = [],
   trackedCreators = [],
   canViewSystemStatus = false,
@@ -119,6 +131,22 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
         subtitle: 'Shot-by-shot teardown & script learnings',
         icon: Film,
         onSelect: () => onNavigateTab('analyzer'),
+      },
+      {
+        id: 'view-dm-inbox',
+        group: 'Views & Tools',
+        title: 'DM Inbox',
+        subtitle: 'Instagram Reel DMs, transcripts & pairing inbox',
+        icon: MessageSquare,
+        onSelect: () => onNavigateTab('library', 'dm-inbox'),
+      },
+      {
+        id: 'view-notes',
+        group: 'Views & Tools',
+        title: 'Notes',
+        subtitle: 'Quick Notes, photo captures & reminders',
+        icon: FileText,
+        onSelect: () => onNavigateTab('notes'),
       },
       {
         id: 'view-performance',
@@ -202,6 +230,30 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
       onSelect: () => onOpenScript(s.id),
     }));
 
+    const noteEntries: QuickJumpEntry[] = notes.slice(0, 40).map((n) => {
+      const cleanTitle = stripMarkdownForPreview(n.title);
+      const cleanBody = stripMarkdownForPreview(n.content);
+      const displayTitle = cleanTitle || cleanBody.slice(0, 64) || 'Untitled Note';
+      const displaySubtitle =
+        cleanBody && cleanBody !== cleanTitle
+          ? cleanBody.slice(0, 88)
+          : `${n.category || 'note'} · Note`;
+      return {
+        id: `note-${n.id}`,
+        group: 'Notes',
+        title: displayTitle,
+        subtitle: displaySubtitle,
+        icon: Bookmark,
+        onSelect: () => {
+          if (onOpenNote) {
+            onOpenNote(n.id);
+          } else {
+            onNavigateTab('notes');
+          }
+        },
+      };
+    });
+
     const creatorEntries: QuickJumpEntry[] = trackedCreators.slice(0, 10).map((c) => ({
       id: `creator-${c.handle}`,
       group: 'Tracked Creators',
@@ -230,6 +282,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
       ...quickActions,
       ...viewEntries,
       ...scriptEntries,
+      ...noteEntries,
       ...creatorEntries,
       ...reelEntries,
     ];
@@ -244,7 +297,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
           entry.group.toLowerCase().includes(q)
       )
       .slice(0, 20);
-  }, [query, scripts, cachedReels, trackedCreators, onNavigateTab, onOpenScript, onOpenQuickNote, onOpenReel]);
+  }, [query, scripts, notes, cachedReels, trackedCreators, canViewSystemStatus, onNavigateTab, onOpenScript, onOpenNote, onOpenQuickNote, onOpenReel]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -301,7 +354,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Jump to view, script, Reel, or creator..."
+              placeholder="Jump to view, script, note, DM Inbox, Reel..."
               data-testid="quick-jump-input"
               className="flex-1 bg-transparent text-[14px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:outline-none"
             />

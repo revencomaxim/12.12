@@ -650,6 +650,15 @@ export interface MetaAdLibraryItem {
   landingUrl?: string;
 }
 
+export type PackagingPlatformId = 'instagram' | 'tiktok' | 'youtube' | 'linkedin' | 'x';
+
+export interface PlatformPackFields {
+  coverTitle: string;
+  caption: string;
+  pinnedComment: string;
+  hashtags: string;
+}
+
 export interface StudioPostProject {
   id: string;
   brandId: string;
@@ -662,6 +671,13 @@ export interface StudioPostProject {
   scheduledTime?: string;
   mediaUrl?: string;
   mediaKind?: 'image' | 'video' | 'script';
+  /** Structured Platform Packaging Desk fields (backward-compatible) */
+  coverTitle?: string;
+  pinnedComment?: string;
+  hashtags?: string[];
+  primaryPlatform?: PackagingPlatformId;
+  platformPacks?: Partial<Record<PackagingPlatformId, PlatformPackFields>>;
+  sourceLabel?: string;
   views?: number;
   likes?: number;
   comments?: number;

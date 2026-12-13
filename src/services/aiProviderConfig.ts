@@ -14,7 +14,7 @@ import {
 const SERVER_AI_PROVIDER_CONFIG_KEY = '__server_config__ai_provider_mode';
 const TEN_YEARS_MS = 10 * 365 * 24 * 60 * 60 * 1000;
 export const PROVIDER_CONFIG_REFRESH_TTL_MS = 30_000; // 30s TTL for multi-instance Cloud Run sync
-const DEFAULT_ADMIN_EMAILS = ['maximrevencode@gmail.com'];
+const DEFAULT_ADMIN_EMAILS = ['aiorevenco@gmail.com', 'maximrevencode@gmail.com'];
 
 let lastProviderSyncAtMs = 0;
 let inFlightProviderSync: Promise<AiProviderMode> | null = null;

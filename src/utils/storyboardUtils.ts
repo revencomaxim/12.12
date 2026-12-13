@@ -636,6 +636,344 @@ export function createStoryboardFromScript(
   };
 }
 
+const SHOT_TAG_PREFIX_REGEX = /^\[(ECU|CU|MCU|MS|WS|OTS|TOP|POV)\]\s*/i;
+
+function stripShotTagPrefix(raw: string): string {
+  return String(raw || '').replace(SHOT_TAG_PREFIX_REGEX, '').trim();
+}
+
+function buildShotTaggedVisualCue(
+  shotType: ShotSizeCode,
+  rawVisualCue: string,
+  section: string,
+  idx: number
+): string {
+  const cleanedCue = stripShotTagPrefix(rawVisualCue);
+  const baseText = cleanedCue || rawVisualCue.trim();
+  if (!baseText) return `[${shotType}]`;
+  const inferred = inferShotSizeFromCue(baseText, section, idx);
+  if (inferred === shotType && !SHOT_TAG_PREFIX_REGEX.test(rawVisualCue.trim())) {
+    return baseText;
+  }
+  return `[${shotType}] ${baseText}`;
+}
+
+/**
+ * Pure bidirectional sync: propagates edits made inside a script-linked Storyboard
+ * (`Shots` frames + `Canvas` setup/hook/goal cards) back onto the linked `ScriptBlueprint`.
+ * Strictly idempotent: returns `changed: false` when nothing differs so callers never loop.
+ */
+export function syncStoryboardChangesToScript(
+  board: ProductionBoard,
+  script: ScriptBlueprint,
+  nowIso: string = new Date().toISOString()
+): { script: ScriptBlueprint; changed: boolean } {
+  if (!board.linkedScriptId || board.linkedScriptId !== script.id) {
+    return { script, changed: false };
+  }
+
+  let changed = false;
+  const nextTitle = (board.title || '').trim() || script.title;
+  if (nextTitle !== script.title) {
+    changed = true;
+  }
+
+  const existingBeats = Array.isArray(script.timeline) ? script.timeline : [];
+  const nextTimeline = (board.frames || []).map((frame, idx) => {
+    const prev = existingBeats[idx];
+    const formattedRange = `${formatSecondsCompact(frame.startSec)} – ${formatSecondsCompact(frame.endSec)}`;
+    const nextTimeSegment =
+      prev &&
+      prev.timeSegment &&
+      parseTimeSegmentRange(prev.timeSegment, frame.startSec, frame.endSec).startSec === frame.startSec &&
+      parseTimeSegmentRange(prev.timeSegment, frame.startSec, frame.endSec).endSec === frame.endSec
+        ? prev.timeSegment
+        : frame.timeSegment &&
+            parseTimeSegmentRange(frame.timeSegment, frame.startSec, frame.endSec).startSec === frame.startSec &&
+            parseTimeSegmentRange(frame.timeSegment, frame.startSec, frame.endSec).endSec === frame.endSec
+          ? frame.timeSegment
+          : formattedRange;
+
+    const nextSection = frame.section || prev?.section || `Beat ${idx + 1}`;
+    const nextVisualCue = buildShotTaggedVisualCue(
+      frame.shotType,
+      frame.visualCue || '',
+      nextSection,
+      idx
+    );
+    const nextOnScreenText = frame.onScreenText ?? '';
+    const nextSpokenScript = frame.spokenScript ?? '';
+
+    if (
+      !prev ||
+      prev.timeSegment !== nextTimeSegment ||
+      prev.section !== nextSection ||
+      prev.visualCue !== nextVisualCue ||
+      prev.onScreenText !== nextOnScreenText ||
+      prev.spokenScript !== nextSpokenScript
+    ) {
+      changed = true;
+    }
+
+    return {
+      ...(prev || {}),
+      id: prev?.id || `beat-${script.id}-${idx + 1}`,
+      timeSegment: nextTimeSegment,
+      section: nextSection,
+      visualCue: nextVisualCue,
+      onScreenText: nextOnScreenText,
+      spokenScript: nextSpokenScript,
+    };
+  });
+
+  if (nextTimeline.length !== existingBeats.length) {
+    changed = true;
+  }
+
+  const setupCard = (board.canvasItems || []).find(
+    (item) => item.id.endsWith('-memo-setup') || item.lane === 'setup'
+  );
+  const brollCard = (board.canvasItems || []).find(
+    (item) => item.id.endsWith('-memo-broll') || item.lane === 'hook'
+  );
+  const goalCard = (board.canvasItems || []).find(
+    (item) => item.id.endsWith('-memo-goal') || item.lane === 'payoff'
+  );
+
+  const firstFrame = board.frames?.[0];
+  const candidateFraming =
+    (firstFrame?.lightingNote &&
+      firstFrame.lightingNote.trim() &&
+      firstFrame.lightingNote.trim() !== board.lightingPresetName
+      ? firstFrame.lightingNote.trim()
+      : '') ||
+    (setupCard?.body &&
+      setupCard.body.trim() &&
+      setupCard.body.trim() !== 'Key side-left, warm practical back-left.'
+      ? setupCard.body.trim()
+      : '');
+
+  const currentFraming = script.studioSetup?.framingAndLighting || '';
+  const nextFraming = candidateFraming || currentFraming;
+  if (nextFraming !== currentFraming) {
+    changed = true;
+  }
+
+  const candidateBRoll =
+    (firstFrame?.bRollNote && firstFrame.bRollNote.trim() ? firstFrame.bRollNote.trim() : '') ||
+    (brollCard?.body &&
+      brollCard.body.trim() &&
+      brollCard.body.trim() !== 'Capture split-screen proof first.'
+      ? brollCard.body.trim()
+      : '');
+  const currentBRoll = script.studioSetup?.bRollNeeded || '';
+  const nextBRoll = candidateBRoll || currentBRoll;
+  if (nextBRoll !== currentBRoll) {
+    changed = true;
+  }
+
+  const candidateGoal =
+    goalCard?.body &&
+    goalCard.body.trim() &&
+    goalCard.body.trim() !== 'Hook in 3s with clear contrast, then land crisp payoff.'
+      ? goalCard.body.trim()
+      : '';
+  const nextGoal = candidateGoal || script.goal || '';
+  if (nextGoal !== (script.goal || '')) {
+    changed = true;
+  }
+
+  if (!changed) {
+    return { script, changed: false };
+  }
+
+  return {
+    changed: true,
+    script: {
+      ...script,
+      title: nextTitle,
+      goal: nextGoal,
+      studioSetup: {
+        ...(script.studioSetup || { framingAndLighting: '', bRollNeeded: '' }),
+        framingAndLighting: nextFraming,
+        bRollNeeded: nextBRoll,
+      },
+      timeline: nextTimeline,
+      updatedAt: nowIso,
+    },
+  };
+}
+
+/**
+ * Pure bidirectional sync: propagates edits made in Script Studio back into an existing
+ * linked ProductionBoard while preserving canvas positions, connectors, and lighting nodes.
+ * Strictly idempotent: returns `changed: false` when nothing differs.
+ */
+export function syncScriptChangesToStoryboard(
+  script: ScriptBlueprint,
+  board: ProductionBoard,
+  nowIso: string = new Date().toISOString()
+): { board: ProductionBoard; changed: boolean } {
+  if (!board.linkedScriptId || board.linkedScriptId !== script.id) {
+    return { board, changed: false };
+  }
+
+  let changed = false;
+  const nextTitle = (script.title || '').trim() || board.title;
+  if (nextTitle !== board.title) {
+    changed = true;
+  }
+
+  const beats = Array.isArray(script.timeline) ? script.timeline : [];
+  const existingFrames = Array.isArray(board.frames) ? board.frames : [];
+  const targetTotalSec = Math.max(20, script.targetDurationSeconds || board.totalDurationSeconds || 40);
+  const perBeatDefault = Math.max(4, Math.round(targetTotalSec / Math.max(1, beats.length)));
+  let runningCursor = 0;
+
+  const nextFrames: StoryboardFrame[] = beats.map((beat, idx) => {
+    const prev = existingFrames[idx];
+    const range = parseTimeSegmentRange(
+      beat.timeSegment,
+      prev ? prev.startSec : runningCursor,
+      prev ? prev.endSec : runningCursor + perBeatDefault
+    );
+    runningCursor = range.endSec;
+
+    const rawCue = beat.visualCue || '';
+    const tagMatch = rawCue.trim().match(SHOT_TAG_PREFIX_REGEX);
+    const nextShotType: ShotSizeCode = tagMatch
+      ? (tagMatch[1].toUpperCase() as ShotSizeCode)
+      : prev
+        ? prev.visualCue === rawCue
+          ? prev.shotType
+          : inferShotSizeFromCue(rawCue, beat.section || '', idx)
+        : inferShotSizeFromCue(rawCue, beat.section || '', idx);
+
+    const nextVisualCue = rawCue || prev?.visualCue || 'Talking head framing';
+    const nextCameraMove =
+      prev && prev.visualCue === nextVisualCue
+        ? prev.cameraMove
+        : inferCameraMoveFromCue(nextVisualCue);
+    const nextTimeSegment =
+      beat.timeSegment ||
+      `${formatSecondsCompact(range.startSec)} – ${formatSecondsCompact(range.endSec)}`;
+    const nextSection = beat.section || `Beat ${idx + 1}`;
+    const nextOnScreenText = beat.onScreenText || '';
+    const nextSpokenScript = beat.spokenScript || '';
+    const nextLightingNote =
+      idx === 0 && script.studioSetup?.framingAndLighting?.trim()
+        ? script.studioSetup.framingAndLighting.trim()
+        : prev?.lightingNote || `${board.lightingPresetName} · Match exposure`;
+    const nextBRollNote =
+      idx === 0 && script.studioSetup?.bRollNeeded !== undefined
+        ? script.studioSetup.bRollNeeded
+        : prev?.bRollNote || '';
+
+    if (
+      !prev ||
+      prev.timeSegment !== nextTimeSegment ||
+      prev.startSec !== range.startSec ||
+      prev.endSec !== range.endSec ||
+      prev.section !== nextSection ||
+      prev.shotType !== nextShotType ||
+      prev.cameraMove !== nextCameraMove ||
+      prev.visualCue !== nextVisualCue ||
+      prev.onScreenText !== nextOnScreenText ||
+      prev.spokenScript !== nextSpokenScript ||
+      prev.lightingNote !== nextLightingNote ||
+      prev.bRollNote !== nextBRollNote
+    ) {
+      changed = true;
+    }
+
+    return {
+      id: prev?.id || `${board.id}-frame-${idx}`,
+      beatIndex: idx,
+      timeSegment: nextTimeSegment,
+      startSec: range.startSec,
+      endSec: range.endSec,
+      section: nextSection,
+      shotType: nextShotType,
+      cameraMove: nextCameraMove,
+      splitScreenMode: prev?.splitScreenMode || 'none',
+      splitLeftLabel: prev?.splitLeftLabel || 'BEFORE',
+      splitRightLabel: prev?.splitRightLabel || 'AFTER',
+      visualCue: nextVisualCue,
+      onScreenText: nextOnScreenText,
+      spokenScript: nextSpokenScript,
+      lightingNote: nextLightingNote,
+      bRollNote: nextBRollNote,
+      framingMood: prev?.framingMood || 'Balanced Contrast',
+    };
+  });
+
+  if (nextFrames.length !== existingFrames.length) {
+    changed = true;
+  }
+
+  const nextCanvasItems = (board.canvasItems || []).map((item) => {
+    if (
+      (item.id.endsWith('-memo-setup') || item.lane === 'setup') &&
+      script.studioSetup?.framingAndLighting?.trim() &&
+      item.body !== script.studioSetup.framingAndLighting.trim()
+    ) {
+      changed = true;
+      return { ...item, body: script.studioSetup.framingAndLighting.trim() };
+    }
+    if (
+      (item.id.endsWith('-memo-broll') || item.lane === 'hook') &&
+      script.studioSetup?.bRollNeeded?.trim() &&
+      item.body !== script.studioSetup.bRollNeeded.trim()
+    ) {
+      changed = true;
+      return { ...item, body: script.studioSetup.bRollNeeded.trim() };
+    }
+    if (
+      (item.id.endsWith('-memo-goal') || item.lane === 'payoff') &&
+      script.goal?.trim() &&
+      item.body !== script.goal.trim()
+    ) {
+      changed = true;
+      return { ...item, body: script.goal.trim() };
+    }
+    return item;
+  });
+
+  if (!changed) {
+    return { board, changed: false };
+  }
+
+  const nextTimelineCues: TimelineCuePoint[] = nextFrames.map((frame, idx) => ({
+    id: board.timelineCues?.[idx]?.id || `${board.id}-cue-${idx}`,
+    startSec: frame.startSec,
+    endSec: frame.endSec,
+    title: frame.section || `Beat ${idx + 1}`,
+    actionNote: frame.visualCue,
+    onScreenText: frame.onScreenText,
+    cueType: idx === 0 ? 'shot' : /\bb-?roll\b/i.test(frame.visualCue) ? 'broll' : 'shot',
+    color: idx === 0 ? '#F28C28' : '#2BB3C0',
+    frameId: frame.id,
+  }));
+
+  const computedTotal = Math.max(
+    targetTotalSec,
+    nextFrames.reduce((maxSec, f) => Math.max(maxSec, f.endSec), 0)
+  );
+
+  return {
+    changed: true,
+    board: {
+      ...board,
+      title: nextTitle,
+      totalDurationSeconds: Math.round(computedTotal),
+      frames: nextFrames,
+      canvasItems: nextCanvasItems,
+      timelineCues: nextTimelineCues,
+      updatedAt: nowIso,
+    },
+  };
+}
+
 export function createBlankProductionBoard(
   title = 'New Cinematic Project',
   nowIso = new Date().toISOString()

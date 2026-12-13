@@ -1,7 +1,8 @@
 import type { AiBoard, AiBoardEdge, AiBoardGroup, AiBoardNode, BrandProfile } from '../types/aiBoard';
+import type { CreatorPersonalization } from '../types/creatorPersonalization';
 import type { CreatorProfile } from './onboardingUtils';
 import type { InstagramDailyPulseState } from './instagramPulseUtils';
-import { sanitizeCreatorPositioning } from './brandDnaUtils';
+import { sanitizeCreatorPositioning } from './brandDnaUtils.ts';
 
 export type ReferenceVideoFormat =
   | 'talking_head'
@@ -66,6 +67,22 @@ export interface CreatorNervousSystemContext {
   channelPulseHighlights: string[];
   missingBusinessFields: MissingBusinessField[];
   personalHelperName?: string;
+  contentOutputLanguage?: string;
+  tabooWords?: string[];
+  savedCtas?: string[];
+  gearSummary?: string;
+  cameraBody?: string;
+  primaryLens?: string;
+  microphone?: string;
+  lightingStyle?: string;
+  editingSoftware?: string;
+  defaultAudioFormat?: 'wav' | 'm4a';
+  speakingPaceWpm?: number;
+  primaryFormat?: string;
+  defaultRuntimeSec?: number;
+  weeklyPostingGoal?: number;
+  coachingStyle?: string;
+  activePlatforms?: string[];
 }
 
 export interface InspirationReelInput {
@@ -128,7 +145,8 @@ export function buildCreatorNervousSystemContext(
   profile?: CreatorProfile | null,
   brand?: BrandProfile | null,
   channelPulse?: InstagramDailyPulseState | null,
-  personalHelperName?: string | null
+  personalHelperName?: string | null,
+  personalization?: CreatorPersonalization | null
 ): CreatorNervousSystemContext {
   const bi = profile?.brandIdentity || profile?.aiContext?.brandIdentity || null;
   const aiCtx = profile?.aiContext || null;
@@ -207,20 +225,23 @@ export function buildCreatorNervousSystemContext(
     80
   );
 
+  const includePulseWinners = personalization?.aiWorkspace?.autoReferencePulseWinners !== false;
   const channelPulseHighlights: string[] = [];
-  if (pulseSnap?.followersCount) {
-    channelPulseHighlights.push(
-      `@${pulseSnap.username || creatorHandle.replace(/^@/, '')}: ${pulseSnap.followersCount.toLocaleString()} followers`
-    );
-  }
-  const topPosts = Array.isArray(pulseSnap?.recentPosts) ? pulseSnap.recentPosts.slice(0, 3) : [];
-  for (const post of topPosts) {
-    const caption = cleanField(post.customTitle || post.aiTopicTitle || post.title || post.caption, 90);
-    const views = post.viewCount ?? 0;
-    if (caption || views > 0) {
+  if (includePulseWinners) {
+    if (pulseSnap?.followersCount) {
       channelPulseHighlights.push(
-        `Top post (${views > 0 ? `${views.toLocaleString()} views` : 'recent'}): ${caption || 'Reel'}`
+        `@${pulseSnap.username || creatorHandle.replace(/^@/, '')}: ${pulseSnap.followersCount.toLocaleString()} followers`
       );
+    }
+    const topPosts = Array.isArray(pulseSnap?.recentPosts) ? pulseSnap.recentPosts.slice(0, 3) : [];
+    for (const post of topPosts) {
+      const caption = cleanField(post.customTitle || post.aiTopicTitle || post.title || post.caption, 90);
+      const views = post.viewCount ?? 0;
+      if (caption || views > 0) {
+        channelPulseHighlights.push(
+          `Top post (${views > 0 ? `${views.toLocaleString()} views` : 'recent'}): ${caption || 'Reel'}`
+        );
+      }
     }
   }
 
@@ -236,6 +257,44 @@ export function buildCreatorNervousSystemContext(
     24
   );
 
+  const p = personalization;
+  const contentOutputLanguage = cleanField(p?.identityVoice?.contentOutputLanguage, 48);
+  const tabooWords = p?.identityVoice?.tabooWords
+    ? cleanStringList(p.identityVoice.tabooWords, 20, 48)
+    : [];
+  const savedCtas = p?.identityVoice?.savedCtas
+    ? cleanStringList(
+        p.identityVoice.savedCtas.map((c) => `${c.label ? `${c.label}: ` : ''}${c.text}`),
+        6,
+        140
+      )
+    : [];
+  const cameraBody = cleanField(p?.gearFormat?.cameraBody, 80);
+  const primaryLens = cleanField(p?.gearFormat?.primaryLens, 80);
+  const microphone = cleanField(p?.gearFormat?.microphone, 80);
+  const lightingStyle = cleanField(p?.gearFormat?.lightingStyle, 100);
+  const gearSummary = [cameraBody, primaryLens, microphone, lightingStyle]
+    .filter(Boolean)
+    .join(' · ');
+  const editingSoftware = cleanField(p?.gearFormat?.editingSoftware, 48);
+  const defaultAudioFormat = p?.gearFormat?.defaultAudioFormat;
+  const speakingPaceWpm =
+    typeof p?.gearFormat?.speakingPaceWpm === 'number' && p.gearFormat.speakingPaceWpm > 0
+      ? p.gearFormat.speakingPaceWpm
+      : undefined;
+  const primaryFormat = cleanField(p?.gearFormat?.primaryFormat, 48);
+  const defaultRuntimeSec =
+    typeof p?.gearFormat?.defaultRuntimeSec === 'number' && p.gearFormat.defaultRuntimeSec > 0
+      ? p.gearFormat.defaultRuntimeSec
+      : undefined;
+  const weeklyPostingGoal =
+    typeof p?.channelsRhythm?.weeklyPostingGoal === 'number' &&
+    p.channelsRhythm.weeklyPostingGoal > 0
+      ? p.channelsRhythm.weeklyPostingGoal
+      : undefined;
+  const coachingStyle = cleanField(p?.aiWorkspace?.coachingStyle, 48);
+  const activePlatforms = p?.channelsRhythm?.activePlatforms?.slice(0, 5) || [];
+
   return {
     brandName,
     creatorHandle,
@@ -248,6 +307,22 @@ export function buildCreatorNervousSystemContext(
     channelPulseHighlights: channelPulseHighlights.slice(0, 4),
     missingBusinessFields,
     ...(resolvedHelperName ? { personalHelperName: resolvedHelperName } : {}),
+    ...(contentOutputLanguage ? { contentOutputLanguage } : {}),
+    ...(tabooWords.length > 0 ? { tabooWords } : {}),
+    ...(savedCtas.length > 0 ? { savedCtas } : {}),
+    ...(gearSummary ? { gearSummary } : {}),
+    ...(cameraBody ? { cameraBody } : {}),
+    ...(primaryLens ? { primaryLens } : {}),
+    ...(microphone ? { microphone } : {}),
+    ...(lightingStyle ? { lightingStyle } : {}),
+    ...(editingSoftware ? { editingSoftware } : {}),
+    ...(defaultAudioFormat ? { defaultAudioFormat } : {}),
+    ...(speakingPaceWpm ? { speakingPaceWpm } : {}),
+    ...(primaryFormat ? { primaryFormat } : {}),
+    ...(defaultRuntimeSec ? { defaultRuntimeSec } : {}),
+    ...(weeklyPostingGoal ? { weeklyPostingGoal } : {}),
+    ...(coachingStyle ? { coachingStyle } : {}),
+    ...(activePlatforms.length > 0 ? { activePlatforms } : {}),
   };
 }
 
@@ -326,6 +401,53 @@ export function formatNervousSystemPrompt(ctx: CreatorNervousSystemContext): str
     lines.push(
       `- Personal AI Helper Name (how the user named you): ${ctx.personalHelperName}`
     );
+  }
+  if (ctx.contentOutputLanguage) {
+    lines.push(`- Content Output Language: Write generated scripts, hooks, and captions in ${ctx.contentOutputLanguage}.`);
+  }
+  if (ctx.tabooWords && ctx.tabooWords.length > 0) {
+    lines.push(`- Taboo Words / Never Say: ${ctx.tabooWords.join(', ')}`);
+  }
+  if (ctx.savedCtas && ctx.savedCtas.length > 0) {
+    lines.push(`- Saved Creator CTAs (reuse verbatim when appropriate): ${ctx.savedCtas.join(' | ')}`);
+  }
+  if (ctx.cameraBody || ctx.primaryLens || ctx.microphone || ctx.lightingStyle || ctx.gearSummary) {
+    const gearDetails = [
+      ctx.cameraBody ? `Camera: ${ctx.cameraBody}` : '',
+      ctx.primaryLens ? `Lens: ${ctx.primaryLens}` : '',
+      ctx.microphone ? `Mic: ${ctx.microphone}` : '',
+      ctx.lightingStyle ? `Lighting: ${ctx.lightingStyle}` : '',
+    ].filter(Boolean);
+    lines.push(
+      `- Creator Camera / Audio / Lighting Kit: ${gearDetails.length > 0 ? gearDetails.join(' | ') : ctx.gearSummary}`
+    );
+  }
+  if (ctx.editingSoftware) {
+    lines.push(`- Primary Video Editor: ${ctx.editingSoftware}`);
+  }
+  if (ctx.defaultAudioFormat) {
+    lines.push(
+      `- Preferred Audio Download Format: .${ctx.defaultAudioFormat.toUpperCase()}${ctx.defaultAudioFormat === 'wav' ? ' (NLE uncompressed)' : ''}`
+    );
+  }
+  if (ctx.speakingPaceWpm || ctx.defaultRuntimeSec || ctx.primaryFormat) {
+    const pacingParts = [
+      ctx.primaryFormat ? `Primary Format: ${ctx.primaryFormat}` : '',
+      ctx.defaultRuntimeSec ? `Default Runtime: ${ctx.defaultRuntimeSec}s` : '',
+      ctx.speakingPaceWpm ? `Speaking Pace: ${ctx.speakingPaceWpm} WPM` : '',
+    ].filter(Boolean);
+    if (pacingParts.length > 0) {
+      lines.push(`- Script & Pacing Defaults: ${pacingParts.join(' · ')}`);
+    }
+  }
+  if (ctx.weeklyPostingGoal) {
+    lines.push(`- Weekly Posting Goal: ${ctx.weeklyPostingGoal} posts/week`);
+  }
+  if (ctx.activePlatforms && ctx.activePlatforms.length > 0) {
+    lines.push(`- Active Publishing Platforms: ${ctx.activePlatforms.join(', ')}`);
+  }
+  if (ctx.coachingStyle) {
+    lines.push(`- Coaching Style Preference: ${ctx.coachingStyle}`);
   }
   if (ctx.contentPillars.length > 0) {
     lines.push(`- Content Pillars: ${ctx.contentPillars.join(' | ')}`);

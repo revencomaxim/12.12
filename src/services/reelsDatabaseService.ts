@@ -2145,6 +2145,15 @@ async function fetchScrapeCreatorsJson(
       json = { raw: text.slice(0, 300) };
     }
     if (!resp.ok) {
+      if (
+        resp.status === 404 &&
+        normalizedPath.startsWith('/v1/instagram/search/profiles')
+      ) {
+        // ScrapeCreators returns HTTP 404 ("No profiles found") for zero-match profile searches.
+        // Treat this as a clean empty result set rather than an unhandled API error.
+        scrapeCreatorsTelemetry.api_calls_made += 1;
+        return { users: [], profiles: [], data: [] };
+      }
       if (resp.status === 503 && attempt === 0 && maxAttempts > 1) {
         console.warn(
           `[ScrapeCreators] HTTP 503 missing play counts (0 credits charged) on ${normalizedPath}; retrying once after ${retryDelayMs}ms.`
@@ -3425,26 +3434,58 @@ export async function runHighViewNicheDiscoveryBatch(
     // If no high-reach creators are queued yet, discover via `/v1/instagram/search/profiles`
     if (snowballQueue.length === 0 && !profileSearchAttempted && apiCallsUsed < maxApiCalls) {
       profileSearchAttempted = true;
-      const profileQuery = baseKeywords[0] || nicheLabel;
-      apiCallsUsed += 1;
-      try {
-        const profileSearchPayload = await fetchScrapeCreatorsJson(
-          `/v1/instagram/search/profiles?query=${encodeURIComponent(profileQuery)}`,
-          deps
+      const primaryProfileQuery = (baseKeywords[0] || nicheLabel || '').trim();
+      const candidateProfileQueries: string[] = [];
+      if (primaryProfileQuery) {
+        candidateProfileQueries.push(primaryProfileQuery);
+        // Multi-word topic phrases (e.g. "viral marketing hooks") rarely match Instagram usernames;
+        // prepare one concise fallback term (nicheLabel or strongest token) if the primary returns 0 profiles.
+        const fallbackCandidates = [
+          nicheLabel?.trim() || '',
+          ...primaryProfileQuery
+            .split(/\s+/)
+            .map((w) => w.replace(/[^a-z0-9_]/gi, '').trim())
+            .filter(
+              (w) =>
+                w.length >= 4 &&
+                !/^(viral|best|hooks|reels|ideas|tips|video|videos|shorts|trends|trending)$/i.test(
+                  w
+                )
+            ),
+        ].filter(Boolean);
+        const fallbackTerm = fallbackCandidates.find(
+          (term) => term.toLowerCase() !== primaryProfileQuery.toLowerCase()
         );
-        const foundHandles = parseScrapeCreatorsProfileSearchPayload(
-          profileSearchPayload,
-          5,
-          MIN_HIGH_REACH_CREATOR_FOLLOWERS
-        );
-        for (const h of foundHandles) {
-          enqueueSnowballHandle(h);
+        if (fallbackTerm) {
+          candidateProfileQueries.push(fallbackTerm);
         }
-      } catch (err) {
-        console.warn(
-          `[ReelsSnowball] Profile search warning for "${profileQuery}":`,
-          err instanceof Error ? err.message : err
-        );
+      }
+
+      for (const profileQuery of candidateProfileQueries) {
+        if (snowballQueue.length > 0 || apiCallsUsed >= maxApiCalls) break;
+        apiCallsUsed += 1;
+        try {
+          const profileSearchPayload = await fetchScrapeCreatorsJson(
+            `/v1/instagram/search/profiles?query=${encodeURIComponent(profileQuery)}`,
+            deps
+          );
+          const foundHandles = parseScrapeCreatorsProfileSearchPayload(
+            profileSearchPayload,
+            5,
+            MIN_HIGH_REACH_CREATOR_FOLLOWERS
+          );
+          for (const h of foundHandles) {
+            enqueueSnowballHandle(h);
+          }
+        } catch (err) {
+          const errMsg = err instanceof Error ? err.message : String(err);
+          if (!/\(404\)|no profiles found/i.test(errMsg)) {
+            console.warn(
+              `[ReelsSnowball] Profile search warning for "${profileQuery}":`,
+              errMsg
+            );
+          }
+        }
       }
     }
 

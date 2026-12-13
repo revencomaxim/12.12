@@ -289,8 +289,16 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = ({
                       <Pencil className="w-3 h-3" />
                     </button>
                   </div>
-                  <p className="text-[11px] text-[#94A3B8] mt-0.5 pl-3.5">
-                    Daily Brief · {brief.dateLabel}
+                  <p className="text-[11px] text-[#94A3B8] mt-0.5 pl-3.5 flex flex-wrap items-center gap-2">
+                    <span>Daily Brief · {brief.dateLabel}</span>
+                    {brief.weeklyGoalStatus && (
+                      <span
+                        data-testid="helper-weekly-goal-status"
+                        className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#22D3EE]/10 border border-[#22D3EE]/30 text-[10px] font-medium text-[#67E8F9]"
+                      >
+                        {brief.weeklyGoalStatus.label}
+                      </span>
+                    )}
                   </p>
                 </div>
               )}
@@ -567,7 +575,11 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = ({
                           >
                             {CATEGORY_LABELS[cat]}
                           </span>
-                          <span className="text-[12px] text-[#E2E8F0] truncate">
+                          <span
+                            className={`text-[12px] truncate ${
+                              task.completed ? 'line-through text-[#64748B] opacity-65' : 'text-[#E2E8F0]'
+                            }`}
+                          >
                             {stripMarkdownForPreview(task.title)}
                           </span>
                         </div>
@@ -612,7 +624,11 @@ const TaskRow: React.FC<TaskRowProps> = ({
 }) => {
   const cat = task.category || 'task';
   return (
-    <div className="flex items-center justify-between gap-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2">
+    <div
+      className={`flex items-center justify-between gap-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2 transition-opacity ${
+        task.completed ? 'opacity-65' : ''
+      }`}
+    >
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <button
           type="button"

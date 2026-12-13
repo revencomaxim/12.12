@@ -133,8 +133,14 @@ export async function getAllUserStudioData(userUid: string): Promise<FullUserStu
     const collections = createEmptyCollectionsMap();
     for (const row of records) {
       if (!isAllowedStudioCollection(row.collection)) continue;
+      const rawPayload =
+        row.payload && typeof row.payload === 'object'
+          ? (row.payload as Record<string, unknown>)
+          : {};
+      const normalized =
+        row.collection === 'notes' ? normalizeNoteRecordPayload(rawPayload) : rawPayload;
       const item = {
-        ...(row.payload && typeof row.payload === 'object' ? row.payload : {}),
+        ...normalized,
         id: row.recordId,
       };
       collections[row.collection].push(item);
@@ -177,6 +183,58 @@ export async function getAllUserStudioData(userUid: string): Promise<FullUserStu
   }
 }
 
+const NOTE_REMINDER_KEYS = ['remindAt', 'reminderAt', 'dueAt', 'remind_at', 'reminder_at'] as const;
+
+function normalizeNoteIsoTimestamp(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = Date.parse(trimmed);
+  if (Number.isNaN(parsed)) return null;
+  return new Date(parsed).toISOString();
+}
+
+export function normalizeNoteRecordPayload(
+  incoming: Record<string, unknown>,
+  existing?: Record<string, unknown> | null
+): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...incoming };
+
+  let hasExplicitKey = false;
+  let explicitVal: unknown = undefined;
+  for (const key of NOTE_REMINDER_KEYS) {
+    if (key in incoming) {
+      hasExplicitKey = true;
+      if (explicitVal === undefined && incoming[key] !== undefined) {
+        explicitVal = incoming[key];
+      }
+    }
+  }
+
+  for (const alias of ['reminderAt', 'dueAt', 'remind_at', 'reminder_at'] as const) {
+    delete next[alias];
+  }
+
+  const existingReminder = existing
+    ? NOTE_REMINDER_KEYS.map((k) => normalizeNoteIsoTimestamp(existing[k])).find(Boolean) ?? null
+    : null;
+
+  if (hasExplicitKey) {
+    if (explicitVal === null || explicitVal === '') {
+      next.remindAt = null;
+    } else if (explicitVal !== undefined) {
+      const normalized = normalizeNoteIsoTimestamp(explicitVal);
+      next.remindAt = normalized ?? existingReminder ?? null;
+    } else {
+      next.remindAt = existingReminder ?? null;
+    }
+  } else {
+    next.remindAt = existingReminder ?? null;
+  }
+
+  return next;
+}
+
 export async function upsertStudioRecord(
   userUid: string,
   collection: StudioCollectionName,
@@ -186,7 +244,31 @@ export async function upsertStudioRecord(
   try {
     const safeId = sanitizeRecordId(recordId, collection);
     const clientUpdatedAt = extractClientUpdatedAt(payload);
-    const normalizedPayload = { ...payload, id: safeId };
+    let effectivePayload = payload;
+
+    if (collection === 'notes') {
+      const hasExplicitReminderKey = NOTE_REMINDER_KEYS.some((key) => key in payload);
+      let existingPayload: Record<string, unknown> | null = null;
+      if (!hasExplicitReminderKey) {
+        const existingRows = await db
+          .select({ payload: studioRecords.payload })
+          .from(studioRecords)
+          .where(
+            and(
+              eq(studioRecords.userUid, userUid),
+              eq(studioRecords.collection, collection),
+              eq(studioRecords.recordId, safeId)
+            )
+          )
+          .limit(1);
+        if (existingRows[0]?.payload && typeof existingRows[0].payload === 'object') {
+          existingPayload = existingRows[0].payload as Record<string, unknown>;
+        }
+      }
+      effectivePayload = normalizeNoteRecordPayload(payload, existingPayload);
+    }
+
+    const normalizedPayload = { ...effectivePayload, id: safeId };
 
     await db
       .insert(studioRecords)

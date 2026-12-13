@@ -1,4 +1,5 @@
 import type { CalendarPlanItem, IdeaNote, ScriptBlueprint } from '../types/script.ts';
+import type { WeekdayCode } from '../types/creatorPersonalization.ts';
 import type { InstagramPulsePost } from './instagramPulseUtils.ts';
 
 export const PERSONAL_HELPER_NAME_STORAGE_KEY = 'youtumax_personal_helper_name';
@@ -38,7 +39,17 @@ export interface PersonalHelperBriefInput {
   calendarItems: CalendarPlanItem[];
   pulseWinner?: PulseWinnerSummary | null;
   hasBrandDna: boolean;
+  weeklyPostingGoal?: number;
+  preferredFilmingDays?: WeekdayCode[];
   now?: Date;
+}
+
+export interface PersonalHelperWeeklyGoalStatus {
+  plannedPostsThisWeek: number;
+  weeklyPostingGoal: number;
+  weekStartKey: string;
+  weekEndKey: string;
+  label: string;
 }
 
 export interface PersonalHelperBrief {
@@ -54,6 +65,7 @@ export interface PersonalHelperBrief {
   carriedOverTasks: CalendarPlanItem[];
   tomorrowTasks: CalendarPlanItem[];
   readyScriptsCount: number;
+  weeklyGoalStatus?: PersonalHelperWeeklyGoalStatus;
   chatBriefContext: string;
 }
 
@@ -193,6 +205,34 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
   const tomorrowTasks = calendarItems
     .filter((item) => item.dateKey === tomorrowKey)
     .sort((a, b) => Number(a.completed) - Number(b.completed));
+
+  // Local-timezone Monday–Sunday window for weekly posting goal readout
+  const jsDay = now.getDay(); // 0 (Sun) .. 6 (Sat)
+  const daysSinceMonday = (jsDay + 6) % 7;
+  const weekStartKey = getLocalDateKey(-daysSinceMonday, now);
+  const weekEndKey = getLocalDateKey(6 - daysSinceMonday, now);
+  const rawGoal = input.weeklyPostingGoal;
+  const weeklyGoalCount =
+    typeof rawGoal === 'number' && Number.isFinite(rawGoal) && rawGoal >= 1
+      ? Math.min(14, Math.round(rawGoal))
+      : null;
+  let weeklyGoalStatus: PersonalHelperWeeklyGoalStatus | undefined;
+  if (weeklyGoalCount !== null) {
+    const plannedPostsThisWeek = calendarItems.filter(
+      (item) =>
+        Boolean(item.dateKey) &&
+        item.dateKey >= weekStartKey &&
+        item.dateKey <= weekEndKey &&
+        item.category === 'post'
+    ).length;
+    weeklyGoalStatus = {
+      plannedPostsThisWeek,
+      weeklyPostingGoal: weeklyGoalCount,
+      weekStartKey,
+      weekEndKey,
+      label: `${plannedPostsThisWeek} / ${weeklyGoalCount} planned this week`,
+    };
+  }
 
   const hasQualifiedWinner = Boolean(
     input.pulseWinner?.reel &&
@@ -371,6 +411,12 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
         .join('; ')}`
     );
   }
+  if (weeklyGoalStatus) {
+    briefLines.push(`Weekly Posting Goal: ${stripMarkdownForPreview(weeklyGoalStatus.label)}`);
+  }
+  if (Array.isArray(input.preferredFilmingDays) && input.preferredFilmingDays.length > 0) {
+    briefLines.push(`Preferred Filming Days: ${input.preferredFilmingDays.join(', ')}`);
+  }
   if (tomorrowTasks.length > 0) {
     briefLines.push(
       `Tomorrow (${tomorrowKey}) Heads-Up (${tomorrowTasks.length}): ${tomorrowTasks
@@ -393,6 +439,7 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
     carriedOverTasks,
     tomorrowTasks,
     readyScriptsCount: readyScripts.length,
+    ...(weeklyGoalStatus ? { weeklyGoalStatus } : {}),
     chatBriefContext: briefLines.join('\n'),
   };
 }

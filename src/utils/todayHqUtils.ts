@@ -5,7 +5,7 @@ import type {
   ScriptBlueprint,
 } from '../types/script';
 import type { CarouselDeck } from './carouselUtils';
-import { extractBrollChecklist, getScriptStage, getStageMeta } from './workflowUtils';
+import { extractBrollChecklist, getScriptStage, getStageMeta } from './workflowUtils.ts';
 
 export const ADVANCED_MODE_STORAGE_KEY = 'youtumax_advanced_mode_v1';
 

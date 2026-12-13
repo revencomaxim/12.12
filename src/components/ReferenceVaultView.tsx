@@ -252,7 +252,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
               type="button"
               data-testid="add-script-style-btn"
               onClick={() => setShowAnalyzer((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-xl md:rounded-full shadow-[0_0_20px_rgba(245,158,11,0.28)] transition-all cursor-pointer whitespace-nowrap"
             >
               {showAnalyzer ? (
                 <>
@@ -262,7 +262,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
               ) : (
                 <>
                   <Plus className="w-4 h-4" />
-                  Add Script Style
+                  Analyze New Script Style
                 </>
               )}
             </button>

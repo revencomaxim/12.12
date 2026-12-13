@@ -366,6 +366,10 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
   };
 
   useEffect(() => {
+    if (!open) {
+      setDestination('vault');
+      return;
+    }
     if (open) {
       setValidationError(null);
       setDictationError(null);
@@ -818,7 +822,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
             />
           </div>
 
-          {/* Destination Chooser (Vault · Quick Notes vs AI Agent Board) */}
+          {/* Destination Chooser (Notes vs AI Agent Board) */}
           <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#0B0D10] p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-[#A2B3BC]">Save to</span>
@@ -838,7 +842,7 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                     : 'bg-[#111419] border-white/[0.08] text-[#94A3B8] hover:text-[#F1F5F6]'
                 }`}
               >
-                Vault · Quick Notes
+                Notes
               </button>
               <button
                 type="button"

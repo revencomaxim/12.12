@@ -9,8 +9,8 @@ import type {
   ScriptLearningInsight,
 } from '../types/script';
 import type { CarouselDeck } from './carouselUtils';
-import { countSpokenWords } from './scriptUtils';
-import { getDueReminderNotes, getNotePriority } from './notesUtils';
+import { countSpokenWords } from './scriptUtils.ts';
+import { getDueReminderNotes, getNotePriority } from './notesUtils.ts';
 
 export interface ProductionStageMeta {
   id: ProductionStage;
@@ -62,6 +62,18 @@ export function getCarouselStage(deck: CarouselDeck): ProductionStage {
       !s.headline.startsWith('Key Takeaway 0')
   );
   return hasRealSlides ? 'scripted' : 'idea';
+}
+
+export function isCarouselInPipeline(
+  deck: { productionStage?: string | null } | null | undefined
+): boolean {
+  if (!deck) return false;
+  return (
+    deck.productionStage === 'scripted' ||
+    deck.productionStage === 'shot' ||
+    deck.productionStage === 'edited' ||
+    deck.productionStage === 'posted'
+  );
 }
 
 export function getNextProductionStage(current: ProductionStage): ProductionStage | null {
@@ -259,7 +271,10 @@ export function parseBeatDurationSeconds(timeSegment: string): number {
 /**
  * Converts a finished Reel ScriptBlueprint into a ready-to-generate payload for /api/carousels/generate.
  */
-export function buildScriptToCarouselPayload(script: ScriptBlueprint): {
+export function buildScriptToCarouselPayload(
+  script: ScriptBlueprint,
+  options?: { slideCount?: number }
+): {
   title: string;
   coverHook: string;
   storyToLessonArc: string;
@@ -280,6 +295,11 @@ export function buildScriptToCarouselPayload(script: ScriptBlueprint): {
     .join(' | ')
     .slice(0, 1200);
 
+  const requestedSlides =
+    typeof options?.slideCount === 'number' && Number.isFinite(options.slideCount)
+      ? Math.max(3, Math.min(15, Math.round(options.slideCount)))
+      : 7;
+
   return {
     title: script.title.trim() || 'Repurposed Reel Breakdown',
     coverHook,
@@ -290,7 +310,7 @@ export function buildScriptToCarouselPayload(script: ScriptBlueprint): {
       '4:5 visual frame grabs & before/after stills for this carousel',
     saveTrigger: 'Bookmark this step-by-step checklist before your next shoot',
     formatLabel: 'Repurposed from Reel Script',
-    slideCount: 7,
+    slideCount: requestedSlides,
   };
 }
 

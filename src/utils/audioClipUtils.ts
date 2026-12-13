@@ -16,6 +16,42 @@ export interface ClipDownloadBucketRecord {
 const CLIP_HOTSPOT_STORAGE_KEY = 'youtumax_sound_clip_hotspots_v1';
 const BUCKET_STEP_SEC = 2;
 
+export interface CachedTrackPeakWindow {
+  startSec: number;
+  endSec: number;
+  durationSec?: number;
+}
+
+const resolvedPeakWindowCache = new Map<string, CachedTrackPeakWindow>();
+
+export function setCachedTrackPeakWindow(
+  audioId: string | null | undefined,
+  window: CachedTrackPeakWindow
+): void {
+  const id = String(audioId || '').trim();
+  if (!id) return;
+  if (!Number.isFinite(window.startSec) || !Number.isFinite(window.endSec)) return;
+  resolvedPeakWindowCache.set(id, {
+    startSec: Math.max(0, Math.round(window.startSec * 10) / 10),
+    endSec: Math.max(0, Math.round(window.endSec * 10) / 10),
+    ...(typeof window.durationSec === 'number' && Number.isFinite(window.durationSec) && window.durationSec > 0
+      ? { durationSec: window.durationSec }
+      : {}),
+  });
+}
+
+export function getCachedTrackPeakWindow(
+  audioId: string | null | undefined
+): CachedTrackPeakWindow | null {
+  const id = String(audioId || '').trim();
+  if (!id) return null;
+  return resolvedPeakWindowCache.get(id) ?? null;
+}
+
+export function clearCachedTrackPeakWindowsForTests(): void {
+  resolvedPeakWindowCache.clear();
+}
+
 export function formatAudioSeconds(rawSeconds: number | null | undefined): string {
   if (rawSeconds === null || rawSeconds === undefined || !Number.isFinite(rawSeconds) || rawSeconds < 0) {
     return '0:00';
@@ -271,19 +307,25 @@ export interface TrackPeakCandidate {
  */
 export function getTrackPeakStartSec(
   track: TrackPeakCandidate | null | undefined,
-  loadedDuration?: number | null
+  loadedDuration?: number | null,
+  storage?: Pick<Storage, 'getItem'> | null
 ): number {
+  const cachedPeak = getCachedTrackPeakWindow(track?.audio_id);
   const effectiveDuration =
     typeof loadedDuration === 'number' && Number.isFinite(loadedDuration) && loadedDuration > 0.5
       ? loadedDuration
-      : typeof track?.duration_ms === 'number' &&
-          Number.isFinite(track.duration_ms) &&
-          track.duration_ms > 500
-        ? track.duration_ms / 1000
-        : 30;
+      : cachedPeak?.durationSec && Number.isFinite(cachedPeak.durationSec) && cachedPeak.durationSec > 0.5
+        ? cachedPeak.durationSec
+        : typeof track?.duration_ms === 'number' &&
+            Number.isFinite(track.duration_ms) &&
+            track.duration_ms > 500
+          ? track.duration_ms / 1000
+          : 30;
 
   const isPositiveFinite = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+  const localTop = track?.audio_id ? readLocalMostDownloadedBucket(track.audio_id, storage) : null;
 
   let candidate: number | null = null;
   if (isPositiveFinite(track?.peakStartSec)) {
@@ -292,23 +334,27 @@ export function getTrackPeakStartSec(
     candidate = track.dropStartSec;
   } else if (isPositiveFinite(track?.highlightStartSec)) {
     candidate = track.highlightStartSec;
-  } else if (isPositiveFinite(track?.highlight_start_ms)) {
-    candidate = track.highlight_start_ms / 1000;
   } else if (
     track?.most_downloaded_segment &&
     track.most_downloaded_segment.count > 0 &&
     isPositiveFinite(track.most_downloaded_segment.startSec)
   ) {
     candidate = track.most_downloaded_segment.startSec;
+  } else if (localTop && localTop.count > 0 && isPositiveFinite(localTop.bucketStartSec)) {
+    candidate = localTop.bucketStartSec;
+  } else if (isPositiveFinite(track?.highlight_start_ms)) {
+    candidate = track.highlight_start_ms / 1000;
+  } else if (cachedPeak && isPositiveFinite(cachedPeak.startSec)) {
+    candidate = cachedPeak.startSec;
   } else if (isPositiveFinite(track?.defaultClipInSec)) {
     candidate = track.defaultClipInSec;
   }
 
   if (candidate === null) {
-    candidate = effectiveDuration * 0.32;
+    candidate = Math.round(effectiveDuration * 0.25);
   }
 
-  // Preview Duration Clamp: never jump within 3s of (or past) the actual loaded duration
+  // Preview Duration Clamp: only clamp when the actual duration is shorter than candidate + 3s
   if (candidate >= effectiveDuration - 3) {
     const safeFallback =
       effectiveDuration > 6
@@ -325,7 +371,7 @@ export function getTrackPeakStartSec(
  * Resolves the active highlighted band for a track:
  * 1) Community / user Most Downloaded hotspot if download history exists
  * 2) Instagram highlight_start_ms if present
- * 3) Decoded Peak Drop window (or sensible heuristic window before decode)
+ * 3) Decoded Peak Drop window (local or shared canonical cache; fallback before decode)
  */
 export function resolveTrackSegmentHighlight(opts: {
   audioId: string;
@@ -378,13 +424,10 @@ export function resolveTrackSegmentHighlight(opts: {
     };
   }
 
-  // 3) Decoded peak RMS window (or deterministic midpoint fallback before audio decode)
-  if (opts.decodedPeakWindow) {
-    const clamped = clampClipRange(
-      opts.decodedPeakWindow.startSec,
-      opts.decodedPeakWindow.endSec,
-      safeDur
-    );
+  // 3) Decoded peak RMS window (local state or shared canonical cache)
+  const resolvedDecoded = opts.decodedPeakWindow ?? getCachedTrackPeakWindow(opts.audioId);
+  if (resolvedDecoded) {
+    const clamped = clampClipRange(resolvedDecoded.startSec, resolvedDecoded.endSec, safeDur);
     return {
       startSec: clamped.startSec,
       endSec: clamped.endSec,
@@ -571,6 +614,19 @@ export function sliceAudioBufferToWavBlob(
   }
 
   const wavBytes = encodePcm16Wav(slicedChannels, sampleRate);
+  return new Blob([wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' });
+}
+
+/**
+ * Encodes an entire AudioBuffer into a full-track 16-bit PCM `.wav` Blob (for NLE downloads).
+ */
+export function encodeAudioBufferToWavBlob(audioBuffer: AudioBuffer): Blob {
+  const numChannels = Math.min(2, Math.max(1, audioBuffer.numberOfChannels));
+  const channels: Float32Array[] = [];
+  for (let ch = 0; ch < numChannels; ch++) {
+    channels.push(audioBuffer.getChannelData(ch));
+  }
+  const wavBytes = encodePcm16Wav(channels, audioBuffer.sampleRate);
   return new Blob([wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' });
 }
 

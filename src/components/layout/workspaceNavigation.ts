@@ -3,6 +3,8 @@ import type { LibrarySubTab, StudioTab } from '../../utils/mobileNavUtils';
 export type WorkspaceSection =
   | 'discover'
   | 'vault'
+  | 'dm-inbox'
+  | 'video-analyzer'
   | 'studio'
   | 'content-studio'
   | 'pipeline'
@@ -10,6 +12,8 @@ export type WorkspaceSection =
 
 export type DiscoverSubTab = 'videoradar' | 'sounds' | 'tracked';
 export type VaultSubTab = 'saved-reels' | 'blueprints' | 'saved-sounds' | 'quick-notes';
+export type DmInboxSubTab = 'inbox';
+export type VideoAnalyzerSubTab = 'analyzer';
 export type StudioSubTab = 'ai-agent' | 'scripts' | 'carousels';
 export type ContentStudioNavSubTab = 'studio';
 export type PipelineSubTab = 'board';
@@ -18,6 +22,8 @@ export type DnaSubTab = 'profile' | 'usage' | 'system-status';
 export type WorkspaceSubTab =
   | DiscoverSubTab
   | VaultSubTab
+  | DmInboxSubTab
+  | VideoAnalyzerSubTab
   | StudioSubTab
   | ContentStudioNavSubTab
   | PipelineSubTab
@@ -31,6 +37,8 @@ export interface SubTabDescriptor<T extends string = WorkspaceSubTab> {
 export interface WorkspaceSubTabMap {
   discover: DiscoverSubTab;
   vault: VaultSubTab;
+  'dm-inbox': DmInboxSubTab;
+  'video-analyzer': VideoAnalyzerSubTab;
   studio: StudioSubTab;
   'content-studio': ContentStudioNavSubTab;
   pipeline: PipelineSubTab;
@@ -40,6 +48,8 @@ export interface WorkspaceSubTabMap {
 export const DEFAULT_SUB_TABS: WorkspaceSubTabMap = {
   discover: 'videoradar',
   vault: 'saved-reels',
+  'dm-inbox': 'inbox',
+  'video-analyzer': 'analyzer',
   studio: 'ai-agent',
   'content-studio': 'studio',
   pipeline: 'board',
@@ -49,6 +59,8 @@ export const DEFAULT_SUB_TABS: WorkspaceSubTabMap = {
 export const SECTION_SUB_TABS: {
   discover: SubTabDescriptor<DiscoverSubTab>[];
   vault: SubTabDescriptor<VaultSubTab>[];
+  'dm-inbox': SubTabDescriptor<DmInboxSubTab>[];
+  'video-analyzer': SubTabDescriptor<VideoAnalyzerSubTab>[];
   studio: SubTabDescriptor<StudioSubTab>[];
   'content-studio': SubTabDescriptor<ContentStudioNavSubTab>[];
   pipeline: SubTabDescriptor<PipelineSubTab>[];
@@ -65,6 +77,8 @@ export const SECTION_SUB_TABS: {
     { id: 'saved-sounds', label: 'Saved Sounds' },
     { id: 'quick-notes', label: 'Quick Notes' },
   ],
+  'dm-inbox': [],
+  'video-analyzer': [],
   studio: [
     { id: 'ai-agent', label: 'AI Agent' },
     { id: 'scripts', label: 'Script Studio' },
@@ -82,6 +96,8 @@ export const SECTION_SUB_TABS: {
 export const SECTION_TITLES: Record<WorkspaceSection, { step?: string; label: string; mobileLabel: string }> = {
   discover: { step: '01', label: 'Discover', mobileLabel: 'Discover' },
   vault: { step: '02', label: 'Vault', mobileLabel: 'Vault' },
+  'dm-inbox': { label: 'DM Inbox', mobileLabel: 'DM Inbox' },
+  'video-analyzer': { label: 'Video Analyzer', mobileLabel: 'Analyzer' },
   studio: { step: '03', label: 'Studio', mobileLabel: 'Studio' },
   'content-studio': { label: 'Repurpose', mobileLabel: 'Studio' },
   pipeline: { step: '04', label: 'Pipeline', mobileLabel: 'Pipeline' },
@@ -192,6 +208,12 @@ export function getDesktopStandaloneSectionLabel({
     if (studioScriptsMode === 'brainstorm') return { label: 'Brainstorm' };
     if (studioScriptsMode === 'storyboard') return { label: 'Storyboard' };
   }
+  if (activeSection === 'dm-inbox') {
+    return { label: 'DM Inbox' };
+  }
+  if (activeSection === 'video-analyzer') {
+    return { label: 'Video Analyzer' };
+  }
   if (activeSection === 'content-studio') {
     return { label: 'Repurpose' };
   }
@@ -209,6 +231,8 @@ export function getDesktopStandaloneSectionLabel({
 const VALID_SECTIONS: readonly WorkspaceSection[] = [
   'discover',
   'vault',
+  'dm-inbox',
+  'video-analyzer',
   'studio',
   'content-studio',
   'pipeline',
@@ -226,6 +250,8 @@ export function isValidSubTabForSection(
   if (!tab) return false;
   if (section === 'pipeline') return tab === 'board';
   if (section === 'content-studio') return tab === 'studio';
+  if (section === 'dm-inbox') return tab === 'inbox';
+  if (section === 'video-analyzer') return tab === 'analyzer';
   return SECTION_SUB_TABS[section].some((item) => item.id === tab);
 }
 
@@ -404,7 +430,12 @@ export function syncWorkspaceUrl(
       if (currentSection === 'calendar' && !currentTab) return;
       url.searchParams.set('section', 'calendar');
       url.searchParams.delete('tab');
-    } else if (section === 'pipeline' || section === 'content-studio') {
+    } else if (
+      section === 'pipeline' ||
+      section === 'content-studio' ||
+      section === 'dm-inbox' ||
+      section === 'video-analyzer'
+    ) {
       if (currentSection === section && !currentTab) return;
       url.searchParams.set('section', section);
       url.searchParams.delete('tab');
@@ -507,6 +538,12 @@ export function mapWorkspaceToLegacyTab(
     if (subTab === 'quick-notes') return 'notes';
     if (subTab === 'blueprints') return 'library';
     return 'vault';
+  }
+  if (section === 'dm-inbox') {
+    return 'library';
+  }
+  if (section === 'video-analyzer') {
+    return 'analyzer';
   }
   if (section === 'studio') {
     if (subTab === 'scripts') return 'studio';

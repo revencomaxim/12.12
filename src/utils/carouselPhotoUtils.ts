@@ -1260,9 +1260,9 @@ export const BUILT_IN_CAROUSEL_STYLE_REFS: readonly CarouselStyleReference[] = [
     accentColor: '#F28C28',
     secondaryColor: '#CBD5E1',
     defaultScrimType: 'bottom',
-    defaultScrimOpacity: 0.84,
+    defaultScrimOpacity: 0.90,
     defaultScrimColor: '#070B0E',
-    defaultShadowStrength: 0.6,
+    defaultShadowStrength: 0.78,
     defaultAlign: 'left',
     placementBias: 'Lower third editorial anchor with open upper subject headroom',
     visualRules: 'Preserve subject faces and upper focal points; ground lower text with subtle dark gradient.',
@@ -2466,7 +2466,8 @@ export function evaluateLayerReadability(
   scrimAlpha: number,
   scrimColor: string,
   backdrop: CarouselTextBackdrop,
-  backdropColor: string
+  backdropColor: string,
+  accentColor?: string
 ): ReadabilityEvaluation {
   const safeBg = Math.max(0, Math.min(1, Number.isFinite(bgLuminance) ? bgLuminance : 0.25));
   const scrimRgb = hexToRgb(scrimColor || '#070B0E');
@@ -2482,11 +2483,20 @@ export function evaluateLayerReadability(
     effectiveBgLum = effectiveBgLum * (1 - bdAlpha) + bdLum * bdAlpha;
   }
 
-  const txtRgb = hexToRgb(textColor || '#FFFFFF');
-  const txtLum = computeRelativeLuminance(txtRgb.r, txtRgb.g, txtRgb.b);
-  const lighter = Math.max(txtLum, effectiveBgLum);
-  const darker = Math.min(txtLum, effectiveBgLum);
-  const contrastRatio = Number(((lighter + 0.05) / (darker + 0.05)).toFixed(2));
+  const ratioAgainstBg = (hex: string) => {
+    const rgb = hexToRgb(hex);
+    const lum = computeRelativeLuminance(rgb.r, rgb.g, rgb.b);
+    const lighter = Math.max(lum, effectiveBgLum);
+    const darker = Math.min(lum, effectiveBgLum);
+    return (lighter + 0.05) / (darker + 0.05);
+  };
+
+  const mainRatio = ratioAgainstBg(textColor || '#FFFFFF');
+  const accentRatio =
+    accentColor && /^#[0-9a-fA-F]{3,8}$/.test(accentColor.trim())
+      ? ratioAgainstBg(accentColor)
+      : mainRatio;
+  const contrastRatio = Number(Math.min(mainRatio, accentRatio).toFixed(2));
 
   if (contrastRatio >= 4.5) {
     return {
@@ -2574,14 +2584,14 @@ export function estimateScrimAlphaAtY(
   if (type === 'none' || op <= 0.01) return 0;
   if (type === 'full') return Math.min(1, op * 0.82);
   if (type === 'bottom') {
-    if (clampedY <= 22) return 0;
-    if (clampedY <= 58) return op * 0.72 * ((clampedY - 22) / 36);
-    return Math.min(1, op * (0.72 + 0.4 * ((clampedY - 58) / 42)));
+    if (clampedY <= 18) return 0;
+    if (clampedY <= 54) return op * 0.8 * ((clampedY - 18) / 36);
+    return Math.min(1, op * (0.8 + 0.35 * ((clampedY - 54) / 46)));
   }
   if (type === 'top') {
-    if (clampedY >= 78) return 0;
-    if (clampedY >= 42) return op * 0.72 * ((78 - clampedY) / 36);
-    return Math.min(1, op * (0.72 + 0.4 * ((42 - clampedY) / 42)));
+    if (clampedY >= 82) return 0;
+    if (clampedY >= 46) return op * 0.8 * ((82 - clampedY) / 36);
+    return Math.min(1, op * (0.8 + 0.35 * ((46 - clampedY) / 46)));
   }
   if (type === 'mid-fade-bottom') {
     if (clampedY <= 22) return 0;

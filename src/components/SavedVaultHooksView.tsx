@@ -70,6 +70,9 @@ interface SavedVaultHooksViewProps {
   seriesModeEnabled: boolean;
   cameraGear?: string;
   nicheSummary?: string;
+  defaultProductionFormat?: any;
+  contentOutputLanguage?: string;
+  tabooWords?: string[];
   quickPickSubjects: QuickPickSubjectChip[];
   onDissectReelIntoScript: (payload: DissectReelPayload) => void;
   onSendReelToVideoAnalyzer: (payload: ReelWorkspaceTransferPayload) => void;
@@ -167,6 +170,9 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
   seriesModeEnabled,
   cameraGear = '',
   nicheSummary = '',
+  defaultProductionFormat = 'cinematic_visual',
+  contentOutputLanguage = '',
+  tabooWords = [],
   quickPickSubjects,
   onDissectReelIntoScript,
   onSendReelToVideoAnalyzer,
@@ -261,12 +267,14 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
         <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <VaultHookBankView
             userId={user?.uid || 'local-user'}
-            defaultProductionFormat="cinematic_visual"
+            defaultProductionFormat={defaultProductionFormat}
             voiceDnaSummary={
               activeStyle ? `${activeStyle.voiceTone} · ${activeStyle.hookPattern}` : ''
             }
             cameraGearSummary={cameraGear}
             nicheSummary={nicheSummary}
+            contentOutputLanguage={contentOutputLanguage}
+            tabooWords={tabooWords}
             quickPickSubjects={quickPickSubjects}
             onSendToBoard={onSendHookToBoard}
             onOpenInProductionStudio={onOpenHookInStudio}

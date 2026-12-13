@@ -9,6 +9,7 @@ import {
   sanitizeCreatorPositioning,
   type BrandIdentityProfile,
 } from './brandDnaUtils.ts';
+import type { DmPersonalizationSlice } from '../types/creatorPersonalization.ts';
 
 export type CreatorNichePresetId =
   | 'fitness'
@@ -119,6 +120,7 @@ export interface CompiledAIContext {
   brandIdentity?: BrandIdentityProfile | null;
   voiceDna?: VoiceDnaProfile | null;
   creatorMemory?: CreatorMemoryStore | null;
+  dmPersonalization?: DmPersonalizationSlice | null;
 }
 
 export interface CreatorRadarProfile {
@@ -1728,10 +1730,12 @@ export function buildGlobalCreatorContextBlock(
     ctx.viralPatternsSummary ? `Proven Viral Video Learnings: ${ctx.viralPatternsSummary}` : '',
     provenHooks.length > 0 ? `Proven Past Hooks That Worked: ${provenHooks.join(' | ')}` : '',
     triggers.length > 0 ? `Proven Audience Triggers: ${triggers.join(' | ')}` : '',
-    ctx.signaturePhrases.length > 0
+    Array.isArray(ctx.signaturePhrases) && ctx.signaturePhrases.length > 0
       ? `Signature Phrasing: ${ctx.signaturePhrases.join(' · ')}`
       : '',
-    ctx.avoidList.length > 0 ? `Hard Avoid List: ${ctx.avoidList.join(' | ')}` : '',
+    Array.isArray(ctx.avoidList) && ctx.avoidList.length > 0
+      ? `Hard Avoid List: ${ctx.avoidList.join(' | ')}`
+      : '',
     brandDnaBlock,
     nonFilmRule,
     '=== END CREATOR AI CONTEXT ===',
@@ -2527,11 +2531,53 @@ export function sanitizeCreatorProfilePayload(raw: unknown): CreatorProfile {
     : undefined;
   const rawMemory = obj.creatorMemory ?? rawAiContext?.creatorMemory;
   const resolvedCreatorMemory = rawMemory ? sanitizeCreatorMemoryStore(rawMemory) : undefined;
+  const rawDmPers =
+    (rawAiContext?.dmPersonalization && typeof rawAiContext.dmPersonalization === 'object'
+      ? rawAiContext.dmPersonalization
+      : null) ||
+    (obj.dmPersonalization && typeof obj.dmPersonalization === 'object'
+      ? (obj.dmPersonalization as Partial<DmPersonalizationSlice>)
+      : null);
+  const resolvedDmPersonalization: DmPersonalizationSlice | undefined = rawDmPers
+    ? {
+        dmAutopilotMode:
+          rawDmPers.dmAutopilotMode === 'hook' ||
+          rawDmPers.dmAutopilotMode === 'lighting' ||
+          rawDmPers.dmAutopilotMode === 'board'
+            ? rawDmPers.dmAutopilotMode
+            : 'default',
+        dmPreferredFormats: Array.isArray(rawDmPers.dmPreferredFormats)
+          ? rawDmPers.dmPreferredFormats.filter(
+              (f): f is DmPersonalizationSlice['dmPreferredFormats'][number] =>
+                f === 'talking_head' ||
+                f === 'cinematic_visual' ||
+                f === 'vo_broll' ||
+                f === 'text_broll'
+            )
+          : ['talking_head', 'cinematic_visual'],
+        contentOutputLanguage:
+          typeof rawDmPers.contentOutputLanguage === 'string' &&
+          rawDmPers.contentOutputLanguage.trim()
+            ? rawDmPers.contentOutputLanguage.trim().slice(0, 40)
+            : 'English',
+        tabooWords: Array.isArray(rawDmPers.tabooWords)
+          ? rawDmPers.tabooWords
+              .filter((w): w is string => typeof w === 'string' && w.trim().length > 0)
+              .map((w) => w.trim().slice(0, 48))
+              .slice(0, 30)
+          : [],
+        defaultCta:
+          typeof rawDmPers.defaultCta === 'string'
+            ? rawDmPers.defaultCta.trim().slice(0, 220)
+            : '',
+      }
+    : undefined;
   const aiContextWithVoiceDna: CompiledAIContext = {
     ...aiContext,
     ...(resolvedBrandIdentity ? { brandIdentity: resolvedBrandIdentity } : {}),
     ...(resolvedVoiceDna ? { voiceDna: resolvedVoiceDna } : {}),
     ...(resolvedCreatorMemory ? { creatorMemory: resolvedCreatorMemory } : {}),
+    ...(resolvedDmPersonalization ? { dmPersonalization: resolvedDmPersonalization } : {}),
   };
 
   const rawRadar =

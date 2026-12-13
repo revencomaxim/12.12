@@ -1111,6 +1111,7 @@ export function convertBoardOutputToCarouselDeck(params: {
   title: string;
   content: string;
   brandName?: string;
+  aspectRatio?: '4:5' | '3:4' | '16:9';
 }): CarouselDeck {
   const nowIso = new Date().toISOString();
   const stamp = Date.now();
@@ -1175,7 +1176,7 @@ export function convertBoardOutputToCarouselDeck(params: {
       `${cleanTitle}\n\nBookmark this carousel so you have the blueprint ready before your next upload.`,
       1800
     ),
-    aspectRatio: '4:5',
+    aspectRatio: params.aspectRatio || '4:5',
     productionStage: 'scripted',
     createdAt: nowIso,
     updatedAt: nowIso,

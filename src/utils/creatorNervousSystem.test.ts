@@ -318,3 +318,115 @@ test('detectBusinessDetailsInUserMessage triggers Save to Creator DNA offer only
     false
   );
 });
+
+test('buildCreatorNervousSystemContext and formatNervousSystemPrompt inject personalization and honor autoReferencePulseWinners toggle', () => {
+  const pulseWithPosts = {
+    latestSnapshot: {
+      username: 'northstar',
+      followersCount: 12000,
+      recentPosts: [
+        {
+          id: 'r1',
+          shortcode: 'WIN1',
+          caption: 'My 35mm night workflow breakdown',
+          viewsCount: 180000,
+          likesCount: 9200,
+          commentsCount: 410,
+        },
+        {
+          id: 'r2',
+          shortcode: 'AVG1',
+          caption: 'Regular upload',
+          viewsCount: 12000,
+          likesCount: 500,
+          commentsCount: 22,
+        },
+      ],
+    },
+  } as any;
+
+  const personalizationWithPulse = {
+    identityVoice: {
+      tabooWords: ['delve', 'unlock', 'synergy'],
+      savedCtas: [{ id: 'c1', label: 'Lead Magnet', text: 'Comment LUTS for the pack', type: 'dm_keyword' as const, isDefault: true }],
+      contentOutputLanguage: 'German',
+    },
+    gearFormat: {
+      cameraBody: 'Sony FX3',
+      primaryLens: '35mm f/1.4 GM',
+      microphone: 'DJI Mic 2',
+      lightingStyle: 'Dark Directional Key + Negative Fill',
+      editingSoftware: 'DaVinci Resolve' as const,
+      defaultAudioFormat: 'wav' as const,
+      speakingPaceWpm: 150 as const,
+      primaryFormat: 'cinematic_visual' as const,
+      defaultRuntimeSec: 30 as const,
+    },
+    visualKit: {
+      primaryAccentHex: '#F59E0B',
+      secondaryAccentHex: '#22D3EE',
+      fontPairingId: 'combo-editorial-noir',
+      defaultAspectRatio: '4:5' as const,
+      defaultSlideCount: 7 as const,
+      scrimIntensity: 'balanced' as const,
+      watermarkHandle: '@northstar',
+      showWatermark: true,
+    },
+    channelsRhythm: {
+      activePlatforms: ['ig' as const, 'yt_shorts' as const],
+      igListFormat: 'emoji' as const,
+      hashtagStrategy: 'niche_3_5' as const,
+      weeklyPostingGoal: 4,
+      contentMix: { attract: 40, nurture: 35, positioning: 25 },
+      defaultPostingTime: '18:00',
+      preferredFilmingDays: ['Tue' as const, 'Thu' as const],
+    },
+    aiWorkspace: {
+      dmAutopilotMode: 'hook' as const,
+      dmPreferredFormats: ['cinematic_visual' as const],
+      coachingStyle: 'fast_executor' as const,
+      autoReferencePulseWinners: true,
+      defaultStartPage: 'discover' as const,
+    },
+  };
+
+  const ctxWithPulse = buildCreatorNervousSystemContext(
+    null,
+    MOCK_BRAND,
+    pulseWithPosts,
+    'Max',
+    personalizationWithPulse
+  );
+  assert.equal(ctxWithPulse.contentOutputLanguage, 'German');
+  assert.deepEqual(ctxWithPulse.tabooWords, ['delve', 'unlock', 'synergy']);
+  assert.equal(
+    ctxWithPulse.gearSummary,
+    'Sony FX3 · 35mm f/1.4 GM · DJI Mic 2 · Dark Directional Key + Negative Fill'
+  );
+  assert.equal(ctxWithPulse.editingSoftware, 'DaVinci Resolve');
+  assert.equal(ctxWithPulse.coachingStyle, 'fast_executor');
+  assert.ok(ctxWithPulse.channelPulseHighlights.length > 0);
+
+  const promptWithPulse = formatNervousSystemPrompt(ctxWithPulse);
+  assert.match(promptWithPulse, /Content Output Language:.*German/);
+  assert.match(promptWithPulse, /Taboo Words \/ Never Say: delve, unlock, synergy/);
+  assert.match(promptWithPulse, /Primary Video Editor: DaVinci Resolve/);
+  assert.match(promptWithPulse, /Comment LUTS for the pack/);
+  assert.match(promptWithPulse, /Coaching Style Preference: fast_executor/);
+
+  const ctxWithoutPulse = buildCreatorNervousSystemContext(
+    null,
+    MOCK_BRAND,
+    pulseWithPosts,
+    'Max',
+    {
+      ...personalizationWithPulse,
+      aiWorkspace: {
+        ...personalizationWithPulse.aiWorkspace,
+        autoReferencePulseWinners: false,
+      },
+    }
+  );
+  assert.deepEqual(ctxWithoutPulse.channelPulseHighlights, []);
+});
+

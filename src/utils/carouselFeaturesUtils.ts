@@ -15,6 +15,7 @@ import {
   sanitizeSlideDesign,
 } from './carouselPhotoUtils';
 import type { CarouselDeck, CarouselDeckSnapshot, CarouselSlide } from './carouselUtils';
+import type { CreatorPersonalization } from '../types/creatorPersonalization';
 
 // ============================================================================
 // FEATURE 1: SEAMLESS PANORAMIC SPLIT (Multi-Slide Photo Pan Geometry)
@@ -695,4 +696,125 @@ export function populateDeckSlideDesignsFromCopy(
     updatedAt: new Date().toISOString(),
   };
 }
+
+/**
+ * Applies a profile's Visual Kit (primary/secondary accents, font pairing,
+ * default aspect ratio, scrim intensity, watermark handle, and optional CTA)
+ * across every slide in a CarouselDeck.
+ */
+export function applyVisualKitToCarouselDeck(
+  deck: CarouselDeck,
+  visualKit: CreatorPersonalization['visualKit'] | null | undefined,
+  options: {
+    applyFontCombination?: boolean;
+    defaultCta?: string;
+    overwriteAspectRatio?: boolean;
+  } = {}
+): CarouselDeck {
+  if (!visualKit) return deck;
+  const aspectRatio: CarouselAspectRatio =
+    options.overwriteAspectRatio === false && deck.aspectRatio
+      ? deck.aspectRatio
+      : visualKit.defaultAspectRatio;
+  const scrimOpacity =
+    visualKit.scrimIntensity === 'subtle'
+      ? 0.45
+      : visualKit.scrimIntensity === 'deep'
+        ? 0.88
+        : 0.72;
+  const combo =
+    options.applyFontCombination !== false
+      ? CAROUSEL_FONT_COMBINATIONS.find((c) => c.id === visualKit.fontPairingId)
+      : undefined;
+  const total = deck.slides.length || 1;
+  const cleanHandle = (visualKit.watermarkHandle || '').trim();
+  const cleanCta = (options.defaultCta || '').trim();
+
+  const updatedSlides = deck.slides.map((slide, idx) => {
+    const baseDesign = slide.design
+      ? sanitizeSlideDesign(slide.design, slide, idx, total)
+      : buildDefaultSlideDesign(slide, BUILT_IN_CAROUSEL_STYLE_REFS[0], idx, total, aspectRatio);
+
+    let nextDesign = combo
+      ? applyFontCombinationToDesign(baseDesign, combo, {
+          applyColors: false,
+          applyEffect: true,
+        })
+      : { ...baseDesign };
+
+    nextDesign = {
+      ...nextDesign,
+      scrim: {
+        ...nextDesign.scrim,
+        type: nextDesign.scrim.type === 'none' ? 'bottom' : nextDesign.scrim.type,
+        opacity: scrimOpacity,
+      },
+      textLayers: nextDesign.textLayers.map((layer) => ({
+        ...layer,
+        accentColor:
+          layer.role === 'headline'
+            ? visualKit.primaryAccentHex
+            : visualKit.secondaryAccentHex,
+      })),
+    };
+
+    const preservedBadges = (nextDesign.badges ?? []).filter(
+      (b) => b.id !== 'badge-visual-kit-watermark'
+    );
+    if (visualKit.showWatermark && cleanHandle) {
+      if (preservedBadges.length < 4) {
+        nextDesign = {
+          ...nextDesign,
+          badges: [
+            ...preservedBadges,
+            {
+              id: 'badge-visual-kit-watermark',
+              kind: 'exif-pill',
+              label: cleanHandle,
+              corner: 'top-left',
+              accentColor: visualKit.primaryAccentHex,
+            },
+          ],
+        };
+      }
+    } else if (preservedBadges.length > 0) {
+      nextDesign = { ...nextDesign, badges: preservedBadges };
+    } else if (nextDesign.badges) {
+      const { badges: _removed, ...rest } = nextDesign;
+      nextDesign = rest;
+    }
+
+    // Apply default CTA to closing slide only if still placeholder/empty
+    let nextBodyCopy = slide.bodyCopy;
+    const isClosingSlide = total > 1 && idx === total - 1;
+    if (
+      isClosingSlide &&
+      cleanCta &&
+      (!nextBodyCopy.trim() ||
+        /bookmark this deck and follow @yourhandle/i.test(nextBodyCopy))
+    ) {
+      nextBodyCopy = cleanCta;
+      nextDesign = {
+        ...nextDesign,
+        textLayers: nextDesign.textLayers.map((layer) =>
+          layer.role === 'body' ? { ...layer, text: cleanCta } : layer
+        ),
+      };
+    }
+
+    return {
+      ...slide,
+      bodyCopy: nextBodyCopy,
+      design: nextDesign,
+    };
+  });
+
+  return {
+    ...deck,
+    aspectRatio,
+    slides: updatedSlides,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 

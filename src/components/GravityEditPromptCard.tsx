@@ -37,6 +37,7 @@ export interface GravityEditPromptCardProps {
   script: ScriptBlueprint;
   effectiveTotalSeconds: number;
   productionSettings: ProductionSettings;
+  editingSoftware?: string;
   ultraEcoMode?: boolean;
   onUpdateScript: (updated: ScriptBlueprint) => void;
   onUpdateProductionSettings?: (next: ProductionSettings) => void;
@@ -68,10 +69,12 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
   script,
   effectiveTotalSeconds,
   productionSettings,
+  editingSoftware,
   ultraEcoMode = true,
   onUpdateScript,
   onUpdateProductionSettings,
 }) => {
+  const activeEditorLabel = (editingSoftware || '').trim() || 'DaVinci Resolve';
   const [isExpanded, setIsExpanded] = useState(true);
   const [copied, setCopied] = useState(false);
   const [showMasterEditor, setShowMasterEditor] = useState(false);
@@ -295,7 +298,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] tracking-tight">
-                DaVinci Resolve · Gravity Edit Prompt
+                {activeEditorLabel} · Gravity Edit Prompt
               </h2>
               {isExpanded ? (
                 <ChevronUp className="w-4 h-4 text-[#8CA0AB] shrink-0" aria-hidden="true" />
@@ -518,7 +521,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs font-semibold text-[#F1F5F6]">
-                    Master DaVinci Resolve Prompt Template
+                    Master {activeEditorLabel} Prompt Template
                   </h3>
                   <p className="text-[11px] text-[#8CA0AB]">
                     Applies across all scripts. Session inputs and your ordered verbatim reference

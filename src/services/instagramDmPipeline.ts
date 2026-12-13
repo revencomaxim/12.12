@@ -880,11 +880,18 @@ export async function synthesizeBrandTailoredReelConcepts(params: {
   usedFallback: boolean;
 }> {
   const parsedCmd = parseInstagramDmCommand(params.senderNote);
-  const commandMode = params.commandMode || parsedCmd.mode;
 
   const dbProfile =
     params.creatorProfileOverride ?? (await getUserProfile(params.userId).catch(() => null));
   const aiContext = dbProfile?.aiContext ?? null;
+  const dmPref = aiContext?.dmPersonalization ?? null;
+  const commandMode: InstagramDmCommandMode =
+    params.commandMode ||
+    (parsedCmd.matchedKeyword
+      ? parsedCmd.mode
+      : dmPref?.dmAutopilotMode && dmPref.dmAutopilotMode !== 'default'
+        ? dmPref.dmAutopilotMode
+        : parsedCmd.mode);
   const voiceDna =
     params.voiceDnaOverride ?? (dbProfile?.voiceDna as VoiceDnaProfile | undefined) ?? null;
   const storedSnapshot = getUserCreatorMemorySnapshot(params.userId);
@@ -903,6 +910,34 @@ export async function synthesizeBrandTailoredReelConcepts(params: {
     creatorMemory?.activeContext
       ?.find((r) => /camera gear:/i.test(r.text))
       ?.text.replace(/^camera gear:\s*/i, '') || 'Sony FX3 + 24-70mm f/2.8 + single tube key light';
+
+  const dmPersonalizationLines: string[] = [];
+  if (dmPref?.contentOutputLanguage && dmPref.contentOutputLanguage.toLowerCase() !== 'english') {
+    dmPersonalizationLines.push(
+      `- Content Output Language: Write all concept hooks, dialogue/VO lines, beats, and adapted hooks in ${dmPref.contentOutputLanguage}.`
+    );
+  } else if (dmPref?.contentOutputLanguage) {
+    dmPersonalizationLines.push(`- Content Output Language: ${dmPref.contentOutputLanguage}.`);
+  }
+  if (Array.isArray(dmPref?.dmPreferredFormats) && dmPref.dmPreferredFormats.length > 0) {
+    dmPersonalizationLines.push(
+      `- Preferred Production Formats: Prioritize these formats across \`tailoredConcepts\`: ${dmPref.dmPreferredFormats.join(', ')}.`
+    );
+  }
+  if (Array.isArray(dmPref?.tabooWords) && dmPref.tabooWords.length > 0) {
+    dmPersonalizationLines.push(
+      `- Taboo Words (NEVER include these words anywhere in hooks, beats, or scripts): ${dmPref.tabooWords.slice(0, 20).join(', ')}.`
+    );
+  }
+  if (dmPref?.defaultCta && dmPref.defaultCta.trim()) {
+    dmPersonalizationLines.push(
+      `- Default Closing CTA (weave naturally when a CTA fits the concept): "${dmPref.defaultCta.trim()}".`
+    );
+  }
+  const dmPersonalizationBlock =
+    dmPersonalizationLines.length > 0
+      ? ['PER-PROFILE DM AUTO-PILOT PREFERENCES:', ...dmPersonalizationLines].join('\n')
+      : '';
 
   const modeDirective =
     commandMode === 'hook'
@@ -939,6 +974,7 @@ export async function synthesizeBrandTailoredReelConcepts(params: {
     'CRITICAL FORMAT-ADAPTIVE RULES:',
     '- If a concept uses `productionFormat: "cinematic_visual"`, its `hook` MUST be a silent visual/kinetic/foley pattern interrupt (NO spoken "Hey guys" monologue), and every beat’s `audioOrDialogue` MUST describe foley, SFX, music transients, or ambient sound rather than spoken lines.',
     '- If a concept uses `voiceover_broll` or `talking_head`, match the creator’s Voice DNA cadence and vocabulary.',
+    dmPersonalizationBlock,
     creatorContextBlock,
     voiceDnaBlock,
     creatorMemoryBlock,
@@ -1868,7 +1904,7 @@ export async function processIncomingInstagramDm(params: {
     const synthesis = await synthesizeBrandTailoredReelConcepts({
       userId: inboxItem.user_id,
       mediaType: inboxItem.media_type,
-      commandMode: parsedCommand.mode,
+      commandMode: parsedCommand.matchedKeyword ? parsedCommand.mode : undefined,
       sourceUrl: inboxItem.source_url,
       caption: params.caption,
       senderNote: inboxItem.sender_note,
@@ -1892,14 +1928,19 @@ export async function processIncomingInstagramDm(params: {
       });
     }
 
-    // 6. Persist Tier 2 compact keyframe thumbnail (<= 50 KB)
+    // 6. Resolve & mirror real Instagram Reel cover thumbnail to Cloudflare R2
     const thumbnail = await storeDmKeyframeThumbnail({
       userId: inboxItem.user_id,
       inboxItemId: inboxItem.id,
       mediaType: inboxItem.media_type,
+      sourceUrl: inboxItem.source_url,
+      mid: inboxItem.mid,
+      isSimulated: inboxItem.is_simulated,
       formatDetected: synthesis.visualBreakdown.formatDetected,
       hookMechanic: synthesis.visualBreakdown.hookMechanic,
       lightingNotes: synthesis.visualBreakdown.lightingAndFraming,
+      fetchImpl: params.fetchImpl,
+      dnsLookup: params.dnsLookup,
     });
 
     // 7. Format and send <= 950-byte DM reply

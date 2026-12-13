@@ -716,16 +716,21 @@ function sanitizeFilenameSegment(raw: string, fallback: string): string {
 }
 
 /**
- * Produces a safe `.m4a` download filename (`"<safe_artist> - <safe_title>.m4a"`)
+ * Produces a safe `.m4a` or `.wav` download filename (`"<safe_artist> - <safe_title>.<ext>"`)
  * for Content-Disposition headers without header injection or path traversal risk.
  */
-export function sanitizeAudioDownloadFilename(artist: string, title: string): {
+export function sanitizeAudioDownloadFilename(
+  artist: string,
+  title: string,
+  ext: 'm4a' | 'wav' = 'm4a'
+): {
   asciiFilename: string;
   utf8Filename: string;
 } {
+  const safeExt = ext === 'wav' ? 'wav' : 'm4a';
   const safeArtist = sanitizeFilenameSegment(artist, 'Instagram Creator');
   const safeTitle = sanitizeFilenameSegment(title, 'Audio Track');
-  const utf8Filename = `${safeArtist} - ${safeTitle}.m4a`;
+  const utf8Filename = `${safeArtist} - ${safeTitle}.${safeExt}`;
   const asciiSegment = (s: string, fb: string) => {
     const ascii = s
       .normalize('NFKD')
@@ -734,7 +739,7 @@ export function sanitizeAudioDownloadFilename(artist: string, title: string): {
       .trim();
     return ascii || fb;
   };
-  const asciiFilename = `${asciiSegment(safeArtist, 'Creator')} - ${asciiSegment(safeTitle, 'Audio Track')}.m4a`;
+  const asciiFilename = `${asciiSegment(safeArtist, 'Creator')} - ${asciiSegment(safeTitle, 'Audio Track')}.${safeExt}`;
   return { asciiFilename, utf8Filename };
 }
 

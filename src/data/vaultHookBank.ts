@@ -1737,6 +1737,36 @@ export function saveSavedVaultHookIds(
   }
 }
 
+export function reconcileSavedHookIds(
+  savedIds: readonly string[],
+  validHooks: readonly VaultHookItem[],
+): string[] {
+  const validSet = new Set(validHooks.map((h) => h.id));
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const rawId of savedIds) {
+    if (typeof rawId !== 'string') continue;
+    const id = rawId.trim();
+    if (!id || !validSet.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    result.push(id);
+  }
+  return result;
+}
+
+export function countSavedOrCustomHooks(
+  savedIds: readonly string[],
+  customHooks: readonly VaultHookItem[],
+  validHooks: readonly VaultHookItem[] = [...customHooks, ...VAULT_HOOK_BANK],
+): number {
+  const reconciledSaved = reconcileSavedHookIds(savedIds, validHooks);
+  const combined = new Set<string>(reconciledSaved);
+  for (const h of customHooks) {
+    if (h?.id) combined.add(h.id);
+  }
+  return combined.size;
+}
+
 export interface VaultHookFilterOptions {
   query?: string;
   category?: VaultHookCategory | 'All';

@@ -5,6 +5,8 @@ import {
   CalendarDays,
   Clapperboard,
   Dna,
+  Film,
+  Inbox,
   Kanban,
   Layers,
   Lightbulb,
@@ -38,6 +40,8 @@ const DOCK_ITEM_META: Record<FloatingDockItemId, DockItemDescriptor> = {
   discover: { id: 'discover', label: 'Discover', icon: Radar },
   brainstorm: { id: 'brainstorm', label: 'Brainstorm', icon: Lightbulb },
   vault: { id: 'vault', label: 'Vault', icon: Bookmark },
+  'dm-inbox': { id: 'dm-inbox', label: 'DM Inbox', icon: Inbox },
+  'video-analyzer': { id: 'video-analyzer', label: 'Video Analyzer', icon: Film },
   studio: { id: 'studio', label: 'Studio', icon: Sparkles },
   carousels: { id: 'carousels', label: 'Carousels', icon: Layers },
   'content-studio': { id: 'content-studio', label: 'Repurpose', icon: Repeat2 },
@@ -218,7 +222,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
           onClick={() => onSelectDockItem(id)}
           onDragStart={(e) => handleDragStart(e, group, id)}
           onDragEnd={handleDragEnd}
-          className={`relative w-9 h-9 lg:w-10 lg:h-10 rounded-xl flex items-center justify-center border cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+          className={`relative w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
             isDraggingThis
               ? 'opacity-40 border-[#F59E0B]/50'
               : isDraggingAny
@@ -230,7 +234,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
               : 'border-transparent text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
           }`}
         >
-          <Icon className="w-[18px] h-[18px] shrink-0 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
+          <Icon className="w-[17px] h-[17px] shrink-0 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
 
           {id === 'pipeline' && dueReminderCount > 0 && (
             <span
@@ -276,10 +280,10 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
       data-testid="workspace-floating-dock"
       className={`hidden md:flex fixed left-4 top-1/2 -translate-y-1/2 ${LAYER_CLASS.APP_CHROME} items-center gap-2.5 pointer-events-none select-none`}
     >
-      {/* Pill 1: Primary Left Floating Glass Dock (9 core workspace destinations) */}
+      {/* Pill 1: Primary Left Floating Glass Dock (11 core workspace destinations) */}
       <div
         data-testid="workspace-floating-dock-primary"
-        className="youtumax-float-pill pointer-events-auto relative z-20 flex flex-col items-center gap-1 p-1.5 max-h-[calc(100vh-48px)] rounded-2xl bg-[#111419]/70 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"
+        className="youtumax-float-pill pointer-events-auto relative z-20 flex flex-col items-center gap-1 py-2 px-1.5 max-h-[calc(100vh-40px)] rounded-2xl bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"
         style={{
           animationDelay: '0s',
           animationPlayState: isDraggingAny ? 'paused' : undefined,
@@ -291,7 +295,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
       {/* Pill 2: Secondary Quick Utility Floating Glass Pill (Notes + Timeline & Calendar + Storyboard) */}
       <div
         data-testid="workspace-floating-dock-secondary"
-        className="youtumax-float-pill pointer-events-auto relative z-10 flex flex-col items-center gap-1.5 p-1.5 rounded-2xl bg-[#111419]/70 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"
+        className="youtumax-float-pill pointer-events-auto relative z-10 flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-2xl bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"
         style={{
           animationDelay: '1.4s',
           animationPlayState: isDraggingAny ? 'paused' : undefined,

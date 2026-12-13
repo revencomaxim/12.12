@@ -9,7 +9,9 @@ import {
   History,
   Loader2,
   Play,
+  Search,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -59,6 +61,7 @@ interface VideoAnalyzerDockPanelsProps {
   onDraftFromIdea: (idea: BrainstormIdea, targetSeconds: number, sourceNotes: string) => Promise<void>;
   onSendIdeaToBrainstorm: (idea: BrainstormIdea, targetSeconds: number) => void;
   onSelectSavedAnalysis?: (item: VideoAnalysisResult) => void;
+  onDeleteSavedAnalysis?: (analysisId: string) => void;
   onClonePacingToStoryboard?: (analysis: VideoAnalysisResult, customTopic?: string) => void;
   onClonePacingToScript?: (analysis: VideoAnalysisResult, customTopic?: string) => void;
 }
@@ -85,10 +88,12 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
   onDraftFromIdea,
   onSendIdeaToBrainstorm,
   onSelectSavedAnalysis,
+  onDeleteSavedAnalysis,
   onClonePacingToStoryboard,
   onClonePacingToScript,
 }) => {
   const [cloneTopic, setCloneTopic] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
   const pacingProfile = useMemo(
     () => (analysis ? computeVideoPacingProfile(analysis) : null),
     [analysis]
@@ -259,35 +264,111 @@ export const VideoAnalyzerDockPanels: React.FC<VideoAnalyzerDockPanelsProps> = (
   }
 
   if (activeGroup === 'history') {
+    const query = historySearch.trim().toLowerCase();
+    const filteredHistory = query
+      ? savedAnalyses.filter(
+          (item) =>
+            (item.fileName || '').toLowerCase().includes(query) ||
+            (item.summary || '').toLowerCase().includes(query) ||
+            (item.blueprintSummary?.pacingStyle || '').toLowerCase().includes(query)
+        )
+      : savedAnalyses;
+
     return (
-      <div className="space-y-2" data-testid="analyzer-dock-panel-history">
+      <div className="space-y-2.5" data-testid="analyzer-dock-panel-history">
+        {savedAnalyses.length > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <div className="relative flex-1 max-w-xs">
+              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                placeholder="Search saved analyses..."
+                className="w-full pl-8 pr-2.5 py-1 rounded-lg bg-[#090C11] border border-white/[0.08] text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#F59E0B]/50"
+              />
+            </div>
+            <span className="text-[11px] font-mono text-zinc-500">
+              {filteredHistory.length} / {savedAnalyses.length} saved
+            </span>
+          </div>
+        )}
+
         {savedAnalyses.length === 0 ? (
-          <p className="text-xs text-[#7D939E] py-3 text-center">
-            No saved video breakdowns yet. Upload and analyze a video to build your library.
+          <p className="text-xs text-zinc-400 py-4 text-center">
+            No saved video breakdowns yet. Upload a clip or paste a Reel URL to build your Analysis History.
+          </p>
+        ) : filteredHistory.length === 0 ? (
+          <p className="text-xs text-zinc-400 py-4 text-center">
+            No saved analyses match &ldquo;{historySearch}&rdquo;.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {savedAnalyses.slice(0, 12).map((item) => {
+            {filteredHistory.slice(0, 18).map((item) => {
               const isCurrent = analysis?.id === item.id;
+              const thumb = item.scenes?.find((sc) => Boolean(sc.thumbnailDataUrl))?.thumbnailDataUrl;
+              const cutCount = item.blueprintSummary?.totalCuts ?? item.scenes?.length ?? item.shotByShot.length;
+              const paceLabel = item.blueprintSummary?.pacingStyle || item.estimatedDuration || 'Analyzed';
+              const dateLabel = item.analyzedAt
+                ? new Date(item.analyzedAt).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                  })
+                : '';
+
               return (
-                <button
+                <div
                   key={item.id}
-                  type="button"
-                  onClick={() => onSelectSavedAnalysis?.(item)}
-                  className={`text-left p-2.5 rounded-lg border transition-colors cursor-pointer ${
+                  className={`group flex items-center gap-2.5 p-2 rounded-xl border transition-colors ${
                     isCurrent
-                      ? 'bg-[#10242D] border-[#2BB3C0] text-white'
-                      : 'bg-[#0B1217] border-[#1B2A33] text-[#D7E2E7] hover:border-[#2C424E]'
+                      ? 'bg-[#F59E0B]/12 border-[#F59E0B]/45 text-white'
+                      : 'bg-[#111419]/90 border-white/[0.08] text-zinc-200 hover:border-white/[0.18]'
                   }`}
                 >
-                  <div className="flex items-center gap-1.5">
-                    <History className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" />
-                    <span className="text-xs font-semibold truncate">{item.fileName}</span>
-                  </div>
-                  <div className="mt-1 text-[10px] font-mono text-[#7D939E] truncate">
-                    {item.estimatedDuration || 'Analyzed'} · {item.shotByShot.length} shots · {item.adaptedIdeas.length} ideas
-                  </div>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectSavedAnalysis?.(item)}
+                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                  >
+                    <div className="w-10 h-12 rounded-lg overflow-hidden bg-[#090C11] border border-white/[0.08] shrink-0 flex items-center justify-center">
+                      {thumb ? (
+                        <img
+                          src={thumb}
+                          alt={item.fileName}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Film className="w-4 h-4 text-zinc-500" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold truncate text-[#F8FAFC]">
+                        {item.fileName}
+                      </div>
+                      <div className="mt-0.5 text-[10px] font-mono text-zinc-400 truncate">
+                        {item.estimatedDuration || `${item.blueprintSummary?.totalDurationSec || 0}s`} · {cutCount} cuts · {paceLabel}
+                      </div>
+                      {dateLabel && (
+                        <div className="text-[10px] text-zinc-500 mt-0.5">{dateLabel}</div>
+                      )}
+                    </div>
+                  </button>
+
+                  {onDeleteSavedAnalysis && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteSavedAnalysis(item.id);
+                      }}
+                      title="Delete saved analysis"
+                      aria-label={`Delete ${item.fileName}`}
+                      className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>

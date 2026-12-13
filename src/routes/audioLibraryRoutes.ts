@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import express, { type Response } from 'express';
@@ -112,17 +113,118 @@ function resolveAudioContentType(upstreamHeader: string | null | undefined, isDo
   return 'audio/mp4';
 }
 
-function pipeResolvedAudioResponse(
+const MAX_WAV_TRANSCODE_BYTES = 96 * 1024 * 1024;
+const WAV_TRANSCODE_TIMEOUT_MS = 25_000;
+
+async function transcodeUpstreamResponseToWavBuffer(
+  upstreamRes: globalThis.Response
+): Promise<Buffer> {
+  if (!upstreamRes.body) {
+    throw new Error('Upstream audio stream was empty.');
+  }
+
+  return await new Promise<Buffer>((resolve, reject) => {
+    const ffmpeg = spawn(
+      'ffmpeg',
+      ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-f', 'wav', '-acodec', 'pcm_s16le', 'pipe:1'],
+      { stdio: ['pipe', 'pipe', 'pipe'] }
+    );
+
+    const outChunks: Buffer[] = [];
+    const errChunks: Buffer[] = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    const finishErr = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        ffmpeg.kill('SIGKILL');
+      } catch {
+        // ignore
+      }
+      reject(err);
+    };
+
+    const timer = setTimeout(() => {
+      finishErr(new Error('WAV transcoding timed out.'));
+    }, WAV_TRANSCODE_TIMEOUT_MS);
+
+    ffmpeg.on('error', (err) => {
+      finishErr(err instanceof Error ? err : new Error(String(err)));
+    });
+
+    ffmpeg.stdout.on('data', (chunk: Buffer) => {
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_WAV_TRANSCODE_BYTES) {
+        finishErr(new Error('WAV output exceeded safe size limit.'));
+        return;
+      }
+      outChunks.push(chunk);
+    });
+
+    ffmpeg.stderr.on('data', (chunk: Buffer) => {
+      if (errChunks.length < 16) errChunks.push(chunk);
+    });
+
+    ffmpeg.on('close', (code) => {
+      if (settled) return;
+      clearTimeout(timer);
+      const wavBuf = Buffer.concat(outChunks);
+      if (code === 0 && wavBuf.length >= 44 && wavBuf.subarray(0, 4).toString('ascii') === 'RIFF') {
+        settled = true;
+        resolve(wavBuf);
+      } else {
+        settled = true;
+        const stderrText = Buffer.concat(errChunks).toString('utf8').trim().slice(0, 200);
+        reject(new Error(stderrText || `ffmpeg exited with code ${code ?? -1}`));
+      }
+    });
+
+    const nodeStream = Readable.fromWeb(
+      upstreamRes.body as unknown as NodeWebReadableStream<Uint8Array>
+    );
+    nodeStream.on('error', (err) => {
+      finishErr(err instanceof Error ? err : new Error(String(err)));
+    });
+    ffmpeg.stdin.on('error', () => {
+      // Ignore EPIPE when ffmpeg closes stdin early
+    });
+    nodeStream.pipe(ffmpeg.stdin);
+  });
+}
+
+async function pipeResolvedAudioResponse(
   req: AuthRequest,
   res: Response,
   resolved: NonNullable<Awaited<ReturnType<typeof resolvePlayableAudioSource>>>,
-  opts: { isDownload: boolean; hasSafeRange: boolean; logLabel: string }
+  opts: { isDownload: boolean; hasSafeRange: boolean; logLabel: string; format?: 'm4a' | 'wav' }
 ) {
   const upstreamRes = resolved.response;
 
   if (req.aborted || res.destroyed) {
     void upstreamRes.body?.cancel().catch(() => undefined);
     return;
+  }
+
+  if (opts.isDownload && opts.format === 'wav') {
+    const wavBuffer = await transcodeUpstreamResponseToWavBuffer(upstreamRes);
+    if (req.aborted || res.destroyed) return;
+    const { asciiFilename, utf8Filename } = sanitizeAudioDownloadFilename(
+      resolved.artist || resolved.track?.artist || '',
+      resolved.title || resolved.track?.title || 'audio',
+      'wav'
+    );
+    res.status(200);
+    res.setHeader('Content-Type', 'audio/wav');
+    res.setHeader('Content-Length', String(wavBuffer.length));
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(utf8Filename)}`
+    );
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    return res.end(wavBuffer);
   }
 
   const isPartial = !opts.isDownload && opts.hasSafeRange && upstreamRes.status === 206;
@@ -138,7 +240,8 @@ function pipeResolvedAudioResponse(
   if (opts.isDownload) {
     const { asciiFilename, utf8Filename } = sanitizeAudioDownloadFilename(
       resolved.artist || resolved.track?.artist || '',
-      resolved.title || resolved.track?.title || 'audio'
+      resolved.title || resolved.track?.title || 'audio',
+      'm4a'
     );
     res.setHeader(
       'Content-Disposition',
@@ -238,10 +341,16 @@ async function handleAudioMediaProxy(
       });
     }
 
-    return pipeResolvedAudioResponse(req, res, resolved, {
+    const requestedFormat: 'm4a' | 'wav' =
+      opts.isDownload && String(req.query.format || '').trim().toLowerCase() === 'wav'
+        ? 'wav'
+        : 'm4a';
+
+    return await pipeResolvedAudioResponse(req, res, resolved, {
       isDownload: opts.isDownload,
       hasSafeRange: Boolean(safeRange),
       logLabel: audioId,
+      format: requestedFormat,
     });
   } catch (err) {
     if (res.headersSent) {

@@ -277,8 +277,8 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
 
                   {/* Timing + Shot Size + Camera Move */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    <div>
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
+                    <div className="min-w-0">
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 truncate">
                         Start (s)
                       </label>
                       <input
@@ -290,11 +290,11 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         onChange={(e) =>
                           updateFrame(frame.id, { startSec: Number(e.target.value) || 0 })
                         }
-                        className="w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs font-mono tabular-nums text-[#2BB3C0] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
+                        className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs font-mono tabular-nums text-[#2BB3C0] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                       />
                     </div>
-                    <div>
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
+                    <div className="min-w-0">
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 truncate">
                         End (s)
                       </label>
                       <input
@@ -306,11 +306,11 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         onChange={(e) =>
                           updateFrame(frame.id, { endSec: Number(e.target.value) || 1 })
                         }
-                        className="w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs font-mono tabular-nums text-[#2BB3C0] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
+                        className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs font-mono tabular-nums text-[#2BB3C0] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                       />
                     </div>
-                    <div>
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
+                    <div className="min-w-0">
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 truncate">
                         Shot
                       </label>
                       <select
@@ -319,7 +319,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         onChange={(e) =>
                           updateFrame(frame.id, { shotType: e.target.value as ShotSizeCode })
                         }
-                        className="w-full min-h-[38px] sm:min-h-0 px-1.5 py-1 text-base sm:text-xs font-mono text-[#E2EBEE] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
+                        className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-1.5 py-1 text-base sm:text-xs font-mono text-[#E2EBEE] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0] truncate"
                       >
                         {SHOT_SIZES.map((s) => (
                           <option key={s} value={s}>
@@ -328,8 +328,8 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         ))}
                       </select>
                     </div>
-                    <div>
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
+                    <div className="min-w-0">
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 truncate">
                         Move
                       </label>
                       <select
@@ -340,7 +340,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                             cameraMove: e.target.value as CameraMovementKind,
                           })
                         }
-                        className="w-full min-h-[38px] sm:min-h-0 px-1.5 py-1 text-base sm:text-xs text-[#E2EBEE] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
+                        className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-1.5 py-1 text-base sm:text-xs text-[#E2EBEE] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0] truncate"
                       >
                         {CAMERA_MOVES.map((m) => (
                           <option key={m} value={m}>
@@ -351,9 +351,9 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                     </div>
                   </div>
 
-                  {/* Split Screen & On-Screen Hook */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <div>
+                  {/* Split Screen & Full-Width On-Screen Hook */}
+                  <div className="space-y-1.5">
+                    <div className="min-w-0">
                       <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
                         Frame Layout
                       </label>
@@ -365,7 +365,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                             splitScreenMode: e.target.value as SplitScreenMode,
                           })
                         }
-                        className="w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs text-[#E2EBEE] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
+                        className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs text-[#E2EBEE] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                       >
                         {SPLIT_MODES.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -374,7 +374,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         ))}
                       </select>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
                         On-Screen Title
                       </label>
@@ -383,7 +383,7 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         value={frame.onScreenText}
                         onChange={(e) => updateFrame(frame.id, { onScreenText: e.target.value })}
                         placeholder="Hook caption overlay..."
-                        className="w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs text-[#F1F5F6] placeholder:text-[#4F636E] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
+                        className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs text-[#F1F5F6] placeholder:text-[#4F636E] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                       />
                     </div>
                   </div>

@@ -507,6 +507,14 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   releasePrewarmForReel(reel.shortcode);
                   onStartInlinePlay(e, reel);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    releasePrewarmForReel(reel.shortcode);
+                    onStartInlinePlay(e as unknown as React.MouseEvent, reel);
+                  }
+                }}
                 className="absolute inset-0 m-auto z-10 w-14 h-14 rounded-full bg-black/75 border border-white/20 hover:border-[#E89D3C] text-white flex items-center justify-center active:scale-95 transition-transform duration-150 cursor-pointer"
               >
                 <Play className="w-6 h-6 fill-white translate-x-0.5" />

@@ -1073,8 +1073,14 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
   if (p === '/api/notes/upload-image') return true; // strictly gated by requireVerifiedUserOrGuest inside createNotesUploadRouter
   if (p === '/api/timeline/items' || p.startsWith('/api/timeline/items/')) return true; // strictly gated by requireVerifiedUserOrGuest inside createTimelineItemsRouter
   if (p === '/api/workspace/search') return true; // strictly gated by requireVerifiedUserOrGuest inside createWorkspaceSearchRouter (read-only Supabase local search, 0 external API cost)
-  if (p === '/api/webhooks/instagram') return true; // strictly gated by Meta hub.verify_token & X-Hub-Signature-256 HMAC
-  if (p.startsWith('/api/admin/instagram/')) return true; // strictly gated by requireVerifiedAdmin inside router
+  if (p === '/api/webhooks/instagram' || p.startsWith('/api/webhooks/instagram/')) return true; // strictly gated by Meta hub.verify_token, X-Hub-Signature-256 HMAC, or signed_request
+  if (
+    p.startsWith('/api/admin/instagram/') ||
+    p === '/api/instagram/dm/webhook-diagnostics' ||
+    p === '/api/instagram/dm/sync-env'
+  ) {
+    return true; // strictly gated by requireVerifiedAdmin inside router
+  }
   if (
     p === '/api/instagram/status' ||
     p === '/api/instagram/pairing-code' ||
@@ -3014,6 +3020,12 @@ Each hook needs: spokenHook (8–14 words max, zero fluff), onScreenText (2–5 
         referenceSummary,
         performanceContext,
         ecoMode,
+        speakingPaceWpm,
+        contentOutputLanguage,
+        tabooWords,
+        gearSummary,
+        editingSoftware,
+        defaultCta,
       } = req.body ?? {};
 
       if (!topic || typeof topic !== 'string' || !topic.trim()) {
@@ -3033,7 +3045,11 @@ Each hook needs: spokenHook (8–14 words max, zero fluff), onScreenText (2–5 
             : null,
         fallbackSeconds: 50,
       });
-      const voiceDnaWpm = getEffectiveVoiceDnaWpm();
+      const explicitWpm =
+        typeof speakingPaceWpm === 'number' && Number.isFinite(speakingPaceWpm) && speakingPaceWpm >= 100 && speakingPaceWpm <= 220
+          ? Math.round(speakingPaceWpm)
+          : null;
+      const voiceDnaWpm = explicitWpm ?? getEffectiveVoiceDnaWpm();
       const [targetWordsMin, targetWordsMax] = getWordBudgetForSeconds(targetSec, voiceDnaWpm);
       const dayNum = Number(dayNumber) || 1;
       const totalDays = Number(seriesTotal) || 30;
@@ -3082,6 +3098,29 @@ Each hook needs: spokenHook (8–14 words max, zero fluff), onScreenText (2–5 
       const scriptGenDnaEnvelope = await buildDnaEnvelope(scriptGenActorUid, {
         fallbackCreatorProfile: getRequestCreatorContext()?.profile ?? null,
       }).catch(() => null);
+      const tabooList = Array.isArray(tabooWords)
+        ? tabooWords.filter((w): w is string => typeof w === 'string' && w.trim().length > 0).slice(0, 20)
+        : [];
+      const profileDirectivesBlock = [
+        typeof contentOutputLanguage === 'string' && contentOutputLanguage.trim()
+          ? `- Output Language: Write ALL spoken script lines, titles, on-screen text, hooks, and caption strictly in ${contentOutputLanguage.trim().slice(0, 48)}.`
+          : '',
+        tabooList.length > 0
+          ? `- Taboo Words (NEVER include these words anywhere): ${tabooList.join(', ')}`
+          : '',
+        typeof gearSummary === 'string' && gearSummary.trim()
+          ? `- Real Creator Gear Kit (reference only real gear when relevant): ${gearSummary.trim().slice(0, 220)}`
+          : '',
+        typeof editingSoftware === 'string' && editingSoftware.trim()
+          ? `- Primary Editor: ${editingSoftware.trim().slice(0, 48)}`
+          : '',
+        typeof defaultCta === 'string' && defaultCta.trim()
+          ? `- Preferred Closing CTA: "${defaultCta.trim().slice(0, 180)}"`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
       const prompt = `You are an elite short-form video scriptwriter writing a complete 5–7 beat (target: 6 beats) Instagram Reel Production Blueprint for ${activeCreator.summary}.
 
 ${scriptGenDnaEnvelope?.promptBlock ? `${scriptGenDnaEnvelope.promptBlock}\n\n` : ''}STYLE DNA TO MATCH FAITHFULLY (${styleDNA?.name || `${activeCreator.niche} Blueprint`}):
@@ -3091,9 +3130,9 @@ ${scriptGenDnaEnvelope?.promptBlock ? `${scriptGenDnaEnvelope.promptBlock}\n\n` 
 - Default Framing: ${styleDNA?.defaultFraming || 'Clean chest-up framing paired with clear niche-native visuals, diagrams, or demonstrations.'}
 - Cut Rhythm & Pacing Formula: ${styleDNA?.pacingFormula || `Tight ~${targetSec}s cadence with visual pattern interrupts every 4–7s.`}
 - Caption Style: ${styleDNA?.captionFormula || 'Punchy opener + concise breakdown + clean CTA.'}${Array.isArray(styleDNA?.signaturePhrases) && styleDNA.signaturePhrases.length > 0 ? `\n- Signature Spoken Anchors: ${styleDNA.signaturePhrases.slice(0, 4).join(' | ')}` : ''}
-- Target Spoken Pacing: ~${targetSec} seconds at ${voiceDnaWpm ? `the creator's measured Voice DNA pace (~${voiceDnaWpm} WPM / ${(voiceDnaWpm / 60).toFixed(2)} words/sec)` : 'realistic ~150 WPM spoken delivery (~2.5 words/sec; hard maximum 180 WPM / 3.0 words/sec)'}, targeting ${targetWordsMin}–${targetWordsMax} total spoken words across ALL beats combined!
+- Target Spoken Pacing: ~${targetSec} seconds at ${voiceDnaWpm ? `the creator's measured pace (~${voiceDnaWpm} WPM / ${(voiceDnaWpm / 60).toFixed(2)} words/sec)` : 'realistic ~150 WPM spoken delivery (~2.5 words/sec; hard maximum 180 WPM / 3.0 words/sec)'}, targeting ${targetWordsMin}–${targetWordsMax} total spoken words across ALL beats combined!
 - Beat 1 (Visual Hook) Pacing Lock: STRICTLY 3–5 seconds (~8–12 spoken words max) so the opening hook hits immediately and NEVER drags!
-${seriesPromptBlock}
+${seriesPromptBlock}${profileDirectivesBlock ? `\n${profileDirectivesBlock}` : ''}
 
 SEQUENTIAL 6-BEAT TIMELINE STRUCTURE (SCALED TO ${targetSec} SECONDS):
 ${beatGuide}
@@ -10432,6 +10471,8 @@ ${transcriptBlock}`;
         cameraGearSummary,
         nicheSummary,
         isDiscoveryMode,
+        contentOutputLanguage,
+        tabooWords,
       } = req.body ?? {};
 
       const rawHooks = Array.isArray(hooks) ? hooks.slice(0, 5) : [];
@@ -10459,6 +10500,10 @@ ${transcriptBlock}`;
 
       const requestVoice = shouldApplyVoiceDna ? getRequestVoiceDna() : null;
       const requestCreator = shouldApplyVoiceDna ? getRequestCreatorContext() : null;
+      const cleanTaboo =
+        shouldApplyVoiceDna && Array.isArray(tabooWords)
+          ? tabooWords.filter((w): w is string => typeof w === 'string' && w.trim().length > 0).slice(0, 20)
+          : [];
 
       const voiceBlock = shouldApplyVoiceDna
         ? [
@@ -10474,10 +10519,16 @@ ${transcriptBlock}`;
               : requestCreator?.aiContext?.nicheLabel
                 ? `Creator Niche: ${requestCreator.aiContext.nicheLabel}`
                 : '',
+            typeof contentOutputLanguage === 'string' && contentOutputLanguage.trim()
+              ? `Output Language: Write all adapted hooks and onScreenText strictly in ${contentOutputLanguage.trim().slice(0, 48)}.`
+              : '',
+            cleanTaboo.length > 0
+              ? `Taboo Words (NEVER include these words in any variation): ${cleanTaboo.join(', ')}`
+              : '',
           ]
             .filter(Boolean)
             .join('\n')
-        : 'Pure Structural Mode (Creator Voice DNA OFF): Do NOT inject personal Creator Voice DNA, personal gear, or creator-specific niche bias. Adapt strictly from the structural hook archetype, target subject, and chosen production format.';
+        : 'Pure Structural Mode (Creator Voice DNA OFF): Do NOT inject personal Creator Voice DNA, personal gear, taboo rules, or creator-specific niche bias. Adapt strictly from the structural hook archetype, target subject, and chosen production format.';
 
       const formatMandate =
         targetFormat === 'cinematic_visual'
@@ -11546,7 +11597,7 @@ BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO 
           : '';
 
       const activeWorkspaceBlock = isDiscoveryMode
-        ? [strictThreeTierBlock, copilotVaultHooksBlock].filter(Boolean).join('\n\n')
+        ? [strictThreeTierBlock, safeCopilotNervousSystem, copilotVaultHooksBlock].filter(Boolean).join('\n\n')
         : [
             strictThreeTierBlock,
             safeCopilotNervousSystem,
@@ -12436,15 +12487,35 @@ Return structured JSON with:
   // 22b-7. Multi-Format Repurpose Pack (1 Source -> 2 Reels + 1 Carousel + 1 Newsletter + 10 Hooks)
   app.post('/api/board/repurpose', async (req, res) => {
     try {
-      const { sourceTitle, sourceContent, brandVoiceBlock, ecoMode } = req.body ?? {};
+      const {
+        sourceTitle,
+        sourceContent,
+        brandVoiceBlock,
+        ecoMode,
+        applyVoiceDna = true,
+        selectedTargets,
+      } = req.body ?? {};
       const cleanContent = typeof sourceContent === 'string' ? sourceContent.trim() : '';
       if (cleanContent.length < 20) {
         return res.status(400).json({ error: 'Provide at least 20 characters of source content to repurpose.' });
       }
 
-      const prompt = `Multiply this single creator idea/script into a cohesive multi-platform content pack strictly matching the active Brand Voice DNA.
+      const targetList =
+        Array.isArray(selectedTargets) && selectedTargets.length > 0
+          ? selectedTargets.filter((t): t is string => typeof t === 'string').join(', ')
+          : 'reels, carousel, hooks, newsletter';
 
-${typeof brandVoiceBlock === 'string' && brandVoiceBlock.trim() ? brandVoiceBlock.trim().slice(0, 3500) : 'Brand: YouTuMax Creator (Direct, cinematic, high-retention storyteller voice).'}
+      const voiceDirective =
+        applyVoiceDna === false
+          ? 'VOICE MODE: Neutral, crisp, high-retention creator copy. Do not inject brand-specific catchphrases.'
+          : typeof brandVoiceBlock === 'string' && brandVoiceBlock.trim()
+            ? brandVoiceBlock.trim().slice(0, 4200)
+            : 'Brand: Creator (Direct, cinematic, high-retention storyteller voice).';
+
+      const prompt = `Multiply this single creator idea/script into a cohesive multi-platform content pack.
+PRIORITY OUTPUT TARGETS: ${targetList}
+
+${voiceDirective}
 
 SOURCE TITLE: ${typeof sourceTitle === 'string' ? sourceTitle.slice(0, 160) : 'Creator Idea'}
 SOURCE CONTENT:
@@ -12454,7 +12525,7 @@ Return JSON with:
 1. sourceTitle: Crisp pack title
 2. reelsScripts: Exactly 2 distinct 35-second Reels/TikTok scripts (title, hook, body, cta, visualDirection)
 3. carouselOutline: 1 Instagram Carousel (title, slides: 6 slides each with slideNumber, headline <= 7 words, body <= 28 words)
-4. newsletterEmail: 1 punchy creator email (subject, previewText, body)
+4. newsletterEmail: 1 punchy creator email / thread (subject, previewText, body)
 5. hookVariations: Exactly 10 fresh scroll-stopping opening hooks (<= 14 words each)`;
 
       const pack = await generateStructuredJson({
@@ -13235,9 +13306,108 @@ Return JSON with refined fields:
   // 22b-7g. Content Studio Composer "Help me write" Assistant
   app.post('/api/agent/composer-assist', async (req, res) => {
     try {
-      const { title, existingText, channels, brandVoiceBlock, promptGoal } = req.body ?? {};
-      const ai = getGenAIClient();
+      const {
+        title,
+        existingText,
+        channels,
+        brandVoiceBlock,
+        promptGoal,
+        structuredPack,
+        platform,
+        platformLabel,
+        captionLimit,
+        coverTitleLimit,
+        sourceContent,
+        ecoMode,
+        hashtagStrategy,
+        contentOutputLanguage,
+        tabooWords,
+        defaultCta,
+        applyVoiceDna = true,
+      } = req.body ?? {};
       const chList = Array.isArray(channels) && channels.length > 0 ? channels.join(', ') : 'Instagram, LinkedIn';
+
+      if (structuredPack) {
+        const safePlatform =
+          typeof platformLabel === 'string' && platformLabel.trim()
+            ? platformLabel.trim().slice(0, 40)
+            : typeof platform === 'string' && platform.trim()
+              ? platform.trim().slice(0, 40)
+              : chList;
+        const capLimit = typeof captionLimit === 'number' && captionLimit > 0 ? captionLimit : 2200;
+        const titleLimit = typeof coverTitleLimit === 'number' && coverTitleLimit > 0 ? coverTitleLimit : 90;
+        const hashtagInstruction =
+          hashtagStrategy === 'none'
+            ? '- hashtags: return an EMPTY array [] (zero hashtags requested).'
+            : hashtagStrategy === 'full'
+              ? '- hashtags: 8 to 12 discovery & niche hashtags (2 to 4 if X / Thread), each starting with #.'
+              : '- hashtags: 3 to 5 relevant discovery hashtags (0 to 2 if X / Thread), each starting with #.';
+        const langLine =
+          applyVoiceDna !== false && typeof contentOutputLanguage === 'string' && contentOutputLanguage.trim()
+            ? `\nOUTPUT LANGUAGE: Write coverTitle, caption, and pinnedComment strictly in ${contentOutputLanguage.trim().slice(0, 48)}.`
+            : '';
+        const tabooListPack =
+          applyVoiceDna !== false && Array.isArray(tabooWords)
+            ? tabooWords.filter((w): w is string => typeof w === 'string' && w.trim().length > 0).slice(0, 20)
+            : [];
+        const tabooLine =
+          tabooListPack.length > 0
+            ? `\nTABOO WORDS (NEVER include): ${tabooListPack.join(', ')}.`
+            : '';
+        const ctaLine =
+          applyVoiceDna !== false && typeof defaultCta === 'string' && defaultCta.trim()
+            ? `\nPREFERRED CTA ANCHOR: Reuse or naturally adapt "${defaultCta.trim().slice(0, 180)}" inside pinnedComment or caption closing.`
+            : '';
+
+        const structuredPrompt = `Generate a publish-ready platform packaging pack tailored strictly for ${safePlatform}.
+
+${typeof brandVoiceBlock === 'string' && brandVoiceBlock.trim() ? brandVoiceBlock.trim().slice(0, 3000) : 'Voice: Direct, clear, high-retention creator copy.'}${langLine}${tabooLine}${ctaLine}
+
+TOPIC / TITLE: ${typeof title === 'string' ? title.slice(0, 180) : 'Untitled Post'}
+SOURCE MATERIAL:
+${typeof sourceContent === 'string' && sourceContent.trim() ? sourceContent.slice(0, 4500) : typeof existingText === 'string' ? existingText.slice(0, 3000) : '(Generate from title & goal)'}
+GOAL: ${typeof promptGoal === 'string' && promptGoal.trim() ? promptGoal.slice(0, 500) : 'Package this idea for maximum saves, comments, and watch-through.'}
+
+STRICT PLATFORM CONSTRAINTS:
+- coverTitle MUST be <= ${titleLimit} characters (short, punchy hook or title native to ${safePlatform}).
+- caption MUST be <= ${capLimit} characters and formatted natively for ${safePlatform} (short scannable paragraphs with line breaks where appropriate; for X/Thread keep the lead tweet <= 260 characters).
+- pinnedComment: 1 natural conversation-starting first comment or CTA viewers actually reply to.
+${hashtagInstruction}
+
+Return ONLY JSON with keys: coverTitle, caption, pinnedComment, hashtags (array of strings).`;
+
+        const pack = (await generateStructuredJson({
+          prompt: structuredPrompt,
+          task: 'script-generate',
+          ecoMode: Boolean(ecoMode),
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              coverTitle: { type: Type.STRING },
+              caption: { type: Type.STRING },
+              pinnedComment: { type: Type.STRING },
+              hashtags: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: ['coverTitle', 'caption', 'pinnedComment', 'hashtags'],
+          },
+        })) as {
+          coverTitle?: string;
+          caption?: string;
+          pinnedComment?: string;
+          hashtags?: string[];
+        };
+
+        return res.json({
+          coverTitle: typeof pack.coverTitle === 'string' ? pack.coverTitle.trim() : '',
+          caption: typeof pack.caption === 'string' ? pack.caption.trim() : '',
+          pinnedComment: typeof pack.pinnedComment === 'string' ? pack.pinnedComment.trim() : '',
+          hashtags: Array.isArray(pack.hashtags) ? pack.hashtags : [],
+          postText: typeof pack.caption === 'string' ? pack.caption.trim() : '',
+          model: getTrackedModelUsed(pack, TIER_2_CREATIVE_MODEL),
+        });
+      }
+
+      const ai = getGenAIClient();
       const prompt = `Write or polish a publish-ready social post in the creator's exact Brand Voice.
 TARGET CHANNELS: ${chList}
 POST TITLE: ${typeof title === 'string' ? title.slice(0, 160) : 'Untitled Post'}

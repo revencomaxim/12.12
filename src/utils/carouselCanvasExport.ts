@@ -281,8 +281,8 @@ function drawSlideScrim(
 
   if (type === 'bottom' || type === 'top') {
     const grad = createDirectedGradient();
-    grad.addColorStop(0.34, rgba(0));
-    grad.addColorStop(0.68, rgba(opacity * 0.55));
+    grad.addColorStop(0.18, rgba(0));
+    grad.addColorStop(0.54, rgba(Math.min(1, opacity * 0.8)));
     grad.addColorStop(1, rgba(opacity));
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);

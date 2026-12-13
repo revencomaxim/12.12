@@ -481,7 +481,7 @@ export function buildDirectionalCssScrim(design: CarouselSlideDesign): string | 
     return `radial-gradient(circle at center, ${rgba(opacity * 0.16)} 22%, ${rgba(Math.min(1, opacity * 0.96))} 100%)`;
   }
   if (type === 'bottom' || type === 'top') {
-    return `linear-gradient(${cssAngle}, ${rgba(0)} 22%, ${rgba(Math.min(1, opacity * 0.72))} 58%, ${rgba(Math.min(1, opacity * 1.12))} 100%)`;
+    return `linear-gradient(${cssAngle}, ${rgba(0)} 18%, ${rgba(Math.min(1, opacity * 0.8))} 54%, ${rgba(Math.min(1, opacity * 1.15))} 100%)`;
   }
   if (type === 'mid-fade-bottom' || type === 'mid-fade-top') {
     return `linear-gradient(${cssAngle}, ${rgba(0)} 22%, ${rgba(opacity * 0.42)} 38%, ${rgba(opacity * 0.92)} 52%, ${rgba(opacity)} 64%, ${rgba(opacity)} 100%)`;

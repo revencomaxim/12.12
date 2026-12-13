@@ -681,6 +681,17 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
         : { ...activeReel, vault_saved: nextSaved };
       setActiveReel(updatedReel);
       onReelUpdated?.(updatedReel);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('youtumax:reel-vault-changed', {
+            detail: {
+              shortcode: updatedReel.shortcode,
+              vault_saved: nextSaved,
+              reel: updatedReel,
+            },
+          })
+        );
+      }
       setActionNotice(nextSaved ? 'Saved to Vault.' : 'Removed from Vault.');
     } catch (err) {
       setActionNotice(err instanceof Error ? err.message : 'Could not update Vault.');

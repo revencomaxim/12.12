@@ -119,7 +119,10 @@ export function reconcileLiveCloudSnapshot<T extends SyncableItem>(
     const cloudMatch = mergedById.get(local.id);
     if (!cloudMatch) {
       mergedById.set(local.id, local);
-    } else if (isUnsynced && compareSyncTimestamps(getItemSortKey(local), getItemSortKey(cloudMatch)) > 0) {
+    } else if (
+      isPending ||
+      (isUnsynced && compareSyncTimestamps(getItemSortKey(local), getItemSortKey(cloudMatch)) >= 0)
+    ) {
       mergedById.set(local.id, local);
     }
   }

@@ -587,19 +587,96 @@ test('Part 5: Ephemeral .mp4 buffer is zeroed & purged in finally on both succes
   assert.equal(getActiveEphemeralClipCountForTests(), 0);
   assert.equal(wasClipPurgedForTests('user_ephemeral_1', 'mid_clip_err'), true);
 
-  // 3. Tier 2 Keyframe thumbnail stays strictly <= 50 KB
-  const thumb = await storeDmKeyframeThumbnail({
+  // 3. Tier 2 Keyframe thumbnail never generates fake SVG text-card placeholders
+  const thumbEmpty = await storeDmKeyframeThumbnail({
     userId: 'user_ephemeral_1',
     inboxItemId: 'dm_thumb_test_1',
     mediaType: 'ig_reel',
     formatDetected: 'cinematic_visual',
     hookMechanic: 'Shadow-Side 35mm Prime Setup',
   });
-  assert.ok(thumb.byteLength <= 50 * 1024, `Expected <= 50 KB thumbnail, got ${thumb.byteLength} bytes`);
-  assert.ok(thumb.thumbnailUrl.startsWith('data:image/svg+xml;base64,'));
+  assert.equal(thumbEmpty.thumbnailUrl, null);
+  assert.equal(thumbEmpty.byteLength, 0);
+
+  const thumbReal = await storeDmKeyframeThumbnail({
+    userId: 'user_ephemeral_1',
+    inboxItemId: 'dm_thumb_test_2',
+    mediaType: 'ig_reel',
+    customThumbnailDataUrl: 'https://pub-example.r2.dev/dm-thumbs/sample123.jpg',
+  });
+  assert.ok(thumbReal.byteLength <= 50 * 1024, `Expected <= 50 KB thumbnail, got ${thumbReal.byteLength} bytes`);
+  assert.equal(thumbReal.thumbnailUrl, 'https://pub-example.r2.dev/dm-thumbs/sample123.jpg');
+
+  const thumbRejectedSvg = await storeDmKeyframeThumbnail({
+    userId: 'user_ephemeral_1',
+    inboxItemId: 'dm_thumb_test_3',
+    mediaType: 'ig_reel',
+    customThumbnailDataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+  });
+  assert.equal(thumbRejectedSvg.thumbnailUrl, null);
 
   // 4. Verify usage_ledger rows were logged during earlier DM synthesis tests
   const ledgerRows = await listUsageLedgerEntries({ limit: 10 });
   assert.ok(ledgerRows.length >= 1, 'Expected usage_ledger entries to be recorded');
 });
+
+test('Part 6: Per-profile dmPersonalization sets default dmAutopilotMode, injects language/taboo/CTA, and yields to explicit DM keywords', async () => {
+  const capturedSystems: string[] = [];
+  const profileWithDmPrefs = {
+    id: 'u_dm_pref',
+    niche: 'Street Photography',
+    aiContext: {
+      nicheLabel: 'Street Photography',
+      dmPersonalization: {
+        dmAutopilotMode: 'hook' as const,
+        dmPreferredFormats: ['cinematic_visual' as const],
+        contentOutputLanguage: 'French',
+        tabooWords: ['unleash', 'skyrocket'],
+        defaultCta: 'Comment STREET for my preset pack',
+      },
+    },
+  } as any;
+
+  const sampleResultPayload = JSON.stringify(
+    buildFallbackDmSynthesis({
+      senderNote: 'Adapt for night street shoot',
+      nicheLabel: 'Street Photography',
+      commandMode: 'hook',
+    })
+  );
+
+  // 1. Plain DM without keyword prefix -> uses dmAutopilotMode ('hook')
+  const autopilotRes = await synthesizeBrandTailoredReelConcepts({
+    userId: 'u_dm_pref',
+    mediaType: 'ig_reel',
+    sourceUrl: 'https://www.instagram.com/reel/DM_PREF_1/',
+    senderNote: 'Adapt this rain reflection shot',
+    creatorProfileOverride: profileWithDmPrefs,
+    invokeModelFn: async ({ requestParams }) => {
+      capturedSystems.push(String(requestParams?.config?.systemInstruction || ''));
+      return { text: sampleResultPayload };
+    },
+  });
+  assert.equal(autopilotRes.commandMode, 'hook');
+  assert.match(capturedSystems[0], /ACTIVE MICRO-COMMAND: `hook`/);
+  assert.match(capturedSystems[0], /French/);
+  assert.match(capturedSystems[0], /unleash, skyrocket/);
+  assert.match(capturedSystems[0], /Comment STREET for my preset pack/);
+
+  // 2. Explicit DM keyword ("lighting ...") overrides dmAutopilotMode ('hook')
+  const overrideRes = await synthesizeBrandTailoredReelConcepts({
+    userId: 'u_dm_pref',
+    mediaType: 'ig_reel',
+    sourceUrl: 'https://www.instagram.com/reel/DM_PREF_2/',
+    senderNote: 'lighting break down this neon contrast',
+    creatorProfileOverride: profileWithDmPrefs,
+    invokeModelFn: async ({ requestParams }) => {
+      capturedSystems.push(String(requestParams?.config?.systemInstruction || ''));
+      return { text: sampleResultPayload };
+    },
+  });
+  assert.equal(overrideRes.commandMode, 'lighting');
+  assert.match(capturedSystems[1], /ACTIVE MICRO-COMMAND: `lighting`/);
+});
+
 

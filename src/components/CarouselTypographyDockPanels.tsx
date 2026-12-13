@@ -94,6 +94,7 @@ export interface CarouselTypographyDockPanelsProps {
   onApplyFontCombination: (combo: CarouselFontCombination, scope: 'current' | 'all', includeColors: boolean) => void;
   onApplyVaultPreset: (ref: CarouselStyleReference, mode: 'font' | 'visual' | 'both', scope: 'current' | 'all') => void;
   onApplyStyleToAllSlides: () => void;
+  onApplyVisualKit?: () => void;
   onOpenVaultModal: () => void;
   onResyncSlideCopyFromPlanner: () => void;
 }
@@ -136,6 +137,7 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
   onApplyFontCombination,
   onApplyVaultPreset,
   onApplyStyleToAllSlides,
+  onApplyVisualKit,
   onOpenVaultModal,
   onResyncSlideCopyFromPlanner,
 }) => {
@@ -1071,6 +1073,17 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {onApplyVisualKit && (
+            <button
+              type="button"
+              data-testid="apply-visual-kit-btn"
+              onClick={onApplyVisualKit}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#FBBF24] bg-[#2A1B0E] hover:bg-[#3A2512] border border-[#F28C28]/50 hover:border-[#F28C28] rounded cursor-pointer"
+            >
+              <Check className="w-3 h-3 text-[#F28C28]" />
+              Apply Visual Kit
+            </button>
+          )}
           <button
             type="button"
             data-testid="sync-style-all-slides-btn"

@@ -4,6 +4,8 @@ export type PrimaryDockItemId =
   | 'discover'
   | 'brainstorm'
   | 'vault'
+  | 'dm-inbox'
+  | 'video-analyzer'
   | 'studio'
   | 'carousels'
   | 'content-studio'
@@ -23,6 +25,8 @@ export const DEFAULT_PRIMARY_DOCK_ORDER: readonly PrimaryDockItemId[] = [
   'discover',
   'brainstorm',
   'vault',
+  'dm-inbox',
+  'video-analyzer',
   'studio',
   'carousels',
   'content-studio',
@@ -41,6 +45,8 @@ export const DEFAULT_FLOATING_DOCK_ORDER: readonly FloatingDockItemId[] = [
   'discover',
   'brainstorm',
   'vault',
+  'dm-inbox',
+  'video-analyzer',
   'studio',
   'carousels',
   'content-studio',
@@ -105,13 +111,27 @@ function sanitizeGroupOrder<T extends FloatingDockItemId>(
       seen.add(canonicalId);
       // Preserve user-customized ordering while cleanly slotting newly added dock icons
       // right after their canonical neighbor:
-      //  - 'brainstorm' -> directly after 'discover'
-      //  - 'carousels'  -> directly after 'studio'
+      //  - 'brainstorm'     -> directly after 'discover'
+      //  - 'dm-inbox'       -> directly after 'vault' (or 'discover')
+      //  - 'video-analyzer' -> directly after 'dm-inbox' (or 'vault')
+      //  - 'carousels'      -> directly after 'studio'
       //  - 'content-studio' -> directly after 'carousels' (or 'studio' if absent)
-      //  - 'storyboard' -> directly after 'calendar'
+      //  - 'storyboard'     -> directly after 'calendar'
       if (
         canonicalId === ('brainstorm' as T) &&
         insertAfterAnchor(result, canonicalId, ['discover'])
+      ) {
+        continue;
+      }
+      if (
+        canonicalId === ('dm-inbox' as T) &&
+        insertAfterAnchor(result, canonicalId, ['vault', 'discover'])
+      ) {
+        continue;
+      }
+      if (
+        canonicalId === ('video-analyzer' as T) &&
+        insertAfterAnchor(result, canonicalId, ['dm-inbox', 'vault', 'discover'])
       ) {
         continue;
       }
@@ -356,6 +376,14 @@ export function resolveActiveDockId({
       return 'notes';
     }
     return 'vault';
+  }
+
+  if (activeSection === 'dm-inbox') {
+    return 'dm-inbox';
+  }
+
+  if (activeSection === 'video-analyzer') {
+    return 'video-analyzer';
   }
 
   if (activeSection === 'studio') {

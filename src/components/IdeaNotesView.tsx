@@ -51,6 +51,7 @@ import {
   collectNoteHashtagCounts,
   computeReminderPreset,
   deriveNoteTitle,
+  formatIsoForDateTimeLocal,
   formatRelativeAge,
   formatReminderStatus,
   generateNoteHashtags,
@@ -140,6 +141,8 @@ interface IdeaNotesViewProps {
     category?: CalendarPlanCategory
   ) => void;
   onOpenCalendarDate?: (dateKey: string) => void;
+  focusedNoteId?: string | null;
+  onConsumeFocusedNoteId?: () => void;
 }
 
 type StatusFilter = 'active' | 'important' | 'low' | 'due' | 'pinned' | 'implemented' | 'all';
@@ -184,6 +187,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
   onOpenPhotoCapture,
   onAttachNoteToCalendar,
   onOpenCalendarDate,
+  focusedNoteId = null,
+  onConsumeFocusedNoteId,
 }) => {
   const todayKey = useMemo(() => toLocalDateKey(nowMs), [nowMs]);
 
@@ -226,6 +231,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
   const [editPriority, setEditPriority] = useState<IdeaNotePriority>('normal');
   const [editHashtags, setEditHashtags] = useState<string[]>([]);
   const [editTagInput, setEditTagInput] = useState('');
+  const [editRemindAt, setEditRemindAt] = useState<string | null>(null);
+  const [editCustomReminderInput, setEditCustomReminderInput] = useState('');
   const [reminderMenuNoteId, setReminderMenuNoteId] = useState<string | null>(null);
   const [customEditReminder, setCustomEditReminder] = useState('');
   const [calendarMenuNoteId, setCalendarMenuNoteId] = useState<string | null>(null);
@@ -260,6 +267,37 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleGlobalNoteCreated = () => {
+      setStatusFilter((prev) => (prev === 'all' ? 'all' : 'active'));
+      setCategoryFilter('all');
+      setDeviceFilter('all');
+      setActiveTagFilter('all');
+      setSearchQuery('');
+    };
+    window.addEventListener('youtumax:note-created', handleGlobalNoteCreated);
+    return () => window.removeEventListener('youtumax:note-created', handleGlobalNoteCreated);
+  }, []);
+
+  useEffect(() => {
+    if (!focusedNoteId) return;
+    const targetNote = notes.find((n) => n.id === focusedNoteId);
+    setStatusFilter(targetNote?.status === 'implemented' ? 'all' : 'active');
+    setCategoryFilter('all');
+    setDeviceFilter('all');
+    setActiveTagFilter('all');
+    setSearchQuery('');
+    const timer = window.setTimeout(() => {
+      const cardEl = document.querySelector(`[data-note-id="${focusedNoteId}"]`);
+      if (cardEl && typeof (cardEl as HTMLElement).scrollIntoView === 'function') {
+        (cardEl as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      onConsumeFocusedNoteId?.();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [focusedNoteId, notes, onConsumeFocusedNoteId]);
 
   const lightboxImages = useMemo(
     () => (lightboxState ? getNoteImages(lightboxState.note) : []),
@@ -591,6 +629,8 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
     setEditPriority(getNotePriority(note));
     setEditHashtags(sanitizeNoteHashtags(note.hashtags));
     setEditTagInput('');
+    setEditRemindAt(note.remindAt || null);
+    setEditCustomReminderInput(formatIsoForDateTimeLocal(note.remindAt));
     setReminderMenuNoteId(null);
   };
 
@@ -603,15 +643,25 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
     const cleanHashtags = sanitizeNoteHashtags(
       pendingTag ? [...editHashtags, pendingTag] : editHashtags
     );
+    let resolvedRemindAt: string | null = editRemindAt;
+    if (editCustomReminderInput.trim()) {
+      const parsed = new Date(editCustomReminderInput);
+      if (!Number.isNaN(parsed.getTime())) {
+        resolvedRemindAt = parsed.toISOString();
+      }
+    }
     onUpdateNote(noteId, {
       title: cleanTitle,
       content: trimmedContent,
       category: editCategory,
       priority: editPriority,
       hashtags: cleanHashtags,
+      remindAt: resolvedRemindAt,
     });
     setEditingNoteId(null);
     setEditTagInput('');
+    setEditRemindAt(null);
+    setEditCustomReminderInput('');
   };
 
   return (
@@ -1457,6 +1507,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             return (
               <article
                 key={note.id}
+                data-note-id={note.id}
                 className={`bg-[#0D1418] border rounded-xl p-4 sm:p-5 transition-colors space-y-3 ${
                   isDue
                     ? 'border-[#F28C28]/60'
@@ -1554,6 +1605,49 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             Add
                           </button>
                         </div>
+                      </div>
+                    </div>
+
+                    {/* Preserve / Edit Custom Reminder Inline */}
+                    <div className="bg-[#090F13] border border-[#1E2E37] rounded-md p-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs text-[#A2B3BC]">
+                        <Bell className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                        <span className="font-mono text-[11px] uppercase tracking-wider text-[#6D828D]">
+                          Reminder
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="datetime-local"
+                          aria-label="Edit note reminder time"
+                          data-testid={`note-edit-reminder-${note.id}`}
+                          value={editCustomReminderInput}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setEditCustomReminderInput(val);
+                            if (!val) {
+                              setEditRemindAt(null);
+                            } else {
+                              const parsed = new Date(val);
+                              if (!Number.isNaN(parsed.getTime())) {
+                                setEditRemindAt(parsed.toISOString());
+                              }
+                            }
+                          }}
+                          className="px-2.5 py-1 text-xs font-mono text-[#F1F5F6] bg-[#0D1418] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
+                        />
+                        {(editRemindAt || editCustomReminderInput) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditRemindAt(null);
+                              setEditCustomReminderInput('');
+                            }}
+                            className="px-2 py-1 text-[11px] text-[#8CA0AB] hover:text-[#FCA5A5] bg-[#0D1418] border border-[#24353F] rounded cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -1876,7 +1970,13 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             aria-expanded={reminderOpen}
                             onClick={() => {
                               setCalendarMenuNoteId(null);
-                              setReminderMenuNoteId((prev) => (prev === note.id ? null : note.id));
+                              setReminderMenuNoteId((prev) => {
+                                const opening = prev !== note.id;
+                                if (opening) {
+                                  setCustomEditReminder(formatIsoForDateTimeLocal(note.remindAt));
+                                }
+                                return opening ? note.id : null;
+                              });
                             }}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#090F13] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap"
                           >

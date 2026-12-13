@@ -265,11 +265,20 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
   const [countdownSeconds, setCountdownSeconds] = useState<number>(0);
   const [showMobileQr, setShowMobileQr] = useState(false);
   const [isPollingPairing, setIsPollingPairing] = useState(false);
+  const [expandedItemIds, setExpandedItemIds] = useState<Record<string, boolean>>({});
   const [expandedReplyIds, setExpandedReplyIds] = useState<Record<string, boolean>>({});
+  const [refreshingThumbIds, setRefreshingThumbIds] = useState<Record<string, boolean>>({});
+  const [brokenThumbIds, setBrokenThumbIds] = useState<Record<string, boolean>>({});
+  const autoBackfilledIdsRef = useRef<Set<string>>(new Set());
   const [savedHookKeys, setSavedHookKeys] = useState<Record<string, boolean>>({});
   const [savedPatternIds, setSavedPatternIds] = useState<Record<string, boolean>>({});
   const onNotifyRef = useRef(onNotify);
   onNotifyRef.current = onNotify;
+
+  const isRealThumbnailUrl = useCallback((url: string | null | undefined): boolean => {
+    const trimmed = typeof url === 'string' ? url.trim() : '';
+    return Boolean(trimmed && !trimmed.startsWith('data:image/svg+xml'));
+  }, []);
 
   // Visual Taste DNA state
   const [refreshingTasteDna, setRefreshingTasteDna] = useState(false);
@@ -306,9 +315,10 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
     async (activeFilter: InboxFilterTab = filter, isSilent = false) => {
       if (!isSilent) setRefreshing(true);
       try {
+        const bust = Date.now();
         const [statusRes, inboxRes] = await Promise.all([
-          aiFetch('/api/instagram/status', { cache: 'no-store' }).catch(() => null),
-          aiFetch(`/api/instagram/inbox?filter=${encodeURIComponent(activeFilter)}`, {
+          aiFetch(`/api/instagram/status?t=${bust}`, { cache: 'no-store' }).catch(() => null),
+          aiFetch(`/api/instagram/inbox?filter=${encodeURIComponent(activeFilter)}&t=${bust}`, {
             cache: 'no-store',
           }).catch(() => null),
         ]);
@@ -359,6 +369,108 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
     void fetchStatusAndInbox(filter);
   }, [fetchStatusAndInbox, filter]);
 
+  const handleRefreshThumbnail = useCallback(
+    async (item: DmInboxItem, silent = false) => {
+      if (!item.source_url) return;
+      setRefreshingThumbIds((prev) => ({ ...prev, [item.id]: true }));
+      try {
+        const res = await aiFetch(
+          `/api/instagram/inbox/${encodeURIComponent(item.id)}/refresh-thumbnail`,
+          { method: 'POST' }
+        );
+        if (!res.ok) {
+          if (!silent) {
+            onNotifyRef.current?.('Could not refresh Reel thumbnail right now.');
+          }
+          return;
+        }
+        const data = (await res.json().catch(() => null)) as {
+          item?: DmInboxItem;
+          refreshed?: boolean;
+        } | null;
+        if (data?.item) {
+          setItems((prev) =>
+            prev.map((row) =>
+              row.id === item.id
+                ? { ...row, thumbnail_url: data.item?.thumbnail_url ?? null }
+                : row
+            )
+          );
+          if (data.item.thumbnail_url && !data.item.thumbnail_url.startsWith('data:image/svg+xml')) {
+            setBrokenThumbIds((prev) => {
+              const next = { ...prev };
+              delete next[item.id];
+              return next;
+            });
+          }
+        }
+        if (!silent) {
+          onNotifyRef.current?.(
+            data?.refreshed
+              ? 'Reel cover thumbnail updated.'
+              : 'Original Reel cover unavailable — keeping clean placeholder.'
+          );
+        }
+      } catch {
+        if (!silent) {
+          onNotifyRef.current?.('Could not refresh Reel thumbnail right now.');
+        }
+      } finally {
+        setRefreshingThumbIds((prev) => {
+          const next = { ...prev };
+          delete next[item.id];
+          return next;
+        });
+      }
+    },
+    []
+  );
+
+  // Lazy-backfill real R2-mirrored cover thumbnails for legacy items missing a real cover image
+  useEffect(() => {
+    const candidates = items
+      .filter(
+        (it) =>
+          Boolean(it.source_url) &&
+          !it.is_simulated &&
+          !isRealThumbnailUrl(it.thumbnail_url) &&
+          !autoBackfilledIdsRef.current.has(it.id)
+      )
+      .slice(0, 6);
+    if (candidates.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      for (const candidate of candidates) {
+        if (cancelled) break;
+        autoBackfilledIdsRef.current.add(candidate.id);
+        await handleRefreshThumbnail(candidate, true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [items, isRealThumbnailUrl, handleRefreshThumbnail]);
+
+  const allExpanded = useMemo(
+    () => items.length > 0 && items.every((it) => Boolean(expandedItemIds[it.id])),
+    [items, expandedItemIds]
+  );
+
+  const handleToggleExpandAll = useCallback(() => {
+    if (items.length === 0) return;
+    if (allExpanded) {
+      setExpandedItemIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const it of items) {
+        next[it.id] = true;
+      }
+      setExpandedItemIds(next);
+    }
+  }, [allExpanded, items]);
+
   const hasActiveCountdown = countdownSeconds > 0;
   useEffect(() => {
     if (!hasActiveCountdown) return;
@@ -368,10 +480,12 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
     return () => window.clearInterval(timer);
   }, [hasActiveCountdown]);
 
-  // Automatic Live Pairing Detection (polls GET /api/instagram/status every 2000ms with cache: no-store while code is active)
+  // Automatic Live Pairing Detection (polls GET /api/instagram/status every 2500ms with cache: no-store + cache-buster while code is active)
   const activePairingCodeValue = status?.activePairingCode?.code ?? null;
   const activePairingExpiresAt = status?.activePairingCode?.expiresAt ?? 0;
   const isCurrentlyPaired = Boolean(status?.paired);
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
 
   useEffect(() => {
     if (
@@ -391,7 +505,9 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
       expiresAtMs: activePairingExpiresAt,
       intervalMs: PAIRING_STATUS_POLL_INTERVAL_MS,
       fetchStatus: async () => {
-        const res = await aiFetch('/api/instagram/status', { cache: 'no-store' });
+        const res = await aiFetch(`/api/instagram/status?t=${Date.now()}`, {
+          cache: 'no-store',
+        });
         if (!res.ok) return null;
         return (await res.json()) as DmBotStatusResponse;
       },
@@ -420,9 +536,12 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
           `Instagram connected — share any public Reel to @${connectedHandle}`
         );
         // Immediately fetch DM Inbox so any initial items appear without manual refresh
-        void aiFetch(`/api/instagram/inbox?filter=${encodeURIComponent(filter)}`, {
-          cache: 'no-store',
-        })
+        void aiFetch(
+          `/api/instagram/inbox?filter=${encodeURIComponent(filterRef.current)}&t=${Date.now()}`,
+          {
+            cache: 'no-store',
+          }
+        )
           .then(async (inboxRes) => {
             if (!disposed && inboxRes.ok) {
               const inboxData = (await inboxRes.json()) as { items?: DmInboxItem[] };
@@ -451,7 +570,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('pagehide', handleBeforeUnload);
     };
-  }, [isCurrentlyPaired, activePairingCodeValue, activePairingExpiresAt, filter]);
+  }, [isCurrentlyPaired, activePairingCodeValue, activePairingExpiresAt]);
 
   const handleGeneratePairingCode = async () => {
     setGeneratingCode(true);
@@ -760,8 +879,8 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
     <div className="space-y-6" data-testid="instagram-dm-inbox-view">
       {/* Top Connection Bar */}
       <div className="bg-[#121417] border border-white/[0.08] rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5">
+        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 min-w-0">
+          <div className="space-y-1.5 min-w-0 flex-1">
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D6A662]">
                 Send to @{botHandle}
@@ -807,7 +926,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+          <div className="flex items-center gap-2.5 flex-wrap min-w-0 lg:justify-end">
             {/* Cross-Reel Synthesis Button (Part 3) */}
             <button
               type="button"
@@ -1225,15 +1344,38 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
           )}
         </div>
 
-        {onOpenSettingsIntegrations && (
-          <button
-            type="button"
-            onClick={onOpenSettingsIntegrations}
-            className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-4 cursor-pointer"
-          >
-            Webhook &amp; Simulator in Studio Settings &rarr;
-          </button>
-        )}
+        <div className="flex items-center gap-3 flex-wrap">
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={handleToggleExpandAll}
+              data-testid="ig-dm-expand-collapse-all"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111419] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-medium text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
+            >
+              {allExpanded ? (
+                <>
+                  <ChevronUp className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  Collapse All
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  Expand All
+                </>
+              )}
+            </button>
+          )}
+
+          {onOpenSettingsIntegrations && (
+            <button
+              type="button"
+              onClick={onOpenSettingsIntegrations}
+              className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-4 cursor-pointer"
+            >
+              Webhook &amp; Simulator in Studio Settings &rarr;
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Inbox Feed */}
@@ -1265,7 +1407,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-3">
           {items.map((item) => {
             const vb = item.blueprint_summary_json;
             const concepts = Array.isArray(item.tailored_concepts_json)
@@ -1277,107 +1419,181 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
               : [];
             const lightingBreakdown = item.lighting_breakdown_json;
             const autoBoard = item.auto_board_json;
+            const isExpanded = Boolean(expandedItemIds[item.id]);
             const isReplyOpen = Boolean(expandedReplyIds[item.id]);
             const isSelected = selectedItemIds.includes(item.id);
             const isPatternSaved = Boolean(savedPatternIds[item.id]);
+            const isRefreshingThumb = Boolean(refreshingThumbIds[item.id]);
+            const hasRealThumb =
+              isRealThumbnailUrl(item.thumbnail_url) && !brokenThumbIds[item.id];
+            const resolvedThumbSrc = hasRealThumb
+              ? getProxiedImageUrl(item.thumbnail_url!) || item.thumbnail_url!
+              : null;
             const cmdBadge = getCommandModeBadgeLabel(item.command_mode);
+            const headline =
+              concepts[0]?.title ||
+              item.sender_note ||
+              vb?.hookMechanic ||
+              (item.media_type === 'ig_post'
+                ? 'Shared Instagram Post'
+                : item.media_type === 'video'
+                  ? 'Shared Video Clip'
+                  : 'Shared Instagram Reel');
+            const detectedFormatLabel = vb?.formatDetected
+              ? PRODUCTION_FORMAT_META[vb.formatDetected]?.shortLabel ||
+                PRODUCTION_FORMAT_META[vb.formatDetected]?.label ||
+                vb.formatDetected
+              : null;
 
             return (
               <div
                 key={item.id}
                 data-testid={`ig-dm-inbox-card-${item.id}`}
-                className="bg-[#121417] border border-white/[0.08] rounded-2xl p-5 sm:p-6 space-y-5"
+                className={`bg-[#111419]/90 border rounded-2xl transition-colors ${
+                  isExpanded
+                    ? 'border-white/[0.12] p-4 sm:p-5'
+                    : 'border-white/[0.08] hover:border-white/[0.14] px-4 py-3.5'
+                }`}
               >
-                {/* Item Header Row */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-white/[0.08]">
-                  <div className="flex items-center gap-2.5 flex-wrap">
+                {/* Compact Collapsible Summary Row */}
+                <div className="flex items-center justify-between gap-3 sm:gap-4">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     {item.status === 'ready' && (
                       <button
                         type="button"
                         onClick={() => handleToggleSelectItem(item.id)}
                         data-testid={`ig-dm-select-item-${item.id}`}
                         title="Select for Cross-Reel Shoot Brief synthesis"
-                        className="inline-flex items-center justify-center text-zinc-400 hover:text-[#D6A662] transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center text-zinc-400 hover:text-[#F59E0B] transition-colors cursor-pointer shrink-0"
                       >
                         {isSelected ? (
-                          <CheckSquare className="w-4 h-4 text-[#D6A662]" />
+                          <CheckSquare className="w-4 h-4 text-[#F59E0B]" />
                         ) : (
                           <Square className="w-4 h-4" />
                         )}
                       </button>
                     )}
 
-                    <span className="px-2.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-[11px] font-semibold uppercase tracking-wider text-zinc-200">
-                      {item.media_type === 'ig_post'
-                        ? 'Shared Post'
-                        : item.media_type === 'video'
-                          ? 'Video Clip'
-                          : 'Shared Reel'}
-                    </span>
-
-                    {/* Micro-Command Badge (Part 1) */}
-                    <span
-                      data-testid={`ig-dm-command-badge-${item.id}`}
-                      className="px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.1] text-[11px] font-mono text-zinc-200"
+                    {/* Real 9:16 Reel Cover Thumbnail (or crisp dark film placeholder — never fake SVG card) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedItemIds((prev) => ({
+                          ...prev,
+                          [item.id]: !prev[item.id],
+                        }))
+                      }
+                      aria-label={isExpanded ? 'Collapse Reel details' : 'Expand Reel details'}
+                      className="relative w-12 h-16 sm:w-14 sm:h-20 rounded-xl overflow-hidden border border-white/[0.10] bg-[#0B0C0E] shrink-0 flex items-center justify-center group cursor-pointer"
                     >
-                      {cmdBadge}
-                    </span>
+                      {resolvedThumbSrc ? (
+                        <img
+                          src={resolvedThumbSrc}
+                          alt={headline}
+                          data-testid={`ig-dm-cover-thumb-${item.id}`}
+                          onError={() =>
+                            setBrokenThumbIds((prev) => ({ ...prev, [item.id]: true }))
+                          }
+                          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                        />
+                      ) : isRefreshingThumb ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#F59E0B]" />
+                      ) : (
+                        <Film className="w-5 h-5 text-zinc-600" />
+                      )}
+                    </button>
 
-                    {item.status === 'ready' ? (
-                      <span className="px-2.5 py-0.5 rounded-md bg-[#D6A662]/15 border border-[#D6A662]/30 text-[11px] font-semibold text-[#D6A662]">
-                        {item.command_mode === 'hook'
-                          ? '5 Hooks + Template Ready'
-                          : item.command_mode === 'board'
-                            ? '3-Zone Strategy Board Ready'
-                            : '3 Tailored Concepts Ready'}
-                      </span>
-                    ) : item.status === 'processing' ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.1] text-[11px] text-zinc-300">
-                        <Loader2 className="w-3 h-3 animate-spin text-[#D6A662]" />
-                        Analyzing Reel…
-                      </span>
-                    ) : (
-                      <span className="px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.1] text-[11px] text-zinc-400">
-                        Needs Public Reel
-                      </span>
-                    )}
+                    {/* Center: 1-line Headline + Format/Status/Timestamp Meta */}
+                    <div
+                      onClick={() =>
+                        setExpandedItemIds((prev) => ({
+                          ...prev,
+                          [item.id]: !prev[item.id],
+                        }))
+                      }
+                      className="min-w-0 flex-1 space-y-1.5 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <h3 className="text-sm font-semibold text-[#F8FAFC] truncate">
+                          {headline}
+                        </h3>
+                        {item.is_simulated && (
+                          <span
+                            data-testid="ig-dm-simulated-badge"
+                            className="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-[10px] font-mono uppercase tracking-wider text-zinc-400 shrink-0"
+                          >
+                            Sim
+                          </span>
+                        )}
+                      </div>
 
-                    {item.is_simulated && (
-                      <span
-                        data-testid="ig-dm-simulated-badge"
-                        className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.1] text-[10px] font-mono uppercase tracking-wider text-zinc-400"
-                      >
-                        Simulated
-                      </span>
-                    )}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {item.status === 'ready' ? (
+                          <span className="px-2 py-0.5 rounded-md bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[11px] font-semibold text-[#F59E0B]">
+                            {item.command_mode === 'hook'
+                              ? '5 Hooks + Template Ready'
+                              : item.command_mode === 'board'
+                                ? '3-Zone Strategy Board Ready'
+                                : `${concepts.length || 3} Tailored Concepts Ready`}
+                          </span>
+                        ) : item.status === 'processing' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.1] text-[11px] text-zinc-300">
+                            <Loader2 className="w-3 h-3 animate-spin text-[#F59E0B]" />
+                            Analyzing Reel…
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.1] text-[11px] text-zinc-400">
+                            Needs Public Reel
+                          </span>
+                        )}
 
-                    <span className="text-xs text-zinc-500">
-                      {formatRelativeTime(item.created_at)}
-                    </span>
+                        {detectedFormatLabel && (
+                          <span className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-[11px] text-zinc-300">
+                            {detectedFormatLabel}
+                          </span>
+                        )}
 
-                    {item.source_url && (
-                      <a
-                        href={item.source_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-[#D6A662] transition-colors"
-                      >
-                        Source Reel
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    )}
+                        <span
+                          data-testid={`ig-dm-command-badge-${item.id}`}
+                          className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-white/[0.03] border border-white/[0.08] text-[10px] font-mono text-zinc-400"
+                        >
+                          {cmdBadge}
+                        </span>
+
+                        <span className="text-xs text-zinc-500">
+                          {formatRelativeTime(item.created_at)}
+                        </span>
+
+                        {item.source_url && (
+                          <a
+                            href={item.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-[#F59E0B] transition-colors"
+                          >
+                            Source Reel
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {autoBoard && onOpenAutoCreatedBoard && (
+                  {/* Right Actions */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {item.source_url && !hasRealThumb && !item.is_simulated && (
                       <button
                         type="button"
-                        onClick={() => onOpenAutoCreatedBoard(autoBoard)}
-                        data-testid={`ig-dm-open-auto-board-${item.id}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer"
+                        onClick={() => void handleRefreshThumbnail(item, false)}
+                        disabled={isRefreshingThumb}
+                        title="Refresh real Reel cover thumbnail"
+                        data-testid={`ig-dm-refresh-thumb-${item.id}`}
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-400 hover:text-[#F59E0B] transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        <Layers className="w-3.5 h-3.5" />
-                        Open 3-Zone Strategy Board
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 ${isRefreshingThumb ? 'animate-spin text-[#F59E0B]' : ''}`}
+                        />
                       </button>
                     )}
 
@@ -1385,20 +1601,21 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       type="button"
                       onClick={() => handleToggleArchive(item)}
                       title={item.archived ? 'Restore to Inbox' : 'Archive'}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center w-8 h-8 sm:w-auto sm:px-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] text-xs text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer gap-1.5"
                     >
                       {item.archived ? (
                         <>
                           <ArchiveRestore className="w-3.5 h-3.5" />
-                          Restore
+                          <span className="hidden lg:inline">Restore</span>
                         </>
                       ) : (
                         <>
                           <Archive className="w-3.5 h-3.5" />
-                          Archive
+                          <span className="hidden lg:inline">Archive</span>
                         </>
                       )}
                     </button>
+
                     <button
                       type="button"
                       onClick={() => handleDeleteItem(item)}
@@ -1407,59 +1624,119 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedItemIds((prev) => ({
+                          ...prev,
+                          [item.id]: !prev[item.id],
+                        }))
+                      }
+                      aria-expanded={isExpanded}
+                      data-testid={`ig-dm-toggle-expand-${item.id}`}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                        isExpanded
+                          ? 'bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]'
+                          : 'bg-white/[0.05] hover:bg-white/[0.09] border-white/[0.10] text-zinc-100'
+                      }`}
+                    >
+                      {isExpanded ? (
+                        <>
+                          Collapse
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </>
+                      ) : (
+                        <>
+                          Details
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
 
-                {/* Optional Sender Note */}
-                {item.sender_note && (
-                  <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl px-4 py-3 flex items-start gap-3">
-                    <MessageSquare className="w-4 h-4 text-[#D6A662] shrink-0 mt-0.5" />
-                    <div className="space-y-0.5">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                        Your DM Note ({cmdBadge})
+                {/* Expanded Breakdown & Concepts Drawer */}
+                {isExpanded && (
+                  <div className="mt-4 pt-4 border-t border-white/[0.08] space-y-5">
+                    {autoBoard && onOpenAutoCreatedBoard && (
+                      <div className="flex items-center justify-end">
+                        <button
+                          type="button"
+                          onClick={() => onOpenAutoCreatedBoard(autoBoard)}
+                          data-testid={`ig-dm-open-auto-board-${item.id}`}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer"
+                        >
+                          <Layers className="w-3.5 h-3.5" />
+                          Open 3-Zone Strategy Board
+                        </button>
                       </div>
-                      <p className="text-xs sm:text-sm text-zinc-200">{item.sender_note}</p>
-                    </div>
-                  </div>
-                )}
+                    )}
 
-                {/* Error Message if Failed */}
-                {item.status === 'failed' && item.error_message && (
-                  <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 text-xs text-zinc-300">
-                    {item.error_message}
-                  </div>
-                )}
-
-                {/* Compact Why It Worked Visual Breakdown + Persistent <= 50KB Keyframe Thumbnail */}
-                {vb && (
-                  <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 space-y-3">
-                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                      <div className="space-y-2 flex-1">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#D6A662]">
-                            Why This Reel Worked
-                          </span>
-                          <span className="text-[11px] text-zinc-400">
-                            Detected Format:{' '}
-                            <span className="text-zinc-200 font-medium">
-                              {PRODUCTION_FORMAT_META[vb.formatDetected]?.label || vb.formatDetected}
-                            </span>
-                          </span>
+                    {/* Optional Sender Note */}
+                    {item.sender_note && (
+                      <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl px-4 py-3 flex items-start gap-3">
+                        <MessageSquare className="w-4 h-4 text-[#D6A662] shrink-0 mt-0.5" />
+                        <div className="space-y-0.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                            Your DM Note ({cmdBadge})
+                          </div>
+                          <p className="text-xs sm:text-sm text-zinc-200">{item.sender_note}</p>
                         </div>
-                        <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed">
-                          {vb.whyItWorked}
-                        </p>
                       </div>
+                    )}
 
-                      {item.thumbnail_url && (
-                        <img
-                          src={getProxiedImageUrl(item.thumbnail_url) || item.thumbnail_url}
-                          alt="Persistent DM Keyframe Thumbnail"
-                          data-testid={`ig-dm-keyframe-thumb-${item.id}`}
-                          className="w-full md:w-44 h-24 object-cover rounded-lg border border-white/[0.08] shrink-0"
-                        />
-                      )}
-                    </div>
+                    {/* Error Message if Failed */}
+                    {item.status === 'failed' && item.error_message && (
+                      <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 text-xs text-zinc-300">
+                        {item.error_message}
+                      </div>
+                    )}
+
+                    {/* Compact Why It Worked Visual Breakdown + Real R2-Mirrored Reel Cover */}
+                    {vb && (
+                      <div className="bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-4 space-y-3">
+                        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                          <div className="space-y-2 flex-1">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#D6A662]">
+                                Why This Reel Worked
+                              </span>
+                              <span className="text-[11px] text-zinc-400">
+                                Detected Format:{' '}
+                                <span className="text-zinc-200 font-medium">
+                                  {PRODUCTION_FORMAT_META[vb.formatDetected]?.label ||
+                                    vb.formatDetected}
+                                </span>
+                              </span>
+                            </div>
+                            <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed">
+                              {vb.whyItWorked}
+                            </p>
+                          </div>
+
+                          {resolvedThumbSrc ? (
+                            <img
+                              src={resolvedThumbSrc}
+                              alt="Instagram Reel Cover"
+                              data-testid={`ig-dm-keyframe-thumb-${item.id}`}
+                              onError={() =>
+                                setBrokenThumbIds((prev) => ({ ...prev, [item.id]: true }))
+                              }
+                              className="w-28 h-44 md:w-32 md:h-48 object-cover rounded-xl border border-white/[0.10] shrink-0"
+                            />
+                          ) : (
+                            <div
+                              data-testid={`ig-dm-keyframe-placeholder-${item.id}`}
+                              className="w-28 h-40 md:w-32 md:h-44 rounded-xl border border-white/[0.08] bg-[#111419] flex flex-col items-center justify-center gap-2 text-zinc-500 shrink-0"
+                            >
+                              <Film className="w-6 h-6 text-zinc-600" />
+                              <span className="text-[10px] font-medium text-zinc-500">
+                                Reel Preview
+                              </span>
+                            </div>
+                          )}
+                        </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-white/[0.06]">
                       <div>
@@ -1758,14 +2035,16 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       / 1000 UTF-8 bytes)
                     </button>
 
-                    {isReplyOpen && (
-                      <pre
-                        data-testid={`ig-dm-reply-preview-${item.id}`}
-                        className="mt-2.5 bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-3.5 text-xs text-zinc-300 font-mono whitespace-pre-wrap leading-relaxed"
-                      >
-                        {item.bot_reply_preview}
-                      </pre>
-                    )}
+                      {isReplyOpen && (
+                        <pre
+                          data-testid={`ig-dm-reply-preview-${item.id}`}
+                          className="mt-2.5 bg-[#0B0C0E] border border-white/[0.08] rounded-xl p-3.5 text-xs text-zinc-300 font-mono whitespace-pre-wrap leading-relaxed"
+                        >
+                          {item.bot_reply_preview}
+                        </pre>
+                      )}
+                    </div>
+                  )}
                   </div>
                 )}
               </div>

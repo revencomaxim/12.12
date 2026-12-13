@@ -97,19 +97,24 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
   return (
     <div
       data-testid="workspace-plan-usage-view"
-      className="max-w-[1160px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6"
+      className="relative max-w-5xl w-full mx-auto px-4 sm:px-6 md:pl-36 md:pr-6 xl:px-36 py-6 md:py-8 space-y-6"
     >
+      {/* Subtle ambient glow matching Creator DNA */}
+      <div className="pointer-events-none fixed inset-x-0 top-12 flex justify-center overflow-hidden opacity-30 -z-10">
+        <div className="h-52 w-[40rem] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(245,158,11,0.14)_0%,rgba(34,211,238,0.08)_45%,transparent_72%)] blur-3xl" />
+      </div>
+
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <header className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
         <div className="min-w-0">
-          <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-amber-400 mb-1">
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-amber-400 mb-1">
             Creator DNA · Workspace
           </div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F8FAFC]">
             Plan &amp; Usage
           </h1>
-          <p className="text-sm text-[#A1A1AA] mt-1">
-            Workspace inventory, cloud sync health, and account access controls.
+          <p className="text-xs sm:text-sm text-[#94A3B8] mt-1">
+            Workspace inventory, cloud sync state, backup export, and account controls.
           </p>
         </div>
 
@@ -117,7 +122,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-amber-500/50 text-xs font-medium text-[#F8FAFC] cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-full border border-white/[0.1] bg-white/[0.04] hover:border-amber-400/50 text-xs font-medium text-[#F8FAFC] cursor-pointer transition-colors"
           >
             <Settings className="w-3.5 h-3.5 text-amber-400" />
             <span>Studio Settings</span>
@@ -125,24 +130,24 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
           <button
             type="button"
             onClick={onDownloadBackup}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-white/[0.2] text-xs font-medium text-[#D4D4D8] cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-full border border-white/[0.1] bg-white/[0.04] hover:border-cyan-400/40 text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors"
           >
-            <Download className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            <Download className="w-3.5 h-3.5 text-cyan-400" />
             <span>Backup (.json)</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Plan Card + Account Card */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <section className="rounded-xl border border-white/[0.08] bg-[#111419] p-5 flex flex-col justify-between gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <section className="rounded-3xl border border-white/[0.08] bg-[#0D1117]/88 backdrop-blur-xl p-5 md:p-6 flex flex-col justify-between gap-4 shadow-[0_18px_48px_rgba(0,0,0,0.38)]">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.1em] text-amber-400">
                 <CreditCard className="w-3.5 h-3.5" />
                 Active Tier
               </span>
-              <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full border border-amber-500/35 bg-amber-500/12 text-amber-300">
+              <span className="font-mono text-[11px] px-3 py-1 rounded-full border border-amber-500/35 bg-amber-500/15 text-amber-200">
                 {activePlan.name} · {priceLabel}
               </span>
             </div>
@@ -151,18 +156,18 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               <h2 className="text-lg font-semibold text-[#F8FAFC]">
                 YouTuMax {activePlan.name}
               </h2>
-              <p className="text-xs text-[#A1A1AA] mt-1 leading-relaxed">
+              <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed">
                 {activePlan.tagline}
               </p>
             </div>
 
-            <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#A1A1AA]">
+            <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#94A3B8]">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
                 {billingLabel}
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
                 {blueprintsCount} reference blueprints unlocked
               </span>
             </div>
@@ -173,26 +178,26 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenSystemStatus}
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-white/[0.2] text-xs font-medium text-[#D4D4D8] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-4 rounded-full border border-white/[0.1] bg-white/[0.04] hover:border-amber-400/50 text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors"
               >
-                View System Health
+                View System Status (Admin)
               </button>
             </div>
           )}
         </section>
 
-        <section className="rounded-xl border border-white/[0.08] bg-[#111419] p-5 flex flex-col justify-between gap-4">
+        <section className="rounded-3xl border border-white/[0.08] bg-[#0D1117]/88 backdrop-blur-xl p-5 md:p-6 flex flex-col justify-between gap-4 shadow-[0_18px_48px_rgba(0,0,0,0.38)]">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.1em] text-[#A1A1AA]">
-                <Cloud className="w-3.5 h-3.5 text-amber-400" />
+              <span className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.1em] text-[#94A3B8]">
+                <Cloud className="w-3.5 h-3.5 text-cyan-400" />
                 Account &amp; Sync
               </span>
               <span
-                className={`font-mono text-[11px] px-2.5 py-0.5 rounded-full border ${
+                className={`font-mono text-[11px] px-3 py-1 rounded-full border ${
                   cloudSynced
-                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                    : 'border-white/[0.1] bg-white/[0.04] text-[#A1A1AA]'
+                    ? 'border-cyan-500/35 bg-cyan-500/12 text-cyan-200'
+                    : 'border-white/[0.1] bg-white/[0.04] text-[#94A3B8]'
                 }`}
               >
                 {cloudSynced
@@ -207,7 +212,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
               <h2 className="text-base font-semibold text-[#F8FAFC] truncate">
                 {user?.displayName || user?.email || (isGuestSession ? 'Guest Session' : 'Local Creator')}
               </h2>
-              <p className="text-xs text-[#A1A1AA] mt-0.5 truncate">
+              <p className="text-xs text-[#94A3B8] mt-0.5 truncate">
                 {user?.email ||
                   (isGuestSession
                     ? 'Sign in with Google or email to sync your scripts, carousels, and Creator DNA across devices.'
@@ -216,12 +221,12 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/[0.06]">
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/[0.06]">
             {user ? (
               <button
                 type="button"
                 onClick={onSignOut}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-red-500/30 bg-red-500/10 hover:bg-red-500/15 text-xs font-semibold text-red-300 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-full border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-xs font-semibold text-red-200 cursor-pointer transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Sign Out</span>
@@ -232,7 +237,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   type="button"
                   disabled={isSigningIn}
                   onClick={onSignIn}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-xs font-semibold text-[#0B0D10] cursor-pointer disabled:opacity-50 transition-colors"
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-full bg-amber-500 hover:bg-amber-400 text-xs font-semibold text-[#090B0E] cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   <span>{isSigningIn ? 'Signing in...' : 'Sign In to Sync'}</span>
@@ -241,7 +246,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
                   <button
                     type="button"
                     onClick={onExitGuest}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg border border-white/[0.1] bg-[#0B0D10] hover:border-white/[0.2] text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-full border border-white/[0.1] bg-white/[0.03] hover:border-white/[0.2] text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Exit Guest</span>
@@ -255,20 +260,20 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
 
       {/* Real Workspace Inventory Counts */}
       <section className="space-y-3">
-        <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#71717A]">
+        <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#64748B] px-1">
           Workspace Inventory
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           {usageStats.map((stat) => {
             const Icon = stat.icon;
             return (
               <div
                 key={stat.label}
-                className="rounded-xl border border-white/[0.08] bg-[#111419] p-4 flex flex-col gap-2"
+                className="rounded-3xl border border-white/[0.08] bg-[#0D1117]/88 backdrop-blur-xl p-4 sm:p-5 flex flex-col gap-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.3)]"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-[#A1A1AA]">{stat.label}</span>
-                  <Icon className="w-4 h-4 text-amber-400/80" />
+                  <span className="text-xs text-[#94A3B8]">{stat.label}</span>
+                  <Icon className="w-4 h-4 text-amber-400/85" />
                 </div>
                 <div className="text-2xl font-semibold font-mono tabular-nums text-[#F8FAFC]">
                   {stat.value}

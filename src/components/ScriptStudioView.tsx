@@ -40,6 +40,7 @@ import {
   Activity,
   MoreHorizontal,
   Clock,
+  Link2,
 } from 'lucide-react';
 import {
   ProductionFormat,
@@ -109,7 +110,7 @@ import { ProductionCalendarDashboard } from './ProductionCalendarDashboard';
 import { PipelineBoardSection } from './PipelineBoardSection';
 import { PerformanceLogCard } from './PerformanceLogCard';
 import { InstagramCaptionToolbar } from './InstagramCaptionToolbar';
-import { extractPointsFromScript } from '../utils/captionUtils';
+import { extractPointsFromScript, type CaptionListStyle } from '../utils/captionUtils';
 import {
   AnalyzeScriptPerformanceInput,
   serializeScriptForPerformanceAnalysis,
@@ -246,6 +247,13 @@ interface ScriptStudioViewProps {
       visualCue: string;
     }>;
   }) => void;
+  speakingPaceWpm?: 125 | 150 | 175;
+  editingSoftware?: string;
+  defaultCaptionListStyle?: CaptionListStyle;
+  savedCtas?: Array<{ id: string; label?: string; text: string }>;
+  defaultTargetDurationSeconds?: number;
+  creatorHandle?: string;
+  defaultCarouselSlideCount?: number;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -295,7 +303,15 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   onTriggerScriptNextMoveChip,
   onAddToPipeline,
   onLoadMultipliedCarousel,
+  speakingPaceWpm = 150,
+  editingSoftware,
+  defaultCaptionListStyle = 'cinematic',
+  savedCtas = [],
+  defaultTargetDurationSeconds,
+  creatorHandle,
+  defaultCarouselSlideCount = 7,
 }) => {
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
   const seriesModeEnabled = productionSettings.seriesModeEnabled;
   const activeScript = useMemo(
     () =>
@@ -628,23 +644,26 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   }, [timerRunning]);
 
   const wordCount = activeScript ? countSpokenWords(activeScript.timeline) : 0;
-  const estSeconds = estimateDurationSeconds(wordCount);
+  const estSeconds = estimateDurationSeconds(wordCount, speakingPaceWpm);
   const scriptTargetSeconds = activeScript
     ? resolvePitchTargetDurationSeconds({
         pitchTargetLength: activeScript.targetDurationSeconds ?? activeScript.targetLength,
-        styleTargetSeconds: activeStyle.targetDurationSeconds,
+        styleTargetSeconds: defaultTargetDurationSeconds || activeStyle.targetDurationSeconds,
         fallbackSeconds: 50,
       })
     : resolvePitchTargetDurationSeconds({
-        styleTargetSeconds: activeStyle.targetDurationSeconds,
+        styleTargetSeconds: defaultTargetDurationSeconds || activeStyle.targetDurationSeconds,
         fallbackSeconds: 50,
       });
-  const [dynamicMinWords, dynamicMaxWords] = getWordBudgetForSeconds(scriptTargetSeconds);
+  const [dynamicMinWords, dynamicMaxWords] = getWordBudgetForSeconds(
+    scriptTargetSeconds,
+    speakingPaceWpm
+  );
   const pacing = evaluatePacing(wordCount, dynamicMinWords, dynamicMaxWords);
 
   const paceReport = useMemo(
-    () => (activeScript ? analyzeScriptPacing(activeScript) : null),
-    [activeScript]
+    () => (activeScript ? analyzeScriptPacing(activeScript, speakingPaceWpm) : null),
+    [activeScript, speakingPaceWpm]
   );
   const beatPaceById = useMemo(() => {
     const map = new Map<string, NonNullable<typeof paceReport>['beats'][number]>();
@@ -1434,7 +1453,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5">
-      <div className={mobileScreen === 'editor' && studioViewMode === 'editor' ? 'hidden lg:block' : 'block'}>
+      <div className={mobileScreen === 'editor' && studioViewMode === 'editor' ? 'hidden md:block' : 'block'}>
         <ProductionCalendarDashboard
           scripts={scripts}
           activeScriptId={activeScript?.id ?? activeScriptId}
@@ -1443,7 +1462,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             setStudioViewMode('editor');
             onChangeMobileScreen?.('editor');
           }}
-          defaultTargetSeconds={activeStyle.targetDurationSeconds || 40}
+          defaultTargetSeconds={
+            defaultTargetDurationSeconds || activeStyle.targetDurationSeconds || 40
+          }
           consistencyStats={consistencyStats}
           productionSettings={productionSettings}
           onUpdateProductionSettings={onUpdateProductionSettings}
@@ -1454,7 +1475,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       {/* Studio Mode Switcher: Blueprint Editor vs Visual Pipeline Board */}
       <div
         className={`${
-          mobileScreen === 'editor' && studioViewMode === 'editor' ? 'hidden lg:flex' : 'flex'
+          mobileScreen === 'editor' && studioViewMode === 'editor' ? 'hidden md:flex' : 'flex'
         } flex-wrap items-center justify-between gap-3`}
       >
         <div
@@ -1498,11 +1519,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         )}
       </div>
 
-      {/* Mobile Overview Quick Resume Card (< lg when on Studio overview) */}
+      {/* Mobile Overview Quick Resume Card (< md when on Studio overview) */}
       {mobileScreen === 'overview' && studioViewMode === 'editor' && activeScript && (
         <section
           data-testid="mobile-studio-resume-card"
-          className="lg:hidden bg-[#0D1418] border border-[#F28C28]/45 rounded-lg p-4 flex items-center justify-between gap-3"
+          className="md:hidden bg-[#0D1418] border border-[#F28C28]/45 rounded-lg p-4 flex items-center justify-between gap-3"
         >
           <div className="min-w-0">
             <div className="text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
@@ -1557,12 +1578,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           }
         />
       ) : (
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
-        {/* Left Library Rail (Full overview on < lg when mobileScreen='overview', hidden on mobile editor) */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-start">
+        {/* Left Library Rail (Full overview on < md when mobileScreen='overview', always mounted >= md) */}
         <aside
           aria-label="Saved scripts library"
-          className={`lg:col-span-3 space-y-4 ${
-            mobileScreen === 'editor' ? 'hidden lg:block' : 'block'
+          data-testid="script-library-sidebar"
+          className={`md:col-span-4 lg:col-span-3 space-y-4 ${
+            mobileScreen === 'editor' ? 'hidden md:block' : 'block'
           }`}
         >
           <div className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-4 space-y-3">
@@ -1571,7 +1593,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 type="button"
                 onClick={() => setMobileLibraryOpen((prev) => !prev)}
                 aria-expanded={showLibraryBody}
-                className="flex items-center gap-2 text-left lg:pointer-events-none cursor-pointer"
+                className="flex items-center gap-2 text-left md:pointer-events-none cursor-pointer"
               >
                 <h2 className="font-display text-lg font-bold text-[#F1F5F6]">
                   Your Script Library
@@ -1586,7 +1608,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   )
                 </span>
                 {mobileScreen !== 'overview' && (
-                  <span className="lg:hidden text-[#8CA0AB]">
+                  <span className="md:hidden text-[#8CA0AB]">
                     {showLibraryBody ? (
                       <ChevronUp className="w-4 h-4" />
                     ) : (
@@ -1595,7 +1617,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   </span>
                 )}
               </button>
-              <div className="flex items-center gap-1.5 lg:hidden">
+              <div className="flex items-center gap-1.5 md:hidden">
                 <button
                   type="button"
                   onClick={() => {
@@ -1621,7 +1643,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               </div>
             </div>
 
-            <div className="hidden lg:grid grid-cols-2 gap-2">
+            <div className="hidden md:grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={onCreateBlankScript}
@@ -1747,7 +1769,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             )}
 
             {/* Active vs Favorites vs Archive Library Switcher + Search */}
-            <div className={`${showLibraryBody ? 'space-y-2' : 'hidden lg:block space-y-2'} pt-2 border-t border-[#1A2830]`}>
+            <div className={`${showLibraryBody ? 'space-y-2' : 'hidden md:block space-y-2'} pt-2 border-t border-[#1A2830]`}>
               <div
                 role="tablist"
                 aria-label="Script library view"
@@ -1826,7 +1848,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
             {/* Pipeline Stage Filter Row */}
             <div
-              className={`${showLibraryBody ? 'flex' : 'hidden lg:flex'} flex-wrap gap-1`}
+              className={`${showLibraryBody ? 'flex' : 'hidden md:flex'} flex-wrap gap-1`}
               role="group"
               aria-label="Filter scripts by production stage"
             >
@@ -1861,10 +1883,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             <div
               data-testid="script-library-list"
               className={`${
-                showLibraryBody ? 'block' : 'hidden lg:block'
+                showLibraryBody ? 'block' : 'hidden md:block'
               } divide-y divide-[#1A2830] border-t border-[#1A2830] -mx-4 px-4 ${
                 mobileScreen === 'overview' ? 'max-h-[65dvh]' : 'max-h-[50dvh]'
-              } lg:max-h-[56dvh] overflow-y-auto`}
+              } md:max-h-[56dvh] overflow-y-auto`}
             >
               {filteredScripts.length === 0 ? (
                 <p className="py-6 text-xs text-[#7D939E] text-center">
@@ -1984,7 +2006,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           className={
             isEditorFullscreen
               ? 'fixed inset-0 z-[70] w-screen h-[100dvh] overflow-y-auto overscroll-contain bg-[#070B0E] pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] px-3 sm:px-8 px-safe'
-              : `lg:col-span-9 min-w-0 ${mobileScreen === 'overview' ? 'hidden lg:block' : 'block'}`
+              : `md:col-span-8 lg:col-span-9 min-w-0 ${mobileScreen === 'overview' ? 'hidden md:block' : 'block'}`
           }
         >
           {isEditorFullscreen && activeScript && (
@@ -2676,7 +2698,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             {isInPipeline ? (
                               <>
                                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>In Pipeline</span>
+                                <span>
+                                  In Pipeline · {getStageMeta(getScriptStage(activeScript)).shortLabel}
+                                </span>
                               </>
                             ) : (
                               <>
@@ -2822,7 +2846,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                       {isRepurposingToCarousel ? 'Building Carousel...' : 'Turn Into Carousel'}
                                     </div>
                                     <div className="text-[11px] text-[#7D939E]">
-                                      Open 7-slide deck in Carousels
+                                      Open {defaultCarouselSlideCount}-slide deck in Carousels
                                     </div>
                                   </div>
                                 </button>
@@ -3157,6 +3181,33 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                   <Maximize2 className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
                                 )}
                                 <span>{isEditorFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mode'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                data-testid="studio-copy-share-link-btn"
+                                onClick={() => {
+                                  try {
+                                    const shareUrl = new URL(window.location.href);
+                                    shareUrl.searchParams.set('tab', 'studio');
+                                    shareUrl.searchParams.set('script', activeScript.id);
+                                    void navigator.clipboard.writeText(shareUrl.toString());
+                                    setCopiedShareLink(true);
+                                    window.setTimeout(() => setCopiedShareLink(false), 1800);
+                                  } catch {
+                                    // ignore clipboard restrictions
+                                  }
+                                  setMoreMenuOpen(false);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-[#E2EBEE] rounded-lg hover:bg-white/[0.06] cursor-pointer"
+                              >
+                                {copiedShareLink ? (
+                                  <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
+                                ) : (
+                                  <Link2 className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" />
+                                )}
+                                <span>{copiedShareLink ? 'Share Link Copied' : 'Copy Share Link'}</span>
                               </button>
 
                               <div className="px-1 py-1">
@@ -3954,8 +4005,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         Target Video Length
                       </span>
                       <span className="text-xs font-mono tabular-nums text-[#2BB3C0]">
-                        ~{redoTargetSeconds}s · {getWordBudgetForSeconds(redoTargetSeconds)[0]}–
-                        {getWordBudgetForSeconds(redoTargetSeconds)[1]} spoken words
+                        ~{redoTargetSeconds}s · {getWordBudgetForSeconds(redoTargetSeconds, speakingPaceWpm)[0]}–
+                        {getWordBudgetForSeconds(redoTargetSeconds, speakingPaceWpm)[1]} spoken words
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -4996,6 +5047,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   }
                   sourceBuildLabel="Build from Beats"
                   onBuildFromSource={() => extractPointsFromScript(activeScript)}
+                  defaultListStyle={defaultCaptionListStyle}
+                  savedCtas={savedCtas}
+                  creatorHandle={creatorHandle}
                   testIdPrefix="script-ig-caption"
                 />
 
@@ -5018,6 +5072,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 effectiveTotalSeconds={paceReport?.totalEstimatedSeconds ?? 0}
                 productionSettings={productionSettings}
                 ultraEcoMode={ultraEcoMode}
+                editingSoftware={editingSoftware}
                 onUpdateScript={onUpdateScript}
                 onUpdateProductionSettings={onUpdateProductionSettings}
               />

@@ -37,6 +37,7 @@ interface SoundLabViewProps {
   savedScripts: ScriptBlueprint[];
   tracks: MusicTrackRecord[];
   onTrackGenerated: (track: MusicTrackRecord) => void;
+  preferredAudioFormat?: 'wav' | 'm4a';
 }
 
 const SOUNDTRACK_PRESETS = [
@@ -77,6 +78,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
   savedScripts,
   tracks,
   onTrackGenerated,
+  preferredAudioFormat = 'wav',
 }) => {
   const activeScript = savedScripts.find((s) => !s.archived) || savedScripts[0] || null;
   const [title, setTitle] = useState('Darkroom Edit Cue');
@@ -632,10 +634,19 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                       type="button"
                       data-testid="sound-download-wav-btn"
                       onClick={() => handleDownloadWavStem(activeStem)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9D3D] rounded-md cursor-pointer"
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9D3D] rounded-md cursor-pointer ${
+                        preferredAudioFormat === 'wav'
+                          ? 'md:ring-2 md:ring-[#F59E0B]/60 md:shadow-[0_0_16px_rgba(245,158,11,0.35)]'
+                          : ''
+                      }`}
                     >
                       <Download className="w-3.5 h-3.5" />
                       Download {STEM_MODES.find((s) => s.id === activeStem)?.label.split(' ')[0]} WAV
+                      {preferredAudioFormat === 'wav' && (
+                        <span className="hidden md:inline text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-black/20 text-[#070B0E]">
+                          Pref
+                        </span>
+                      )}
                     </button>
 
                     <button

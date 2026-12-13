@@ -52,7 +52,7 @@ test('QR link builder constructs strict https://ig.me/m/<handle> URL without @ p
   assert.equal(qr.encodedText, 'https://ig.me/m/youtumaxapp');
 });
 
-test('Auto-polling runs every 2000ms and stops immediately once paired === true', async () => {
+test('Auto-polling runs every 2500ms and stops immediately once paired === true', async () => {
   let scheduledCallback: (() => void) | null = null;
   let scheduledMs = 0;
   let clearedCount = 0;
@@ -84,7 +84,7 @@ test('Auto-polling runs every 2000ms and stops immediately once paired === true'
   });
 
   assert.equal(scheduledMs, PAIRING_STATUS_POLL_INTERVAL_MS);
-  assert.equal(scheduledMs, 2000);
+  assert.equal(scheduledMs, 2500);
   assert.equal(poller.isActive(), true);
   assert.ok(scheduledCallback);
 
@@ -186,6 +186,7 @@ test('Admin-only credential isolation prevents non-admin and guest users from re
   assert.equal(standardUserHtml.includes('ig-bot-verify-token-input'), false);
   assert.equal(standardUserHtml.includes('ig-bot-webhook-card'), false);
   assert.equal(standardUserHtml.includes('ig-bot-webhook-logs-card'), false);
+  assert.equal(standardUserHtml.includes('ig-bot-live-webhook-diagnostics-card'), false);
 
   // SSR render check for guest session even if isAdmin prop were accidentally true
   const guestHtml = renderToStaticMarkup(
@@ -199,8 +200,9 @@ test('Admin-only credential isolation prevents non-admin and guest users from re
   assert.equal(guestHtml.includes('ig-bot-app-secret-input'), false);
   assert.equal(guestHtml.includes('ig-bot-webhook-card'), false);
   assert.equal(guestHtml.includes('ig-bot-webhook-logs-card'), false);
+  assert.equal(guestHtml.includes('ig-bot-live-webhook-diagnostics-card'), false);
 
-  // SSR render check for verified admin: DOES render credential form, webhook card, & Recent Webhook Activity log
+  // SSR render check for verified admin: DOES render credential form, webhook card, & Live Webhook Diagnostics
   const adminHtml = renderToStaticMarkup(
     React.createElement(InstagramDmBotIntegrationsPanel, {
       isAdmin: true,
@@ -216,8 +218,10 @@ test('Admin-only credential isolation prevents non-admin and guest users from re
   assert.ok(adminHtml.includes('ig-bot-app-secret-input'));
   assert.ok(adminHtml.includes('ig-bot-webhook-card'));
   assert.ok(adminHtml.includes('ig-bot-webhook-logs-card'));
+  assert.ok(adminHtml.includes('ig-bot-live-webhook-diagnostics-card'));
   assert.ok(adminHtml.includes('ig-bot-refresh-webhook-logs-btn'));
   assert.ok(adminHtml.includes('Recent Webhook Activity'));
+  assert.ok(adminHtml.includes('Live Webhook Diagnostics'));
 });
 
 test('DM Inbox sub-tab navigation and Open DM Inbox button wiring validate dm-inbox cleanly', () => {

@@ -513,8 +513,11 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
     >
       {/* Compact Studio Header Bar (Standard Mode) */}
       {!focusMode && (
-        <header className="shrink-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 px-3 sm:px-5 py-2 bg-[#090F13] border-b border-[#1A2830]">
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 min-w-0 flex-1">
+        <header
+          data-testid="storyboard-studio-header"
+          className="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 sm:px-4 py-2 bg-[#090F13] border-b border-[#1A2830]"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className="hidden md:inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-[#2BB3C0] whitespace-nowrap shrink-0">
               Storyboard
             </span>
@@ -525,7 +528,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   aria-label="Production board title"
                   value={activeBoard.title}
                   onChange={(e) => commitBoardUpdate({ title: e.target.value })}
-                  className="min-w-[140px] flex-1 max-w-full sm:max-w-[300px] xl:max-w-[360px] font-display text-sm sm:text-lg font-bold text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-[#24353F] focus:border-[#2BB3C0] focus:outline-none truncate"
+                  className="min-w-[120px] w-[160px] sm:w-[190px] xl:w-[220px] font-display text-sm sm:text-base font-bold text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-[#24353F] focus:border-[#2BB3C0] focus:outline-none truncate"
                 />
                 {boards.length > 1 && (
                   <select
@@ -537,7 +540,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                       setSelectedCardId(null);
                       setCurrentSecond(0);
                     }}
-                    className="hidden lg:block max-w-[170px] px-2 py-1 text-xs text-[#C6D4DB] bg-[#0D1418] border border-[#24353F] hover:border-[#2BB3C0]/60 rounded focus:outline-none focus:border-[#2BB3C0] truncate cursor-pointer shrink-0"
+                    className="hidden lg:block max-w-[156px] h-7 px-2 text-xs text-[#C6D4DB] bg-[#0D1418] border border-[#24353F] hover:border-[#2BB3C0]/60 rounded focus:outline-none focus:border-[#2BB3C0] truncate whitespace-nowrap cursor-pointer shrink-0"
                   >
                     {boards.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -604,7 +607,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
           </div>
 
           {activeBoard && (
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               {studioSubView === 'canvas' && (
                 <button
                   type="button"

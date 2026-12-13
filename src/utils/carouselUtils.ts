@@ -386,10 +386,24 @@ export function pickNicheCarouselSparks(
 
 export function createBlankCarouselDeck(
   slideCount = 7,
-  formatLabel = 'Story → Niche Lesson'
+  formatLabel = 'Story → Niche Lesson',
+  options?: {
+    aspectRatio?: CarouselAspectRatio;
+    watermarkHandle?: string;
+    defaultCta?: string;
+  }
 ): CarouselDeck {
   const safeCount = clampCarouselSlideCount(slideCount, 7);
   const now = new Date().toISOString();
+  const handle = options?.watermarkHandle?.trim() || '@yourhandle';
+  const defaultAspectRatio: CarouselAspectRatio =
+    options?.aspectRatio === '3:4' || options?.aspectRatio === '16:9'
+      ? options.aspectRatio
+      : '4:5';
+  const ctaLine =
+    options?.defaultCta?.trim() ||
+    `Bookmark this deck and follow ${handle} for daily high-impact breakdowns.`;
+
   const slides: CarouselSlide[] = Array.from({ length: safeCount }, (_, idx) => {
     const num = idx + 1;
     const isSingle = safeCount === 1;
@@ -417,18 +431,18 @@ export function createBlankCarouselDeck(
         : isCover
           ? 'Short 1-line teaser that makes them swipe to Slide 2.'
           : isLast
-            ? 'Bookmark this deck and follow @yourhandle for daily high-impact breakdowns.'
+            ? ctaLine
             : 'Write 1–2 punchy, zero-fluff sentences that deliver one clear visual or personal takeaway.',
       visualDirection: isCover
-        ? '4:5 high-contrast moody portrait or hero still with clean dark space for headline.'
+        ? `${defaultAspectRatio} high-contrast moody portrait or hero still with clean dark space for headline.`
         : isLast
           ? 'Clean dark frame grab from the final graded shot with subtle warm rim light.'
           : 'Candid BTS photo, before/after frame grab, or camera/lighting detail still.',
       layoutCue: isSingle
-        ? '4:5 full-bleed hero still · bold focal headline + clean CTA line'
+        ? `${defaultAspectRatio} full-bleed hero still · bold focal headline + clean CTA line`
         : isCover
-          ? '4:5 full-bleed dark still · bottom-left bold headline'
-          : '4:5 darkroom frame · top tag + lower-third readable copy',
+          ? `${defaultAspectRatio} full-bleed dark still · bottom-left bold headline`
+          : `${defaultAspectRatio} darkroom frame · top tag + lower-third readable copy`,
     };
   });
 
@@ -437,12 +451,13 @@ export function createBlankCarouselDeck(
     title: 'Untitled Carousel Deck',
     subtitle: 'Personal Story + Practical Breakdown',
     formatLabel,
+    aspectRatio: defaultAspectRatio,
     slides,
     slideOrder: slides.map((s) => s.id),
     caption:
       safeCount === 1
-        ? 'Read the full breakdown below.\n\nSave this post before your next shoot and drop a comment with what resonated most.'
-        : 'Swipe through this breakdown.\n\nSave this post before your next shoot and drop a comment with which slide helped most.',
+        ? `Read the full breakdown below.\n\n${ctaLine}`
+        : `Swipe through this breakdown.\n\n${ctaLine}`,
     createdAt: now,
     updatedAt: now,
   };

@@ -149,6 +149,37 @@ import {
   sanitizeCreatorMemoryStore,
   type CreatorMemoryStore,
 } from '../utils/creatorMemoryUtils.ts';
+import {
+  claimWebhookMidInSupabase,
+  deleteDmInboxItemInSupabase,
+  deleteUnusedPairingCodesForUserInSupabase,
+  getActivePairingCodeForUserFromSupabase,
+  getLastSupabaseErrorForTable,
+  getUserLinkByIgsidFromSupabase,
+  getUserLinkByUserIdFromSupabase,
+  isSupabaseServiceRoleConfigured,
+  listDmInboxItemsFromSupabase,
+  loadBotConfigFromSupabase,
+  lookupPairingCodeFromSupabase,
+  markPairingCodeUsedInSupabase,
+  probeInstagramSupabaseTables,
+  saveBotConfigToSupabase,
+  savePairingCodeToSupabase,
+  setIgDmSupabasePersistenceDisabledForTests,
+  touchUserLinkLastMessageInSupabase,
+  unlinkUserByUserIdInSupabase,
+  updateUserLinkUsernameHintInSupabase,
+  upsertDmInboxItemToSupabase,
+  upsertUserLinkToSupabase,
+  type SupabaseTableHealthCheckResult,
+} from '../../server/igDmSupabaseStore.ts';
+import { clearWebhookReceiptsForTests } from '../../server/igDmWebhookLog.ts';
+
+export {
+  getLastSupabaseErrorForTable,
+  probeInstagramSupabaseTables,
+  type SupabaseTableHealthCheckResult,
+};
 
 export type InstagramDmMediaType = 'ig_reel' | 'ig_post' | 'video' | 'image';
 export type InstagramDmInboxStatus = 'processing' | 'ready' | 'failed';
@@ -328,12 +359,71 @@ export function resolveOptionalInfraEnv(raw: string | null | undefined): string 
   return trimmed;
 }
 
+export type InstagramTokenPrefix = 'EAA' | 'IGAA' | 'IGQ' | 'unknown' | 'none';
+
 export interface ResolvedInstagramGraphApiTarget {
   apiMode: InstagramGraphApiMode;
   baseUrl: string;
   igAccountId: string;
   messagesEndpoint: string;
   profileTestEndpoint: string;
+  detectedPrefix: InstagramTokenPrefix;
+  tokenPrefixValid: boolean;
+}
+
+/**
+ * Strips accidental quotes, `Bearer ` prefixes, and copy/paste whitespace/newlines
+ * from an Instagram / Meta OAuth access token. Rejects masked placeholders
+ * (`••••xxxx` / `****xxxx`) by returning an empty string.
+ */
+export function sanitizeInstagramAccessToken(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  let cleaned = raw.trim();
+  if (!cleaned) return '';
+  while (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  cleaned = cleaned.replace(/^bearer\s+/i, '').trim();
+  while (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  if (!cleaned || isMaskedPlaceholderValue(cleaned)) {
+    return '';
+  }
+  cleaned = cleaned.replace(/\s+/g, '');
+  if (!cleaned || isMaskedPlaceholderValue(cleaned)) {
+    return '';
+  }
+  return cleaned;
+}
+
+export function detectInstagramTokenPrefix(raw: unknown): InstagramTokenPrefix {
+  const token = sanitizeInstagramAccessToken(raw);
+  if (!token) return 'none';
+  if (token.startsWith('EAA')) return 'EAA';
+  if (token.startsWith('IGAA')) return 'IGAA';
+  if (token.startsWith('IGQ')) return 'IGQ';
+  return 'unknown';
+}
+
+export function getEnvInstagramAccessToken(): string {
+  const candidates = [
+    process.env.INSTAGRAM_ACCESS_TOKEN,
+    process.env.META_INSTAGRAM_ACCESS_TOKEN,
+    process.env.IG_ACCESS_TOKEN,
+    process.env.META_ACCESS_TOKEN,
+  ];
+  for (const candidate of candidates) {
+    const cleaned = sanitizeInstagramAccessToken(candidate);
+    if (cleaned) return cleaned;
+  }
+  return '';
 }
 
 /**
@@ -341,17 +431,18 @@ export interface ResolvedInstagramGraphApiTarget {
  * - `EAA...` (Unified Login / Business Integration System User):
  *   Uses `https://graph.facebook.com/v27.0` and ALWAYS uses an explicit numeric
  *   `INSTAGRAM_IG_ACCOUNT_ID` (never `/me`).
- * - `IGAA...` (Legacy Instagram Login):
+ * - `IGAA...` / `IGQ...` (Instagram Login):
  *   Uses `https://graph.instagram.com/v21.0`.
  */
 export function resolveInstagramGraphApiTarget(params: {
   accessToken: string | null | undefined;
   igAccountId?: string | null;
 }): ResolvedInstagramGraphApiTarget {
-  const token = typeof params.accessToken === 'string' ? params.accessToken.trim() : '';
+  const token = sanitizeInstagramAccessToken(params.accessToken);
+  const detectedPrefix = detectInstagramTokenPrefix(token);
   const rawAccountId = typeof params.igAccountId === 'string' ? params.igAccountId.trim() : '';
 
-  if (token.startsWith('EAA')) {
+  if (detectedPrefix === 'EAA') {
     const baseUrl = 'https://graph.facebook.com/v27.0';
     // NEVER use `/me` with an EAA token; require an explicit numeric IG Account ID
     const numericId =
@@ -362,17 +453,22 @@ export function resolveInstagramGraphApiTarget(params: {
       igAccountId: numericId,
       messagesEndpoint: `${baseUrl}/${encodeURIComponent(numericId)}/messages`,
       profileTestEndpoint: `${baseUrl}/${encodeURIComponent(numericId)}?fields=id,username`,
+      detectedPrefix,
+      tokenPrefixValid: true,
     };
   }
 
   const baseUrl = 'https://graph.instagram.com/v21.0';
   const legacyAccountId = rawAccountId || DEFAULT_INSTAGRAM_IG_ACCOUNT_ID;
+  const isRecognizedIgToken = detectedPrefix === 'IGAA' || detectedPrefix === 'IGQ';
   return {
     apiMode: token ? 'instagram_login' : 'unconfigured',
     baseUrl,
     igAccountId: legacyAccountId,
     messagesEndpoint: `${baseUrl}/me/messages`,
     profileTestEndpoint: `${baseUrl}/me?fields=id,username`,
+    detectedPrefix,
+    tokenPrefixValid: isRecognizedIgToken,
   };
 }
 
@@ -452,7 +548,7 @@ export function maskSecretToken(raw: string | null | undefined): string {
 
 export function isMaskedPlaceholderValue(raw: string | null | undefined): boolean {
   const trimmed = typeof raw === 'string' ? raw.trim() : '';
-  return trimmed.startsWith('••••');
+  return trimmed.startsWith('••••') || trimmed.startsWith('****') || /^[•*]{3,}/.test(trimmed);
 }
 
 export function sanitizeInstagramHandleInput(raw: string | null | undefined): string {
@@ -461,44 +557,326 @@ export function sanitizeInstagramHandleInput(raw: string | null | undefined): st
   return withoutAt || DEFAULT_INSTAGRAM_BOT_HANDLE;
 }
 
+export interface NamedInstagramSecret {
+  envName: string;
+  secret: string;
+}
+
+export interface MaskedInstagramSecretStatus {
+  envName: string;
+  configured: boolean;
+  maskedTail: string | null;
+}
+
+function maskTail4(raw: string | null | undefined): string | null {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  if (!trimmed) return null;
+  if (trimmed.length <= 4) return '****';
+  return `****${trimmed.slice(-4)}`;
+}
+
+/**
+ * Returns every unique non-empty Meta/Instagram App Secret configured across
+ * Doppler/env aliases and saved Studio Settings, labeled with its exact source name.
+ */
+export function getNamedInstagramAppSecrets(
+  savedAppSecret?: string | null
+): NamedInstagramSecret[] {
+  const candidates: Array<{ envName: string; raw: string | null | undefined }> = [
+    { envName: 'INSTAGRAM_APP_SECRET', raw: process.env.INSTAGRAM_APP_SECRET },
+    { envName: 'META_APP_SECRET', raw: process.env.META_APP_SECRET },
+    { envName: 'FACEBOOK_APP_SECRET', raw: process.env.FACEBOOK_APP_SECRET },
+    { envName: 'FB_APP_SECRET', raw: process.env.FB_APP_SECRET },
+    { envName: 'SAVED_STUDIO_SETTINGS', raw: savedAppSecret },
+  ];
+  const seen = new Set<string>();
+  const result: NamedInstagramSecret[] = [];
+  for (const item of candidates) {
+    const clean = typeof item.raw === 'string' ? item.raw.trim() : '';
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    result.push({ envName: item.envName, secret: clean });
+  }
+  return result;
+}
+
+export function getConfiguredInstagramAppSecrets(savedAppSecret?: string | null): string[] {
+  return getNamedInstagramAppSecrets(savedAppSecret).map((entry) => entry.secret);
+}
+
+export function getConfiguredInstagramVerifyTokens(savedVerifyToken?: string | null): string[] {
+  return Array.from(
+    new Set(
+      [
+        savedVerifyToken,
+        process.env.IG_WEBHOOK_VERIFY_TOKEN,
+        process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN,
+        process.env.META_WEBHOOK_VERIFY_TOKEN,
+        process.env.WEBHOOK_VERIFY_TOKEN,
+        DEFAULT_INSTAGRAM_WEBHOOK_VERIFY_TOKEN,
+      ]
+        .map((val) => (typeof val === 'string' ? val.trim() : ''))
+        .filter(Boolean)
+    )
+  );
+}
+
+/**
+ * Returns ONLY masked last-4 tails (`****8060`) for Meta/Instagram secrets.
+ * Never returns raw secrets, tokens, or credentials.
+ */
+export function getInstagramSecretsMaskedSummary(
+  savedCfg?: Pick<
+    InstagramBotConfigRecord,
+    'app_secret' | 'webhook_verify_token' | 'access_token'
+  > | null
+): MaskedInstagramSecretStatus[] {
+  const entries: Array<{ envName: string; val: string | undefined }> = [
+    {
+      envName: 'INSTAGRAM_APP_SECRET',
+      val: (process.env.INSTAGRAM_APP_SECRET || '').trim() || undefined,
+    },
+    {
+      envName: 'META_APP_SECRET',
+      val: (process.env.META_APP_SECRET || '').trim() || undefined,
+    },
+    {
+      envName: 'FACEBOOK_APP_SECRET',
+      val: (process.env.FACEBOOK_APP_SECRET || process.env.FB_APP_SECRET || '').trim() || undefined,
+    },
+    {
+      envName: 'INSTAGRAM_WEBHOOK_VERIFY_TOKEN',
+      val: (process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN || '').trim() || undefined,
+    },
+    {
+      envName: 'IG_WEBHOOK_VERIFY_TOKEN',
+      val: (
+        process.env.IG_WEBHOOK_VERIFY_TOKEN ||
+        process.env.META_WEBHOOK_VERIFY_TOKEN ||
+        process.env.WEBHOOK_VERIFY_TOKEN ||
+        ''
+      ).trim() || undefined,
+    },
+    {
+      envName: 'INSTAGRAM_ACCESS_TOKEN',
+      val: (
+        process.env.INSTAGRAM_ACCESS_TOKEN ||
+        process.env.META_INSTAGRAM_ACCESS_TOKEN ||
+        process.env.IG_ACCESS_TOKEN ||
+        savedCfg?.access_token ||
+        ''
+      ).trim() || undefined,
+    },
+  ];
+
+  return entries.map(({ envName, val }) => ({
+    envName,
+    configured: Boolean(val),
+    maskedTail: maskTail4(val),
+  }));
+}
+
+export const DOPPLER_META_ENV_ALLOWLIST = [
+  'INSTAGRAM_APP_SECRET',
+  'META_APP_SECRET',
+  'FACEBOOK_APP_SECRET',
+  'FB_APP_SECRET',
+  'INSTAGRAM_WEBHOOK_VERIFY_TOKEN',
+  'IG_WEBHOOK_VERIFY_TOKEN',
+  'META_WEBHOOK_VERIFY_TOKEN',
+  'WEBHOOK_VERIFY_TOKEN',
+  'INSTAGRAM_ACCESS_TOKEN',
+  'META_INSTAGRAM_ACCESS_TOKEN',
+  'IG_ACCESS_TOKEN',
+  'INSTAGRAM_BOT_HANDLE',
+  'INSTAGRAM_IG_ACCOUNT_ID',
+  'INSTAGRAM_LOGIN_CONFIG_ID',
+] as const;
+
+/**
+ * Re-reads ONLY the Meta/Instagram env vars from Doppler into `process.env`
+ * without modifying GEMINI_API_KEY or restarting the server.
+ */
+export async function syncMetaEnvFromDoppler(options?: {
+  fetchImpl?: typeof fetch;
+  env?: Record<string, string | undefined>;
+}): Promise<{
+  ok: boolean;
+  updatedKeys: string[];
+  checkedKeys: number;
+  error?: string;
+}> {
+  const targetEnv =
+    options?.env ?? (process.env as Record<string, string | undefined>);
+  const dopplerToken = (targetEnv.DOPPLER_TOKEN || '').trim();
+  if (!dopplerToken) {
+    return {
+      ok: false,
+      updatedKeys: [],
+      checkedKeys: DOPPLER_META_ENV_ALLOWLIST.length,
+      error: 'DOPPLER_TOKEN is not configured on this server.',
+    };
+  }
+
+  const fetchFn = options?.fetchImpl ?? fetch;
+  try {
+    const resp = await fetchFn(
+      'https://api.doppler.com/v3/configs/config/secrets/download?format=json',
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${dopplerToken}`,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+
+    if (!resp.ok) {
+      return {
+        ok: false,
+        updatedKeys: [],
+        checkedKeys: DOPPLER_META_ENV_ALLOWLIST.length,
+        error: `Doppler returned HTTP ${resp.status}.`,
+      };
+    }
+
+    const parsed = (await resp.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {
+        ok: false,
+        updatedKeys: [],
+        checkedKeys: DOPPLER_META_ENV_ALLOWLIST.length,
+        error: 'Unexpected response payload from Doppler.',
+      };
+    }
+
+    const updatedKeys: string[] = [];
+    for (const key of DOPPLER_META_ENV_ALLOWLIST) {
+      const raw = parsed[key];
+      if (typeof raw === 'string' && raw.trim()) {
+        const nextVal = raw.trim();
+        if (targetEnv[key] !== nextVal) {
+          updatedKeys.push(key);
+        }
+        targetEnv[key] = nextVal;
+      }
+    }
+
+    // Clear stale in-memory bot config override secrets so fresh Doppler values apply immediately
+    if (options?.env === undefined && updatedKeys.length > 0) {
+      if (runtimeBotConfigOverride) {
+        if (
+          updatedKeys.some((k) =>
+            ['INSTAGRAM_APP_SECRET', 'META_APP_SECRET', 'FACEBOOK_APP_SECRET', 'FB_APP_SECRET'].includes(k)
+          )
+        ) {
+          runtimeBotConfigOverride.app_secret = '';
+        }
+        if (
+          updatedKeys.some((k) =>
+            [
+              'INSTAGRAM_WEBHOOK_VERIFY_TOKEN',
+              'IG_WEBHOOK_VERIFY_TOKEN',
+              'META_WEBHOOK_VERIFY_TOKEN',
+              'WEBHOOK_VERIFY_TOKEN',
+            ].includes(k)
+          )
+        ) {
+          runtimeBotConfigOverride.webhook_verify_token = '';
+        }
+        if (
+          updatedKeys.some((k) =>
+            ['INSTAGRAM_ACCESS_TOKEN', 'META_INSTAGRAM_ACCESS_TOKEN', 'IG_ACCESS_TOKEN'].includes(k)
+          )
+        ) {
+          runtimeBotConfigOverride.access_token = '';
+        }
+      }
+      lastBotConfigSqlLoadedAtMs = 0;
+    }
+
+    return {
+      ok: true,
+      updatedKeys,
+      checkedKeys: DOPPLER_META_ENV_ALLOWLIST.length,
+    };
+  } catch (err) {
+    const safeErr =
+      err instanceof Error
+        ? err.message.split(dopplerToken).join('[REDACTED]')
+        : 'Doppler sync request failed.';
+    return {
+      ok: false,
+      updatedKeys: [],
+      checkedKeys: DOPPLER_META_ENV_ALLOWLIST.length,
+      error: safeErr,
+    };
+  }
+}
+
+export function hasInstagramServiceRoleDb(): boolean {
+  return isCloudSqlConfigured() || isSupabaseServiceRoleConfigured();
+}
+
 /**
  * Loads Instagram DM Bot configuration in strict priority order:
  * 1. Saved Studio Settings (DB / runtime override)
- * 2. `process.env`
+ * 2. `process.env` (supporting all Meta / Instagram env var aliases)
  * 3. Non-secret defaults (secrets `access_token` and `app_secret` are never hardcoded)
  */
 export async function getInstagramBotConfig(): Promise<InstagramBotConfigRecord> {
   const envHandle = (process.env.INSTAGRAM_BOT_HANDLE || '').trim();
   const envAccountId = (process.env.INSTAGRAM_IG_ACCOUNT_ID || '').trim();
   const envLoginConfigId = (process.env.INSTAGRAM_LOGIN_CONFIG_ID || '').trim();
-  const envAccessToken = (process.env.INSTAGRAM_ACCESS_TOKEN || '').trim();
-  const envAppSecret = (process.env.INSTAGRAM_APP_SECRET || '').trim();
-  const envVerifyToken = (process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN || '').trim();
+  const envAccessToken = getEnvInstagramAccessToken();
+  const envAppSecret = (
+    process.env.INSTAGRAM_APP_SECRET ||
+    process.env.META_APP_SECRET ||
+    process.env.FACEBOOK_APP_SECRET ||
+    process.env.FB_APP_SECRET ||
+    ''
+  ).trim();
+  const envVerifyToken = (
+    process.env.IG_WEBHOOK_VERIFY_TOKEN ||
+    process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN ||
+    process.env.META_WEBHOOK_VERIFY_TOKEN ||
+    process.env.WEBHOOK_VERIFY_TOKEN ||
+    ''
+  ).trim();
 
-  const shouldRefreshFromSql =
+  const shouldRefreshFromDb =
     !runtimeBotConfigOverride || Date.now() - lastBotConfigSqlLoadedAtMs >= BOT_CONFIG_SQL_REFRESH_MS;
 
-  if (shouldRefreshFromSql && (await ensureInstagramBotSqlTables())) {
-    try {
-      const res = await pool.query(
-        'SELECT bot_handle, ig_account_id, login_config_id, access_token, app_secret, webhook_verify_token, updated_at, updated_by FROM instagram_bot_config WHERE singleton_id = 1 LIMIT 1'
-      );
-      lastBotConfigSqlLoadedAtMs = Date.now();
-      if (res.rows[0]) {
-        const row = res.rows[0];
-        runtimeBotConfigOverride = {
-          bot_handle: String(row.bot_handle || '').trim(),
-          ig_account_id: String(row.ig_account_id || '').trim(),
-          login_config_id: String(row.login_config_id || '').trim(),
-          access_token: String(row.access_token || '').trim(),
-          app_secret: String(row.app_secret || '').trim(),
-          webhook_verify_token: String(row.webhook_verify_token || '').trim(),
-          updated_at: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString(),
-          updated_by: String(row.updated_by || 'admin'),
-        };
+  if (shouldRefreshFromDb) {
+    if (await ensureInstagramBotSqlTables()) {
+      try {
+        const res = await pool.query(
+          'SELECT bot_handle, ig_account_id, login_config_id, access_token, app_secret, webhook_verify_token, updated_at, updated_by FROM instagram_bot_config WHERE singleton_id = 1 LIMIT 1'
+        );
+        lastBotConfigSqlLoadedAtMs = Date.now();
+        if (res.rows[0]) {
+          const row = res.rows[0];
+          runtimeBotConfigOverride = {
+            bot_handle: String(row.bot_handle || '').trim(),
+            ig_account_id: String(row.ig_account_id || '').trim(),
+            login_config_id: String(row.login_config_id || '').trim(),
+            access_token: String(row.access_token || '').trim(),
+            app_secret: String(row.app_secret || '').trim(),
+            webhook_verify_token: String(row.webhook_verify_token || '').trim(),
+            updated_at: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString(),
+            updated_by: String(row.updated_by || 'admin'),
+          };
+        }
+      } catch {
+        // Fall back to Supabase / in-memory + env + non-secret defaults
       }
-    } catch {
-      // Fall back to in-memory + env + non-secret defaults
+    } else if (isSupabaseServiceRoleConfigured()) {
+      const sbCfg = await loadBotConfigFromSupabase();
+      lastBotConfigSqlLoadedAtMs = Date.now();
+      if (sbCfg) {
+        runtimeBotConfigOverride = sbCfg;
+      }
     }
   }
 
@@ -510,7 +888,17 @@ export async function getInstagramBotConfig(): Promise<InstagramBotConfigRecord>
     (ov?.ig_account_id || '').trim() || envAccountId || DEFAULT_INSTAGRAM_IG_ACCOUNT_ID;
   const resolvedLoginConfigId =
     (ov?.login_config_id || '').trim() || envLoginConfigId || DEFAULT_INSTAGRAM_LOGIN_CONFIG_ID;
-  const resolvedAccessToken = (ov?.access_token || '').trim() || envAccessToken;
+  const sanitizedOverrideToken = sanitizeInstagramAccessToken(ov?.access_token);
+  const overridePrefix = detectInstagramTokenPrefix(sanitizedOverrideToken);
+  const envPrefix = detectInstagramTokenPrefix(envAccessToken);
+  const hasValidEnvPrefix = envPrefix === 'EAA' || envPrefix === 'IGAA' || envPrefix === 'IGQ';
+  const hasValidOverridePrefix =
+    overridePrefix === 'EAA' || overridePrefix === 'IGAA' || overridePrefix === 'IGQ';
+  const resolvedAccessToken = hasValidOverridePrefix
+    ? sanitizedOverrideToken
+    : hasValidEnvPrefix
+      ? envAccessToken
+      : sanitizedOverrideToken || envAccessToken;
   const resolvedAppSecret = (ov?.app_secret || '').trim() || envAppSecret;
   const resolvedVerifyToken =
     (ov?.webhook_verify_token || '').trim() ||
@@ -585,11 +973,10 @@ export async function saveInstagramBotConfig(
       ? updates.loginConfigId.trim() || DEFAULT_INSTAGRAM_LOGIN_CONFIG_ID
       : current.login_config_id;
 
+  const sanitizedUpdateToken = sanitizeInstagramAccessToken(updates.accessToken);
   const nextAccessToken =
-    updates.accessToken !== undefined &&
-    updates.accessToken.trim() !== '' &&
-    !isMaskedPlaceholderValue(updates.accessToken)
-      ? updates.accessToken.trim()
+    updates.accessToken !== undefined && sanitizedUpdateToken !== ''
+      ? sanitizedUpdateToken
       : current.access_token;
 
   const nextAppSecret =
@@ -606,7 +993,7 @@ export async function saveInstagramBotConfig(
       ? updates.webhookVerifyToken.trim()
       : current.webhook_verify_token;
 
-  runtimeBotConfigOverride = {
+  const nextConfigRecord: InstagramBotConfigRecord = {
     bot_handle: nextBotHandle,
     ig_account_id: nextIgAccountId,
     login_config_id: nextLoginConfigId,
@@ -616,6 +1003,7 @@ export async function saveInstagramBotConfig(
     updated_at: nowIso,
     updated_by: updatedBy || 'admin',
   };
+  runtimeBotConfigOverride = nextConfigRecord;
   lastBotConfigSqlLoadedAtMs = Date.now();
 
   if (await ensureInstagramBotSqlTables()) {
@@ -648,6 +1036,8 @@ export async function saveInstagramBotConfig(
       console.warn('Could not persist instagram_bot_config to Cloud SQL:', err);
     }
   }
+
+  await saveBotConfigToSupabase(nextConfigRecord);
 
   return getMaskedInstagramBotConfig();
 }
@@ -689,6 +1079,7 @@ export async function createInstagramPairingCode(
       console.warn('Could not invalidate prior instagram_pairing_codes in Cloud SQL:', err);
     }
   }
+  await deleteUnusedPairingCodesForUserInSupabase(cleanUserId);
 
   const expiresAt = nowMs + INSTAGRAM_PAIRING_CODE_TTL_MS;
   let savedRecord: InstagramPairingCodeRecord | null = null;
@@ -722,12 +1113,19 @@ export async function createInstagramPairingCode(
       }
     }
 
-    savedRecord = {
+    const candidateRecord: InstagramPairingCodeRecord = {
       code: candidate,
       user_id: cleanUserId,
       expires_at: expiresAt,
       used_at: null,
     };
+
+    const sbSave = await savePairingCodeToSupabase(candidateRecord);
+    if (sbSave === 'collision') {
+      continue;
+    }
+
+    savedRecord = candidateRecord;
     break;
   }
 
@@ -765,7 +1163,6 @@ export async function getActiveInstagramPairingCodeForUser(
         pairingCodesByCode.set(record.code, record);
         return record;
       }
-      // Clear stale in-memory active codes for this user if SQL shows none
       for (const [key, existing] of pairingCodesByCode.entries()) {
         if (existing.user_id === cleanUserId && existing.used_at === null) {
           pairingCodesByCode.delete(key);
@@ -773,8 +1170,22 @@ export async function getActiveInstagramPairingCodeForUser(
       }
       return null;
     } catch {
-      // Fall back to in-memory map
+      // Fall back to Supabase / in-memory map
     }
+  }
+
+  const sbLookup = await getActivePairingCodeForUserFromSupabase(cleanUserId, nowMs);
+  if (sbLookup.found) {
+    if (sbLookup.record) {
+      pairingCodesByCode.set(sbLookup.record.code, sbLookup.record);
+      return sbLookup.record;
+    }
+    for (const [key, existing] of pairingCodesByCode.entries()) {
+      if (existing.user_id === cleanUserId && existing.used_at === null) {
+        pairingCodesByCode.delete(key);
+      }
+    }
+    return null;
   }
 
   for (const record of pairingCodesByCode.values()) {
@@ -790,7 +1201,7 @@ export async function getActiveInstagramPairingCodeForUser(
 }
 
 /**
- * Looks up a pairing code across Cloud SQL (authoritative multi-instance store) and memory.
+ * Looks up a pairing code across Cloud SQL, Supabase Service Role (multi-instance stores), and memory.
  */
 export async function lookupInstagramPairingCode(
   code: string
@@ -816,8 +1227,17 @@ export async function lookupInstagramPairingCode(
       }
       return null;
     } catch {
-      // Fall back to memory
+      // Fall back to Supabase / memory
     }
+  }
+
+  const sbLookup = await lookupPairingCodeFromSupabase(normalizedCode);
+  if (sbLookup.found) {
+    if (sbLookup.record) {
+      pairingCodesByCode.set(normalizedCode, sbLookup.record);
+      return sbLookup.record;
+    }
+    return null;
   }
 
   return pairingCodesByCode.get(normalizedCode) || null;
@@ -864,6 +1284,13 @@ export async function consumeInstagramPairingCode(params: {
     }
   }
 
+  const sbMarked = await markPairingCodeUsedInSupabase(normalizedCode, nowMs);
+  if (sbMarked === 'already_used') {
+    record.used_at = nowMs;
+    pairingCodesByCode.set(normalizedCode, record);
+    return { ok: false, reason: 'already_used' };
+  }
+
   record.used_at = nowMs;
   pairingCodesByCode.set(normalizedCode, record);
 
@@ -887,7 +1314,6 @@ export async function upsertInstagramUserLink(params: {
   const cleanIgsid = params.igsid.trim();
   const nowIso = new Date(params.nowMs ?? Date.now()).toISOString();
 
-  // Remove any prior link for this userId or igsid
   const prevByUser = userLinksByUserId.get(cleanUserId);
   if (prevByUser && prevByUser.igsid !== cleanIgsid) {
     userLinksByIgsid.delete(prevByUser.igsid);
@@ -932,7 +1358,37 @@ export async function upsertInstagramUserLink(params: {
     }
   }
 
+  await upsertUserLinkToSupabase(record);
+
   return record;
+}
+
+export async function updateInstagramUserLinkUsernameHint(
+  igsid: string,
+  igUsernameHint: string
+): Promise<void> {
+  const cleanIgsid = igsid.trim();
+  const cleanUsername = igUsernameHint.trim().replace(/^@+/, '');
+  if (!cleanIgsid || !cleanUsername) return;
+
+  const existing = userLinksByIgsid.get(cleanIgsid);
+  if (existing) {
+    existing.ig_username_hint = cleanUsername;
+    userLinksByIgsid.set(cleanIgsid, existing);
+    userLinksByUserId.set(existing.user_id, existing);
+  }
+
+  if (await ensureInstagramBotSqlTables()) {
+    try {
+      await pool.query(
+        'UPDATE instagram_user_links SET ig_username_hint = $1 WHERE igsid = $2',
+        [cleanUsername, cleanIgsid]
+      );
+    } catch {
+      // ignore
+    }
+  }
+  await updateUserLinkUsernameHintInSupabase(cleanIgsid, cleanUsername);
 }
 
 export async function getInstagramUserLinkByUserId(
@@ -960,7 +1416,6 @@ export async function getInstagramUserLinkByUserId(
         userLinksByIgsid.set(link.igsid, link);
         return link;
       }
-      // Authoritative SQL shows no link -> evict stale memory entry if present
       const stale = userLinksByUserId.get(cleanUserId);
       if (stale) {
         userLinksByUserId.delete(cleanUserId);
@@ -968,8 +1423,23 @@ export async function getInstagramUserLinkByUserId(
       }
       return null;
     } catch {
-      // Fall back to memory
+      // Fall back to Supabase / memory
     }
+  }
+
+  const sbLookup = await getUserLinkByUserIdFromSupabase(cleanUserId);
+  if (sbLookup.found) {
+    if (sbLookup.link) {
+      userLinksByUserId.set(cleanUserId, sbLookup.link);
+      userLinksByIgsid.set(sbLookup.link.igsid, sbLookup.link);
+      return sbLookup.link;
+    }
+    const stale = userLinksByUserId.get(cleanUserId);
+    if (stale) {
+      userLinksByUserId.delete(cleanUserId);
+      userLinksByIgsid.delete(stale.igsid);
+    }
+    return null;
   }
 
   return userLinksByUserId.get(cleanUserId) || null;
@@ -1007,8 +1477,23 @@ export async function getInstagramUserLinkByIgsid(
       }
       return null;
     } catch {
-      // Fall back to memory
+      // Fall back to Supabase / memory
     }
+  }
+
+  const sbLookup = await getUserLinkByIgsidFromSupabase(cleanIgsid);
+  if (sbLookup.found) {
+    if (sbLookup.link) {
+      userLinksByIgsid.set(cleanIgsid, sbLookup.link);
+      userLinksByUserId.set(sbLookup.link.user_id, sbLookup.link);
+      return sbLookup.link;
+    }
+    const stale = userLinksByIgsid.get(cleanIgsid);
+    if (stale) {
+      userLinksByIgsid.delete(cleanIgsid);
+      userLinksByUserId.delete(stale.user_id);
+    }
+    return null;
   }
 
   return userLinksByIgsid.get(cleanIgsid) || null;
@@ -1035,6 +1520,7 @@ export async function touchInstagramUserLinkLastMessage(
       // ignore
     }
   }
+  await touchUserLinkLastMessageInSupabase(link.igsid, nowIso);
 }
 
 export async function unlinkInstagramAccountByUserId(userId: string): Promise<boolean> {
@@ -1052,6 +1538,7 @@ export async function unlinkInstagramAccountByUserId(userId: string): Promise<bo
       // ignore
     }
   }
+  await unlinkUserByUserIdInSupabase(cleanUserId);
   return Boolean(existing);
 }
 
@@ -1081,8 +1568,14 @@ export async function claimInstagramWebhookMid(
         return false;
       }
     } catch {
-      // fall through to in-memory dedupe
+      // fall through to Supabase / in-memory dedupe
     }
+  }
+
+  const sbClaim = await claimWebhookMidInSupabase(cleanMid, nowMs);
+  if (sbClaim === 'duplicate') {
+    webhookDedupeByMid.set(cleanMid, { mid: cleanMid, received_at: nowMs });
+    return false;
   }
 
   webhookDedupeByMid.set(cleanMid, { mid: cleanMid, received_at: nowMs });
@@ -1181,6 +1674,8 @@ export async function createInstagramDmInboxItem(input: {
       console.warn('Could not insert instagram_dm_inbox row into Cloud SQL:', err);
     }
   }
+
+  await upsertDmInboxItemToSupabase(record);
 
   return record;
 }
@@ -1282,6 +1777,8 @@ export async function updateInstagramDmInboxItemSystem(
     }
   }
 
+  await upsertDmInboxItemToSupabase(updated);
+
   return updated;
 }
 
@@ -1349,7 +1846,16 @@ export async function listInstagramDmInboxItems(
         }
       }
     } catch {
-      // fall through to in-memory map
+      // fall through to Supabase / in-memory map
+    }
+  }
+
+  const sbItems = await listDmInboxItemsFromSupabase(cleanUserId);
+  if (sbItems.found) {
+    for (const item of sbItems.items) {
+      if (!dmInboxById.has(item.id)) {
+        dmInboxById.set(item.id, item);
+      }
     }
   }
 
@@ -1405,6 +1911,7 @@ export async function setInstagramDmInboxItemArchived(
       // ignore
     }
   }
+  await upsertDmInboxItemToSupabase(updated);
 
   return updated;
 }
@@ -1427,6 +1934,7 @@ export async function deleteInstagramDmInboxItem(
       // ignore
     }
   }
+  await deleteDmInboxItemInSupabase(userId.trim(), id);
   return true;
 }
 
@@ -1911,6 +2419,8 @@ export async function listInstagramWebhookLogs(limit = 10): Promise<InstagramWeb
 
 export function resetInstagramBotStoreForTests(): void {
   bypassSqlForTests = true;
+  setIgDmSupabasePersistenceDisabledForTests(true);
+  clearWebhookReceiptsForTests();
   runtimeBotConfigOverride = null;
   lastBotConfigSqlLoadedAtMs = 0;
   pairingCodesByCode.clear();

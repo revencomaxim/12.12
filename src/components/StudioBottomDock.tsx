@@ -27,6 +27,18 @@ interface StudioBottomDockProps<TId extends string> {
   allowTallToggle?: boolean;
   isTallTray?: boolean;
   onToggleTallTray?: () => void;
+  /**
+   * Visual presentation on desktop (>= 768px):
+   * - `'bar'` (default): full-width docked strip
+   * - `'floating-pill'`: centered floating Obsidian glass pill matching the left floating dock (mobile `< 768px` keeps standard bar)
+   */
+  variant?: 'bar' | 'floating-pill';
+  /**
+   * Desktop positioning when `variant === 'floating-pill'`:
+   * - `'fixed'` (default): viewport-fixed overlay at bottom center
+   * - `'contained'`: centered inline-flex column inside full-viewport canvas (respects left dock & right AI Agent drawer seamlessly)
+   */
+  floatingMode?: 'fixed' | 'contained';
 }
 
 export function StudioBottomDock<TId extends string>({
@@ -42,29 +54,54 @@ export function StudioBottomDock<TId extends string>({
   allowTallToggle = true,
   isTallTray = false,
   onToggleTallTray,
+  variant = 'bar',
+  floatingMode = 'fixed',
 }: StudioBottomDockProps<TId>) {
   const activeItem = activeGroup ? items.find((item) => item.id === activeGroup) ?? null : null;
+  const isFloatingPill = variant === 'floating-pill';
+  const isContainedFloating = isFloatingPill && floatingMode === 'contained';
 
   return (
     <div
       data-testid={`${testIdPrefix}-container`}
-      className={`shrink-0 flex flex-col bg-[#080E12] border-t border-[#1D2B34] shadow-[0_-12px_32px_rgba(0,0,0,0.45)] z-20 ${className}`}
+      data-dock-variant={variant}
+      className={
+        isContainedFloating
+          ? `shrink-0 flex flex-col bg-[#080E12] border-t border-[#1D2B34] shadow-[0_-12px_32px_rgba(0,0,0,0.45)] z-20 md:bg-transparent md:border-t-0 md:shadow-none md:items-center md:px-4 md:pt-1 md:pb-4 md:z-30 ${className}`
+          : isFloatingPill
+            ? `shrink-0 flex flex-col bg-[#080E12] border-t border-[#1D2B34] shadow-[0_-12px_32px_rgba(0,0,0,0.45)] z-20 md:fixed md:bottom-4 md:left-1/2 md:-translate-x-1/2 md:z-30 md:bg-transparent md:border-t-0 md:shadow-none md:items-center md:pointer-events-none md:max-w-[min(92vw,960px)] ${className}`
+            : `shrink-0 flex flex-col bg-[#080E12] border-t border-[#1D2B34] shadow-[0_-12px_32px_rgba(0,0,0,0.45)] z-20 ${className}`
+      }
     >
-      {/* Expandable Compartment Tray — sits directly below live preview */}
+      {/* Expandable Compartment Tray — sits directly above bar (or floats cleanly 12px above pill on desktop) */}
       {activeItem && (
         <div
           data-testid={`${testIdPrefix}-tray`}
           data-active-group={activeItem.id}
-          className="border-b border-[#19252D] bg-[#0B1217]/98 backdrop-blur-md flex flex-col"
+          className={
+            isContainedFloating
+              ? 'border-b border-[#19252D] bg-[#0B1217]/98 backdrop-blur-md flex flex-col md:w-[calc(100%-2rem)] md:max-w-5xl md:mx-auto md:mb-3 md:rounded-3xl md:border md:border-white/[0.09] md:bg-[#0D1016]/92 md:backdrop-blur-2xl md:shadow-[0_20px_60px_rgba(0,0,0,0.72)] md:overflow-hidden'
+              : isFloatingPill
+                ? 'border-b border-[#19252D] bg-[#0B1217]/98 backdrop-blur-md flex flex-col md:pointer-events-auto md:w-[min(90vw,920px)] md:mb-3 md:rounded-3xl md:border md:border-white/[0.09] md:bg-[#0D1016]/92 md:backdrop-blur-2xl md:shadow-[0_20px_60px_rgba(0,0,0,0.72)] md:overflow-hidden'
+                : 'border-b border-[#19252D] bg-[#0B1217]/98 backdrop-blur-md flex flex-col'
+          }
         >
           {/* Compartment Tray Header */}
-          <div className="px-3 sm:px-4 py-1.5 border-b border-[#162229] flex items-center justify-between gap-2 bg-[#0D151B]/90">
+          <div
+            className={
+              isFloatingPill
+                ? 'px-3 sm:px-4 py-1.5 md:px-5 md:py-2.5 border-b border-[#162229] md:border-white/[0.08] flex items-center justify-between gap-2 bg-[#0D151B]/90 md:bg-white/[0.02]'
+                : 'px-3 sm:px-4 py-1.5 border-b border-[#162229] flex items-center justify-between gap-2 bg-[#0D151B]/90'
+            }
+          >
             <div className="flex items-center gap-2 min-w-0">
               <span
-                className={`flex items-center justify-center w-5 h-5 rounded shrink-0 ${
-                  activeItem.accent === 'teal'
-                    ? 'bg-[#2BB3C0]/15 text-[#2BB3C0]'
-                    : 'bg-[#F28C28]/15 text-[#F28C28]'
+                className={`flex items-center justify-center w-5 h-5 rounded-md shrink-0 ${
+                  isFloatingPill
+                    ? 'bg-[#F59E0B]/15 text-[#F59E0B]'
+                    : activeItem.accent === 'teal'
+                      ? 'bg-[#2BB3C0]/15 text-[#2BB3C0]'
+                      : 'bg-[#F28C28]/15 text-[#F28C28]'
                 }`}
               >
                 {activeItem.icon}
@@ -72,7 +109,7 @@ export function StudioBottomDock<TId extends string>({
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F1F5F6] whitespace-nowrap shrink-0">
                 {activeItem.label}
               </span>
-              <span className="hidden sm:inline text-[11px] text-[#7D94A1] truncate">
+              <span className="hidden sm:inline text-[11px] text-[#7D94A1] md:text-[#9CA3AF] truncate">
                 {traySubtitleOverride || activeItem.subtitle}
               </span>
             </div>
@@ -84,7 +121,7 @@ export function StudioBottomDock<TId extends string>({
                   type="button"
                   onClick={onToggleTallTray}
                   title={isTallTray ? 'Compact compartment height' : 'Expand compartment height'}
-                  className="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded text-[#8CA0AC] hover:text-[#F1F5F6] hover:bg-[#142028] transition-colors cursor-pointer"
+                  className="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg text-[#8CA0AC] hover:text-[#F1F5F6] hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
                   {isTallTray ? (
                     <Minimize2 className="w-3.5 h-3.5" />
@@ -99,7 +136,7 @@ export function StudioBottomDock<TId extends string>({
                 onClick={onCollapse}
                 title="Collapse tools to maximize live preview"
                 aria-label="Collapse tool compartment"
-                className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 sm:h-7 px-2.5 sm:px-2 rounded text-[11px] font-medium text-[#9BB0BC] hover:text-[#F1F5F6] hover:bg-[#142028] border border-transparent hover:border-[#243642] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 sm:h-7 px-2.5 sm:px-2.5 rounded-lg text-[11px] font-medium text-[#9BB0BC] hover:text-[#F1F5F6] hover:bg-white/[0.06] border border-transparent hover:border-white/[0.10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <ChevronDown className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Hide</span>
@@ -109,10 +146,10 @@ export function StudioBottomDock<TId extends string>({
 
           {/* Scrollable Compartment Body */}
           <div
-            className={`px-3 sm:px-4 py-2 overflow-y-auto overscroll-contain transition-[max-height] duration-150 ${
+            className={`px-3 sm:px-4 md:px-5 py-2.5 md:py-3 overflow-y-auto overscroll-contain transition-[max-height] duration-150 ${
               isTallTray
                 ? 'max-h-[min(260px,42dvh)] sm:max-h-[330px] lg:max-h-[370px]'
-                : 'max-h-[min(176px,32dvh)] sm:max-h-[225px] lg:max-h-[255px]'
+                : 'max-h-[min(176px,32dvh)] sm:max-h-[225px] lg:max-h-[250px]'
             }`}
           >
             {children}
@@ -120,11 +157,15 @@ export function StudioBottomDock<TId extends string>({
         </div>
       )}
 
-      {/* Bottom Categorized Tool Dock Bar (CapCut-style icon + single-line label) */}
+      {/* Bottom Categorized Tool Dock (standard bar on mobile & default; floating Obsidian glass pill on desktop when variant="floating-pill") */}
       <div
         role="tablist"
         aria-label="Studio tool compartments"
-        className="flex items-stretch overflow-x-auto no-scrollbar lg:justify-center px-1 sm:px-3 bg-[#070C10]"
+        className={
+          isFloatingPill
+            ? 'flex items-stretch overflow-x-auto no-scrollbar lg:justify-center px-1 sm:px-3 bg-[#070C10] md:pointer-events-auto md:inline-flex md:items-center md:justify-start md:gap-1 md:max-w-full md:px-2 md:py-1.5 md:rounded-2xl md:bg-[#0D1016]/90 md:backdrop-blur-xl md:border md:border-white/[0.09] md:shadow-[0_16px_48px_rgba(0,0,0,0.65)]'
+            : 'flex items-stretch overflow-x-auto no-scrollbar lg:justify-center px-1 sm:px-3 bg-[#070C10]'
+        }
       >
         {items.map((item) => {
           const isActive = item.id === activeGroup;
@@ -142,35 +183,55 @@ export function StudioBottomDock<TId extends string>({
               data-testid={`${testIdPrefix}-btn-${item.id}`}
               onClick={() => onSelectGroup(item.id)}
               title={`${item.label} — ${item.subtitle}`}
-              className={`relative flex flex-col items-center justify-center gap-1 min-w-[58px] sm:min-w-[74px] min-h-[48px] sm:min-h-[54px] px-2 sm:px-2.5 py-1.5 sm:py-2 border-t-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                isActive
-                  ? activeColor
-                  : 'border-t-transparent text-[#8CA0AC] hover:text-[#E2EBEE] hover:bg-[#0E171D]'
-              }`}
+              className={
+                isFloatingPill
+                  ? `relative flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1.5 min-w-[58px] sm:min-w-[74px] md:min-w-0 min-h-[48px] sm:min-h-[54px] md:min-h-[38px] px-2 sm:px-2.5 md:px-3 py-1.5 sm:py-2 md:py-1.5 border-t-2 md:border-t md:border md:rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? `${activeColor} md:bg-[#F59E0B]/16 md:border-[#F59E0B]/40 md:text-[#F59E0B] md:shadow-[0_0_14px_rgba(245,158,11,0.16)]`
+                        : 'border-t-transparent md:border-transparent text-[#8CA0AC] md:text-[#A1A1AA] hover:text-[#E2EBEE] md:hover:text-[#F8FAFC] hover:bg-[#0E171D] md:hover:bg-white/[0.06] md:hover:border-white/[0.08]'
+                    }`
+                  : `relative flex flex-col items-center justify-center gap-1 min-w-[58px] sm:min-w-[74px] min-h-[48px] sm:min-h-[54px] px-2 sm:px-2.5 py-1.5 sm:py-2 border-t-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? activeColor
+                        : 'border-t-transparent text-[#8CA0AC] hover:text-[#E2EBEE] hover:bg-[#0E171D]'
+                    }`
+              }
             >
-              <span className="relative flex items-center justify-center">
+              <span className="relative flex items-center justify-center shrink-0">
                 {item.icon}
                 {item.hasActivityDot && (
                   <span
                     aria-hidden="true"
                     className={`absolute -top-1 -right-1.5 w-2 h-2 rounded-full ${
-                      item.accent === 'teal' ? 'bg-[#2BB3C0]' : 'bg-[#F28C28]'
+                      isFloatingPill
+                        ? 'bg-[#F59E0B]'
+                        : item.accent === 'teal'
+                          ? 'bg-[#2BB3C0]'
+                          : 'bg-[#F28C28]'
                     }`}
                   />
                 )}
               </span>
-              <span className="text-[10px] sm:text-[11px] font-medium tracking-[0.02em] leading-none whitespace-nowrap shrink-0">
+              <span className="text-[10px] sm:text-[11px] md:text-xs font-medium tracking-[0.02em] leading-none whitespace-nowrap shrink-0">
                 {item.label}
               </span>
               {item.badge !== undefined && item.badge !== null && item.badge !== '' && (
                 <span
-                  className={`absolute top-1.5 right-1.5 px-1 min-w-[16px] h-[15px] inline-flex items-center justify-center rounded font-mono text-[9px] font-semibold leading-none ${
-                    isActive
-                      ? item.accent === 'teal'
-                        ? 'bg-[#2BB3C0] text-[#070B0E]'
-                        : 'bg-[#F28C28] text-[#070B0E]'
-                      : 'bg-[#16232B] text-[#9EB2BE]'
-                  }`}
+                  className={
+                    isFloatingPill
+                      ? `absolute top-1.5 right-1.5 md:static md:ml-0.5 px-1.5 min-w-[16px] h-[16px] inline-flex items-center justify-center rounded-md font-mono text-[10px] font-semibold leading-none ${
+                          isActive
+                            ? 'bg-[#F59E0B] text-[#070B0E]'
+                            : 'bg-white/[0.08] text-zinc-300'
+                        }`
+                      : `absolute top-1.5 right-1.5 px-1 min-w-[16px] h-[15px] inline-flex items-center justify-center rounded font-mono text-[9px] font-semibold leading-none ${
+                          isActive
+                            ? item.accent === 'teal'
+                              ? 'bg-[#2BB3C0] text-[#070B0E]'
+                              : 'bg-[#F28C28] text-[#070B0E]'
+                            : 'bg-[#16232B] text-[#9EB2BE]'
+                        }`
+                  }
                 >
                   {item.badge}
                 </span>

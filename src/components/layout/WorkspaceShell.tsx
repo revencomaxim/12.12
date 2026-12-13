@@ -78,7 +78,7 @@ export interface WorkspaceShellProps {
 }
 
 const PRIMARY_STEPS: Array<{
-  id: Exclude<WorkspaceSection, 'dna' | 'content-studio'>;
+  id: Exclude<WorkspaceSection, 'dna' | 'content-studio' | 'dm-inbox' | 'video-analyzer'>;
   step: string;
   label: string;
   mobileLabel: string;
@@ -202,6 +202,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
   const isVideoRadarVisible =
     activeSection === 'discover' && activeSubTabs.discover === 'videoradar';
+  const isCarouselsSection =
+    activeSection === 'studio' && activeSubTabs.studio === 'carousels';
   const shiftForRightAgentDrawer = aiAgentOpen && !fullBleedDesktopCanvas;
 
   const headerResetCompositeKey = `${activeSection}:${currentSubTabId}:${fullViewportContent ? '1' : '0'}:${resetHeaderKey || ''}`;
@@ -551,6 +553,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                         );
                       })}
                     </div>
+                  ) : isCarouselsSection ? (
+                    desktopHelperSlot ? (
+                      <div
+                        data-testid="desktop-personal-helper-slot"
+                        className="flex justify-center pointer-events-none"
+                      >
+                        {desktopHelperSlot}
+                      </div>
+                    ) : null
                   ) : (
                     <div
                       data-testid="desktop-floating-section-pill"
@@ -878,7 +889,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           )}
 
           {/* Desktop-only (>= 768px) Centered Named Personal AI Helper Pill (Normal Scrolled Pages) */}
-          {desktopHelperSlot && !fullViewportContent && !fullBleedDesktopCanvas && (
+          {desktopHelperSlot && !isCarouselsSection && !fullViewportContent && !fullBleedDesktopCanvas && (
             <div
               data-testid="desktop-personal-helper-slot"
               className={`hidden md:flex justify-center w-full relative z-[35] pt-0.5 pb-1.5 pointer-events-none transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
@@ -904,17 +915,21 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   ? `flex-1 min-h-0 flex flex-col overflow-hidden pt-[var(--workspace-header-h,64px)] data-[header-hidden=true]:pt-0 transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
                       shiftForRightAgentDrawer
                         ? 'md:pl-24 md:pr-[452px] xl:pl-24 xl:pr-[452px]'
-                        : 'md:pl-36 md:pr-6 xl:px-36'
+                        : isCarouselsSection
+                          ? 'md:pl-28 md:pr-6'
+                          : 'md:pl-36 md:pr-6 xl:px-36'
                     }`
                   : `min-w-0 flex flex-col transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
                       shiftForRightAgentDrawer
                         ? 'md:pl-24 md:pr-[452px] xl:pl-24 xl:pr-[452px]'
-                        : 'md:pl-36 md:pr-6 xl:px-36'
+                        : isCarouselsSection
+                          ? 'md:pl-28 md:pr-6 xl:px-32'
+                          : 'md:pl-36 md:pr-6 xl:px-36'
                     }`
             }
           >
             {/* Desktop-only (>= 768px) Centered Named Personal AI Helper Pill (Non-Full-Bleed Full-Viewport Studio Views) */}
-            {desktopHelperSlot && fullViewportContent && !fullBleedDesktopCanvas && (
+            {desktopHelperSlot && !isCarouselsSection && fullViewportContent && !fullBleedDesktopCanvas && (
               <div
                 data-testid="desktop-personal-helper-slot"
                 className="hidden md:flex justify-center shrink-0 w-full relative z-[35] pt-0.5 pb-1.5 pointer-events-none"

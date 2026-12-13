@@ -1,4 +1,4 @@
-const DEFAULT_ADMIN_EMAILS = ['aiorevenco@gmail.com'] as const;
+const DEFAULT_ADMIN_EMAILS = ['aiorevenco@gmail.com', 'maximrevencode@gmail.com'] as const;
 
 function parseEnvAdminEmails(rawEnv?: string | null): string[] {
   if (!rawEnv || typeof rawEnv !== 'string') return [];

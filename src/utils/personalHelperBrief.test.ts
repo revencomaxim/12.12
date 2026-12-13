@@ -186,3 +186,78 @@ test('buildPersonalHelperBrief returns welcoming empty cue for brand-new workspa
   });
   assert.equal(caughtUp.headlineCue, 'All clear today · Tomorrow: 1 item planned');
 });
+
+test('buildPersonalHelperBrief computes Mon-Sun local weeklyGoalStatus for planned posts and includes preferredFilmingDays', () => {
+  // Dec 13, 2026 is a Sunday (Mon Dec 7 -> Sun Dec 13)
+  const sundayLocal = new Date(2026, 11, 13, 10, 0, 0);
+  const calendarItems: CalendarPlanItem[] = [
+    {
+      id: 'p-mon',
+      dateKey: '2026-12-07', // Monday in same Mon-Sun week
+      title: 'Monday Reel',
+      category: 'post',
+      priority: 'normal',
+      completed: true,
+      createdAt: '2026-12-07T08:00:00.000Z',
+      updatedAt: '2026-12-07T08:00:00.000Z',
+    },
+    {
+      id: 'p-sun',
+      dateKey: '2026-12-13', // Sunday in same Mon-Sun week
+      title: 'Sunday Carousel',
+      category: 'post',
+      priority: 'normal',
+      completed: false,
+      createdAt: '2026-12-13T08:00:00.000Z',
+      updatedAt: '2026-12-13T08:00:00.000Z',
+    },
+    {
+      id: 'f-wed',
+      dateKey: '2026-12-09', // film item should NOT count toward post goal
+      title: 'Film B-Roll',
+      category: 'film',
+      priority: 'normal',
+      completed: false,
+      createdAt: '2026-12-09T08:00:00.000Z',
+      updatedAt: '2026-12-09T08:00:00.000Z',
+    },
+    {
+      id: 'p-next-mon',
+      dateKey: '2026-12-14', // Next Monday -> outside Mon Dec 7 - Sun Dec 13 week
+      title: 'Next Week Post',
+      category: 'post',
+      priority: 'normal',
+      completed: false,
+      createdAt: '2026-12-14T08:00:00.000Z',
+      updatedAt: '2026-12-14T08:00:00.000Z',
+    },
+    {
+      id: 'p-prev-sun',
+      dateKey: '2026-12-06', // Prior Sunday -> outside Mon Dec 7 - Sun Dec 13 week
+      title: 'Last Week Post',
+      category: 'post',
+      priority: 'normal',
+      completed: true,
+      createdAt: '2026-12-06T08:00:00.000Z',
+      updatedAt: '2026-12-06T08:00:00.000Z',
+    },
+  ];
+
+  const brief = buildPersonalHelperBrief({
+    helperName: 'Nova',
+    dueReminders: [],
+    scripts: [],
+    carousels: [],
+    calendarItems,
+    pulseWinner: null,
+    hasBrandDna: true,
+    weeklyPostingGoal: 4,
+    preferredFilmingDays: ['Tue', 'Thu'],
+    now: sundayLocal,
+  });
+
+  assert.equal(brief.weeklyGoalStatus?.label, '2 / 4 planned this week');
+  assert.ok(brief.chatBriefContext.includes('Weekly Posting Goal: 2 / 4 planned this week'));
+  assert.ok(brief.chatBriefContext.includes('Preferred Filming Days: Tue, Thu'));
+});
+

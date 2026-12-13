@@ -66,6 +66,8 @@ import {
   type CreatorMemoryStore,
 } from '../utils/creatorMemoryUtils';
 import { sanitizeIdeaNoteForStorage } from '../utils/notesUtils';
+import type { CreatorProfileCollection } from '../types/creatorPersonalization';
+import { hydrateProfileCollection } from '../utils/creatorProfiles';
 
 export interface WorkspaceCloudState {
   productionSettings: ProductionSettings;
@@ -80,6 +82,7 @@ export interface WorkspaceCloudState {
   carouselFavorites?: CarouselFavorites;
   creatorMemory?: CreatorMemoryStore;
   instagramPulse?: InstagramDailyPulseState | null;
+  creatorProfiles?: CreatorProfileCollection | null;
   lastActivity: ResumeActivityRecord | null;
   exportHistory: GoogleDocExportResult[];
   updatedAt: string;
@@ -199,21 +202,48 @@ async function cloudSqlFetch<T>(
   return data;
 }
 
+type LocalSnapshotPatcher = (
+  op: 'upsert' | 'delete',
+  collectionName: string,
+  recordId: string,
+  payload?: Record<string, unknown>
+) => void;
+
+const activeSnapshotPatchers = new Set<LocalSnapshotPatcher>();
+
+function notifyLocalSnapshotPatch(
+  op: 'upsert' | 'delete',
+  collectionName: string,
+  recordId: string,
+  payload?: Record<string, unknown>
+): void {
+  for (const patcher of activeSnapshotPatchers) {
+    try {
+      patcher(op, collectionName, recordId, payload);
+    } catch {
+      // ignore subscriber patch errors
+    }
+  }
+}
+
 async function upsertRecord(
   collectionName: string,
   recordId: string,
   payload: Record<string, unknown>
 ): Promise<void> {
+  const cleanPayload = stripUndefinedDeep(payload) as Record<string, unknown>;
+  notifyLocalSnapshotPatch('upsert', collectionName, recordId, cleanPayload);
   await cloudSqlFetch(
     `/api/studio-sync/records/${encodeURIComponent(collectionName)}/${encodeURIComponent(recordId)}`,
     {
       method: 'PUT',
-      body: { payload: stripUndefinedDeep(payload) },
+      body: { payload: cleanPayload },
     }
   );
 }
 
 async function deleteRecord(collectionName: string, recordId: string): Promise<void> {
+  notifyLocalSnapshotPatch('delete', collectionName, recordId);
   await cloudSqlFetch(
     `/api/studio-sync/records/${encodeURIComponent(collectionName)}/${encodeURIComponent(recordId)}`,
     {
@@ -725,6 +755,9 @@ function normalizeWorkspaceSettings(
       ...(data.instagramPulse
         ? { instagramPulse: sanitizeInstagramPulseForCloud(data.instagramPulse) }
         : {}),
+      ...(data.creatorProfiles && typeof data.creatorProfiles === 'object'
+        ? { creatorProfiles: hydrateProfileCollection(data.creatorProfiles) }
+        : {}),
       lastActivity: (data.lastActivity as ResumeActivityRecord | null) ?? null,
       exportHistory: Array.isArray(data.exportHistory)
         ? (data.exportHistory as GoogleDocExportResult[])
@@ -765,6 +798,9 @@ function normalizeWorkspaceSettings(
       : {}),
     ...(data.instagramPulse
       ? { instagramPulse: sanitizeInstagramPulseForCloud(data.instagramPulse) }
+      : {}),
+    ...(data.creatorProfiles && typeof data.creatorProfiles === 'object'
+      ? { creatorProfiles: hydrateProfileCollection(data.creatorProfiles) }
       : {}),
     lastActivity: (data.lastActivity as ResumeActivityRecord | null) ?? null,
     exportHistory: Array.isArray(data.exportHistory)
@@ -812,6 +848,23 @@ export function subscribeToUserCloudData(
     carouselPhotos: [],
     totalRecords: 0,
   };
+
+  const applyLocalPatch: LocalSnapshotPatcher = (op, collectionName, recordId, payload) => {
+    if (closed) return;
+    const list = currentSnapshot.collections[collectionName] || [];
+    if (op === 'upsert' && payload) {
+      const idx = list.findIndex((item) => String(item.id || '') === recordId);
+      currentSnapshot.collections[collectionName] =
+        idx >= 0
+          ? list.map((item, i) => (i === idx ? payload : item))
+          : [payload, ...list];
+    } else if (op === 'delete') {
+      currentSnapshot.collections[collectionName] = list.filter(
+        (item) => String(item.id || '') !== recordId
+      );
+    }
+  };
+  activeSnapshotPatchers.add(applyLocalPatch);
 
   const emitCollection = (col: string) => {
     const rawList = currentSnapshot.collections[col] || [];
@@ -1074,6 +1127,7 @@ export function subscribeToUserCloudData(
 
   return () => {
     closed = true;
+    activeSnapshotPatchers.delete(applyLocalPatch);
     clearTimers();
     if (ws) {
       try {

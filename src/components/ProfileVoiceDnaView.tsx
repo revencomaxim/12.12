@@ -1,27 +1,111 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { AuthUser as User } from '../types/auth';
 import {
+  Activity,
+  Bot,
+  Calendar,
+  Camera,
   Check,
   Compass,
+  Copy,
+  Edit3,
   Globe,
   HelpCircle,
   Inbox,
+  Layers,
   Loader2,
   LogIn,
   LogOut,
+  Mic,
   Palette,
+  Plus,
   RefreshCw,
   Settings,
+  Shield,
   Sparkles,
+  Star,
+  Trash2,
   UserCheck,
+  X,
 } from 'lucide-react';
 import { VoiceDnaSettingsTab } from './VoiceDnaSettingsTab';
+import { CreatorVisualKitPreview } from './CreatorVisualKitPreview';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { CreatorProfile } from '../utils/onboardingUtils';
 import type { VoiceDnaProfile } from '../utils/voiceDnaUtils';
 import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
 import type { BrandProfile } from '../types/aiBoard';
 import { normalizeBrandIdentity, type BrandIdentityProfile } from '../utils/brandDnaUtils';
+import { CAROUSEL_FONT_COMBINATIONS } from '../utils/carouselPhotoUtils';
+import {
+  ACTIVE_PLATFORM_OPTIONS,
+  CONTENT_OUTPUT_LANGUAGE_PRESETS,
+  DEFAULT_CREATOR_PERSONALIZATION,
+  EDITING_SOFTWARE_OPTIONS,
+  GEAR_PRIMARY_FORMAT_OPTIONS,
+  LIGHTING_STYLE_PRESETS,
+  WEEKDAY_CODES,
+  type ActivePlatformId,
+  type CoachingStyle,
+  type CreatorPersonalization,
+  type CreatorProfileCollection,
+  type CreatorProfileRecord,
+  type DefaultRuntimeSec,
+  type DefaultStartPageId,
+  type DmAutopilotMode,
+  type GearPrimaryFormat,
+  type HashtagStrategy,
+  type IgListFormat,
+  type SavedCtaItem,
+  type SavedCtaType,
+  type ScrimIntensity,
+  type SpeakingPaceWpm,
+  type VisualKitAspectRatio,
+  type VisualKitSlideCount,
+  type WeekdayCode,
+} from '../types/creatorPersonalization';
+import {
+  hydrateCreatorProfileRecord,
+  normalizeWatermarkHandle,
+  sanitizeTabooWords,
+} from '../utils/creatorProfiles';
+
+type DnaPersonalizationSubTab =
+  | 'identity-voice'
+  | 'gear-format'
+  | 'visual-kit'
+  | 'channels-rhythm'
+  | 'ai-workspace';
+
+const SUB_PILL_TABS: readonly {
+  id: DnaPersonalizationSubTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'identity-voice', label: 'Identity & Voice', icon: UserCheck },
+  { id: 'gear-format', label: 'Gear & Format', icon: Camera },
+  { id: 'visual-kit', label: 'Visual Kit', icon: Palette },
+  { id: 'channels-rhythm', label: 'Channels & Rhythm', icon: Calendar },
+  { id: 'ai-workspace', label: 'AI & Workspace', icon: Bot },
+];
+
+const QUICK_TABOO_SUGGESTIONS = [
+  'game-changer',
+  'unlock',
+  'crush it',
+  'secret hack',
+  'delve',
+  'mind-blowing',
+  'skyrocket',
+];
+
+const CTA_TYPE_LABELS: Record<SavedCtaType, string> = {
+  dm_keyword: 'DM Keyword',
+  link: 'Link in Bio',
+  newsletter: 'Newsletter',
+  follow: 'Follow / Save',
+  custom: 'Custom CTA',
+};
 
 interface ProfileVoiceDnaViewProps {
   user: User | null;
@@ -50,6 +134,16 @@ interface ProfileVoiceDnaViewProps {
   onOpenFullSettings: () => void;
   onStartTour: () => void;
   onOpenDmInbox: () => void;
+  profileCollection?: CreatorProfileCollection;
+  activeProfileRecord?: CreatorProfileRecord | null;
+  onSaveProfileRecord?: (record: CreatorProfileRecord) => Promise<void>;
+  onSwitchProfile?: (profileId: string) => Promise<void>;
+  onCreateProfile?: (name: string, niche?: string, instagramHandle?: string) => Promise<void>;
+  onDuplicateProfile?: (profileId: string) => Promise<void>;
+  onRenameProfile?: (profileId: string, nextName: string) => Promise<void>;
+  onDeleteProfile?: (profileId: string) => Promise<void>;
+  canViewSystemStatus?: boolean;
+  onOpenSystemStatus?: () => void;
 }
 
 export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
@@ -73,36 +167,253 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   onOpenFullSettings,
   onStartTour,
   onOpenDmInbox,
+  profileCollection,
+  activeProfileRecord,
+  onSaveProfileRecord,
+  onSwitchProfile,
+  onCreateProfile,
+  onDuplicateProfile,
+  onRenameProfile,
+  onDeleteProfile,
+  canViewSystemStatus = false,
+  onOpenSystemStatus,
 }) => {
   const { language, setLanguage, supportedLanguages } = useLanguage();
+  const [activeSubTab, setActiveSubTab] =
+    useState<DnaPersonalizationSubTab>('identity-voice');
+
+  const resolvedRecord: CreatorProfileRecord = useMemo(() => {
+    if (activeProfileRecord) return activeProfileRecord;
+    return hydrateCreatorProfileRecord(
+      {
+        id: 'profile-primary',
+        brandIdentity: normalizeBrandIdentity(
+          creatorProfile?.brandIdentity,
+          creatorProfile,
+          activeBrand
+        ),
+        personalHelperName,
+        voiceDna,
+        creatorMemory,
+      },
+      1,
+      { creatorProfile, activeBrand }
+    );
+  }, [activeProfileRecord, creatorProfile, activeBrand, personalHelperName, voiceDna, creatorMemory]);
+
+  const [draft, setDraft] = useState<CreatorProfileRecord>(resolvedRecord);
+  const [isDirty, setIsDirty] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Sync draft when active profile switches or external hydration finishes without pending edits
+  useEffect(() => {
+    setDraft(resolvedRecord);
+    setIsDirty(false);
+    setSaveError(null);
+  }, [resolvedRecord.id, resolvedRecord.updatedAt]);
+
+  // Multi-profile modals/inline drawers
+  const [newProfileModalOpen, setNewProfileModalOpen] = useState(false);
+  const [newProfileName, setNewProfileName] = useState('');
+  const [newProfileNiche, setNewProfileNiche] = useState('');
+  const [newProfileHandle, setNewProfileHandle] = useState('');
+  const [isRenamingProfile, setIsRenamingProfile] = useState(false);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  // Sub-control inputs
+  const [tabooInput, setTabooInput] = useState('');
+  const [customOutputLang, setCustomOutputLang] = useState('');
+  const [ctaLabelInput, setCtaLabelInput] = useState('');
+  const [ctaTextInput, setCtaTextInput] = useState('');
+  const [ctaTypeInput, setCtaTypeInput] = useState<SavedCtaType>('dm_keyword');
+  const [editingCtaId, setEditingCtaId] = useState<string | null>(null);
+  const [customLightingInput, setCustomLightingInput] = useState('');
+  const [platformGuardNote, setPlatformGuardNote] = useState<string | null>(null);
   const [reanalyzing, setReanalyzing] = useState(false);
   const [reanalyzeNote, setReanalyzeNote] = useState<string | null>(null);
-  const [brandDraft, setBrandDraft] = useState<BrandIdentityProfile>(() =>
-    normalizeBrandIdentity(creatorProfile?.brandIdentity, creatorProfile, activeBrand)
-  );
-  const [helperNameDraft, setHelperNameDraft] = useState<string>(personalHelperName);
-  const [brandSavedAt, setBrandSavedAt] = useState<string | null>(null);
-  const [isSavingBrand, setIsSavingBrand] = useState(false);
-  const [brandSaveError, setBrandSaveError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setBrandDraft(normalizeBrandIdentity(creatorProfile?.brandIdentity, creatorProfile, activeBrand));
-  }, [creatorProfile, activeBrand]);
+  const profilesList = profileCollection?.profiles || [resolvedRecord];
+  const canDeleteProfile = profilesList.length > 1;
 
-  useEffect(() => {
-    setHelperNameDraft(personalHelperName);
-  }, [personalHelperName]);
+  const updateDraft = (updater: (prev: CreatorProfileRecord) => CreatorProfileRecord) => {
+    setDraft((prev) => updater(prev));
+    setIsDirty(true);
+    setSavedNotice(null);
+    setSaveError(null);
+  };
 
-  const activeNiche =
-    creatorProfile?.radarProfile?.nicheLabel ||
-    creatorProfile?.aiContext?.nicheLabel ||
-    creatorProfile?.niche ||
-    'Not calibrated yet';
+  const updatePersonalization = <K extends keyof CreatorPersonalization>(
+    block: K,
+    patch: Partial<CreatorPersonalization[K]>
+  ) => {
+    updateDraft((prev) => ({
+      ...prev,
+      personalization: {
+        ...prev.personalization,
+        [block]: {
+          ...prev.personalization[block],
+          ...patch,
+        },
+      },
+    }));
+  };
 
-  const interestTags: string[] =
-    creatorProfile?.radarProfile?.interestTags ||
-    creatorProfile?.aiContext?.selectedNiches ||
-    [];
+  const handleSaveAll = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      const normalizedWatermark = normalizeWatermarkHandle(
+        draft.personalization.visualKit.watermarkHandle
+      );
+      const cleanRecord: CreatorProfileRecord = {
+        ...draft,
+        name: draft.name.trim() || draft.brandIdentity.brandName.trim() || 'Main Profile',
+        brandIdentity: normalizeBrandIdentity(draft.brandIdentity, creatorProfile, activeBrand),
+        personalization: {
+          ...draft.personalization,
+          visualKit: {
+            ...draft.personalization.visualKit,
+            watermarkHandle: normalizedWatermark,
+          },
+        },
+        updatedAt: new Date().toISOString(),
+      };
+      if (onSaveProfileRecord) {
+        await onSaveProfileRecord(cleanRecord);
+      } else if (onSaveBrandIdentity) {
+        if (onChangePersonalHelperName && cleanRecord.personalHelperName !== personalHelperName) {
+          onChangePersonalHelperName(cleanRecord.personalHelperName);
+        }
+        await onSaveBrandIdentity(cleanRecord.brandIdentity);
+      }
+      setDraft(cleanRecord);
+      setIsDirty(false);
+      setSavedNotice('Saved ✓');
+      window.setTimeout(() => setSavedNotice(null), 3500);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Saved locally, but cloud sync could not complete.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCreateNewProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onCreateProfile || !newProfileName.trim()) return;
+    await onCreateProfile(newProfileName.trim(), newProfileNiche.trim(), newProfileHandle.trim());
+    setNewProfileName('');
+    setNewProfileNiche('');
+    setNewProfileHandle('');
+    setNewProfileModalOpen(false);
+  };
+
+  const handleSubmitRename = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onRenameProfile || !renameDraft.trim()) return;
+    await onRenameProfile(draft.id, renameDraft.trim());
+    setIsRenamingProfile(false);
+  };
+
+  const handleAddTabooWord = (rawWord?: string) => {
+    const candidate = (rawWord ?? tabooInput).trim();
+    if (!candidate) return;
+    const next = sanitizeTabooWords([
+      ...draft.personalization.identityVoice.tabooWords,
+      candidate,
+    ]);
+    updatePersonalization('identityVoice', { tabooWords: next });
+    if (!rawWord) setTabooInput('');
+  };
+
+  const handleRemoveTabooWord = (word: string) => {
+    updatePersonalization('identityVoice', {
+      tabooWords: draft.personalization.identityVoice.tabooWords.filter((w) => w !== word),
+    });
+  };
+
+  const handleSaveCtaItem = () => {
+    const label = ctaLabelInput.trim() || ctaTextInput.trim().slice(0, 30);
+    const text = ctaTextInput.trim();
+    if (!text) return;
+    const existing = draft.personalization.identityVoice.savedCtas;
+    let nextCtas: SavedCtaItem[];
+    if (editingCtaId) {
+      nextCtas = existing.map((c) =>
+        c.id === editingCtaId ? { ...c, label, text, type: ctaTypeInput } : c
+      );
+      setEditingCtaId(null);
+    } else {
+      const created: SavedCtaItem = {
+        id: `cta-${Date.now()}`,
+        label,
+        text,
+        type: ctaTypeInput,
+        ...(existing.length === 0 ? { isDefault: true } : {}),
+      };
+      nextCtas = [...existing, created];
+    }
+    updatePersonalization('identityVoice', { savedCtas: nextCtas });
+    setCtaLabelInput('');
+    setCtaTextInput('');
+  };
+
+  const handleSetDefaultCta = (id: string) => {
+    const nextCtas = draft.personalization.identityVoice.savedCtas.map((c) => ({
+      ...c,
+      isDefault: c.id === id,
+    }));
+    updatePersonalization('identityVoice', { savedCtas: nextCtas });
+  };
+
+  const handleDeleteCta = (id: string) => {
+    const filtered = draft.personalization.identityVoice.savedCtas.filter((c) => c.id !== id);
+    if (filtered.length > 0 && !filtered.some((c) => c.isDefault)) {
+      filtered[0] = { ...filtered[0], isDefault: true };
+    }
+    updatePersonalization('identityVoice', { savedCtas: filtered });
+  };
+
+  const handleTogglePlatform = (platformId: ActivePlatformId) => {
+    const current = draft.personalization.channelsRhythm.activePlatforms;
+    const exists = current.includes(platformId);
+    if (exists && current.length <= 1) {
+      setPlatformGuardNote('Keep at least 1 active platform selected.');
+      window.setTimeout(() => setPlatformGuardNote(null), 2400);
+      return;
+    }
+    setPlatformGuardNote(null);
+    const next = exists
+      ? current.filter((p) => p !== platformId)
+      : [...current, platformId];
+    updatePersonalization('channelsRhythm', { activePlatforms: next });
+  };
+
+  const handleToggleDmFormat = (fmt: GearPrimaryFormat) => {
+    const current = draft.personalization.aiWorkspace.dmPreferredFormats;
+    const exists = current.includes(fmt);
+    if (exists && current.length <= 1) return;
+    updatePersonalization('aiWorkspace', {
+      dmPreferredFormats: exists
+        ? current.filter((f) => f !== fmt)
+        : [...current, fmt],
+    });
+  };
+
+  const handleToggleFilmingDay = (day: WeekdayCode) => {
+    const current = draft.personalization.channelsRhythm.preferredFilmingDays;
+    updatePersonalization('channelsRhythm', {
+      preferredFilmingDays: current.includes(day)
+        ? current.filter((d) => d !== day)
+        : [...current, day],
+    });
+  };
 
   const handleReanalyze = async () => {
     if (!onReanalyzeRadarProfile || reanalyzing) return;
@@ -114,363 +425,1827 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
         `Updated niche "${res.nicheLabel}" (${res.interestTags.length} interests, ${res.count} seeded Reels).`
       );
     } catch (err) {
-      setReanalyzeNote(
-        err instanceof Error ? err.message : 'Re-analysis failed.'
-      );
+      setReanalyzeNote(err instanceof Error ? err.message : 'Re-analysis failed.');
     } finally {
       setReanalyzing(false);
     }
   };
 
-  const handleSaveBrandDna = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!onSaveBrandIdentity || isSavingBrand) return;
-    const cleaned = normalizeBrandIdentity(brandDraft, creatorProfile, activeBrand);
-    setBrandDraft(cleaned);
-    setIsSavingBrand(true);
-    setBrandSaveError(null);
-    try {
-      if (onChangePersonalHelperName && helperNameDraft.trim() !== personalHelperName) {
-        onChangePersonalHelperName(helperNameDraft);
-      }
-      await onSaveBrandIdentity(cleaned);
-      setBrandSavedAt('Brand DNA saved & synced across AI Agent, Script Studio, and Video Analyzer.');
-      window.setTimeout(() => setBrandSavedAt(null), 3500);
-    } catch (err) {
-      setBrandSaveError(
-        err instanceof Error ? err.message : 'Saved locally, but cloud sync could not complete.'
-      );
-    } finally {
-      setIsSavingBrand(false);
-    }
-  };
+  const activeNicheDisplay =
+    draft.niche ||
+    creatorProfile?.radarProfile?.nicheLabel ||
+    creatorProfile?.aiContext?.nicheLabel ||
+    creatorProfile?.niche ||
+    'Not calibrated yet';
+
+  const interestTags: string[] =
+    draft.radarProfile?.interestTags ||
+    creatorProfile?.radarProfile?.interestTags ||
+    creatorProfile?.aiContext?.selectedNiches ||
+    [];
+
+  const idVoice = draft.personalization.identityVoice;
+  const gear = draft.personalization.gearFormat;
+  const visualKit = draft.personalization.visualKit;
+  const channels = draft.personalization.channelsRhythm;
+  const aiWs = draft.personalization.aiWorkspace;
+
+  const isPresetOutputLang = (
+    CONTENT_OUTPUT_LANGUAGE_PRESETS as readonly string[]
+  ).includes(idVoice.contentOutputLanguage);
+
+  const isPresetLighting = (LIGHTING_STYLE_PRESETS as readonly string[]).includes(
+    gear.lightingStyle
+  );
+
+  const mixTotal =
+    channels.contentMix.attract +
+    channels.contentMix.nurture +
+    channels.contentMix.positioning;
 
   return (
     <main
       data-testid="profile-voice-dna-view"
-      className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6"
+      className="relative w-full max-w-[1180px] mx-auto px-4 sm:px-6 md:pl-36 md:pr-8 py-6 md:py-8 space-y-6"
     >
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#222B35]">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-[#E89D3C]" />
-            <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-              CREATOR CALIBRATION &amp; BRAND DNA
-            </span>
-          </div>
-          <h1 className="font-title text-[22px] font-semibold text-[#F3F5F7]">
-            Profile &amp; Brand DNA
-          </h1>
-          <p className="text-[13px] text-[#8D99A6]">
-            Define your Brand Identity, Voice DNA cadence, niche calibration, and account settings. Everything saved here powers the AI Agent, Script Studio, and Video Analyzer.
-          </p>
-        </div>
+      {/* Subtle Obsidian ambient glow behind main header */}
+      <div className="pointer-events-none fixed inset-x-0 top-12 flex justify-center overflow-hidden opacity-35 -z-10">
+        <div className="h-56 w-[42rem] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(245,158,11,0.14)_0%,rgba(34,211,238,0.08)_45%,transparent_72%)] blur-3xl" />
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenDmInbox}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#13181E] border border-[#222B35] hover:border-[#1D4D57] text-[12px] font-medium text-[#D6DEE6] active:scale-[0.97] cursor-pointer"
-          >
-            <Inbox className="w-3.5 h-3.5 text-[#38B27A]" />
-            <span>DM Inbox</span>
-          </button>
-          <button
-            type="button"
-            onClick={onStartTour}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#D6DEE6] active:scale-[0.97] cursor-pointer"
-          >
-            <HelpCircle className="w-3.5 h-3.5 text-[#E89D3C]" />
-            <span>Replay Tour</span>
-          </button>
-          <button
-            type="button"
-            data-testid="profile-open-full-settings-btn"
-            onClick={onOpenFullSettings}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#E89D3C] text-[#0B0E11] text-[12px] font-semibold active:scale-[0.97] cursor-pointer"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            <span>All Studio Settings</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Brand Identity & Creative DNA Card (Folded cleanly from standalone Brands UI) */}
-      <section
-        data-testid="profile-brand-identity-section"
-        className="bg-[#13181E] border border-[#222B35] hover:border-[#2E3A47] transition-all duration-200 rounded-[10px] p-5 space-y-4"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#222B35]">
-          <div className="flex items-center gap-2">
-            <Palette className="w-4 h-4 text-[#E89D3C]" />
-            <div>
-              <h2 className="font-label text-[14px] font-bold uppercase tracking-[0.06em] text-[#F3F5F7]">
-                BRAND IDENTITY &amp; DNA
-              </h2>
-              <p className="text-[12px] text-[#8D99A6]">
-                Injected automatically into AI Agent prompts, Script Studio drafts, and Video Analyzer remixes.
-              </p>
+      {/* Floating-Glass Header + Multi-Profile Switcher Bar */}
+      <header className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.45)] space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-amber-400 whitespace-nowrap">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>CREATOR DNA · PERSONALIZATION ENGINE</span>
             </div>
-          </div>
-          {brandSavedAt && (
-            <span
-              data-testid="brand-dna-saved-badge"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#123138] border border-[#1D4D57] text-[11px] font-medium text-[#38B27A]"
-            >
-              <Check className="w-3.5 h-3.5" />
-              Saved
-            </span>
-          )}
-        </div>
-
-        <form onSubmit={handleSaveBrandDna} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <label className="block space-y-1.5">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                Brand Name
-              </span>
-              <input
-                type="text"
-                data-testid="brand-dna-name-input"
-                value={brandDraft.brandName}
-                onChange={(e) => setBrandDraft((p) => ({ ...p, brandName: e.target.value }))}
-                placeholder="e.g. Revenco Film Lab"
-                className="w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:border-[#E89D3C] focus:outline-none"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                Target Audience
-              </span>
-              <input
-                type="text"
-                data-testid="brand-dna-audience-input"
-                value={brandDraft.targetAudience}
-                onChange={(e) => setBrandDraft((p) => ({ ...p, targetAudience: e.target.value }))}
-                placeholder="e.g. Solo filmmakers, founders & creators scaling short-form"
-                className="w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:border-[#E89D3C] focus:outline-none"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                Positioning
-              </span>
-              <textarea
-                rows={2}
-                data-testid="brand-dna-positioning-input"
-                value={brandDraft.positioning}
-                onChange={(e) => setBrandDraft((p) => ({ ...p, positioning: e.target.value }))}
-                placeholder="What makes your perspective unmistakable in 1–2 sentences?"
-                className="w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:border-[#E89D3C] focus:outline-none resize-none"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                Visual / Creative Vibe
-              </span>
-              <textarea
-                rows={2}
-                data-testid="brand-dna-visual-vibe-input"
-                value={brandDraft.visualVibe}
-                onChange={(e) => setBrandDraft((p) => ({ ...p, visualVibe: e.target.value }))}
-                placeholder="e.g. Warm tungsten rim light, dark obsidian frames, crisp B-roll proof"
-                className="w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:border-[#E89D3C] focus:outline-none resize-none"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                Core Offers / Products
-              </span>
-              <input
-                type="text"
-                data-testid="brand-dna-offers-input"
-                value={brandDraft.coreOffers}
-                onChange={(e) => setBrandDraft((p) => ({ ...p, coreOffers: e.target.value }))}
-                placeholder="e.g. Creator Studio Membership, Color LUT Pack, 1:1 Advisory"
-                className="w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:border-[#E89D3C] focus:outline-none"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                Tone of Voice
-              </span>
-              <input
-                type="text"
-                data-testid="brand-dna-tone-input"
-                value={brandDraft.toneOfVoice}
-                onChange={(e) => setBrandDraft((p) => ({ ...p, toneOfVoice: e.target.value }))}
-                placeholder="e.g. Direct, calm authority, zero-fluff, tactile specificity"
-                className="w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:border-[#E89D3C] focus:outline-none"
-              />
-            </label>
-
-            {onChangePersonalHelperName && (
-              <label className="block space-y-1.5 md:col-span-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-                    Personal AI Helper Name
-                  </span>
-                  <span className="text-[11px] text-[#64748B]">
-                    Appears in your top Daily Brief pill &amp; AI Agent context
-                  </span>
-                </div>
-                <input
-                  type="text"
-                  maxLength={24}
-                  data-testid="brand-dna-helper-name-input"
-                  value={helperNameDraft}
-                  onChange={(e) => setHelperNameDraft(e.target.value)}
-                  onBlur={() => {
-                    onChangePersonalHelperName(helperNameDraft);
-                  }}
-                  placeholder="e.g. Poppy, Max, Tom, AI"
-                  className="w-full sm:max-w-xs rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:border-[#E89D3C] focus:outline-none"
-                />
-              </label>
-            )}
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#F8FAFC] truncate">
+              {draft.name || 'Creator Profile'}
+            </h1>
+            <p className="text-xs sm:text-[13px] text-[#94A3B8] max-w-2xl leading-relaxed">
+              Every block saved here adapts Script Studio, Hook Bank, Carousels, Sounds, Repurpose, Personal AI Helper, and Instagram DM Auto-Pilot.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            {brandSaveError ? (
-              <span className="text-[12px] text-[#FCA5A5]">{brandSaveError}</span>
-            ) : brandSavedAt ? (
-              <span className="text-[12px] text-[#38B27A]">{brandSavedAt}</span>
-            ) : (
-              <span className="text-[12px] text-[#8D99A6]">
-                Updates persist locally &amp; to cloud sync automatically.
-              </span>
-            )}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
-              type="submit"
-              data-testid="save-brand-dna-btn"
-              disabled={isSavingBrand}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-[#E89D3C] text-[#0B0E11] text-[12px] font-semibold hover:opacity-90 active:scale-[0.97] disabled:opacity-60 cursor-pointer"
+              type="button"
+              onClick={onOpenDmInbox}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-cyan-400/40 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
             >
-              {isSavingBrand ? (
+              <Inbox className="w-3.5 h-3.5 text-cyan-400" />
+              <span>DM Inbox</span>
+            </button>
+            <button
+              type="button"
+              onClick={onStartTour}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-amber-400/40 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
+              <span>Replay Tour</span>
+            </button>
+            <button
+              type="button"
+              data-testid="profile-open-full-settings-btn"
+              onClick={onOpenFullSettings}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
+            >
+              <Settings className="w-3.5 h-3.5 text-[#94A3B8]" />
+              <span>Studio Settings</span>
+            </button>
+            <button
+              type="button"
+              data-testid="save-brand-dna-btn"
+              disabled={isSaving}
+              onClick={() => void handleSaveAll()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-[#090B0E] text-xs font-semibold shadow-[0_0_24px_rgba(245,158,11,0.3)] active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
+            >
+              {isSaving ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   <span>Saving…</span>
                 </>
               ) : (
                 <>
+                  {isDirty && (
+                    <span
+                      data-testid="profile-unsaved-dot"
+                      className="w-2 h-2 rounded-full bg-[#090B0E] animate-pulse"
+                    />
+                  )}
                   <Check className="w-3.5 h-3.5" />
-                  <span>Save Brand DNA</span>
+                  <span>{savedNotice || 'Save Profile'}</span>
                 </>
               )}
             </button>
           </div>
-        </form>
-      </section>
+        </div>
 
-      {/* Top Grid: Niche & VideoRadar Calibration + Account & Preferences */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <section className="lg:col-span-7 bg-[#13181E] border border-[#222B35] rounded-[10px] p-5 space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#E89D3C]">
-                ACTIVE NICHE &amp; INTEREST PROFILE
-              </div>
-              <h2 className="text-[16px] font-semibold text-[#F3F5F7] mt-1">
-                {activeNiche}
-              </h2>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {onReanalyzeRadarProfile && (
+        {/* Multi-Profile Switcher & CRUD Pills */}
+        <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#64748B] mr-1">
+              Profiles:
+            </span>
+            {profilesList.map((profile) => {
+              const isSelected = profile.id === draft.id;
+              const showDistinctHandle =
+                Boolean(profile.instagramHandle) &&
+                profile.instagramHandle.trim().toLowerCase() !== profile.name.trim().toLowerCase();
+              return (
                 <button
+                  key={profile.id}
                   type="button"
-                  data-testid="profile-reanalyze-btn"
-                  disabled={reanalyzing}
-                  onClick={() => void handleReanalyze()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#123138] border border-[#1D4D57] hover:border-[#E89D3C] text-[12px] font-medium text-[#F3F5F7] active:scale-[0.97] cursor-pointer disabled:opacity-50"
+                  data-testid={`profile-switch-pill-${profile.id}`}
+                  onClick={() => onSwitchProfile && void onSwitchProfile(profile.id)}
+                  className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'bg-amber-500/18 border border-amber-400/50 text-amber-200 shadow-[0_0_18px_rgba(245,158,11,0.16)]'
+                      : 'bg-white/[0.03] border border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-white/[0.18]'
+                  }`}
                 >
-                  {reanalyzing ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C]" />
-                  ) : (
-                    <RefreshCw className="w-3.5 h-3.5 text-[#38B27A]" />
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isSelected ? 'bg-amber-400' : 'bg-[#475569]'
+                    }`}
+                  />
+                  <span className="truncate max-w-[140px]">{profile.name}</span>
+                  {showDistinctHandle && (
+                    <span className="text-[10px] font-mono text-[#64748B] hidden sm:inline">
+                      {profile.instagramHandle}
+                    </span>
                   )}
-                  <span>Re-analyze Profile &amp; Interests</span>
                 </button>
-              )}
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onCreateProfile && (
               <button
                 type="button"
-                onClick={onRecalibrateProfile}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#C2CBD4] active:scale-[0.97] cursor-pointer"
+                data-testid="profile-create-btn"
+                onClick={() => setNewProfileModalOpen((v) => !v)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-cyan-500/12 border border-cyan-400/30 hover:border-cyan-400/60 text-[11px] font-medium text-cyan-200 cursor-pointer transition-colors"
               >
-                <Compass className="w-3.5 h-3.5" />
-                <span>Recalibrate</span>
+                <Plus className="w-3 h-3" />
+                <span>New Profile</span>
+              </button>
+            )}
+            {onDuplicateProfile && (
+              <button
+                type="button"
+                data-testid="profile-duplicate-btn"
+                onClick={() => void onDuplicateProfile(draft.id)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-[11px] text-[#CBD5E1] cursor-pointer transition-colors"
+              >
+                <Copy className="w-3 h-3" />
+                <span>Duplicate</span>
+              </button>
+            )}
+            {onRenameProfile && (
+              <button
+                type="button"
+                data-testid="profile-rename-btn"
+                onClick={() => {
+                  setRenameDraft(draft.name);
+                  setIsRenamingProfile((v) => !v);
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-[11px] text-[#CBD5E1] cursor-pointer transition-colors"
+              >
+                <Edit3 className="w-3 h-3" />
+                <span>Rename</span>
+              </button>
+            )}
+            {onDeleteProfile && canDeleteProfile && (
+              <button
+                type="button"
+                data-testid="profile-delete-btn"
+                onClick={() => setConfirmDeleteOpen((v) => !v)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/25 hover:border-red-400/60 text-[11px] text-red-300 cursor-pointer transition-colors"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>Delete</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Inline Create / Rename / Delete Popover Strips */}
+        {newProfileModalOpen && (
+          <form
+            onSubmit={(e) => void handleCreateNewProfile(e)}
+            className="rounded-2xl bg-[#090C11] border border-cyan-400/30 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+          >
+            <label className="space-y-1">
+              <span className="text-[11px] text-[#94A3B8]">Profile Name *</span>
+              <input
+                type="text"
+                required
+                value={newProfileName}
+                onChange={(e) => setNewProfileName(e.target.value)}
+                placeholder="e.g. Client Lab or Fitness"
+                className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] text-[#94A3B8]">Instagram Handle</span>
+              <input
+                type="text"
+                value={newProfileHandle}
+                onChange={(e) => setNewProfileHandle(e.target.value)}
+                placeholder="@newhandle"
+                className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] text-[#94A3B8]">Primary Niche</span>
+              <input
+                type="text"
+                value={newProfileNiche}
+                onChange={(e) => setNewProfileNiche(e.target.value)}
+                placeholder="e.g. SaaS Product Growth"
+                className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
+              />
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                className="flex-1 px-3 py-2 rounded-xl bg-cyan-400 text-[#090B0E] text-xs font-semibold cursor-pointer hover:bg-cyan-300"
+              >
+                Create
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewProfileModalOpen(false)}
+                className="p-2 rounded-xl bg-white/[0.05] text-[#94A3B8] hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </form>
+        )}
+
+        {isRenamingProfile && (
+          <form
+            onSubmit={(e) => void handleSubmitRename(e)}
+            className="rounded-2xl bg-[#090C11] border border-amber-400/30 p-3.5 flex flex-wrap items-center gap-2"
+          >
+            <input
+              type="text"
+              required
+              value={renameDraft}
+              onChange={(e) => setRenameDraft(e.target.value)}
+              placeholder="Profile name"
+              className="flex-1 min-w-[200px] rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-amber-400 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-amber-500 text-[#090B0E] text-xs font-semibold cursor-pointer"
+            >
+              Apply Name
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsRenamingProfile(false)}
+              className="px-3 py-2 rounded-xl bg-white/[0.05] text-xs text-[#94A3B8] cursor-pointer"
+            >
+              Cancel
+            </button>
+          </form>
+        )}
+
+        {confirmDeleteOpen && canDeleteProfile && (
+          <div className="rounded-2xl bg-red-500/10 border border-red-500/30 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-red-200">
+              Delete profile <strong>{draft.name}</strong>? Your scripts and boards stay untouched, and your remaining profile becomes active.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDeleteOpen(false);
+                  if (onDeleteProfile) void onDeleteProfile(draft.id);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-red-500 text-white text-xs font-semibold cursor-pointer"
+              >
+                Confirm Delete
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="px-3 py-1.5 rounded-xl bg-white/[0.06] text-xs text-[#CBD5E1] cursor-pointer"
+              >
+                Cancel
               </button>
             </div>
           </div>
+        )}
 
-          {interestTags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {interestTags.map((tag: string) => (
-                <span
-                  key={tag}
-                  className="px-2.5 py-1 rounded-[6px] bg-[#0B0E11] border border-[#222B35] font-mono text-[11px] text-[#C2CBD4]"
-                >
-                  #{tag}
-                </span>
-              ))}
-            </div>
-          )}
+        {saveError && (
+          <div className="rounded-2xl bg-red-500/10 border border-red-500/30 px-4 py-2.5 text-xs text-red-200">
+            {saveError}
+          </div>
+        )}
+      </header>
 
-          {creatorProfile?.radarProfile?.voiceSummary && (
-            <p className="text-[13px] leading-[1.5] text-[#8D99A6] bg-[#0B0E11] border border-[#222B35] rounded-[6px] p-3">
-              {creatorProfile.radarProfile.voiceSummary}
-            </p>
-          )}
+      {/* 5 Floating Glass Sub-Pills Navigation */}
+      <nav
+        aria-label="Creator Personalization Blocks"
+        className="flex justify-center"
+      >
+        <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-3xl md:rounded-full bg-[#0D1117]/95 border border-white/[0.08] shadow-[0_12px_36px_rgba(0,0,0,0.4)]">
+          {SUB_PILL_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeSubTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                data-testid={`dna-subpill-${tab.id}`}
+                onClick={() => setActiveSubTab(tab.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-none cursor-pointer ${
+                  active
+                    ? 'bg-amber-500 text-[#090B0E] font-semibold shadow-[0_0_20px_rgba(245,158,11,0.32)]'
+                    : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.04]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
-          {reanalyzeNote && (
-            <div className="text-[12px] font-mono text-[#38B27A] bg-[#123138]/50 border border-[#1D4D57] rounded-[6px] px-3 py-2">
-              {reanalyzeNote}
-            </div>
-          )}
-        </section>
-
-        <section className="lg:col-span-5 bg-[#13181E] border border-[#222B35] rounded-[10px] p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <div className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
-              ACCOUNT &amp; LANGUAGE
-            </div>
-
-            {user ? (
-              <div className="flex items-center justify-between gap-3 bg-[#0B0E11] border border-[#222B35] rounded-[6px] p-3">
-                <div className="min-w-0">
-                  <div className="text-[13px] font-medium text-[#F3F5F7] truncate">
-                    {user.displayName || user.email || 'Signed-in Creator'}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#8D99A6] truncate">
-                    {user.email || 'Cloud sync enabled'}
-                  </div>
+      {/* ============================================================
+          TAB 1: IDENTITY & VOICE
+          ============================================================ */}
+      {activeSubTab === 'identity-voice' && (
+        <div className="space-y-5">
+          {/* Core Brand Identity + Output Language */}
+          <section
+            data-testid="profile-brand-identity-section"
+            className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/[0.06]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
+                  <UserCheck className="w-4 h-4 text-amber-400" />
                 </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                    Brand Identity &amp; Language
+                  </h2>
+                  <p className="text-xs text-[#94A3B8]">
+                    Your brand voice, offer, Instagram handle, and Content Output Language.
+                  </p>
+                </div>
+              </div>
+              {savedNotice && (
+                <span
+                  data-testid="brand-dna-saved-badge"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs font-medium text-emerald-300"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  {savedNotice}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Brand / Profile Name
+                </span>
+                <input
+                  type="text"
+                  data-testid="brand-dna-name-input"
+                  value={draft.brandIdentity.brandName}
+                  onChange={(e) =>
+                    updateDraft((p) => ({
+                      ...p,
+                      name: e.target.value,
+                      brandIdentity: { ...p.brandIdentity, brandName: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g. Revenco Film Lab"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Instagram Handle
+                </span>
+                <input
+                  type="text"
+                  value={draft.instagramHandle}
+                  onChange={(e) =>
+                    updateDraft((p) => ({ ...p, instagramHandle: e.target.value }))
+                  }
+                  placeholder="@yourhandle"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Target Audience
+                </span>
+                <input
+                  type="text"
+                  data-testid="brand-dna-audience-input"
+                  value={draft.brandIdentity.targetAudience}
+                  onChange={(e) =>
+                    updateDraft((p) => ({
+                      ...p,
+                      brandIdentity: { ...p.brandIdentity, targetAudience: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g. Solo filmmakers, founders & creators scaling short-form"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Primary Niche
+                </span>
+                <input
+                  type="text"
+                  value={draft.niche}
+                  onChange={(e) => updateDraft((p) => ({ ...p, niche: e.target.value }))}
+                  placeholder="e.g. Filmmaking & Visual Storytelling"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Positioning
+                </span>
+                <textarea
+                  rows={2}
+                  data-testid="brand-dna-positioning-input"
+                  value={draft.brandIdentity.positioning}
+                  onChange={(e) =>
+                    updateDraft((p) => ({
+                      ...p,
+                      brandIdentity: { ...p.brandIdentity, positioning: e.target.value },
+                    }))
+                  }
+                  placeholder="What makes your perspective unmistakable in 1–2 sentences?"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none resize-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Visual / Creative Vibe
+                </span>
+                <textarea
+                  rows={2}
+                  data-testid="brand-dna-visual-vibe-input"
+                  value={draft.brandIdentity.visualVibe}
+                  onChange={(e) =>
+                    updateDraft((p) => ({
+                      ...p,
+                      brandIdentity: { ...p.brandIdentity, visualVibe: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g. Warm tungsten rim light, dark obsidian frames, crisp B-roll proof"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none resize-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Core Offers / Products
+                </span>
+                <input
+                  type="text"
+                  data-testid="brand-dna-offers-input"
+                  value={draft.brandIdentity.coreOffers}
+                  onChange={(e) =>
+                    updateDraft((p) => ({
+                      ...p,
+                      brandIdentity: { ...p.brandIdentity, coreOffers: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g. Creator Studio Membership, Color LUT Pack, 1:1 Advisory"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Tone of Voice
+                </span>
+                <input
+                  type="text"
+                  data-testid="brand-dna-tone-input"
+                  value={draft.brandIdentity.toneOfVoice}
+                  onChange={(e) =>
+                    updateDraft((p) => ({
+                      ...p,
+                      brandIdentity: { ...p.brandIdentity, toneOfVoice: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g. Direct, calm authority, zero-fluff, tactile specificity"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Personal AI Helper Name
+                </span>
+                <input
+                  type="text"
+                  maxLength={24}
+                  data-testid="brand-dna-helper-name-input"
+                  value={draft.personalHelperName}
+                  onChange={(e) =>
+                    updateDraft((p) => ({ ...p, personalHelperName: e.target.value }))
+                  }
+                  placeholder="e.g. Poppy, Max, Tom, AI Helper"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                />
+              </label>
+
+              {/* Content Output Language (Strictly separate from Workspace UI Language) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-300">
+                    Content Output Language
+                  </span>
+                  <span className="text-[10px] text-[#64748B]">
+                    AI scripts, hooks &amp; captions only
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CONTENT_OUTPUT_LANGUAGE_PRESETS.map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      data-testid={`content-output-lang-${lang.toLowerCase()}`}
+                      onClick={() =>
+                        updatePersonalization('identityVoice', {
+                          contentOutputLanguage: lang,
+                        })
+                      }
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                        idVoice.contentOutputLanguage === lang
+                          ? 'bg-cyan-400 text-[#090B0E] font-semibold'
+                          : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
+                      }`}
+                    >
+                      {lang}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={!isPresetOutputLang ? idVoice.contentOutputLanguage : customOutputLang}
+                    onChange={(e) => {
+                      setCustomOutputLang(e.target.value);
+                      if (e.target.value.trim()) {
+                        updatePersonalization('identityVoice', {
+                          contentOutputLanguage: e.target.value.trim(),
+                        });
+                      }
+                    }}
+                    placeholder="Or type custom output language (e.g. Dutch)..."
+                    className="w-full rounded-xl border border-white/[0.08] bg-[#07090D] px-3 py-1.5 text-xs text-[#E2E8F0] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Taboo Words + Saved CTAs Library (2 columns on desktop) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {/* Taboo Words */}
+            <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-[#F8FAFC]">
+                  Taboo Words / Never-Say List
+                </h3>
+                <p className="text-xs text-[#94A3B8] mt-0.5">
+                  Stripped &amp; banned across AI Scripts, Hook Bank, Repurpose &amp; DM Auto-Pilot.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  data-testid="taboo-word-input"
+                  value={tabooInput}
+                  onChange={(e) => setTabooInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddTabooWord();
+                    }
+                  }}
+                  placeholder="Add word or phrase to never say..."
+                  className="flex-1 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                />
                 <button
                   type="button"
-                  onClick={() => void onSignOut()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] border border-[#222B35] text-[12px] text-[#C2CBD4] hover:text-[#F3F5F7] hover:border-[#E04F4F] active:scale-[0.97] cursor-pointer shrink-0"
+                  data-testid="taboo-word-add-btn"
+                  onClick={() => handleAddTabooWord()}
+                  className="px-3.5 py-2 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/30 cursor-pointer"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign Out</span>
+                  Add
                 </button>
               </div>
-            ) : (
-              <div className="bg-[#0B0E11] border border-[#222B35] rounded-[6px] p-3 space-y-2.5">
-                <div className="text-[12px] text-[#C2CBD4]">
+
+              <div className="flex flex-wrap gap-1.5 min-h-[32px]">
+                {idVoice.tabooWords.length === 0 ? (
+                  <span className="text-xs text-[#64748B] italic">
+                    No taboo words added yet — add clichés below or type your own.
+                  </span>
+                ) : (
+                  idVoice.tabooWords.map((word) => (
+                    <span
+                      key={word}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/12 border border-red-400/30 text-xs text-red-200"
+                    >
+                      <span>{word}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTabooWord(word)}
+                        className="hover:text-white cursor-pointer"
+                        aria-label={`Remove ${word}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-white/[0.06] space-y-1.5">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+                  Quick cliché bans
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_TABOO_SUGGESTIONS.filter(
+                    (s) =>
+                      !idVoice.tabooWords.some((w) => w.toLowerCase() === s.toLowerCase())
+                  ).map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => handleAddTabooWord(suggestion)}
+                      className="px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/[0.08] hover:border-amber-400/40 text-[11px] text-[#94A3B8] hover:text-amber-200 cursor-pointer transition-colors"
+                    >
+                      + {suggestion}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Saved CTAs Library */}
+            <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-semibold text-[#F8FAFC]">Saved CTAs Library</h3>
+                <p className="text-xs text-[#94A3B8] mt-0.5">
+                  1-click insert into captions, Repurpose pinned comments, and carousel end cards.
+                </p>
+              </div>
+
+              <div className="space-y-2 rounded-2xl bg-[#07090D] border border-white/[0.06] p-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={ctaLabelInput}
+                    onChange={(e) => setCtaLabelInput(e.target.value)}
+                    placeholder="Short label (e.g. LUT Guide DM)"
+                    className="rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-1.5 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
+                  />
+                  <select
+                    value={ctaTypeInput}
+                    onChange={(e) => setCtaTypeInput(e.target.value as SavedCtaType)}
+                    className="rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-1.5 text-xs text-[#F8FAFC] focus:border-cyan-400/60 focus:outline-none"
+                  >
+                    {Object.entries(CTA_TYPE_LABELS).map(([k, lbl]) => (
+                      <option key={k} value={k}>
+                        {lbl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    data-testid="saved-cta-text-input"
+                    value={ctaTextInput}
+                    onChange={(e) => setCtaTextInput(e.target.value)}
+                    placeholder='Exact CTA line (e.g. Comment "LIGHT" and I will DM you the setup map)'
+                    className="flex-1 rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-1.5 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    data-testid="saved-cta-save-btn"
+                    onClick={handleSaveCtaItem}
+                    className="px-3.5 py-1.5 rounded-xl bg-cyan-400 text-[#090B0E] text-xs font-semibold hover:bg-cyan-300 cursor-pointer"
+                  >
+                    {editingCtaId ? 'Update' : 'Add CTA'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2 max-h-[210px] overflow-y-auto pr-1">
+                {idVoice.savedCtas.length === 0 ? (
+                  <p className="text-xs text-[#64748B] italic py-2">
+                    No saved CTAs yet — add your DM trigger, newsletter link, or follow CTA above.
+                  </p>
+                ) : (
+                  idVoice.savedCtas.map((cta) => (
+                    <div
+                      key={cta.id}
+                      className="rounded-2xl bg-[#07090D]/90 border border-white/[0.07] p-3 flex items-start justify-between gap-2"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-[#F8FAFC]">
+                            {cta.label}
+                          </span>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.05] text-[#94A3B8]">
+                            {CTA_TYPE_LABELS[cta.type]}
+                          </span>
+                          {cta.isDefault && (
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">
+                              Default
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-[#CBD5E1] break-words">{cta.text}</p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleSetDefaultCta(cta.id)}
+                          title="Set as default CTA"
+                          className={`p-1.5 rounded-xl cursor-pointer transition-colors ${
+                            cta.isDefault
+                              ? 'text-amber-400 bg-amber-500/15'
+                              : 'text-[#64748B] hover:text-amber-300 bg-white/[0.03]'
+                          }`}
+                        >
+                          <Star className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCtaId(cta.id);
+                            setCtaLabelInput(cta.label);
+                            setCtaTextInput(cta.text);
+                            setCtaTypeInput(cta.type);
+                          }}
+                          title="Edit CTA"
+                          className="p-1.5 rounded-xl text-[#64748B] hover:text-white bg-white/[0.03] cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCta(cta.id)}
+                          title="Delete CTA"
+                          className="p-1.5 rounded-xl text-[#64748B] hover:text-red-300 bg-white/[0.03] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          </div>
+
+          {/* VideoRadar Calibration Card */}
+          <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400">
+                  ACTIVE NICHE &amp; VIDEORADAR CALIBRATION
+                </div>
+                <h3 className="text-base font-semibold text-[#F8FAFC] mt-0.5">
+                  {activeNicheDisplay}
+                </h3>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onReanalyzeRadarProfile && (
+                  <button
+                    type="button"
+                    data-testid="profile-reanalyze-btn"
+                    disabled={reanalyzing}
+                    onClick={() => void handleReanalyze()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-cyan-500/12 border border-cyan-400/35 hover:border-cyan-400 text-xs font-medium text-cyan-200 cursor-pointer disabled:opacity-50"
+                  >
+                    {reanalyzing ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5 text-cyan-300" />
+                    )}
+                    <span>Re-analyze Profile &amp; Interests</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onRecalibrateProfile}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-amber-400/40 text-xs font-medium text-[#CBD5E1] cursor-pointer"
+                >
+                  <Compass className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Recalibrate</span>
+                </button>
+              </div>
+            </div>
+
+            {interestTags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {interestTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] font-mono text-[11px] text-[#CBD5E1]"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {reanalyzeNote && (
+              <div className="rounded-2xl bg-cyan-500/10 border border-cyan-400/30 px-3.5 py-2 text-xs text-cyan-200 font-mono">
+                {reanalyzeNote}
+              </div>
+            )}
+          </section>
+
+          {/* Voice DNA & Creator Memory */}
+          <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6">
+            <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-white/[0.06]">
+              <Mic className="w-4 h-4 text-amber-400" />
+              <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                Voice DNA &amp; Creator Memory
+              </h2>
+            </div>
+            <VoiceDnaSettingsTab
+              voiceDna={voiceDna}
+              onUpdateVoiceDna={onUpdateVoiceDna}
+              creatorNiche={draft.niche || creatorProfile?.niche}
+              creatorMemory={creatorMemory}
+              onUpdateCreatorMemory={onUpdateCreatorMemory}
+            />
+          </section>
+        </div>
+      )}
+
+      {/* ============================================================
+          TAB 2: GEAR & FORMAT
+          ============================================================ */}
+      {activeSubTab === 'gear-format' && (
+        <section
+          data-testid="dna-panel-gear-format"
+          className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-6"
+        >
+          <div className="flex items-center gap-2.5 pb-4 border-b border-white/[0.06]">
+            <div className="w-8 h-8 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
+              <Camera className="w-4 h-4 text-amber-400" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                Gear, Speaking Pace &amp; Format Defaults
+              </h2>
+              <p className="text-xs text-[#94A3B8]">
+                Powers Script Studio shot cues, live read-time WPM pacing, Edit Prompt NLE templates, and Sounds format preferences.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label className="block space-y-1.5">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Camera Body
+              </span>
+              <input
+                type="text"
+                value={gear.cameraBody}
+                onChange={(e) => updatePersonalization('gearFormat', { cameraBody: e.target.value })}
+                placeholder="e.g. Sony FX3 or iPhone 16 Pro"
+                className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Primary Lens
+              </span>
+              <input
+                type="text"
+                value={gear.primaryLens}
+                onChange={(e) => updatePersonalization('gearFormat', { primaryLens: e.target.value })}
+                placeholder="e.g. 24mm f/1.4 GM"
+                className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Microphone
+              </span>
+              <input
+                type="text"
+                value={gear.microphone}
+                onChange={(e) => updatePersonalization('gearFormat', { microphone: e.target.value })}
+                placeholder="e.g. DJI Mic 2 / Shure SM7B"
+                className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {/* Lighting Style Presets + Custom */}
+          <div className="space-y-2">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+              Lighting Style
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {LIGHTING_STYLE_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => updatePersonalization('gearFormat', { lightingStyle: preset })}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                    gear.lightingStyle === preset
+                      ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                      : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              value={!isPresetLighting ? gear.lightingStyle : customLightingInput}
+              onChange={(e) => {
+                setCustomLightingInput(e.target.value);
+                if (e.target.value.trim()) {
+                  updatePersonalization('gearFormat', { lightingStyle: e.target.value });
+                }
+              }}
+              placeholder="Or describe your custom lighting setup..."
+              className="w-full sm:max-w-md rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-2 border-t border-white/[0.06]">
+            {/* Editing Software */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Editing Software (NLE)
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {EDITING_SOFTWARE_OPTIONS.map((nle) => (
+                  <button
+                    key={nle}
+                    type="button"
+                    data-testid={`gear-nle-${nle.toLowerCase().replace(/\s+/g, '-')}`}
+                    onClick={() => updatePersonalization('gearFormat', { editingSoftware: nle })}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all ${
+                      gear.editingSoftware === nle
+                        ? 'bg-cyan-400 text-[#090B0E] font-semibold'
+                        : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
+                    }`}
+                  >
+                    {nle}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Default Audio Export Format */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Preferred Audio Download
+              </span>
+              <div className="flex items-center gap-2">
+                {(['wav', 'm4a'] as const).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    data-testid={`gear-audio-${fmt}`}
+                    onClick={() =>
+                      updatePersonalization('gearFormat', { defaultAudioFormat: fmt })
+                    }
+                    className={`flex-1 py-2 px-3 rounded-2xl text-xs font-mono font-semibold cursor-pointer transition-all ${
+                      gear.defaultAudioFormat === fmt
+                        ? 'bg-amber-500 text-[#090B0E]'
+                        : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
+                    }`}
+                  >
+                    .{fmt.toUpperCase()} {fmt === 'wav' ? '(NLE)' : '(Mobile)'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Speaking Pace WPM */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Speaking Pace (Read-Time)
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  { wpm: 125 as SpeakingPaceWpm, label: 'Calm 125' },
+                  { wpm: 150 as SpeakingPaceWpm, label: 'Normal 150' },
+                  { wpm: 175 as SpeakingPaceWpm, label: 'Fast 175' },
+                ]).map((opt) => (
+                  <button
+                    key={opt.wpm}
+                    type="button"
+                    data-testid={`gear-wpm-${opt.wpm}`}
+                    onClick={() =>
+                      updatePersonalization('gearFormat', { speakingPaceWpm: opt.wpm })
+                    }
+                    className={`py-2 px-2 rounded-2xl text-[11px] font-semibold cursor-pointer transition-all ${
+                      gear.speakingPaceWpm === opt.wpm
+                        ? 'bg-cyan-400 text-[#090B0E]'
+                        : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-white/[0.06]">
+            {/* Primary Video Format */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Primary Video Format (New Scripts &amp; Hook Adapt)
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {GEAR_PRIMARY_FORMAT_OPTIONS.map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    data-testid={`gear-format-${fmt.id}`}
+                    onClick={() =>
+                      updatePersonalization('gearFormat', { primaryFormat: fmt.id })
+                    }
+                    className={`text-left rounded-2xl p-3 border transition-all cursor-pointer ${
+                      gear.primaryFormat === fmt.id
+                        ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
+                        : 'bg-[#07090D] border-white/[0.08] text-[#CBD5E1] hover:border-white/[0.2]'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">{fmt.label}</div>
+                    <div className="text-[11px] text-[#94A3B8] mt-0.5">{fmt.hint}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Default Script Runtime */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Default Script Target Length
+              </span>
+              <div className="grid grid-cols-5 gap-2">
+                {([20, 30, 45, 60, 90] as DefaultRuntimeSec[]).map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    data-testid={`gear-runtime-${sec}`}
+                    onClick={() =>
+                      updatePersonalization('gearFormat', { defaultRuntimeSec: sec })
+                    }
+                    className={`py-2.5 rounded-2xl text-xs font-mono font-semibold cursor-pointer transition-all ${
+                      gear.defaultRuntimeSec === sec
+                        ? 'bg-amber-500 text-[#090B0E]'
+                        : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-[#64748B] pt-1">
+                Applies automatically to new scripts, Hook Bank adaptations, and AI drafts without altering existing saved scripts.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ============================================================
+          TAB 3: VISUAL KIT
+          ============================================================ */}
+      {activeSubTab === 'visual-kit' && (
+        <div
+          data-testid="dna-panel-visual-kit"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
+        >
+          <section className="lg:col-span-7 rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-5">
+            <div className="flex items-center gap-2.5 pb-4 border-b border-white/[0.06]">
+              <div className="w-8 h-8 rounded-2xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center">
+                <Layers className="w-4 h-4 text-cyan-400" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                  Carousel &amp; Storyboard Visual Kit
+                </h2>
+                <p className="text-xs text-[#94A3B8]">
+                  Automatically seeds new decks in Carousels without modifying existing saved decks.
+                </p>
+              </div>
+            </div>
+
+            {/* Colors */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Primary Accent Hex
+                </span>
+                <div className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3 py-2">
+                  <input
+                    type="color"
+                    value={visualKit.primaryAccentHex}
+                    onChange={(e) =>
+                      updatePersonalization('visualKit', {
+                        primaryAccentHex: e.target.value.toUpperCase(),
+                      })
+                    }
+                    className="w-7 h-7 rounded-lg bg-transparent border-0 cursor-pointer"
+                  />
+                  <input
+                    type="text"
+                    value={visualKit.primaryAccentHex}
+                    onChange={(e) =>
+                      updatePersonalization('visualKit', { primaryAccentHex: e.target.value })
+                    }
+                    className="flex-1 bg-transparent font-mono text-xs text-[#F8FAFC] focus:outline-none uppercase"
+                  />
+                </div>
+              </label>
+
+              <label className="space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Secondary Accent Hex
+                </span>
+                <div className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3 py-2">
+                  <input
+                    type="color"
+                    value={visualKit.secondaryAccentHex}
+                    onChange={(e) =>
+                      updatePersonalization('visualKit', {
+                        secondaryAccentHex: e.target.value.toUpperCase(),
+                      })
+                    }
+                    className="w-7 h-7 rounded-lg bg-transparent border-0 cursor-pointer"
+                  />
+                  <input
+                    type="text"
+                    value={visualKit.secondaryAccentHex}
+                    onChange={(e) =>
+                      updatePersonalization('visualKit', { secondaryAccentHex: e.target.value })
+                    }
+                    className="flex-1 bg-transparent font-mono text-xs text-[#F8FAFC] focus:outline-none uppercase"
+                  />
+                </div>
+              </label>
+            </div>
+
+            {/* Font Pairing */}
+            <label className="block space-y-1.5">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Carousel Typography Pairing
+              </span>
+              <select
+                data-testid="visual-kit-font-select"
+                value={visualKit.fontPairingId}
+                onChange={(e) =>
+                  updatePersonalization('visualKit', { fontPairingId: e.target.value })
+                }
+                className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] focus:border-cyan-400/60 focus:outline-none"
+              >
+                {(['editorial', 'bold', 'modern', 'warm'] as const).map((cat) => (
+                  <optgroup key={cat} label={cat.toUpperCase()}>
+                    {CAROUSEL_FONT_COMBINATIONS.filter((c) => c.category === cat).map((combo) => (
+                      <option key={combo.id} value={combo.id}>
+                        {combo.name} — {combo.headlineFont} + {combo.bodyFont} ({combo.vibeTag})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+
+            {/* Aspect Ratio & Slide Count & Scrim */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Aspect Ratio
+                </span>
+                <div className="flex gap-1.5">
+                  {(['4:5', '3:4', '16:9'] as VisualKitAspectRatio[]).map((ratio) => (
+                    <button
+                      key={ratio}
+                      type="button"
+                      onClick={() =>
+                        updatePersonalization('visualKit', { defaultAspectRatio: ratio })
+                      }
+                      className={`flex-1 py-2 rounded-xl text-xs font-mono font-semibold cursor-pointer ${
+                        visualKit.defaultAspectRatio === ratio
+                          ? 'bg-cyan-400 text-[#090B0E]'
+                          : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
+                      }`}
+                    >
+                      {ratio}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Default Slides
+                </span>
+                <div className="flex gap-1.5">
+                  {([5, 7, 10] as VisualKitSlideCount[]).map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      onClick={() =>
+                        updatePersonalization('visualKit', { defaultSlideCount: count })
+                      }
+                      className={`flex-1 py-2 rounded-xl text-xs font-mono font-semibold cursor-pointer ${
+                        visualKit.defaultSlideCount === count
+                          ? 'bg-amber-500 text-[#090B0E]'
+                          : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
+                      }`}
+                    >
+                      {count}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Scrim Darkness
+                </span>
+                <div className="flex gap-1.5">
+                  {(['subtle', 'balanced', 'deep'] as ScrimIntensity[]).map((scrim) => (
+                    <button
+                      key={scrim}
+                      type="button"
+                      onClick={() =>
+                        updatePersonalization('visualKit', { scrimIntensity: scrim })
+                      }
+                      className={`flex-1 py-2 rounded-xl text-[11px] capitalize font-medium cursor-pointer ${
+                        visualKit.scrimIntensity === scrim
+                          ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                          : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
+                      }`}
+                    >
+                      {scrim}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Watermark Handle + Toggle */}
+            <div className="pt-2 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <label className="flex-1 space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Watermark Handle
+                </span>
+                <input
+                  type="text"
+                  value={visualKit.watermarkHandle}
+                  onChange={(e) =>
+                    updatePersonalization('visualKit', { watermarkHandle: e.target.value })
+                  }
+                  placeholder="@yourhandle"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updatePersonalization('visualKit', { showWatermark: !visualKit.showWatermark })
+                }
+                className={`mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-medium cursor-pointer transition-all ${
+                  visualKit.showWatermark
+                    ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
+                    : 'bg-white/[0.04] border-white/[0.08] text-[#94A3B8]'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    visualKit.showWatermark ? 'bg-cyan-400' : 'bg-[#475569]'
+                  }`}
+                />
+                <span>Show Watermark on New Decks</span>
+              </button>
+            </div>
+          </section>
+
+          <div className="lg:col-span-5">
+            <CreatorVisualKitPreview
+              visualKit={visualKit}
+              profileName={draft.brandIdentity.brandName || draft.name}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          TAB 4: CHANNELS & RHYTHM
+          ============================================================ */}
+      {activeSubTab === 'channels-rhythm' && (
+        <section
+          data-testid="dna-panel-channels-rhythm"
+          className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-6"
+        >
+          <div className="flex items-center gap-2.5 pb-4 border-b border-white/[0.06]">
+            <div className="w-8 h-8 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
+              <Calendar className="w-4 h-4 text-amber-400" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                Publishing Channels &amp; Weekly Rhythm
+              </h2>
+              <p className="text-xs text-[#94A3B8]">
+                Shapes Repurpose platform pills, IG caption list defaults, schedule times, and your Personal AI Helper weekly progress.
+              </p>
+            </div>
+          </div>
+
+          {/* Active Platforms */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Active Publishing Channels (Min 1)
+              </span>
+              {platformGuardNote && (
+                <span className="text-xs text-amber-300">{platformGuardNote}</span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {ACTIVE_PLATFORM_OPTIONS.map((plat) => {
+                const selected = channels.activePlatforms.includes(plat.id);
+                return (
+                  <button
+                    key={plat.id}
+                    type="button"
+                    data-testid={`channel-platform-${plat.id}`}
+                    onClick={() => handleTogglePlatform(plat.id)}
+                    className={`px-4 py-2 rounded-full text-xs font-medium transition-none cursor-pointer ${
+                      selected
+                        ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                        : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
+                    }`}
+                  >
+                    {plat.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-white/[0.06]">
+            {/* Default IG List Format */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Default IG Caption Format
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { id: 'emoji' as IgListFormat, label: 'Emoji Beats' },
+                  { id: 'steps' as IgListFormat, label: 'Numbered Steps' },
+                  { id: 'minimal' as IgListFormat, label: 'Clean Minimal' },
+                ]).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      updatePersonalization('channelsRhythm', { igListFormat: opt.id })
+                    }
+                    className={`py-2 px-2.5 rounded-2xl text-[11px] sm:text-xs font-medium whitespace-nowrap transition-none cursor-pointer ${
+                      channels.igListFormat === opt.id
+                        ? 'bg-cyan-400 text-[#090B0E] font-semibold'
+                        : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Hashtag Strategy */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Hashtag Strategy
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { id: 'none' as HashtagStrategy, label: 'No Hashtags' },
+                  { id: 'niche_3_5' as HashtagStrategy, label: '3–5 Niche' },
+                  { id: 'full' as HashtagStrategy, label: 'Full Pack' },
+                ]).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      updatePersonalization('channelsRhythm', { hashtagStrategy: opt.id })
+                    }
+                    className={`py-2 px-2.5 rounded-2xl text-[11px] sm:text-xs font-medium whitespace-nowrap transition-none cursor-pointer ${
+                      channels.hashtagStrategy === opt.id
+                        ? 'bg-cyan-400 text-[#090B0E] font-semibold'
+                        : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2 border-t border-white/[0.06]">
+            {/* Weekly Goal Stepper */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Weekly Posting Goal
+              </span>
+              <div className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#07090D] px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePersonalization('channelsRhythm', {
+                      weeklyPostingGoal: Math.max(1, channels.weeklyPostingGoal - 1),
+                    })
+                  }
+                  className="w-8 h-8 rounded-xl bg-white/[0.06] text-white font-semibold hover:bg-white/[0.12] cursor-pointer"
+                >
+                  −
+                </button>
+                <span className="flex-1 text-center font-mono text-sm font-semibold text-amber-300">
+                  {channels.weeklyPostingGoal} posts / wk
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePersonalization('channelsRhythm', {
+                      weeklyPostingGoal: Math.min(14, channels.weeklyPostingGoal + 1),
+                    })
+                  }
+                  className="w-8 h-8 rounded-xl bg-white/[0.06] text-white font-semibold hover:bg-white/[0.12] cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            {/* Default Posting Time */}
+            <label className="space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Default Posting Time
+              </span>
+              <input
+                type="time"
+                value={channels.defaultPostingTime}
+                onChange={(e) =>
+                  updatePersonalization('channelsRhythm', {
+                    defaultPostingTime: e.target.value,
+                  })
+                }
+                className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 font-mono text-sm text-[#F8FAFC] focus:border-amber-400/60 focus:outline-none"
+              />
+            </label>
+
+            {/* Preferred Filming Days */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Preferred Filming Days
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {WEEKDAY_CODES.map((day) => {
+                  const selected = channels.preferredFilmingDays.includes(day);
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => handleToggleFilmingDay(day)}
+                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-mono cursor-pointer ${
+                        selected
+                          ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                          : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
+                      }`}
+                    >
+                      {day}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Content Mix Ratios */}
+          <div className="pt-2 border-t border-white/[0.06] space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                Content Funnel Mix (%)
+              </span>
+              <span className="font-mono text-[#64748B]">Total: {mixTotal}%</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {([
+                { key: 'attract', label: 'Attract (Reach)', color: 'text-amber-300' },
+                { key: 'nurture', label: 'Nurture (Depth)', color: 'text-cyan-300' },
+                { key: 'positioning', label: 'Positioning (Offer)', color: 'text-emerald-300' },
+              ] as const).map((item) => (
+                <label
+                  key={item.key}
+                  className="rounded-2xl bg-[#07090D] border border-white/[0.08] p-3 flex items-center justify-between gap-2"
+                >
+                  <span className={`text-xs font-medium ${item.color}`}>{item.label}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={channels.contentMix[item.key]}
+                    onChange={(e) =>
+                      updatePersonalization('channelsRhythm', {
+                        contentMix: {
+                          ...channels.contentMix,
+                          [item.key]: Math.max(0, Math.min(100, Number(e.target.value) || 0)),
+                        },
+                      })
+                    }
+                    className="w-16 rounded-xl bg-[#11161F] border border-white/[0.1] px-2 py-1 text-right font-mono text-xs text-white focus:outline-none"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ============================================================
+          TAB 5: AI & WORKSPACE
+          ============================================================ */}
+      {activeSubTab === 'ai-workspace' && (
+        <div data-testid="dna-panel-ai-workspace" className="space-y-5">
+          <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-6">
+            <div className="flex items-center gap-2.5 pb-4 border-b border-white/[0.06]">
+              <div className="w-8 h-8 rounded-2xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center">
+                <Bot className="w-4 h-4 text-cyan-400" />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                  AI Behavior, DM Auto-Pilot &amp; Desktop Workspace
+                </h2>
+                <p className="text-xs text-[#94A3B8]">
+                  Controls default Instagram DM webhook synthesis, AI Agent coaching tone, and your desktop launch destination.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* DM Auto-Pilot Mode */}
+              <div className="space-y-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Default DM Auto-Pilot Output (When Sender Sends Plain Reel)
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    { id: 'default' as DmAutopilotMode, label: 'Full Concept + Script' },
+                    { id: 'hook' as DmAutopilotMode, label: '3 Viral Hooks' },
+                    { id: 'lighting' as DmAutopilotMode, label: 'Lighting & Gear Plan' },
+                    { id: 'board' as DmAutopilotMode, label: 'AI Agent Board Card' },
+                  ]).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`dm-autopilot-${opt.id}`}
+                      onClick={() =>
+                        updatePersonalization('aiWorkspace', { dmAutopilotMode: opt.id })
+                      }
+                      className={`py-2.5 px-3 rounded-2xl text-xs font-medium text-left cursor-pointer transition-none ${
+                        aiWs.dmAutopilotMode === opt.id
+                          ? 'bg-cyan-400 text-[#090B0E] font-semibold'
+                          : 'bg-[#07090D] border border-white/[0.08] text-[#CBD5E1]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* DM Preferred Production Formats */}
+              <div className="space-y-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  DM Concept Preferred Formats
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {GEAR_PRIMARY_FORMAT_OPTIONS.map((fmt) => {
+                    const active = aiWs.dmPreferredFormats.includes(fmt.id);
+                    return (
+                      <button
+                        key={fmt.id}
+                        type="button"
+                        onClick={() => handleToggleDmFormat(fmt.id)}
+                        className={`py-2.5 px-3 rounded-2xl text-xs font-medium text-left cursor-pointer transition-none ${
+                          active
+                            ? 'bg-amber-500/20 border border-amber-400/50 text-amber-200'
+                            : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
+                        }`}
+                      >
+                        {fmt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-white/[0.06]">
+              {/* Coaching Style */}
+              <div className="space-y-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  AI Coaching Style
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { id: 'direct_director' as CoachingStyle, label: 'Direct Director' },
+                    { id: 'calm_strategist' as CoachingStyle, label: 'Calm Strategist' },
+                    { id: 'fast_executor' as CoachingStyle, label: 'Fast Executor' },
+                  ]).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        updatePersonalization('aiWorkspace', { coachingStyle: opt.id })
+                      }
+                      className={`py-2 px-3 rounded-2xl text-xs font-medium cursor-pointer ${
+                        aiWs.coachingStyle === opt.id
+                          ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                          : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Desktop Default Start Page */}
+              <label className="space-y-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Desktop Default Start Page (When Opening App Root)
+                </span>
+                <select
+                  data-testid="default-start-page-select"
+                  value={aiWs.defaultStartPage}
+                  onChange={(e) =>
+                    updatePersonalization('aiWorkspace', {
+                      defaultStartPage: e.target.value as DefaultStartPageId,
+                    })
+                  }
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] focus:border-amber-400/60 focus:outline-none"
+                >
+                  <option value="discover">01 Discover · VideoRadar</option>
+                  <option value="pulse">My Channel Pulse</option>
+                  <option value="studio">03 Studio · AI Agent</option>
+                  <option value="script-studio">03 Studio · Script Studio</option>
+                  <option value="brainstorm">Brainstorm Lab</option>
+                  <option value="pipeline">04 Pipeline</option>
+                </select>
+              </label>
+            </div>
+
+            {/* Auto-Reference Channel Pulse Winners Toggle + Workspace UI Language */}
+            <div className="pt-3 border-t border-white/[0.06] flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <button
+                type="button"
+                data-testid="toggle-pulse-auto-reference"
+                onClick={() =>
+                  updatePersonalization('aiWorkspace', {
+                    autoReferencePulseWinners: !aiWs.autoReferencePulseWinners,
+                  })
+                }
+                className={`inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-xs font-medium cursor-pointer transition-all ${
+                  aiWs.autoReferencePulseWinners
+                    ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
+                    : 'bg-[#07090D] border-white/[0.08] text-[#94A3B8]'
+                }`}
+              >
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    aiWs.autoReferencePulseWinners ? 'bg-cyan-400' : 'bg-[#475569]'
+                  }`}
+                />
+                <span>Auto-reference My Channel Pulse winners in AI briefs &amp; drafts</span>
+              </button>
+
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#07090D] border border-white/[0.08] px-3.5 py-2">
+                <div className="flex items-center gap-2 text-xs text-[#CBD5E1]">
+                  <Globe className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Workspace UI Language</span>
+                  <span className="text-[10px] text-[#64748B]">(menus only)</span>
+                </div>
+                <div className="inline-flex items-center bg-[#11161F] border border-white/[0.08] rounded-full p-0.5">
+                  {supportedLanguages.map((langOpt) => (
+                    <button
+                      key={langOpt.code}
+                      type="button"
+                      onClick={() => setLanguage(langOpt.code)}
+                      className={`px-3 py-1 text-[11px] font-mono rounded-full cursor-pointer transition-colors ${
+                        language === langOpt.code
+                          ? 'bg-amber-500 text-[#090B0E] font-semibold'
+                          : 'text-[#94A3B8] hover:text-white'
+                      }`}
+                    >
+                      {langOpt.shortLabel}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Account & Session Card (with strictly gated Admin-only System Status button) */}
+          <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
+                Account &amp; Sync Session
+              </div>
+              {user ? (
+                <>
+                  <div className="text-sm font-semibold text-[#F8FAFC] truncate">
+                    {user.displayName || user.email || 'Signed-in Creator'}
+                  </div>
+                  <div className="text-xs font-mono text-[#94A3B8] truncate">
+                    {user.email || 'Cloud sync enabled'}
+                  </div>
+                </>
+              ) : (
+                <div className="text-xs text-[#CBD5E1]">
                   {isGuestSession
                     ? 'Temporary Guest Sandbox active. Sign in with Google to save permanently across devices.'
                     : 'Not signed in to cloud sync.'}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {canViewSystemStatus && onOpenSystemStatus && (
+                <button
+                  type="button"
+                  data-testid="dna-admin-system-status-btn"
+                  onClick={onOpenSystemStatus}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.1] hover:border-amber-400/50 text-xs font-medium text-[#E2E8F0] cursor-pointer"
+                >
+                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+                  <Activity className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>System Status (Admin)</span>
+                </button>
+              )}
+
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => void onSignOut()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-xs font-semibold text-red-200 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out</span>
+                </button>
+              ) : (
+                <>
                   <button
                     type="button"
                     disabled={isSigningIn}
                     onClick={() => void onSignIn()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#E89D3C] text-[#0B0E11] text-[12px] font-semibold active:scale-[0.97] cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-500 text-[#090B0E] text-xs font-semibold cursor-pointer disabled:opacity-50"
                   >
                     <LogIn className="w-3.5 h-3.5" />
                     <span>{isSigningIn ? 'Signing in...' : 'Sign In with Google'}</span>
@@ -479,57 +2254,17 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     <button
                       type="button"
                       onClick={() => void onExitGuest()}
-                      className="px-3 py-1.5 rounded-[6px] border border-[#222B35] text-[12px] text-[#8D99A6] hover:text-[#F3F5F7] active:scale-[0.97] cursor-pointer"
+                      className="px-4 py-2 rounded-full border border-white/[0.1] text-xs text-[#94A3B8] hover:text-white cursor-pointer"
                     >
                       Exit Guest Session
                     </button>
                   )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#222B35]">
-            <div className="flex items-center gap-2 text-[13px] text-[#D6DEE6]">
-              <Globe className="w-4 h-4 text-[#E89D3C]" />
-              <span>Workspace Language</span>
+                </>
+              )}
             </div>
-            <div className="inline-flex items-center bg-[#0B0E11] border border-[#222B35] rounded-[6px] p-0.5">
-              {supportedLanguages.map((langOpt) => (
-                <button
-                  key={langOpt.code}
-                  type="button"
-                  onClick={() => setLanguage(langOpt.code)}
-                  className={`px-2.5 py-1 text-[11px] font-mono rounded-[4px] active:scale-[0.97] cursor-pointer ${
-                    language === langOpt.code
-                      ? 'bg-[#E89D3C] text-[#0B0E11] font-semibold'
-                      : 'text-[#8D99A6] hover:text-[#F3F5F7]'
-                  }`}
-                >
-                  {langOpt.shortLabel}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* Embedded Voice DNA & Creator Memory Editor */}
-      <section className="bg-[#13181E] border border-[#222B35] rounded-[10px] p-5">
-        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#222B35]">
-          <Sparkles className="w-4 h-4 text-[#E89D3C]" />
-          <h2 className="font-label text-[14px] font-bold uppercase tracking-[0.06em] text-[#F3F5F7]">
-            VOICE DNA &amp; CREATOR MEMORY
-          </h2>
+          </section>
         </div>
-        <VoiceDnaSettingsTab
-          voiceDna={voiceDna}
-          onUpdateVoiceDna={onUpdateVoiceDna}
-          creatorNiche={creatorProfile?.niche}
-          creatorMemory={creatorMemory}
-          onUpdateCreatorMemory={onUpdateCreatorMemory}
-        />
-      </section>
+      )}
     </main>
   );
 };
