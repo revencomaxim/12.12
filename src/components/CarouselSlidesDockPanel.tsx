@@ -28,6 +28,7 @@ import {
   isValidCarouselTransition,
 } from '../utils/carouselPhotoUtils';
 import type { ImageSyncSummary } from '../utils/syncEngineUtils';
+import { ObsidianSelect } from './ObsidianSelect';
 
 export interface CarouselSlidesDockPanelProps {
   deck: CarouselDeck;
@@ -146,19 +147,19 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
                 {n}
               </button>
             ))}
-            <select
-              data-testid="designer-slide-count-select"
-              aria-label="Exact deck slide count 1 to 15"
-              value={clampCarouselSlideCount(deck.slides.length, 7)}
-              onChange={(e) => onSetSlideCount(Number(e.target.value))}
-              className="h-6 px-1 text-[11px] font-mono tabular-nums text-[#F1F5F6] bg-[#080D11] md:bg-[#0B0D10]/80 border border-[#24353F] md:border-white/[0.08] rounded md:rounded-lg cursor-pointer"
-            >
-              {Array.from({ length: MAX_CAROUSEL_SLIDES }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
+            <div className="w-16 shrink-0">
+              <ObsidianSelect
+                size="sm"
+                data-testid="designer-slide-count-select"
+                ariaLabel="Exact deck slide count 1 to 15"
+                value={String(clampCarouselSlideCount(deck.slides.length, 7))}
+                onChange={(val) => onSetSlideCount(Number(val))}
+                options={Array.from({ length: MAX_CAROUSEL_SLIDES }, (_, i) => i + 1).map((n) => ({
+                  value: String(n),
+                  label: String(n),
+                }))}
+              />
+            </div>
           </div>
 
           <button
@@ -208,37 +209,39 @@ export const CarouselSlidesDockPanel: React.FC<CarouselSlidesDockPanelProps> = (
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <select
-            aria-label="Deck default transition effect"
-            value={deckTransition}
-            onChange={(e) => {
-              if (isValidCarouselTransition(e.target.value)) {
-                onChangeDeckTransition(e.target.value);
-              }
-            }}
-            className="px-2 py-1 text-[11px] text-[#E2EBEE] bg-[#080D11] border border-[#24353F] rounded cursor-pointer"
-          >
-            {CAROUSEL_TRANSITION_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                Deck: {opt.label}
-              </option>
-            ))}
-          </select>
+          <div className="w-36 shrink-0">
+            <ObsidianSelect
+              size="sm"
+              ariaLabel="Deck default transition effect"
+              value={deckTransition}
+              onChange={(val) => {
+                if (isValidCarouselTransition(val)) {
+                  onChangeDeckTransition(val);
+                }
+              }}
+              options={CAROUSEL_TRANSITION_OPTIONS.map((opt) => ({
+                value: opt.id,
+                label: `Deck: ${opt.label}`,
+              }))}
+            />
+          </div>
 
-          <select
-            aria-label="Slide transition effect"
-            data-testid="active-slide-transition-select"
-            value={activeSlide?.transition ?? 'inherit'}
-            onChange={(e) => onChangeActiveSlideTransition(e.target.value)}
-            className="px-2 py-1 text-[11px] text-[#E2EBEE] bg-[#080D11] border border-[#24353F] rounded cursor-pointer"
-          >
-            <option value="inherit">Slide: Inherit</option>
-            {CAROUSEL_TRANSITION_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                Slide: {opt.label}
-              </option>
-            ))}
-          </select>
+          <div className="w-36 shrink-0">
+            <ObsidianSelect
+              size="sm"
+              ariaLabel="Slide transition effect"
+              data-testid="active-slide-transition-select"
+              value={activeSlide?.transition ?? 'inherit'}
+              onChange={onChangeActiveSlideTransition}
+              options={[
+                { value: 'inherit', label: 'Slide: Inherit' },
+                ...CAROUSEL_TRANSITION_OPTIONS.map((opt) => ({
+                  value: opt.id,
+                  label: `Slide: ${opt.label}`,
+                })),
+              ]}
+            />
+          </div>
 
           <button
             type="button"

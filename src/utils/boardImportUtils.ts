@@ -272,7 +272,7 @@ export function createCleanBoardWithImportedNode(params: {
     description: `Dedicated workspace board for ${cleanTitle}.`,
     brandId: brand?.id || 'brand-ottercrew',
     ...(folderId ? { folderId } : {}),
-    viewport: { x: 40, y: 36, zoom: 0.9 },
+    viewport: { x: 40, y: 104, zoom: 0.84 },
     groups: [],
     nodes: [importedNode, chatNode],
     edges: [edge],

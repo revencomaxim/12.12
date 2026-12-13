@@ -56,6 +56,8 @@ import {
   AnalyzeScriptPerformanceInput,
   ScriptLearningAnalyzerSection,
 } from './ScriptLearningAnalyzerSection';
+import { ObsidianSelect } from './ObsidianSelect';
+import { buildVideoAnalysisHistoryDisplayMap } from '../utils/videoAnalysisHistoryUtils';
 import {
   resolveFullscreenShortcutAction,
   resolveWorkspaceFullscreenClasses,
@@ -1304,92 +1306,115 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {savedAnalyses
-                    .filter((item) => {
-                      const q = historyFilterQuery.trim().toLowerCase();
-                      if (!q) return true;
-                      return (
-                        (item.fileName || '').toLowerCase().includes(q) ||
-                        (item.summary || '').toLowerCase().includes(q) ||
-                        (item.blueprintSummary?.pacingStyle || '').toLowerCase().includes(q)
-                      );
-                    })
-                    .map((item) => {
-                      const thumb = item.scenes?.find((sc) => Boolean(sc.thumbnailDataUrl))?.thumbnailDataUrl;
-                      const cutCount =
-                        item.blueprintSummary?.totalCuts ??
-                        item.scenes?.length ??
-                        item.shotByShot.length;
-                      const durationLabel =
-                        item.estimatedDuration ||
-                        (item.blueprintSummary?.totalDurationSec
-                          ? `${item.blueprintSummary.totalDurationSec}s`
-                          : 'Analyzed');
-                      const pacingLabel = item.blueprintSummary?.pacingStyle || 'Breakdown';
-                      const dateStr = item.analyzedAt
-                        ? new Date(item.analyzedAt).toLocaleDateString(undefined, {
-                            month: 'short',
-                            day: 'numeric',
-                          })
-                        : '';
+                  {(() => {
+                    const historyDisplayMap = buildVideoAnalysisHistoryDisplayMap(savedAnalyses);
+                    return savedAnalyses
+                      .filter((item) => {
+                        const q = historyFilterQuery.trim().toLowerCase();
+                        if (!q) return true;
+                        const displayMeta = historyDisplayMap.get(item.id);
+                        return (
+                          (item.fileName || '').toLowerCase().includes(q) ||
+                          (item.summary || '').toLowerCase().includes(q) ||
+                          (item.blueprintSummary?.pacingStyle || '').toLowerCase().includes(q) ||
+                          (displayMeta?.sourceType || '').toLowerCase().includes(q)
+                        );
+                      })
+                      .map((item) => {
+                        const thumb = item.scenes?.find((sc) => Boolean(sc.thumbnailDataUrl))?.thumbnailDataUrl;
+                        const cutCount =
+                          item.blueprintSummary?.totalCuts ??
+                          item.scenes?.length ??
+                          item.shotByShot.length;
+                        const durationLabel =
+                          item.estimatedDuration ||
+                          (item.blueprintSummary?.totalDurationSec
+                            ? `${item.blueprintSummary.totalDurationSec}s`
+                            : 'Analyzed');
+                        const pacingLabel = item.blueprintSummary?.pacingStyle || 'Breakdown';
+                        const displayMeta = historyDisplayMap.get(item.id);
+                        const sourceType = displayMeta?.sourceType || 'Upload';
+                        const dateTimeStr = displayMeta?.dateTimeLabel || '';
+                        const duplicateIndex = displayMeta?.duplicateIndex ?? null;
 
-                      return (
-                        <div
-                          key={item.id}
-                          data-testid={`analyzer-history-card-${item.id}`}
-                          className="group relative rounded-xl border border-white/[0.08] hover:border-[#F59E0B]/40 bg-[#111419]/90 p-3 flex items-center gap-3 transition-colors"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onSelectSavedAnalysis?.(item)}
-                            className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                        return (
+                          <div
+                            key={item.id}
+                            data-testid={`analyzer-history-card-${item.id}`}
+                            className="group relative rounded-2xl border border-white/[0.08] hover:border-[#F59E0B]/40 bg-[#111419]/90 p-3 flex items-center gap-3 transition-colors"
                           >
-                            <div className="w-12 h-16 rounded-lg overflow-hidden bg-[#090C11] border border-white/[0.08] shrink-0 flex items-center justify-center">
-                              {thumb ? (
-                                <img
-                                  src={thumb}
-                                  alt={item.fileName}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <Film className="w-4 h-4 text-zinc-500" />
-                              )}
-                            </div>
-
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="text-xs font-semibold text-[#F8FAFC] truncate group-hover:text-[#F59E0B] transition-colors">
-                                {item.fileName}
-                              </div>
-                              <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono text-zinc-400">
-                                <span>{durationLabel}</span>
-                                <span className="text-zinc-600">·</span>
-                                <span>{cutCount} cuts</span>
-                              </div>
-                              <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-500">
-                                <span className="truncate">{pacingLabel}</span>
-                                {dateStr && <span className="shrink-0">{dateStr}</span>}
-                              </div>
-                            </div>
-                          </button>
-
-                          {onDeleteSavedAnalysis && (
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onDeleteSavedAnalysis(item.id);
-                              }}
-                              title="Delete analysis from history"
-                              aria-label={`Delete ${item.fileName}`}
-                              data-testid={`analyzer-history-delete-${item.id}`}
-                              className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+                              onClick={() => onSelectSavedAnalysis?.(item)}
+                              className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <div className="w-12 h-16 rounded-lg overflow-hidden bg-[#090C11] border border-white/[0.08] shrink-0 flex items-center justify-center">
+                                {thumb ? (
+                                  <img
+                                    src={thumb}
+                                    alt={item.fileName}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <Film className="w-4 h-4 text-zinc-500" />
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-xs font-semibold text-[#F8FAFC] truncate group-hover:text-[#F59E0B] transition-colors">
+                                    {item.fileName}
+                                  </span>
+                                  {duplicateIndex !== null && (
+                                    <span className="shrink-0 px-1.5 py-0.5 rounded bg-white/[0.07] border border-white/[0.1] text-[10px] font-mono text-zinc-300">
+                                      #{duplicateIndex}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-mono text-zinc-400">
+                                  <span
+                                    className={`px-1.5 py-0.2 rounded border text-[10px] font-sans font-medium ${
+                                      sourceType === 'Link'
+                                        ? 'bg-sky-500/10 border-sky-400/30 text-sky-300'
+                                        : 'bg-[#F59E0B]/10 border-[#F59E0B]/30 text-[#FBBF24]'
+                                    }`}
+                                  >
+                                    {sourceType}
+                                  </span>
+                                  <span>{durationLabel}</span>
+                                  <span className="text-zinc-600">·</span>
+                                  <span>{cutCount} cuts</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2 text-[10px] text-zinc-400">
+                                  <span className="truncate">{pacingLabel}</span>
+                                  {dateTimeStr && (
+                                    <span className="shrink-0 font-mono text-zinc-400">
+                                      {dateTimeStr}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
                             </button>
-                          )}
-                        </div>
-                      );
-                    })}
+
+                            {onDeleteSavedAnalysis && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDeleteSavedAnalysis(item.id);
+                                }}
+                                title="Delete analysis from history"
+                                aria-label={`Delete ${item.fileName}`}
+                                data-testid={`analyzer-history-delete-${item.id}`}
+                                className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      });
+                  })()}
                 </div>
               )}
             </section>
@@ -1557,24 +1582,22 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                   >
                     Target Strategy Board
                   </label>
-                  <select
+                  <ObsidianSelect
                     id="transfer-board-select"
+                    size="sm"
                     data-testid="transfer-board-select"
+                    ariaLabel="Target Strategy Board"
                     value={selectedBoardId}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
+                    onChange={(nextId) => {
                       setSelectedBoardId(nextId);
                       const nextBoard = aiBoards.find((b) => b.id === nextId);
                       setSelectedGroupId(nextBoard?.groups[0]?.id || '');
                     }}
-                    className="w-full px-3 py-2 text-base sm:text-xs rounded-lg border border-[#24353F] bg-[#0D161C] text-[#F1F5F6]"
-                  >
-                    {aiBoards.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.title}
-                      </option>
-                    ))}
-                  </select>
+                    options={aiBoards.map((b) => ({
+                      value: b.id,
+                      label: b.title,
+                    }))}
+                  />
                 </div>
 
                 {activeTargetBoard && (
@@ -1585,21 +1608,22 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                     >
                       Specific Group / Tab Inside Board
                     </label>
-                    <select
+                    <ObsidianSelect
                       id="transfer-group-select"
+                      size="sm"
                       data-testid="transfer-group-select"
+                      ariaLabel="Specific Group or Tab Inside Board"
                       value={selectedGroupId}
-                      onChange={(e) => setSelectedGroupId(e.target.value)}
-                      className="w-full px-3 py-2 text-base sm:text-xs rounded-lg border border-[#24353F] bg-[#0D161C] text-[#F1F5F6]"
-                    >
-                      {activeTargetBoard.groups.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.title}
-                        </option>
-                      ))}
-                      <option value="">Canvas Center (Standalone Wired Card)</option>
-                      <option value="__new__">+ Create New Group on This Board...</option>
-                    </select>
+                      onChange={setSelectedGroupId}
+                      options={[
+                        ...activeTargetBoard.groups.map((g) => ({
+                          value: g.id,
+                          label: g.title,
+                        })),
+                        { value: '', label: 'Canvas Center (Standalone Wired Card)' },
+                        { value: '__new__', label: '+ Create New Group on This Board...' },
+                      ]}
+                    />
                     {selectedGroupId === '__new__' && (
                       <input
                         value={newGroupName}

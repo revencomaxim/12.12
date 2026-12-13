@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { LinkToAgentButton } from './LinkToAgentButton';
 import { DynamicTimelineTabsPanel } from './DynamicTimelineTabsPanel';
+import { ObsidianSelect } from './ObsidianSelect';
+import {
+  stripMarkdownMultilineDisplay,
+  stripMarkdownPlainText,
+} from '../utils/markdownDisplay';
 import {
   ArrowRight,
   CalendarDays,
@@ -668,8 +673,11 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
     if (!noteId) return;
     const chosen = notesById.get(noteId);
     if (!chosen) return;
-    if (!taskTitle.trim() || (prevNote && taskTitle.trim() === prevNote.title.trim())) {
-      setTaskTitle(chosen.title);
+    if (
+      !taskTitle.trim() ||
+      (prevNote && taskTitle.trim() === stripMarkdownPlainText(prevNote.title))
+    ) {
+      setTaskTitle(stripMarkdownPlainText(chosen.title) || chosen.title);
     }
     setTaskCategory(inferCalendarCategoryFromNoteCategory(chosen.category));
     setTaskPriority(getNotePriority(chosen));
@@ -679,7 +687,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
   const handleAddCalendarTask = (e: React.FormEvent) => {
     e.preventDefault();
     const linkedNote = taskLinkedNoteId ? notesById.get(taskLinkedNoteId) : undefined;
-    const cleaned = taskTitle.trim() || linkedNote?.title.trim() || '';
+    const cleaned =
+      taskTitle.trim() || stripMarkdownPlainText(linkedNote?.title) || linkedNote?.title.trim() || '';
     if (!cleaned) {
       setTaskError('Type what you want to do on this day or attach an existing note first.');
       return;
@@ -899,7 +908,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
         {/* Compact Video Goal Counter */}
         <div
           data-testid="home-video-goal-card"
-          className="lg:col-span-5 bg-[#0D1418] border border-[#1C2A32] rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="lg:col-span-5 bg-[#111419]/90 border border-white/[0.08] rounded-2xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
@@ -949,7 +958,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
         <div
           data-testid="hq-ig-pulse-summary"
           data-tour="ig-pulse-panel"
-          className="lg:col-span-7 bg-[#0D1418] border border-[#1C2A32] rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="lg:col-span-7 bg-[#111419]/90 border border-white/[0.08] rounded-2xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
@@ -1249,7 +1258,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
           <section
             aria-label="Production progress calendar"
             data-testid="home-calendar-section"
-            className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-4"
+            className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4"
           >
             {/* Month Controls & Progress Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1436,7 +1445,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                 <section
                   aria-label="Selected day plan"
                   data-testid="selected-day-plan"
-                  className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-4"
+                  className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4"
                 >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1554,36 +1563,42 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                   </div>
 
                   {activeNotes.length > 0 && (
-                    <select
-                      aria-label="Attach an existing note to this day"
-                      data-testid="day-plan-attach-note-select"
-                      value={taskLinkedNoteId}
-                      onChange={(e) => handleSelectNoteForDayPlan(e.target.value)}
-                      className="w-full sm:w-auto sm:max-w-[180px] min-h-[38px] sm:min-h-0 px-2.5 sm:px-2 py-1.5 sm:py-1 text-base sm:text-[11px] text-[#C6D4DB] bg-[#0D1418] border border-[#1E2E37] rounded focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                    >
-                      <option value="">{t('homeAttachExistingNote')}</option>
-                      {activeNotes.slice(0, 20).map((note) => (
-                        <option key={note.id} value={note.id}>
-                          {note.title}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-full sm:w-44 min-w-0">
+                      <ObsidianSelect
+                        size="sm"
+                        ariaLabel="Attach an existing note to this day"
+                        data-testid="day-plan-attach-note-select"
+                        value={taskLinkedNoteId}
+                        onChange={handleSelectNoteForDayPlan}
+                        placeholder={t('homeAttachExistingNote')}
+                        options={[
+                          { value: '', label: t('homeAttachExistingNote') },
+                          ...activeNotes.slice(0, 20).map((note) => ({
+                            value: note.id,
+                            label: stripMarkdownPlainText(note.title) || 'Untitled Note',
+                          })),
+                        ]}
+                      />
+                    </div>
                   )}
 
                   {scripts.length > 0 && (
-                    <select
-                      aria-label="Link a script to this task"
-                      value={taskLinkedScriptId}
-                      onChange={(e) => setTaskLinkedScriptId(e.target.value)}
-                      className="w-full sm:w-auto sm:max-w-[170px] min-h-[38px] sm:min-h-0 px-2.5 sm:px-2 py-1.5 sm:py-1 text-base sm:text-[11px] text-[#C6D4DB] bg-[#0D1418] border border-[#1E2E37] rounded focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                    >
-                      <option value="">{t('homeNoLinkedScript')}</option>
-                      {scripts.slice(0, 15).map((sc) => (
-                        <option key={sc.id} value={sc.id}>
-                          {sc.title}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-full sm:w-44 min-w-0">
+                      <ObsidianSelect
+                        size="sm"
+                        ariaLabel="Link a script to this task"
+                        value={taskLinkedScriptId}
+                        onChange={setTaskLinkedScriptId}
+                        placeholder={t('homeNoLinkedScript')}
+                        options={[
+                          { value: '', label: t('homeNoLinkedScript') },
+                          ...scripts.slice(0, 15).map((sc) => ({
+                            value: sc.id,
+                            label: sc.title,
+                          })),
+                        ]}
+                      />
+                    </div>
                   )}
                 </div>
               </div>
@@ -1636,8 +1651,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                           type="button"
                           aria-label={
                             task.completed
-                              ? `Mark '${task.title}' not done`
-                              : `Mark '${task.title}' done`
+                              ? `Mark '${stripMarkdownPlainText(task.title) || 'task'}' not done`
+                              : `Mark '${stripMarkdownPlainText(task.title) || 'task'}' done`
                           }
                           onClick={() =>
                             onUpdateCalendarTask(task.id, { completed: !task.completed })
@@ -1695,11 +1710,13 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                 : 'text-[#F1F5F6] font-medium'
                             }`}
                           >
-                            {task.title}
+                            {stripMarkdownPlainText(task.title) || task.title}
                           </p>
 
                           {task.notes && (
-                            <p className="text-xs text-[#8CA0AB] leading-relaxed">{task.notes}</p>
+                            <p className="text-xs text-[#8CA0AB] whitespace-pre-wrap leading-relaxed">
+                              {stripMarkdownMultilineDisplay(task.notes)}
+                            </p>
                           )}
 
                           {linkedScript && !task.completed && (
@@ -1811,7 +1828,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                           asset={{
                             id: task.id,
                             type: 'timeline',
-                            title: task.title,
+                            title: stripMarkdownPlainText(task.title) || task.title,
                             subtitle: `${task.category} · ${task.dateKey}${task.completed ? ' · Done' : ''}`,
                             payload: {
                               date: task.dateKey,
@@ -1835,7 +1852,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         )}
                         <button
                           type="button"
-                          aria-label={`Delete '${task.title}'`}
+                          aria-label={`Delete '${stripMarkdownPlainText(task.title) || 'task'}'`}
                           onClick={() => onDeleteCalendarTask(task.id)}
                           className="p-2 text-[#6D828D] hover:text-[#FCA5A5] hover:bg-[#EF4444]/10 rounded transition-colors cursor-pointer"
                         >
@@ -1856,7 +1873,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
               <section
                 aria-label="Upcoming schedule timeline"
                 data-testid="upcoming-timeline-section"
-                className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-4"
+                className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4"
               >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -1894,7 +1911,9 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         <span className="font-mono text-[10px] text-[#F28C28] mr-2">
                           {formatRelativeDayBadge(item.dateKey, todayKey)}
                         </span>
-                        <span className="text-[#F1F5F6] font-medium">{item.title}</span>
+                        <span className="text-[#F1F5F6] font-medium">
+                          {stripMarkdownPlainText(item.title) || item.title}
+                        </span>
                       </div>
                       <button
                         type="button"
@@ -1985,7 +2004,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                                       : 'text-[#E2EBEE] group-hover:text-white'
                                   }`}
                                 >
-                                  {item.title}
+                                  {stripMarkdownPlainText(item.title) || item.title}
                                 </span>
                               </button>
                               <span className={`font-mono text-[10px] shrink-0 ${catMeta.textClass}`}>
@@ -2017,7 +2036,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
           <aside
             aria-label="Priority notes panel"
             data-testid="home-priority-notes"
-            className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-4"
+            className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4"
           >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -2226,19 +2245,21 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                             priority === 'low' ? 'text-[#A2B3BC]' : 'text-[#F1F5F6]'
                           }`}
                         >
-                          {note.title}
+                          {stripMarkdownPlainText(note.title) || note.title}
                         </h3>
 
-                        {note.content && note.content.trim() !== note.title.trim() && (
-                          <p className="text-xs text-[#8CA0AB] line-clamp-2 leading-relaxed">
-                            {note.content}
-                          </p>
-                        )}
+                        {note.content &&
+                          stripMarkdownPlainText(note.content) !==
+                            stripMarkdownPlainText(note.title) && (
+                            <p className="text-xs text-[#8CA0AB] line-clamp-2 leading-relaxed">
+                              {stripMarkdownPlainText(note.content)}
+                            </p>
+                          )}
                       </div>
 
                       <button
                         type="button"
-                        aria-label={`Delete '${note.title}'`}
+                        aria-label={`Delete '${stripMarkdownPlainText(note.title) || 'note'}'`}
                         onClick={() => onDeleteNote(note.id)}
                         className="p-1.5 text-[#5B707B] hover:text-[#FCA5A5] rounded transition-colors cursor-pointer shrink-0"
                       >
@@ -2251,7 +2272,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                       <div
                         className="inline-flex items-center gap-1"
                         role="group"
-                        aria-label={`Set importance for ${note.title}`}
+                        aria-label={`Set importance for ${stripMarkdownPlainText(note.title) || 'note'}`}
                       >
                         {priorityOptions.map((opt) => (
                           <button
@@ -2302,7 +2323,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                           title="Move this note into Carousel Ideas Developer"
                           onClick={() => onSendNoteToCarousel(note)}
                           className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/55 hover:bg-[#153139] hover:border-[#2BB3C0] rounded transition-colors cursor-pointer whitespace-nowrap"
-                          aria-label={`Send '${note.title}' to Carousel Ideas`}
+                          aria-label={`Send '${stripMarkdownPlainText(note.title) || 'note'}' to Carousel Ideas`}
                         >
                           <Layers className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
                           <span>Carousel</span>
@@ -2310,7 +2331,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                         <button
                           type="button"
                           title="Mark note done"
-                          aria-label={`Mark '${note.title}' implemented`}
+                          aria-label={`Mark '${stripMarkdownPlainText(note.title) || 'note'}' implemented`}
                           onClick={() =>
                             onUpdateNote(note.id, { status: 'implemented', remindAt: null })
                           }
@@ -2375,20 +2396,20 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
                             onChange={(e) => setAttachDateKey(e.target.value)}
                             className="flex-1 min-w-[130px] min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs font-mono text-[#F1F5F6] bg-[#0D1418] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                           />
-                          <select
-                            aria-label="Calendar task category"
-                            value={attachCategory}
-                            onChange={(e) =>
-                              setAttachCategory(e.target.value as CalendarPlanCategory)
-                            }
-                            className="min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs text-[#D7E2E7] bg-[#0D1418] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                          >
-                            {CALENDAR_PLAN_CATEGORIES.map((cat) => (
-                              <option key={cat} value={cat}>
-                                {CALENDAR_CATEGORY_META[cat].shortLabel}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="w-32 shrink-0">
+                            <ObsidianSelect
+                              size="sm"
+                              ariaLabel="Calendar task category"
+                              value={attachCategory}
+                              onChange={(val) =>
+                                setAttachCategory(val as CalendarPlanCategory)
+                              }
+                              options={CALENDAR_PLAN_CATEGORIES.map((cat) => ({
+                                value: cat,
+                                label: CALENDAR_CATEGORY_META[cat].shortLabel,
+                              }))}
+                            />
+                          </div>
                           <button
                             type="button"
                             data-testid={`home-note-attach-confirm-${note.id}`}

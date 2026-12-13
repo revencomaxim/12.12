@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
+import { ObsidianSelect } from './ObsidianSelect';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
 import {
   releasePrewarmedVideoElement,
@@ -44,6 +45,7 @@ import {
   canAutoTriggerSearchLoadMore,
   filterReelsBySearchInput,
   formatSearchSourceBannerText,
+  getVideoRadarGridClass,
   mergeDeduplicatedReels,
   parseNumericMinViews,
   shouldAutoPausePlayingCard,
@@ -102,6 +104,7 @@ interface ReelsResearchFeedViewProps {
   onAddReelToBoard?: (reel: GlobalReelItem) => Promise<void> | void;
   onAdaptInStudio?: (reel: GlobalReelItem) => void;
   enableMobileCardSnap?: boolean;
+  isAiDrawerOpen?: boolean;
 }
 
 function formatCooldownLabel(remainingMs: number): string {
@@ -208,6 +211,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   onAddReelToBoard,
   onAdaptInStudio,
   enableMobileCardSnap = false,
+  isAiDrawerOpen = false,
 }) => {
   const [activeTab, setActiveTab] = useState<ReelsFeedTabOption>(
     initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all'
@@ -365,6 +369,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     const unlock = lockWorkspaceBackgroundScroll();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
         setShowFiltersPanel(false);
       }
     };
@@ -2601,7 +2607,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     }
                   }
                 }}
-                placeholder="Search topics, @creator..."
+                placeholder="Search topics, niches, or handles..."
                 aria-label="Search topics, creators, hashtags, or audio"
                 className="w-full min-w-0 min-h-[40px] rounded-[8px] border border-[#222B35] bg-[#13181E] pl-9 pr-8 py-2 text-base sm:text-sm text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
               />
@@ -3151,19 +3157,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-1.5">
                         POSTED WITHIN
                       </label>
-                      <select
+                      <ObsidianSelect
+                        ariaLabel="Posted Within"
+                        size="sm"
                         value={postedWithinDays === '' ? '' : String(postedWithinDays)}
-                        onChange={(e) =>
-                          setPostedWithinDays(e.target.value ? Number(e.target.value) : '')
+                        onChange={(nextVal) =>
+                          setPostedWithinDays(nextVal ? Number(nextVal) : '')
                         }
-                        className="w-full rounded-[7px] border border-[#222B35] bg-[#0B0E11] px-2.5 py-2 text-base sm:text-[12px] text-[#F3F5F7] focus:border-[#E89D3C] focus:outline-none"
-                      >
-                        {POSTED_WITHIN_OPTIONS.map((opt) => (
-                          <option key={opt.label} value={opt.days === '' ? '' : String(opt.days)}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                        options={POSTED_WITHIN_OPTIONS.map((opt) => ({
+                          value: opt.days === '' ? '' : String(opt.days),
+                          label: opt.label,
+                        }))}
+                      />
                     </div>
 
                     <div>
@@ -3340,7 +3345,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
         {/* 4-Column Video Grid */}
         {shouldRenderVideoRadarSkeletons(isLoadingInitial, reels.length) ? (
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <section className={getVideoRadarGridClass(isAiDrawerOpen)}>
             {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
@@ -3524,7 +3529,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             <section
               aria-label="Outlier Reels Grid"
               data-testid="videoradar-reels-grid"
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
+              className={getVideoRadarGridClass(isAiDrawerOpen)}
             >
               {visibleReels.map((reel) => {
                 const handleLower = (reel.creator_handle || '').toLowerCase();

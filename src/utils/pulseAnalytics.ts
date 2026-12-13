@@ -392,12 +392,95 @@ function isDescriptiveCaptionOrTitle(post: InstagramPulsePost): boolean {
   return withoutHashtags.length >= 16;
 }
 
+function isOpaquePulseTitle(rawTitle: string, shortcode?: string | null): boolean {
+  const trimmed = rawTitle.trim();
+  if (!trimmed) return true;
+  if (shortcode && trimmed.toLowerCase() === shortcode.trim().toLowerCase()) return true;
+  if (
+    /^(?:reel|instagram\s+reel|ig\s+reel|video|post|untitled)(?:\s*[#:]?\s*(?:[A-Za-z0-9_.-]{4,35}|\d+))?$/i.test(
+      trimmed
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function extractCleanCaptionHeadline(caption?: string | null): string {
+  if (!caption || typeof caption !== 'string') return '';
+  const lines = caption
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  for (const line of lines) {
+    const cleaned = line
+      .replace(/(^|\s)#\S+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleaned.length < 4) continue;
+    if (cleaned.length <= 96) return cleaned;
+    const sentenceMatch = cleaned.match(/^(.{12,96}?[.!?])(?:\s|$)/);
+    if (sentenceMatch?.[1]) return sentenceMatch[1].trim();
+    return `${cleaned.slice(0, 93).trim()}…`;
+  }
+  return '';
+}
+
+function formatReadableReelDate(post: Pick<InstagramPulsePost, 'takenAt' | 'publishedLabel' | 'timestamp'>): string {
+  if (typeof post.takenAt === 'number' && post.takenAt > 0) {
+    return new Date(post.takenAt * 1000).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }
+  if (typeof post.timestamp === 'string' && post.timestamp.trim()) {
+    const parsed = Date.parse(post.timestamp);
+    if (Number.isFinite(parsed)) {
+      return new Date(parsed).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    }
+  }
+  if (typeof post.publishedLabel === 'string' && post.publishedLabel.trim()) {
+    return post.publishedLabel.trim();
+  }
+  return '';
+}
+
 export function getPulsePostDisplayTitle(post: InstagramPulsePost): string {
-  const candidate = (post.customTitle || post.aiTopicTitle || post.title || '').trim();
-  if (candidate) return candidate;
-  const firstLine = (post.caption || '').split(/\r?\n/)[0]?.trim() || '';
-  if (firstLine) return firstLine.slice(0, 96);
-  return `Reel ${post.shortcode}`;
+  for (const rawCandidate of [post.customTitle, post.aiTopicTitle, post.title]) {
+    const candidate = (rawCandidate || '').trim();
+    if (candidate && !isOpaquePulseTitle(candidate, post.shortcode)) {
+      return candidate;
+    }
+  }
+
+  const captionHeadline = extractCleanCaptionHeadline(post.caption);
+  if (captionHeadline) return captionHeadline;
+
+  const dateLabel = formatReadableReelDate(post);
+  if (dateLabel) return `Instagram Reel · ${dateLabel}`;
+
+  if (typeof post.viewCount === 'number' && post.viewCount > 0) {
+    return `Untitled Reel · ${fmtCompact(post.viewCount)} views`;
+  }
+
+  if (typeof post.likeCount === 'number' && post.likeCount > 0) {
+    return `Untitled Reel · ${fmtCompact(post.likeCount)} likes`;
+  }
+
+  return 'Untitled Instagram Reel';
+}
+
+export function isStalePulseTimeoutWarning(
+  error: string | null | undefined,
+  cachedReelsCount: number
+): boolean {
+  if (!error || cachedReelsCount <= 0) return false;
+  return /bright\s*data|did not finish|timed?\s*out|snapshot/i.test(error);
 }
 
 export function computePulseSignals(

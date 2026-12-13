@@ -57,6 +57,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { StudioBottomDock, StudioDockItem } from './StudioBottomDock';
+import { ObsidianSelect } from './ObsidianSelect';
 import {
   CAROUSEL_DOCK_GROUPS,
   CarouselDockGroupId,
@@ -2870,22 +2871,21 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                 className="px-2 py-1 text-xs font-medium text-[#F8FAFC] bg-[#0B0D10]/70 border border-white/[0.10] rounded-lg w-32 lg:w-40 focus:outline-none focus:border-[#F59E0B]/60"
               />
             ) : (
-              <select
-                aria-label="Switch saved carousel deck"
-                value={deck.id}
-                onChange={(e) => {
-                  onSelectDeck(e.target.value);
-                  setActiveSlideIndex(0);
-                }}
-                className="px-2 py-1 text-xs font-medium text-[#F8FAFC] bg-[#0B0D10]/70 border border-white/[0.08] rounded-lg max-w-[140px] lg:max-w-[175px] min-w-0 focus:outline-none focus:border-[#F59E0B]/60 cursor-pointer"
-              >
-                {filterCarouselDecks(allDecks, 'all').map((d) => (
-                  <option key={d.id} value={d.id} className="bg-[#0D1016]">
-                    {d.isFavorite ? '★ ' : ''}
-                    {d.title || 'Untitled Carousel'} ({d.slides.length})
-                  </option>
-                ))}
-              </select>
+              <div className="w-36 lg:w-44 min-w-0">
+                <ObsidianSelect
+                  size="sm"
+                  ariaLabel="Switch saved carousel deck"
+                  value={deck.id}
+                  onChange={(nextId) => {
+                    onSelectDeck(nextId);
+                    setActiveSlideIndex(0);
+                  }}
+                  options={filterCarouselDecks(allDecks, 'all').map((d) => ({
+                    value: d.id,
+                    label: `${d.isFavorite ? '★ ' : ''}${d.title || 'Untitled Carousel'} (${d.slides.length})`,
+                  }))}
+                />
+              </div>
             )}
 
             {onSelectDeck && allDecks.length > 1 && (

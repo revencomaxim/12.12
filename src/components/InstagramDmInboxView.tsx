@@ -878,9 +878,9 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
   return (
     <div className="space-y-6" data-testid="instagram-dm-inbox-view">
       {/* Top Connection Bar */}
-      <div className="bg-[#121417] border border-white/[0.08] rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 min-w-0">
-          <div className="space-y-1.5 min-w-0 flex-1">
+      <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-5 sm:p-6">
+        <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4 min-w-0">
+          <div className="space-y-1.5 min-w-[260px] flex-1">
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D6A662]">
                 Send to @{botHandle}
@@ -926,7 +926,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap min-w-0 lg:justify-end">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 xl:max-w-[54%] xl:justify-end">
             {/* Cross-Reel Synthesis Button (Part 3) */}
             <button
               type="button"
@@ -1380,14 +1380,14 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
 
       {/* Inbox Feed */}
       {loading ? (
-        <div className="bg-[#121417] border border-white/[0.08] rounded-2xl p-12 flex flex-col items-center justify-center text-center gap-3">
+        <div className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-12 flex flex-col items-center justify-center text-center gap-3">
           <Loader2 className="w-6 h-6 animate-spin text-[#D6A662]" />
           <p className="text-xs text-zinc-400">Loading your Instagram DM Inbox…</p>
         </div>
       ) : items.length === 0 ? (
         <div
           data-testid="ig-dm-empty-state"
-          className="bg-[#121417] border border-white/[0.08] rounded-2xl p-10 sm:p-12 flex flex-col items-center justify-center text-center max-w-2xl mx-auto space-y-3"
+          className="bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-10 sm:p-12 flex flex-col items-center justify-center text-center max-w-2xl mx-auto space-y-3"
         >
           <div className="w-11 h-11 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#D6A662]">
             <Inbox className="w-5 h-5" />
@@ -1845,7 +1845,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                       Lighting, Look &amp; Solo Gear Replication Breakdown
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                      <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3">
+                      <div className="bg-[#090C11] border border-white/[0.08] rounded-xl p-3">
                         <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                           Key Direction &amp; Practicals
                         </div>
@@ -1853,13 +1853,13 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                           {lightingBreakdown.lightDirectionAndPracticals}
                         </div>
                       </div>
-                      <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3">
+                      <div className="bg-[#090C11] border border-white/[0.08] rounded-xl p-3">
                         <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                           Contrast Ratio &amp; Fill
                         </div>
                         <div className="text-zinc-200 mt-1">{lightingBreakdown.contrastRatio}</div>
                       </div>
-                      <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3">
+                      <div className="bg-[#090C11] border border-white/[0.08] rounded-xl p-3">
                         <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                           Focal Length &amp; Depth
                         </div>
@@ -1867,14 +1867,14 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
                           {lightingBreakdown.focalLengthAndDepth}
                         </div>
                       </div>
-                      <div className="bg-[#121417] border border-white/[0.06] rounded-lg p-3">
+                      <div className="bg-[#090C11] border border-white/[0.08] rounded-xl p-3">
                         <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                           Color Grade &amp; Palette
                         </div>
                         <div className="text-zinc-200 mt-1">{lightingBreakdown.colorPalette}</div>
                       </div>
                     </div>
-                    <div className="bg-[#121417] border border-white/[0.08] rounded-lg p-3 text-xs">
+                    <div className="bg-[#090C11] border border-white/[0.08] rounded-xl p-3 text-xs">
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-[#D6A662]">
                         Solo Replication Cues (Adapted to Your Saved Gear)
                       </div>
@@ -2064,7 +2064,7 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
             }
           >
             <div
-              className="bg-[#121417] border border-white/[0.1] rounded-2xl max-w-4xl w-full max-h-[88vh] overflow-y-auto p-6 space-y-5 shadow-2xl"
+              className="bg-[#111419]/95 border border-white/[0.1] rounded-2xl max-w-4xl w-full max-h-[88vh] overflow-y-auto p-6 space-y-5 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/[0.08]">

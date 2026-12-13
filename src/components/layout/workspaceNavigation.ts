@@ -430,9 +430,12 @@ export function syncWorkspaceUrl(
       if (currentSection === 'calendar' && !currentTab) return;
       url.searchParams.set('section', 'calendar');
       url.searchParams.delete('tab');
+    } else if (section === 'content-studio') {
+      if (currentSection === 'repurpose' && !currentTab) return;
+      url.searchParams.set('section', 'repurpose');
+      url.searchParams.delete('tab');
     } else if (
       section === 'pipeline' ||
-      section === 'content-studio' ||
       section === 'dm-inbox' ||
       section === 'video-analyzer'
     ) {

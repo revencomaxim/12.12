@@ -33,6 +33,7 @@ import {
 } from '../utils/sceneDirectorUtils';
 import { SceneDockGroupId } from '../utils/studioDockUtils';
 import { SceneShotFramingVisual } from './SceneShotFramingVisual';
+import { ObsidianSelect } from './ObsidianSelect';
 
 interface SceneDirectorDockPanelsProps {
   activeGroup: SceneDockGroupId;
@@ -684,20 +685,20 @@ export const SceneDirectorDockPanels: React.FC<SceneDirectorDockPanelsProps> = (
     return (
       <div className="space-y-2.5" data-testid="scene-dock-panel-location">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded border border-[#24353F] bg-[#080E12] px-2 py-1">
-            <MapPin className="w-3.5 h-3.5 text-[#2BB3C0] mr-1.5 shrink-0" />
-            <select
-              value={activeLocation.id}
-              onChange={(e) => onSelectLocationId(e.target.value)}
-              aria-label="Select filmed location in dock"
-              className="bg-transparent text-xs font-medium text-white focus:outline-none pr-1 cursor-pointer"
-            >
-              {locations.map((loc) => (
-                <option key={loc.id} value={loc.id} className="bg-[#0B1115] text-white">
-                  {loc.name} ({loc.zones.length} zones)
-                </option>
-              ))}
-            </select>
+          <div className="inline-flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" />
+            <div className="w-48 min-w-0">
+              <ObsidianSelect
+                size="sm"
+                ariaLabel="Select filmed location in dock"
+                value={activeLocation.id}
+                onChange={onSelectLocationId}
+                options={locations.map((loc) => ({
+                  value: loc.id,
+                  label: `${loc.name} (${loc.zones.length} zones)`,
+                }))}
+              />
+            </div>
             {!activeLocation.isDefaultGym && locations.length > 1 && (
               <button
                 type="button"

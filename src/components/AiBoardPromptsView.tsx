@@ -14,6 +14,7 @@ import {
 import { BoardChatToolMode, BrandProfile, SlashPromptItem } from '../types/aiBoard';
 import { SLASH_PROMPTS } from '../data/aiBoardTemplates';
 import { aiFetch } from '../utils/aiClientUtils';
+import { ObsidianSelect } from './ObsidianSelect';
 
 interface AiBoardPromptsViewProps {
   activeBrand: BrandProfile;
@@ -272,36 +273,37 @@ export const AiBoardPromptsView: React.FC<AiBoardPromptsViewProps> = ({
                 <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
                   Category
                 </label>
-                <select
+                <ObsidianSelect
+                  ariaLabel="Prompt Category"
                   value={promptCategory}
-                  onChange={(e) => setPromptCategory(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs cursor-pointer"
-                >
-                  {PROMPT_CATEGORIES.filter((c) => c !== 'All' && c !== 'Pinned').map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setPromptCategory}
+                  options={PROMPT_CATEGORIES.filter((c) => c !== 'All' && c !== 'Pinned').map(
+                    (c) => ({
+                      value: c,
+                      label: c,
+                    })
+                  )}
+                />
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-[var(--ab-muted)] mb-1">
                   Default Tool Mode
                 </label>
-                <select
+                <ObsidianSelect
+                  ariaLabel="Default Tool Mode"
                   value={toolMode}
-                  onChange={(e) => setToolMode(e.target.value as BoardChatToolMode)}
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs cursor-pointer"
-                >
-                  <option value="short-script">Short Script</option>
-                  <option value="hook-pack">10 Hooks</option>
-                  <option value="carousel">Carousel</option>
-                  <option value="youtube-script">YT Script</option>
-                  <option value="mindmap">Mindmap</option>
-                  <option value="vsl-page">VSL / Landing Page</option>
-                  <option value="static-ad">Static Ad</option>
-                  <option value="chat">General Chat</option>
-                </select>
+                  onChange={(val) => setToolMode(val as BoardChatToolMode)}
+                  options={[
+                    { value: 'short-script', label: 'Short Script' },
+                    { value: 'hook-pack', label: '10 Hooks' },
+                    { value: 'carousel', label: 'Carousel' },
+                    { value: 'youtube-script', label: 'YT Script' },
+                    { value: 'mindmap', label: 'Mindmap' },
+                    { value: 'vsl-page', label: 'VSL / Landing Page' },
+                    { value: 'static-ad', label: 'Static Ad' },
+                    { value: 'chat', label: 'General Chat' },
+                  ]}
+                />
               </div>
             </div>
 

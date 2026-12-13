@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LinkToAgentButton } from './LinkToAgentButton';
+import { ObsidianSelect } from './ObsidianSelect';
 import {
   AlignCenter,
   AlignLeft,
@@ -100,6 +101,7 @@ import {
 } from '../utils/productionFormatUtils';
 import { stripChatMarkdown } from '../utils/chatToScriptUtils';
 import {
+  DEFAULT_BOARD_VIEWPORT,
   BOARD_GROUP_PAD_X,
   BOARD_GROUP_PAD_TOP,
   BOARD_STANDARD_CARD_WIDTH,
@@ -111,6 +113,8 @@ import {
   buildMindmapNodesAndEdges,
   computeAutoCardHeight,
   computeBoardFitViewport,
+  ensureBoardTopClearanceViewport,
+  hasExceededDragThreshold,
   computeCanvasRenderEdges,
   computeMarqueeSelectedNodeIds,
   duplicateBoardNode,
@@ -1140,9 +1144,27 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
     initialGroupIds: string[];
   } | null>(null);
 
-  const viewport = board.viewport || { x: 40, y: 36, zoom: 0.9 };
+  const viewport = ensureBoardTopClearanceViewport(board.viewport);
   const chatNodes = useMemo(() => board.nodes.filter((n) => n.kind === 'chat'), [board.nodes]);
   const sourceNodes = useMemo(() => board.nodes.filter((n) => n.kind !== 'chat'), [board.nodes]);
+
+  // Migrate untouched legacy default board viewports (y <= 36) once per board switch
+  // so top canvas nodes never render clipped behind the top-center header / AI Helper chrome.
+  const migratedBoardViewportRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const vp = board.viewport;
+    if (!vp) return;
+    if (migratedBoardViewportRef.current.has(board.id)) return;
+    if ((vp.x === 40 || vp.x === 56) && vp.y <= 36) {
+      migratedBoardViewportRef.current.add(board.id);
+      onChangeBoardRef.current((prev) => ({
+        ...prev,
+        viewport: ensureBoardTopClearanceViewport(prev.viewport),
+      }));
+    } else {
+      migratedBoardViewportRef.current.add(board.id);
+    }
+  }, [board.id, board.viewport]);
 
   useEffect(() => {
     if (pendingPrompt) setMobileTab('chat');
@@ -1414,7 +1436,16 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
     });
   };
 
-  const handleWheel = (e: React.WheelEvent) => {
+  const handleNativeWheelRef = useRef<(e: WheelEvent) => void>(() => {});
+  handleNativeWheelRef.current = (e: WheelEvent) => {
+    const targetEl = e.target as HTMLElement | null;
+    if (
+      targetEl?.closest(
+        '[data-testid="aiboard-folders-corner-dock"], [data-testid="aiboard-folders-wheel-tray"], .ab-toolbar, [data-wheel-isolated="true"], [data-testid="desktop-board-card-search"], [data-testid="aiboard-desktop-floating-bar"], [data-testid="ai-chat-tool-strip"]'
+      )
+    ) {
+      return;
+    }
     e.preventDefault();
     if (groupEmojiOpenId) setGroupEmojiOpenId(null);
     if (contextMenu) setContextMenu(null);
@@ -1423,7 +1454,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
     if (!rect) return;
     const factor = e.deltaY < 0 ? 1.08 : 0.92;
     onChangeBoard((prev) => {
-      const cur = prev.viewport || { x: 40, y: 36, zoom: 0.9 };
+      const cur = ensureBoardTopClearanceViewport(prev.viewport || DEFAULT_BOARD_VIEWPORT);
       const nextZoom = Math.max(0.35, Math.min(2, Number((cur.zoom * factor).toFixed(3))));
       const mouseX = e.clientX - rect.left;
       const mouseY = e.clientY - rect.top;
@@ -1439,6 +1470,18 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
       };
     });
   };
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      handleNativeWheelRef.current(e);
+    };
+    el.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onNativeWheel);
+    };
+  }, []);
 
   const handleCanvasPointerDown = (e: React.PointerEvent) => {
     setContextMenu(null);
@@ -1722,9 +1765,8 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
     });
   };
 
-  const handleStartDragNode = (node: AiBoardNode, e: React.PointerEvent) => {
+  const startNodeDragFromClientPoint = (node: AiBoardNode, clientX: number, clientY: number) => {
     if (mode === 'pan' || spacePressed) return;
-    e.stopPropagation();
     setSelectedNodeId(node.id);
     if (!selectedNodeIds.includes(node.id)) setSelectedNodeIds([node.id]);
     emitNodeContext(node);
@@ -1739,13 +1781,19 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
     dragNodeRef.current = {
       kind: 'node',
       id: node.id,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
+      startClientX: clientX,
+      startClientY: clientY,
       origX: node.x,
       origY: node.y,
       memberOrigins: [],
       initialGroupIds,
     };
+  };
+
+  const handleStartDragNode = (node: AiBoardNode, e: React.PointerEvent) => {
+    if (mode === 'pan' || spacePressed) return;
+    e.stopPropagation();
+    startNodeDragFromClientPoint(node, e.clientX, e.clientY);
   };
 
   const handleStartDragGroup = (group: AiBoardGroup, e: React.PointerEvent) => {
@@ -2175,7 +2223,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
         width: 360,
         height: 290,
         accentColor: '#D6A662',
-        content: 'Write or wire AI Chat output here, then send directly to Content Studio.',
+        content: 'Write or wire AI Chat output here, then send directly to Repurpose.',
         contentProjectData: {
           title: `${activeBrand.name} Content Post`,
           postText: '',
@@ -3342,7 +3390,6 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
       <div
         ref={containerRef}
         data-testid="ai-board-canvas"
-        onWheel={handleWheel}
         onPointerDown={handleCanvasPointerDown}
         onPointerMove={handleCanvasPointerMove}
         onPointerUp={handleCanvasPointerUp}
@@ -3516,8 +3563,10 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             data-testid="desktop-board-card-search"
             onPointerDown={(e) => e.stopPropagation()}
             onWheel={(e) => e.stopPropagation()}
-            className={`ab-toolbar hidden md:flex flex-col absolute top-[62px] ${
-              isBoardFullscreen ? 'left-5' : 'left-[156px]'
+            className={`ab-toolbar hidden md:flex flex-col absolute ${
+              isBoardFullscreen
+                ? 'top-[62px] left-5'
+                : 'md:top-[114px] md:left-5 xl:top-[62px] xl:left-[164px]'
             } z-40 w-72 rounded-2xl border overflow-hidden ${canvasGlassClass}`}
           >
             <div className="flex items-center gap-2 px-3 py-2 border-b border-white/[0.08]">
@@ -4100,10 +4149,18 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     e.stopPropagation();
                     setContextMenu({ nodeId: node.id, clientX: e.clientX, clientY: e.clientY });
                   }}
-                  className={`ab-card rounded-xl p-2 transition-all cursor-grab active:cursor-grabbing ${
+                  className={`ab-card group/ann relative rounded-xl p-2 transition-all cursor-grab active:cursor-grabbing ${
                     isSelected ? 'ring-1 ring-dashed ring-[var(--ab-accent)] bg-black/15' : 'hover:ring-1 hover:ring-white/15'
                   }`}
                 >
+                  {!isEditingAnn && (
+                    <GripVertical
+                      className={`w-3.5 h-3.5 text-[var(--ab-muted)] absolute left-1 top-1/2 -translate-y-1/2 pointer-events-none transition-opacity ${
+                        isSelected ? 'opacity-80' : 'opacity-0 group-hover/ann:opacity-70'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
                   {isSelected && (
                     <div
                       onPointerDown={(e) => e.stopPropagation()}
@@ -4328,12 +4385,16 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 <div
                   data-testid={`ai-board-node-drag-${node.id}`}
                   onPointerDown={(e) => handleStartDragNode(node, e)}
-                  className={`flex items-center justify-between gap-2 px-3 py-2 ${
+                  className={`flex items-center justify-between gap-2 px-3 pt-2.5 pb-2 ${
                     isNodeCollapsed ? 'rounded-xl' : 'border-b border-[var(--ab-border)] rounded-t-xl'
                   } cursor-grab active:cursor-grabbing shrink-0 select-none`}
                   style={{ backgroundColor: 'var(--ab-surface-elevated)' }}
                 >
                   <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                    <GripVertical
+                      className="w-3.5 h-3.5 text-[var(--ab-muted)] opacity-55 group-hover/card:opacity-100 shrink-0 pointer-events-none"
+                      aria-hidden="true"
+                    />
                     <button
                       type="button"
                       data-testid={`ai-board-node-collapse-${node.id}`}
@@ -4359,7 +4420,44 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       maxHeight={84}
                       rows={1}
                       value={node.title}
-                      onPointerDown={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => {
+                        if (mode === 'pan' || spacePressed) return;
+                        const targetEl = e.currentTarget;
+                        if (document.activeElement === targetEl) {
+                          e.stopPropagation();
+                          return;
+                        }
+                        e.stopPropagation();
+                        const startX = e.clientX;
+                        const startY = e.clientY;
+                        const pointerId = e.pointerId;
+                        let startedDrag = false;
+                        const cleanup = () => {
+                          window.removeEventListener('pointermove', onMove);
+                          window.removeEventListener('pointerup', cleanup);
+                          window.removeEventListener('pointercancel', cleanup);
+                        };
+                        const onMove = (moveEvt: PointerEvent) => {
+                          if (moveEvt.pointerId !== pointerId || startedDrag) return;
+                          if (
+                            hasExceededDragThreshold(
+                              startX,
+                              startY,
+                              moveEvt.clientX,
+                              moveEvt.clientY,
+                              4
+                            )
+                          ) {
+                            startedDrag = true;
+                            cleanup();
+                            targetEl.blur();
+                            startNodeDragFromClientPoint(node, startX, startY);
+                          }
+                        };
+                        window.addEventListener('pointermove', onMove);
+                        window.addEventListener('pointerup', cleanup);
+                        window.addEventListener('pointercancel', cleanup);
+                      }}
                       onChange={(e) => handleUpdateNode(node.id, { title: e.target.value })}
                       className="bg-transparent text-xs font-semibold leading-snug text-[var(--ab-text)] focus:outline-none w-full cursor-text"
                     />
@@ -4471,7 +4569,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
 
                 {/* Card Body by Node Kind */}
                 {!isNodeCollapsed && (
-                <div className="p-3 flex flex-col gap-2 text-xs" onWheel={(e) => e.stopPropagation()}>
+                <div data-wheel-isolated="true" className="p-3 flex flex-col gap-2 text-xs" onWheel={(e) => e.stopPropagation()}>
                   {node.kind === 'image-editor' && node.imageEditorConfig && (
                     <div className="space-y-2" onPointerDown={(e) => e.stopPropagation()}>
                       <div className="flex flex-wrap items-center gap-1">
@@ -4493,39 +4591,45 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                             {ar}
                           </button>
                         ))}
-                        <select
-                          aria-label="Image quality"
-                          value={node.imageEditorConfig.quality || 'high'}
-                          onChange={(e) =>
-                            handleUpdateNode(node.id, {
-                              imageEditorConfig: {
-                                ...node.imageEditorConfig!,
-                                quality: e.target.value as 'low' | 'medium' | 'high',
-                              },
-                            })
-                          }
-                          className="px-1.5 py-0.5 rounded border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-[10px]"
-                        >
-                          <option value="low">Fast</option>
-                          <option value="medium">Medium</option>
-                          <option value="high">High HD</option>
-                        </select>
-                        <select
-                          aria-label="Batch count"
-                          value={node.imageEditorConfig.batchCount}
-                          onChange={(e) =>
-                            handleUpdateNode(node.id, {
-                              imageEditorConfig: { ...node.imageEditorConfig!, batchCount: Number(e.target.value) },
-                            })
-                          }
-                          className="ml-auto px-1.5 py-0.5 rounded border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-[10px]"
-                        >
-                          {[1, 2, 3, 4].map((cnt) => (
-                            <option key={cnt} value={cnt}>
-                              {cnt}x Batch
-                            </option>
-                          ))}
-                        </select>
+                        <div className="w-24 shrink-0">
+                          <ObsidianSelect
+                            size="sm"
+                            ariaLabel="Image quality"
+                            value={node.imageEditorConfig.quality || 'high'}
+                            onChange={(val) =>
+                              handleUpdateNode(node.id, {
+                                imageEditorConfig: {
+                                  ...node.imageEditorConfig!,
+                                  quality: val as 'low' | 'medium' | 'high',
+                                },
+                              })
+                            }
+                            options={[
+                              { value: 'low', label: 'Fast' },
+                              { value: 'medium', label: 'Medium' },
+                              { value: 'high', label: 'High HD' },
+                            ]}
+                          />
+                        </div>
+                        <div className="ml-auto w-24 shrink-0">
+                          <ObsidianSelect
+                            size="sm"
+                            ariaLabel="Batch count"
+                            value={String(node.imageEditorConfig.batchCount)}
+                            onChange={(val) =>
+                              handleUpdateNode(node.id, {
+                                imageEditorConfig: {
+                                  ...node.imageEditorConfig!,
+                                  batchCount: Number(val),
+                                },
+                              })
+                            }
+                            options={[1, 2, 3, 4].map((cnt) => ({
+                              value: String(cnt),
+                              label: `${cnt}x Batch`,
+                            }))}
+                          />
+                        </div>
                       </div>
 
                       <BoardAutoTextarea
@@ -4660,23 +4764,26 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <select
-                          aria-label="Creator feed mode"
-                          value={node.creatorProfileData.mode}
-                          onChange={(e) =>
-                            handleUpdateNode(node.id, {
-                              creatorProfileData: {
-                                ...node.creatorProfileData!,
-                                mode: e.target.value as typeof node.creatorProfileData.mode,
-                              },
-                            })
-                          }
-                          className="px-2 py-1 rounded-md border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-[11px]"
-                        >
-                          <option value="latest-outliers">Latest &amp; Outliers</option>
-                          <option value="outliers-only">Outliers Only</option>
-                          <option value="latest-only">Latest Only</option>
-                        </select>
+                        <div className="w-36 shrink-0">
+                          <ObsidianSelect
+                            size="sm"
+                            ariaLabel="Creator feed mode"
+                            value={node.creatorProfileData.mode}
+                            onChange={(val) =>
+                              handleUpdateNode(node.id, {
+                                creatorProfileData: {
+                                  ...node.creatorProfileData!,
+                                  mode: val as typeof node.creatorProfileData.mode,
+                                },
+                              })
+                            }
+                            options={[
+                              { value: 'latest-outliers', label: 'Latest & Outliers' },
+                              { value: 'outliers-only', label: 'Outliers Only' },
+                              { value: 'latest-only', label: 'Latest Only' },
+                            ]}
+                          />
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
@@ -5553,7 +5660,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenRepurposeWithText(node.title, node.content)}
-                          title="Send to Content Studio"
+                          title="Send to Repurpose"
                           className="p-1 rounded hover:text-[var(--ab-text)] cursor-pointer"
                         >
                           <Repeat2 className="w-3.5 h-3.5" />

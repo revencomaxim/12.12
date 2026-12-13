@@ -18,6 +18,7 @@ import { countSpokenWords, estimateDurationSeconds, scriptToMarkdown } from '../
 import { compareBangersByFollowerGrowth, getFollowersGained, isBangerScript } from '../utils/vaultUtils';
 import { formatCompactMetric } from '../utils/workflowUtils';
 import { isBuiltInStyleId } from '../utils/styleDnaUtils';
+import { ObsidianSelect } from './ObsidianSelect';
 
 interface ReferenceVaultViewProps {
   referenceScripts: ScriptBlueprint[];
@@ -232,21 +233,21 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-3">
             {styleProfiles.length > 1 && (
-              <label className="flex items-center gap-2 text-sm text-[#A2B3BC]">
+              <div className="flex items-center gap-2 text-sm text-[#A2B3BC]">
                 <span>Active Style:</span>
-                <select
-                  data-testid="style-profile-select"
-                  value={activeStyle.id}
-                  onChange={(e) => onSelectStyle(e.target.value)}
-                  className="bg-[#090F13] border border-[#24353F] rounded-md px-3 py-2 text-sm text-[#F1F5F6] focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                >
-                  {styleProfiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <div className="w-56 min-w-0">
+                  <ObsidianSelect
+                    data-testid="style-profile-select"
+                    ariaLabel="Active Script Style"
+                    value={activeStyle.id}
+                    onChange={onSelectStyle}
+                    options={styleProfiles.map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                    }))}
+                  />
+                </div>
+              </div>
             )}
             <button
               type="button"
@@ -340,7 +341,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                       className="flex-1 min-w-0 text-left cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-[#F1F5F6] leading-snug truncate">
+                        <span className="font-semibold text-sm text-[#F1F5F6] leading-snug line-clamp-2">
                           {profile.name}
                         </span>
                         {isBuiltIn && (
@@ -462,19 +463,20 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                     >
                       Or Load One of Your Saved Scripts
                     </label>
-                    <select
+                    <ObsidianSelect
                       id="custom-style-saved-script"
+                      ariaLabel="Or Load One of Your Saved Scripts"
                       value={selectedSeedScriptId}
-                      onChange={(e) => handlePickSavedScriptSeed(e.target.value)}
-                      className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                    >
-                      <option value="">Choose a saved script...</option>
-                      {nonArchivedSavedScripts.slice(0, 30).map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.title || 'Untitled Script'}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={handlePickSavedScriptSeed}
+                      placeholder="Choose a saved script..."
+                      options={[
+                        { value: '', label: 'Choose a saved script...' },
+                        ...nonArchivedSavedScripts.slice(0, 30).map((s) => ({
+                          value: s.id,
+                          label: s.title || 'Untitled Script',
+                        })),
+                      ]}
+                    />
                   </div>
                 )}
                 <div>

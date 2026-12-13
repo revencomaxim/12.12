@@ -665,7 +665,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             <div className="min-w-0 space-y-3">
               {/* 4 Compact Metric Pills */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <div className="rounded-lg border border-[#1B2B34] bg-[#0B1217] px-3 py-2 min-w-0">
+                <div className="rounded-xl border border-white/[0.08] bg-[#090C11] px-3 py-2 min-w-0">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">
                     Cuts
                   </div>
@@ -674,7 +674,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-[#1B2B34] bg-[#0B1217] px-3 py-2 min-w-0">
+                <div className="rounded-xl border border-white/[0.08] bg-[#090C11] px-3 py-2 min-w-0">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">
                     Avg Shot
                   </div>
@@ -683,7 +683,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-[#1B2B34] bg-[#0B1217] px-3 py-2 min-w-0">
+                <div className="rounded-xl border border-white/[0.08] bg-[#090C11] px-3 py-2 min-w-0">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">
                     First 3s
                   </div>
@@ -692,7 +692,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-[#1B2B34] bg-[#0B1217] px-3 py-2 min-w-0">
+                <div className="rounded-xl border border-white/[0.08] bg-[#090C11] px-3 py-2 min-w-0">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-[#7C95A3]">
                     Pace
                   </div>
@@ -706,7 +706,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
               </div>
 
               {/* Interactive Proportional Cut Timeline */}
-              <div className="rounded-lg border border-[#1B2B34] bg-[#0B1217] p-2.5 space-y-2 min-w-0">
+              <div className="rounded-xl border border-white/[0.08] bg-[#090C11] p-2.5 space-y-2 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <span className="font-mono text-[#9BB0BC] tabular-nums">
                     Cut Timeline · 0:00 → {formatTimestampMMSS(summary.totalDurationSec)}

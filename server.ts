@@ -2758,19 +2758,69 @@ For each clustered mini-series, output exactly 3 episodes (dayIndex 1, 2, 3) wit
       if (mode === 'ig-stories') {
         const topicInput = String(payload?.topic || '').trim();
         const scriptContext = String(payload?.scriptContext || '').trim();
-        if (!topicInput && !scriptContext) {
+        const creatorDnaCtx =
+          payload?.creatorDnaContext && typeof payload.creatorDnaContext === 'object'
+            ? (payload.creatorDnaContext as Record<string, unknown>)
+            : null;
+        if (!topicInput && !scriptContext && !creatorDnaCtx) {
           return res.status(400).json({ error: 'Enter a topic or pick a script to generate Instagram Story sequences.' });
         }
-        const activeVoiceDna = getRequestVoiceDna();
-        const storyPrompt = `You are a creator story-sequence strategist for ${creator.summary}.
-Generate 3 distinct, raw, low-friction Instagram Story sequences (each 3 to 5 tap-through frames) based on the topic or script below.
 
-TOPIC / ANGLE: ${topicInput || '(derived from script below)'}
-${scriptContext ? `ATTACHED SCRIPT CONTEXT:\n${scriptContext.slice(0, 1800)}\n` : ''}
-${perfBlock}
+        const requestedFrameCount =
+          payload?.frameCount === 5 ? 5 : payload?.frameCount === 3 ? 3 : null;
+        const requestedSequenceCount =
+          payload?.sequenceCount === 1 ? 1 : 3;
+        const angleInput = typeof payload?.angle === 'string' ? payload.angle.trim() : '';
+        const storyPurpose =
+          typeof payload?.storyPurpose === 'string' ? payload.storyPurpose.trim() : '';
+        const variationSeed = payload?.variationSeed ? String(payload.variationSeed) : '';
+
+        const dnaLines: string[] = [];
+        if (creatorDnaCtx) {
+          const brandName = String(creatorDnaCtx.brandName || '').trim();
+          const niche = String(creatorDnaCtx.niche || '').trim();
+          const toneOfVoice = String(creatorDnaCtx.toneOfVoice || '').trim();
+          const visualVibe = String(creatorDnaCtx.visualVibe || '').trim();
+          const gearFormat = String(creatorDnaCtx.gearFormat || '').trim();
+          const outputLang = String(creatorDnaCtx.contentOutputLanguage || '').trim();
+          const offer = String(creatorDnaCtx.offer || '').trim();
+          const tabooWords = Array.isArray(creatorDnaCtx.tabooWords)
+            ? creatorDnaCtx.tabooWords.map((w) => String(w || '').trim()).filter(Boolean)
+            : [];
+          const savedCtas = Array.isArray(creatorDnaCtx.savedCtas)
+            ? creatorDnaCtx.savedCtas.map((c) => String(c || '').trim()).filter(Boolean)
+            : [];
+          if (brandName) dnaLines.push(`- Brand / Creator: ${brandName}`);
+          if (niche) dnaLines.push(`- Niche: ${niche}`);
+          if (toneOfVoice) dnaLines.push(`- Tone of Voice: ${toneOfVoice}`);
+          if (visualVibe) dnaLines.push(`- Visual Vibe: ${visualVibe}`);
+          if (gearFormat) dnaLines.push(`- Gear / Shot Style: ${gearFormat}`);
+          if (offer) dnaLines.push(`- Core Offer: ${offer}`);
+          if (outputLang) dnaLines.push(`- Output Language: Write ALL on-screen text, stickers, and titles in ${outputLang}.`);
+          if (savedCtas.length > 0) dnaLines.push(`- Saved Creator CTAs (weave naturally when Soft CTA / DM Conversion applies): ${savedCtas.join(' | ')}`);
+          if (tabooWords.length > 0) dnaLines.push(`- STRICT TABOO WORDS (NEVER USE): ${tabooWords.join(', ')}`);
+        }
+        const creatorDnaBlock =
+          dnaLines.length > 0 ? `\nCREATOR DNA PERSONALIZATION:\n${dnaLines.join('\n')}\n` : '';
+
+        const activeVoiceDna = getRequestVoiceDna();
+        const frameRuleText = requestedFrameCount
+          ? `EXACTLY ${requestedFrameCount} tap-through frames`
+          : '3 to 5 tap-through frames';
+        const sequenceRuleText =
+          requestedSequenceCount === 1
+            ? `Generate 1 cohesive, raw, low-friction Instagram Story sequence (${frameRuleText})`
+            : `Generate 3 distinct, raw, low-friction Instagram Story sequences (each ${frameRuleText})`;
+
+        const storyPrompt = `You are a creator story-sequence strategist for ${creator.summary}.
+${sequenceRuleText} based on the topic, angle, or source context below.
+
+TOPIC / ANGLE: ${topicInput || angleInput || '(derived from context below)'}
+${angleInput ? `STORY ANGLE: ${angleInput}\n` : ''}${storyPurpose ? `STORY PURPOSE: ${storyPurpose}\n` : ''}${variationSeed ? `FRESH VARIATION SEED: ${variationSeed} — provide a fresh, original angle distinct from generic defaults.\n` : ''}${scriptContext ? `ATTACHED CONTEXT:\n${scriptContext.slice(0, 2200)}\n` : ''}${creatorDnaBlock}${perfBlock}
 ${buildInstagramStorySequenceRules(activeVoiceDna)}
 
-Return JSON with \`sequences\`: 3 distinct Story sequences (e.g., Sequence 1: Raw BTS / Real-Time Process, Sequence 2: Honest Hot Take / Poll, Sequence 3: Quick Relatable Proof / Q&A). Each frame must have frameNumber, frameType, visualOrClip, onScreenOrSpoken, and optionalSticker (leave empty string when no sticker is needed).`;
+PLAIN TEXT REQUIREMENT: Return clean plain text in EVERY field—NEVER use Markdown syntax (#, ###, **, *, backticks).
+Return JSON with \`sequences\`: ${requestedSequenceCount === 1 ? `1 sequence containing exactly ${requestedFrameCount || 3} sequential frames (Frame 1..${requestedFrameCount || 3})` : '3 distinct Story sequences (e.g., Sequence 1: Raw BTS / Real-Time Process, Sequence 2: Honest Hot Take / Poll, Sequence 3: Quick Relatable Proof / Q&A)'}. Each frame must have frameNumber, frameType (Frame Role such as Hook Frame, BTS Clip, Proof Frame, Soft CTA), visualOrClip (specific shot/visual cue), onScreenOrSpoken (punchy tap-through on-screen text), and optionalSticker (interactive sticker suggestion like "Poll: Yes / No", "Question Box: ...", or "DM Keyword / Link trigger", or empty string if none).`;
 
         const parsedStories = await generateStructuredJson({
           prompt: storyPrompt,

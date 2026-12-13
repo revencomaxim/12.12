@@ -47,7 +47,7 @@ export function resolveCopilotSectionKey(activeViewLabel: string): ResolvedCopil
   if (lower.includes('video radar')) return 'videos';
   if (lower.includes('ig pulse') || lower.includes('daily ig pulse')) return 'ig-pulse';
   if (lower.includes('swipe vault')) return 'vault';
-  if (lower.includes('content studio')) return 'studio';
+  if (lower.includes('content studio') || lower.includes('repurpose')) return 'studio';
   if (lower.includes('template')) return 'templates';
   if (lower.includes('brand') || lower.includes('voice dna')) return 'brands';
   if (lower.includes('deleted')) return 'deleted';
@@ -998,9 +998,9 @@ export function buildAdaptiveCopilotSuggestions(
         },
         {
           id: 'scr-v1-studio',
-          title: 'Send to Content Studio',
+          title: 'Send to Repurpose',
           subtitle: 'Create multi-platform post',
-          prompt: `Create a Content Studio post package (IG Reel caption + Shorts title + CTA) from "${selectedContext.title}".`,
+          prompt: `Create a Repurpose post package (IG Reel caption + Shorts title + CTA) from "${selectedContext.title}".`,
           iconKey: 'layers',
         },
         {

@@ -24,6 +24,7 @@ import {
   Wand2,
   Zap,
 } from 'lucide-react';
+import { ObsidianSelect } from './ObsidianSelect';
 import { STARTER_STUDIO_POSTS } from '../data/aiBoardTemplates';
 import {
   AiBoard,
@@ -59,6 +60,7 @@ import {
   formatCopyablePlatformPack,
   formatHashtagsLine,
   formatInstagramLineBreaks,
+  formatRepurposeSourceOptionLabel,
   formatScheduledChipDate,
   mapActivePlatformsToPackagingIds,
   normalizeRepurposeTab,
@@ -852,27 +854,22 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <select
-                    aria-label="Import source from workspace"
+                <div className="flex items-center gap-2 shrink-0 w-full sm:w-[240px]">
+                  <ObsidianSelect
+                    ariaLabel="Import source from workspace"
                     data-testid="repurpose-source-importer"
                     value=""
-                    onChange={(e) => handleImportSourceToRepurpose(e.target.value)}
-                    className="h-9 max-w-[240px] px-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] hover:border-[#F59E0B]/40 focus:border-[#F59E0B]/50 focus:outline-none text-xs text-zinc-200 cursor-pointer"
-                  >
-                    <option value="">Import from workspace…</option>
-                    {Object.entries(groupedImportSources).map(([groupName, items]) =>
-                      items.length > 0 ? (
-                        <optgroup key={groupName} label={groupName}>
-                          {items.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.title.slice(0, 56)}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ) : null
+                    placeholder="Import from workspace…"
+                    onChange={(nextVal) => handleImportSourceToRepurpose(nextVal)}
+                    options={Object.entries(groupedImportSources).flatMap(([groupName, items]) =>
+                      items.map((item) => ({
+                        value: item.id,
+                        label: formatRepurposeSourceOptionLabel(item),
+                        group: groupName,
+                      }))
                     )}
-                  </select>
+                    className="text-xs"
+                  />
                 </div>
               </div>
 
@@ -974,36 +971,31 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
 
                     {/* Optional D2 Script Style / Blueprint Selector */}
                     {(styleProfiles.length > 0 || referenceBlueprints.length > 0) && (
-                      <label className="inline-flex items-center gap-2 text-xs text-zinc-400">
+                      <div className="inline-flex items-center gap-2 text-xs text-zinc-400">
                         <span className="whitespace-nowrap">Script Style</span>
-                        <select
-                          aria-label="Script Style"
-                          data-testid="repurpose-script-style-select"
-                          value={selectedStyleKey}
-                          onChange={(e) => setSelectedStyleKey(e.target.value)}
-                          className="h-9 max-w-[210px] px-2.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] hover:border-[#F59E0B]/40 focus:border-[#F59E0B]/50 focus:outline-none text-xs text-zinc-200 cursor-pointer"
-                        >
-                          <option value="">Default Voice Cadence</option>
-                          {styleProfiles.length > 0 && (
-                            <optgroup label="Creator Style Profiles">
-                              {styleProfiles.map((style) => (
-                                <option key={style.id} value={`style:${style.id}`}>
-                                  {style.name}
-                                </option>
-                              ))}
-                            </optgroup>
-                          )}
-                          {referenceBlueprints.length > 0 && (
-                            <optgroup label="Reference Blueprints">
-                              {referenceBlueprints.slice(0, 20).map((bp) => (
-                                <option key={bp.id} value={`blueprint:${bp.id}`}>
-                                  {bp.title.slice(0, 48)}
-                                </option>
-                              ))}
-                            </optgroup>
-                          )}
-                        </select>
-                      </label>
+                        <div className="w-[210px] min-w-0">
+                          <ObsidianSelect
+                            ariaLabel="Script Style"
+                            data-testid="repurpose-script-style-select"
+                            value={selectedStyleKey}
+                            onChange={(nextVal) => setSelectedStyleKey(nextVal)}
+                            options={[
+                              { value: '', label: 'Default Voice Cadence' },
+                              ...styleProfiles.map((style) => ({
+                                value: `style:${style.id}`,
+                                label: style.name,
+                                group: 'Creator Style Profiles',
+                              })),
+                              ...referenceBlueprints.slice(0, 20).map((bp) => ({
+                                value: `blueprint:${bp.id}`,
+                                label: bp.title.slice(0, 48),
+                                group: 'Reference Blueprints',
+                              })),
+                            ]}
+                            className="text-xs"
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
 
@@ -1419,33 +1411,34 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    aria-label="Attach source to packaging desk"
-                    data-testid="packaging-source-picker"
-                    value=""
-                    onChange={(e) => handleAttachSourceToDesk(e.target.value)}
-                    className="h-9 max-w-[220px] px-3 rounded-xl bg-[#0B0D11] border border-white/[0.10] hover:border-[#F59E0B]/40 focus:border-[#F59E0B]/50 focus:outline-none text-xs text-zinc-200 cursor-pointer"
-                  >
-                    <option value="">Attach source…</option>
-                    {repurposePack && (
-                      <optgroup label="Current Repurpose Pack">
-                        <option value="repurpose:active">
-                          {repurposePack.sourceTitle.slice(0, 50)}
-                        </option>
-                      </optgroup>
-                    )}
-                    {Object.entries(groupedImportSources).map(([groupName, items]) =>
-                      items.length > 0 ? (
-                        <optgroup key={groupName} label={groupName}>
-                          {items.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.title.slice(0, 52)}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ) : null
-                    )}
-                  </select>
+                  <div className="w-[220px] min-w-0">
+                    <ObsidianSelect
+                      ariaLabel="Attach source to packaging desk"
+                      data-testid="packaging-source-picker"
+                      value=""
+                      placeholder="Attach source…"
+                      onChange={(nextVal) => handleAttachSourceToDesk(nextVal)}
+                      options={[
+                        ...(repurposePack
+                          ? [
+                              {
+                                value: 'repurpose:active',
+                                label: repurposePack.sourceTitle.slice(0, 50),
+                                group: 'Current Repurpose Pack',
+                              },
+                            ]
+                          : []),
+                        ...Object.entries(groupedImportSources).flatMap(([groupName, items]) =>
+                          items.map((item) => ({
+                            value: item.id,
+                            label: formatRepurposeSourceOptionLabel(item),
+                            group: groupName,
+                          }))
+                        ),
+                      ]}
+                      className="text-xs"
+                    />
+                  </div>
 
                   <button
                     type="button"

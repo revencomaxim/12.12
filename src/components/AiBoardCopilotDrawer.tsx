@@ -5,6 +5,7 @@ import { LAYER_CLASS } from '../utils/layerScale';
 import { useOverlay } from './OverlayPortal';
 import { formatBrandDnaSystemBlock } from '../utils/brandDnaUtils';
 import { lockWorkspaceBackgroundScroll } from '../utils/videoDetailsSheetUtils';
+import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
 import {
   clampSwipeDragOffset,
   resolveSwipeDrawerSnap,
@@ -2097,18 +2098,16 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                   <label className="block text-[10.5px] font-mono uppercase tracking-wider text-zinc-400">
                     Brand / Persona
                   </label>
-                  <select
-                    aria-label="Agent Brand"
+                  <ObsidianSelect
+                    size="sm"
+                    ariaLabel="Agent Brand"
                     value={activeBrand?.id || ''}
-                    onChange={(e) => onSelectBrand(e.target.value)}
-                    className="w-full text-xs font-medium px-2.5 py-2 rounded-lg border border-white/[0.10] bg-[#0B0E11] text-zinc-100 cursor-pointer focus:outline-none focus:border-[#E89D3C]/60"
-                  >
-                    {brands.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={onSelectBrand}
+                    options={brands.map((b) => ({
+                      value: b.id,
+                      label: b.name,
+                    }))}
+                  />
                 </div>
               )}
 
@@ -2116,11 +2115,11 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 <label className="block text-[10.5px] font-mono uppercase tracking-wider text-zinc-400">
                   Focus &amp; Specialist Skill
                 </label>
-                <select
-                  aria-label="Agent Focus Mode"
+                <ObsidianSelect
+                  size="sm"
+                  ariaLabel="Agent Focus Mode"
                   value={activeSkillId ? `skill:${activeSkillId}` : focusPreset}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  onChange={(val) => {
                     if (val === '__add_skill__') {
                       setSettingsPopoverOpen(false);
                       onOpenSkillTrainer?.();
@@ -2133,26 +2132,24 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       setFocusPreset(val as ChatFocusPreset);
                     }
                   }}
-                  className="w-full text-xs font-medium px-2.5 py-2 rounded-lg border border-white/[0.10] bg-[#0B0E11] text-zinc-100 cursor-pointer focus:outline-none focus:border-[#E89D3C]/60"
-                >
-                  <optgroup label="Core AI Focus Modes">
-                    {FOCUS_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                  {customSkills.length > 0 && (
-                    <optgroup label="Researched Specialist Skills">
-                      {customSkills.map((sk) => (
-                        <option key={sk.id} value={`skill:${sk.id}`}>
-                          ★ {sk.name} ({sk.scope === 'today' ? 'Today' : 'Expert'})
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <option value="__add_skill__">+ Add / Research a New Skill...</option>
-                </select>
+                  options={[
+                    ...FOCUS_OPTIONS.map<ObsidianSelectOption>((opt) => ({
+                      value: opt.id,
+                      label: opt.label,
+                      group: 'Core AI Focus Modes',
+                    })),
+                    ...customSkills.map<ObsidianSelectOption>((sk) => ({
+                      value: `skill:${sk.id}`,
+                      label: `★ ${sk.name} (${sk.scope === 'today' ? 'Today' : 'Expert'})`,
+                      group: 'Researched Specialist Skills',
+                    })),
+                    {
+                      value: '__add_skill__',
+                      label: '+ Add / Research a New Skill...',
+                      group: 'Actions',
+                    },
+                  ]}
+                />
               </div>
 
               {activeSkill && (
@@ -2455,18 +2452,18 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             {onUpdateCreatorMemory && (
               <div className="rounded-xl border border-white/[0.08] bg-[#121417] p-3 space-y-2">
                 <div className="flex items-center gap-2">
-                  <select
-                    aria-label="Memory rule group"
-                    value={newMemoryGroup}
-                    onChange={(e) => setNewMemoryGroup(e.target.value as AgentMemoryUiGroup)}
-                    className="px-2 py-1 rounded-md border border-white/[0.10] bg-[#0B0C0E] text-[11px] text-zinc-200 focus:outline-none"
-                  >
-                    {AGENT_MEMORY_GROUP_META.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="w-40 shrink-0">
+                    <ObsidianSelect
+                      size="sm"
+                      ariaLabel="Memory rule group"
+                      value={newMemoryGroup}
+                      onChange={(val) => setNewMemoryGroup(val as AgentMemoryUiGroup)}
+                      options={AGENT_MEMORY_GROUP_META.map((g) => ({
+                        value: g.id,
+                        label: g.label,
+                      }))}
+                    />
+                  </div>
                   <label className="inline-flex items-center gap-1 text-[11px] text-zinc-300 cursor-pointer ml-auto">
                     <input
                       type="checkbox"

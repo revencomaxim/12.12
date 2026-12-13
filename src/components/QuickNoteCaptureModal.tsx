@@ -43,6 +43,7 @@ import { DictationStatus, mergeTranscriptText } from '../utils/dictationUtils';
 import { lockWorkspaceBackgroundScroll } from '../utils/videoDetailsSheetUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
+import { ObsidianSelect } from './ObsidianSelect';
 
 export type QuickNoteDestination = 'vault' | 'board';
 
@@ -868,40 +869,37 @@ export const QuickNoteCaptureModal: React.FC<QuickNoteCaptureModalProps> = ({
                 className="pt-2 border-t border-white/[0.06] space-y-2.5"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <label className="space-y-1">
+                  <div className="space-y-1">
                     <span className="block text-[11px] text-[#8CA0AB]">Board</span>
-                    <select
-                      aria-label="Target AI Agent Board"
+                    <ObsidianSelect
+                      ariaLabel="Target AI Agent Board"
                       data-testid="quick-note-board-select"
                       value={resolvedBoard.id}
-                      onChange={(e) => setSelectedBoardId(e.target.value)}
-                      className="w-full min-h-[40px] px-2.5 py-1.5 text-base sm:text-xs font-medium text-[#F1F5F6] bg-[#111419] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#F59E0B]"
-                    >
-                      {sortedBoards.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.title || 'Untitled Board'}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      onChange={setSelectedBoardId}
+                      options={sortedBoards.map((b) => ({
+                        value: b.id,
+                        label: b.title || 'Untitled Board',
+                      }))}
+                    />
+                  </div>
 
-                  <label className="space-y-1">
+                  <div className="space-y-1">
                     <span className="block text-[11px] text-[#8CA0AB]">Group</span>
-                    <select
-                      aria-label="Target board group"
+                    <ObsidianSelect
+                      ariaLabel="Target board group"
                       data-testid="quick-note-group-select"
                       value={selectedGroupId}
-                      onChange={(e) => setSelectedGroupId(e.target.value)}
-                      className="w-full min-h-[40px] px-2.5 py-1.5 text-base sm:text-xs font-medium text-[#F1F5F6] bg-[#111419] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#F59E0B]"
-                    >
-                      {(resolvedBoard.groups || []).map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.title || 'Group'}
-                        </option>
-                      ))}
-                      <option value="">Ungrouped</option>
-                    </select>
-                  </label>
+                      onChange={setSelectedGroupId}
+                      placeholder="Ungrouped"
+                      options={[
+                        ...(resolvedBoard.groups || []).map((g) => ({
+                          value: g.id,
+                          label: g.title || 'Group',
+                        })),
+                        { value: '', label: 'Ungrouped' },
+                      ]}
+                    />
+                  </div>
                 </div>
 
                 <button

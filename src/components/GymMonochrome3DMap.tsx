@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { SceneLocation, SceneShot, SceneZone } from '../types/script';
 import { FLOOR_TWO_ELEVATION, getZoneCenter3D } from '../utils/sceneDirectorUtils';
+import { ObsidianSelect } from './ObsidianSelect';
 
 export type FloorViewMode = 'both' | 'floor1' | 'floor2';
 export type CameraPresetMode = 'isometric' | 'top' | 'low';
@@ -2644,16 +2645,19 @@ export const GymMonochrome3DMap: React.FC<GymMonochrome3DMapProps> = ({
                           {mm}
                         </button>
                       ))}
-                      <select
-                        aria-label="Viewfinder aspect ratio"
-                        value={vfAspect}
-                        onChange={(e) => setVfAspect(e.target.value as '9:16' | '16:9' | '2.39:1')}
-                        className="bg-transparent text-[10px] font-mono text-zinc-300 px-1 cursor-pointer focus:outline-none"
-                      >
-                        <option value="9:16" className="bg-[#09090b]">9:16</option>
-                        <option value="16:9" className="bg-[#09090b]">16:9</option>
-                        <option value="2.39:1" className="bg-[#09090b]">2.39</option>
-                      </select>
+                      <div className="w-20 shrink-0">
+                        <ObsidianSelect
+                          size="sm"
+                          ariaLabel="Viewfinder aspect ratio"
+                          value={vfAspect}
+                          onChange={(val) => setVfAspect(val as '9:16' | '16:9' | '2.39:1')}
+                          options={[
+                            { value: '9:16', label: '9:16' },
+                            { value: '16:9', label: '16:9' },
+                            { value: '2.39:1', label: '2.39' },
+                          ]}
+                        />
+                      </div>
                     </div>
 
                     {/* Sun Time-of-Day & Kelvin Rig */}

@@ -31,6 +31,7 @@ interface ChannelPerformanceViewProps {
   isSyncingIgPulse: boolean;
   igPulseError: string | null;
   connectedIgHandle?: string | null;
+  isAiDrawerOpen?: boolean;
   vaultScripts: ScriptBlueprint[];
   savedAnalyses: VideoAnalysisResult[];
   ultraEcoMode?: boolean;
@@ -62,6 +63,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
   isSyncingIgPulse,
   igPulseError,
   connectedIgHandle,
+  isAiDrawerOpen = false,
   vaultScripts,
   savedAnalyses,
   ultraEcoMode = false,
@@ -136,6 +138,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
           isSyncing={isSyncingIgPulse}
           error={igPulseError}
           connectedIgHandle={connectedIgHandle}
+          isAiDrawerOpen={isAiDrawerOpen}
           vaultScripts={vaultScripts}
           onChangeInstagramUrl={onChangeIgPulseUrl}
           onToggleAutoSyncDaily={onToggleIgPulseAutoSync}

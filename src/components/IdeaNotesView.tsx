@@ -36,6 +36,11 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
+import { ObsidianSelect } from './ObsidianSelect';
+import {
+  stripMarkdownMultilineDisplay,
+  stripMarkdownPlainText,
+} from '../utils/markdownDisplay';
 import type {
   CalendarPlanCategory,
   CalendarPlanItem,
@@ -1246,22 +1251,26 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
               <div className="inline-flex items-center gap-2 text-xs text-[#8CA0AB]">
                 <DeviceIcon device={activeCaptureDevice} className="w-3.5 h-3.5 text-[#2BB3C0]" />
                 <span>Tagging new notes as:</span>
-                <select
-                  aria-label="This device label"
-                  data-testid="note-device-selector"
-                  value={deviceOverride}
-                  onChange={(e) => onChangeDeviceOverride(e.target.value as DeviceOverrideOption)}
-                  className="px-2 py-1 text-xs font-medium text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                >
-                  <option value="auto">
-                    Auto ({NOTE_CAPTURE_DEVICE_LABELS[activeCaptureDevice]})
-                  </option>
-                  <option value="iphone">iPhone</option>
-                  <option value="phone">Phone</option>
-                  <option value="ipad">iPad</option>
-                  <option value="laptop">Laptop</option>
-                  <option value="desktop">Desktop</option>
-                </select>
+                <div className="w-40 min-w-0">
+                  <ObsidianSelect
+                    size="sm"
+                    ariaLabel="This device label"
+                    data-testid="note-device-selector"
+                    value={deviceOverride}
+                    onChange={(val) => onChangeDeviceOverride(val as DeviceOverrideOption)}
+                    options={[
+                      {
+                        value: 'auto',
+                        label: `Auto (${NOTE_CAPTURE_DEVICE_LABELS[activeCaptureDevice]})`,
+                      },
+                      { value: 'iphone', label: 'iPhone' },
+                      { value: 'phone', label: 'Phone' },
+                      { value: 'ipad', label: 'iPad' },
+                      { value: 'laptop', label: 'Laptop' },
+                      { value: 'desktop', label: 'Desktop' },
+                    ]}
+                  />
+                </div>
               </div>
 
               {onToggleAutoTag && (
@@ -1317,10 +1326,16 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                 </>
               )}
             </div>
-            <h2 className="text-base font-semibold text-[#F1F5F6]">{resurfacedNote.title}</h2>
-            {resurfacedNote.content && resurfacedNote.content !== resurfacedNote.title && (
-              <p className="text-sm text-[#A2B3BC] line-clamp-2">{resurfacedNote.content}</p>
-            )}
+            <h2 className="text-base font-semibold text-[#F1F5F6]">
+              {stripMarkdownPlainText(resurfacedNote.title) || resurfacedNote.title}
+            </h2>
+            {resurfacedNote.content &&
+              stripMarkdownPlainText(resurfacedNote.content) !==
+                stripMarkdownPlainText(resurfacedNote.title) && (
+                <p className="text-sm text-[#A2B3BC] line-clamp-2">
+                  {stripMarkdownPlainText(resurfacedNote.content)}
+                </p>
+              )}
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
@@ -1402,33 +1417,36 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             />
           </div>
 
-          <select
-            aria-label="Filter by category"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value as IdeaNoteCategory | 'all')}
-            className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#0D1418] border border-[#1E2E37] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-          >
-            <option value="all">All Categories</option>
-            {CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {IDEA_NOTE_CATEGORY_LABELS[cat]}
-              </option>
-            ))}
-          </select>
+          <div className="w-full sm:w-40 shrink-0">
+            <ObsidianSelect
+              ariaLabel="Filter by category"
+              value={categoryFilter}
+              onChange={(val) => setCategoryFilter(val as IdeaNoteCategory | 'all')}
+              options={[
+                { value: 'all', label: 'All Categories' },
+                ...CATEGORIES.map((cat) => ({
+                  value: cat,
+                  label: IDEA_NOTE_CATEGORY_LABELS[cat],
+                })),
+              ]}
+            />
+          </div>
 
-          <select
-            aria-label="Filter by device"
-            value={deviceFilter}
-            onChange={(e) => setDeviceFilter(e.target.value as NoteCaptureDevice | 'all')}
-            className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#0D1418] border border-[#1E2E37] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-          >
-            <option value="all">All Devices</option>
-            <option value="iphone">iPhone</option>
-            <option value="phone">Phone</option>
-            <option value="ipad">iPad</option>
-            <option value="laptop">Laptop</option>
-            <option value="desktop">Desktop</option>
-          </select>
+          <div className="w-full sm:w-36 shrink-0">
+            <ObsidianSelect
+              ariaLabel="Filter by device"
+              value={deviceFilter}
+              onChange={(val) => setDeviceFilter(val as NoteCaptureDevice | 'all')}
+              options={[
+                { value: 'all', label: 'All Devices' },
+                { value: 'iphone', label: 'iPhone' },
+                { value: 'phone', label: 'Phone' },
+                { value: 'ipad', label: 'iPad' },
+                { value: 'laptop', label: 'Laptop' },
+                { value: 'desktop', label: 'Desktop' },
+              ]}
+            />
+          </div>
         </div>
       </div>
 
@@ -1800,13 +1818,13 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                               <button
                                 type="button"
                                 data-testid={`vault-note-image-thumb-${note.id}`}
-                                aria-label={`Inspect photo for ${note.title}`}
+                                aria-label={`Inspect photo for ${stripMarkdownPlainText(note.title) || 'note'}`}
                                 onClick={() => setLightboxState({ note, index: 0 })}
                                 className="group relative block w-full max-w-md overflow-hidden rounded-lg bg-[#07090C] border border-white/[0.08] hover:border-[#F59E0B]/60 transition-colors cursor-pointer text-left"
                               >
                                 <img
                                   src={primary.url}
-                                  alt={note.title || 'Quick Note photo'}
+                                  alt={stripMarkdownPlainText(note.title) || 'Quick Note photo'}
                                   loading="lazy"
                                   className="w-full aspect-[4/3] max-h-56 object-cover bg-[#07090C]"
                                 />
@@ -1824,18 +1842,20 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             isDone ? 'line-through text-[#7D939E]' : 'text-[#F1F5F6]'
                           }`}
                         >
-                          {note.title}
+                          {stripMarkdownPlainText(note.title) || note.title}
                         </h3>
 
-                        {note.content && note.content.trim() !== note.title.trim() && (
-                          <p
-                            className={`text-sm whitespace-pre-wrap leading-relaxed ${
-                              isDone ? 'text-[#6D828D]' : 'text-[#C6D4DB]'
-                            }`}
-                          >
-                            {note.content}
-                          </p>
-                        )}
+                        {note.content &&
+                          stripMarkdownPlainText(note.content) !==
+                            stripMarkdownPlainText(note.title) && (
+                            <p
+                              className={`text-sm whitespace-pre-wrap leading-relaxed ${
+                                isDone ? 'text-[#6D828D]' : 'text-[#C6D4DB]'
+                              }`}
+                            >
+                              {stripMarkdownMultilineDisplay(note.content)}
+                            </p>
+                          )}
 
                         {sanitizeNoteHashtags(note.hashtags).length > 0 && (
                           <div
@@ -1852,7 +1872,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                                     setActiveTagFilter((curr) => (curr === tag ? 'all' : tag))
                                   }
                                   title={`Filter notes by ${tag}`}
-                                  className={`px-2 py-0.5 text-[11px] font-mono rounded-md border transition-colors cursor-pointer ${
+                                  className={`px-2.5 py-0.5 text-xs font-mono rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
                                     selected
                                       ? 'bg-[#12242B] border-[#2BB3C0] text-[#7DE3ED]'
                                       : 'bg-[#090F13] border-[#1E2E37] text-[#2BB3C0] hover:border-[#2BB3C0] hover:text-[#7DE3ED]'
@@ -1869,7 +1889,11 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
-                          aria-label={note.pinned ? `Unpin '${note.title}'` : `Pin '${note.title}'`}
+                          aria-label={
+                            note.pinned
+                              ? `Unpin '${stripMarkdownPlainText(note.title) || 'note'}'`
+                              : `Pin '${stripMarkdownPlainText(note.title) || 'note'}'`
+                          }
                           title={note.pinned ? 'Unpin idea' : 'Pin idea'}
                           onClick={() => onUpdateNote(note.id, { pinned: !note.pinned })}
                           className={`p-2 rounded-md transition-colors cursor-pointer ${
@@ -1882,7 +1906,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          aria-label={`Edit '${note.title}'`}
+                          aria-label={`Edit '${stripMarkdownPlainText(note.title) || 'note'}'`}
                           title="Edit note"
                           onClick={() => startEditing(note)}
                           className="p-2 text-[#6D828D] hover:text-[#F1F5F6] hover:bg-[#111B21] rounded-md transition-colors cursor-pointer"
@@ -1891,7 +1915,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                         </button>
                         <button
                           type="button"
-                          aria-label={`Delete '${note.title}'`}
+                          aria-label={`Delete '${stripMarkdownPlainText(note.title) || 'note'}'`}
                           title="Delete note"
                           onClick={() => onDeleteNote(note.id)}
                           className="p-2 text-[#6D828D] hover:text-[#FCA5A5] hover:bg-[#EF4444]/10 rounded-md transition-colors cursor-pointer"
@@ -1989,7 +2013,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                           <div
                             className="inline-flex items-center gap-1"
                             role="group"
-                            aria-label={`Set importance for ${note.title}`}
+                            aria-label={`Set importance for ${stripMarkdownPlainText(note.title) || 'note'}`}
                           >
                             {PRIORITIES.map((prio) => (
                               <button
@@ -2091,20 +2115,20 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                             onChange={(e) => setCalendarPickDate(e.target.value)}
                             className="px-2.5 py-1 text-xs font-mono text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                           />
-                          <select
-                            aria-label="Calendar category"
-                            value={calendarPickCategory}
-                            onChange={(e) =>
-                              setCalendarPickCategory(e.target.value as CalendarPlanCategory)
-                            }
-                            className="px-2.5 py-1 text-xs text-[#D7E2E7] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                          >
-                            {CALENDAR_PLAN_CATEGORIES.map((cat) => (
-                              <option key={cat} value={cat}>
-                                {CALENDAR_CATEGORY_META[cat].shortLabel}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="w-32 shrink-0">
+                            <ObsidianSelect
+                              size="sm"
+                              ariaLabel="Calendar category"
+                              value={calendarPickCategory}
+                              onChange={(val) =>
+                                setCalendarPickCategory(val as CalendarPlanCategory)
+                              }
+                              options={CALENDAR_PLAN_CATEGORIES.map((cat) => ({
+                                value: cat,
+                                label: CALENDAR_CATEGORY_META[cat].shortLabel,
+                              }))}
+                            />
+                          </div>
                           <button
                             type="button"
                             data-testid={`note-calendar-confirm-${note.id}`}

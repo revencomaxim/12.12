@@ -13,6 +13,7 @@ import {
   filterStudioPosts,
   formatCopyablePlatformPack,
   formatInstagramLineBreaks,
+  formatRepurposeSourceOptionLabel,
   formatScheduledChipDate,
   mapActivePlatformsToPackagingIds,
   normalizeRepurposeTab,
@@ -352,5 +353,23 @@ test('buildRepurposeVoiceAndStyleBlock injects language/taboo/hashtags/CTA when 
   assert.doesNotMatch(withoutDna, /Spanish/);
   assert.doesNotMatch(withoutDna, /synergy/);
   assert.doesNotMatch(withoutDna, /Comment TEMPLATE/);
+});
+
+test('formatRepurposeSourceOptionLabel renders [Type] Title · ShortDate without markdown noise', () => {
+  assert.equal(
+    formatRepurposeSourceOptionLabel({
+      kind: 'script',
+      title: '## **MR — Business & Creator DNA**',
+      updatedAt: '2026-12-12T15:00:00.000Z',
+    }),
+    '[Script] MR — Business & Creator DNA · Dec 12'
+  );
+  assert.equal(
+    formatRepurposeSourceOptionLabel({
+      kind: 'carousel',
+      title: '5 Framing Rules',
+    }),
+    '[Carousel] 5 Framing Rules'
+  );
 });
 

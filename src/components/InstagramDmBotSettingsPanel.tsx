@@ -596,7 +596,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
           </h3>
           <p className="text-xs text-zinc-400">
             Forward any public Reel via Instagram DM to @{botHandle} to automatically extract visual
-            mechanics and generate 3 brand-tailored content concepts in your Vault DM Inbox.
+            mechanics and generate 3 brand-tailored content concepts in your DM Inbox.
           </p>
         </div>
 
@@ -756,7 +756,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
           {/* Readiness Booleans + Pairing Store Mode */}
           <div
             data-testid="ig-bot-diagnostics-readiness-row"
-            className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]"
+            className="flex flex-wrap gap-2 text-[11px]"
           >
             {[
               {
@@ -796,11 +796,11 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
             ].map((flag) => (
               <div
                 key={flag.label}
-                className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] border border-white/[0.06]"
+                className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#0B0C0E] border border-white/[0.06]"
               >
-                <span className="text-zinc-400 truncate">{flag.label}</span>
+                <span className="text-zinc-400 whitespace-nowrap">{flag.label}</span>
                 <span
-                  className={`font-mono text-[10px] font-semibold shrink-0 ${
+                  className={`font-mono text-[10px] font-semibold whitespace-nowrap ${
                     flag.ok ? 'text-[#D6A662]' : 'text-zinc-400'
                   }`}
                 >
@@ -1284,7 +1284,7 @@ export const InstagramDmBotIntegrationsPanel: React.FC<InstagramDmBotIntegration
         >
           <span>
             Connect your Instagram account inside{' '}
-            <strong className="text-zinc-200">Vault &amp; Docs &rarr; DM Inbox</strong> by clicking{' '}
+            <strong className="text-zinc-200">DM Inbox</strong> by clicking{' '}
             <strong className="text-zinc-200">Generate Code</strong> and sending your 4-digit code
             to <span className="text-zinc-200 font-medium">@{botHandle}</span>.
           </span>
@@ -1625,7 +1625,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
         <div className="space-y-3">
           <p className="text-xs text-zinc-400">
             Click <strong className="text-zinc-200">Generate Code</strong> inside{' '}
-            <strong className="text-zinc-200">Vault &amp; Docs &rarr; DM Inbox</strong>, paste the
+            <strong className="text-zinc-200">DM Inbox</strong>, paste the
             4-digit code below, and simulate messaging that code to @youtumaxapp.
           </p>
 
@@ -1958,7 +1958,7 @@ export const InstagramDmBotSimulatorCard: React.FC<InstagramDmBotSimulatorCardPr
                 data-testid="ig-sim-open-vault-dm-inbox-btn"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#D6A662] text-[#0B0C0E] text-xs font-semibold hover:bg-[#e0b370] transition-colors cursor-pointer"
               >
-                Open in Vault &rarr; DM Inbox
+                Open in DM Inbox
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
             </div>

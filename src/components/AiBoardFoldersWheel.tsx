@@ -179,12 +179,13 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
     [animateScrollToTarget]
   );
 
-  // Attach NON-PASSIVE wheel listener directly on the open folder tray so scrolling
-  // glides folders horizontally/rotationally and NEVER zooms or pans the canvas behind it.
+  // Attach NON-PASSIVE wheel listener directly on the corner-dock root when open so
+  // scrolling anywhere on the folder tray, its header/top edge, or gap NEVER emits
+  // a passive-listener warning and NEVER leaks zoom/pan to the underlying canvas.
   useEffect(() => {
     if (!open) return;
-    const trayEl = trayRef.current;
-    if (!trayEl) return;
+    const rootEl = rootRef.current;
+    if (!rootEl) return;
 
     syncScrollMetrics();
     targetScrollRef.current = scrollerRef.current?.scrollLeft ?? 0;
@@ -192,21 +193,23 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
     const handleNativeWheel = (event: WheelEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      const horizontalPx = normalizeWheelDeltaToHorizontalPx({
-        deltaX: event.deltaX,
-        deltaY: event.deltaY,
-        deltaMode: event.deltaMode,
-      });
-      if (horizontalPx !== 0) {
-        kickScrollGlide(horizontalPx);
+      if (trayRef.current && trayRef.current.contains(event.target as Node)) {
+        const horizontalPx = normalizeWheelDeltaToHorizontalPx({
+          deltaX: event.deltaX,
+          deltaY: event.deltaY,
+          deltaMode: event.deltaMode,
+        });
+        if (horizontalPx !== 0) {
+          kickScrollGlide(horizontalPx);
+        }
       }
     };
 
-    trayEl.addEventListener('wheel', handleNativeWheel, { passive: false });
+    rootEl.addEventListener('wheel', handleNativeWheel, { passive: false });
     window.addEventListener('resize', syncScrollMetrics);
 
     return () => {
-      trayEl.removeEventListener('wheel', handleNativeWheel);
+      rootEl.removeEventListener('wheel', handleNativeWheel);
       window.removeEventListener('resize', syncScrollMetrics);
       if (rafIdRef.current !== null) {
         window.cancelAnimationFrame(rafIdRef.current);

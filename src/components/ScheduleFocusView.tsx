@@ -195,15 +195,15 @@ export const ScheduleFocusView: React.FC<ScheduleFocusViewProps> = ({
   return (
     <div data-testid="schedule-focus-view" className="min-h-0 w-full min-w-0 max-w-full overflow-x-hidden flex flex-col">
       <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5">
-        <div className="inline-flex items-center gap-1 bg-[#13181E] border border-[#222B35] rounded-[10px] p-1">
+        <div className="inline-flex items-center gap-1 bg-[#111419]/90 border border-white/[0.08] rounded-2xl p-1">
           <button
             type="button"
             data-testid="schedule-tab-calendar"
             onClick={() => setSection('calendar')}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-[12px] font-medium transition-colors cursor-pointer ${
               section === 'calendar'
-                ? 'bg-[#E89D3C] text-[#0B0E11] font-semibold'
-                : 'text-[#8D99A6] hover:text-[#F3F5F7]'
+                ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
             <CalendarDays className="w-3.5 h-3.5" />
@@ -213,10 +213,10 @@ export const ScheduleFocusView: React.FC<ScheduleFocusViewProps> = ({
             type="button"
             data-testid="schedule-tab-notes"
             onClick={() => setSection('notes')}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-[12px] font-medium transition-colors cursor-pointer ${
               section === 'notes'
-                ? 'bg-[#E89D3C] text-[#0B0E11] font-semibold'
-                : 'text-[#8D99A6] hover:text-[#F3F5F7]'
+                ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold'
+                : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
             <StickyNote className="w-3.5 h-3.5" />

@@ -1,6 +1,7 @@
 import type { CalendarPlanItem, IdeaNote, ScriptBlueprint } from '../types/script.ts';
 import type { WeekdayCode } from '../types/creatorPersonalization.ts';
 import type { InstagramPulsePost } from './instagramPulseUtils.ts';
+import { stripMarkdownPlainText } from './markdownDisplay.ts';
 
 export const PERSONAL_HELPER_NAME_STORAGE_KEY = 'youtumax_personal_helper_name';
 export const DEFAULT_PERSONAL_HELPER_NAME = 'AI Helper';
@@ -88,30 +89,7 @@ export function hasCustomPersonalHelperName(name: string): boolean {
  * bullets, blockquotes) into clean single-line plain text for compact preview UIs.
  */
 export function stripMarkdownForPreview(raw: unknown): string {
-  if (typeof raw !== 'string') return '';
-  const cleaned = raw
-    .replace(/\r\n?/g, '\n')
-    .replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
-    .replace(/^\s*>\s?/gm, '')
-    .replace(/^\s*[-*+•]\s+/gm, '')
-    .replace(/^\s*\d+[.)]\s+/gm, '')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/\*\*\*([\s\S]*?)\*\*\*/g, '$1')
-    .replace(/___([\s\S]*?)___/g, '$1')
-    .replace(/\*\*([\s\S]*?)\*\*/g, '$1')
-    .replace(/__([\s\S]*?)__/g, '$1')
-    .replace(/~~([\s\S]*?)~~/g, '$1')
-    .replace(/(^|[^\w])\*([^*\n]+)\*(?!\w)/g, '$1$2')
-    .replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, '$1$2')
-    .replace(/(?:^|\s)#{1,6}(?=\s|$)/g, ' ')
-    .replace(/[`*_~]+/g, (token) => (token.length >= 2 || token === '`' ? '' : token))
-    .replace(/\n+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cleaned;
+  return stripMarkdownPlainText(raw);
 }
 
 function resolveStorage<T extends Pick<Storage, 'getItem'> | Pick<Storage, 'setItem'>>(

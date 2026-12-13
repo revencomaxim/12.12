@@ -20,6 +20,7 @@ import {
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { aiFetch } from '../utils/aiClientUtils';
 import { extractInstagramShortcode } from '../utils/instagramEnrichmentPipeline';
+import { ObsidianSelect } from './ObsidianSelect';
 
 interface AiBoardVaultViewProps {
   items: VaultItem[];
@@ -336,29 +337,33 @@ export const AiBoardVaultView: React.FC<AiBoardVaultViewProps> = ({
                 placeholder="Swipe title (e.g. 2-Second Lighting Reveal Hook)"
                 className="md:col-span-2 px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs focus:outline-none focus:border-[var(--ab-accent)]"
               />
-              <select
+              <ObsidianSelect
+                size="sm"
+                ariaLabel="Vault item kind"
                 value={kind}
-                onChange={(e) => setKind(e.target.value as VaultItemKind)}
-                className="px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs cursor-pointer"
-              >
-                <option value="hook">Hook</option>
-                <option value="video">Video</option>
-                <option value="carousel">Carousel</option>
-                <option value="script">Script</option>
-                <option value="creator">Creator</option>
-                <option value="note">Note</option>
-              </select>
-              <select
+                onChange={(val) => setKind(val as VaultItemKind)}
+                options={[
+                  { value: 'hook', label: 'Hook' },
+                  { value: 'video', label: 'Video' },
+                  { value: 'carousel', label: 'Carousel' },
+                  { value: 'script', label: 'Script' },
+                  { value: 'creator', label: 'Creator' },
+                  { value: 'note', label: 'Note' },
+                ]}
+              />
+              <ObsidianSelect
+                size="sm"
+                ariaLabel="Social platform"
                 value={platform}
-                onChange={(e) => setPlatform(e.target.value as SocialPlatform)}
-                className="px-3 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs cursor-pointer"
-              >
-                <option value="instagram">Instagram</option>
-                <option value="youtube">YouTube</option>
-                <option value="tiktok">TikTok</option>
-                <option value="linkedin">LinkedIn</option>
-                <option value="web">Web</option>
-              </select>
+                onChange={(val) => setPlatform(val as SocialPlatform)}
+                options={[
+                  { value: 'instagram', label: 'Instagram' },
+                  { value: 'youtube', label: 'YouTube' },
+                  { value: 'tiktok', label: 'TikTok' },
+                  { value: 'linkedin', label: 'LinkedIn' },
+                  { value: 'web', label: 'Web' },
+                ]}
+              />
             </div>
             <input
               value={sourceUrl}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ObsidianSelect } from './ObsidianSelect';
 import { aiFetch } from '../utils/aiClientUtils';
 import {
   Check,
@@ -531,23 +532,23 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   className="min-w-[120px] w-[160px] sm:w-[190px] xl:w-[220px] font-display text-sm sm:text-base font-bold text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-[#24353F] focus:border-[#2BB3C0] focus:outline-none truncate"
                 />
                 {boards.length > 1 && (
-                  <select
-                    aria-label="Switch production board"
-                    data-testid="header-board-switcher"
-                    value={activeBoard.id}
-                    onChange={(e) => {
-                      onSelectBoard(e.target.value);
-                      setSelectedCardId(null);
-                      setCurrentSecond(0);
-                    }}
-                    className="hidden lg:block max-w-[156px] h-7 px-2 text-xs text-[#C6D4DB] bg-[#0D1418] border border-[#24353F] hover:border-[#2BB3C0]/60 rounded focus:outline-none focus:border-[#2BB3C0] truncate whitespace-nowrap cursor-pointer shrink-0"
-                  >
-                    {boards.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.title}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="hidden lg:block w-[164px] shrink-0">
+                    <ObsidianSelect
+                      ariaLabel="Switch production board"
+                      data-testid="header-board-switcher"
+                      size="sm"
+                      value={activeBoard.id}
+                      onChange={(nextVal) => {
+                        onSelectBoard(nextVal);
+                        setSelectedCardId(null);
+                        setCurrentSecond(0);
+                      }}
+                      options={boards.map((b) => ({
+                        value: b.id,
+                        label: b.title,
+                      }))}
+                    />
+                  </div>
                 )}
                 <div
                   className="inline-flex items-center bg-[#070B0E] border border-[#1E2E37] rounded-md p-0.5 shrink-0"

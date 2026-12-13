@@ -944,13 +944,42 @@ export function instantiateBoardFromTemplate(params: {
     brandId,
     ...(folderId ? { folderId } : {}),
     templateId: template.id,
-    viewport: { x: 40, y: 36, zoom: 0.86 },
+    viewport: { x: 40, y: 104, zoom: 0.84 },
     groups,
     nodes,
     edges,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
+}
+
+export const BOARD_TOP_CHROME_CLEARANCE_PX = 124;
+
+export const DEFAULT_BOARD_VIEWPORT = { x: 40, y: 104, zoom: 0.84 } as const;
+
+export function ensureBoardTopClearanceViewport(
+  viewport?: { x: number; y: number; zoom: number } | null
+): { x: number; y: number; zoom: number } {
+  if (!viewport || !Number.isFinite(viewport.x) || !Number.isFinite(viewport.y)) {
+    return { ...DEFAULT_BOARD_VIEWPORT };
+  }
+  const zoom = Number.isFinite(viewport.zoom) ? viewport.zoom : 0.84;
+  // Migrate only untouched legacy initial framing defaults (y <= 36 with x = 40 or 56)
+  // so top canvas nodes never render clipped behind the 112px AI Helper / top-center chrome.
+  if ((viewport.x === 40 || viewport.x === 56) && viewport.y <= 36) {
+    return { x: viewport.x, y: 104, zoom };
+  }
+  return { x: viewport.x, y: viewport.y, zoom };
+}
+
+export function hasExceededDragThreshold(
+  startX: number,
+  startY: number,
+  currentX: number,
+  currentY: number,
+  thresholdPx = 4
+): boolean {
+  return Math.hypot(currentX - startX, currentY - startY) > thresholdPx;
 }
 
 export function computeBoardFitViewport(
@@ -963,7 +992,7 @@ export function computeBoardFitViewport(
     ...board.nodes.map((n) => ({ x: n.x, y: n.y, w: n.width, h: n.height })),
   ];
   if (boxes.length === 0 || canvasWidth <= 0 || canvasHeight <= 0) {
-    return { x: 40, y: 40, zoom: 1 };
+    return { ...DEFAULT_BOARD_VIEWPORT, zoom: 1 };
   }
 
   let minX = Infinity;
@@ -980,8 +1009,8 @@ export function computeBoardFitViewport(
 
   const padLeft = 82;
   const padRight = 88;
-  const padTop = 74;
-  const padBottom = 74;
+  const padTop = BOARD_TOP_CHROME_CLEARANCE_PX;
+  const padBottom = 92;
   const availW = Math.max(240, canvasWidth - padLeft - padRight);
   const availH = Math.max(200, canvasHeight - padTop - padBottom);
   const contentW = Math.max(200, maxX - minX);
@@ -1696,11 +1725,7 @@ export function sanitizeAiBoardForCloud(board: AiBoard): AiBoard {
     nodes: sanitizedNodes,
     groups: sanitizedGroups,
     edges: sanitizedEdges,
-    viewport: {
-      x: Number.isFinite(board.viewport?.x) ? Math.round(board.viewport.x) : 40,
-      y: Number.isFinite(board.viewport?.y) ? Math.round(board.viewport.y) : 36,
-      zoom: safeZoom,
-    },
+    viewport: ensureBoardTopClearanceViewport(board.viewport),
     starred: Boolean(board.starred),
     createdAt: clampText(board.createdAt || nowIso, 60),
     updatedAt: clampText(board.updatedAt || nowIso, 60),
@@ -4409,7 +4434,7 @@ export function createDefaultGuidedBoard(params: {
     description: 'Progressive guided board: Inspiration + My Business wired to YouTuMax AI Agent. Click Next Step or AI Suggest to expand.',
     brandId: brand.id,
     ...(folderId ? { folderId } : {}),
-    viewport: { x: 40, y: 36, zoom: 0.88 },
+    viewport: { x: 40, y: 104, zoom: 0.84 },
     groups: [
       {
         id: grpInspId,

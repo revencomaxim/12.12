@@ -54,6 +54,7 @@ import { compareBangersByFollowerGrowth, isBangerScript } from '../utils/vaultUt
 import { BUILT_IN_STUDIO_ROOM_PRESETS } from '../utils/sceneDirectorUtils';
 import { mergeTranscriptText } from '../utils/dictationUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
+import { ObsidianSelect } from './ObsidianSelect';
 
 interface BrainstormToolkitPanelProps {
   activeTool: Exclude<BrainstormToolTab, 'interview'>;
@@ -501,23 +502,22 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 <label htmlFor="banger-remix-select" className="block text-xs font-semibold text-[#A2B3BC]">
                   Select Proven Banger or Vault Winner
                 </label>
-                <select
+                <ObsidianSelect
                   id="banger-remix-select"
+                  size="sm"
                   data-testid="banger-remix-select"
+                  ariaLabel="Select Proven Banger or Vault Winner"
                   value={activeBanger?.id || ''}
-                  onChange={(e) => setSelectedBangerId(e.target.value)}
-                  className="w-full px-3 py-2.5 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-                >
-                  {winnerCandidates.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {isBangerScript(s) ? '★ BANGER · ' : 'Vault · '}
-                      {s.title}
-                      {s.performanceLog?.followersGained
+                  onChange={setSelectedBangerId}
+                  options={winnerCandidates.map((s) => ({
+                    value: s.id,
+                    label: `${isBangerScript(s) ? '★ BANGER · ' : 'Vault · '}${s.title}${
+                      s.performanceLog?.followersGained
                         ? ` (+${s.performanceLog.followersGained.toLocaleString()} followers)`
-                        : ''}
-                    </option>
-                  ))}
-                </select>
+                        : ''
+                    }`,
+                  }))}
+                />
               </div>
 
               {activeBanger && (
@@ -749,59 +749,61 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                   <label htmlFor="story-location-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
                     Mapped Location
                   </label>
-                  <select
+                  <ObsidianSelect
                     id="story-location-select"
+                    size="sm"
+                    ariaLabel="Mapped Location"
                     value={activeLocation.id}
-                    onChange={(e) => {
-                      setSelectedLocationId(e.target.value);
+                    onChange={(nextId) => {
+                      setSelectedLocationId(nextId);
                       setPreferredZoneId('auto');
                     }}
-                    className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-                  >
-                    {effectiveLocations.map((loc) => (
-                      <option key={loc.id} value={loc.id}>
-                        {loc.name} ({loc.zones.length} rooms · {loc.floors}F)
-                      </option>
-                    ))}
-                  </select>
+                    options={effectiveLocations.map((loc) => ({
+                      value: loc.id,
+                      label: `${loc.name} (${loc.zones.length} rooms · ${loc.floors}F)`,
+                    }))}
+                  />
                 </div>
 
                 <div>
                   <label htmlFor="story-zone-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
                     Target Room (or Auto-Match 3 Best Rooms)
                   </label>
-                  <select
+                  <ObsidianSelect
                     id="story-zone-select"
+                    size="sm"
                     data-testid="story-zone-select"
+                    ariaLabel="Target Room or Auto-Match 3 Best Rooms"
                     value={preferredZoneId}
-                    onChange={(e) => setPreferredZoneId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-                  >
-                    <option value="auto">Auto-pair 3 contrasting rooms across Floor 1 & Floor 2</option>
-                    {activeLocation.zones.map((z) => (
-                      <option key={z.id} value={z.id}>
-                        Floor {z.floor} · {z.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setPreferredZoneId}
+                    options={[
+                      {
+                        value: 'auto',
+                        label: 'Auto-pair 3 contrasting rooms across Floor 1 & Floor 2',
+                      },
+                      ...activeLocation.zones.map((z) => ({
+                        value: z.id,
+                        label: `Floor ${z.floor} · ${z.name}`,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label htmlFor="story-gear-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
                     Solo Observer Camera Rig
                   </label>
-                  <select
+                  <ObsidianSelect
                     id="story-gear-select"
+                    size="sm"
+                    ariaLabel="Solo Observer Camera Rig"
                     value={selectedGear}
-                    onChange={(e) => setSelectedGear(e.target.value)}
-                    className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-                  >
-                    {CAMERA_GEAR_PRESETS.map((gear) => (
-                      <option key={gear} value={gear}>
-                        {gear}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setSelectedGear}
+                    options={CAMERA_GEAR_PRESETS.map((gear) => ({
+                      value: gear,
+                      label: gear,
+                    }))}
+                  />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -986,24 +988,24 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 <label htmlFor="flop-rescue-select" className="block text-xs font-semibold text-[#A2B3BC]">
                   Select Script to Diagnose & Rescue
                 </label>
-                <select
+                <ObsidianSelect
                   id="flop-rescue-select"
+                  size="sm"
                   data-testid="flop-rescue-select"
+                  ariaLabel="Select Script to Diagnose and Rescue"
                   value={activeRescueScript?.id || ''}
-                  onChange={(e) => setSelectedRescueId(e.target.value)}
-                  className="w-full px-3 py-2.5 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-                >
-                  {rescueCandidates.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.performanceLog?.outcome === 'flop'
+                  onChange={setSelectedRescueId}
+                  options={rescueCandidates.map((s) => ({
+                    value: s.id,
+                    label: `${
+                      s.performanceLog?.outcome === 'flop'
                         ? 'Flop · '
                         : s.performanceLog?.outcome === 'solid'
                           ? 'Solid · '
-                          : 'Draft · '}
-                      {s.title}
-                    </option>
-                  ))}
-                </select>
+                          : 'Draft · '
+                    }${s.title}`,
+                  }))}
+                />
               </div>
 
               {displayedDiagnosis && (
@@ -1612,19 +1614,21 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                 >
                   Optional: Tie to a saved script
                 </label>
-                <select
+                <ObsidianSelect
                   id="ig-story-script-select"
+                  size="sm"
+                  ariaLabel="Tie to a saved script"
                   value={igStoryScriptId}
-                  onChange={(e) => setIgStoryScriptId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-[#090F13] border border-[#24353F] focus:border-[#2BB3C0] rounded-md text-[#F1F5F6] outline-none"
-                >
-                  <option value="">No script attached (use topic only)</option>
-                  {savedScripts.slice(0, 30).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.title}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setIgStoryScriptId}
+                  placeholder="No script attached (use topic only)"
+                  options={[
+                    { value: '', label: 'No script attached (use topic only)' },
+                    ...savedScripts.slice(0, 30).map((s) => ({
+                      value: s.id,
+                      label: s.title,
+                    })),
+                  ]}
+                />
               </div>
             </div>
 

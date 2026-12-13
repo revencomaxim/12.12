@@ -541,7 +541,7 @@ export const CarouselStyleVaultModal: React.FC<CarouselStyleVaultModalProps> = (
                     type="text"
                     value={creatorHandle}
                     onChange={(e) => setCreatorHandle(e.target.value)}
-                    placeholder="@creator"
+                    placeholder="e.g. @alex.films"
                     className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#080D11] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                   />
                 </div>

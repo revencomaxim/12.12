@@ -52,6 +52,7 @@ import {
   computePulseSignals,
   dedupePulseReels,
   getPulsePostDisplayTitle,
+  isStalePulseTimeoutWarning,
   sortAndFilterPulseReels,
   type PulseReelSortOption,
 } from '../utils/pulseAnalytics';
@@ -63,6 +64,7 @@ export interface DesktopChannelPulseHubProps {
   isSyncing: boolean;
   error: string | null;
   connectedIgHandle?: string | null;
+  isAiDrawerOpen?: boolean;
   vaultScripts: ScriptBlueprint[];
   onChangeInstagramUrl: (nextUrl: string) => void;
   onToggleAutoSyncDaily: (enabled: boolean) => void;
@@ -136,6 +138,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
   isSyncing,
   error,
   connectedIgHandle,
+  isAiDrawerOpen = false,
   vaultScripts,
   onChangeInstagramUrl,
   onToggleAutoSyncDaily,
@@ -163,6 +166,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
     pulseState.instagramUrlOrHandle || connectedIgHandle || snapshot?.username || ''
   );
   const [handleValidationError, setHandleValidationError] = useState<string | null>(null);
+  const [dismissedErrorText, setDismissedErrorText] = useState<string | null>(null);
 
   const [localTimelineWindow, setLocalTimelineWindow] = useState<PulseTimelineWindow>(() =>
     normalizePulseTimelineWindow(pulseState.timelineWindow)
@@ -186,6 +190,12 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
   const overflowMenuRef = useRef<HTMLDivElement | null>(null);
   const screenshotInputRef = useRef<HTMLInputElement | null>(null);
   const handleInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!error) {
+      setDismissedErrorText(null);
+    }
+  }, [error]);
 
   useEffect(() => {
     const incoming = pulseState.instagramUrlOrHandle || connectedIgHandle || snapshot?.username || '';
@@ -530,7 +540,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                     setHandleValidationError(null);
                   }
                 }}
-                placeholder="@yourhandle or https://instagram.com/yourhandle/"
+                placeholder="e.g. @alex.films or https://instagram.com/alex.films/"
                 className={`w-full h-11 px-4 rounded-xl bg-[#0B0D10] border text-sm text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none transition-colors ${
                   handleValidationError
                     ? 'border-rose-500/70 focus:border-rose-400'
@@ -618,7 +628,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   setHandleDraft(e.target.value);
                   if (handleValidationError && e.target.value.trim()) setHandleValidationError(null);
                 }}
-                placeholder="@yourhandle"
+                placeholder="e.g. @alex.films"
                 className={`h-9 w-56 px-3 rounded-lg bg-[#0B0D10] border text-xs text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none ${
                   handleValidationError
                     ? 'border-rose-500/70'
@@ -826,13 +836,43 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
         </p>
       )}
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
-        >
-          {error}
-        </div>
+      {error && dismissedErrorText !== error && (
+        isStalePulseTimeoutWarning(error, dedupedAllPosts.length) ? (
+          <div
+            role="status"
+            data-testid="desktop-pulse-stale-warning-banner"
+            className="rounded-xl border border-white/[0.08] bg-[#111419] px-3.5 py-2 text-xs text-[#A1A1AA] flex items-center justify-between gap-3"
+          >
+            <span className="truncate">
+              Background view refresh timed out — showing your cached Reels. Sync again anytime to refresh.
+            </span>
+            <button
+              type="button"
+              aria-label="Dismiss sync notice"
+              data-testid="desktop-pulse-dismiss-error-btn"
+              onClick={() => setDismissedErrorText(error)}
+              className="w-6 h-6 rounded-md text-[#71717A] hover:text-[#F8FAFC] hover:bg-white/[0.06] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-3"
+          >
+            <span className="min-w-0">{error}</span>
+            <button
+              type="button"
+              aria-label="Dismiss sync warning"
+              data-testid="desktop-pulse-dismiss-error-btn"
+              onClick={() => setDismissedErrorText(error)}
+              className="w-6 h-6 rounded-md text-rose-200/75 hover:text-white hover:bg-white/[0.08] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )
       )}
 
       {/* Optional Import Exact Insights Views Drawer */}
@@ -969,16 +1009,22 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   data-testid="desktop-pulse-kpi-followers"
                   className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums"
                 >
-                  {fmtNum(snapshot.followersCount)}
+                  {typeof snapshot.followersCount === 'number' && snapshot.followersCount > 0
+                    ? fmtNum(snapshot.followersCount)
+                    : '—'}
                 </span>
-                {fmtDelta(snapshot.followersDelta) && (
-                  <span className="text-xs font-mono text-emerald-400 tabular-nums">
-                    {fmtDelta(snapshot.followersDelta)}
-                  </span>
-                )}
+                {typeof snapshot.followersCount === 'number' &&
+                  snapshot.followersCount > 0 &&
+                  fmtDelta(snapshot.followersDelta) && (
+                    <span className="text-xs font-mono text-emerald-400 tabular-nums">
+                      {fmtDelta(snapshot.followersDelta)}
+                    </span>
+                  )}
               </div>
               <div className="text-[11px] text-[#71717A] mt-1 tabular-nums">
-                {snapshot.postsCount.toLocaleString()} total posts
+                {typeof snapshot.followersCount === 'number' && snapshot.followersCount > 0
+                  ? `${snapshot.postsCount.toLocaleString()} total posts`
+                  : 'Sync pending'}
               </div>
             </div>
           </div>
@@ -1031,8 +1077,10 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   {analytics.engagementRate}%
                 </span>
               </div>
-              <div className="text-[11px] text-[#71717A] mt-1 tabular-nums truncate">
-                {fmtNum(analytics.totalLikes)} likes · {fmtNum(analytics.totalComments)} comments
+              <div className="text-[11px] text-[#71717A] mt-1 tabular-nums flex flex-wrap items-center gap-x-1 leading-snug">
+                <span className="whitespace-nowrap">{fmtNum(analytics.totalLikes)} likes</span>
+                <span aria-hidden="true">·</span>
+                <span className="whitespace-nowrap">{fmtNum(analytics.totalComments)} comments</span>
               </div>
             </div>
           </div>
@@ -1070,7 +1118,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                         [`winner-${winnerReel.shortcode}`]: true,
                       }))
                     }
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                    className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#161B22] to-[#0B0D10] text-[#71717A]">
@@ -1434,7 +1482,9 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
         ) : (
           <div
             data-testid="desktop-pulse-reels-grid"
-            className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4"
+            className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${
+              isAiDrawerOpen ? 'xl:grid-cols-3' : 'xl:grid-cols-4'
+            } gap-4`}
           >
             {displayedGridPosts.map((post) => {
               const ratio = analytics.outlierRatioByShortcode[post.shortcode] ?? null;
@@ -1455,7 +1505,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   className="rounded-2xl border border-white/[0.08] bg-[#111419] hover:border-white/[0.16] transition-colors overflow-hidden flex flex-col"
                 >
                   {/* 9:16 Media Thumbnail Stage */}
-                  <div className="relative aspect-[9/16] bg-[#0B0D10] overflow-hidden group">
+                  <div className="relative aspect-[9/16] w-full overflow-hidden bg-[#0B0D10] group">
                     {thumbUrl && !brokenThumbSet[post.shortcode] ? (
                       <img
                         src={thumbUrl}
@@ -1465,7 +1515,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                         onError={() =>
                           setBrokenThumbSet((prev) => ({ ...prev, [post.shortcode]: true }))
                         }
-                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
+                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
                       />
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#161B22] to-[#0B0D10] text-[#71717A] p-4 text-center">

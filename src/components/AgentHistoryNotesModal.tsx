@@ -142,7 +142,7 @@ export const AgentNotesDrawer: React.FC<AgentNotesDrawerProps> = ({
       <textarea
         value={notes}
         onChange={(e) => onChangeNotes(e.target.value)}
-        placeholder="# Production Checklist&#10;- Opening hook under 3s&#10;- Test 2 contrasting covers&#10;- Push winning script to Content Studio"
+        placeholder="# Production Checklist&#10;- Opening hook under 3s&#10;- Test 2 contrasting covers&#10;- Push winning script to Repurpose"
         className={`flex-1 w-full p-4 resize-none text-sm leading-relaxed focus:outline-none font-mono ${
           isLight
             ? 'bg-white text-slate-800 placeholder:text-slate-400'
@@ -455,8 +455,8 @@ const TOUR_STEPS = [
     body: 'Inside YouTuMax Agent Chat, pick your Brand Profile, check the transparent pre-send token meter, type / for curated prompts, or enable Sound More Human.',
   },
   {
-    title: 'Step 4 · Move Straight to Content Studio',
-    body: 'Click Send to Content Studio on any script or wire AI Chat into a Content Project card to compose, schedule, and track performance across all channels.',
+    title: 'Step 4 · Move Straight to Repurpose',
+    body: 'Click Send to Repurpose on any script or wire AI Chat into a Content Project card to compose, schedule, and track performance across all channels.',
   },
 ];
 

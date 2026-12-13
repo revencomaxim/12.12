@@ -1013,12 +1013,17 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
           target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
-        if (e.key === 'Escape') handleCloseCleanly();
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          handleCloseCleanly();
+        }
         return;
       }
 
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         handleCloseCleanly();
       } else if (e.key === 'ArrowLeft' && onNavigatePrev) {
         e.preventDefault();

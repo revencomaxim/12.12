@@ -59,6 +59,7 @@ import {
   SlashPromptItem,
   WebCitation,
 } from '../types/aiBoard';
+import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
 import type { ProductionFormat } from '../types/script';
 import {
   ALL_PRODUCTION_FORMATS,
@@ -1198,67 +1199,65 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           className="flex items-center gap-1.5 min-w-0"
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <select
-            aria-label="Brand Voice DNA"
-            value={node.chatBrandId === null ? '__none__' : node.chatBrandId || board.brandId}
-            onChange={(e) =>
-              onUpdateNode(node.id, {
-                chatBrandId: e.target.value === '__none__' ? null : e.target.value,
-              })
-            }
-            className="text-[11px] font-medium px-2 py-1 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-[var(--ab-text)] max-w-[110px] truncate cursor-pointer"
-          >
-            {brands.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-            <option value="__none__">No Brand</option>
-          </select>
-
-          <select
-            aria-label="AI Focus Mode"
-            value={effectiveSkillId ? `skill:${effectiveSkillId}` : focusPreset}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (val === '__add_skill__') {
-                onOpenSkillTrainer?.();
-                return;
-              }
-              if (val.startsWith('skill:')) {
-                const sid = val.slice(6);
-                onUpdateNode(node.id, { chatSkillId: sid });
-                onSelectSkill?.(sid);
-              } else {
+          <div className="w-28 shrink-0">
+            <ObsidianSelect
+              size="sm"
+              ariaLabel="Brand Voice DNA"
+              value={node.chatBrandId === null ? '__none__' : node.chatBrandId || board.brandId}
+              onChange={(val) =>
                 onUpdateNode(node.id, {
-                  chatSkillId: null,
-                  chatFocusPreset: val as ChatFocusPreset,
-                });
-                onSelectSkill?.(null);
+                  chatBrandId: val === '__none__' ? null : val,
+                })
               }
-            }}
-            className={`text-[11px] font-medium px-2 py-1 rounded-lg border bg-[var(--ab-surface)] text-[var(--ab-text)] flex-1 min-w-0 truncate cursor-pointer ${
-              activeSkill ? 'border-amber-400' : 'border-[var(--ab-border)]'
-            }`}
-          >
-            <optgroup label="Core AI Focus Modes">
-              {FOCUS_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </optgroup>
-            {customSkills.length > 0 && (
-              <optgroup label="Researched Specialist Skills">
-                {customSkills.map((sk) => (
-                  <option key={sk.id} value={`skill:${sk.id}`}>
-                    ★ {sk.name} ({sk.scope === 'today' ? 'Today' : 'Expert'})
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            <option value="__add_skill__">+ Add / Research a New Skill...</option>
-          </select>
+              options={[
+                ...brands.map((b) => ({ value: b.id, label: b.name })),
+                { value: '__none__', label: 'No Brand' },
+              ]}
+            />
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <ObsidianSelect
+              size="sm"
+              ariaLabel="AI Focus Mode"
+              value={effectiveSkillId ? `skill:${effectiveSkillId}` : focusPreset}
+              onChange={(val) => {
+                if (val === '__add_skill__') {
+                  onOpenSkillTrainer?.();
+                  return;
+                }
+                if (val.startsWith('skill:')) {
+                  const sid = val.slice(6);
+                  onUpdateNode(node.id, { chatSkillId: sid });
+                  onSelectSkill?.(sid);
+                } else {
+                  onUpdateNode(node.id, {
+                    chatSkillId: null,
+                    chatFocusPreset: val as ChatFocusPreset,
+                  });
+                  onSelectSkill?.(null);
+                }
+              }}
+              className={activeSkill ? '!border-amber-400' : ''}
+              options={[
+                ...FOCUS_OPTIONS.map<ObsidianSelectOption>((opt) => ({
+                  value: opt.id,
+                  label: opt.label,
+                  group: 'Core AI Focus Modes',
+                })),
+                ...customSkills.map<ObsidianSelectOption>((sk) => ({
+                  value: `skill:${sk.id}`,
+                  label: `★ ${sk.name} (${sk.scope === 'today' ? 'Today' : 'Expert'})`,
+                  group: 'Researched Specialist Skills',
+                })),
+                {
+                  value: '__add_skill__',
+                  label: '+ Add / Research a New Skill...',
+                  group: 'Actions',
+                },
+              ]}
+            />
+          </div>
 
           {(() => {
             const autoFormat = detectProductionFormat({
@@ -1267,29 +1266,31 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               connectedContext: resolvedContext.contextPromptBlock,
             });
             return (
-              <select
-                aria-label="Production Format"
-                data-testid="board-chat-format-select"
-                value={node.chatProductionFormat || 'auto'}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  onUpdateNode(node.id, {
-                    chatProductionFormat:
-                      val === 'auto' ? undefined : (val as ProductionFormat),
-                  });
-                }}
-                title="Output Production Format"
-                className="text-[11px] font-medium px-2 py-1 rounded-lg border border-white/[0.1] bg-[#121417] text-[#E4E4E7] max-w-[140px] truncate cursor-pointer"
-              >
-                <option value="auto">
-                  Auto · {PRODUCTION_FORMAT_META[autoFormat].shortLabel}
-                </option>
-                {ALL_PRODUCTION_FORMATS.map((fmt) => (
-                  <option key={fmt} value={fmt}>
-                    {PRODUCTION_FORMAT_META[fmt].label}
-                  </option>
-                ))}
-              </select>
+              <div className="w-36 shrink-0">
+                <ObsidianSelect
+                  size="sm"
+                  ariaLabel="Production Format"
+                  data-testid="board-chat-format-select"
+                  title="Output Production Format"
+                  value={node.chatProductionFormat || 'auto'}
+                  onChange={(val) => {
+                    onUpdateNode(node.id, {
+                      chatProductionFormat:
+                        val === 'auto' ? undefined : (val as ProductionFormat),
+                    });
+                  }}
+                  options={[
+                    {
+                      value: 'auto',
+                      label: `Auto · ${PRODUCTION_FORMAT_META[autoFormat].shortLabel}`,
+                    },
+                    ...ALL_PRODUCTION_FORMATS.map((fmt) => ({
+                      value: fmt,
+                      label: PRODUCTION_FORMAT_META[fmt].label,
+                    })),
+                  ]}
+                />
+              </div>
             );
           })()}
 
@@ -1396,35 +1397,39 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
             <div className="grid grid-cols-2 gap-2 pt-1">
               <div>
                 <div className="text-[10px] text-[var(--ab-muted)] mb-1">Font Size</div>
-                <select
+                <ObsidianSelect
+                  size="sm"
+                  ariaLabel="Chat font size"
                   value={settings.fontSize}
-                  onChange={(e) =>
-                    updateSettings({ fontSize: e.target.value as ChatNodeSettings['fontSize'] })
+                  onChange={(val) =>
+                    updateSettings({ fontSize: val as ChatNodeSettings['fontSize'] })
                   }
-                  className="w-full rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] px-2 py-1 text-xs"
-                >
-                  <option value="sm">Small</option>
-                  <option value="md">Medium</option>
-                  <option value="lg">Large</option>
-                  <option value="xl">Extra Large</option>
-                </select>
+                  options={[
+                    { value: 'sm', label: 'Small' },
+                    { value: 'md', label: 'Medium' },
+                    { value: 'lg', label: 'Large' },
+                    { value: 'xl', label: 'Extra Large' },
+                  ]}
+                />
               </div>
               <div>
                 <div className="text-[10px] text-[var(--ab-muted)] mb-1">Message Width</div>
-                <select
+                <ObsidianSelect
+                  size="sm"
+                  ariaLabel="Message width"
                   value={settings.messageWidth}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     updateSettings({
-                      messageWidth: e.target.value as ChatNodeSettings['messageWidth'],
+                      messageWidth: val as ChatNodeSettings['messageWidth'],
                     })
                   }
-                  className="w-full rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] px-2 py-1 text-xs"
-                >
-                  <option value="compact">Compact</option>
-                  <option value="balanced">Balanced</option>
-                  <option value="wide">Wide</option>
-                  <option value="full">Full Width</option>
-                </select>
+                  options={[
+                    { value: 'compact', label: 'Compact' },
+                    { value: 'balanced', label: 'Balanced' },
+                    { value: 'wide', label: 'Wide' },
+                    { value: 'full', label: 'Full Width' },
+                  ]}
+                />
               </div>
             </div>
 
@@ -1644,6 +1649,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
         {/* Message Stream */}
         <div
           ref={scrollRef}
+          data-wheel-isolated="true"
           onWheel={(e) => e.stopPropagation()}
           className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 space-y-3.5"
         >
@@ -2077,7 +2083,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[var(--ab-surface-elevated)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
                         >
                           <Repeat2 className="w-3 h-3" />
-                          Send to Content Studio
+                          Send to Repurpose
                         </button>
                       </>
                     )}
@@ -2592,7 +2598,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               <button
                 type="button"
                 data-testid="chat-done-ready-post-btn"
-                title="Mark done and create a Ready Post card for Content Studio"
+                title="Mark done and create a Ready Post card for Repurpose"
                 onClick={() => void handleSend('/done')}
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer font-semibold"
               >

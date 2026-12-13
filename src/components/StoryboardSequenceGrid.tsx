@@ -19,6 +19,7 @@ import type {
 } from '../types/script';
 import { formatSecondsCompact } from '../utils/storyboardUtils';
 import { StoryboardFrameVisual } from './StoryboardFrameVisual';
+import { ObsidianSelect } from './ObsidianSelect';
 
 interface StoryboardSequenceGridProps {
   frames: StoryboardFrame[];
@@ -313,41 +314,32 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 truncate">
                         Shot
                       </label>
-                      <select
-                        aria-label={`Beat ${idx + 1} shot size`}
+                      <ObsidianSelect
+                        ariaLabel={`Beat ${idx + 1} shot size`}
+                        size="sm"
                         value={frame.shotType}
-                        onChange={(e) =>
-                          updateFrame(frame.id, { shotType: e.target.value as ShotSizeCode })
+                        onChange={(nextVal) =>
+                          updateFrame(frame.id, { shotType: nextVal as ShotSizeCode })
                         }
-                        className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-1.5 py-1 text-base sm:text-xs font-mono text-[#E2EBEE] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0] truncate"
-                      >
-                        {SHOT_SIZES.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
+                        options={SHOT_SIZES.map((s) => ({ value: s, label: s }))}
+                        className="font-mono"
+                      />
                     </div>
                     <div className="min-w-0">
                       <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 truncate">
                         Move
                       </label>
-                      <select
-                        aria-label={`Beat ${idx + 1} camera move`}
+                      <ObsidianSelect
+                        ariaLabel={`Beat ${idx + 1} camera move`}
+                        size="sm"
                         value={frame.cameraMove}
-                        onChange={(e) =>
+                        onChange={(nextVal) =>
                           updateFrame(frame.id, {
-                            cameraMove: e.target.value as CameraMovementKind,
+                            cameraMove: nextVal as CameraMovementKind,
                           })
                         }
-                        className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-1.5 py-1 text-base sm:text-xs text-[#E2EBEE] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0] truncate"
-                      >
-                        {CAMERA_MOVES.map((m) => (
-                          <option key={m} value={m}>
-                            {m}
-                          </option>
-                        ))}
-                      </select>
+                        options={CAMERA_MOVES.map((m) => ({ value: m, label: m }))}
+                      />
                     </div>
                   </div>
 
@@ -357,22 +349,20 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                       <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">
                         Frame Layout
                       </label>
-                      <select
-                        aria-label={`Beat ${idx + 1} split layout`}
+                      <ObsidianSelect
+                        ariaLabel={`Beat ${idx + 1} split layout`}
+                        size="sm"
                         value={frame.splitScreenMode}
-                        onChange={(e) =>
+                        onChange={(nextVal) =>
                           updateFrame(frame.id, {
-                            splitScreenMode: e.target.value as SplitScreenMode,
+                            splitScreenMode: nextVal as SplitScreenMode,
                           })
                         }
-                        className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs text-[#E2EBEE] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
-                      >
-                        {SPLIT_MODES.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                        options={SPLIT_MODES.map((opt) => ({
+                          value: opt.value,
+                          label: opt.label,
+                        }))}
+                      />
                     </div>
                     <div className="min-w-0">
                       <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5">

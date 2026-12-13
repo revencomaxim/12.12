@@ -3,6 +3,7 @@ import { aiFetch } from '../utils/aiClientUtils';
 import { LinkToAgentButton } from './LinkToAgentButton';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
+import { ObsidianSelect } from './ObsidianSelect';
 import {
   Copy,
   Check,
@@ -1453,7 +1454,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5">
-      <div className={mobileScreen === 'editor' && studioViewMode === 'editor' ? 'hidden md:block' : 'block'}>
+      <div className={mobileScreen === 'editor' && studioViewMode === 'editor' ? 'hidden' : 'block md:hidden'}>
         <ProductionCalendarDashboard
           scripts={scripts}
           activeScriptId={activeScript?.id ?? activeScriptId}
@@ -1715,18 +1716,18 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     <label htmlFor="quick-length" className="block text-xs font-medium text-[#A2B3BC] mb-1">
                       Target Length
                     </label>
-                    <select
+                    <ObsidianSelect
                       id="quick-length"
-                      value={quickTargetSeconds}
-                      onChange={(e) => setQuickTargetSeconds(Number(e.target.value) || 40)}
-                      className="w-full px-2 py-1.5 min-h-[38px] sm:min-h-0 text-base sm:text-xs font-mono tabular-nums text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-                    >
-                      {VIDEO_LENGTH_PRESETS.map((sec) => (
-                        <option key={sec} value={sec}>
-                          ~{sec} seconds
-                        </option>
-                      ))}
-                    </select>
+                      ariaLabel="Target Length"
+                      size="sm"
+                      value={String(quickTargetSeconds)}
+                      onChange={(nextVal) => setQuickTargetSeconds(Number(nextVal) || 40)}
+                      options={VIDEO_LENGTH_PRESETS.map((sec) => ({
+                        value: String(sec),
+                        label: `~${sec} seconds`,
+                      }))}
+                      className="font-mono tabular-nums"
+                    />
                   </div>
                 </div>
                 {availableStyleProfiles.length > 0 && (
@@ -1734,22 +1735,21 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     <label htmlFor="quick-style" className="block text-xs font-medium text-[#A2B3BC] mb-1">
                       Script Style
                     </label>
-                    <select
+                    <ObsidianSelect
                       id="quick-style"
+                      ariaLabel="Script Style"
                       data-testid="quick-gen-style-select"
+                      size="sm"
                       value={quickStyleId}
-                      onChange={(e) => {
-                        setQuickStyleId(e.target.value);
-                        onSelectStyle?.(e.target.value);
+                      onChange={(nextVal) => {
+                        setQuickStyleId(nextVal);
+                        onSelectStyle?.(nextVal);
                       }}
-                      className="w-full px-2 py-1.5 min-h-[38px] sm:min-h-0 text-base sm:text-xs text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                    >
-                      {availableStyleProfiles.map((profile) => (
-                        <option key={profile.id} value={profile.id}>
-                          {profile.name}
-                        </option>
-                      ))}
-                    </select>
+                      options={availableStyleProfiles.map((profile) => ({
+                        value: profile.id,
+                        label: profile.name,
+                      }))}
+                    />
                   </div>
                 )}
                 {quickError && (
@@ -2251,41 +2251,43 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
                         {/* Right: Compact Format selector + Script Style selector + subtle Google Doc status chip */}
                         <div className="flex flex-wrap items-center gap-2">
-                          <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#8CA0AB]">
+                          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#8CA0AB]">
                             <span className="text-[#6D828D]">Format</span>
-                            <select
-                              aria-label="Production Format"
-                              data-testid="studio-format-select-desktop"
-                              value={activeFormat}
-                              onChange={(e) =>
-                                handleFieldChange('productionFormat', e.target.value as ProductionFormat)
-                              }
-                              className="h-7 px-2 rounded-md bg-[#090F13] border border-white/[0.1] text-[#F1F5F6] hover:border-[#2BB3C0]/60 focus:outline-none focus:border-[#2BB3C0] cursor-pointer text-[11px]"
-                            >
-                              {ALL_PRODUCTION_FORMATS.map((fmtId) => (
-                                <option key={fmtId} value={fmtId}>
-                                  {PRODUCTION_FORMAT_META[fmtId].label}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
+                            <div className="w-[148px] min-w-0">
+                              <ObsidianSelect
+                                ariaLabel="Production Format"
+                                data-testid="studio-format-select-desktop"
+                                size="sm"
+                                value={activeFormat}
+                                onChange={(nextVal) =>
+                                  handleFieldChange('productionFormat', nextVal as ProductionFormat)
+                                }
+                                options={ALL_PRODUCTION_FORMATS.map((fmtId) => ({
+                                  value: fmtId,
+                                  label: PRODUCTION_FORMAT_META[fmtId].label,
+                                }))}
+                                className="text-[11px]"
+                              />
+                            </div>
+                          </div>
 
-                          <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#8CA0AB]">
+                          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#8CA0AB]">
                             <span className="text-[#6D828D]">Style</span>
-                            <select
-                              aria-label="Script Style"
-                              data-testid="studio-style-select"
-                              value={activeStyle.id}
-                              onChange={(e) => onSelectStyle?.(e.target.value)}
-                              className="h-7 max-w-[190px] px-2 rounded-md bg-[#090F13] border border-white/[0.1] text-[#F1F5F6] hover:border-[#F28C28]/60 focus:outline-none focus:border-[#F28C28] cursor-pointer text-[11px] truncate"
-                            >
-                              {availableStyleProfiles.map((profile) => (
-                                <option key={profile.id} value={profile.id}>
-                                  {profile.name}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
+                            <div className="w-[190px] xl:w-[220px] min-w-0">
+                              <ObsidianSelect
+                                ariaLabel="Script Style"
+                                data-testid="studio-style-select"
+                                size="sm"
+                                value={activeStyle.id}
+                                onChange={(nextVal) => onSelectStyle?.(nextVal)}
+                                options={availableStyleProfiles.map((profile) => ({
+                                  value: profile.id,
+                                  label: profile.name,
+                                }))}
+                                className="text-[11px]"
+                              />
+                            </div>
+                          </div>
 
                           {activeScript.googleDocUrl ? (
                             <a
@@ -4049,22 +4051,23 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       <label htmlFor="redo-script-style" className="block text-xs font-medium text-[#A2B3BC]">
                         Script Style Blueprint
                       </label>
-                      <select
-                        id="redo-script-style"
-                        data-testid="redo-script-style-select"
-                        value={redoStyleId}
-                        onChange={(e) => {
-                          setRedoStyleId(e.target.value);
-                          onSelectStyle?.(e.target.value);
-                        }}
-                        className="w-full sm:w-80 px-3 py-2 text-xs text-[#F1F5F6] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                      >
-                        {availableStyleProfiles.map((profile) => (
-                          <option key={profile.id} value={profile.id}>
-                            {profile.name}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="w-full sm:w-80">
+                        <ObsidianSelect
+                          id="redo-script-style"
+                          ariaLabel="Script Style Blueprint"
+                          data-testid="redo-script-style-select"
+                          size="sm"
+                          value={redoStyleId}
+                          onChange={(nextVal) => {
+                            setRedoStyleId(nextVal);
+                            onSelectStyle?.(nextVal);
+                          }}
+                          options={availableStyleProfiles.map((profile) => ({
+                            value: profile.id,
+                            label: profile.name,
+                          }))}
+                        />
+                      </div>
                     </div>
                   )}
 

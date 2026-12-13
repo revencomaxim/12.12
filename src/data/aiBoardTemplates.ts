@@ -182,7 +182,7 @@ export function createStarterOtterCrewBoard(
     description: boardDesc,
     brandId: DEFAULT_OTTERCREW_BRAND_ID,
     starred: true,
-    viewport: { x: 56, y: 18, zoom: 0.84 },
+    viewport: { x: 56, y: 104, zoom: 0.84 },
     groups: [
       {
         id: 'grp-inspiration',
@@ -329,7 +329,7 @@ export function createStarterFiveStepAgentBoard(
     templateId: 'tpl-oc-5step-system',
     starred: true,
     notes: `# ${cleanBrand} Production Notes\n- Keep opening hooks under 3 seconds\n- Test 2 contrasting thumbnails per week\n- Move winning drafts straight into Content Studio`,
-    viewport: { x: 40, y: 20, zoom: 0.72 },
+    viewport: { x: 40, y: 104, zoom: 0.72 },
     groups: [
       {
         id: 'grp-step-1',

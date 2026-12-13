@@ -31,6 +31,7 @@ import type {
   VaultItem,
 } from '../types/aiBoard';
 import type { IdeaNote, ScriptBlueprint } from '../types/script';
+import { ObsidianSelect } from './ObsidianSelect';
 
 export type LibraryDockTab = 'boards' | 'prompts' | 'vault' | 'templates';
 
@@ -659,23 +660,24 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                         {boardFilter !== 'trash' && folders.length > 0 && !isRenaming && (
                           <div className="mt-2 pt-1.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
                             <span className="text-[10px] opacity-55">Folder</span>
-                            <select
-                              aria-label={`Assign folder for ${board.title}`}
-                              value={board.folderId || ''}
-                              onChange={(e) =>
-                                onMoveBoardToFolder(board.id, e.target.value || undefined)
-                              }
-                              className={`text-[11px] rounded-lg px-2 py-0.5 border cursor-pointer focus:outline-none ${inputClass}`}
-                            >
-                              <option value="" style={{ color: '#0F172A' }}>
-                                No folder
-                              </option>
-                              {folders.map((folder) => (
-                                <option key={folder.id} value={folder.id} style={{ color: '#0F172A' }}>
-                                  {folder.name}
-                                </option>
-                              ))}
-                            </select>
+                            <div className="w-36 min-w-0">
+                              <ObsidianSelect
+                                size="sm"
+                                ariaLabel={`Assign folder for ${board.title}`}
+                                value={board.folderId || ''}
+                                onChange={(val) =>
+                                  onMoveBoardToFolder(board.id, val || undefined)
+                                }
+                                placeholder="No folder"
+                                options={[
+                                  { value: '', label: 'No folder' },
+                                  ...folders.map((folder) => ({
+                                    value: folder.id,
+                                    label: folder.name,
+                                  })),
+                                ]}
+                              />
+                            </div>
                           </div>
                         )}
                       </div>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
+import { ObsidianSelect } from './ObsidianSelect';
 import {
   Bookmark,
   BookmarkCheck,
@@ -1599,34 +1600,37 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
 
             <div className="grid grid-cols-2 md:contents gap-2">
               <div className="md:col-span-2 min-w-0">
-                <select
-                  aria-label="Scout video length or platform"
+                <ObsidianSelect
+                  ariaLabel="Scout video length or platform"
                   data-testid="video-scout-platform-select"
                   value={scoutPlatform}
-                  onChange={(e) => handleChangeScoutPlatform(e.target.value)}
-                  className="w-full min-h-[42px] px-2.5 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs text-[var(--ab-text)] cursor-pointer"
-                >
-                  <option value="All Videos">All Platforms (Reels + Shorts + TikTok)</option>
-                  <option value="Instagram Reels (9:16 Vertical)">Instagram Reels (9:16 Vertical)</option>
-                  <option value="YouTube Shorts (9:16 Vertical)">YouTube Shorts (9:16 Vertical)</option>
-                  <option value="TikTok (9:16 Vertical)">TikTok (9:16 Vertical)</option>
-                  <option value="YouTube Long-Form (16:9)">YouTube Long-Form (16:9)</option>
-                </select>
+                  onChange={handleChangeScoutPlatform}
+                  options={[
+                    { value: 'All Videos', label: 'All Platforms (Reels + Shorts + TikTok)' },
+                    {
+                      value: 'Instagram Reels (9:16 Vertical)',
+                      label: 'Instagram Reels (9:16 Vertical)',
+                    },
+                    {
+                      value: 'YouTube Shorts (9:16 Vertical)',
+                      label: 'YouTube Shorts (9:16 Vertical)',
+                    },
+                    { value: 'TikTok (9:16 Vertical)', label: 'TikTok (9:16 Vertical)' },
+                    { value: 'YouTube Long-Form (16:9)', label: 'YouTube Long-Form (16:9)' },
+                  ]}
+                />
               </div>
 
               <div className="md:col-span-2 min-w-0">
-                <select
-                  aria-label="Preferred video format"
+                <ObsidianSelect
+                  ariaLabel="Preferred video format"
                   value={scoutFormat}
-                  onChange={(e) => setScoutFormat(e.target.value)}
-                  className="w-full min-h-[42px] px-2.5 py-2 rounded-xl border border-[var(--ab-border)] bg-[var(--ab-surface-subtle)] text-base sm:text-xs text-[var(--ab-text)] cursor-pointer"
-                >
-                  {REFERENCE_VIDEO_FORMATS.map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setScoutFormat}
+                  options={REFERENCE_VIDEO_FORMATS.map((f) => ({
+                    value: f,
+                    label: f,
+                  }))}
+                />
               </div>
             </div>
 
@@ -1984,91 +1988,105 @@ export const AiBoardVideoDatabaseView: React.FC<AiBoardVideoDatabaseViewProps> =
               </button>
             )}
 
-            <select
-              aria-label="Filter by platform"
-              data-testid="video-library-platform-filter"
-              value={platformFilter}
-              onChange={(e) => handleChangePlatformFilter(e.target.value as VideoRadarPlatformFilter)}
-              className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-base sm:text-xs text-[var(--ab-text)] cursor-pointer shrink-0"
-            >
-              <option value="all">All Platforms ({platformCounts.all})</option>
-              <option value="instagram">Instagram Reels ({platformCounts.instagram})</option>
-              <option value="youtube-shorts">YouTube Shorts ({platformCounts.youtubeShorts})</option>
-              <option value="tiktok">TikTok ({platformCounts.tiktok})</option>
-              <option value="youtube-long">YouTube 16:9</option>
-            </select>
+            <div className="w-44 shrink-0">
+              <ObsidianSelect
+                size="sm"
+                ariaLabel="Filter by platform"
+                data-testid="video-library-platform-filter"
+                value={platformFilter}
+                onChange={(val) =>
+                  handleChangePlatformFilter(val as VideoRadarPlatformFilter)
+                }
+                options={[
+                  { value: 'all', label: `All Platforms (${platformCounts.all})` },
+                  { value: 'instagram', label: `Instagram Reels (${platformCounts.instagram})` },
+                  {
+                    value: 'youtube-shorts',
+                    label: `YouTube Shorts (${platformCounts.youtubeShorts})`,
+                  },
+                  { value: 'tiktok', label: `TikTok (${platformCounts.tiktok})` },
+                  { value: 'youtube-long', label: 'YouTube 16:9' },
+                ]}
+              />
+            </div>
 
-            <select
-              aria-label="Filter by format"
-              value={formatFilter}
-              onChange={(e) => setFormatFilter(e.target.value)}
-              className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-base sm:text-xs text-[var(--ab-text)] cursor-pointer shrink-0"
-            >
-              {REFERENCE_VIDEO_FORMATS.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </select>
+            <div className="w-40 shrink-0">
+              <ObsidianSelect
+                size="sm"
+                ariaLabel="Filter by format"
+                value={formatFilter}
+                onChange={setFormatFilter}
+                options={REFERENCE_VIDEO_FORMATS.map((f) => ({
+                  value: f,
+                  label: f,
+                }))}
+              />
+            </div>
 
-            <select
-              aria-label="Filter by views"
-              data-testid="video-library-min-views-filter"
-              value={viewRangeFilter}
-              onChange={(e) =>
-                setViewRangeFilter(
-                  e.target.value as
-                    | 'all'
-                    | 'under-1k'
-                    | '1k'
-                    | '2k'
-                    | '10k'
-                    | '100k'
-                    | '500k'
-                    | '1m'
-                )
-              }
-              className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-base sm:text-xs text-[var(--ab-text)] cursor-pointer shrink-0"
-            >
-              <option value="all">All Views</option>
-              <option value="under-1k">Under 1K Views</option>
-              <option value="1k">1K+ Views</option>
-              <option value="2k">2K+ Views</option>
-              <option value="10k">10K+ Views</option>
-              <option value="100k">100K+ Views</option>
-              <option value="500k">500K+ Views</option>
-              <option value="1m">1M+ Views</option>
-            </select>
+            <div className="w-36 shrink-0">
+              <ObsidianSelect
+                size="sm"
+                ariaLabel="Filter by views"
+                data-testid="video-library-min-views-filter"
+                value={viewRangeFilter}
+                onChange={(val) =>
+                  setViewRangeFilter(
+                    val as
+                      | 'all'
+                      | 'under-1k'
+                      | '1k'
+                      | '2k'
+                      | '10k'
+                      | '100k'
+                      | '500k'
+                      | '1m'
+                  )
+                }
+                options={[
+                  { value: 'all', label: 'All Views' },
+                  { value: 'under-1k', label: 'Under 1K Views' },
+                  { value: '1k', label: '1K+ Views' },
+                  { value: '2k', label: '2K+ Views' },
+                  { value: '10k', label: '10K+ Views' },
+                  { value: '100k', label: '100K+ Views' },
+                  { value: '500k', label: '500K+ Views' },
+                  { value: '1m', label: '1M+ Views' },
+                ]}
+              />
+            </div>
 
-            <select
-              aria-label="Sort videos"
-              data-testid="video-library-sort-filter"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as 'default' | 'views-desc' | 'views-asc')}
-              className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-[var(--ab-border)] bg-[var(--ab-surface)] text-base sm:text-xs text-[var(--ab-text)] cursor-pointer shrink-0"
-            >
-              <option value="default">Sort: Relevance</option>
-              <option value="views-desc">Sort: Most Views</option>
-              <option value="views-asc">Sort: Least Views</option>
-            </select>
+            <div className="w-40 shrink-0">
+              <ObsidianSelect
+                size="sm"
+                ariaLabel="Sort videos"
+                data-testid="video-library-sort-filter"
+                value={sortBy}
+                onChange={(val) => setSortBy(val as 'default' | 'views-desc' | 'views-asc')}
+                options={[
+                  { value: 'default', label: 'Sort: Relevance' },
+                  { value: 'views-desc', label: 'Sort: Most Views' },
+                  { value: 'views-asc', label: 'Sort: Least Views' },
+                ]}
+              />
+            </div>
 
-            <select
-              aria-label="Discovery angle"
-              data-testid="video-radar-angle-select"
-              value={radarSortMode}
-              onChange={(e) => {
-                const nextSort = e.target.value as RadarSortMode;
-                setRadarSortMode(nextSort);
-                setActiveDiscoveryAngle(getRotatedDiscoveryAngle(0, nextSort).label);
-              }}
-              className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 rounded-lg border border-white/[0.08] bg-[#121417] text-base sm:text-xs text-zinc-200 cursor-pointer shrink-0"
-            >
-              {RADAR_ROTATION_SCHEDULE.map((item) => (
-                <option key={item.sortMode} value={item.sortMode}>
-                  Angle: {item.label}
-                </option>
-              ))}
-            </select>
+            <div className="w-44 shrink-0">
+              <ObsidianSelect
+                size="sm"
+                ariaLabel="Discovery angle"
+                data-testid="video-radar-angle-select"
+                value={radarSortMode}
+                onChange={(val) => {
+                  const nextSort = val as RadarSortMode;
+                  setRadarSortMode(nextSort);
+                  setActiveDiscoveryAngle(getRotatedDiscoveryAngle(0, nextSort).label);
+                }}
+                options={RADAR_ROTATION_SCHEDULE.map((item) => ({
+                  value: item.sortMode,
+                  label: `Angle: ${item.label}`,
+                }))}
+              />
+            </div>
 
             <button
               type="button"

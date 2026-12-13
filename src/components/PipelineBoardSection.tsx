@@ -102,7 +102,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
           title: script.title || 'Untitled Script',
           meta: seriesModeEnabled
             ? `Day ${script.dayNumber} · ${script.targetLength || '~40s'}`
-            : `${script.targetLength || '~40s'} · Script`,
+            : `${script.targetLength || '~40s'}`,
           outcomeLabel: script.performanceLog?.outcome
             ? script.performanceLog.outcome.toUpperCase()
             : undefined,
@@ -514,8 +514,8 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
-          <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-white/[0.06] flex-nowrap">
+          <div className="flex items-center gap-1 min-w-0">
             {card.kind === 'script' && card.stage === 'scripted' ? (
               <button
                 type="button"
@@ -524,19 +524,19 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   e.stopPropagation();
                   onStartFilmingScript(card.id);
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 text-xs font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-lg cursor-pointer whitespace-nowrap transition-colors"
+                className="inline-flex items-center gap-1 min-h-[28px] px-2 py-1 text-[11px] font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-lg cursor-pointer whitespace-nowrap transition-colors shrink-0"
               >
-                <Video className="w-3.5 h-3.5" aria-hidden="true" />
+                <Video className="w-3 h-3 shrink-0" aria-hidden="true" />
                 <span>Film</span>
               </button>
             ) : (
-              <span className="text-[11px] font-mono text-[#71717A]">
+              <span className="text-[11px] font-mono text-[#71717A] whitespace-nowrap">
                 {card.kind === 'script' ? 'Reel' : 'Carousel'}
               </span>
             )}
 
             {/* Quick "Move to..." Popover (1-tap jump to any stage on mobile & desktop) */}
-            <div className="relative" data-move-stage-popover="true">
+            <div className="relative shrink-0" data-move-stage-popover="true">
               <button
                 type="button"
                 data-no-drag="true"
@@ -546,14 +546,14 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   e.stopPropagation();
                   setMoveMenuCardKey((curr) => (curr === cardKey ? null : cardKey));
                 }}
-                className={`inline-flex items-center gap-1 min-h-[32px] px-2 py-1 text-[11px] font-medium rounded-lg border cursor-pointer transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 min-h-[28px] px-2 py-1 text-[11px] font-medium rounded-lg border cursor-pointer transition-colors whitespace-nowrap ${
                   isMoveMenuOpen
                     ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
                     : 'border-white/[0.08] bg-[#111419] text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.18]'
                 }`}
               >
-                <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
-                <span className="sm:inline">Move</span>
+                <ArrowLeftRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Move</span>
               </button>
 
               {isMoveMenuOpen && (
@@ -607,7 +607,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                 });
               }}
               aria-label={`Advance ${card.title} to ${nextCardStage}`}
-              className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-xs font-medium text-[#E4E4E7] bg-[#111419] hover:bg-[#171B22] border border-white/[0.1] hover:border-amber-500/50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 min-h-[28px] px-2 py-1 text-[11px] font-medium text-[#E4E4E7] bg-[#111419] hover:bg-[#171B22] border border-white/[0.1] hover:border-amber-500/50 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>{getStageMeta(nextCardStage).shortLabel}</span>
               <ArrowRight className="w-3 h-3" aria-hidden="true" />

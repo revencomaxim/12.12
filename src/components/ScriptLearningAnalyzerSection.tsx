@@ -24,6 +24,7 @@ import {
   rankLearningsByFollowerGrowth,
 } from '../utils/workflowUtils';
 import { computePersonalViralFormula } from '../utils/viralFormulaUtils';
+import { ObsidianSelect } from './ObsidianSelect';
 
 export interface AnalyzeScriptPerformanceInput {
   sourceScriptId?: string;
@@ -434,25 +435,25 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
               Select Script Blueprint to Dissect
             </label>
             {scripts.length > 0 ? (
-              <select
+              <ObsidianSelect
                 id="learning-script-select"
+                size="sm"
+                ariaLabel="Select Script Blueprint to Dissect"
                 value={selectedScript?.id || ''}
-                onChange={(e) => handleSelectSavedScript(e.target.value)}
-                className="w-full px-3 py-2.5 text-xs text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-              >
-                {scripts.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title || 'Untitled Script'}
-                    {s.performanceLog
+                onChange={handleSelectSavedScript}
+                options={scripts.map((s) => ({
+                  value: s.id,
+                  label: `${s.title || 'Untitled Script'}${
+                    s.performanceLog
                       ? ` · [${s.performanceLog.outcome.toUpperCase()}${
                           s.performanceLog.followersGained
                             ? ` · +${formatCompactMetric(s.performanceLog.followersGained)} followers`
                             : ''
                         }]`
-                      : ''}
-                  </option>
-                ))}
-              </select>
+                      : ''
+                  }`,
+                }))}
+              />
             ) : (
               <p className="text-xs text-[#8CA0AB] bg-[#090F13] border border-[#1E2E37] rounded-md p-3">
                 No saved scripts yet — switch to "Paste Any Winning / Flopped Script" to train the AI right away.

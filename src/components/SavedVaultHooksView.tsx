@@ -39,6 +39,7 @@ interface SavedVaultHooksViewProps {
   initialTab?: LibrarySubTab;
   controlledTab?: VaultTabId;
   hideInternalTabs?: boolean;
+  isAiDrawerOpen?: boolean;
   user: User | null;
   accessToken: string | null;
   isSigningIn: boolean;
@@ -141,6 +142,7 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
   initialTab,
   controlledTab,
   hideInternalTabs = false,
+  isAiDrawerOpen = false,
   user,
   accessToken,
   isSigningIn,
@@ -252,6 +254,7 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
         <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <ReelsResearchFeedView
             initialMode="vault"
+            isAiDrawerOpen={isAiDrawerOpen}
             userId={user?.uid || 'local-user'}
             defaultNicheLabel={defaultNicheLabel}
             onDissectReelIntoScript={onDissectReelIntoScript}

@@ -30,6 +30,7 @@ import {
   type ShotDeckReferencePlate,
 } from '../utils/shotDeckReferences';
 import { STORYBOARD_LANES } from '../utils/storyboardCanvasUtils';
+import { ObsidianSelect } from './ObsidianSelect';
 
 export type InspectorDrawerTab = 'specs' | 'references';
 
@@ -183,13 +184,15 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                   <label htmlFor="insp-card-kind" className={labelClass}>
                     Card Type
                   </label>
-                  <select
+                  <ObsidianSelect
                     id="insp-card-kind"
+                    size="sm"
+                    ariaLabel="Card Type"
                     value={selectedCard.kind}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
-                        kind: e.target.value as CanvasItemKind,
-                        ...(e.target.value === 'checklist' && !selectedCard.checklistItems?.length
+                        kind: val as CanvasItemKind,
+                        ...(val === 'checklist' && !selectedCard.checklistItems?.length
                           ? {
                               checklistItems: [
                                 { id: `chk-${Date.now()}`, text: 'Lock exposure & shutter', done: false },
@@ -198,36 +201,37 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                           : {}),
                       })
                     }
-                    className={compactSelectClass}
-                  >
-                    <option value="memo">Memo</option>
-                    <option value="cue-card">Cue Card</option>
-                    <option value="checklist">Checklist</option>
-                    <option value="image">Reference Pin</option>
-                  </select>
+                    options={[
+                      { value: 'memo', label: 'Memo' },
+                      { value: 'cue-card', label: 'Cue Card' },
+                      { value: 'checklist', label: 'Checklist' },
+                      { value: 'image', label: 'Reference Pin' },
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label htmlFor="insp-card-lane" className={labelClass}>
                     Story Beat
                   </label>
-                  <select
+                  <ObsidianSelect
                     id="insp-card-lane"
+                    size="sm"
+                    ariaLabel="Story Beat"
                     value={selectedCard.lane || 'unsorted'}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
-                        lane: e.target.value as StoryboardBeatLane,
+                        lane: val as StoryboardBeatLane,
                       })
                     }
-                    className={compactSelectClass}
-                  >
-                    {STORYBOARD_LANES.map((lane) => (
-                      <option key={lane.id} value={lane.id}>
-                        {lane.indexLabel} {lane.title}
-                      </option>
-                    ))}
-                    <option value="unsorted">Unsorted</option>
-                  </select>
+                    options={[
+                      ...STORYBOARD_LANES.map((lane) => ({
+                        value: lane.id,
+                        label: `${lane.indexLabel} ${lane.title}`,
+                      })),
+                      { value: 'unsorted', label: 'Unsorted' },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -236,46 +240,42 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                   <label htmlFor="insp-shot-size" className={labelClass}>
                     Shot Size
                   </label>
-                  <select
+                  <ObsidianSelect
                     id="insp-shot-size"
+                    size="sm"
+                    ariaLabel="Shot Size"
                     value={selectedCard.shotSize || ''}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
-                        shotSize: (e.target.value || undefined) as ShotSizeCode | undefined,
+                        shotSize: (val || undefined) as ShotSizeCode | undefined,
                       })
                     }
-                    className={`${compactSelectClass} font-mono`}
-                  >
-                    <option value="">Auto</option>
-                    {SHOT_SIZES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: '', label: 'Auto' },
+                      ...SHOT_SIZES.map((s) => ({ value: s, label: s })),
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label htmlFor="insp-lens-mm" className={labelClass}>
                     Lens
                   </label>
-                  <select
+                  <ObsidianSelect
                     id="insp-lens-mm"
+                    size="sm"
+                    ariaLabel="Lens"
                     value={selectedCard.lensMm || ''}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
-                        lensMm: e.target.value || undefined,
+                        lensMm: val || undefined,
                       })
                     }
-                    className={`${compactSelectClass} font-mono`}
-                  >
-                    <option value="">Any</option>
-                    {SHOT_DECK_LENS_FILTERS.map((l) => (
-                      <option key={l} value={l}>
-                        {l}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: '', label: 'Any' },
+                      ...SHOT_DECK_LENS_FILTERS.map((l) => ({ value: l, label: l })),
+                    ]}
+                  />
                 </div>
 
                 <div>
@@ -306,46 +306,45 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                   <label htmlFor="insp-camera-move" className={labelClass}>
                     Camera Move
                   </label>
-                  <select
+                  <ObsidianSelect
                     id="insp-camera-move"
+                    size="sm"
+                    ariaLabel="Camera Move"
                     value={selectedCard.cameraMove || ''}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
-                        cameraMove: (e.target.value || undefined) as CameraMovementKind | undefined,
+                        cameraMove: (val || undefined) as CameraMovementKind | undefined,
                       })
                     }
-                    className={compactSelectClass}
-                  >
-                    <option value="">None</option>
-                    {CAMERA_MOVES.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: '', label: 'None' },
+                      ...CAMERA_MOVES.map((m) => ({ value: m, label: m })),
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label htmlFor="insp-lighting-mood" className={labelClass}>
                     Lighting Mood
                   </label>
-                  <select
+                  <ObsidianSelect
                     id="insp-lighting-mood"
+                    size="sm"
+                    ariaLabel="Lighting Mood"
                     value={selectedCard.lightingMood || ''}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       onUpdateCard(selectedCard.id, {
-                        lightingMood: e.target.value || undefined,
+                        lightingMood: val || undefined,
                       })
                     }
-                    className={compactSelectClass}
-                  >
-                    <option value="">Unset</option>
-                    {SHOT_DECK_MOOD_FILTERS.map((mood) => (
-                      <option key={mood} value={mood}>
-                        {mood}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: '', label: 'Unset' },
+                      ...SHOT_DECK_MOOD_FILTERS.map((mood) => ({
+                        value: mood,
+                        label: mood,
+                      })),
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -619,39 +618,35 @@ export const ShotDeckReferenceDrawer: React.FC<ShotDeckReferenceDrawerProps> = (
                 <label htmlFor="shotdeck-mood-filter" className={labelClass}>
                   Lighting Mood
                 </label>
-                <select
+                <ObsidianSelect
                   id="shotdeck-mood-filter"
+                  size="sm"
+                  ariaLabel="Filter by Lighting Mood"
                   value={moodFilter}
-                  onChange={(e) => setMoodFilter(e.target.value as ShotDeckMoodCategory | 'ALL')}
-                  className={compactSelectClass}
-                >
-                  <option value="ALL">All Moods</option>
-                  {SHOT_DECK_MOOD_FILTERS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setMoodFilter(val as ShotDeckMoodCategory | 'ALL')}
+                  options={[
+                    { value: 'ALL', label: 'All Moods' },
+                    ...SHOT_DECK_MOOD_FILTERS.map((m) => ({ value: m, label: m })),
+                  ]}
+                />
               </div>
               <div>
                 <label htmlFor="shotdeck-lens-filter" className={labelClass}>
                   Lens
                 </label>
-                <select
+                <ObsidianSelect
                   id="shotdeck-lens-filter"
+                  size="sm"
+                  ariaLabel="Filter by Lens"
                   value={lensFilter}
-                  onChange={(e) =>
-                    setLensFilter(e.target.value as '24mm' | '35mm' | '50mm' | '85mm' | 'ALL')
+                  onChange={(val) =>
+                    setLensFilter(val as '24mm' | '35mm' | '50mm' | '85mm' | 'ALL')
                   }
-                  className={`${compactSelectClass} font-mono`}
-                >
-                  <option value="ALL">All Lenses</option>
-                  {SHOT_DECK_LENS_FILTERS.map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: 'ALL', label: 'All Lenses' },
+                    ...SHOT_DECK_LENS_FILTERS.map((l) => ({ value: l, label: l })),
+                  ]}
+                />
               </div>
             </div>
 

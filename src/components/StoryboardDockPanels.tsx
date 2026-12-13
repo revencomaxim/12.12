@@ -1,4 +1,5 @@
 import React from 'react';
+import { ObsidianSelect } from './ObsidianSelect';
 import {
   ArrowUpRight,
   Check,
@@ -102,19 +103,18 @@ export const StoryboardBoardsDockPanel: React.FC<StoryboardBoardsDockPanelProps>
 
         {scripts.length > 0 && (
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-[#070B0E] border border-[#1E2E37] rounded-md p-1 w-full sm:w-auto">
-            <select
-              aria-label="Choose script to generate storyboard from"
-              value={scriptPickerId}
-              onChange={(e) => onChangeScriptPickerId(e.target.value)}
-              className="flex-1 sm:flex-initial min-w-0 sm:max-w-[210px] min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs text-[#E2EBEE] bg-[#0B1217] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
-            >
-              {scripts.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.archived ? '[Archive] ' : ''}
-                  {s.title || 'Untitled Script'}
-                </option>
-              ))}
-            </select>
+            <div className="flex-1 sm:flex-initial min-w-0 sm:w-[210px]">
+              <ObsidianSelect
+                ariaLabel="Choose script to generate storyboard from"
+                size="sm"
+                value={scriptPickerId}
+                onChange={(nextVal) => onChangeScriptPickerId(nextVal)}
+                options={scripts.map((s) => ({
+                  value: s.id,
+                  label: `${s.archived ? '[Archive] ' : ''}${s.title || 'Untitled Script'}`,
+                }))}
+              />
+            </div>
             <button
               type="button"
               data-testid="generate-board-from-script-btn"

@@ -44,6 +44,7 @@ import { EffectsIntensityPanel } from './EffectsIntensityPanel';
 import { SlideLayoutLibraryPanel } from './SlideLayoutLibraryPanel';
 import { ColorDnaLutPanel } from './ColorDnaLutPanel';
 import type { ColorDnaProfile } from '../utils/colorLutUtils';
+import { ObsidianSelect } from './ObsidianSelect';
 
 const ANCHOR_POINTS: Array<{ id: string; label: string; x: number; y: number }> = [
   { id: 'tl', label: 'Top Left', x: 50, y: 14 },
@@ -429,21 +430,24 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
                         onChange={(e) => onUpdateBadge(badge.id, { label: e.target.value })}
                         className="flex-1 min-w-0 px-2 py-0.5 text-[11px] font-mono text-[#F1F5F6] bg-[#080D11] border border-[#24353F] rounded disabled:opacity-50"
                       />
-                      <select
-                        aria-label={`Badge corner for ${badge.kind}`}
-                        value={badge.corner}
-                        onChange={(e) =>
-                          onUpdateBadge(badge.id, {
-                            corner: e.target.value as CarouselBadgeCorner,
-                          })
-                        }
-                        className="px-1 py-0.5 text-[10px] font-mono text-[#D7E2E7] bg-[#080D11] border border-[#24353F] rounded cursor-pointer"
-                      >
-                        <option value="top-left">TL</option>
-                        <option value="top-right">TR</option>
-                        <option value="bottom-left">BL</option>
-                        <option value="bottom-right">BR</option>
-                      </select>
+                      <div className="w-[72px] shrink-0">
+                        <ObsidianSelect
+                          size="sm"
+                          ariaLabel={`Badge corner for ${badge.kind}`}
+                          value={badge.corner}
+                          onChange={(val) =>
+                            onUpdateBadge(badge.id, {
+                              corner: val as CarouselBadgeCorner,
+                            })
+                          }
+                          options={[
+                            { value: 'top-left', label: 'TL' },
+                            { value: 'top-right', label: 'TR' },
+                            { value: 'bottom-left', label: 'BL' },
+                            { value: 'bottom-right', label: 'BR' },
+                          ]}
+                        />
+                      </div>
                       <button
                         type="button"
                         aria-label={`Remove ${badge.kind} badge`}
@@ -706,33 +710,37 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
             className="flex-1 min-w-[180px] px-2.5 py-1.5 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#080D11] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
           />
 
-          <select
-            aria-label="Font reference preset"
-            value={selectedFontRefId}
-            onChange={(e) => onChangeSelectedFontRefId(e.target.value)}
-            className="px-2 py-1.5 text-xs text-[#D7E2E7] bg-[#080D11] border border-[#24353F] rounded"
-          >
-            <option value="auto">Font Ref: Auto</option>
-            {fontReferences.map((r) => (
-              <option key={r.id} value={r.id}>
-                Font: {r.name}
-              </option>
-            ))}
-          </select>
+          <div className="w-40 shrink-0">
+            <ObsidianSelect
+              size="sm"
+              ariaLabel="Font reference preset"
+              value={selectedFontRefId}
+              onChange={onChangeSelectedFontRefId}
+              options={[
+                { value: 'auto', label: 'Font Ref: Auto' },
+                ...fontReferences.map((r) => ({
+                  value: r.id,
+                  label: `Font: ${r.name}`,
+                })),
+              ]}
+            />
+          </div>
 
-          <select
-            aria-label="Visual style reference preset"
-            value={selectedVisualRefId}
-            onChange={(e) => onChangeSelectedVisualRefId(e.target.value)}
-            className="px-2 py-1.5 text-xs text-[#D7E2E7] bg-[#080D11] border border-[#24353F] rounded"
-          >
-            <option value="auto">Visual Ref: Auto</option>
-            {visualReferences.map((r) => (
-              <option key={r.id} value={r.id}>
-                Visual: {r.name}
-              </option>
-            ))}
-          </select>
+          <div className="w-40 shrink-0">
+            <ObsidianSelect
+              size="sm"
+              ariaLabel="Visual style reference preset"
+              value={selectedVisualRefId}
+              onChange={onChangeSelectedVisualRefId}
+              options={[
+                { value: 'auto', label: 'Visual Ref: Auto' },
+                ...visualReferences.map((r) => ({
+                  value: r.id,
+                  label: `Visual: ${r.name}`,
+                })),
+              ]}
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -993,18 +1001,21 @@ export const CarouselMediaDockPanels: React.FC<CarouselMediaDockPanelsProps> = (
 
           {onExportReelVideo && (
             <div className="inline-flex items-center gap-1 rounded bg-[#0D161C] border border-[#E8922D]/55 p-0.5">
-              <select
-                aria-label="Reel video transition"
-                value={reelTransition}
-                onChange={(e) =>
-                  setReelTransition(e.target.value as 'crossfade' | 'slide' | 'zoom')
-                }
-                className="px-1.5 py-1 text-[10px] font-mono text-[#D7E2E7] bg-transparent cursor-pointer focus:outline-none"
-              >
-                <option value="crossfade" className="bg-[#080D11]">Fade</option>
-                <option value="slide" className="bg-[#080D11]">Slide</option>
-                <option value="zoom" className="bg-[#080D11]">Zoom</option>
-              </select>
+              <div className="w-24 shrink-0">
+                <ObsidianSelect
+                  size="sm"
+                  ariaLabel="Reel video transition"
+                  value={reelTransition}
+                  onChange={(val) =>
+                    setReelTransition(val as 'crossfade' | 'slide' | 'zoom')
+                  }
+                  options={[
+                    { value: 'crossfade', label: 'Fade' },
+                    { value: 'slide', label: 'Slide' },
+                    { value: 'zoom', label: 'Zoom' },
+                  ]}
+                />
+              </div>
               <button
                 type="button"
                 data-testid="export-carousel-reel-video-btn"

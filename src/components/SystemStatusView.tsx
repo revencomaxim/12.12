@@ -269,11 +269,11 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
             <section
               key={card.id}
               data-testid={`health-card-${card.id}`}
-              className="bg-[#13181E]/90 backdrop-blur-md border border-[#222B35] hover:border-[#E89D3C]/45 hover:-translate-y-0.5 transition-all duration-200 rounded-[10px] p-5 flex flex-col justify-between gap-4"
+              className="bg-[#111419]/90 backdrop-blur-md border border-white/[0.08] hover:border-[#F59E0B]/45 hover:-translate-y-0.5 transition-all duration-200 rounded-2xl p-5 flex flex-col justify-between gap-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-[6px] bg-[#0B0E11] border border-[#222B35] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#090C11] border border-white/[0.08] flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4 text-[#E89D3C]" />
                   </div>
                   <div className="space-y-0.5">

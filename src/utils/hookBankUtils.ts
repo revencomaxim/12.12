@@ -79,3 +79,24 @@ export function formatHookBankScriptMeta(params: {
 
   return { title, goal };
 }
+
+export const HOOK_BANK_PAGE_SIZE = 30;
+
+export function sliceHookBankBatch<T>(
+  filteredItems: ReadonlyArray<T>,
+  visibleCount: number
+): {
+  visibleItems: T[];
+  hasMore: boolean;
+  remainingCount: number;
+} {
+  const safeCount = Math.max(0, Math.floor(visibleCount));
+  const visibleItems = filteredItems.slice(0, safeCount);
+  const remainingCount = Math.max(0, filteredItems.length - visibleItems.length);
+  return {
+    visibleItems,
+    hasMore: remainingCount > 0,
+    remainingCount,
+  };
+}
+

@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ObsidianSelect } from './ObsidianSelect';
 import type { AuthUser as User } from '../types/auth';
 import {
   Activity,
@@ -219,9 +221,30 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   const [newProfileName, setNewProfileName] = useState('');
   const [newProfileNiche, setNewProfileNiche] = useState('');
   const [newProfileHandle, setNewProfileHandle] = useState('');
+  const createProfileBtnRef = useRef<HTMLButtonElement | null>(null);
   const [isRenamingProfile, setIsRenamingProfile] = useState(false);
   const [renameDraft, setRenameDraft] = useState('');
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  const closeNewProfileModal = () => {
+    setNewProfileModalOpen(false);
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => createProfileBtnRef.current?.focus());
+    }
+  };
+
+  useEffect(() => {
+    if (!newProfileModalOpen || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeNewProfileModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [newProfileModalOpen]);
 
   // Sub-control inputs
   const [tabooInput, setTabooInput] = useState('');
@@ -585,6 +608,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             {onCreateProfile && (
               <button
+                ref={createProfileBtnRef}
                 type="button"
                 data-testid="profile-create-btn"
                 onClick={() => setNewProfileModalOpen((v) => !v)}
@@ -633,60 +657,100 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           </div>
         </div>
 
-        {/* Inline Create / Rename / Delete Popover Strips */}
-        {newProfileModalOpen && (
-          <form
-            onSubmit={(e) => void handleCreateNewProfile(e)}
-            className="rounded-2xl bg-[#090C11] border border-cyan-400/30 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
-          >
-            <label className="space-y-1">
-              <span className="text-[11px] text-[#94A3B8]">Profile Name *</span>
-              <input
-                type="text"
-                required
-                value={newProfileName}
-                onChange={(e) => setNewProfileName(e.target.value)}
-                placeholder="e.g. Client Lab or Fitness"
-                className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[11px] text-[#94A3B8]">Instagram Handle</span>
-              <input
-                type="text"
-                value={newProfileHandle}
-                onChange={(e) => setNewProfileHandle(e.target.value)}
-                placeholder="@newhandle"
-                className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[11px] text-[#94A3B8]">Primary Niche</span>
-              <input
-                type="text"
-                value={newProfileNiche}
-                onChange={(e) => setNewProfileNiche(e.target.value)}
-                placeholder="e.g. SaaS Product Growth"
-                className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
-              />
-            </label>
-            <div className="flex items-center gap-2">
-              <button
-                type="submit"
-                className="flex-1 px-3 py-2 rounded-xl bg-cyan-400 text-[#090B0E] text-xs font-semibold cursor-pointer hover:bg-cyan-300"
+        {/* Portaled Accessible Create Profile Modal */}
+        {newProfileModalOpen &&
+          (() => {
+            const modalNode = (
+              <div
+                className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+                onClick={closeNewProfileModal}
               >
-                Create
-              </button>
-              <button
-                type="button"
-                onClick={() => setNewProfileModalOpen(false)}
-                className="p-2 rounded-xl bg-white/[0.05] text-[#94A3B8] hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </form>
-        )}
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Create Creator Profile"
+                  data-testid="profile-create-modal"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-2xl bg-[#0D1016] border border-cyan-400/35 p-5 shadow-2xl space-y-4"
+                >
+                  <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
+                    <div>
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-cyan-300">
+                        Creator DNA
+                      </span>
+                      <h3 className="text-sm font-semibold text-[#F8FAFC] mt-0.5">
+                        Create New Creator Profile
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Close new profile modal"
+                      onClick={closeNewProfileModal}
+                      className="p-1.5 rounded-lg bg-white/[0.05] text-[#94A3B8] hover:text-white cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => void handleCreateNewProfile(e)}
+                    className="space-y-3"
+                  >
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-[#94A3B8]">Profile Name *</span>
+                      <input
+                        autoFocus
+                        type="text"
+                        required
+                        value={newProfileName}
+                        onChange={(e) => setNewProfileName(e.target.value)}
+                        placeholder="e.g. Client Lab or Fitness"
+                        className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-[#94A3B8]">Instagram Handle</span>
+                      <input
+                        type="text"
+                        value={newProfileHandle}
+                        onChange={(e) => setNewProfileHandle(e.target.value)}
+                        placeholder="@newhandle"
+                        className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="text-[11px] text-[#94A3B8]">Primary Niche</span>
+                      <input
+                        type="text"
+                        value={newProfileNiche}
+                        onChange={(e) => setNewProfileNiche(e.target.value)}
+                        placeholder="e.g. SaaS Product Growth"
+                        className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
+                      />
+                    </label>
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.08]">
+                      <button
+                        type="button"
+                        onClick={closeNewProfileModal}
+                        className="px-3.5 py-2 rounded-xl border border-white/[0.08] text-xs text-[#94A3B8] hover:text-white cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-cyan-400 text-[#090B0E] text-xs font-semibold cursor-pointer hover:bg-cyan-300"
+                      >
+                        Create Profile
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            );
+            return typeof document !== 'undefined'
+              ? createPortal(modalNode, document.body)
+              : modalNode;
+          })()}
 
         {isRenamingProfile && (
           <form
@@ -846,7 +910,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   onChange={(e) =>
                     updateDraft((p) => ({ ...p, instagramHandle: e.target.value }))
                   }
-                  placeholder="@yourhandle"
+                  placeholder="e.g. @alex.films"
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
                 />
               </label>
@@ -855,8 +919,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
                   Target Audience
                 </span>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   data-testid="brand-dna-audience-input"
                   value={draft.brandIdentity.targetAudience}
                   onChange={(e) =>
@@ -866,7 +930,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }))
                   }
                   placeholder="e.g. Solo filmmakers, founders & creators scaling short-form"
-                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none resize-none"
                 />
               </label>
 
@@ -925,8 +989,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
                   Core Offers / Products
                 </span>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   data-testid="brand-dna-offers-input"
                   value={draft.brandIdentity.coreOffers}
                   onChange={(e) =>
@@ -936,7 +1000,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }))
                   }
                   placeholder="e.g. Creator Studio Membership, Color LUT Pack, 1:1 Advisory"
-                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none resize-none"
                 />
               </label>
 
@@ -944,8 +1008,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
                   Tone of Voice
                 </span>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   data-testid="brand-dna-tone-input"
                   value={draft.brandIdentity.toneOfVoice}
                   onChange={(e) =>
@@ -955,7 +1019,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     }))
                   }
                   placeholder="e.g. Direct, calm authority, zero-fluff, tactile specificity"
-                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
+                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none resize-none"
                 />
               </label>
 
@@ -1130,17 +1194,16 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     placeholder="Short label (e.g. LUT Guide DM)"
                     className="rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-1.5 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                   />
-                  <select
+                  <ObsidianSelect
+                    ariaLabel="Saved CTA type"
+                    size="sm"
                     value={ctaTypeInput}
-                    onChange={(e) => setCtaTypeInput(e.target.value as SavedCtaType)}
-                    className="rounded-xl bg-[#11161F] border border-white/[0.08] px-3 py-1.5 text-xs text-[#F8FAFC] focus:border-cyan-400/60 focus:outline-none"
-                  >
-                    {Object.entries(CTA_TYPE_LABELS).map(([k, lbl]) => (
-                      <option key={k} value={k}>
-                        {lbl}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(nextVal) => setCtaTypeInput(nextVal as SavedCtaType)}
+                    options={Object.entries(CTA_TYPE_LABELS).map(([k, lbl]) => ({
+                      value: k,
+                      label: lbl,
+                    }))}
+                  />
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -1628,29 +1691,26 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             </div>
 
             {/* Font Pairing */}
-            <label className="block space-y-1.5">
+            <div className="block space-y-1.5">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
                 Carousel Typography Pairing
               </span>
-              <select
+              <ObsidianSelect
+                ariaLabel="Carousel Typography Pairing"
                 data-testid="visual-kit-font-select"
                 value={visualKit.fontPairingId}
-                onChange={(e) =>
-                  updatePersonalization('visualKit', { fontPairingId: e.target.value })
+                onChange={(nextVal) =>
+                  updatePersonalization('visualKit', { fontPairingId: nextVal })
                 }
-                className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] focus:border-cyan-400/60 focus:outline-none"
-              >
-                {(['editorial', 'bold', 'modern', 'warm'] as const).map((cat) => (
-                  <optgroup key={cat} label={cat.toUpperCase()}>
-                    {CAROUSEL_FONT_COMBINATIONS.filter((c) => c.category === cat).map((combo) => (
-                      <option key={combo.id} value={combo.id}>
-                        {combo.name} — {combo.headlineFont} + {combo.bodyFont} ({combo.vibeTag})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
+                options={(['editorial', 'bold', 'modern', 'warm'] as const).flatMap((cat) =>
+                  CAROUSEL_FONT_COMBINATIONS.filter((c) => c.category === cat).map((combo) => ({
+                    value: combo.id,
+                    label: `${combo.name} — ${combo.headlineFont} + ${combo.bodyFont} (${combo.vibeTag})`,
+                    group: cat.toUpperCase(),
+                  }))
+                )}
+              />
+            </div>
 
             {/* Aspect Ratio & Slide Count & Scrim */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1739,7 +1799,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   onChange={(e) =>
                     updatePersonalization('visualKit', { watermarkHandle: e.target.value })
                   }
-                  placeholder="@yourhandle"
+                  placeholder="e.g. @alex.films"
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                 />
               </label>
@@ -1945,7 +2005,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
                 Preferred Filming Days
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-7 gap-1.5">
                 {WEEKDAY_CODES.map((day) => {
                   const selected = channels.preferredFilmingDays.includes(day);
                   return (
@@ -1953,10 +2013,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       key={day}
                       type="button"
                       onClick={() => handleToggleFilmingDay(day)}
-                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-mono cursor-pointer ${
+                      className={`py-1.5 px-1 rounded-xl text-[11px] font-mono text-center cursor-pointer transition-colors ${
                         selected
                           ? 'bg-amber-500 text-[#090B0E] font-semibold'
-                          : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8]'
+                          : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:border-white/[0.18]'
                       }`}
                     >
                       {day}
@@ -2118,28 +2178,29 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               </div>
 
               {/* Desktop Default Start Page */}
-              <label className="space-y-2">
+              <div className="space-y-2">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
                   Desktop Default Start Page (When Opening App Root)
                 </span>
-                <select
+                <ObsidianSelect
+                  ariaLabel="Desktop Default Start Page"
                   data-testid="default-start-page-select"
                   value={aiWs.defaultStartPage}
-                  onChange={(e) =>
+                  onChange={(nextVal) =>
                     updatePersonalization('aiWorkspace', {
-                      defaultStartPage: e.target.value as DefaultStartPageId,
+                      defaultStartPage: nextVal as DefaultStartPageId,
                     })
                   }
-                  className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] focus:border-amber-400/60 focus:outline-none"
-                >
-                  <option value="discover">01 Discover · VideoRadar</option>
-                  <option value="pulse">My Channel Pulse</option>
-                  <option value="studio">03 Studio · AI Agent</option>
-                  <option value="script-studio">03 Studio · Script Studio</option>
-                  <option value="brainstorm">Brainstorm Lab</option>
-                  <option value="pipeline">04 Pipeline</option>
-                </select>
-              </label>
+                  options={[
+                    { value: 'discover', label: '01 Discover · VideoRadar' },
+                    { value: 'pulse', label: 'My Channel Pulse' },
+                    { value: 'studio', label: '03 Studio · AI Agent' },
+                    { value: 'script-studio', label: '03 Studio · Script Studio' },
+                    { value: 'brainstorm', label: 'Brainstorm Lab' },
+                    { value: 'pipeline', label: '04 Pipeline' },
+                  ]}
+                />
+              </div>
             </div>
 
             {/* Auto-Reference Channel Pulse Winners Toggle + Workspace UI Language */}

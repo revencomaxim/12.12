@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { useLanguage } from '../i18n/LanguageContext';
+import { ObsidianSelect } from './ObsidianSelect';
 import {
   BOTTLENECK_OPTIONS,
   BUSINESS_TYPE_OPTIONS,
@@ -1115,7 +1116,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               if (e.target.value.trim()) setFreshAccountConfirmed(false);
                               setValidationError('');
                             }}
-                            placeholder="@yourhandle or https://instagram.com/yourhandle"
+                            placeholder="e.g. @alex.films or https://instagram.com/alex.films"
                             className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors"
                           />
                           {normalizedIg.handle && (
@@ -1177,7 +1178,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               if (e.target.value.trim()) setFreshAccountConfirmed(false);
                               setValidationError('');
                             }}
-                            placeholder="@yourhandle or https://instagram.com/yourhandle"
+                            placeholder="e.g. @alex.films or https://instagram.com/alex.films"
                             className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors"
                           />
                           {normalizedIg.handle ? (
@@ -1929,17 +1930,16 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               <label className="block text-[11px] font-medium text-[#C5D4DD]">
                                 Format
                               </label>
-                              <select
+                              <ObsidianSelect
+                                size="sm"
+                                ariaLabel="Format"
                                 value={viralFormatDraft}
-                                onChange={(e) => setViralFormatDraft(e.target.value)}
-                                className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white outline-none"
-                              >
-                                {VIRAL_FORMAT_OPTIONS.map((fmt) => (
-                                  <option key={fmt} value={fmt}>
-                                    {fmt}
-                                  </option>
-                                ))}
-                              </select>
+                                onChange={setViralFormatDraft}
+                                options={VIRAL_FORMAT_OPTIONS.map((fmt) => ({
+                                  value: fmt,
+                                  label: fmt,
+                                }))}
+                              />
                             </div>
                           </div>
 

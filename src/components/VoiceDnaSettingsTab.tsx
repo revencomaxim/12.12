@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
+import { ObsidianSelect } from './ObsidianSelect';
 import {
   MAX_CREATOR_MEMORY_RULES,
   MAX_CREATOR_MEMORY_WORDS,
@@ -806,7 +807,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
 
               {clips.step1 && activeSlot !== 'step1' && (
                 <>
-                  <audio controls src={clips.step1.url} className="h-8 max-w-[220px]" />
+                  <audio controls preload="metadata" src={clips.step1.url} className="h-8 max-w-[220px]" />
                   <button
                     type="button"
                     aria-label="Remove Step 1 recording"
@@ -909,7 +910,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                         )}
                         {slotClip && !isRec && (
                           <>
-                            <audio controls src={slotClip.url} className="h-7 max-w-[200px]" />
+                            <audio controls preload="metadata" src={slotClip.url} className="h-7 max-w-[200px]" />
                             <button
                               type="button"
                               aria-label={`Remove ${bonus.label} recording`}
@@ -1454,17 +1455,20 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
           className="bg-[#0D1418] border border-[#1A2830] rounded-md p-3 space-y-2.5"
         >
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <select
-              data-testid="creator-memory-category-select"
-              aria-label="Creator Memory Rule Category"
-              value={memoryCategoryInput}
-              onChange={(e) => setMemoryCategoryInput(e.target.value as CreatorMemoryCategory)}
-              className="px-2.5 py-2 rounded-md bg-[#090F13] border border-[#24353F] text-xs font-medium text-[#F1F5F6] focus:outline-none focus:border-[#2BB3C0] shrink-0"
-            >
-              <option value="provenPatterns">Proven Pattern (What Works)</option>
-              <option value="avoidList">Avoid List (Flops & Dislikes)</option>
-              <option value="activeContext">Active Context (Gear, Pillars, Goal)</option>
-            </select>
+            <div className="sm:w-[220px] shrink-0">
+              <ObsidianSelect
+                data-testid="creator-memory-category-select"
+                ariaLabel="Creator Memory Rule Category"
+                size="sm"
+                value={memoryCategoryInput}
+                onChange={(nextVal) => setMemoryCategoryInput(nextVal as CreatorMemoryCategory)}
+                options={[
+                  { value: 'provenPatterns', label: 'Proven Pattern (What Works)' },
+                  { value: 'avoidList', label: 'Avoid List (Flops & Dislikes)' },
+                  { value: 'activeContext', label: 'Active Context (Gear, Pillars, Goal)' },
+                ]}
+              />
+            </div>
             <input
               type="text"
               data-testid="creator-memory-rule-input"

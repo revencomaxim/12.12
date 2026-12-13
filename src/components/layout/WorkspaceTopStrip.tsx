@@ -184,9 +184,9 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
         className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3"
       >
         <div className="rounded-xl border border-white/[0.08] bg-[#111419] px-3 py-2.5 md:px-4 flex flex-col gap-1.5">
-          {/* DESKTOP: Single horizontal row */}
-          <div className="hidden md:flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
+          {/* DESKTOP: Responsive horizontal row with safe chevron clearance */}
+          <div className="hidden md:flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
@@ -200,7 +200,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
 
               <span className="h-4 w-px bg-white/[0.08] shrink-0" aria-hidden="true" />
 
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 {/* Step 1 */}
                 <button
                   type="button"
@@ -271,7 +271,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 data-testid="desktop-expand-first-video-strip-btn"

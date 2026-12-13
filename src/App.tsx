@@ -16,6 +16,7 @@ import {
 import type { ActiveTab } from './components/TopBar';
 import { QuickJumpModal } from './components/QuickJumpModal';
 import { SystemStatusView } from './components/SystemStatusView';
+import { ObsidianSelect } from './components/ObsidianSelect';
 import { isAdminUser } from './utils/adminAccess';
 import { WorkspaceShell } from './components/layout/WorkspaceShell';
 import type { FloatingDockItemId } from './components/layout/floatingDockUtils';
@@ -194,6 +195,8 @@ import {
   type CalibrationUserIdentity,
 } from './utils/calibrationMemory';
 import { BrainstormView } from './components/BrainstormView';
+import type { BrainstormToolTab } from './utils/brainstormToolkitUtils';
+import { QuickIgStoriesModal } from './components/QuickIgStoriesModal';
 import { IdeaNotesView } from './components/IdeaNotesView';
 import {
   QuickNoteCaptureModal,
@@ -1719,6 +1722,11 @@ export default function App() {
   const [focusedRadarReelShortcode, setFocusedRadarReelShortcode] = useState<string | null>(null);
   const [focusedRadarSearchQuery, setFocusedRadarSearchQuery] = useState<string | null>(null);
   const [quickNoteOpen, setQuickNoteOpen] = useState(false);
+  const [quickIgStoriesOpen, setQuickIgStoriesOpen] = useState(false);
+  const [brainstormToolRequest, setBrainstormToolRequest] = useState<{
+    tool: BrainstormToolTab;
+    id: number;
+  } | null>(null);
   const [quickNoteInitialFiles, setQuickNoteInitialFiles] = useState<File[]>([]);
   const [reminderNowMs, setReminderNowMs] = useState<number>(() => Date.now());
   const [browserAlertsEnabled, setBrowserAlertsEnabled] = useState<boolean>(() =>
@@ -12938,6 +12946,7 @@ export default function App() {
     <SavedVaultHooksView
       controlledTab={controlledTab}
       hideInternalTabs
+      isAiDrawerOpen={mrCopilotOpen}
       user={googleUser}
       accessToken={accessToken}
       isSigningIn={isSigningIn}
@@ -13398,6 +13407,7 @@ export default function App() {
         pipelineMode={pipelineMode}
         isAdmin={isAdmin}
         onOpenQuickNote={() => setQuickNoteOpen(true)}
+        onOpenQuickIgStories={() => setQuickIgStoriesOpen(true)}
         onToggleAiAgent={() => {
           if (isStudioAiAgent) {
             const isDesktop = typeof window === 'undefined' ? true : window.innerWidth >= 768;
@@ -13498,6 +13508,7 @@ export default function App() {
               <ReelsResearchFeedView
                 initialMode="feed"
                 enableMobileCardSnap
+                isAiDrawerOpen={mrCopilotOpen}
                 defaultNicheLabel={defaultNicheLabel}
                 userId={syncedUid || googleUser?.uid || 'local-user'}
                 initialReelShortcode={focusedRadarReelShortcode}
@@ -13592,6 +13603,7 @@ export default function App() {
               <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
                 <ReelsResearchFeedView
                   initialMode="tracked"
+                  isAiDrawerOpen={mrCopilotOpen}
                   defaultNicheLabel={defaultNicheLabel}
                   userId={syncedUid || googleUser?.uid || 'local-user'}
                   onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
@@ -13606,6 +13618,7 @@ export default function App() {
                 igPulseState={igPulseState}
                 isSyncingIgPulse={isSyncingIgPulse}
                 igPulseError={igPulseError}
+                isAiDrawerOpen={mrCopilotOpen}
                 connectedIgHandle={
                   creatorProfile?.instagramHandle || igPulseState.instagramUrlOrHandle || null
                 }
@@ -13771,9 +13784,13 @@ export default function App() {
             STANDALONE DESKTOP · DM INBOX
             ============================================================ */}
         {activeSection === 'dm-inbox' && (
-          <div key="standalone-dm-inbox" className="animate-view-enter">
+          <main
+            key="standalone-dm-inbox"
+            aria-label="Instagram DM Inbox"
+            className="animate-view-enter"
+          >
             {renderSavedVaultView('dm-inbox')}
-          </div>
+          </main>
         )}
 
         {/* ============================================================
@@ -14120,6 +14137,7 @@ export default function App() {
                 seriesModeEnabled={productionSettings.seriesModeEnabled}
                 performanceContext={performanceInsights.promptDigest}
                 performanceWinsCount={performanceInsights.totalLogged}
+                requestedToolTab={brainstormToolRequest}
               />
             ) : studioScriptsMode === 'storyboard' ? (
               <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -14166,26 +14184,25 @@ export default function App() {
                         </span>
                         {nonArchivedScripts.length > 0 ? (
                           <>
-                            <select
-                              aria-label="Select script for storyboard"
-                              data-testid="storyboard-script-picker"
-                              value={effectivePickerId}
-                              onChange={(e) => {
-                                const nextId = e.target.value;
-                                setStoryboardPickerScriptId(nextId);
-                                const nextScript = nonArchivedScripts.find((s) => s.id === nextId);
-                                if (nextScript) {
-                                  handleOpenStoryboardForScript(nextScript);
-                                }
-                              }}
-                              className="max-w-[320px] min-w-[200px] h-8 px-2.5 rounded-lg border border-white/[0.1] bg-[#111419] text-xs text-[#F8FAFC] focus:border-amber-500/60 focus:outline-none truncate cursor-pointer"
-                            >
-                              {nonArchivedScripts.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                  {s.title || 'Untitled Script'}
-                                </option>
-                              ))}
-                            </select>
+                            <div className="w-64 sm:w-80 min-w-0">
+                              <ObsidianSelect
+                                size="sm"
+                                ariaLabel="Select script for storyboard"
+                                data-testid="storyboard-script-picker"
+                                value={effectivePickerId}
+                                onChange={(nextId) => {
+                                  setStoryboardPickerScriptId(nextId);
+                                  const nextScript = nonArchivedScripts.find((s) => s.id === nextId);
+                                  if (nextScript) {
+                                    handleOpenStoryboardForScript(nextScript);
+                                  }
+                                }}
+                                options={nonArchivedScripts.map((s) => ({
+                                  value: s.id,
+                                  label: s.title || 'Untitled Script',
+                                }))}
+                              />
+                            </div>
                             {pickedScript && (
                               <button
                                 type="button"
@@ -14740,6 +14757,36 @@ export default function App() {
         onSaveNote={handleSaveQuickNoteFromModal}
       />
 
+      <QuickIgStoriesModal
+        open={quickIgStoriesOpen}
+        onClose={() => setQuickIgStoriesOpen(false)}
+        onOpenInBrainstorm={() => {
+          setActiveSection('studio');
+          setActiveSubTabs((prev) => ({ ...prev, studio: 'scripts' }));
+          setStudioScriptsMode('brainstorm');
+          setActiveTab('brainstorm');
+          setBrainstormToolRequest({ tool: 'ig-stories', id: Date.now() });
+        }}
+        creatorDna={creatorNervousSystemCtx}
+        activeStyle={activeStyle}
+        ultraEcoMode={ultraEcoMode}
+        scripts={savedScripts}
+        carouselDecks={carouselDecks}
+        ideaNotes={ideaNotes}
+        userId={syncedUid || googleUser?.uid || 'local-user'}
+        activeSection={activeSection}
+        studioSubTab={activeSubTabs.studio}
+        studioScriptsMode={studioScriptsMode}
+        activeScriptId={activeScriptId}
+        activeCarouselDeckId={activeCarouselDeckId}
+        onSaveToNotes={(payload) => {
+          handleCreateIdeaNote(payload);
+        }}
+        onScheduleToday={(payload) => {
+          handleCreateCalendarTask(payload);
+        }}
+      />
+
       <FilmingModeModal
         script={filmingScript}
         visualBlueprint={filmingVisualBlueprint}
@@ -14921,6 +14968,7 @@ export default function App() {
           navigateTab('notes');
         }}
         onOpenQuickNote={() => setQuickNoteOpen(true)}
+        onOpenQuickIgStories={() => setQuickIgStoriesOpen(true)}
         onOpenReel={(reel) => setPlayingJumpReel(reel)}
         scripts={savedScripts.filter((s) => !s.archived)}
         notes={ideaNotes}

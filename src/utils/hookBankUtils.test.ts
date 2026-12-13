@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatHookBankScriptMeta, getHookAdaptUiCopy } from './hookBankUtils';
+import {
+  HOOK_BANK_PAGE_SIZE,
+  formatHookBankScriptMeta,
+  getHookAdaptUiCopy,
+  sliceHookBankBatch,
+} from './hookBankUtils';
 
 test('getHookAdaptUiCopy returns Voice DNA copy when toggle is ON', () => {
   const initial = getHookAdaptUiCopy(true, false);
@@ -40,3 +45,24 @@ test('formatHookBankScriptMeta produces clean readable title and Episode Goal wi
   assert.equal(/Adapted from Vault Hook Bank/i.test(meta.goal), false);
   assert.match(meta.goal, /one-light moody gym framing/i);
 });
+
+test('sliceHookBankBatch slices filtered hook lists cleanly in batches of 30', () => {
+  assert.equal(HOOK_BANK_PAGE_SIZE, 30);
+  const all = Array.from({ length: 75 }, (_, i) => `H${i + 1}`);
+
+  const page1 = sliceHookBankBatch(all, HOOK_BANK_PAGE_SIZE);
+  assert.equal(page1.visibleItems.length, 30);
+  assert.equal(page1.hasMore, true);
+  assert.equal(page1.remainingCount, 45);
+
+  const page2 = sliceHookBankBatch(all, HOOK_BANK_PAGE_SIZE * 2);
+  assert.equal(page2.visibleItems.length, 60);
+  assert.equal(page2.hasMore, true);
+  assert.equal(page2.remainingCount, 15);
+
+  const showAll = sliceHookBankBatch(all, all.length);
+  assert.equal(showAll.visibleItems.length, 75);
+  assert.equal(showAll.hasMore, false);
+  assert.equal(showAll.remainingCount, 0);
+});
+

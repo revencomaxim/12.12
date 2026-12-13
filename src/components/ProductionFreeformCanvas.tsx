@@ -52,6 +52,7 @@ import type {
 } from '../types/script';
 import { formatSecondsCompact, simplifyStrokePoints } from '../utils/storyboardUtils';
 import { compressImageFileToDataUrl } from '../utils/storyboardExport';
+import { ObsidianSelect } from './ObsidianSelect';
 import {
   STORYBOARD_LANES,
   TOUCH_DRAG_START_PX,
@@ -2744,24 +2745,23 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
                   : 'text-[#F1F5F6] bg-[#070B0E] border-[#24353F]'
               }`}
             />
-            <select
-              aria-label="Connector routing style"
-              value={selectedConnector.lineStyle || 'curved'}
-              onChange={(e) =>
-                updateConnector(selectedConnector.id, {
-                  lineStyle: e.target.value as ConnectorLineStyle,
-                })
-              }
-              className={`px-2 py-1 text-xs border rounded ${
-                isWhite
-                  ? 'text-[#0F172A] bg-[#F8FAFC] border-[#CBD5E1]'
-                  : 'text-[#E2EBEE] bg-[#070B0E] border-[#24353F]'
-              }`}
-            >
-              <option value="curved">Curved</option>
-              <option value="elbow">Elbow</option>
-              <option value="dashed">Dashed</option>
-            </select>
+            <div className="w-28 shrink-0">
+              <ObsidianSelect
+                size="sm"
+                ariaLabel="Connector routing style"
+                value={selectedConnector.lineStyle || 'curved'}
+                onChange={(val) =>
+                  updateConnector(selectedConnector.id, {
+                    lineStyle: val as ConnectorLineStyle,
+                  })
+                }
+                options={[
+                  { value: 'curved', label: 'Curved' },
+                  { value: 'elbow', label: 'Elbow' },
+                  { value: 'dashed', label: 'Dashed' },
+                ]}
+              />
+            </div>
             {selectedConnector.fromItemId && selectedConnector.toItemId && (
               <button
                 type="button"

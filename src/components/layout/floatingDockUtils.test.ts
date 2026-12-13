@@ -6,6 +6,7 @@ import {
   getDesktopSubTabsForView,
   getMobileSubTabsForSection,
   parseWorkspaceLocationFromUrl,
+  syncWorkspaceUrl,
 } from './workspaceNavigation';
 import {
   DEFAULT_FLOATING_DOCK_ORDER,
@@ -481,4 +482,31 @@ test('desktop sub-tab filtering cleanly de-mixes pills while keeping mobile tabs
     parseWorkspaceLocationFromUrl('https://app.local/?section=video-analyzer').section,
     'video-analyzer'
   );
+  assert.equal(
+    parseWorkspaceLocationFromUrl('https://app.local/?section=repurpose').section,
+    'content-studio'
+  );
+  assert.equal(
+    parseWorkspaceLocationFromUrl('https://app.local/?section=content-studio').section,
+    'content-studio'
+  );
+
+  // syncWorkspaceUrl emits ?section=repurpose canonically for Repurpose
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  let pushedUrl = '';
+  (globalThis as { window?: unknown }).window = {
+    location: { href: 'https://app.local/?section=discover&tab=videoradar' },
+    history: {
+      replaceState: (_state: unknown, _title: string, nextUrl: string) => {
+        pushedUrl = nextUrl;
+      },
+    },
+  };
+  try {
+    syncWorkspaceUrl('content-studio', 'studio' as never);
+    assert.equal(new URL(pushedUrl).searchParams.get('section'), 'repurpose');
+    assert.equal(new URL(pushedUrl).searchParams.get('tab'), null);
+  } finally {
+    (globalThis as { window?: unknown }).window = prevWindow;
+  }
 });

@@ -3,6 +3,7 @@ import { Play, Plus, RotateCcw, Square, Trash2 } from 'lucide-react';
 import type { ProductionBoard, TimelineCuePoint, TimelineCueType } from '../types/script';
 import { findActiveAtSecond, formatSecondsCompact } from '../utils/storyboardUtils';
 import { StoryboardFrameVisual } from './StoryboardFrameVisual';
+import { ObsidianSelect } from './ObsidianSelect';
 
 interface StoryboardTimelineBarProps {
   board: ProductionBoard;
@@ -326,24 +327,23 @@ export const StoryboardTimelineBar: React.FC<StoryboardTimelineBarProps> = ({
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-[10px] font-mono text-[#7D939E] mb-1">Type</label>
-                <select
+                <ObsidianSelect
+                  ariaLabel="Cue Type"
+                  size="sm"
                   value={selectedCue.cueType}
-                  onChange={(e) => {
-                    const nextType = e.target.value as TimelineCueType;
+                  onChange={(nextVal) => {
+                    const nextType = nextVal as TimelineCueType;
                     const meta = CUE_TYPE_OPTIONS.find((o) => o.id === nextType);
                     handleUpdateCue(selectedCue.id, {
                       cueType: nextType,
                       color: meta?.color || '#2BB3C0',
                     });
                   }}
-                  className="w-full px-2 py-1 text-xs text-[#F1F5F6] bg-[#0D1418] border border-[#24353F] rounded"
-                >
-                  {CUE_TYPE_OPTIONS.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+                  options={CUE_TYPE_OPTIONS.map((o) => ({
+                    value: o.id,
+                    label: o.label,
+                  }))}
+                />
               </div>
               <div className="sm:col-span-3">
                 <label className="block text-[10px] font-mono text-[#7D939E] mb-1">

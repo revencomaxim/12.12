@@ -13,6 +13,7 @@ import {
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { ConfirmDialog } from './ConfirmDialog';
 import { buildStandaloneGoogleSignInUrl, isRunningInsideIframe } from '../lib/googleAuthUtils';
+import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
 
 interface GoogleDocsViewProps {
   user: User | null;
@@ -409,29 +410,24 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
             <label htmlFor="docs-script-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
               Select Script Blueprint
             </label>
-            <select
+            <ObsidianSelect
               id="docs-script-select"
+              ariaLabel="Select Script Blueprint"
               value={selectedScript?.id || ''}
-              onChange={(e) => onSelectScriptId(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-            >
-              {savedScripts.length > 0 && (
-                <optgroup label="Your Saved Scripts">
-                  {savedScripts.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      Day {s.dayNumber}: {s.title}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              <optgroup label="Reference Script Blueprints">
-                {referenceScripts.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    Day {s.dayNumber}: {s.title}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
+              onChange={onSelectScriptId}
+              options={[
+                ...savedScripts.map<ObsidianSelectOption>((s) => ({
+                  value: s.id,
+                  label: `Day ${s.dayNumber}: ${s.title}`,
+                  group: 'Your Saved Scripts',
+                })),
+                ...referenceScripts.map<ObsidianSelectOption>((s) => ({
+                  value: s.id,
+                  label: `Day ${s.dayNumber}: ${s.title}`,
+                  group: 'Reference Script Blueprints',
+                })),
+              ]}
+            />
           </div>
 
           {/* Option A: Create New Google Doc */}

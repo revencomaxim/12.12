@@ -47,6 +47,7 @@ import {
 } from '../utils/directorToolsUtils';
 import { toLocalDateKey } from '../utils/plannerUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
+import { ObsidianSelect } from './ObsidianSelect';
 
 interface DirectorProToolkitProps {
   activeTool: DirectorToolId;
@@ -554,18 +555,17 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 >
                   Active Script Context
                 </label>
-                <select
+                <ObsidianSelect
                   id="director-script-context-select"
+                  size="sm"
+                  ariaLabel="Active Script Context"
                   value={selectedScript?.id || ''}
-                  onChange={(e) => setSelectedScriptId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                >
-                  {scripts.slice(0, 20).map((sc) => (
-                    <option key={sc.id} value={sc.id}>
-                      {sc.title}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedScriptId}
+                  options={scripts.slice(0, 20).map((sc) => ({
+                    value: sc.id,
+                    label: sc.title,
+                  }))}
+                />
               </div>
             )}
         </div>
@@ -773,24 +773,22 @@ export const DirectorProToolkit: React.FC<DirectorProToolkitProps> = ({
                 <label htmlFor="recipe-gear-input" className="text-xs font-medium text-[#A2B3BC]">
                   Your Camera / Gear
                 </label>
-                <select
+                <ObsidianSelect
                   id="recipe-gear-input"
+                  size="sm"
                   data-testid="camera-recipe-gear-select"
+                  ariaLabel="Your Camera or Gear"
                   value={
                     recipeGear === '__custom__' || CAMERA_GEAR_PRESETS.includes(recipeGear)
                       ? recipeGear
                       : '__custom__'
                   }
-                  onChange={(e) => setRecipeGear(e.target.value)}
-                  className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-                >
-                  {CAMERA_GEAR_PRESETS.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                  <option value="__custom__">Other / Custom Setup...</option>
-                </select>
+                  onChange={setRecipeGear}
+                  options={[
+                    ...CAMERA_GEAR_PRESETS.map((g) => ({ value: g, label: g })),
+                    { value: '__custom__', label: 'Other / Custom Setup...' },
+                  ]}
+                />
                 {recipeGear === '__custom__' && (
                   <input
                     id="recipe-custom-gear-input"

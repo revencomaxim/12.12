@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ObsidianSelect } from './ObsidianSelect';
 import { aiFetch } from '../utils/aiClientUtils';
+import { stripMarkdownPlainText } from '../utils/markdownDisplay';
 import {
   Loader2,
   ArrowRight,
@@ -81,6 +83,7 @@ interface BrainstormViewProps {
   performanceContext?: string;
   performanceWinsCount?: number;
   seriesModeEnabled?: boolean;
+  requestedToolTab?: { tool: BrainstormToolTab; id: number } | null;
 }
 
 const SPARKS_STORAGE_KEY = 'cutline_starter_sparks_v2';
@@ -139,8 +142,15 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
   performanceContext = '',
   performanceWinsCount = 0,
   seriesModeEnabled = false,
+  requestedToolTab = null,
 }) => {
   const [activeTool, setActiveTool] = useState<BrainstormToolTab>('interview');
+
+  useEffect(() => {
+    if (requestedToolTab?.tool) {
+      setActiveTool(requestedToolTab.tool);
+    }
+  }, [requestedToolTab]);
   const [isLoadingQuestions, setIsLoadingQuestions] = useState(false);
   const [isLoadingIdeas, setIsLoadingIdeas] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -638,7 +648,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
       <nav
         aria-label="Brainstorm tools"
         data-testid="brainstorm-tool-switcher"
-        className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[#1A2830]"
+        className="flex items-center gap-1.5 overflow-x-auto md:overflow-visible md:flex-wrap md:justify-center pb-1 border-b border-[#1A2830]"
       >
         {(
           [
@@ -660,7 +670,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               data-testid={`brainstorm-tab-${tab.id}`}
               aria-pressed={isActive}
               onClick={() => setActiveTool(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-t-md border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-medium rounded-t-md border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isActive
                   ? 'text-[#F1F5F6] border-[#F28C28] bg-[#0D1418]'
                   : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6] hover:bg-[#0D1418]/60'
@@ -983,19 +993,19 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               <label htmlFor="style-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
                 Script Style Blueprint
               </label>
-              <select
-                id="style-select"
-                data-testid="brainstorm-style-select"
-                value={activeStyle.id}
-                onChange={(e) => onSelectStyle(e.target.value)}
-                className="w-full sm:w-80 px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-              >
-                {styleProfiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <div className="w-full sm:w-80">
+                <ObsidianSelect
+                  id="style-select"
+                  ariaLabel="Script Style Blueprint"
+                  data-testid="brainstorm-style-select"
+                  value={activeStyle.id}
+                  onChange={(nextVal) => onSelectStyle(nextVal)}
+                  options={styleProfiles.map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                  }))}
+                />
+              </div>
             </div>
           )}
 
@@ -1068,7 +1078,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
                     className="w-full text-left py-2.5 hover:bg-[#111B21] px-2 -mx-2 rounded transition-colors cursor-pointer"
                   >
                     <div className="text-xs font-medium text-[#E2EBEE] line-clamp-2">
-                      {past.rawThought}
+                      {stripMarkdownPlainText(past.rawThought) || past.rawThought}
                     </div>
                     <div className="mt-1 text-xs font-mono tabular-nums text-[#7D939E]">
                       {past.questions.length} Qs · {past.ideas.length}{' '}

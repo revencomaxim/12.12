@@ -11,6 +11,7 @@ import type {
 import type { ActivePlatformId, HashtagStrategy } from '../types/creatorPersonalization';
 import type { IdeaNote, ScriptBlueprint, StyleDNA } from '../types/script';
 import type { CarouselDeck } from './carouselUtils';
+import { stripMarkdownPlainText } from './markdownDisplay';
 
 export type ActiveRepurposeTab = 'studio' | 'my-content';
 
@@ -199,6 +200,49 @@ export interface ImportableRepurposeSource {
   title: string;
   subtitle: string;
   content: string;
+  updatedAt?: string;
+}
+
+const SOURCE_KIND_TAG_MAP: Record<ImportableRepurposeSource['kind'], string> = {
+  script: 'Script',
+  'board-output': 'Board',
+  note: 'Note',
+  carousel: 'Carousel',
+};
+
+function formatShortMonthDay(rawDate?: string): string {
+  if (!rawDate) return '';
+  const parsed = new Date(rawDate);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return `${months[parsed.getUTCMonth()]} ${parsed.getUTCDate()}`;
+}
+
+export function formatRepurposeSourceOptionLabel(
+  item: Pick<ImportableRepurposeSource, 'kind' | 'title' | 'updatedAt'>,
+  maxTitleLength = 42
+): string {
+  const tag = SOURCE_KIND_TAG_MAP[item.kind] || 'Source';
+  const cleanedTitle = stripMarkdownPlainText(item.title) || 'Untitled';
+  const trimmedTitle =
+    cleanedTitle.length > maxTitleLength
+      ? `${cleanedTitle.slice(0, Math.max(8, maxTitleLength - 1)).trimEnd()}…`
+      : cleanedTitle;
+  const dateLabel = formatShortMonthDay(item.updatedAt);
+  return dateLabel ? `[${tag}] ${trimmedTitle} · ${dateLabel}` : `[${tag}] ${trimmedTitle}`;
 }
 
 export function extractScriptText(script: ScriptBlueprint): string {
@@ -258,6 +302,7 @@ export function buildImportableSources(params: {
       title: script.title || 'Untitled Script',
       subtitle: script.category || 'Script',
       content,
+      updatedAt: script.updatedAt || script.createdAt,
     });
   }
 
@@ -273,6 +318,7 @@ export function buildImportableSources(params: {
         title: node.title || 'Board Output',
         subtitle: board.title || 'Board',
         content: (node.content || '').trim(),
+        updatedAt: board.updatedAt || board.createdAt,
       });
     }
   }
@@ -287,6 +333,7 @@ export function buildImportableSources(params: {
       title: note.title?.trim() || body.slice(0, 52),
       subtitle: note.category || 'Quick Note',
       content: body || note.title,
+      updatedAt: note.updatedAt || note.createdAt,
     });
   }
 
@@ -300,6 +347,7 @@ export function buildImportableSources(params: {
       title: deck.title || 'Untitled Carousel',
       subtitle: `${deck.slides?.length || 0} slides`,
       content,
+      updatedAt: deck.updatedAt || deck.createdAt,
     });
   }
 

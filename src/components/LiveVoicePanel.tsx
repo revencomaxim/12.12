@@ -16,6 +16,7 @@ import {
 import { DirectorRolePreset, ReasoningLevel, ScriptBlueprint, StyleDNA } from '../types/script';
 import { LiveToolCallPayload, extractLiveErrorMessage } from '../utils/liveVoiceUtils';
 import { parseJsonResponse } from '../utils/scriptUtils';
+import { ObsidianSelect } from './ObsidianSelect';
 
 export interface VoiceToolExecutionResult {
   ok: boolean;
@@ -577,18 +578,18 @@ export const LiveVoicePanel: React.FC<LiveVoicePanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <select
-            aria-label="Director TTS voice"
-            value={voiceName}
-            onChange={(e) => setVoiceName(e.target.value as StudioVoiceOption)}
-            className="px-2.5 py-1.5 text-xs font-mono bg-[#090F13] border border-[#24353F] rounded-md text-[#E2EBEE] focus:outline-none focus:border-[#2BB3C0]"
-          >
-            {STUDIO_VOICES.map((v) => (
-              <option key={v} value={v}>
-                Voice: {v}
-              </option>
-            ))}
-          </select>
+          <div className="w-36 shrink-0">
+            <ObsidianSelect
+              size="sm"
+              ariaLabel="Director TTS voice"
+              value={voiceName}
+              onChange={(val) => setVoiceName(val as StudioVoiceOption)}
+              options={STUDIO_VOICES.map((v) => ({
+                value: v,
+                label: `Voice: ${v}`,
+              }))}
+            />
+          </div>
 
           <button
             type="button"

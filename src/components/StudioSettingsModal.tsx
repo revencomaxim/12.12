@@ -578,13 +578,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
         aria-modal="true"
         aria-label="Studio Settings"
         data-testid="studio-settings-modal"
-        className={`w-full ${
-          activeSettingsTab === 'voice-dna' ||
-          activeSettingsTab === 'ai-engine' ||
-          activeSettingsTab === 'integrations'
-            ? 'max-w-2xl'
-            : 'max-w-lg'
-        } bg-[#0D1418] border border-[#24353F] rounded-xl shadow-2xl overflow-hidden transition-all`}
+        className="w-full max-w-2xl bg-[#0D1418] border border-[#24353F] rounded-xl shadow-2xl overflow-hidden transition-all"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-[#1A2830] flex items-center justify-between gap-3 bg-[#090F13]">
@@ -602,11 +596,11 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
           </button>
         </div>
 
-        {/* Settings Tab Bar: General | Voice DNA | AI Engine & Quota */}
+        {/* Settings Tab Bar: General | Voice DNA | AI Engine & Quota | Integrations */}
         <div
           role="tablist"
           aria-label="Settings sections"
-          className="px-5 pt-2.5 bg-[#090F13] border-b border-[#1A2830] flex items-center gap-2 overflow-x-auto no-scrollbar"
+          className="px-4 pt-2.5 bg-[#090F13] border-b border-[#1A2830] flex items-center gap-1 overflow-x-auto no-scrollbar"
         >
           <button
             type="button"
@@ -614,7 +608,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             aria-selected={activeSettingsTab === 'general'}
             data-testid="settings-tab-general"
             onClick={() => setActiveSettingsTab('general')}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'general'
                 ? 'text-[#F1F5F6] border-[#F28C28]'
                 : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
@@ -629,7 +623,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             aria-selected={activeSettingsTab === 'voice-dna'}
             data-testid="settings-tab-voice-dna"
             onClick={() => setActiveSettingsTab('voice-dna')}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'voice-dna'
                 ? 'text-[#F1F5F6] border-[#F28C28]'
                 : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
@@ -655,7 +649,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             aria-selected={activeSettingsTab === 'ai-engine'}
             data-testid="settings-tab-ai-engine"
             onClick={() => setActiveSettingsTab('ai-engine')}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'ai-engine'
                 ? 'text-[#F1F5F6] border-[#F28C28]'
                 : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'
@@ -679,7 +673,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
             aria-selected={activeSettingsTab === 'integrations'}
             data-testid="settings-tab-integrations"
             onClick={() => setActiveSettingsTab('integrations')}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeSettingsTab === 'integrations'
                 ? 'text-[#F1F5F6] border-[#D6A662]'
                 : 'text-[#8CA0AB] border-transparent hover:text-[#F1F5F6]'

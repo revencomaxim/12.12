@@ -40,6 +40,7 @@ import {
   isCarouselFavorite,
   sortWithFavoritesFirst,
 } from '../utils/carouselFavoritesUtils';
+import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
 
 const FONT_CATEGORY_GROUPS: Array<{
   category: 'display' | 'sans' | 'serif' | 'script' | 'mono';
@@ -464,32 +465,32 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                   );
                 })()}
               </div>
-              <select
+              <ObsidianSelect
                 id="layer-main-font"
+                size="sm"
                 data-testid="layer-main-font-select"
+                ariaLabel="Main font"
                 value={activeLayer.fontFamily}
-                onChange={(e) => onUpdateActiveLayer({ fontFamily: e.target.value })}
-                className="w-full px-2.5 py-1.5 text-xs text-[#F1F5F6] bg-[#080D11] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
-              >
-                {favoriteFontOptions.length > 0 && (
-                  <optgroup label="★ Favorite Fonts">
-                    {favoriteFontOptions.map((f) => (
-                      <option key={`fav-main-${f.id}`} value={f.family}>
-                        ★ {f.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {FONT_CATEGORY_GROUPS.map((grp) => (
-                  <optgroup key={grp.category} label={grp.label}>
-                    {CAROUSEL_FONT_OPTIONS.filter((f) => f.category === grp.category).map((f) => (
-                      <option key={f.id} value={f.family}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
+                onChange={(val) => onUpdateActiveLayer({ fontFamily: val })}
+                options={[
+                  ...(favoriteFontOptions.length > 0
+                    ? favoriteFontOptions.map<ObsidianSelectOption>((f) => ({
+                        value: f.family,
+                        label: `★ ${f.label}`,
+                        group: '★ Favorite Fonts',
+                      }))
+                    : []),
+                  ...FONT_CATEGORY_GROUPS.flatMap((grp) =>
+                    CAROUSEL_FONT_OPTIONS.filter((f) => f.category === grp.category).map<ObsidianSelectOption>(
+                      (f) => ({
+                        value: f.family,
+                        label: f.label,
+                        group: grp.label,
+                      })
+                    )
+                  ),
+                ]}
+              />
             </div>
 
             <div>
@@ -517,32 +518,32 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
                   );
                 })()}
               </div>
-              <select
+              <ObsidianSelect
                 id="layer-accent-font"
+                size="sm"
                 data-testid="layer-accent-font-select"
+                ariaLabel="Accent font"
                 value={activeLayer.accentFontFamily}
-                onChange={(e) => onUpdateActiveLayer({ accentFontFamily: e.target.value })}
-                className="w-full px-2.5 py-1.5 text-xs text-[#F1F5F6] bg-[#080D11] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
-              >
-                {favoriteFontOptions.length > 0 && (
-                  <optgroup label="★ Favorite Fonts">
-                    {favoriteFontOptions.map((f) => (
-                      <option key={`fav-accent-${f.id}`} value={f.family}>
-                        ★ {f.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {FONT_CATEGORY_GROUPS.map((grp) => (
-                  <optgroup key={grp.category} label={grp.label}>
-                    {CAROUSEL_FONT_OPTIONS.filter((f) => f.category === grp.category).map((f) => (
-                      <option key={f.id} value={f.family}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
+                onChange={(val) => onUpdateActiveLayer({ accentFontFamily: val })}
+                options={[
+                  ...(favoriteFontOptions.length > 0
+                    ? favoriteFontOptions.map<ObsidianSelectOption>((f) => ({
+                        value: f.family,
+                        label: `★ ${f.label}`,
+                        group: '★ Favorite Fonts',
+                      }))
+                    : []),
+                  ...FONT_CATEGORY_GROUPS.flatMap((grp) =>
+                    CAROUSEL_FONT_OPTIONS.filter((f) => f.category === grp.category).map<ObsidianSelectOption>(
+                      (f) => ({
+                        value: f.family,
+                        label: f.label,
+                        group: grp.label,
+                      })
+                    )
+                  ),
+                ]}
+              />
             </div>
           </div>
         )}

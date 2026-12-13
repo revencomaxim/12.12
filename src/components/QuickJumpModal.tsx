@@ -36,6 +36,7 @@ interface QuickJumpModalProps {
   onOpenScript: (scriptId: string) => void;
   onOpenNote?: (noteId: string) => void;
   onOpenQuickNote: () => void;
+  onOpenQuickIgStories?: () => void;
   onOpenReel?: (reel: GlobalReelItem) => void;
   scripts: ScriptBlueprint[];
   notes?: IdeaNote[];
@@ -67,6 +68,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
   onOpenScript,
   onOpenNote,
   onOpenQuickNote,
+  onOpenQuickIgStories,
   onOpenReel,
   scripts,
   notes = [],
@@ -219,6 +221,19 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
         icon: Plus,
         onSelect: () => onOpenQuickNote(),
       },
+      ...(onOpenQuickIgStories
+        ? [
+            {
+              id: 'act-quick-ig-stories',
+              group: 'Quick Actions' as const,
+              title: 'Quick IG Stories',
+              subtitle: 'Generate daily Story sparks or repurpose scripts & notes',
+              icon: Sparkles,
+              badge: 'STORIES',
+              onSelect: () => onOpenQuickIgStories(),
+            },
+          ]
+        : []),
     ];
 
     const scriptEntries: QuickJumpEntry[] = scripts.slice(0, 12).map((s) => ({
@@ -297,7 +312,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
           entry.group.toLowerCase().includes(q)
       )
       .slice(0, 20);
-  }, [query, scripts, notes, cachedReels, trackedCreators, canViewSystemStatus, onNavigateTab, onOpenScript, onOpenNote, onOpenQuickNote, onOpenReel]);
+  }, [query, scripts, notes, cachedReels, trackedCreators, canViewSystemStatus, onNavigateTab, onOpenScript, onOpenNote, onOpenQuickNote, onOpenQuickIgStories, onOpenReel]);
 
   useEffect(() => {
     setSelectedIndex(0);

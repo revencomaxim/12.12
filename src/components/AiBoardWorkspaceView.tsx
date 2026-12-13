@@ -1289,7 +1289,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
     'ig-pulse': 'Daily IG Pulse',
     prompts: 'Prompts',
     vault: 'Vault',
-    studio: 'Content Studio',
+    studio: 'Repurpose',
     templates: 'Templates',
   };
 
@@ -1460,7 +1460,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 icon: Archive,
               },
               { id: 'templates', label: language === 'ro' ? 'Șabloane' : 'Templates', icon: LayoutTemplate },
-              { id: 'studio', label: language === 'ro' ? 'Studio Conținut' : 'Content Studio', icon: Wand2 },
+              { id: 'studio', label: language === 'ro' ? 'Refolosire' : 'Repurpose', icon: Wand2 },
               { id: 'videos', label: language === 'ro' ? 'Radar Video' : 'Video Radar', icon: Radar },
               { id: 'ig-pulse', label: language === 'ro' ? 'Puls IG' : 'IG Pulse', icon: Instagram },
               {
@@ -1838,7 +1838,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               style={{ backgroundColor: 'var(--ab-accent)' }}
             >
               <Wand2 className="w-3.5 h-3.5" />
-              <span>Content Studio</span>
+              <span>Repurpose</span>
             </button>
 
             <button
@@ -1892,8 +1892,10 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           <div
             data-testid="aiboard-desktop-floating-bar"
             onPointerDown={(e) => e.stopPropagation()}
-            className={`hidden md:flex items-center gap-1 p-1 rounded-2xl absolute top-3 z-30 max-w-[295px] ${
-              isBoardFullscreen ? 'left-5' : 'left-[156px]'
+            className={`hidden md:flex items-center gap-1 p-1 rounded-2xl absolute z-30 ${
+              isBoardFullscreen
+                ? 'top-3 left-5 max-w-[275px]'
+                : 'md:top-[62px] md:left-5 md:max-w-[248px] xl:top-3 xl:left-[164px] xl:max-w-[275px]'
             } ${glassPillClasses}`}
           >
             {section !== 'canvas' && (

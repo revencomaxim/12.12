@@ -472,3 +472,17 @@ export function shouldAutoPausePlayingCard(params: {
   return false;
 }
 
+export function getVideoRadarGridClass(isAiDrawerOpen = false): string {
+  return isAiDrawerOpen
+    ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 min-[1360px]:grid-cols-3 gap-5'
+    : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1360px]:grid-cols-4 gap-5';
+}
+
+export function getCompactAdaptLabel(adaptButtonLabel: string): string {
+  const trimmed = String(adaptButtonLabel || '').trim();
+  if (!trimmed) return 'Adapt';
+  if (/^build\b/i.test(trimmed)) return 'Build';
+  if (/^adapt\b/i.test(trimmed)) return 'Adapt';
+  return trimmed;
+}
+

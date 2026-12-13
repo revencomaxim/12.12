@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -24,6 +24,7 @@ import {
 import { TEMPLATE_CATEGORIES } from '../data/aiBoardTemplates';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
+import { ObsidianSelect } from './ObsidianSelect';
 import type {
   AiBoard,
   BoardTemplate,
@@ -231,21 +232,16 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
                 <label className="block text-[11px] font-semibold text-slate-400 mb-1">
                   Category
                 </label>
-                <select
+                <ObsidianSelect
+                  size="sm"
+                  ariaLabel="Template Category"
                   value={tplCategory}
-                  onChange={(e) => setTplCategory(e.target.value as TemplateCategory)}
-                  className={`w-full rounded-lg border px-3 py-2 text-xs focus:outline-none ${
-                    isLight
-                      ? 'bg-white border-slate-200 text-slate-900'
-                      : 'bg-[#070B0E] border-[#22323D] text-slate-100'
-                  }`}
-                >
-                  {TEMPLATE_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setTplCategory(val as TemplateCategory)}
+                  options={TEMPLATE_CATEGORIES.map((c) => ({
+                    value: c,
+                    label: c,
+                  }))}
+                />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-400 mb-1">
@@ -931,6 +927,19 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
 
   const results = useMemo(() => globalSearchWorkspace(boards, query), [boards, query]);
 
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
@@ -940,6 +949,10 @@ export const AgentQuickSwitcherModal: React.FC<AgentQuickSwitcherModalProps> = (
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Quick Board Switcher"
+        data-testid="agent-quick-switcher-modal"
         onClick={(e) => e.stopPropagation()}
         className={`w-full max-w-xl rounded-2xl border shadow-2xl overflow-hidden ${
           isLight

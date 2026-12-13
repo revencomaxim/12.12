@@ -22,6 +22,7 @@ import {
   recordRecentWorkspaceAction,
 } from '../utils/ecosystemBus';
 import { LinkToAgentButton } from './LinkToAgentButton';
+import { ObsidianSelect } from './ObsidianSelect';
 
 export interface TimelineCollectionItem {
   id: string;
@@ -439,20 +440,23 @@ export const DynamicTimelineTabsPanel: React.FC<DynamicTimelineTabsPanelProps> =
         className="w-full min-w-0 bg-[#0B0E11] border border-[#222B35] rounded-[10px] p-3 space-y-2.5"
       >
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
-          <select
-            value={newItemType}
-            onChange={(e) =>
-              setNewItemType(e.target.value as TimelineCollectionItem['item_type'])
-            }
-            aria-label="Timeline item type"
-            className="w-full sm:w-auto min-w-0 bg-[#13181E] border border-[#222B35] rounded-[6px] px-2.5 py-2 font-mono text-[11px] uppercase text-[#F3F5F7] focus:outline-none focus:border-[#E89D3C]"
-          >
-            <option value="note">Note</option>
-            <option value="reel">Reel</option>
-            <option value="transcript">Transcript</option>
-            <option value="script">Script</option>
-            <option value="task">Task</option>
-          </select>
+          <div className="w-full sm:w-32 shrink-0">
+            <ObsidianSelect
+              size="sm"
+              ariaLabel="Timeline item type"
+              value={newItemType}
+              onChange={(val) =>
+                setNewItemType(val as TimelineCollectionItem['item_type'])
+              }
+              options={[
+                { value: 'note', label: 'Note' },
+                { value: 'reel', label: 'Reel' },
+                { value: 'transcript', label: 'Transcript' },
+                { value: 'script', label: 'Script' },
+                { value: 'task', label: 'Task' },
+              ]}
+            />
+          </div>
           <input
             type="text"
             value={newItemTitle}

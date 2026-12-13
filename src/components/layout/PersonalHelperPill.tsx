@@ -633,7 +633,11 @@ const TaskRow: React.FC<TaskRowProps> = ({
         <button
           type="button"
           onClick={onToggle}
-          aria-label={task.completed ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
+          aria-label={
+            task.completed
+              ? `Mark "${stripMarkdownForPreview(task.title)}" incomplete`
+              : `Complete "${stripMarkdownForPreview(task.title)}"`
+          }
           className="shrink-0 text-[#94A3B8] hover:text-[#F59E0B] transition-colors cursor-pointer"
         >
           {task.completed ? (

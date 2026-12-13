@@ -4,6 +4,7 @@ import {
   Cloud,
   CloudOff,
   Dna,
+  FileText,
   Kanban,
   LogIn,
   LogOut,
@@ -46,6 +47,7 @@ export interface WorkspaceShellProps {
   pipelineMode?: 'shoot-board' | 'timeline';
   isAdmin?: boolean;
   onOpenQuickNote: () => void;
+  onOpenQuickIgStories?: () => void;
   onToggleAiAgent: () => void;
   onOpenQuickJump?: () => void;
   aiAgentOpen: boolean;
@@ -101,6 +103,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   pipelineMode = 'shoot-board',
   isAdmin: isAdminProp,
   onOpenQuickNote,
+  onOpenQuickIgStories,
   onToggleAiAgent,
   onOpenQuickJump,
   aiAgentOpen,
@@ -127,12 +130,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   children,
 }) => {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [quickCreateMenuOpen, setQuickCreateMenuOpen] = useState(false);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLDivElement | null>(null);
   const contentWrapperRef = useRef<HTMLDivElement | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileAccountMenuRef = useRef<HTMLDivElement | null>(null);
+  const quickCreateMenuRef = useRef<HTMLDivElement | null>(null);
   const lastHeaderHeightRef = useRef<number>(64);
 
   const linkedAssetsCount = useLinkedAgentAssets().length;
@@ -237,6 +242,26 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       window.removeEventListener('pointerdown', onPointerDown);
     };
   }, [accountMenuOpen]);
+
+  // Close desktop + Quick Create popover cleanly on Escape or outside click
+  useEffect(() => {
+    if (!quickCreateMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setQuickCreateMenuOpen(false);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const targetNode = e.target as Node;
+      if (quickCreateMenuRef.current && !quickCreateMenuRef.current.contains(targetNode)) {
+        setQuickCreateMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [quickCreateMenuOpen]);
 
   // Measure upper header height into a CSS variable so fullViewportContent sections sit cleanly
   // beneath the visible header and reclaim its full space when hidden — with zero React re-renders
@@ -522,7 +547,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               </div>
 
               {/* Layer 2: Center Sub-Tab Frame — symmetrically centered on xl (>=1280px) viewport */}
-              <div className="w-full md:pl-36 md:pr-52 lg:pr-6 xl:px-36 flex items-center justify-center pointer-events-none">
+              <div className="w-full md:pl-36 md:pr-64 lg:px-64 flex items-center justify-center pointer-events-none">
                 <div className="pointer-events-auto min-w-0 max-w-full">
                   {desktopSubTabs.length > 0 ? (
                     <div
@@ -605,24 +630,115 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   </div>
                 )}
 
-                <div className="relative group">
+                <div ref={quickCreateMenuRef} className="relative group">
                   <button
                     type="button"
                     data-testid="global-quick-note-btn"
-                    onClick={onOpenQuickNote}
-                    aria-label="Quick Note"
-                    style={{ animationDelay: '1.8s' }}
-                    className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] hover:border-amber-500/45 text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
+                    onClick={() => {
+                      if (onOpenQuickIgStories) {
+                        setAccountMenuOpen(false);
+                        setQuickCreateMenuOpen((open) => !open);
+                      } else {
+                        onOpenQuickNote();
+                      }
+                    }}
+                    aria-label={onOpenQuickIgStories ? 'Quick Create' : 'Quick Note'}
+                    aria-expanded={onOpenQuickIgStories ? quickCreateMenuOpen : undefined}
+                    aria-haspopup={onOpenQuickIgStories ? 'menu' : undefined}
+                    style={{
+                      animationDelay: '1.8s',
+                      animationPlayState: quickCreateMenuOpen ? 'paused' : undefined,
+                    }}
+                    className={`youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+                      quickCreateMenuOpen
+                        ? 'border-amber-500/60'
+                        : 'border-white/[0.10] hover:border-amber-500/45'
+                    }`}
                   >
                     <Plus className="w-4 h-4 text-[#F59E0B] transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
                   </button>
-                  <div
-                    role="tooltip"
-                    className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
-                  >
-                    Quick Note
-                  </div>
+                  {!quickCreateMenuOpen && (
+                    <div
+                      role="tooltip"
+                      className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
+                    >
+                      {onOpenQuickIgStories ? 'Quick Create' : 'Quick Note'}
+                    </div>
+                  )}
+                  {onOpenQuickIgStories && quickCreateMenuOpen && (
+                    <div
+                      role="menu"
+                      data-testid="desktop-quick-create-menu"
+                      className="absolute top-[calc(100%+10px)] right-0 z-50 w-56 rounded-2xl bg-[#111419]/95 backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.65)] p-1.5 text-left space-y-1"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="quick-create-menu-note"
+                        onClick={() => {
+                          setQuickCreateMenuOpen(false);
+                          onOpenQuickNote();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#F8FAFC]">Quick Note</div>
+                          <div className="text-[11px] text-[#71717A]">Capture idea, photo, or reminder</div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="quick-create-menu-ig-stories"
+                        onClick={() => {
+                          setQuickCreateMenuOpen(false);
+                          onOpenQuickIgStories();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#F8FAFC]">Quick IG Stories</div>
+                          <div className="text-[11px] text-[#71717A]">Daily sparks or repurpose content</div>
+                        </div>
+                      </button>
+                    </div>
+                  )}
                 </div>
+
+                {onOpenQuickIgStories && (
+                  <div className="relative group hidden md:inline-flex">
+                    <button
+                      type="button"
+                      data-testid="global-quick-ig-stories-btn"
+                      onClick={onOpenQuickIgStories}
+                      aria-label="Quick IG Stories"
+                      style={{ animationDelay: '2.0s' }}
+                      className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.09] hover:border-[#F59E0B]/50 hover:shadow-[0_0_16px_rgba(245,158,11,0.22)] text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-all duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
+                    >
+                      <svg
+                        className="w-4 h-4 text-[#F59E0B] transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="12" cy="12" r="9" strokeDasharray="3.5 3.5" />
+                        <path d="M12 7.5l1.1 2.9 2.9 1.1-2.9 1.1L12 15.5l-1.1-2.9L8 11.5l2.9-1.1z" fill="currentColor" stroke="none" />
+                      </svg>
+                    </button>
+                    <div
+                      role="tooltip"
+                      className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
+                    >
+                      Quick IG Stories
+                    </div>
+                  </div>
+                )}
 
                 <div className="relative group">
                   <button

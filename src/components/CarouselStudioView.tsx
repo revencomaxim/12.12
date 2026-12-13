@@ -52,6 +52,7 @@ import { mergeTranscriptText } from '../utils/dictationUtils';
 import type { CarouselNoteSeed } from '../utils/notesUtils';
 import { parseJsonResponse } from '../utils/scriptUtils';
 import { InstagramCaptionToolbar } from './InstagramCaptionToolbar';
+import { ObsidianSelect } from './ObsidianSelect';
 import { extractPointsFromCarousel, type CaptionListStyle } from '../utils/captionUtils';
 import {
   BUILT_IN_CAROUSEL_STYLE_REFS,
@@ -991,22 +992,21 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
 
           <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 justify-end">
             {decks.length > 1 && (
-              <select
-                aria-label="Switch saved carousel deck"
-                value={activeDeck?.id ?? ''}
-                onChange={(e) => {
-                  onSelectDeck(e.target.value);
-                  setActiveSlideIndex(0);
-                }}
-                className="px-1.5 sm:px-2 py-1 text-[11px] text-[#D7E2E7] bg-[#0D1418] border border-[#24353F] rounded max-w-[112px] sm:max-w-[190px] min-w-0 focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-              >
-                {filterCarouselDecks(decks, 'all').map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.isFavorite ? '★ ' : ''}
-                    {d.title || 'Untitled Carousel'} ({d.slides.length})
-                  </option>
-                ))}
-              </select>
+              <div className="w-32 sm:w-48 min-w-0">
+                <ObsidianSelect
+                  size="sm"
+                  ariaLabel="Switch saved carousel deck"
+                  value={activeDeck?.id ?? ''}
+                  onChange={(nextId) => {
+                    onSelectDeck(nextId);
+                    setActiveSlideIndex(0);
+                  }}
+                  options={filterCarouselDecks(decks, 'all').map((d) => ({
+                    value: d.id,
+                    label: `${d.isFavorite ? '★ ' : ''}${d.title || 'Untitled Carousel'} (${d.slides.length})`,
+                  }))}
+                />
+              </div>
             )}
 
             {activeDeck && (
@@ -1538,19 +1538,19 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                   >
                     -
                   </button>
-                  <select
-                    data-testid="planner-slide-count-select"
-                    aria-label="Exact slide count 1 to 15"
-                    value={slideCount}
-                    onChange={(e) => setSlideCount(clampCarouselSlideCount(Number(e.target.value)))}
-                    className="h-7 px-2 text-xs font-mono tabular-nums text-[#F1F5F6] bg-[#090F13] md:bg-[#0B0D10]/80 border border-[#24353F] md:border-white/[0.08] rounded md:rounded-lg focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                  >
-                    {Array.from({ length: MAX_CAROUSEL_SLIDES }, (_, i) => i + 1).map((n) => (
-                      <option key={n} value={n}>
-                        {n} {n === 1 ? 'slide' : 'slides'}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="w-28 shrink-0">
+                    <ObsidianSelect
+                      size="sm"
+                      data-testid="planner-slide-count-select"
+                      ariaLabel="Exact slide count 1 to 15"
+                      value={String(slideCount)}
+                      onChange={(val) => setSlideCount(clampCarouselSlideCount(Number(val)))}
+                      options={Array.from({ length: MAX_CAROUSEL_SLIDES }, (_, i) => i + 1).map((n) => ({
+                        value: String(n),
+                        label: `${n} ${n === 1 ? 'slide' : 'slides'}`,
+                      }))}
+                    />
+                  </div>
                   <button
                     type="button"
                     aria-label="Increase slide count"
@@ -1688,21 +1688,24 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                   <div className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
                     Pick an Angle → Script Deck or Photo Manager
                   </div>
-                  <select
-                    aria-label="Starter look for Photo Manager conversion"
-                    value={ideaComboId}
-                    onChange={(e) => setIdeaComboId(e.target.value)}
-                    className="px-2 py-1 text-[11px] text-[#D7E2E7] bg-[#090F13] md:bg-[#0B0D10]/80 border border-[#24353F] md:border-white/[0.08] rounded md:rounded-lg focus:outline-none focus:border-[#F28C28]"
-                  >
-                    <option value="brand-signature">
-                      Style DNA: {activeStyle?.name || 'Brand Signature'}
-                    </option>
-                    {CAROUSEL_FONT_COMBINATIONS.map((combo) => (
-                      <option key={combo.id} value={combo.id}>
-                        {combo.name} ({combo.vibeTag})
-                      </option>
-                    ))}
-                  </select>
+                  <div className="w-56 sm:w-64 min-w-0">
+                    <ObsidianSelect
+                      size="sm"
+                      ariaLabel="Starter look for Photo Manager conversion"
+                      value={ideaComboId}
+                      onChange={setIdeaComboId}
+                      options={[
+                        {
+                          value: 'brand-signature',
+                          label: `Style DNA: ${activeStyle?.name || 'Brand Signature'}`,
+                        },
+                        ...CAROUSEL_FONT_COMBINATIONS.map((combo) => ({
+                          value: combo.id,
+                          label: `${combo.name} (${combo.vibeTag})`,
+                        })),
+                      ]}
+                    />
+                  </div>
                 </div>
                 {ideas.map((idea) => {
                   const isBuilding = buildingIdeaId === idea.id;
@@ -2321,12 +2324,12 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                         <label htmlFor="planner-slide-transition-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1">
                           Slide Transition Effect
                         </label>
-                        <select
+                        <ObsidianSelect
                           id="planner-slide-transition-select"
-                          aria-label="Slide transition effect"
+                          size="sm"
+                          ariaLabel="Slide transition effect"
                           value={currentSlide.transition ?? 'inherit'}
-                          onChange={(e) => {
-                            const val = e.target.value;
+                          onChange={(val) => {
                             if (val === 'inherit') {
                               handleUpdateSlideField(currentSlide.id, 'transition', undefined);
                             } else if (isValidCarouselTransition(val)) {
@@ -2338,21 +2341,22 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                             }
                             setPlannerTransitionTick((n) => n + 1);
                           }}
-                          className="w-full px-3 py-2 text-xs text-[#E2EBEE] bg-[#090F13] md:bg-[#0B0D10]/70 border border-[#24353F] md:border-white/[0.08] rounded-md md:rounded-xl focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
-                        >
-                          <option value="inherit">
-                            Deck Default (
-                            {CAROUSEL_TRANSITION_OPTIONS.find(
-                              (o) => o.id === resolveSlideTransition(undefined, activeDeck.slideTransition)
-                            )?.label ?? 'Slide'}
-                            )
-                          </option>
-                          {CAROUSEL_TRANSITION_OPTIONS.map((opt) => (
-                            <option key={opt.id} value={opt.id}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                          options={[
+                            {
+                              value: 'inherit',
+                              label: `Deck Default (${
+                                CAROUSEL_TRANSITION_OPTIONS.find(
+                                  (o) =>
+                                    o.id === resolveSlideTransition(undefined, activeDeck.slideTransition)
+                                )?.label ?? 'Slide'
+                              })`,
+                            },
+                            ...CAROUSEL_TRANSITION_OPTIONS.map((opt) => ({
+                              value: opt.id,
+                              label: opt.label,
+                            })),
+                          ]}
+                        />
                       </div>
                     </div>
                   </div>
