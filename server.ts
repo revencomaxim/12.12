@@ -68,6 +68,7 @@ import {
   filterPulsePostsByTimeline,
   normalizePulseTimelineWindow,
 } from './src/utils/instagramPulseUtils.ts';
+import { dedupePulseReels } from './src/utils/pulseAnalytics.ts';
 import {
   buildPlatformSiteSearchQuery,
   classifyAllowedPlatformFromUrl,
@@ -1245,6 +1246,7 @@ async function createServer() {
 
   app.get('/api/health', (_req, res) => {
     const keyPool = getActiveGeminiKeyPool();
+    const readiness = inspectAiProviderReadiness();
     res.json({
       ok: true,
       model: PRIMARY_MODEL,
@@ -1255,7 +1257,10 @@ async function createServer() {
       },
       reasoningLevels: ['LOW', 'MEDIUM', 'HIGH'],
       freeTierOnly: true,
-      configured: keyPool.hasKeys(),
+      configured: readiness.aiStudio.ready || readiness.vertexAi.ready,
+      activeProvider: getActiveServerAiProvider(),
+      aiStudioConfigured: readiness.aiStudio.ready,
+      vertexConfigured: readiness.vertexAi.ready,
       keyPoolSize: keyPool.size(),
       unlimitedQueueEnabled: true,
       promptCacheEnabled: true,
@@ -14878,6 +14883,9 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
         instagramUrlOrHandle,
         previousSnapshot,
         brandName,
+        brandNiche,
+        brandVoiceSummary,
+        creatorDnaContext,
         todayDateKey,
         activeBoardTitle,
         manualVerifiedViews,
@@ -15177,12 +15185,13 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
             : {}),
         };
       });
-      postsWithDeltas.sort(
+      const dedupedPostsWithDeltas = dedupePulseReels(postsWithDeltas);
+      dedupedPostsWithDeltas.sort(
         (a, b) => (b.takenAt || 0) - (a.takenAt || 0) || a.shortcode.localeCompare(b.shortcode)
       );
 
-      const windowedPosts = filterPulsePostsByTimeline(postsWithDeltas, activeTimelineWindow);
-      const aiScopedPosts = windowedPosts.length > 0 ? windowedPosts : postsWithDeltas;
+      const windowedPosts = filterPulsePostsByTimeline(dedupedPostsWithDeltas, activeTimelineWindow);
+      const aiScopedPosts = windowedPosts.length > 0 ? windowedPosts : dedupedPostsWithDeltas;
       const timelineLabelMap: Record<string, string> = {
         '7d': 'Last 7 Days',
         '30d': 'Last 30 Days',
@@ -15253,13 +15262,85 @@ Return JSON { "scores": [{ "videoId": "...", "score": 0-10 }] } covering every c
         )
         .join('\n');
 
+      const dnaObj =
+        creatorDnaContext && typeof creatorDnaContext === 'object'
+          ? (creatorDnaContext as Record<string, unknown>)
+          : null;
+      const cleanDnaStr = (v: unknown, max = 260): string =>
+        typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+      const dnaPillars = Array.isArray(dnaObj?.contentPillars)
+        ? dnaObj!.contentPillars
+            .map((p) => cleanDnaStr(p, 60))
+            .filter(Boolean)
+            .slice(0, 6)
+        : [];
+      const dnaLines = [
+        cleanDnaStr(dnaObj?.brandName || brandName, 80)
+          ? `- Brand / Channel: ${cleanDnaStr(dnaObj?.brandName || brandName, 80)}`
+          : '',
+        cleanDnaStr(dnaObj?.niche || brandNiche, 140)
+          ? `- Niche: ${cleanDnaStr(dnaObj?.niche || brandNiche, 140)}`
+          : '',
+        cleanDnaStr(dnaObj?.businessSummary, 300)
+          ? `- Positioning / Business: ${cleanDnaStr(dnaObj?.businessSummary, 300)}`
+          : '',
+        cleanDnaStr(dnaObj?.offer, 240)
+          ? `- Core Offer: ${cleanDnaStr(dnaObj?.offer, 240)}`
+          : '',
+        cleanDnaStr(dnaObj?.targetAudience, 240)
+          ? `- Target Audience: ${cleanDnaStr(dnaObj?.targetAudience, 240)}`
+          : '',
+        cleanDnaStr(dnaObj?.voiceAndTone || brandVoiceSummary, 240)
+          ? `- Voice & Tone: ${cleanDnaStr(dnaObj?.voiceAndTone || brandVoiceSummary, 240)}`
+          : '',
+        dnaPillars.length > 0 ? `- Content Pillars: ${dnaPillars.join(', ')}` : '',
+      ].filter(Boolean);
+      const creatorDnaBlock =
+        dnaLines.length > 0
+          ? `\nCREATOR DNA & BRAND POSITIONING (GROUND EVERY SUGGESTION IN THIS IDENTITY):\n${dnaLines.join('\n')}\n`
+          : '';
+
+      const rankedByPerf = [...aiScopedPosts].sort((a, b) => {
+        const va = typeof a.viewCount === 'number' && a.viewCount > 0 ? a.viewCount : 0;
+        const vb = typeof b.viewCount === 'number' && b.viewCount > 0 ? b.viewCount : 0;
+        if (vb !== va) return vb - va;
+        return (b.likeCount || 0) + (b.commentCount || 0) * 3 - ((a.likeCount || 0) + (a.commentCount || 0) * 3);
+      });
+      const topHighlightLines = rankedByPerf
+        .slice(0, 3)
+        .map(
+          (p) =>
+            `  * TOP: "${(p.customTitle || p.title || p.caption || p.shortcode).slice(0, 90)}" (${
+              typeof p.viewCount === 'number' && p.viewCount > 0
+                ? `${p.viewCount.toLocaleString()} views, `
+                : ''
+            }${p.likeCount.toLocaleString()} likes, ${p.commentCount} comments${p.durationLabel ? `, ${p.durationLabel}` : ''})`
+        );
+      const bottomHighlightLines =
+        rankedByPerf.length >= 4
+          ? rankedByPerf
+              .slice(-2)
+              .map(
+                (p) =>
+                  `  * UNDERPERFORMER: "${(p.customTitle || p.title || p.caption || p.shortcode).slice(0, 90)}" (${
+                    typeof p.viewCount === 'number' && p.viewCount > 0
+                      ? `${p.viewCount.toLocaleString()} views, `
+                      : ''
+                  }${p.likeCount.toLocaleString()} likes, ${p.commentCount} comments${p.durationLabel ? `, ${p.durationLabel}` : ''})`
+              )
+          : [];
+      const topBottomBlock =
+        topHighlightLines.length > 0
+          ? `\nTOP VS. UNDERPERFORMING DEDUPLICATED REELS:\n${[...topHighlightLines, ...bottomHighlightLines].join('\n')}\n`
+          : '';
+
       const prompt = `You are the Daily Instagram Growth Strategist & Creative Director for ${
         typeof brandName === 'string' && brandName.trim() ? brandName.trim().slice(0, 80) : profile.fullName || `@${profile.username}`
       } (@${profile.username}, ${profile.fullName}).
 TODAY: ${dateBase} (Tomorrow: ${addDays(dateBase, 1)}, +2d: ${addDays(dateBase, 2)}, +3d: ${addDays(dateBase, 3)}, +5d: ${addDays(dateBase, 5)}).
-SELECTED ANALYSIS TIMELINE: ${timelineDesc} (${aiScopedPosts.length} matching posts analyzed${windowedPosts.length === 0 ? ' — fallback to latest synced posts because 0 posts matched the narrow date window' : ''}).
+SELECTED ANALYSIS TIMELINE: ${timelineDesc} (${aiScopedPosts.length} unique deduplicated posts analyzed${windowedPosts.length === 0 ? ' — fallback to latest synced posts because 0 posts matched the narrow date window' : ''}).
 ACTIVE STRATEGY BOARD: ${typeof activeBoardTitle === 'string' && activeBoardTitle.trim() ? activeBoardTitle.trim().slice(0, 80) : 'Creator Growth Board'}
-
+${creatorDnaBlock}
 OBSERVED LIVE ACCOUNT METRICS (${timelineDesc}):
 - Handle: @${profile.username}
 - Followers: ${profile.followersCount.toLocaleString()} (${followersDelta >= 0 ? '+' : ''}${followersDelta} since last check)
@@ -15267,20 +15348,21 @@ OBSERVED LIVE ACCOUNT METRICS (${timelineDesc}):
 ${totalViews !== null && totalViews > 0 ? `- ${timelineDesc} (${reelCount || aiScopedPosts.length} Reels) Verified Views: ${totalViews.toLocaleString()} across ${verifiedViewPosts.length} enriched Reels (${totalViewsDelta >= 0 ? '+' : ''}${totalViewsDelta} delta)\n` : ''}- ${timelineDesc} (${aiScopedPosts.length} Posts) Total Likes: ${totalLikes.toLocaleString()} (${totalLikesDelta >= 0 ? '+' : ''}${totalLikesDelta} delta)
 - Total Comments: ${totalComments.toLocaleString()}
 - Engagement Rate: ${avgEngagementRate}%
-
+${topBottomBlock}
 OBSERVED POSTS & REELS IN "${timelineDesc.toUpperCase()}":
 ${postSummaryLines || 'No public posts found.'}
 
-STRICT OBSERVED-DATA-ONLY & ANTI-HALLUCINATION RULES (MANDATORY):
+STRICT OBSERVED-DATA-ONLY & CREATOR-SPECIFIC RULES (MANDATORY):
 1. You may ONLY cite numbers and fields that explicitly exist in the fetched post data above (Followers, Verified Views when listed on a post, Likes, Comments, Duration, Engagement Rate, and Caption text).
 2. You are STRICTLY FORBIDDEN from inventing retention rates, watch-time drop-off curves, swipe-away percentages, saves counts, shares counts, or unmeasured reach percentages.
 3. NEVER write claims like "loses 80% of reach", "viewers abandon slow pacing", "drop-off at 0:04", or any unmeasured percentage that is not present in the observed data above.
-4. Clearly frame strategic explanations of WHY a post earned higher/lower likes or views as data-backed hypotheses (e.g., "Hypothesis: shorter duration (28s) paired with a specific camera-setting hook correlated with 25 likes vs. 7 likes on broader titles").
+4. Clearly frame strategic explanations of WHY a post earned higher/lower likes or views as data-backed hypotheses tied directly to the creator's real synced Reel titles and metrics above.
+5. Every boardSuggestion and reminder MUST be tailored specifically to this creator's actual synced Reels, niche, audience, offer, and voice from CREATOR DNA above. NEVER output generic homepage copy, generic ad-copy templates, or unrelated marketing filler.
 
-Analyze what performed best and worst across the ${timelineDesc} window (${aiScopedPosts.length} posts) using ONLY the observed metrics above, and generate:
+Analyze what performed best and worst across the ${timelineDesc} window (${aiScopedPosts.length} unique posts) using ONLY the observed metrics above, and generate:
 1. executiveSummary: 2-3 clear sentences summarizing observed performance across ${timelineDesc} (citing only real observed numbers above) and a data-backed hypothesis for the biggest next-video opportunity.
 2. weeklyPatterns: 3-4 sharp bullet takeaways grounded strictly in the observed metrics above (views when present, likes, comments, duration, caption hooks — zero invented retention or reach percentages).
-3. reminders: Exactly 3 concrete scheduled production reminders for upcoming days (${dateBase} through ${addDays(dateBase, 5)}) with exact YYYY-MM-DD dateKey, category ("film" | "edit" | "script" | "post" | "task"), and priority ("important" | "normal").
+3. reminders: Exactly 3 concrete scheduled production reminders for upcoming days (${dateBase} through ${addDays(dateBase, 5)}) with exact YYYY-MM-DD dateKey, category ("film" | "edit" | "script" | "post" | "task"), and priority ("important" | "normal"), referencing actual winning angles from this channel.
 4. boardSuggestions: Exactly 4 ready-to-drop creative cards for the Strategy Board (each targeting "Inspiration" | "New Video Ideas" | "Hooks" | "Research & Brand Notes") with a punchy opening hook, actionable content, whyItWorks (framed as a hypothesis tied to observed post numbers), and 2-3 highlights.`;
 
       const forceRefresh = Boolean(req.body?.forceRefresh || getActiveAiRouterContext().forceRefresh);
@@ -15299,8 +15381,9 @@ Analyze what performed best and worst across the ${timelineDesc} window (${aiSco
           totalLikes,
           totalComments,
           postSummaryLines,
+          creatorDnaSignature: dnaLines.join('|'),
         },
-        promptVersion: 'v2',
+        promptVersion: 'v3',
         voiceDnaVersion,
         ttlMs: 12 * 60 * 60 * 1000, // 12h cache tied to exact post metrics snapshot
         forceRefresh,
@@ -15425,7 +15508,7 @@ Analyze what performed best and worst across the ${timelineDesc} window (${aiSco
         totalViewsDelta,
         totalLikesDelta,
         syncedTimelineWindow: activeTimelineWindow,
-        recentPosts: postsWithDeltas,
+        recentPosts: dedupedPostsWithDeltas,
       };
 
       return res.json({

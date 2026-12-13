@@ -6,21 +6,20 @@ import {
   requireVerifiedUserOrGuest,
   type AuthRequest,
 } from '../middleware/auth.ts';
-import { getR2Config, isAllowedMediaSourceHost } from '../services/r2Media.ts';
 import {
   getAudioTrackReels,
+  isAllowedAudioMediaHost,
   pullAudioLibrary,
   pullCreatorDnaAudioMix,
   queryAudioLibrary,
   recordServerClipDownloadStat,
-  resolveAudioStreamSource,
+  resolvePlayableAudioSource,
   toggleUserSavedAudio,
 } from '../services/audioLibraryService.ts';
 import {
   sanitizeAudioDownloadFilename,
   sanitizeAudioId,
 } from '../utils/audioLibraryUtils.ts';
-import { safeFetchPublicUrl } from '../utils/ssrfGuard.ts';
 
 const AUDIO_STREAM_RATE_WINDOW_MS = 60_000;
 const AUDIO_STREAM_RATE_MAX_PER_IP = 120;
@@ -57,29 +56,6 @@ function parseOptionalInt(
   return rounded;
 }
 
-function isAllowedAudioMediaHost(hostname: string): boolean {
-  const clean = hostname.trim().toLowerCase().replace(/\.$/, '');
-  if (!clean) return false;
-  if (isAllowedMediaSourceHost(clean)) return true;
-  if (
-    clean === 'itunes.apple.com' ||
-    clean.endsWith('.itunes.apple.com') ||
-    clean === 'mzstatic.com' ||
-    clean.endsWith('.mzstatic.com')
-  ) {
-    return true;
-  }
-  try {
-    const r2Base = getR2Config().publicBaseUrl;
-    if (r2Base) {
-      const r2Host = new URL(r2Base).hostname.trim().toLowerCase().replace(/\.$/, '');
-      if (r2Host && clean === r2Host) return true;
-    }
-  } catch {
-    // ignore invalid R2_PUBLIC_BASE_URL
-  }
-  return false;
-}
 
 function classifyAudioRouteError(err: unknown): { status: number; error: string; code: string } {
   const raw = err instanceof Error ? err.message : String(err || 'Unexpected audio server error.');
@@ -120,9 +96,87 @@ function resolveAudioContentType(upstreamHeader: string | null | undefined, isDo
     .split(';')[0]
     .trim()
     .toLowerCase();
+  if (normalized === 'audio/x-m4p' || normalized === 'audio/x-m4a' || normalized === 'audio/m4a') {
+    return 'audio/mp4';
+  }
   if (normalized.startsWith('audio/')) return normalized;
   if (!isDownload && normalized.startsWith('video/')) return normalized;
   return 'audio/mp4';
+}
+
+function pipeResolvedAudioResponse(
+  req: AuthRequest,
+  res: Response,
+  resolved: NonNullable<Awaited<ReturnType<typeof resolvePlayableAudioSource>>>,
+  opts: { isDownload: boolean; hasSafeRange: boolean; logLabel: string }
+) {
+  const upstreamRes = resolved.response;
+
+  if (req.aborted || res.destroyed) {
+    void upstreamRes.body?.cancel().catch(() => undefined);
+    return;
+  }
+
+  const isPartial = !opts.isDownload && opts.hasSafeRange && upstreamRes.status === 206;
+  res.status(isPartial ? 206 : 200);
+  res.setHeader(
+    'Content-Type',
+    resolveAudioContentType(upstreamRes.headers.get('content-type'), opts.isDownload)
+  );
+
+  const contentLength = upstreamRes.headers.get('content-length');
+  if (contentLength) res.setHeader('Content-Length', contentLength);
+
+  if (opts.isDownload) {
+    const { asciiFilename, utf8Filename } = sanitizeAudioDownloadFilename(
+      resolved.artist || resolved.track?.artist || '',
+      resolved.title || resolved.track?.title || 'audio'
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(utf8Filename)}`
+    );
+    res.setHeader('Cache-Control', 'private, max-age=300');
+  } else {
+    const contentRange = upstreamRes.headers.get('content-range');
+    if (isPartial && contentRange) res.setHeader('Content-Range', contentRange);
+    res.setHeader('Accept-Ranges', upstreamRes.headers.get('accept-ranges') || 'bytes');
+    res.setHeader(
+      'Cache-Control',
+      isPartial ? 'private, max-age=300' : 'public, max-age=3600'
+    );
+  }
+
+  if (!upstreamRes.body) {
+    return res.end();
+  }
+
+  const nodeStream = Readable.fromWeb(
+    upstreamRes.body as unknown as NodeWebReadableStream<Uint8Array>
+  );
+  const cleanup = () => {
+    if (!nodeStream.destroyed) nodeStream.destroy();
+  };
+  req.on('close', cleanup);
+  res.on('close', () => {
+    if (!res.writableFinished) cleanup();
+  });
+  nodeStream.on('error', (streamErr) => {
+    console.warn(
+      `[AudioProxy] Stream pipe error for ${opts.logLabel}:`,
+      streamErr instanceof Error ? streamErr.message : streamErr
+    );
+    if (!res.headersSent) {
+      res.status(502).json({
+        error: 'Audio stream interrupted.',
+        code: 'AUDIO_STREAM_INTERRUPTED',
+      });
+    } else if (!res.writableEnded) {
+      res.end();
+    }
+  });
+  nodeStream.pipe(res);
+  return;
 }
 
 async function handleAudioMediaProxy(
@@ -148,150 +202,39 @@ async function handleAudioMediaProxy(
 
   try {
     const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
-    let resolved = await resolveAudioStreamSource(audioId, { forceRefresh: forceFresh });
-    if (!resolved) {
-      return res.status(404).json({
-        error: 'Audio stream unavailable from Instagram for this track',
-        code: 'AUDIO_UNAVAILABLE',
-      });
-    }
-
+    const wantFullBuffer = req.query.full === '1' || req.query.full === 'true';
     const rawRange =
-      !opts.isDownload && typeof req.headers.range === 'string' ? req.headers.range.trim() : '';
+      !opts.isDownload && !wantFullBuffer && typeof req.headers.range === 'string'
+        ? req.headers.range.trim()
+        : '';
     const safeRange = /^bytes=\d*-\d*(,\s*\d*-\d*)*$/i.test(rawRange) ? rawRange : '';
 
-    const buildHeaders = (): Record<string, string> => {
-      const headers: Record<string, string> = {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Accept: '*/*',
-      };
-      if (safeRange) headers.Range = safeRange;
-      return headers;
-    };
+    const titleHint = typeof req.query.title === 'string' ? req.query.title.trim().slice(0, 200) : '';
+    const artistHint =
+      typeof req.query.artist === 'string' ? req.query.artist.trim().slice(0, 200) : '';
+    const urlHint = typeof req.query.url === 'string' ? req.query.url.trim().slice(0, 2048) : '';
 
-    let { response: upstreamRes } = await safeFetchPublicUrl(resolved.streamUrl, {
-      method: 'GET',
-      headers: buildHeaders(),
-      maxRedirects: 5,
-      timeoutMs: 25_000,
-      allowedHostCheck: isAllowedAudioMediaHost,
+    const resolved = await resolvePlayableAudioSource({
+      trackId: audioId,
+      url: urlHint || undefined,
+      title: titleHint || undefined,
+      artist: artistHint || undefined,
+      rangeHeader: safeRange || undefined,
+      forceRefresh: forceFresh,
     });
 
-    const isNonAudioDownloadResponse = (resp: globalThis.Response): boolean => {
-      if (!opts.isDownload) return false;
-      const ct = String(resp.headers.get('content-type') || '').toLowerCase();
-      return ct.includes('application/json') || ct.includes('text/html') || ct.includes('text/plain');
-    };
-
-    // Self-heal ONCE if cached Instagram CDN URL expired (403/404/410) or returned an HTML/JSON error page
-    if (
-      (upstreamRes.status === 403 ||
-        upstreamRes.status === 404 ||
-        upstreamRes.status === 410 ||
-        isNonAudioDownloadResponse(upstreamRes)) &&
-      !resolved.refreshed &&
-      !forceFresh
-    ) {
-      try {
-        await upstreamRes.body?.cancel();
-      } catch {
-        // ignore body cancel errors
-      }
-
-      if (
-        resolved.mode === 'r2' &&
-        resolved.track.audio_stream_url &&
-        resolved.track.audio_stream_url.trim() &&
-        resolved.track.audio_stream_url.trim() !== resolved.streamUrl
-      ) {
-        resolved = {
-          mode: 'upstream',
-          streamUrl: resolved.track.audio_stream_url.trim(),
-          track: resolved.track,
-          refreshed: true,
-        };
-      } else {
-        const refreshed = await resolveAudioStreamSource(audioId, { forceRefresh: true });
-        if (refreshed) {
-          resolved = refreshed;
-        }
-      }
-
-      ({ response: upstreamRes } = await safeFetchPublicUrl(resolved.streamUrl, {
-        method: 'GET',
-        headers: buildHeaders(),
-        maxRedirects: 5,
-        timeoutMs: 25_000,
-        allowedHostCheck: isAllowedAudioMediaHost,
-      }));
-    }
-
-    if ((!upstreamRes.ok && upstreamRes.status !== 206) || isNonAudioDownloadResponse(upstreamRes)) {
-      try {
-        await upstreamRes.body?.cancel();
-      } catch {
-        // ignore
-      }
+    if (!resolved) {
       return res.status(404).json({
         error: 'Audio stream expired — try refreshing or Download Clip',
         code: 'AUDIO_UNAVAILABLE',
       });
     }
 
-    res.status(!opts.isDownload && upstreamRes.status === 206 ? 206 : 200);
-    res.setHeader(
-      'Content-Type',
-      resolveAudioContentType(upstreamRes.headers.get('content-type'), opts.isDownload)
-    );
-
-    const contentLength = upstreamRes.headers.get('content-length');
-    if (contentLength) res.setHeader('Content-Length', contentLength);
-
-    if (opts.isDownload) {
-      const { asciiFilename, utf8Filename } = sanitizeAudioDownloadFilename(
-        resolved.track.artist,
-        resolved.track.title
-      );
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(utf8Filename)}`
-      );
-    } else {
-      const contentRange = upstreamRes.headers.get('content-range');
-      if (contentRange) res.setHeader('Content-Range', contentRange);
-      res.setHeader('Accept-Ranges', upstreamRes.headers.get('accept-ranges') || 'bytes');
-    }
-
-    res.setHeader('Cache-Control', 'private, max-age=300');
-
-    if (!upstreamRes.body) {
-      return res.end();
-    }
-
-    const nodeStream = Readable.fromWeb(
-      upstreamRes.body as unknown as NodeWebReadableStream<Uint8Array>
-    );
-    const cleanup = () => {
-      if (!nodeStream.destroyed) nodeStream.destroy();
-    };
-    req.on('close', cleanup);
-    nodeStream.on('error', (streamErr) => {
-      console.warn(
-        `[AudioProxy] Stream pipe error for ${audioId}:`,
-        streamErr instanceof Error ? streamErr.message : streamErr
-      );
-      if (!res.headersSent) {
-        res.status(502).json({
-          error: 'Audio stream interrupted.',
-          code: 'AUDIO_STREAM_INTERRUPTED',
-        });
-      } else if (!res.writableEnded) {
-        res.end();
-      }
+    return pipeResolvedAudioResponse(req, res, resolved, {
+      isDownload: opts.isDownload,
+      hasSafeRange: Boolean(safeRange),
+      logLabel: audioId,
     });
-    nodeStream.pipe(res);
-    return;
   } catch (err) {
     if (res.headersSent) {
       if (!res.writableEnded) res.end();
@@ -302,7 +245,7 @@ async function handleAudioMediaProxy(
       return res.status(status).json({ error, code });
     }
     return res.status(404).json({
-      error: 'Audio stream unavailable from Instagram for this track',
+      error: 'Audio stream unavailable for this track',
       code: 'AUDIO_UNAVAILABLE',
     });
   }
@@ -577,8 +520,9 @@ export function createAudioLibraryRouter() {
   );
 
   /**
-   * GET /api/sounds/audio-proxy?url=...
-   * Same-origin SSRF-allowlisted audio proxy for client-side Web Audio waveform analysis & beat clip trimming.
+   * GET /api/sounds/audio-proxy?url=...&trackId=...&title=...&artist=...
+   * Unified SSRF-allowlisted audio proxy for Web Audio waveform analysis & beat clip trimming,
+   * sharing automatic R2 -> stored URL -> iTunes Search API fallback with `/api/audio/:id/stream`.
    */
   router.get('/api/sounds/audio-proxy', async (req: AuthRequest, res: Response) => {
     const ip = getTrustedClientIp(req);
@@ -590,115 +534,77 @@ export function createAudioLibraryRouter() {
     }
 
     const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
-    if (!rawUrl || rawUrl.length > 2048) {
+    const trackId = typeof req.query.trackId === 'string' ? req.query.trackId.trim() : '';
+    const title = typeof req.query.title === 'string' ? req.query.title.trim().slice(0, 200) : '';
+    const artist = typeof req.query.artist === 'string' ? req.query.artist.trim().slice(0, 200) : '';
+
+    if (rawUrl.length > 2048) {
       return res.status(400).json({
-        error: 'A valid audio URL is required.',
+        error: 'Audio URL exceeds maximum length.',
         code: 'INVALID_AUDIO_URL',
       });
     }
 
-    let parsedUrl: URL;
+    if (!rawUrl && !trackId && !title) {
+      return res.status(400).json({
+        error: 'A valid audio URL, trackId, or title is required.',
+        code: 'INVALID_AUDIO_URL',
+      });
+    }
+
+    // Validate explicit external URLs (relative `/api/audio/:id/stream` paths are handled cleanly by resolvePlayableAudioSource)
+    if (rawUrl && !rawUrl.startsWith('/')) {
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(rawUrl);
+      } catch {
+        return res.status(400).json({
+          error: 'Malformed audio URL.',
+          code: 'INVALID_AUDIO_URL',
+        });
+      }
+
+      if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+        return res.status(400).json({
+          error: 'Only http/https audio URLs are permitted.',
+          code: 'INVALID_AUDIO_URL',
+        });
+      }
+
+      if (!isAllowedAudioMediaHost(parsedUrl.hostname)) {
+        return res.status(403).json({
+          error: 'Audio host is not in the permitted media allowlist.',
+          code: 'AUDIO_HOST_FORBIDDEN',
+        });
+      }
+    }
+
     try {
-      parsedUrl = new URL(rawUrl);
-    } catch {
-      return res.status(400).json({
-        error: 'Malformed audio URL.',
-        code: 'INVALID_AUDIO_URL',
-      });
-    }
-
-    if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
-      return res.status(400).json({
-        error: 'Only http/https audio URLs are permitted.',
-        code: 'INVALID_AUDIO_URL',
-      });
-    }
-
-    if (!isAllowedAudioMediaHost(parsedUrl.hostname)) {
-      return res.status(403).json({
-        error: 'Audio host is not in the permitted media allowlist.',
-        code: 'AUDIO_HOST_FORBIDDEN',
-      });
-    }
-
-    try {
-      const rawRange = typeof req.headers.range === 'string' ? req.headers.range.trim() : '';
+      const wantFullBuffer = req.query.full === '1' || req.query.full === 'true';
+      const rawRange =
+        !wantFullBuffer && typeof req.headers.range === 'string' ? req.headers.range.trim() : '';
       const safeRange = /^bytes=\d*-\d*(,\s*\d*-\d*)*$/i.test(rawRange) ? rawRange : '';
-      const headers: Record<string, string> = {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Accept: '*/*',
-      };
-      if (safeRange) headers.Range = safeRange;
 
-      const { response: upstreamRes } = await safeFetchPublicUrl(parsedUrl.toString(), {
-        method: 'GET',
-        headers,
-        maxRedirects: 5,
-        timeoutMs: 25_000,
-        allowedHostCheck: isAllowedAudioMediaHost,
+      const resolved = await resolvePlayableAudioSource({
+        trackId: trackId || undefined,
+        url: rawUrl || undefined,
+        title: title || undefined,
+        artist: artist || undefined,
+        rangeHeader: safeRange || undefined,
       });
 
-      if (!upstreamRes.ok && upstreamRes.status !== 206) {
-        try {
-          await upstreamRes.body?.cancel();
-        } catch {
-          // ignore
-        }
+      if (!resolved) {
         return res.status(404).json({
           error: 'Audio preview unavailable from upstream host.',
           code: 'AUDIO_UNAVAILABLE',
         });
       }
 
-      const contentLength = upstreamRes.headers.get('content-length');
-      const parsedLen = contentLength ? Number(contentLength) : 0;
-      if (Number.isFinite(parsedLen) && parsedLen > 35 * 1024 * 1024) {
-        try {
-          await upstreamRes.body?.cancel();
-        } catch {
-          // ignore
-        }
-        return res.status(413).json({
-          error: 'Audio file exceeds proxy safety limit.',
-          code: 'AUDIO_TOO_LARGE',
-        });
-      }
-
-      res.status(upstreamRes.status === 206 ? 206 : 200);
-      res.setHeader(
-        'Content-Type',
-        resolveAudioContentType(upstreamRes.headers.get('content-type'), false)
-      );
-      if (contentLength) res.setHeader('Content-Length', contentLength);
-      const contentRange = upstreamRes.headers.get('content-range');
-      if (contentRange) res.setHeader('Content-Range', contentRange);
-      res.setHeader('Accept-Ranges', upstreamRes.headers.get('accept-ranges') || 'bytes');
-      res.setHeader('Cache-Control', 'private, max-age=300');
-
-      if (!upstreamRes.body) {
-        return res.end();
-      }
-
-      const nodeStream = Readable.fromWeb(
-        upstreamRes.body as unknown as NodeWebReadableStream<Uint8Array>
-      );
-      const cleanup = () => {
-        if (!nodeStream.destroyed) nodeStream.destroy();
-      };
-      req.on('close', cleanup);
-      nodeStream.on('error', () => {
-        if (!res.headersSent) {
-          res.status(502).json({
-            error: 'Audio proxy stream interrupted.',
-            code: 'AUDIO_STREAM_INTERRUPTED',
-          });
-        } else if (!res.writableEnded) {
-          res.end();
-        }
+      return pipeResolvedAudioResponse(req, res, resolved, {
+        isDownload: false,
+        hasSafeRange: Boolean(safeRange),
+        logLabel: trackId || title || 'audio-proxy',
       });
-      nodeStream.pipe(res);
-      return;
     } catch {
       if (res.headersSent) {
         if (!res.writableEnded) res.end();

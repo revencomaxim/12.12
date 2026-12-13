@@ -64,6 +64,7 @@ export interface CreatorNervousSystemContext {
   contentPillars: string[];
   channelPulseHighlights: string[];
   missingBusinessFields: MissingBusinessField[];
+  personalHelperName?: string;
 }
 
 export interface InspirationReelInput {
@@ -125,7 +126,8 @@ function cleanStringList(values: unknown, maxItems = 6, maxItemLen = 120): strin
 export function buildCreatorNervousSystemContext(
   profile?: CreatorProfile | null,
   brand?: BrandProfile | null,
-  channelPulse?: InstagramDailyPulseState | null
+  channelPulse?: InstagramDailyPulseState | null,
+  personalHelperName?: string | null
 ): CreatorNervousSystemContext {
   const bi = profile?.brandIdentity || profile?.aiContext?.brandIdentity || null;
   const aiCtx = profile?.aiContext || null;
@@ -218,6 +220,11 @@ export function buildCreatorNervousSystemContext(
   if (!targetAudience) missingBusinessFields.push('targetAudience');
   if (!voiceAndTone) missingBusinessFields.push('voiceAndTone');
 
+  const resolvedHelperName = cleanField(
+    personalHelperName ?? profile?.personalHelperName,
+    24
+  );
+
   return {
     brandName,
     creatorHandle,
@@ -229,6 +236,7 @@ export function buildCreatorNervousSystemContext(
     contentPillars,
     channelPulseHighlights: channelPulseHighlights.slice(0, 4),
     missingBusinessFields,
+    ...(resolvedHelperName ? { personalHelperName: resolvedHelperName } : {}),
   };
 }
 
@@ -303,6 +311,11 @@ export function formatNervousSystemPrompt(ctx: CreatorNervousSystemContext): str
     `- Voice & Tone DNA: ${ctx.voiceAndTone || 'Direct, natural, authentic creator voice'}`,
   ];
 
+  if (ctx.personalHelperName) {
+    lines.push(
+      `- Personal AI Helper Name (how the user named you): ${ctx.personalHelperName}`
+    );
+  }
   if (ctx.contentPillars.length > 0) {
     lines.push(`- Content Pillars: ${ctx.contentPillars.join(' | ')}`);
   }

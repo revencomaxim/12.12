@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Flame, Loader2, Repeat, Scissors } from 'lucide-react';
+import { Download, Flame, Loader2, Repeat, RotateCcw, Scissors } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import {
   buildClipDownloadFilename,
@@ -184,7 +184,11 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
           return !ct.includes('application/json') && !ct.includes('text/html');
         };
 
-        const primaryUrl = `/api/audio/${encodeURIComponent(trackId)}/stream`;
+        const streamParams = new URLSearchParams({ full: '1' });
+        if (track.title) streamParams.set('title', track.title);
+        if (track.artist) streamParams.set('artist', track.artist);
+        const primaryUrl = `/api/audio/${encodeURIComponent(trackId)}/stream?${streamParams.toString()}`;
+
         let res: Response | null = null;
         try {
           const primaryRes = await fetchAudioWithTimeout(primaryUrl);
@@ -192,14 +196,20 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
             res = primaryRes;
           }
         } catch {
-          // Fall back to audio-proxy when primary stream fails or times out
+          // Fall back to unified audio-proxy when primary stream fails or times out
         }
 
-        if (!res && track.audio_stream_url) {
-          const rawStreamUrl = track.audio_stream_url.trim();
-          const fallbackProxy = rawStreamUrl.startsWith('/')
-            ? rawStreamUrl
-            : `/api/sounds/audio-proxy?url=${encodeURIComponent(rawStreamUrl)}`;
+        if (!res) {
+          const proxyParams = new URLSearchParams({
+            trackId,
+            full: '1',
+          });
+          if (track.title) proxyParams.set('title', track.title);
+          if (track.artist) proxyParams.set('artist', track.artist);
+          if (track.audio_stream_url && track.audio_stream_url.trim()) {
+            proxyParams.set('url', track.audio_stream_url.trim());
+          }
+          const fallbackProxy = `/api/sounds/audio-proxy?${proxyParams.toString()}`;
           try {
             const proxyRes = await fetchAudioWithTimeout(fallbackProxy);
             if (isAudioPayload(proxyRes)) {
@@ -247,7 +257,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
 
     decodingPromiseRef.current = work;
     return work;
-  }, [trackId, track.audio_stream_url]);
+  }, [trackId, track.audio_stream_url, track.title, track.artist]);
 
   // Lazily decode real waveform + peak drop when user plays/opens the scrubber
   useEffect(() => {
@@ -687,7 +697,24 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
       </div>
 
       {clipError && (
-        <div className="text-[11px] text-red-300/90 leading-snug">{clipError}</div>
+        <div className="flex items-center justify-between gap-2 text-[11px] text-red-300/90 leading-snug">
+          <span>{clipError}</span>
+          <button
+            type="button"
+            data-testid={`sound-scrubber-retry-btn-${trackId}`}
+            disabled={analyzingWave || exportingClip}
+            onClick={() => {
+              decodedBufferRef.current = null;
+              decodingPromiseRef.current = null;
+              setClipError(null);
+              void ensureDecodedBuffer();
+            }}
+            className="inline-flex items-center gap-1 shrink-0 px-2 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-[10px] font-medium cursor-pointer disabled:opacity-50 transition-colors"
+          >
+            <RotateCcw className="w-2.5 h-2.5" />
+            <span>Retry</span>
+          </button>
+        </div>
       )}
     </div>
   );

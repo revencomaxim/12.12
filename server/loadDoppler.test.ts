@@ -196,3 +196,26 @@ test('testR2WriteHealth retries with Doppler secret on HTTP 401 and self-heals r
   }
 });
 
+test('loadDopplerSecrets replaces MY_GEMINI_API_KEY placeholder with real Doppler secret', async () => {
+  const env: Record<string, string | undefined> = {
+    DOPPLER_TOKEN: 'fake_placeholder_test_token',
+    GEMINI_API_KEY: 'MY_GEMINI_API_KEY',
+  };
+  const res = await loadDopplerSecrets({
+    env,
+    dotEnvPath: null,
+    silent: true,
+    fetchFn: (async () =>
+      new Response(
+        JSON.stringify({
+          GEMINI_API_KEY: 'AIzaSyRealKeyFromDoppler123456',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch,
+  });
+
+  assert.deepEqual(res, { status: 'loaded', loadedCount: 1 });
+  assert.equal(env.GEMINI_API_KEY, 'AIzaSyRealKeyFromDoppler123456');
+});
+
+

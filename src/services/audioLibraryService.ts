@@ -2,9 +2,12 @@ import { ThinkingLevel, Type } from '@google/genai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createRoutedGenAIClient } from './aiRouter.ts';
 import {
+  getR2Config,
+  isAllowedMediaSourceHost,
   mirrorImagesInBatches,
   mirrorImageToR2,
 } from './r2Media.ts';
+import { safeFetchPublicUrl } from '../utils/ssrfGuard.ts';
 import {
   buildCanonicalReelPermalink,
   callScrapeCreatorsJson,
@@ -191,6 +194,7 @@ export function clearAudioLibraryRuntimeCachesForTests(): void {
   clipHotspotStatsByAudioId.clear();
   dnaMixCache.clear();
   dnaQueryPlanCache.clear();
+  itunesFallbackPreviewCache.clear();
 }
 
 function rememberCatalogTrack(track: GlobalAudioTrackRow, nowMs = Date.now()): void {
@@ -2108,4 +2112,522 @@ export async function resolveAudioStreamSource(
     track: updatedTrack,
     refreshed: true,
   };
+}
+
+const ITUNES_FALLBACK_CACHE_TTL_MS = 30 * 60 * 1000;
+const ITUNES_FALLBACK_CACHE_MAX_ENTRIES = 1_000;
+const AUDIO_CANDIDATE_PROBE_TIMEOUT_MS = 5_000;
+
+interface CachedItunesFallbackEntry {
+  previewUrl: string;
+  matchedTitle: string;
+  matchedArtist: string;
+  expiresAt: number;
+}
+
+const itunesFallbackPreviewCache = new Map<string, CachedItunesFallbackEntry>();
+
+export function isAllowedAudioMediaHost(hostname: string): boolean {
+  const clean = hostname.trim().toLowerCase().replace(/\.$/, '');
+  if (!clean) return false;
+  if (isAllowedMediaSourceHost(clean)) return true;
+  if (
+    clean === 'itunes.apple.com' ||
+    clean.endsWith('.itunes.apple.com') ||
+    clean === 'mzstatic.com' ||
+    clean.endsWith('.mzstatic.com')
+  ) {
+    return true;
+  }
+  try {
+    const r2Base = getR2Config().publicBaseUrl;
+    if (r2Base) {
+      const r2Host = new URL(r2Base).hostname.trim().toLowerCase().replace(/\.$/, '');
+      if (r2Host && clean === r2Host) return true;
+    }
+  } catch {
+    // ignore invalid R2_PUBLIC_BASE_URL
+  }
+  return false;
+}
+
+export function isValidPlayableAudioContentType(contentType: string | null | undefined): boolean {
+  const normalized = String(contentType || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  if (!normalized) return false;
+  return (
+    normalized.startsWith('audio/') ||
+    normalized === 'video/mp4' ||
+    normalized === 'application/octet-stream'
+  );
+}
+
+/**
+ * Extracts `trackId` (and optional `title`/`artist` query hints) from a relative same-origin
+ * audio route such as `/api/audio/:id/stream` or `/api/audio/:id/download`.
+ */
+export function extractAudioTrackFromRelativePath(rawUrl: string | null | undefined): {
+  isRelativeAudioPath: boolean;
+  trackId: string | null;
+  titleHint: string;
+  artistHint: string;
+} {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed || !trimmed.startsWith('/')) {
+    return { isRelativeAudioPath: false, trackId: null, titleHint: '', artistHint: '' };
+  }
+  try {
+    const parsed = new URL(trimmed, 'http://localhost');
+    const match = parsed.pathname.match(/^\/api\/audio\/([^/?#]+)\/(stream|download)\/?$/i);
+    if (!match) {
+      return { isRelativeAudioPath: true, trackId: null, titleHint: '', artistHint: '' };
+    }
+    const decodedId = decodeURIComponent(match[1]);
+    return {
+      isRelativeAudioPath: true,
+      trackId: sanitizeAudioId(decodedId),
+      titleHint: (parsed.searchParams.get('title') || '').trim(),
+      artistHint: (parsed.searchParams.get('artist') || '').trim(),
+    };
+  } catch {
+    return { isRelativeAudioPath: true, trackId: null, titleHint: '', artistHint: '' };
+  }
+}
+
+/**
+ * Strips featured artist credits, bracketed tags, and remaster/version suffixes
+ * for a clean secondary iTunes search query when the full `title + artist` query yields 0 matches.
+ */
+export function cleanAudioTitleForFallbackSearch(rawTitle: string): string {
+  return String(rawTitle || '')
+    .replace(/\((?:feat\.?|ft\.?|featuring|with)\b[^)]*\)/gi, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(
+      /\s*[-–—]\s*(?:remaster(?:ed)?|radio edit|single version|album version|original mix|clean|explicit|slowed|sped up|reverb|instrumental|acoustic|live|deluxe|bonus track).*$/i,
+      ' '
+    )
+    .replace(/\([^)]*(?:remaster|edit|mix|version|slowed|sped up|reverb|explicit|clean)[^)]*\)/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeAudioLookupToken(raw: string | null | undefined): string {
+  return String(raw || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isPlaceholderArtistName(artist: string): boolean {
+  const norm = normalizeAudioLookupToken(artist);
+  return !norm || norm === 'unknown artist' || norm === 'original audio' || norm === 'unknown';
+}
+
+function scoreItunesPreviewCandidate(
+  item: ItunesSearchSongItem,
+  targetTitle: string,
+  targetArtist: string
+): number {
+  const preview = typeof item.previewUrl === 'string' ? item.previewUrl.trim() : '';
+  if (!preview) return -1;
+  try {
+    const parsed = new URL(preview);
+    if (parsed.protocol !== 'https:' || !isAllowedAudioMediaHost(parsed.hostname)) {
+      return -1;
+    }
+  } catch {
+    return -1;
+  }
+
+  let score = 10;
+  if (/\.m4a(\?|$)/i.test(preview)) score += 5;
+
+  const normTargetTitle = normalizeAudioLookupToken(targetTitle);
+  const normCleanTitle = normalizeAudioLookupToken(cleanAudioTitleForFallbackSearch(targetTitle));
+  const normTargetArtist = isPlaceholderArtistName(targetArtist)
+    ? ''
+    : normalizeAudioLookupToken(targetArtist);
+  const candTitle = normalizeAudioLookupToken(item.trackName);
+  const candArtist = normalizeAudioLookupToken(item.artistName);
+
+  if (normTargetTitle && candTitle === normTargetTitle) score += 40;
+  else if (normCleanTitle && candTitle === normCleanTitle) score += 35;
+  else if (normCleanTitle && (candTitle.includes(normCleanTitle) || normCleanTitle.includes(candTitle))) {
+    score += 22;
+  }
+
+  if (normTargetArtist && candArtist) {
+    if (candArtist === normTargetArtist) score += 30;
+    else if (candArtist.includes(normTargetArtist) || normTargetArtist.includes(candArtist)) {
+      score += 18;
+    } else {
+      const artistWords = normTargetArtist.split(' ').filter((w) => w.length >= 3);
+      if (artistWords.some((w) => candArtist.includes(w))) {
+        score += 10;
+      }
+    }
+  }
+
+  return score;
+}
+
+async function queryItunesPreviewFallback(
+  title: string,
+  artist: string,
+  opts?: { nowMs?: number; fetchImpl?: typeof fetch; timeoutMs?: number }
+): Promise<{ previewUrl: string; matchedTitle: string; matchedArtist: string; fromCache: boolean } | null> {
+  const cleanTitleInput = String(title || '').trim();
+  const cleanArtistInput = isPlaceholderArtistName(artist) ? '' : String(artist || '').trim();
+  if (!cleanTitleInput && !cleanArtistInput) return null;
+
+  const nowMs = opts?.nowMs ?? Date.now();
+  const cacheKey = `${normalizeAudioLookupToken(cleanTitleInput)}::${normalizeAudioLookupToken(cleanArtistInput)}`;
+  const cached = itunesFallbackPreviewCache.get(cacheKey);
+  if (cached && cached.expiresAt > nowMs) {
+    return {
+      previewUrl: cached.previewUrl,
+      matchedTitle: cached.matchedTitle,
+      matchedArtist: cached.matchedArtist,
+      fromCache: true,
+    };
+  }
+  if (cached) {
+    itunesFallbackPreviewCache.delete(cacheKey);
+  }
+
+  const fetchImpl = opts?.fetchImpl ?? fetch;
+  const timeoutMs = opts?.timeoutMs ?? ITUNES_FETCH_TIMEOUT_MS;
+
+  const runSearchOnce = async (term: string): Promise<ItunesSearchSongItem[]> => {
+    const trimmedTerm = term.trim();
+    if (!trimmedTerm) return [];
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error(`iTunes fallback timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
+    });
+    try {
+      const url = `${ITUNES_SEARCH_BASE_URL}?term=${encodeURIComponent(trimmedTerm)}&media=music&entity=song&limit=5`;
+      const resp = await Promise.race([
+        fetchImpl(url, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
+        }),
+        timeoutPromise,
+      ]);
+      if (!resp.ok) return [];
+      const data = (await resp.json().catch(() => ({}))) as {
+        results?: ItunesSearchSongItem[];
+      };
+      return Array.isArray(data.results) ? data.results : [];
+    } catch {
+      return [];
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  const primaryTerm = [cleanTitleInput, cleanArtistInput].filter(Boolean).join(' ').trim();
+  let items = await runSearchOnce(primaryTerm);
+
+  const pickBest = (candidates: readonly ItunesSearchSongItem[]) => {
+    let best: { item: ItunesSearchSongItem; score: number } | null = null;
+    for (const item of candidates) {
+      const score = scoreItunesPreviewCandidate(item, cleanTitleInput, cleanArtistInput);
+      if (score < 0) continue;
+      if (!best || score > best.score) {
+        best = { item, score };
+      }
+    }
+    return best?.item ?? null;
+  };
+
+  let winner = pickBest(items);
+
+  // If 0 usable matches, retry ONCE with cleaned title (stripping `(feat. ...)`, `[...]`, `- Remastered`)
+  if (!winner && cleanTitleInput) {
+    const cleanedTitleOnly = cleanAudioTitleForFallbackSearch(cleanTitleInput);
+    if (cleanedTitleOnly && cleanedTitleOnly.toLowerCase() !== primaryTerm.toLowerCase()) {
+      items = await runSearchOnce(cleanedTitleOnly);
+      winner = pickBest(items);
+    }
+  }
+
+  if (!winner || !winner.previewUrl) return null;
+
+  const entry: CachedItunesFallbackEntry = {
+    previewUrl: winner.previewUrl.trim(),
+    matchedTitle: String(winner.trackName || cleanTitleInput).trim(),
+    matchedArtist: String(winner.artistName || cleanArtistInput).trim(),
+    expiresAt: nowMs + ITUNES_FALLBACK_CACHE_TTL_MS,
+  };
+
+  if (
+    !itunesFallbackPreviewCache.has(cacheKey) &&
+    itunesFallbackPreviewCache.size >= ITUNES_FALLBACK_CACHE_MAX_ENTRIES
+  ) {
+    const oldest = itunesFallbackPreviewCache.keys().next().value;
+    if (oldest) itunesFallbackPreviewCache.delete(oldest);
+  }
+  itunesFallbackPreviewCache.set(cacheKey, entry);
+
+  return {
+    previewUrl: entry.previewUrl,
+    matchedTitle: entry.matchedTitle,
+    matchedArtist: entry.matchedArtist,
+    fromCache: false,
+  };
+}
+
+export interface ResolvePlayableAudioSourceInput {
+  trackId?: string | null;
+  url?: string | null;
+  title?: string | null;
+  artist?: string | null;
+  rangeHeader?: string | null;
+  forceRefresh?: boolean;
+}
+
+export interface ResolvedPlayableAudioResult {
+  response: globalThis.Response;
+  sourceUrl: string;
+  sourceKind: 'r2' | 'stored' | 'direct_url' | 'itunes_fallback';
+  trackId: string | null;
+  title: string;
+  artist: string;
+  track: GlobalAudioTrackRow | null;
+}
+
+export interface ResolvePlayableAudioDeps extends ReelsServiceDependencies {
+  safeFetchImpl?: typeof safeFetchPublicUrl;
+  itunesFetchImpl?: typeof fetch;
+  probeTimeoutMs?: number;
+  itunesTimeoutMs?: number;
+}
+
+/**
+ * Shared audio stream/trim resolver used by BOTH `GET /api/audio/:id/stream` (and `/download`)
+ * and `GET /api/sounds/audio-proxy`:
+ * 1. Extracts `trackId` cleanly if `url` is a relative same-origin path (`/api/audio/:id/stream`).
+ * 2. Looks up `global_audio_tracks` by `trackId` (if present) for `r2_audio_url`, `preview_url`,
+ *    `audio_stream_url` / `audio_url`, `title`, and `artist`.
+ * 3. Probes stored R2 -> stored preview/stream URL -> explicit safe external `url` (`5000ms` timeout),
+ *    strictly rejecting non-2xx AND rejecting HTML/JSON responses whose Content-Type is not
+ *    `audio/*`, `video/mp4`, or `application/octet-stream`.
+ * 4. If missing, expired (`403`/`404`/`410`), timed out, or non-audio: automatically falls back
+ *    to iTunes Search API (`4500ms` timeout, 30-min memory cache, single cleaned-title retry, and
+ *    opportunistic DB persistence of valid `audio_stream_url`) and returns the live audio Response.
+ */
+export async function resolvePlayableAudioSource(
+  input: ResolvePlayableAudioSourceInput,
+  deps?: ResolvePlayableAudioDeps
+): Promise<ResolvedPlayableAudioResult | null> {
+  const nowMs = deps?.nowMs ? deps.nowMs() : Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const safeFetch = deps?.safeFetchImpl ?? safeFetchPublicUrl;
+  const probeTimeoutMs = deps?.probeTimeoutMs ?? AUDIO_CANDIDATE_PROBE_TIMEOUT_MS;
+  const itunesTimeoutMs = deps?.itunesTimeoutMs ?? ITUNES_FETCH_TIMEOUT_MS;
+
+  const rawUrl = String(input.url || '').trim();
+  const relInfo = extractAudioTrackFromRelativePath(rawUrl);
+
+  const resolvedTrackId =
+    sanitizeAudioId(input.trackId) || relInfo.trackId || null;
+
+  let track: GlobalAudioTrackRow | null = null;
+  let supabase: SupabaseClient | null = null;
+  if (resolvedTrackId) {
+    try {
+      supabase = requireSupabase(deps);
+      const { data: trackRaw, error } = await supabase
+        .from('global_audio_tracks')
+        .select('*')
+        .eq('audio_id', resolvedTrackId)
+        .maybeSingle();
+      if (!error && trackRaw) {
+        track = trackRaw as GlobalAudioTrackRow;
+      }
+    } catch {
+      // Allow fallback via metadata hints even if Supabase is unavailable or track is ephemeral
+    }
+    if (!track) {
+      track = getRememberedCatalogTrack(resolvedTrackId, nowMs);
+    }
+  }
+
+  const effectiveTitle =
+    String(input.title || '').trim() ||
+    relInfo.titleHint ||
+    String(track?.title || '').trim();
+  const effectiveArtist =
+    String(input.artist || '').trim() ||
+    relInfo.artistHint ||
+    String(track?.artist || '').trim();
+
+  const rawRange = String(input.rangeHeader || '').trim();
+  const safeRange = /^bytes=\d*-\d*(,\s*\d*-\d*)*$/i.test(rawRange) ? rawRange : '';
+
+  const buildUpstreamHeaders = (): Record<string, string> => {
+    const headers: Record<string, string> = {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      Accept: '*/*',
+    };
+    if (safeRange) headers.Range = safeRange;
+    return headers;
+  };
+
+  const candidates: Array<{ url: string; kind: 'r2' | 'stored' | 'direct_url' }> = [];
+  const seenUrls = new Set<string>();
+  const addCandidate = (candidateUrl: unknown, kind: 'r2' | 'stored' | 'direct_url') => {
+    if (typeof candidateUrl !== 'string') return;
+    const trimmed = candidateUrl.trim();
+    if (!trimmed || trimmed.startsWith('/') || seenUrls.has(trimmed)) return;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return;
+      if (!isAllowedAudioMediaHost(parsed.hostname)) return;
+      seenUrls.add(trimmed);
+      candidates.push({ url: parsed.toString(), kind });
+    } catch {
+      // ignore invalid URLs
+    }
+  };
+
+  const trackRecord = track as (GlobalAudioTrackRow & {
+    preview_url?: string | null;
+    audio_url?: string | null;
+  }) | null;
+
+  if (trackRecord && !input.forceRefresh) {
+    addCandidate(trackRecord.r2_audio_url, 'r2');
+    addCandidate(trackRecord.preview_url, 'stored');
+    addCandidate(trackRecord.audio_stream_url, 'stored');
+    addCandidate(trackRecord.audio_url, 'stored');
+  } else if (trackRecord && input.forceRefresh) {
+    // On explicit forceRefresh, still keep permanent R2 or iTunes preview URLs
+    addCandidate(trackRecord.r2_audio_url, 'r2');
+    if (
+      trackRecord.audio_stream_url &&
+      /(?:itunes\.apple\.com|mzstatic\.com)/i.test(trackRecord.audio_stream_url)
+    ) {
+      addCandidate(trackRecord.audio_stream_url, 'stored');
+    }
+  }
+
+  if (rawUrl && !relInfo.isRelativeAudioPath) {
+    addCandidate(rawUrl, 'direct_url');
+  }
+
+  const probeCandidate = async (
+    candidateUrl: string,
+    timeoutMs = probeTimeoutMs
+  ): Promise<globalThis.Response | null> => {
+    try {
+      const { response } = await safeFetch(candidateUrl, {
+        method: 'GET',
+        headers: buildUpstreamHeaders(),
+        maxRedirects: 5,
+        timeoutMs,
+        allowedHostCheck: isAllowedAudioMediaHost,
+        dnsLookup: deps?.dnsLookup,
+      });
+
+      const isOkStatus = response.status === 206 || (response.status >= 200 && response.status < 300);
+      if (!isOkStatus || !isValidPlayableAudioContentType(response.headers.get('content-type'))) {
+        try {
+          await response.body?.cancel();
+        } catch {
+          // ignore
+        }
+        return null;
+      }
+
+      const contentLength = response.headers.get('content-length');
+      const parsedLen = contentLength ? Number(contentLength) : 0;
+      if (Number.isFinite(parsedLen) && parsedLen > 35 * 1024 * 1024) {
+        try {
+          await response.body?.cancel();
+        } catch {
+          // ignore
+        }
+        return null;
+      }
+
+      return response;
+    } catch {
+      return null;
+    }
+  };
+
+  for (const candidate of candidates) {
+    const resp = await probeCandidate(candidate.url, probeTimeoutMs);
+    if (resp) {
+      return {
+        response: resp,
+        sourceUrl: candidate.url,
+        sourceKind: candidate.kind,
+        trackId: resolvedTrackId,
+        title: effectiveTitle || 'Audio Track',
+        artist: effectiveArtist || 'Unknown Artist',
+        track,
+      };
+    }
+  }
+
+  // Automatic iTunes Search API fallback when stored/Instagram audio URLs are missing, expired, or non-audio
+  if (effectiveTitle) {
+    const fallback = await queryItunesPreviewFallback(effectiveTitle, effectiveArtist, {
+      nowMs,
+      fetchImpl: deps?.itunesFetchImpl ?? deps?.fetchImpl,
+      timeoutMs: itunesTimeoutMs,
+    });
+
+    if (fallback?.previewUrl) {
+      const fallbackResp = await probeCandidate(fallback.previewUrl, Math.max(probeTimeoutMs, 8_000));
+      if (fallbackResp) {
+        // Opportunistically persist valid iTunes preview URL back to global_audio_tracks when safe
+        if (supabase && resolvedTrackId && track && !track.r2_audio_url) {
+          const persistWork = Promise.resolve(
+            supabase
+              .from('global_audio_tracks')
+              .update({
+                audio_stream_url: fallback.previewUrl,
+                last_refreshed_at: nowIso,
+                updated_at: nowIso,
+              })
+              .eq('audio_id', resolvedTrackId)
+          ).catch(() => undefined);
+          if (deps?.skipBackgroundWorkers) {
+            await persistWork;
+          } else {
+            void persistWork;
+          }
+        }
+
+        return {
+          response: fallbackResp,
+          sourceUrl: fallback.previewUrl,
+          sourceKind: 'itunes_fallback',
+          trackId: resolvedTrackId,
+          title: effectiveTitle || fallback.matchedTitle,
+          artist: effectiveArtist || fallback.matchedArtist,
+          track: track
+            ? { ...track, audio_stream_url: fallback.previewUrl, last_refreshed_at: nowIso }
+            : null,
+        };
+      }
+    }
+  }
+
+  return null;
 }

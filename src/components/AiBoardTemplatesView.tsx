@@ -90,7 +90,7 @@ export const AiBoardTemplatesView: React.FC<AiBoardTemplatesViewProps> = ({
   return (
     <div
       data-testid="ai-board-templates-view"
-      className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 pb-20 lg:pb-8"
+      className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 md:pt-16 pb-20 lg:pb-8"
       style={{ backgroundColor: 'var(--ab-canvas-bg)', color: 'var(--ab-text)' }}
     >
       <div className="max-w-6xl mx-auto space-y-4">

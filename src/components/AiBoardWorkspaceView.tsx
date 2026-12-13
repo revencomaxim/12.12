@@ -7,10 +7,11 @@ import {
   ChevronRight,
   ChevronUp,
   Clock,
-  ExternalLink,
+  Download,
   FileText,
   Flame,
   Folder,
+  FolderOpen,
   FolderPlus,
   GripHorizontal,
   History,
@@ -23,6 +24,7 @@ import {
   Menu,
   Minimize2,
   Moon,
+  MoreHorizontal,
   Pin,
   Plus,
   Radar,
@@ -93,6 +95,7 @@ import {
   instantiateBoardFromTemplate,
   recordBoardVersionSnapshot,
   resolveVideoEmbedInfo,
+  resolveWorkspaceBrandName,
   restoreBoardVersionSnapshot,
   sortStrategyBoardsForSidebar,
 } from '../utils/aiBoardUtils';
@@ -113,7 +116,6 @@ import {
   AgentShortcutsModal,
 } from './AgentHistoryNotesModal';
 import {
-  AgentDeveloperModal,
   AgentMomentumModal,
   AgentQuickSwitcherModal,
   AgentShareModal,
@@ -240,6 +242,8 @@ interface AiBoardWorkspaceViewProps {
   renderEmbeddedAgentChat?: () => React.ReactNode;
   desktopAgentOpen?: boolean;
   onChangeDesktopAgentOpen?: (next: boolean) => void;
+  userDisplayName?: string | null;
+  onOpenContentStudio?: (seed?: { title: string; content: string }) => void;
   onRetryInspirationAnalysis?: () => void;
 }
 
@@ -328,6 +332,8 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
   renderEmbeddedAgentChat,
   desktopAgentOpen: controlledDesktopAgentOpen,
   onChangeDesktopAgentOpen,
+  userDisplayName = null,
+  onOpenContentStudio,
   onRetryInspirationAnalysis,
 }) => {
   const { language } = useLanguage();
@@ -419,20 +425,20 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
     id: number;
   } | null>(null);
 
-  // New MR Agent drawers, modals & discovery state
+  // Floating board menus, drawers, modals & discovery state
   const [rightDockPanel, setRightDockPanel] = useState<RightDockPanelKind | null>(null);
   const [notesDrawerOpen, setNotesDrawerOpen] = useState(false);
   const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [guidedTourOpen, setGuidedTourOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
-  const [devModalState, setDevModalState] = useState<{
-    open: boolean;
-    tab: 'open-in' | 'mcp' | 'keys' | 'tester';
-    chatNodeId?: string;
-  }>({ open: false, tab: 'open-in' });
   const [momentumOpen, setMomentumOpen] = useState(false);
   const [quickSwitcherOpen, setQuickSwitcherOpen] = useState(false);
+  const [floatingOverflowOpen, setFloatingOverflowOpen] = useState(false);
+  const [folderFanOpen, setFolderFanOpen] = useState(false);
+  const [fanFolderId, setFanFolderId] = useState<string | null>(null);
+  const floatingOverflowRef = useRef<HTMLDivElement | null>(null);
+  const folderFanRef = useRef<HTMLDivElement | null>(null);
   const [focusNodeRequest, setFocusNodeRequest] = useState<{ nodeId: string; id: number } | null>(null);
   useEffect(() => {
     if (externalFocusNodeRequest) {
@@ -442,6 +448,32 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
   const [hasUsedDiscovery, setHasUsedDiscovery] = useState(false);
   const [hasSharedBoard, setHasSharedBoard] = useState(false);
   const [teleprompterDraft, setTeleprompterDraft] = useState<ScriptBlueprint | null>(null);
+
+  // Close floating board menus on outside click or Escape
+  useEffect(() => {
+    if (!floatingOverflowOpen && !folderFanOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (
+        floatingOverflowOpen &&
+        floatingOverflowRef.current &&
+        target &&
+        !floatingOverflowRef.current.contains(target)
+      ) {
+        setFloatingOverflowOpen(false);
+      }
+      if (
+        folderFanOpen &&
+        folderFanRef.current &&
+        target &&
+        !folderFanRef.current.contains(target)
+      ) {
+        setFolderFanOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [floatingOverflowOpen, folderFanOpen]);
 
   // Boards Dashboard controls
   const [boardsSearchQuery, setBoardsSearchQuery] = useState('');
@@ -457,7 +489,6 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
         shortcutsOpen ||
         shareModalOpen ||
         quickSwitcherOpen ||
-        devModalState.open ||
         momentumOpen ||
         guidedTourOpen ||
         Boolean(teleprompterDraft);
@@ -495,7 +526,6 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
     shortcutsOpen,
     shareModalOpen,
     quickSwitcherOpen,
-    devModalState.open,
     momentumOpen,
     guidedTourOpen,
     teleprompterDraft,
@@ -619,6 +649,11 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
     [brands, activeBrandId]
   );
 
+  const resolvedBrandName = useMemo(
+    () => resolveWorkspaceBrandName(activeBrand?.name, userDisplayName),
+    [activeBrand?.name, userDisplayName]
+  );
+
   const activeBoards = useMemo(() => boards.filter((b) => !b.deletedAt), [boards]);
   const trashedBoards = useMemo(() => boards.filter((b) => Boolean(b.deletedAt)), [boards]);
 
@@ -682,6 +717,8 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
         setNotesDrawerOpen(false);
         setHistoryDrawerOpen(false);
         setRightDockPanel(null);
+        setFloatingOverflowOpen(false);
+        setFolderFanOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -697,17 +734,19 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
     onCreateBoard(newBoard);
     setSection('canvas');
     setMobileSidebarOpen(false);
+    setFolderFanOpen(false);
     showToast(`Created "${newBoard.title}" with Inspiration + My Business`);
   };
 
   const handleLaunchFiveStepSystem = () => {
     const starter = createStarterFiveStepAgentBoard(
-      activeBrand?.name || 'MR',
+      resolvedBrandName,
       activeBrand?.id || 'brand-ottercrew'
     );
     onCreateBoard(starter);
     setSection('canvas');
     setMobileSidebarOpen(false);
+    setFolderFanOpen(false);
     showToast('Launched 5-Step Short-Form Content System');
   };
 
@@ -1181,10 +1220,31 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section]);
 
-  const markdownContext = useMemo(
-    () => (activeBoard ? exportBoardToMarkdown(activeBoard) : ''),
-    [activeBoard]
-  );
+  const handleExportActiveBoardMarkdown = () => {
+    if (!activeBoard) return;
+    const md = exportBoardToMarkdown(activeBoard, resolvedBrandName);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(activeBoard.title || 'ai-agent-board').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Exported board to Markdown (.md)');
+  };
+
+  const sortedRecentBoards = useMemo(() => {
+    const base = sortStrategyBoardsForSidebar(activeBoards);
+    if (!fanFolderId) return base;
+    return base.filter((b) => b.folderId === fanFolderId);
+  }, [activeBoards, fanFolderId]);
+
+  const isLightTheme = themeMode === 'light';
+  const glassPillClasses = isLightTheme
+    ? 'bg-white/88 backdrop-blur-xl border border-slate-900/12 text-slate-900 shadow-[0_12px_32px_rgba(15,23,42,0.12)]'
+    : 'bg-[#111419]/82 backdrop-blur-xl border border-white/[0.12] text-[#F8FAFC] shadow-[0_14px_38px_rgba(0,0,0,0.52)]';
 
   return (
     <div
@@ -1200,17 +1260,17 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
     >
       {mobileSidebarOpen && (
         <div
-          className={`fixed inset-0 ${LAYER_CLASS.MODAL_BACKDROP} bg-black/55`}
+          className={`md:hidden fixed inset-0 ${LAYER_CLASS.MODAL_BACKDROP} bg-black/55`}
           onClick={() => setMobileSidebarOpen(false)}
         />
       )}
 
-      {/* Slide-Over Boards & Workspace Drawer (Collapsed by default on Desktop & Mobile) */}
+      {/* Mobile-Only Slide-Over Boards Drawer (< 768px untouched; removed on desktop) */}
       <aside
         data-testid="ai-board-boards-drawer"
-        className={`h-full border-r border-[var(--ab-border)] flex-col shrink-0 transition-all duration-200 ${
+        className={`md:hidden h-full border-r border-[var(--ab-border)] flex-col shrink-0 transition-all duration-200 ${
           mobileSidebarOpen
-            ? `fixed inset-y-0 left-0 md:left-32 ${LAYER_CLASS.MODAL_DIALOG} w-[272px] shadow-2xl flex pb-[max(0.75rem,env(safe-area-inset-bottom))]`
+            ? `fixed inset-y-0 left-0 ${LAYER_CLASS.MODAL_DIALOG} w-[272px] shadow-2xl flex pb-[max(0.75rem,env(safe-area-inset-bottom))]`
             : 'hidden'
         }`}
         style={{ backgroundColor: 'var(--ab-sidebar-bg)' }}
@@ -1580,20 +1640,8 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           )}
         </div>
 
-        {/* Bottom Actions: API/MCP + Theme Toggle */}
+        {/* Bottom Actions: Theme Toggle (Mobile Drawer Only — Workspace API & MCP removed) */}
         <div className="p-2.5 border-t border-[var(--ab-border)] space-y-1.5 shrink-0">
-          {(!sidebarCollapsed || mobileSidebarOpen) && (
-            <button
-              type="button"
-              data-testid="sidebar-api-mcp-btn"
-              onClick={() => setDevModalState({ open: true, tab: 'mcp' })}
-              className="w-full flex items-center justify-center gap-2 px-2.5 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs font-medium text-cyan-300 hover:border-cyan-400 cursor-pointer whitespace-nowrap"
-              style={{ backgroundColor: 'var(--ab-surface)' }}
-            >
-              <Terminal className="w-3.5 h-3.5 shrink-0" />
-              <span>Workspace API &amp; MCP</span>
-            </button>
-          )}
           <button
             type="button"
             data-testid="ai-board-theme-toggle"
@@ -1618,9 +1666,9 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
 
       {/* Main Content Container */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-        {/* Sub-Header */}
+        {/* Mobile-Only Sub-Header (< 768px untouched; replaced on desktop by floating glass chrome) */}
         <header
-          className="h-13 md:h-12 px-3 sm:px-4 border-b border-[var(--ab-border)] flex items-center justify-between gap-2 shrink-0"
+          className="md:hidden h-13 px-3 sm:px-4 border-b border-[var(--ab-border)] flex items-center justify-between gap-2 shrink-0"
           style={{ backgroundColor: 'var(--ab-surface)' }}
         >
           <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto no-scrollbar text-xs">
@@ -1630,7 +1678,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               aria-label="Toggle Boards drawer"
               aria-expanded={mobileSidebarOpen}
               onClick={() => setMobileSidebarOpen((open) => !open)}
-              className="min-h-[36px] md:min-h-[30px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[36px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap shrink-0"
             >
               <Menu className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">Boards</span>
@@ -1655,7 +1703,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                       updatedAt: new Date().toISOString(),
                     }))
                   }
-                  className="bg-transparent font-semibold text-base sm:text-sm text-[var(--ab-text)] focus:outline-none truncate w-[110px] sm:w-[155px] lg:w-[190px] shrink-0"
+                  className="bg-transparent font-semibold text-base sm:text-sm text-[var(--ab-text)] focus:outline-none truncate w-[110px] sm:w-[155px] shrink-0"
                 />
                 <div className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-lg border border-white/[0.08] bg-[#121417] shrink-0">
                   <button
@@ -1707,61 +1755,9 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             ) : (
               <span className="font-semibold text-sm truncate">{sectionLabelMap[section] || section}</span>
             )}
-            {/* Sliding Quick Sub-Section Tabs when Left Sidebar is Collapsed */}
-            {sidebarCollapsed && (
-              <div
-                role="tablist"
-                aria-label="AI Agent Board sections"
-                data-testid="aiboard-section-tabs"
-                className="hidden lg:inline-flex items-center gap-0.5 p-0.5 rounded-lg border border-white/[0.08] bg-[#0B0E11]/85 shrink-0 ml-2"
-              >
-                {(
-                  [
-                    { id: 'canvas', label: 'Canvas' },
-                    { id: 'boards', label: 'Boards' },
-                    { id: 'prompts', label: 'Prompts' },
-                    { id: 'vault', label: 'Vault' },
-                    { id: 'templates', label: 'Templates' },
-                  ] as const
-                ).map((tab) => {
-                  const isActive = section === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      data-testid={`aiboard-subtab-${tab.id}`}
-                      onClick={() => setSection(tab.id)}
-                      className={`relative px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap active:scale-[0.97] ${
-                        isActive
-                          ? 'text-[#F3F5F7]'
-                          : 'text-[#8D99A6] hover:text-[#F3F5F7]'
-                      }`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="aiboard-section-pill"
-                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                          className="absolute inset-0 rounded-md bg-[#123138] border border-[#1D4D57]"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="relative z-10">{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {section === 'canvas' && activeBoard && (
-              <span className="hidden 2xl:inline text-[11px] font-mono tabular-nums text-[var(--ab-muted)] whitespace-nowrap shrink-0">
-                · {activeBoard.nodes.length} nodes · {activeBoard.groups.length} groups · {activeBoard.edges.length} wires
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-
             <button
               type="button"
               data-testid="mr-header-studio-btn"
@@ -1771,89 +1767,6 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             >
               <Wand2 className="w-3.5 h-3.5" />
               <span>Content Studio</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="mr-header-share-btn"
-              onClick={() => setShareModalOpen(true)}
-              className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap"
-              style={{ backgroundColor: 'var(--ab-surface-elevated)' }}
-            >
-              <Share2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>Share</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="mr-header-open-in-btn"
-              onClick={() => setDevModalState({ open: true, tab: 'open-in' })}
-              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-cyan-400 cursor-pointer whitespace-nowrap"
-              style={{ backgroundColor: 'var(--ab-surface-elevated)' }}
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Open in…</span>
-            </button>
-
-            {section === 'canvas' && (
-              <>
-                <button
-                  type="button"
-                  data-testid="mr-header-notes-btn"
-                  title="Board Notes Drawer (N)"
-                  onClick={() => {
-                    setHistoryDrawerOpen(false);
-                    setRightDockPanel(null);
-                    setNotesDrawerOpen((o) => !o);
-                  }}
-                  className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer whitespace-nowrap ${
-                    notesDrawerOpen
-                      ? 'border-amber-400 text-amber-300 bg-amber-500/15'
-                      : 'border-[var(--ab-border)] text-[var(--ab-text)]'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">Notes</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="mr-header-history-btn"
-                  title="Version History Drawer"
-                  onClick={() => {
-                    setNotesDrawerOpen(false);
-                    setRightDockPanel(null);
-                    setHistoryDrawerOpen((o) => !o);
-                  }}
-                  className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer whitespace-nowrap ${
-                    historyDrawerOpen
-                      ? 'border-indigo-400 text-indigo-300 bg-indigo-500/15'
-                      : 'border-[var(--ab-border)] text-[var(--ab-text)]'
-                  }`}
-                >
-                  <History className="w-3.5 h-3.5" />
-                  <span className="hidden xl:inline">History</span>
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              data-testid="mr-header-search-k-btn"
-              title="Global Quick Switcher (⌘K)"
-              onClick={() => setQuickSwitcherOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-[var(--ab-border)] text-[11px] font-mono text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
-            >
-              <Search className="w-3 h-3" /> ⌘K
-            </button>
-
-            <button
-              type="button"
-              data-testid="mr-header-shortcuts-btn"
-              title="Keyboard Shortcuts (?)"
-              onClick={() => setShortcutsOpen(true)}
-              className="hidden md:inline-flex p-1.5 rounded-lg border border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
-            >
-              <Keyboard className="w-3.5 h-3.5" />
             </button>
 
             <button
@@ -1885,49 +1798,6 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 </>
               )}
             </button>
-
-            {renderEmbeddedAgentChat && (
-              <button
-                type="button"
-                data-testid="ai-board-desktop-agent-btn"
-                aria-pressed={desktopAgentOpen}
-                onClick={() => setDesktopAgentOpen((v) => !v)}
-                className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer whitespace-nowrap transition-colors active:scale-[0.97] ${
-                  desktopAgentOpen
-                    ? 'border-[var(--ab-accent)] text-[#0B0E11]'
-                    : 'border-[var(--ab-border)] text-[var(--ab-text)] hover:border-[var(--ab-accent)]'
-                }`}
-                style={
-                  desktopAgentOpen
-                    ? { backgroundColor: 'var(--ab-accent)' }
-                    : { backgroundColor: 'var(--ab-surface-elevated)' }
-                }
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>AI Agent</span>
-              </button>
-            )}
-
-            {isBoardFullscreen && !renderEmbeddedAgentChat && (
-              <button
-                type="button"
-                data-testid="ai-board-copilot-btn"
-                onClick={() => onToggleCopilot?.()}
-                className={`min-h-[38px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl sm:rounded-lg text-xs font-semibold border cursor-pointer whitespace-nowrap transition-colors active:scale-[0.97] ${
-                  copilotOpen
-                    ? 'border-[var(--ab-accent)] text-[#0B0E11]'
-                    : 'border-[var(--ab-border)] text-[var(--ab-text)] hover:border-[var(--ab-accent)]'
-                }`}
-                style={
-                  copilotOpen
-                    ? { backgroundColor: 'var(--ab-accent)' }
-                    : { backgroundColor: 'var(--ab-surface-elevated)' }
-                }
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">AI Agent</span>
-              </button>
-            )}
           </div>
         </header>
 
@@ -1944,13 +1814,447 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           )}
           <div
             data-tour="strategy-board-stage"
-            className="flex-1 min-w-0 min-h-0 flex overflow-hidden"
+            className="relative flex-1 min-w-0 min-h-0 flex overflow-hidden"
           >
+          {/* Desktop Upper-Center Floating Glass Board Bar (Single Source of Truth) */}
+          <div
+            data-testid="aiboard-desktop-floating-bar"
+            className={`hidden md:flex items-center gap-1 p-1 rounded-2xl absolute left-1/2 -translate-x-1/2 z-30 ${
+              section === 'canvas' && !isBoardFullscreen ? 'top-[108px]' : 'top-3'
+            } ${glassPillClasses}`}
+          >
+            <div
+              role="tablist"
+              aria-label="AI Agent Board sections"
+              data-testid="aiboard-section-tabs"
+              className="inline-flex items-center gap-0.5"
+            >
+              {(
+                [
+                  { id: 'canvas', label: 'Canvas' },
+                  { id: 'boards', label: 'Boards' },
+                  { id: 'prompts', label: 'Prompts' },
+                  { id: 'vault', label: 'Vault' },
+                  { id: 'templates', label: 'Templates' },
+                ] as const
+              ).map((tab) => {
+                const isActive = section === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    data-testid={`aiboard-subtab-${tab.id}`}
+                    onClick={() => setSection(tab.id)}
+                    className={`relative px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer whitespace-nowrap active:scale-[0.97] ${
+                      isActive
+                        ? isLightTheme
+                          ? 'text-white font-semibold'
+                          : 'text-[#F59E0B] font-semibold'
+                        : isLightTheme
+                          ? 'text-slate-600 hover:text-slate-950'
+                          : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="aiboard-floating-section-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                        className={
+                          isLightTheme
+                            ? 'absolute inset-0 rounded-xl bg-[#F59E0B] shadow-sm'
+                            : 'absolute inset-0 rounded-xl bg-[#F59E0B]/18 border border-[#F59E0B]/45'
+                        }
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              className={`h-4 w-px mx-0.5 ${isLightTheme ? 'bg-slate-900/12' : 'bg-white/[0.12]'}`}
+              aria-hidden="true"
+            />
+
+            <button
+              type="button"
+              data-testid="aiboard-floating-new-btn"
+              title="New Board"
+              aria-label="Create new board"
+              onClick={() => handleCreateBlankBoard(selectedFolderId || undefined)}
+              className={`w-8 h-8 rounded-xl inline-flex items-center justify-center cursor-pointer transition-all active:scale-90 ${
+                isLightTheme
+                  ? 'text-slate-700 hover:text-[#D97706] hover:bg-amber-500/10'
+                  : 'text-[#D4D4D8] hover:text-[#F59E0B] hover:bg-[#F59E0B]/15'
+              }`}
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+
+            <div ref={floatingOverflowRef} className="relative">
+              <button
+                type="button"
+                data-testid="aiboard-floating-more-btn"
+                title="Board actions & settings"
+                aria-label="More board options"
+                aria-expanded={floatingOverflowOpen}
+                aria-haspopup="menu"
+                onClick={() => setFloatingOverflowOpen((o) => !o)}
+                className={`w-8 h-8 rounded-xl inline-flex items-center justify-center cursor-pointer transition-all active:scale-90 ${
+                  floatingOverflowOpen
+                    ? isLightTheme
+                      ? 'bg-slate-900/10 text-slate-950'
+                      : 'bg-white/[0.12] text-white'
+                    : isLightTheme
+                      ? 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/5'
+                      : 'text-[#A1A1AA] hover:text-white hover:bg-white/[0.08]'
+                }`}
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
+
+              {floatingOverflowOpen && (
+                <div
+                  role="menu"
+                  data-testid="aiboard-floating-more-menu"
+                  className={`absolute right-0 top-[calc(100%+10px)] w-64 rounded-2xl p-2 space-y-1 z-50 ${glassPillClasses}`}
+                >
+                  {activeBoard && (
+                    <div
+                      className={`px-2 py-1.5 mb-1 rounded-xl border ${
+                        isLightTheme
+                          ? 'bg-slate-50 border-slate-900/10'
+                          : 'bg-white/[0.04] border-white/[0.08]'
+                      }`}
+                    >
+                      <div className="text-[10px] font-mono uppercase tracking-wider opacity-60 mb-0.5">
+                        Active Board
+                      </div>
+                      <input
+                        aria-label="Board title"
+                        value={activeBoard.title}
+                        onChange={(e) =>
+                          onUpdateBoard(activeBoard.id, (prev) => ({
+                            ...prev,
+                            title: e.target.value,
+                            updatedAt: new Date().toISOString(),
+                          }))
+                        }
+                        className="w-full bg-transparent text-xs font-semibold focus:outline-none truncate"
+                      />
+                    </div>
+                  )}
+
+                  {activeBoard && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        handleTogglePinBoard(activeBoard);
+                        setFloatingOverflowOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                        isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
+                      }`}
+                    >
+                      <Pin className="w-3.5 h-3.5 text-[#F59E0B]" />
+                      <span>{activeBoard.pinned || activeBoard.starred ? 'Unpin Board' : 'Pin Board'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setShareModalOpen(true);
+                      setFloatingOverflowOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                      isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <Share2 className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Share Board</span>
+                  </button>
+
+                  {section === 'canvas' && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setHistoryDrawerOpen(false);
+                          setRightDockPanel(null);
+                          setNotesDrawerOpen((o) => !o);
+                          setFloatingOverflowOpen(false);
+                        }}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                          isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
+                        }`}
+                      >
+                        <FileText className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Board Notes</span>
+                        <span className="ml-auto font-mono text-[10px] opacity-55">N</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setNotesDrawerOpen(false);
+                          setRightDockPanel(null);
+                          setHistoryDrawerOpen((o) => !o);
+                          setFloatingOverflowOpen(false);
+                        }}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                          isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
+                        }`}
+                      >
+                        <History className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>Version History</span>
+                      </button>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleSaveBoardAsTemplate();
+                      setFloatingOverflowOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                      isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <Star className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Save Template</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleExportActiveBoardMarkdown();
+                      setFloatingOverflowOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                      isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <Download className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Export MD</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      handleLaunchFiveStepSystem();
+                      setFloatingOverflowOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                      isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
+                    <span>5-Step Content System</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setQuickSwitcherOpen(true);
+                      setFloatingOverflowOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                      isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <Search className="w-3.5 h-3.5 opacity-70" />
+                    <span>Quick Switcher</span>
+                    <span className="ml-auto font-mono text-[10px] opacity-55">⌘K</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsBoardFullscreen((v) => !v);
+                      setFloatingOverflowOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                      isLightTheme ? 'hover:bg-slate-900/6' : 'hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    {isBoardFullscreen ? (
+                      <Minimize2 className="w-3.5 h-3.5 opacity-70" />
+                    ) : (
+                      <Maximize2 className="w-3.5 h-3.5 opacity-70" />
+                    )}
+                    <span>{isBoardFullscreen ? 'Exit Fullscreen' : 'Fullscreen Canvas'}</span>
+                    <span className="ml-auto font-mono text-[10px] opacity-55">F</span>
+                  </button>
+
+                  {activeBoard && (
+                    <>
+                      <div
+                        className={`my-1 h-px ${isLightTheme ? 'bg-slate-900/10' : 'bg-white/[0.08]'}`}
+                      />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          handleSoftDeleteBoard(activeBoard.id);
+                          setFloatingOverflowOpen(false);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Move Board to Trash</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Desktop Bottom-Left Floating Glass Folder Icon -> Horizontal Board Title Pill Fan-Out */}
+          {section === 'canvas' && (
+            <div
+              ref={folderFanRef}
+              data-testid="aiboard-folder-fan-dock"
+              className={`hidden md:flex items-center gap-2 absolute bottom-5 z-40 pointer-events-none ${
+                isBoardFullscreen ? 'left-5' : 'left-[152px]'
+              }`}
+            >
+              <div className="relative group pointer-events-auto shrink-0">
+                <button
+                  type="button"
+                  data-testid="aiboard-folder-fan-btn"
+                  aria-label="Switch Boards"
+                  aria-expanded={folderFanOpen}
+                  onClick={() => setFolderFanOpen((open) => !open)}
+                  className={`w-11 h-11 rounded-2xl flex items-center justify-center cursor-pointer active:scale-90 transition-all duration-150 ${
+                    folderFanOpen
+                      ? isLightTheme
+                        ? 'bg-[#F59E0B] border border-[#F59E0B] text-white shadow-[0_10px_28px_rgba(245,158,11,0.32)]'
+                        : 'bg-[#F59E0B]/20 backdrop-blur-xl border border-[#F59E0B]/55 text-[#F59E0B] shadow-[0_10px_28px_rgba(245,158,11,0.22)]'
+                      : `${glassPillClasses} hover:border-[#F59E0B]/50`
+                  }`}
+                >
+                  {folderFanOpen ? (
+                    <FolderOpen className="w-5 h-5" />
+                  ) : (
+                    <Folder className="w-5 h-5" />
+                  )}
+                </button>
+                {!folderFanOpen && (
+                  <div
+                    role="tooltip"
+                    className={`pointer-events-none absolute left-0 bottom-[calc(100%+8px)] px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 ${glassPillClasses}`}
+                  >
+                    Boards
+                  </div>
+                )}
+              </div>
+
+              <div
+                data-testid="aiboard-folder-fan-strip"
+                aria-hidden={!folderFanOpen}
+                className={`flex items-center gap-1.5 max-w-[min(560px,calc(100vw-420px))] overflow-x-auto no-scrollbar py-0.5 transition-all duration-250 ease-out origin-left ${
+                  folderFanOpen
+                    ? 'opacity-100 scale-x-100 translate-x-0 pointer-events-auto'
+                    : 'opacity-0 scale-x-90 -translate-x-2 pointer-events-none'
+                }`}
+              >
+                {folders.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="aiboard-fan-folder-filter"
+                    onClick={() => {
+                      if (!fanFolderId) {
+                        setFanFolderId(folders[0].id);
+                      } else {
+                        const idx = folders.findIndex((f) => f.id === fanFolderId);
+                        setFanFolderId(idx >= 0 && idx < folders.length - 1 ? folders[idx + 1].id : null);
+                      }
+                    }}
+                    title="Filter boards by folder"
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-semibold cursor-pointer shrink-0 transition-all active:scale-95 ${
+                      fanFolderId
+                        ? isLightTheme
+                          ? 'bg-slate-900 text-white border border-slate-900 shadow-md'
+                          : 'bg-white/[0.14] backdrop-blur-xl text-white border border-white/[0.24] shadow-lg'
+                        : `${glassPillClasses} opacity-85 hover:opacity-100`
+                    }`}
+                  >
+                    <Folder className="w-3.5 h-3.5 shrink-0" />
+                    <span className="max-w-[100px] truncate">
+                      {fanFolderId
+                        ? folders.find((f) => f.id === fanFolderId)?.name || 'Folder'
+                        : 'All Folders'}
+                    </span>
+                  </button>
+                )}
+
+                {sortedRecentBoards.slice(0, 12).map((b) => {
+                  const isCurrent = activeBoard?.id === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      data-testid={`aiboard-fan-pill-${b.id}`}
+                      title={b.title}
+                      onClick={() => {
+                        onSelectBoard(b.id);
+                        setSection('canvas');
+                        setFolderFanOpen(false);
+                      }}
+                      className={`max-w-[170px] truncate px-3 py-2 rounded-xl text-xs font-medium cursor-pointer shrink-0 transition-all active:scale-95 ${
+                        isCurrent
+                          ? isLightTheme
+                            ? 'bg-amber-50/95 backdrop-blur-xl border border-[#F59E0B]/70 text-amber-800 font-semibold shadow-md'
+                            : 'bg-[#F59E0B]/18 backdrop-blur-xl border border-[#F59E0B]/55 text-[#F59E0B] font-semibold shadow-lg'
+                          : `${glassPillClasses} hover:border-[#F59E0B]/40`
+                      }`}
+                    >
+                      {b.title}
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  data-testid="aiboard-fan-new-btn"
+                  onClick={() => handleCreateBlankBoard(fanFolderId || undefined)}
+                  className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer shrink-0 transition-all active:scale-95 ${
+                    isLightTheme
+                      ? 'bg-[#F59E0B] text-white border border-[#F59E0B] shadow-md hover:bg-amber-500'
+                      : 'bg-[#F59E0B]/15 backdrop-blur-xl border border-[#F59E0B]/45 text-[#F59E0B] hover:bg-[#F59E0B]/25 shadow-lg'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {section === 'canvas' && activeBoard && activeBrand && (
             <AiBoardCanvas
               board={activeBoard}
               brands={brands}
               activeBrand={activeBrand}
+              themeMode={themeMode}
+              onChangeThemeMode={onChangeThemeMode}
+              isBoardFullscreen={isBoardFullscreen}
               customPrompts={customPrompts}
               pinnedPromptIds={pinnedPromptIds}
               ultraEcoMode={ultraEcoMode}
@@ -1963,8 +2267,12 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               onSendToScriptStudio={onSendToScriptStudio}
               onSendToCarouselStudio={onSendToCarouselStudio}
               onOpenRepurposeWithText={(title, content) => {
-                setRepurposeSeed({ title, content });
-                setSection('studio');
+                if (onOpenContentStudio) {
+                  onOpenContentStudio({ title, content });
+                } else {
+                  setRepurposeSeed({ title, content });
+                  setSection('studio');
+                }
               }}
               onDropVideoOnBoard={handleDropVideoOnBoard}
               onSelectCopilotContext={onSelectCopilotContext}
@@ -1976,7 +2284,6 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 setHasUsedDiscovery(true);
                 setRightDockPanel((cur) => (cur === panel ? null : panel));
               }}
-              onOpenApiModal={(cid) => setDevModalState({ open: true, tab: 'tester', chatNodeId: cid })}
               onOpenShortcuts={() => setShortcutsOpen(true)}
               focusNodeRequest={focusNodeRequest}
               onConsumeFocusNode={() => setFocusNodeRequest(null)}
@@ -2127,7 +2434,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           {section === 'boards' && (
             <div
               data-testid="ai-board-boards-view"
-              className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 pb-20 lg:pb-8"
+              className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 md:pt-16 pb-20 lg:pb-8"
               style={{ backgroundColor: 'var(--ab-canvas-bg)' }}
             >
               <div className="max-w-6xl mx-auto space-y-5">
@@ -2409,7 +2716,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
 
                         <div className="flex items-center justify-between pt-2 border-t border-[var(--ab-border)] text-[11px] font-mono text-[var(--ab-muted)]">
                           <span>
-                            {bBrand?.name || 'MR'} · {b.nodes.length} nodes · {b.groups.length} groups
+                            {bBrand?.name || resolvedBrandName} · {b.nodes.length} nodes · {b.groups.length} groups
                           </span>
                           <button
                             type="button"
@@ -2433,7 +2740,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           {section === 'deleted' && (
             <div
               data-testid="ai-board-deleted-view"
-              className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6"
+              className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 md:pt-16"
               style={{ backgroundColor: 'var(--ab-canvas-bg)' }}
             >
               <div className="max-w-4xl mx-auto space-y-4">
@@ -2551,7 +2858,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               activePanel={rightDockPanel}
               onClose={() => setRightDockPanel(null)}
               vaultItems={vaultItems}
-              brandName={activeBrand?.name || 'MR'}
+              brandName={resolvedBrandName}
               activeBrandId={activeBrand?.id}
               onDropCreatorProfile={handleDropCreatorProfileFromDock}
               onDropTopPost={handleDropTopPostFromDock}
@@ -2568,7 +2875,9 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             <aside
               data-testid="studio-embedded-ai-agent-pane"
               aria-label="Studio AI Agent"
-              className="hidden md:flex w-[390px] xl:w-[430px] shrink-0 border-l border-white/[0.08] bg-[#0B0E11] flex-col min-h-0 overflow-hidden"
+              className={`hidden md:flex w-[390px] xl:w-[430px] shrink-0 border-l border-white/[0.08] bg-[#0B0E11] flex-col min-h-0 overflow-hidden ${
+                section === 'canvas' && !isBoardFullscreen ? 'md:pt-[64px]' : ''
+              }`}
             >
               {renderEmbeddedAgentChat()}
             </aside>
@@ -2601,7 +2910,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             snapshots={activeBoard.versionHistory || []}
             onCreateSnapshot={(summary) => {
               onUpdateBoard(activeBoard.id, (prev) =>
-                recordBoardVersionSnapshot(prev, summary, activeBrand?.name || 'MR Creator')
+                recordBoardVersionSnapshot(prev, summary, resolvedBrandName)
               );
               showToast('Saved board checkpoint to Version History');
             }}
@@ -2643,17 +2952,6 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               setHasSharedBoard(true);
               showToast(msg);
             }}
-            theme={themeMode}
-          />
-
-          <AgentDeveloperModal
-            open={devModalState.open}
-            onClose={() => setDevModalState((s) => ({ ...s, open: false }))}
-            initialTab={devModalState.tab}
-            board={activeBoard}
-            chatNodeId={devModalState.chatNodeId}
-            markdownContext={markdownContext}
-            onNotify={showToast}
             theme={themeMode}
           />
         </>

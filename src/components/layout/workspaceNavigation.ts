@@ -1,10 +1,17 @@
 import type { LibrarySubTab, StudioTab } from '../../utils/mobileNavUtils';
 
-export type WorkspaceSection = 'discover' | 'vault' | 'studio' | 'pipeline' | 'dna';
+export type WorkspaceSection =
+  | 'discover'
+  | 'vault'
+  | 'studio'
+  | 'content-studio'
+  | 'pipeline'
+  | 'dna';
 
 export type DiscoverSubTab = 'videoradar' | 'sounds' | 'tracked';
 export type VaultSubTab = 'saved-reels' | 'blueprints' | 'saved-sounds' | 'quick-notes';
 export type StudioSubTab = 'ai-agent' | 'scripts' | 'carousels';
+export type ContentStudioNavSubTab = 'studio';
 export type PipelineSubTab = 'board';
 export type DnaSubTab = 'profile' | 'usage' | 'system-status';
 
@@ -12,6 +19,7 @@ export type WorkspaceSubTab =
   | DiscoverSubTab
   | VaultSubTab
   | StudioSubTab
+  | ContentStudioNavSubTab
   | PipelineSubTab
   | DnaSubTab;
 
@@ -24,6 +32,7 @@ export interface WorkspaceSubTabMap {
   discover: DiscoverSubTab;
   vault: VaultSubTab;
   studio: StudioSubTab;
+  'content-studio': ContentStudioNavSubTab;
   pipeline: PipelineSubTab;
   dna: DnaSubTab;
 }
@@ -32,6 +41,7 @@ export const DEFAULT_SUB_TABS: WorkspaceSubTabMap = {
   discover: 'videoradar',
   vault: 'saved-reels',
   studio: 'ai-agent',
+  'content-studio': 'studio',
   pipeline: 'board',
   dna: 'profile',
 };
@@ -40,6 +50,7 @@ export const SECTION_SUB_TABS: {
   discover: SubTabDescriptor<DiscoverSubTab>[];
   vault: SubTabDescriptor<VaultSubTab>[];
   studio: SubTabDescriptor<StudioSubTab>[];
+  'content-studio': SubTabDescriptor<ContentStudioNavSubTab>[];
   pipeline: SubTabDescriptor<PipelineSubTab>[];
   dna: SubTabDescriptor<DnaSubTab>[];
 } = {
@@ -59,6 +70,7 @@ export const SECTION_SUB_TABS: {
     { id: 'scripts', label: 'Script Studio' },
     { id: 'carousels', label: 'Carousels' },
   ],
+  'content-studio': [],
   pipeline: [],
   dna: [
     { id: 'profile', label: 'Creator DNA' },
@@ -71,6 +83,7 @@ export const SECTION_TITLES: Record<WorkspaceSection, { step?: string; label: st
   discover: { step: '01', label: 'Discover', mobileLabel: 'Discover' },
   vault: { step: '02', label: 'Vault', mobileLabel: 'Vault' },
   studio: { step: '03', label: 'Studio', mobileLabel: 'Studio' },
+  'content-studio': { label: 'Content Studio', mobileLabel: 'Studio' },
   pipeline: { step: '04', label: 'Pipeline', mobileLabel: 'Pipeline' },
   dna: { label: 'Creator DNA', mobileLabel: 'DNA' },
 };
@@ -79,6 +92,7 @@ const VALID_SECTIONS: readonly WorkspaceSection[] = [
   'discover',
   'vault',
   'studio',
+  'content-studio',
   'pipeline',
   'dna',
 ];
@@ -93,6 +107,7 @@ export function isValidSubTabForSection(
 ): tab is WorkspaceSubTab {
   if (!tab) return false;
   if (section === 'pipeline') return tab === 'board';
+  if (section === 'content-studio') return tab === 'studio';
   return SECTION_SUB_TABS[section].some((item) => item.id === tab);
 }
 
@@ -196,7 +211,7 @@ export function syncWorkspaceUrl(
       if (currentSection === 'pulse' && !currentTab) return;
       url.searchParams.set('section', 'pulse');
       url.searchParams.delete('tab');
-    } else if (section === 'pipeline') {
+    } else if (section === 'pipeline' || section === 'content-studio') {
       if (currentSection === section && !currentTab) return;
       url.searchParams.set('section', section);
       url.searchParams.delete('tab');
@@ -303,6 +318,9 @@ export function mapWorkspaceToLegacyTab(
   if (section === 'studio') {
     if (subTab === 'scripts') return 'studio';
     if (subTab === 'carousels') return 'carousels';
+    return 'aiboard';
+  }
+  if (section === 'content-studio') {
     return 'aiboard';
   }
   if (section === 'pipeline') {

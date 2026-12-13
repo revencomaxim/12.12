@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
-import { getProxiedImageUrl } from '../utils/mediaProxy';
+import { getProxiedImageUrl, resolveReelPlaybackUrl } from '../utils/mediaProxy';
 import {
   loadCustomVaultHooks,
   loadSavedVaultHookIds,
@@ -306,14 +306,9 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
       : Boolean(isCreatorTracked ?? creator?.is_tracked);
   }, [activeReel, localTrackedOverride, isCreatorTracked, creator?.is_tracked]);
 
-  const cachedR2VideoUrl = activeReel?.video_cached
-    ? getSafeR2MediaUrl(activeReel.video_r2_url)
-    : null;
-  const streamVideoSrc = activeReel
-    ? fallbackStreamUrl ||
-      cachedR2VideoUrl ||
-      `/api/reels/${encodeURIComponent(activeReel.shortcode)}/stream`
-    : '';
+  const streamVideoSrc = resolveReelPlaybackUrl(activeReel, {
+    fallbackStreamUrl,
+  });
 
   const safeThumbUrl = activeReel
     ? getSafeR2MediaUrl(activeReel.thumb_r2_url) ||

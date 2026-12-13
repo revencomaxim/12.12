@@ -23,7 +23,7 @@ import {
   saveSecondaryDockOrder,
 } from './floatingDockUtils';
 
-test('sanitizeDockOrder strips invalid/duplicate entries and appends missing canonical IDs', () => {
+test('sanitizeDockOrder strips invalid/duplicate entries and inserts content-studio directly after studio', () => {
   assert.deepEqual(sanitizeDockOrder(null), [...DEFAULT_FLOATING_DOCK_ORDER]);
   assert.deepEqual(sanitizeDockOrder(['notes', 'invalid-id', 'notes', 'dna']), [
     'notes',
@@ -31,6 +31,7 @@ test('sanitizeDockOrder strips invalid/duplicate entries and appends missing can
     'discover',
     'vault',
     'studio',
+    'content-studio',
     'pipeline',
     'pulse',
     'calendar',
@@ -42,6 +43,7 @@ test('primary and secondary sanitizers keep pills strictly disjoint with clean d
     'discover',
     'vault',
     'studio',
+    'content-studio',
     'pipeline',
     'pulse',
     'dna',
@@ -54,6 +56,7 @@ test('primary and secondary sanitizers keep pills strictly disjoint with clean d
     'vault',
     'discover',
     'studio',
+    'content-studio',
     'pipeline',
     'pulse',
   ]);
@@ -81,7 +84,15 @@ test('reorderDockIds moves source item before or after target without duplicates
 
 test('primary and secondary group reorders work independently', () => {
   const primary = reorderPrimaryDockIds(DEFAULT_PRIMARY_DOCK_ORDER, 'dna', 'discover', 'before');
-  assert.deepEqual(primary, ['dna', 'discover', 'vault', 'studio', 'pipeline', 'pulse']);
+  assert.deepEqual(primary, [
+    'dna',
+    'discover',
+    'vault',
+    'studio',
+    'content-studio',
+    'pipeline',
+    'pulse',
+  ]);
 
   const secondary = reorderSecondaryDockIds(
     DEFAULT_SECONDARY_DOCK_ORDER,
@@ -111,7 +122,7 @@ test('loadFloatingDockOrder and saveFloatingDockOrder persist sanitized order sa
   assert.deepEqual(loadFloatingDockOrder(mockStorage), [...DEFAULT_FLOATING_DOCK_ORDER]);
 });
 
-test('dual pill persistence migrates cleanly from legacy key and persists independently', () => {
+test('dual pill persistence migrates cleanly from legacy key and inserts content-studio right after studio', () => {
   const store = new Map<string, string>();
   const mockStorage = {
     getItem: (k: string) => store.get(k) ?? null,
@@ -120,15 +131,16 @@ test('dual pill persistence migrates cleanly from legacy key and persists indepe
     },
   };
 
-  // Seed only legacy single-dock key
+  // Seed only legacy single-dock key (pre-content-studio)
   store.set(
     FLOATING_DOCK_STORAGE_KEY,
     JSON.stringify(['studio', 'calendar', 'discover', 'notes', 'dna', 'vault', 'pipeline', 'pulse'])
   );
 
-  // Migrates relative ordering cleanly into both pills
+  // Migrates relative ordering cleanly into both pills, placing content-studio directly after studio
   assert.deepEqual(loadPrimaryDockOrder(mockStorage), [
     'studio',
+    'content-studio',
     'discover',
     'dna',
     'vault',
@@ -137,8 +149,26 @@ test('dual pill persistence migrates cleanly from legacy key and persists indepe
   ]);
   assert.deepEqual(loadSecondaryDockOrder(mockStorage), ['calendar', 'notes']);
 
+  // Saved primary order missing content-studio also migrates it directly after studio
+  store.set(
+    PRIMARY_DOCK_STORAGE_KEY,
+    JSON.stringify(['pulse', 'discover', 'vault', 'studio', 'pipeline', 'dna'])
+  );
+  assert.deepEqual(loadPrimaryDockOrder(mockStorage), [
+    'pulse',
+    'discover',
+    'vault',
+    'studio',
+    'content-studio',
+    'pipeline',
+    'dna',
+  ]);
+
   // Saving new keys overrides legacy cleanly
-  savePrimaryDockOrder(['pulse', 'discover', 'vault', 'studio', 'pipeline', 'dna'], mockStorage);
+  savePrimaryDockOrder(
+    ['pulse', 'discover', 'vault', 'studio', 'content-studio', 'pipeline', 'dna'],
+    mockStorage
+  );
   saveSecondaryDockOrder(['notes', 'calendar'], mockStorage);
   assert.ok(store.has(PRIMARY_DOCK_STORAGE_KEY));
   assert.ok(store.has(SECONDARY_DOCK_STORAGE_KEY));
@@ -147,13 +177,14 @@ test('dual pill persistence migrates cleanly from legacy key and persists indepe
     'discover',
     'vault',
     'studio',
+    'content-studio',
     'pipeline',
     'dna',
   ]);
   assert.deepEqual(loadSecondaryDockOrder(mockStorage), ['notes', 'calendar']);
 });
 
-test('resolveActiveDockId enforces mutually exclusive active highlighting across all 8 items', () => {
+test('resolveActiveDockId enforces mutually exclusive active highlighting across all 9 items', () => {
   assert.equal(
     resolveActiveDockId({
       activeSection: 'discover',
@@ -203,6 +234,14 @@ test('resolveActiveDockId enforces mutually exclusive active highlighting across
       activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'ai-agent' },
     }),
     'studio'
+  );
+
+  assert.equal(
+    resolveActiveDockId({
+      activeSection: 'content-studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS },
+    }),
+    'content-studio'
   );
 
   assert.equal(

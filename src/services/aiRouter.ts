@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { GeminiKeyPool, parseGeminiApiKeyPool } from '../utils/aiCostOptimization.ts';
+import { getDopplerSecret } from '../../server/loadDoppler.ts';
 import { registerAiCacheRoutingProfileResolver } from '../db/aiCacheRepo.ts';
 
 export const TIER_1_HEAVY_MODEL = 'gemini-4-hydrogen' as const;
@@ -1359,9 +1360,21 @@ export function clearAiRouterSessionTelemetryForTests(): void {
   telemetryByScope.clear();
 }
 
-const sharedKeyPool = new GeminiKeyPool(
+let sharedKeyPoolSignature = '';
+let sharedKeyPool = new GeminiKeyPool(
   parseGeminiApiKeyPool(process.env as Record<string, string | undefined>)
 );
+
+function getRuntimeSharedKeyPool(): GeminiKeyPool {
+  const keys = parseGeminiApiKeyPool(process.env as Record<string, string | undefined>);
+  const sig = keys.join('|');
+  if (sig !== sharedKeyPoolSignature) {
+    sharedKeyPoolSignature = sig;
+    sharedKeyPool = new GeminiKeyPool(keys);
+  }
+  return sharedKeyPool;
+}
+
 const sdkClientCache = new Map<string, GoogleGenAI>();
 
 export function normalizeAiProviderMode(raw: unknown): AiProviderMode | null {
@@ -1376,7 +1389,13 @@ export function normalizeAiProviderMode(raw: unknown): AiProviderMode | null {
 export function getAiProviderDefaultFromEnv(
   env: Record<string, string | undefined> = process.env as Record<string, string | undefined>
 ): AiProviderMode {
-  return normalizeAiProviderMode(env.AI_PROVIDER_DEFAULT) ?? 'ai_studio';
+  const explicit = normalizeAiProviderMode(env.AI_PROVIDER_DEFAULT);
+  if (explicit) return explicit;
+  const readiness = inspectAiProviderReadiness(env);
+  if (!readiness.aiStudio.ready && readiness.vertexAi.ready) {
+    return 'vertex_ai';
+  }
+  return 'ai_studio';
 }
 
 let activeServerAiProvider: AiProviderMode | null = null;
@@ -1708,14 +1727,28 @@ function resolveSharedApiKey(
   exclude = new Set<string>(),
   env: Record<string, string | undefined> = process.env as Record<string, string | undefined>
 ): string {
-  const pool =
-    env === (process.env as Record<string, string | undefined>)
-      ? sharedKeyPool
-      : new GeminiKeyPool(parseGeminiApiKeyPool(env));
+  const isProcessEnv = env === (process.env as Record<string, string | undefined>);
+  const pool = isProcessEnv
+    ? getRuntimeSharedKeyPool()
+    : new GeminiKeyPool(parseGeminiApiKeyPool(env));
   const fromPool = pool.pickKey(Date.now(), exclude);
   if (fromPool) return fromPool;
-  const fallback = (env.GEMINI_API_KEY || '').trim();
-  if (fallback && fallback !== 'MY_GEMINI_API_KEY') return fallback;
+  for (const candidate of [env.GEMINI_API_KEY, env.GOOGLE_API_KEY, env.API_KEY]) {
+    const fallback = (candidate || '').trim();
+    if (fallback && fallback !== 'MY_GEMINI_API_KEY' && !exclude.has(fallback)) {
+      return fallback;
+    }
+  }
+  if (isProcessEnv) {
+    for (const dopplerKeyName of ['GEMINI_API_KEY', 'GEMINI_API_KEYS', 'GOOGLE_API_KEY', 'API_KEY']) {
+      const dopplerVal = (getDopplerSecret(dopplerKeyName) || '').trim();
+      if (dopplerVal && dopplerVal !== 'MY_GEMINI_API_KEY') {
+        const parsed = parseGeminiApiKeyPool({ [dopplerKeyName]: dopplerVal });
+        const picked = parsed.find((k) => !exclude.has(k));
+        if (picked) return picked;
+      }
+    }
+  }
   throw new Error('GEMINI_API_KEY is not configured on the server.');
 }
 
@@ -2020,9 +2053,10 @@ export async function executeRoutedGenerateContent<T = any>(
 
         if (classification.is429) {
           if (effectiveProvider === 'ai_studio' && !usedByok) {
-            sharedKeyPool.markRateLimited(apiKey, DEFAULT_MODEL_COOLDOWN_MS, nowFn());
+            const activePool = getRuntimeSharedKeyPool();
+            activePool.markRateLimited(apiKey, DEFAULT_MODEL_COOLDOWN_MS, nowFn());
             // If the shared key pool has another healthy key not yet tried on this step, allow 1 fast retry
-            if (stepAttempt === 0 && sharedKeyPool.size() > triedSharedKeys.size) {
+            if (stepAttempt === 0 && activePool.size() > triedSharedKeys.size) {
               if (backoffDelayMs > 0) await sleep(backoffDelayMs);
               continue;
             }

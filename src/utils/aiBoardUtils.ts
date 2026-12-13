@@ -762,7 +762,7 @@ export function instantiateBoardFromTemplate(params: {
       focusPreset: 'poppy-balanced',
     };
   } else {
-    // IG Reels / TikTok / MR Signature / Marketing / Power Users — tailored per template title & format
+    // IG Reels / TikTok / Creator Signature / Marketing / Power Users — tailored per template title & format
     const lowerTitle = `${template.title} ${template.description}`.toLowerCase();
     const isStory = lowerTitle.includes('story') || lowerTitle.includes('cinematic') || lowerTitle.includes('film');
     spec = {
@@ -1163,11 +1163,12 @@ export function convertBoardOutputToCarouselDeck(params: {
     };
   });
 
+  const resolvedBrand = resolveWorkspaceBrandName(params.brandName);
   return {
     id: `cdeck-board-${stamp}`,
     title: cleanTitle,
-    subtitle: `Built in ${params.brandName || 'MR'} AI Board`,
-    formatLabel: `${params.brandName || 'MR'} Swipe System`,
+    subtitle: `Built in ${resolvedBrand} AI Board`,
+    formatLabel: `${resolvedBrand} Swipe System`,
     slides,
     slideOrder: slides.map((s) => s.id),
     caption: clampText(
@@ -1658,7 +1659,7 @@ export function sanitizeAiBoardForCloud(board: AiBoard): AiBoard {
     ? board.versionHistory.slice(-15).map((snap, sIdx) => ({
         id: clampText(snap.id || `ver-${sIdx}`, 120),
         versionNumber: Math.max(1, Math.round(snap.versionNumber || sIdx + 1)),
-        authorName: clampText(snap.authorName || 'MR Creator', 80),
+        authorName: clampText(snap.authorName || 'Creator', 80),
         summary: clampText(snap.summary || 'Board snapshot', 220),
         nodeCount: Math.max(0, Math.round(snap.nodeCount || snap.nodes?.length || 0)),
         groupCount: Math.max(0, Math.round(snap.groupCount || snap.groups?.length || 0)),
@@ -2072,12 +2073,28 @@ export function filterBoardNodesByQuery(board: AiBoard, query: string): AiBoardN
 }
 
 /**
+ * Resolves a workspace display brand name from Creator DNA / brand profile / user display name
+ * without ever injecting hardcoded placeholder initials.
+ */
+export function resolveWorkspaceBrandName(
+  brandName?: string | null,
+  userDisplayName?: string | null
+): string {
+  const cleanBrand = typeof brandName === 'string' ? brandName.trim() : '';
+  if (cleanBrand) return cleanBrand;
+  const cleanUser = typeof userDisplayName === 'string' ? userDisplayName.trim() : '';
+  if (cleanUser) return cleanUser;
+  return 'My Workspace';
+}
+
+/**
  * Exports an entire AI Board (Groups, Source Cards, Outputs, and AI Chat threads) to clean Markdown.
  */
-export function exportBoardToMarkdown(board: AiBoard, brandName = 'MR'): string {
+export function exportBoardToMarkdown(board: AiBoard, brandName = 'My Workspace'): string {
+  const resolvedBrand = resolveWorkspaceBrandName(brandName);
   const lines: string[] = [
     `# ${board.title}`,
-    `Brand: ${brandName} | Cards: ${board.nodes.length} | Groups: ${board.groups.length}`,
+    `Brand: ${resolvedBrand} | Cards: ${board.nodes.length} | Groups: ${board.groups.length}`,
     '',
   ];
 
@@ -2120,7 +2137,7 @@ export function exportBoardToMarkdown(board: AiBoard, brandName = 'MR'): string 
   for (const chat of chats) {
     lines.push(`## AI Chat: ${chat.title}`, '');
     for (const msg of chat.chatMessages || []) {
-      lines.push(`**${msg.role === 'user' ? 'Creator' : brandName + ' AI'}:**`, msg.text, '');
+      lines.push(`**${msg.role === 'user' ? 'Creator' : resolvedBrand + ' AI'}:**`, msg.text, '');
     }
   }
 
@@ -2140,7 +2157,7 @@ export function createCustomTemplateFromBoard(board: AiBoard): BoardTemplate {
   return {
     id: `custom-tpl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: clampText(board.title || 'My Saved Board Template', 100),
-    category: 'MR Signature',
+    category: 'Creator Signature',
     formatLabel: 'Saved Template',
     description: clampText(
       board.description || `Custom reusable board cloned from "${board.title}".`,
@@ -3280,7 +3297,7 @@ export function ungroupNodes(board: AiBoard, groupId: string, nowIso = new Date(
 export function recordBoardVersionSnapshot(
   board: AiBoard,
   summary: string,
-  authorName = 'MR Creator',
+  authorName = 'Creator',
   nowIso = new Date().toISOString()
 ): AiBoard {
   const existing = board.versionHistory || [];
@@ -3319,7 +3336,7 @@ export function restoreBoardVersionSnapshot(
   const withPreRestore = recordBoardVersionSnapshot(
     board,
     `Auto-checkpoint before restoring v${target.versionNumber}`,
-    'MR Creator',
+    'Creator',
     nowIso
   );
   return {
@@ -3441,7 +3458,7 @@ export function buildImageConceptSvgDataUrl(params: {
     params.accentColor && /^#[0-9a-fA-F]{6}$/.test(params.accentColor)
       ? params.accentColor
       : accents[(params.variantIndex || 0) % accents.length];
-  const titleLine = escapeXmlSafe((params.title || 'MR STUDIO CONCEPT').slice(0, 42).toUpperCase());
+  const titleLine = escapeXmlSafe((params.title || 'STUDIO CONCEPT').slice(0, 42).toUpperCase());
   const headLine = escapeXmlSafe((params.headline || 'Visual Concept Frame').slice(0, 36));
   const subLine = escapeXmlSafe((params.subline || 'Gemini 4 Hydrogen Art Direction').slice(0, 52));
   const variantBadge = `VARIANT 0${(params.variantIndex || 0) + 1} · ${ratio.toUpperCase()}`;
@@ -4456,7 +4473,8 @@ export function createDefaultGuidedBoard(params: {
         id: chatId,
         kind: 'chat',
         title:
-          brand.name.trim().toUpperCase() === 'MR' || brand.name.trim().toLowerCase() === 'youtumax'
+          brand.name.trim().toLowerCase() === 'youtumax' ||
+          brand.name.trim().toLowerCase() === 'my workspace'
             ? 'YouTuMax AI Agent'
             : `${brand.name} · YouTuMax AI Agent`,
         x: 512,

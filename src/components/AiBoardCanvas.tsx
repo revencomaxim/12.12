@@ -35,6 +35,8 @@ import {
   Minimize2,
   MousePointer2,
   Music,
+  PanelLeftClose,
+  PanelLeftOpen,
   Paperclip,
   Pause,
   Play,
@@ -78,6 +80,7 @@ import {
   AiCustomSkill,
   AnnotationStyle,
   BoardChatToolMode,
+  BoardThemeMode,
   BrandProfile,
   CopilotSelectedContext,
   GuidedNextStepSuggestion,
@@ -130,6 +133,12 @@ import {
   wireAllBoardSourcesToChat,
 } from '../utils/aiBoardUtils';
 import { findCollisionFreePosition } from '../utils/boardImportUtils';
+import {
+  loadCanvasToolsSize,
+  saveCanvasToolsSize,
+  toggleCanvasToolsSize,
+  type CanvasToolsSize,
+} from '../utils/canvasToolbarUtils';
 import { aiFetch } from '../utils/aiClientUtils';
 import {
   compressVideoFileForBoard,
@@ -154,6 +163,9 @@ interface AiBoardCanvasProps {
   board: AiBoard;
   brands: BrandProfile[];
   activeBrand: BrandProfile;
+  themeMode?: BoardThemeMode;
+  onChangeThemeMode?: (mode: BoardThemeMode) => void;
+  isBoardFullscreen?: boolean;
   customPrompts?: SlashPromptItem[];
   pinnedPromptIds?: string[];
   ultraEcoMode: boolean;
@@ -437,6 +449,9 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
   board,
   brands,
   activeBrand,
+  themeMode = 'dark',
+  onChangeThemeMode,
+  isBoardFullscreen = false,
   customPrompts = [],
   pinnedPromptIds = [],
   ultraEcoMode,
@@ -501,6 +516,25 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
     onConsumeExternalMobileTabRequest?.();
   }, [externalMobileTabRequest, onConsumeExternalMobileTabRequest]);
   const [mode, setMode] = useState<InteractionMode>('select');
+  const [toolsSize, setToolsSize] = useState<CanvasToolsSize>(() => loadCanvasToolsSize());
+  const [hoveredToolTooltip, setHoveredToolTooltip] = useState<{
+    label: string;
+    top: number;
+  } | null>(null);
+  const [guidedDockExpanded, setGuidedDockExpanded] = useState<boolean>(false);
+  const desktopToolbarWrapperRef = useRef<HTMLDivElement | null>(null);
+  const isLightTheme = themeMode === 'light';
+  const canvasGlassClass = isLightTheme
+    ? 'bg-white/90 backdrop-blur-xl border-slate-900/12 text-slate-900 shadow-[0_14px_34px_rgba(15,23,42,0.12)]'
+    : 'bg-[#111419]/82 backdrop-blur-xl border-white/[0.12] text-[#F8FAFC] shadow-[0_14px_38px_rgba(0,0,0,0.52)]';
+  const handleToggleToolsSize = () => {
+    setToolsSize((prev) => {
+      const next = toggleCanvasToolsSize(prev);
+      saveCanvasToolsSize(next);
+      return next;
+    });
+    setHoveredToolTooltip(null);
+  };
   const [spacePressed, setSpacePressed] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
@@ -5489,158 +5523,270 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           )}
         </div>
 
-        {/* Left Vertical Add-Block Toolbar (11 Blocks + Modes) */}
-        <div
-          className={`ab-toolbar absolute bottom-[68px] left-3 right-3 md:right-auto md:bottom-auto md:left-3 md:top-1/2 md:-translate-y-1/2 flex flex-row md:flex-col items-center justify-around md:justify-start gap-0.5 p-1.5 rounded-2xl border border-[var(--ab-border)] shadow-xl ${LAYER_CLASS.CANVAS_HUD} overflow-x-auto max-h-[82dvh]`}
-          style={{ backgroundColor: 'var(--ab-surface)' }}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            title="Select / Marquee Box (V)"
-            onClick={() => setMode('select')}
-            className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0 ${
-              mode === 'select' ? 'text-white' : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
-            }`}
-            style={mode === 'select' ? { backgroundColor: 'var(--ab-accent)' } : undefined}
-          >
-            <MousePointer2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Pan Canvas (H or Space)"
-            onClick={() => setMode('pan')}
-            className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0 ${
-              mode === 'pan' ? 'text-white' : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
-            }`}
-            style={mode === 'pan' ? { backgroundColor: 'var(--ab-accent)' } : undefined}
-          >
-            <Hand className="w-4 h-4" />
-          </button>
+        {/* Left Vertical Add-Block Toolbar (Mobile horizontal untouched; Desktop enlarged, scalable Standard <-> Large Labeled) */}
+        {(() => {
+          const isLargeTools = toolsSize === 'large';
+          const toolBtnBase = isLargeTools
+            ? 'w-8 h-8 md:w-full md:h-11 md:px-3.5 rounded-xl flex items-center justify-center md:justify-start md:gap-2.5 cursor-pointer shrink-0 transition-colors active:scale-95'
+            : 'w-8 h-8 md:w-11 md:h-11 rounded-xl flex items-center justify-center cursor-pointer shrink-0 transition-colors active:scale-95';
+          const idleToolClass = isLightTheme
+            ? 'text-slate-600 hover:text-slate-950 hover:bg-slate-900/6'
+            : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.08]';
+          const activeToolClass = isLightTheme
+            ? 'bg-[#F59E0B] text-white shadow-sm'
+            : 'bg-[#F59E0B] text-[#0B0D10] font-semibold shadow-[0_0_16px_rgba(245,158,11,0.3)]';
+          const showToolTip = (label: string, target: HTMLElement) => {
+            if (isLargeTools) return;
+            const wrapper = desktopToolbarWrapperRef.current;
+            if (!wrapper) return;
+            const wRect = wrapper.getBoundingClientRect();
+            const bRect = target.getBoundingClientRect();
+            setHoveredToolTooltip({
+              label,
+              top: Math.round(bRect.top - wRect.top + bRect.height / 2),
+            });
+          };
 
-          <div className="hidden md:block h-px w-full bg-[var(--ab-border)] my-0.5" />
+          const toolItems: Array<{
+            id: string;
+            label: string;
+            title: string;
+            testId?: string;
+            icon: React.ComponentType<{ className?: string }>;
+            active?: boolean;
+            accent?: boolean;
+            dividerAfter?: boolean;
+            onClick: () => void;
+          }> = [
+            {
+              id: 'select',
+              label: 'Select',
+              title: 'Select / Marquee Box (V)',
+              icon: MousePointer2,
+              active: mode === 'select',
+              onClick: () => setMode('select'),
+            },
+            {
+              id: 'pan',
+              label: 'Pan',
+              title: 'Pan Canvas (H or Space)',
+              icon: Hand,
+              active: mode === 'pan',
+              dividerAfter: true,
+              onClick: () => setMode('pan'),
+            },
+            {
+              id: 'chat',
+              label: 'AI Chat',
+              title: 'AI Chat (C)',
+              testId: 'toolbar-add-chat',
+              icon: MessageSquarePlus,
+              accent: true,
+              onClick: handleAddChatNode,
+            },
+            {
+              id: 'image',
+              label: 'Image',
+              title: 'Image Editor Batch Studio (I)',
+              testId: 'toolbar-add-image-editor',
+              icon: ImageIcon,
+              onClick: handleAddImageEditorNode,
+            },
+            {
+              id: 'link',
+              label: 'Link',
+              title: 'Social Media Video / Meta Ad URL (S)',
+              testId: 'toolbar-add-social',
+              icon: Link2,
+              onClick: () => {
+                setLinkIngestMode('auto');
+                setLinkModalOpen(true);
+              },
+            },
+            {
+              id: 'upload',
+              label: 'Upload',
+              title: 'Upload Compressed Video, PDF, Audio, or Image (U)',
+              testId: 'toolbar-add-upload',
+              icon: FileText,
+              onClick: () => setUploadModalOpen(true),
+            },
+            {
+              id: 'voice',
+              label: 'Voice',
+              title: 'Voice Note (R)',
+              testId: 'toolbar-add-voice',
+              icon: Mic,
+              onClick: handleAddVoiceCard,
+            },
+            {
+              id: 'post',
+              label: 'Post',
+              title: 'Add Content Post Card',
+              testId: 'toolbar-add-post',
+              icon: FilePlus2,
+              onClick: handleAddContentProjectNode,
+            },
+            {
+              id: 'note',
+              label: 'Note',
+              title: 'Text Note Card (T)',
+              testId: 'toolbar-add-note',
+              icon: StickyNote,
+              onClick: () => handleAddNote(),
+            },
+            {
+              id: 'heading',
+              label: 'Heading',
+              title: 'Frameless Annotation Heading (A)',
+              testId: 'toolbar-add-annotation',
+              icon: Type,
+              onClick: () => handleAddAnnotationNode(),
+            },
+            {
+              id: 'web',
+              label: 'Web',
+              title: 'Website Scraper (W)',
+              testId: 'toolbar-add-website',
+              icon: Globe,
+              onClick: () => {
+                setLinkIngestMode('landing-page');
+                setLinkModalOpen(true);
+              },
+            },
+            {
+              id: 'mindmap',
+              label: 'Mindmap',
+              title: 'Mindmap Starter Node (M)',
+              testId: 'toolbar-add-mindmap',
+              icon: GitBranch,
+              onClick: handleAddStarterMindmapNode,
+            },
+            {
+              id: 'group',
+              label: 'Group',
+              title: 'Group Container (G)',
+              testId: 'toolbar-add-group',
+              icon: FolderPlus,
+              onClick: handleAddGroup,
+            },
+          ];
 
-          <button
-            type="button"
-            title="AI Chat (C)"
-            data-testid="toolbar-add-chat"
-            onClick={handleAddChatNode}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-accent)] hover:bg-[var(--ab-accent-soft)] cursor-pointer shrink-0"
-          >
-            <MessageSquarePlus className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Image Editor Batch Studio (I)"
-            data-testid="toolbar-add-image-editor"
-            onClick={handleAddImageEditorNode}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-          >
-            <ImageIcon className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Social Media Video / Meta Ad URL (S)"
-            data-testid="toolbar-add-social"
-            onClick={() => {
-              setLinkIngestMode('auto');
-              setLinkModalOpen(true);
-            }}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-          >
-            <Link2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Upload Compressed Video, PDF, Audio, or Image (U)"
-            data-testid="toolbar-add-upload"
-            onClick={() => setUploadModalOpen(true)}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-          >
-            <FileText className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Voice Note (R)"
-            data-testid="toolbar-add-voice"
-            onClick={handleAddVoiceCard}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-          >
-            <Mic className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Add Content Post Card"
-            data-testid="toolbar-add-post"
-            onClick={handleAddContentProjectNode}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-          >
-            <FilePlus2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Text Note Card (T)"
-            data-testid="toolbar-add-note"
-            onClick={() => handleAddNote()}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-          >
-            <StickyNote className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Frameless Annotation Heading (A)"
-            data-testid="toolbar-add-annotation"
-            onClick={() => handleAddAnnotationNode()}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-          >
-            <Type className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Website Scraper (W)"
-            data-testid="toolbar-add-website"
-            onClick={() => {
-              setLinkIngestMode('landing-page');
-              setLinkModalOpen(true);
-            }}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-          >
-            <Globe className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Mindmap Starter Node (M)"
-            data-testid="toolbar-add-mindmap"
-            onClick={handleAddStarterMindmapNode}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-          >
-            <GitBranch className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Group Container (G)"
-            data-testid="toolbar-add-group"
-            onClick={handleAddGroup}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-          >
-            <FolderPlus className="w-4 h-4" />
-          </button>
-        </div>
+          return (
+            <div
+              ref={desktopToolbarWrapperRef}
+              data-testid="canvas-tool-strip"
+              data-tools-size={toolsSize}
+              className={`absolute bottom-[68px] left-3 right-3 md:right-auto md:bottom-auto ${
+                isBoardFullscreen ? 'md:left-5' : 'md:left-[152px]'
+              } md:top-1/2 md:-translate-y-1/2 ${LAYER_CLASS.CANVAS_HUD} md:z-30`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseLeave={() => setHoveredToolTooltip(null)}
+            >
+              <div
+                className={`ab-toolbar flex flex-row md:flex-col items-center justify-around md:justify-start gap-0.5 md:gap-1 p-1.5 rounded-2xl border overflow-x-auto md:overflow-x-hidden md:overflow-y-auto no-scrollbar max-h-[82dvh] md:max-h-[calc(100vh-210px)] transition-[width] duration-200 ${
+                  isLargeTools ? 'md:w-44' : 'md:w-auto'
+                } ${canvasGlassClass}`}
+              >
+                {toolItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <React.Fragment key={item.id}>
+                      <button
+                        type="button"
+                        title={item.title}
+                        aria-label={item.label}
+                        data-testid={item.testId}
+                        onClick={item.onClick}
+                        onMouseEnter={(e) => showToolTip(item.label, e.currentTarget)}
+                        onFocus={(e) => showToolTip(item.label, e.currentTarget)}
+                        onBlur={() => setHoveredToolTooltip(null)}
+                        className={`${toolBtnBase} ${
+                          item.active
+                            ? activeToolClass
+                            : item.accent
+                              ? isLightTheme
+                                ? 'text-[#D97706] hover:bg-amber-500/12'
+                                : 'text-[#F59E0B] hover:bg-[#F59E0B]/15'
+                              : idleToolClass
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
+                        {isLargeTools && (
+                          <span className="hidden md:inline text-xs font-medium truncate">
+                            {item.label}
+                          </span>
+                        )}
+                      </button>
+                      {item.dividerAfter && (
+                        <div
+                          className={`hidden md:block h-px w-full my-0.5 shrink-0 ${
+                            isLightTheme ? 'bg-slate-900/12' : 'bg-white/[0.10]'
+                          }`}
+                        />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
 
-        {/* Movable & Orientable Guided Progressive Flow Dock: Horizontal or Vertical anywhere on the Board */}
+                {/* Desktop Size Toggle (Standard <-> Large Labeled) */}
+                <div
+                  className={`hidden md:block h-px w-full my-0.5 shrink-0 ${
+                    isLightTheme ? 'bg-slate-900/12' : 'bg-white/[0.10]'
+                  }`}
+                />
+                <button
+                  type="button"
+                  data-testid="canvas-toolbar-size-toggle"
+                  title={isLargeTools ? 'Compact icon strip' : 'Expand with labels'}
+                  aria-label={
+                    isLargeTools ? 'Switch to standard icon toolbar' : 'Switch to large labeled toolbar'
+                  }
+                  aria-pressed={isLargeTools}
+                  onClick={handleToggleToolsSize}
+                  onMouseEnter={(e) =>
+                    showToolTip(isLargeTools ? 'Compact Tools' : 'Large Labeled Tools', e.currentTarget)
+                  }
+                  onFocus={(e) =>
+                    showToolTip(isLargeTools ? 'Compact Tools' : 'Large Labeled Tools', e.currentTarget)
+                  }
+                  onBlur={() => setHoveredToolTooltip(null)}
+                  className={`hidden md:flex ${toolBtnBase} ${idleToolClass}`}
+                >
+                  {isLargeTools ? (
+                    <>
+                      <PanelLeftClose className="w-5 h-5 shrink-0 text-[#F59E0B]" />
+                      <span className="text-xs font-medium truncate">Compact</span>
+                    </>
+                  ) : (
+                    <PanelLeftOpen className="w-5 h-5 shrink-0" />
+                  )}
+                </button>
+              </div>
+
+              {/* Non-clipping Desktop Right-Side Hover Tooltip in Standard Mode */}
+              {!isLargeTools && hoveredToolTooltip && (
+                <div
+                  role="tooltip"
+                  style={{ top: `${hoveredToolTooltip.top}px` }}
+                  className={`hidden md:block pointer-events-none absolute left-[calc(100%+10px)] -translate-y-1/2 z-50 px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap ${canvasGlassClass}`}
+                >
+                  {hoveredToolTooltip.label}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Subtle Tucked Guided Progressive Flow Control (No heavy second desktop header row) */}
         <div
           ref={guidedDockRef}
           data-testid="board-guided-dock"
           data-orientation={guidedDockLayout.orientation}
-          className={`ab-toolbar hidden sm:flex flex-col gap-2 absolute ${LAYER_CLASS.CANVAS_HUD} overflow-x-auto no-scrollbar ${
-            guidedDockLayout.orientation === 'horizontal' &&
-            (guidedDockLayout.x === null || guidedDockLayout.y === null)
-              ? usingEmbeddedAgentPane
-                ? 'top-3 left-[60px] items-start max-w-[calc(100%-200px)] 2xl:max-w-[calc(100%-370px)]'
-                : 'top-3 left-[60px] items-start max-w-[calc(100%-290px)]'
-              : guidedDockLayout.x === null || guidedDockLayout.y === null
-                ? 'top-3 left-[60px] items-start max-w-[calc(100%-76px)]'
-                : 'items-start max-w-[calc(100%-76px)]'
+          className={`ab-toolbar hidden sm:flex flex-col gap-2 absolute ${LAYER_CLASS.CANVAS_HUD} ${
+            guidedDockLayout.x === null || guidedDockLayout.y === null
+              ? 'bottom-[74px] right-5 items-end max-w-[min(460px,calc(100%-220px))]'
+              : 'items-start max-w-[calc(100%-76px)]'
           }`}
           style={
             guidedDockLayout.x !== null && guidedDockLayout.y !== null
@@ -5649,137 +5795,188 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           }
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <div
-            className={`flex gap-1.5 p-1.5 rounded-2xl border border-[var(--ab-border)] shadow-xl backdrop-blur-md transition-shadow ${
-              isDraggingGuidedDock ? 'ring-2 ring-[var(--ab-accent)]/60 shadow-2xl' : ''
-            } ${
-              guidedDockLayout.orientation === 'vertical'
-                ? 'flex-col items-stretch w-[202px]'
-                : 'flex-row items-center w-max'
-            }`}
-            style={{ backgroundColor: 'var(--ab-surface)' }}
-          >
-            {/* Drag Handle + Steps Counter + Horizontal/Vertical Toggle */}
+          {!guidedDockExpanded && !aiNextStepSuggestion && !videoUploadProgress && !suggestStepError ? (
             <div
-              className={`flex items-center gap-1 ${
+              className={`inline-flex items-center gap-1 p-1 rounded-xl border ${canvasGlassClass}`}
+            >
+              {nextGuidedStep && (
+                <button
+                  type="button"
+                  data-testid="board-guided-next-step-btn"
+                  onClick={() => handleAdvanceGuidedStep(null)}
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer whitespace-nowrap hover:opacity-95 transition-opacity"
+                  style={{ backgroundColor: 'var(--ab-accent)' }}
+                >
+                  <span>{nextGuidedStep.buttonLabel}</span>
+                  <ChevronRight className="w-3 h-3 shrink-0" />
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="board-ai-suggest-next-step-btn"
+                disabled={isSuggestingNextStep}
+                onClick={() => void handleAiSuggestNextStep()}
+                title="AI analyzes your board and suggests the next context group"
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-55 transition-colors ${
+                  isLightTheme
+                    ? 'text-cyan-700 hover:bg-cyan-500/12'
+                    : 'text-cyan-300 hover:bg-cyan-500/15'
+                }`}
+              >
+                {isSuggestingNextStep ? (
+                  <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                ) : (
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                )}
+                <span>{isSuggestingNextStep ? 'Analyzing...' : 'AI Suggest'}</span>
+              </button>
+              <button
+                type="button"
+                title="More guided workflow options"
+                aria-label="Expand guided workflow bar"
+                onClick={() => setGuidedDockExpanded(true)}
+                className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
+                  isLightTheme ? 'text-slate-500 hover:text-slate-900' : 'text-[#A1A1AA] hover:text-white'
+                }`}
+              >
+                <GripVertical className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <div
+              className={`flex gap-1.5 p-1.5 rounded-2xl border transition-shadow ${canvasGlassClass} ${
+                isDraggingGuidedDock ? 'ring-2 ring-[var(--ab-accent)]/60 shadow-2xl' : ''
+              } ${
                 guidedDockLayout.orientation === 'vertical'
-                  ? 'justify-between pb-1 border-b border-[var(--ab-border)]/70'
-                  : 'shrink-0'
+                  ? 'flex-col items-stretch w-[202px]'
+                  : 'flex-row items-center w-max'
               }`}
             >
               <div
-                role="button"
-                tabIndex={0}
-                aria-label="Drag guided toolbar anywhere (double-click to re-center)"
-                data-testid="board-guided-dock-drag"
-                title="Drag anywhere on the board · Double-click to re-center"
-                onPointerDown={handleGuidedDockPointerDown}
-                onPointerMove={handleGuidedDockPointerMove}
-                onPointerUp={handleGuidedDockPointerUp}
-                onPointerCancel={handleGuidedDockPointerUp}
-                onDoubleClick={handleResetGuidedDockPosition}
-                className={`p-1 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] select-none touch-none ${
-                  isDraggingGuidedDock ? 'cursor-grabbing text-[var(--ab-accent)]' : 'cursor-grab'
+                className={`flex items-center gap-1 ${
+                  guidedDockLayout.orientation === 'vertical'
+                    ? 'justify-between pb-1 border-b border-[var(--ab-border)]/70'
+                    : 'shrink-0'
                 }`}
               >
-                {guidedDockLayout.orientation === 'vertical' ? (
-                  <GripHorizontal className="w-3.5 h-3.5" />
-                ) : (
-                  <GripVertical className="w-3.5 h-3.5" />
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Drag guided toolbar anywhere (double-click to re-center)"
+                  data-testid="board-guided-dock-drag"
+                  title="Drag anywhere on the board · Double-click to reset"
+                  onPointerDown={handleGuidedDockPointerDown}
+                  onPointerMove={handleGuidedDockPointerMove}
+                  onPointerUp={handleGuidedDockPointerUp}
+                  onPointerCancel={handleGuidedDockPointerUp}
+                  onDoubleClick={handleResetGuidedDockPosition}
+                  className={`p-1 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] select-none touch-none ${
+                    isDraggingGuidedDock ? 'cursor-grabbing text-[var(--ab-accent)]' : 'cursor-grab'
+                  }`}
+                >
+                  {guidedDockLayout.orientation === 'vertical' ? (
+                    <GripHorizontal className="w-3.5 h-3.5" />
+                  ) : (
+                    <GripVertical className="w-3.5 h-3.5" />
+                  )}
+                </div>
+                <span className="px-1 text-[10px] font-mono text-[var(--ab-muted)] whitespace-nowrap">
+                  {board.groups.length} {board.groups.length === 1 ? 'Step' : 'Steps'}
+                </span>
+                {guidedDockLayout.orientation === 'vertical' && (
+                  <button
+                    type="button"
+                    data-testid="board-guided-dock-orient-btn"
+                    aria-label="Switch guided dock to horizontal layout"
+                    title="Switch to horizontal bar"
+                    onClick={handleToggleGuidedDockOrientation}
+                    className="p-1 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+                  >
+                    <Columns2 className="w-3.5 h-3.5" />
+                  </button>
                 )}
               </div>
-              <span className="px-1 text-[10px] font-mono text-[var(--ab-muted)] whitespace-nowrap">
-                {board.groups.length} {board.groups.length === 1 ? 'Step' : 'Steps'}
-              </span>
-              {guidedDockLayout.orientation === 'vertical' && (
+
+              {nextGuidedStep && (
+                <button
+                  type="button"
+                  data-testid="board-guided-next-step-btn"
+                  onClick={() => handleAdvanceGuidedStep(null)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 hover:opacity-95 transition-opacity ${
+                    guidedDockLayout.orientation === 'vertical' ? 'justify-between w-full' : ''
+                  }`}
+                  style={{ backgroundColor: 'var(--ab-accent)' }}
+                >
+                  <span>{nextGuidedStep.buttonLabel}</span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="board-ai-suggest-next-step-btn"
+                disabled={isSuggestingNextStep}
+                onClick={() => void handleAiSuggestNextStep()}
+                title="AI analyzes everything written on this board and recommends the best next context group for this specific idea"
+                className={`px-3 py-1.5 rounded-xl border border-cyan-500/45 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-55 transition-colors ${
+                  guidedDockLayout.orientation === 'vertical' ? 'justify-center w-full' : ''
+                }`}
+              >
+                {isSuggestingNextStep ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                )}
+                <span>{isSuggestingNextStep ? 'Analyzing Board...' : 'AI Suggest Next'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="board-upload-video-bar-btn"
+                onClick={() => setUploadModalOpen(true)}
+                title="Upload Video (Auto Hard Compression) or Files"
+                className={`px-2.5 py-1.5 rounded-xl border border-[var(--ab-border)] hover:border-[var(--ab-accent)] text-xs font-medium text-[var(--ab-text)] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                  guidedDockLayout.orientation === 'vertical' ? 'justify-center w-full' : ''
+                }`}
+                style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
+              >
+                <Film className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+                <span>Upload Video</span>
+              </button>
+              {guidedDockLayout.orientation === 'horizontal' && (
                 <button
                   type="button"
                   data-testid="board-guided-dock-orient-btn"
-                  aria-label="Switch guided dock to horizontal layout"
-                  title="Switch to horizontal bar"
+                  aria-label="Switch guided dock to vertical layout"
+                  title="Switch to vertical layout"
                   onClick={handleToggleGuidedDockOrientation}
-                  className="p-1 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer"
+                  className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer shrink-0"
                 >
-                  <Columns2 className="w-3.5 h-3.5" />
+                  <Rows2 className="w-3.5 h-3.5" />
                 </button>
               )}
+              <button
+                type="button"
+                aria-label="Collapse guided workflow bar"
+                title="Collapse"
+                onClick={() => setGuidedDockExpanded(false)}
+                className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
-
-            {nextGuidedStep && (
-              <button
-                type="button"
-                data-testid="board-guided-next-step-btn"
-                onClick={() => handleAdvanceGuidedStep(null)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 hover:opacity-95 transition-opacity ${
-                  guidedDockLayout.orientation === 'vertical' ? 'justify-between w-full' : ''
-                }`}
-                style={{ backgroundColor: 'var(--ab-accent)' }}
-              >
-                <span>{nextGuidedStep.buttonLabel}</span>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-              </button>
-            )}
-            <button
-              type="button"
-              data-testid="board-ai-suggest-next-step-btn"
-              disabled={isSuggestingNextStep}
-              onClick={() => void handleAiSuggestNextStep()}
-              title="AI analyzes everything written on this board and recommends the best next context group for this specific idea"
-              className={`px-3 py-1.5 rounded-xl border border-cyan-500/45 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-55 transition-colors ${
-                guidedDockLayout.orientation === 'vertical' ? 'justify-center w-full' : ''
-              }`}
-            >
-              {isSuggestingNextStep ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-              ) : (
-                <Sparkles className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-              )}
-              <span>{isSuggestingNextStep ? 'Analyzing Board...' : 'AI Suggest Next'}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="board-upload-video-bar-btn"
-              onClick={() => setUploadModalOpen(true)}
-              title="Upload Video (Auto Hard Compression) or Files"
-              className={`px-2.5 py-1.5 rounded-xl border border-[var(--ab-border)] hover:border-[var(--ab-accent)] text-xs font-medium text-[var(--ab-text)] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                guidedDockLayout.orientation === 'vertical' ? 'justify-center w-full' : ''
-              }`}
-              style={{ backgroundColor: 'var(--ab-surface-subtle)' }}
-            >
-              <Film className="w-3.5 h-3.5 text-pink-400 shrink-0" />
-              <span className={guidedDockLayout.orientation === 'vertical' ? 'inline' : 'hidden md:inline'}>
-                Upload{usingEmbeddedAgentPane ? <span className="hidden 2xl:inline"> Video</span> : ' Video'}
-              </span>
-            </button>
-            {guidedDockLayout.orientation === 'horizontal' && (
-              <button
-                type="button"
-                data-testid="board-guided-dock-orient-btn"
-                aria-label="Switch guided dock to vertical layout"
-                title="Switch to vertical layout"
-                onClick={handleToggleGuidedDockOrientation}
-                className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-[var(--ab-surface-elevated)] cursor-pointer shrink-0"
-              >
-                <Rows2 className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+          )}
 
           {videoUploadProgress && (
             <div
               data-testid="board-video-upload-progress"
-              className="w-80 rounded-xl border border-pink-500/40 px-3 py-2 shadow-xl text-xs space-y-1.5"
-              style={{ backgroundColor: 'var(--ab-surface)' }}
+              className={`w-80 rounded-xl border border-pink-500/40 px-3 py-2 text-xs space-y-1.5 ${canvasGlassClass}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold truncate text-[var(--ab-text)]">
-                  {videoUploadProgress.fileName}
-                </span>
-                <span className="font-mono text-[10px] text-pink-300 tabular-nums">
+                <span className="font-semibold truncate">{videoUploadProgress.fileName}</span>
+                <span className="font-mono text-[10px] text-pink-400 tabular-nums">
                   {videoUploadProgress.percent}%
                 </span>
               </div>
-              <div className="text-[11px] text-[var(--ab-muted)]">{videoUploadProgress.stage}</div>
+              <div className="text-[11px] opacity-70">{videoUploadProgress.stage}</div>
               <div className="w-full h-1.5 rounded-full bg-black/40 overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-pink-500 to-amber-400 transition-all"
@@ -5790,7 +5987,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           )}
 
           {suggestStepError && (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs text-rose-200 flex items-center gap-2 shadow-xl">
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 backdrop-blur-xl px-3 py-2 text-xs text-rose-200 flex items-center gap-2 shadow-xl">
               <span>{suggestStepError}</span>
               <button
                 type="button"
@@ -5806,12 +6003,11 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           {aiNextStepSuggestion && (
             <div
               data-testid="board-ai-next-step-popover"
-              className="w-[420px] max-w-[90vw] rounded-2xl border border-cyan-500/50 p-3.5 shadow-2xl space-y-2.5"
-              style={{ backgroundColor: 'var(--ab-surface)', color: 'var(--ab-text)' }}
+              className={`w-[420px] max-w-[90vw] rounded-2xl border border-cyan-500/50 p-3.5 space-y-2.5 ${canvasGlassClass}`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-300 flex items-center gap-1">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 flex items-center gap-1">
                     <Sparkles className="w-3 h-3" /> AI Recommended Next Information Group
                   </div>
                   <h4 className="text-sm font-bold mt-0.5 flex items-center gap-1.5">
@@ -5823,12 +6019,12 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   type="button"
                   aria-label="Close AI suggestion"
                   onClick={() => setAiNextStepSuggestion(null)}
-                  className="p-1 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+                  className="p-1 rounded-lg opacity-70 hover:opacity-100 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <p className="text-xs text-[var(--ab-muted)] leading-relaxed">
+              <p className="text-xs opacity-75 leading-relaxed">
                 {aiNextStepSuggestion.rationale}
               </p>
               <div className="space-y-1.5">
@@ -5847,7 +6043,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 <button
                   type="button"
                   onClick={() => setAiNextStepSuggestion(null)}
-                  className="px-3 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs opacity-75 hover:opacity-100 cursor-pointer"
                 >
                   Dismiss
                 </button>
@@ -5866,10 +6062,9 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           )}
         </div>
 
-        {/* Bottom-Right Canvas Control Bar */}
+        {/* Bottom-Right Canvas Control Bar (Zoom / Fit / Tidy parked cleanly left of the Split-Circle Theme Toggle) */}
         <div
-          className={`ab-toolbar absolute top-3 md:top-auto md:bottom-2.5 right-3 flex items-center gap-1 px-2 py-1 rounded-xl border border-[var(--ab-border)] shadow-lg ${LAYER_CLASS.CANVAS_HUD} text-xs font-mono tabular-nums`}
-          style={{ backgroundColor: 'var(--ab-surface)', color: 'var(--ab-text)' }}
+          className={`ab-toolbar absolute top-3 right-3 md:top-auto md:bottom-5 md:right-[72px] flex items-center gap-1 px-2 py-1.5 rounded-2xl border ${LAYER_CLASS.CANVAS_HUD} md:z-30 text-xs font-mono tabular-nums ${canvasGlassClass}`}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <button
@@ -5879,7 +6074,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             title="Undo (⌘Z)"
             aria-label="Undo"
             onClick={handleUndo}
-            className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded-lg opacity-75 hover:opacity-100 disabled:opacity-30 cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -5890,16 +6085,18 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             title="Redo (⌘⇧Z)"
             aria-label="Redo"
             onClick={handleRedo}
-            className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] disabled:opacity-35 cursor-pointer"
+            className="p-1.5 rounded-lg opacity-75 hover:opacity-100 disabled:opacity-30 cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>
-          <div className="w-px h-4 bg-[var(--ab-border)] mx-0.5" />
+          <div
+            className={`w-px h-4 mx-0.5 ${isLightTheme ? 'bg-slate-900/12' : 'bg-white/[0.12]'}`}
+          />
           <button
             type="button"
             aria-label="Zoom out"
             onClick={() => handleZoomBy(-0.12)}
-            className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+            className="p-1.5 rounded-lg opacity-75 hover:opacity-100 cursor-pointer"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
@@ -5908,17 +6105,19 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             type="button"
             aria-label="Zoom in"
             onClick={() => handleZoomBy(0.12)}
-            className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+            className="p-1.5 rounded-lg opacity-75 hover:opacity-100 cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
-          <div className="w-px h-4 bg-[var(--ab-border)] mx-0.5" />
+          <div
+            className={`w-px h-4 mx-0.5 ${isLightTheme ? 'bg-slate-900/12' : 'bg-white/[0.12]'}`}
+          />
           <button
             type="button"
             aria-label="Fit board to view"
             title="Fit View (1)"
             onClick={() => handleFitViewport()}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap font-sans font-medium"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap font-sans font-medium"
           >
             <Maximize2 className="w-3 h-3" /> Fit
           </button>
@@ -5927,7 +6126,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
               type="button"
               title="Zoom to AI Chat (Z)"
               onClick={() => handleCenterOnNode(chatNodes[0])}
-              className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap font-sans font-medium"
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap font-sans font-medium"
             >
               Chat
             </button>
@@ -5937,7 +6136,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             data-testid="ai-board-tidy-btn"
             title="Tidy Board Layout"
             onClick={handleTidyBoard}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap font-sans font-medium"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap font-sans font-medium"
           >
             <LayoutGrid className="w-3 h-3" /> Tidy
           </button>
@@ -5947,17 +6146,64 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
               title="Keyboard Shortcuts (Shift + ?)"
               aria-label="Keyboard Shortcuts"
               onClick={onOpenShortcuts}
-              className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
+              className="p-1.5 rounded-lg opacity-75 hover:opacity-100 cursor-pointer"
             >
               <Keyboard className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
 
+        {/* Desktop Bottom-Right Circular Floating Glass Half-White / Half-Black Theme Toggle */}
+        {onChangeThemeMode && (
+          <div
+            className={`hidden md:flex absolute right-5 bottom-5 ${LAYER_CLASS.CANVAS_HUD} z-30 group`}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              data-testid="canvas-theme-split-toggle"
+              aria-label={
+                themeMode === 'dark'
+                  ? 'Switch to Light Whiteboard canvas'
+                  : 'Switch to Dark Obsidian canvas'
+              }
+              aria-pressed={themeMode === 'light'}
+              onClick={() => onChangeThemeMode(themeMode === 'dark' ? 'light' : 'dark')}
+              className={`w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer active:scale-90 transition-all duration-150 hover:border-[#F59E0B]/55 ${canvasGlassClass}`}
+            >
+              <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
+                <defs>
+                  <clipPath id="ab-canvas-split-circle-clip">
+                    <circle cx="12" cy="12" r="9.2" />
+                  </clipPath>
+                </defs>
+                <g clipPath="url(#ab-canvas-split-circle-clip)">
+                  <rect x="2" y="2" width="10" height="20" fill="#FFFFFF" />
+                  <rect x="12" y="2" width="10" height="20" fill="#0D1015" />
+                </g>
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="9.2"
+                  fill="none"
+                  stroke={isLightTheme ? 'rgba(15,23,42,0.38)' : 'rgba(255,255,255,0.34)'}
+                  strokeWidth="1.4"
+                />
+              </svg>
+            </button>
+            <div
+              role="tooltip"
+              className={`pointer-events-none absolute right-0 bottom-[calc(100%+8px)] px-2.5 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 ${canvasGlassClass}`}
+            >
+              {themeMode === 'dark' ? 'Light Whiteboard' : 'Dark Obsidian'}
+            </div>
+          </div>
+        )}
+
         {/* Wire Hint */}
         {wireDraft && (
           <div
-            className={`ab-toolbar absolute bottom-14 md:bottom-3 left-3 md:left-16 px-3 py-1.5 rounded-xl border border-[var(--ab-accent)] text-xs font-medium shadow-lg ${LAYER_CLASS.CANVAS_HUD}`}
+            className={`ab-toolbar absolute bottom-14 md:bottom-5 left-3 md:left-[212px] px-3 py-1.5 rounded-xl border border-[var(--ab-accent)] text-xs font-medium shadow-lg ${LAYER_CLASS.CANVAS_HUD}`}
             style={{ backgroundColor: 'var(--ab-surface)', color: 'var(--ab-text)' }}
           >
             Wiring <strong>{wireDraft.sourceLabel}</strong> — click the left <span className="font-mono">+</span> port on any AI Chat card (Esc to cancel)

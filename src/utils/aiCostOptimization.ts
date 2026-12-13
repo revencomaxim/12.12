@@ -673,6 +673,8 @@ export function parseGeminiApiKeyPool(
   for (let i = 1; i <= 10; i++) {
     pushRaw(env[`GEMINI_API_KEY_${i}`]);
   }
+  pushRaw(env.GOOGLE_API_KEY);
+  pushRaw(env.API_KEY);
   return candidates;
 }
 

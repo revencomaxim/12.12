@@ -9,6 +9,7 @@ import {
   Loader2,
   Pause,
   Play,
+  RotateCcw,
   Sparkles,
   Volume2,
   VolumeX,
@@ -25,7 +26,11 @@ import {
   type GlobalReelItem,
 } from '../types/reelsFeed';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
-import { getProxiedImageUrl } from '../utils/mediaProxy';
+import {
+  getProxiedImageUrl,
+  resolveReelFreshStreamUrl,
+  resolveReelPlaybackUrl,
+} from '../utils/mediaProxy';
 
 export interface VideoRadarCardProps {
   reel: GlobalReelItem;
@@ -51,6 +56,7 @@ export interface VideoRadarCardProps {
 }
 
 const releaseVideoElement = releaseMediaElement;
+const INLINE_STALL_WATCHDOG_MS = 8_000;
 
 export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
   ({
@@ -86,12 +92,25 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     const [videoReady, setVideoReady] = useState(false);
     const [videoError, setVideoError] = useState<string | null>(null);
     const [useFreshStreamFallback, setUseFreshStreamFallback] = useState(false);
+    const [retryNonce, setRetryNonce] = useState(0);
 
     const videoElRef = useRef<HTMLVideoElement | null>(null);
     const progressBarRef = useRef<HTMLDivElement | null>(null);
+    const isMutedRef = useRef<boolean>(isMuted);
+    isMutedRef.current = isMuted;
+
+    // Shared media URL resolver (identical R2 -> same-origin stream priority as Video Details modal)
+    const primaryVideoUrl = resolveReelPlaybackUrl(reel);
+    const freshProxyStreamUrl = resolveReelFreshStreamUrl(reel, retryNonce);
+    const inlineVideoUrl = useFreshStreamFallback
+      ? freshProxyStreamUrl
+      : retryNonce > 0
+        ? resolveReelPlaybackUrl(reel, { retryNonce })
+        : primaryVideoUrl;
 
     // Stable ref callback identity so parent/state re-renders NEVER trigger a null ref pass
     // that would call releaseVideoElement() and wipe out `src` mid-stream.
+    // Releases hardware decoder ONLY when `<video>` actually detaches from DOM (stop/unmount).
     const attachVideoRef = useCallback((el: HTMLVideoElement | null) => {
       if (!el && videoElRef.current) {
         releaseVideoElement(videoElRef.current);
@@ -100,7 +119,19 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
       if (el) {
         el.setAttribute('webkit-playsinline', 'true');
         el.setAttribute('playsinline', 'true');
+        el.playsInline = true;
+        el.muted = isMutedRef.current;
       }
+    }, []);
+
+    // Release hardware decoder strictly on component unmount
+    useEffect(() => {
+      return () => {
+        if (videoElRef.current) {
+          releaseVideoElement(videoElRef.current);
+          videoElRef.current = null;
+        }
+      };
     }, []);
 
     // Reset thumbnail state only when the image source or cover-repair counter changes
@@ -109,40 +140,88 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
       setThumbFailed(false);
     }, [rawSafeThumb, thumbRetryVersion]);
 
-    // Reset inline playback state & explicitly release iOS Safari hardware decoder when stopped/unmounted
+    // Imperatively keep `video.muted` synced with React `isMuted` state
     useEffect(() => {
-      if (isPlayingInline) {
+      if (videoElRef.current) {
+        videoElRef.current.muted = isMuted;
+      }
+    }, [isMuted, isPlayingInline]);
+
+    const attemptInlinePlay = useCallback((vid: HTMLVideoElement | null) => {
+      if (!vid || typeof vid.play !== 'function') return;
+      vid.muted = isMutedRef.current;
+      const playPromise = vid.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          // If unmuted autoplay was blocked by browser gesture policy, retry muted cleanly
+          if (!vid.muted) {
+            vid.muted = true;
+            const retryMuted = vid.play();
+            if (retryMuted && typeof retryMuted.catch === 'function') {
+              retryMuted.catch(() => undefined);
+            }
+          }
+        });
+      }
+    }, []);
+
+    // Reset state when switching into inline playback (NEVER strip `src` in this effect's cleanup!)
+    useEffect(() => {
+      if (!isPlayingInline) {
         setVideoReady(false);
         setVideoError(null);
         setUseFreshStreamFallback(false);
+        setRetryNonce(0);
         if (progressBarRef.current) {
           progressBarRef.current.style.width = '0%';
         }
-        const vid = videoElRef.current;
-        if (vid && typeof vid.play === 'function') {
-          const playPromise = vid.play();
-          if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch(() => {
-              // Browser autoplay/gesture fallback handled cleanly by controls/poster
-            });
+        return;
+      }
+
+      setVideoReady(false);
+      setVideoError(null);
+      if (progressBarRef.current) {
+        progressBarRef.current.style.width = '0%';
+      }
+
+      const vid = videoElRef.current;
+      if (vid) {
+        if (useFreshStreamFallback || retryNonce > 0) {
+          try {
+            vid.load();
+          } catch {
+            // ignore reload edge cases
           }
         }
+        attemptInlinePlay(vid);
       }
-      return () => {
-        if (videoElRef.current) {
-          releaseVideoElement(videoElRef.current);
-          videoElRef.current = null;
+    }, [isPlayingInline, inlineVideoUrl, useFreshStreamFallback, retryNonce, attemptInlinePlay]);
+
+    // 8-second stall watchdog: if readyState < 2 after 8s of buffering, stop infinite spinner cleanly
+    useEffect(() => {
+      if (!isPlayingInline || videoReady || videoError) return;
+      const timer = window.setTimeout(() => {
+        const vid = videoElRef.current;
+        if (vid && (vid.readyState >= 2 || vid.currentTime > 0)) {
+          setVideoReady(true);
+          return;
         }
-      };
-    }, [isPlayingInline]);
+        setVideoReady(true);
+        setVideoError('Stream unavailable — open Details or Instagram');
+      }, INLINE_STALL_WATCHDOG_MS);
+      return () => window.clearTimeout(timer);
+    }, [isPlayingInline, videoReady, videoError, inlineVideoUrl, retryNonce]);
+
+    const handleRetryInlinePlayback = useCallback((e: React.MouseEvent) => {
+      e.stopPropagation();
+      setVideoError(null);
+      setVideoReady(false);
+      setUseFreshStreamFallback(true);
+      setRetryNonce((n) => n + 1);
+    }, []);
 
     const safeThumb = rawSafeThumb && !thumbFailed ? rawSafeThumb : null;
     const trendOnly = isTrendOnlyOutlier(reel.outlier_score);
-    const primaryVideoUrl =
-      getSafeR2MediaUrl(reel.video_r2_url) ||
-      `/api/reels/${encodeURIComponent(reel.shortcode)}/stream`;
-    const freshProxyStreamUrl = `/api/reels/${encodeURIComponent(reel.shortcode)}/stream?fresh=1`;
-    const inlineVideoUrl = useFreshStreamFallback ? freshProxyStreamUrl : primaryVideoUrl;
     const instagramPermalink =
       reel.permalink || `https://www.instagram.com/reel/${reel.shortcode}/`;
 
@@ -219,9 +298,12 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   setVideoReady(true);
                   setVideoError(null);
                 }}
-                onCanPlay={() => {
+                onCanPlay={(e) => {
                   setVideoReady(true);
                   setVideoError(null);
+                  if (e.currentTarget.paused) {
+                    attemptInlinePlay(e.currentTarget);
+                  }
                 }}
                 onPlaying={() => {
                   setVideoReady(true);
@@ -229,6 +311,10 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 }}
                 onTimeUpdate={(e) => {
                   const videoEl = e.currentTarget;
+                  if (videoEl.currentTime > 0 && !videoReady) {
+                    setVideoReady(true);
+                    setVideoError(null);
+                  }
                   if (
                     progressBarRef.current &&
                     videoEl.duration &&
@@ -249,7 +335,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                     return;
                   }
                   setVideoReady(true);
-                  setVideoError('Video stream unavailable — open on Instagram');
+                  setVideoError('Stream unavailable — open Details or Instagram');
                 }}
                 className="w-full h-full object-cover"
               />
@@ -272,17 +358,26 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#222B35] bg-[#13181E]">
                     <Film className="h-5 w-5 text-[#E89D3C]" />
                   </div>
-                  <p className="text-[12px] font-medium text-[#F3F5F7] max-w-[220px]">
+                  <p className="text-[12px] font-medium text-[#F3F5F7] max-w-[230px]">
                     {videoError}
                   </p>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid={`videoradar-inline-retry-btn-${reel.shortcode}`}
+                      onClick={handleRetryInlinePlayback}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#13181E] border border-[#E89D3C]/60 text-[11px] font-semibold text-[#E89D3C] hover:bg-[#E89D3C]/10 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Retry</span>
+                    </button>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onOpenDetails(reel);
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#E89D3C] text-[#0B0E11] text-[11px] font-semibold cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#E89D3C] text-[#0B0E11] text-[11px] font-semibold cursor-pointer"
                     >
                       Open Details
                     </button>
@@ -291,7 +386,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] text-[11px] font-medium text-[#F3F5F7] hover:border-[#E89D3C]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#13181E] border border-[#222B35] text-[11px] font-medium text-[#F3F5F7] hover:border-[#E89D3C]"
                     >
                       <span>Instagram</span>
                       <ExternalLink className="w-3 h-3" />

@@ -4385,19 +4385,25 @@ async function selfHealReelFromParsedPost(
  *   so `<video>` starts playing in < 1 second even if R2 upload is unavailable.
  */
 export async function resolveReelStreamSource(
-  rawShortcode: string,
+  rawIdentifier: string,
   options?: {
     requireExistingInDb?: boolean;
     triggerBackgroundR2Cache?: boolean;
     forceFresh?: boolean;
+    urlHint?: string;
   },
   deps?: ReelsServiceDependencies
 ): Promise<
   | { mode: 'redirect'; redirectUrl: string; reel: GlobalReelRow }
   | { mode: 'proxy'; upstreamVideoUrl: string; reel: GlobalReelRow; fromEphemeralCache: boolean }
 > {
-  const shortcode = extractExactInstagramShortcode(rawShortcode);
-  if (!shortcode) {
+  const trimmedId = String(rawIdentifier || '').trim();
+  const parsedShortcodeFromId = extractExactInstagramShortcode(trimmedId);
+  const parsedShortcodeFromHint = options?.urlHint
+    ? extractExactInstagramShortcode(options.urlHint)
+    : null;
+
+  if (!trimmedId || trimmedId.length > 128 || !/^[A-Za-z0-9_-]+$/.test(trimmedId)) {
     throw new Error('Invalid Instagram Reel shortcode.');
   }
 
@@ -4405,18 +4411,48 @@ export async function resolveReelStreamSource(
   const nowMs = (deps?.nowMs ?? Date.now)();
   const nowIso = new Date(nowMs).toISOString();
 
-  const { data: existingRaw } = await supabase
-    .from('global_reels')
-    .select('*')
-    .eq('shortcode', shortcode)
-    .maybeSingle();
-  let existing = existingRaw as GlobalReelRow | null;
+  let existing: GlobalReelRow | null = null;
+  if (parsedShortcodeFromId) {
+    const { data: byShortcode } = await supabase
+      .from('global_reels')
+      .select('*')
+      .eq('shortcode', parsedShortcodeFromId)
+      .maybeSingle();
+    existing = (byShortcode as GlobalReelRow | null) ?? null;
+  }
+
+  // Fallback lookup by database `id` when caller passes a DB id instead of shortcode
+  if (!existing) {
+    try {
+      const { data: byDbId, error: byIdErr } = await supabase
+        .from('global_reels')
+        .select('*')
+        .eq('id', trimmedId)
+        .maybeSingle();
+      if (!byIdErr && byDbId) {
+        existing = byDbId as GlobalReelRow;
+      }
+    } catch {
+      // Table may key purely on shortcode without an `id` column
+    }
+  }
+
+  const shortcode =
+    existing?.shortcode || parsedShortcodeFromId || parsedShortcodeFromHint || null;
+  if (!shortcode) {
+    throw new Error('Invalid Instagram Reel shortcode.');
+  }
 
   if (!existing && options?.requireExistingInDb === true) {
     throw new Error('Reel not found in database.');
   }
 
-  if (!options?.forceFresh && existing && existing.video_cached === true && existing.video_r2_url) {
+  if (
+    !options?.forceFresh &&
+    existing &&
+    existing.video_cached !== false &&
+    existing.video_r2_url
+  ) {
     return {
       mode: 'redirect',
       redirectUrl: existing.video_r2_url,
@@ -4428,7 +4464,11 @@ export async function resolveReelStreamSource(
     clearEphemeralMediaVideoUrl(shortcode);
   }
 
-  const permalink = existing?.permalink || buildCanonicalReelPermalink(shortcode);
+  const safeUrlHint =
+    options?.urlHint && /^https:\/\/(www\.)?instagram\.com\//i.test(options.urlHint.trim())
+      ? options.urlHint.trim()
+      : null;
+  const permalink = existing?.permalink || safeUrlHint || buildCanonicalReelPermalink(shortcode);
   const ephemeral = getEphemeralMediaUrls(shortcode, nowMs);
   let upstreamVideoUrl = ephemeral.videoUrl || '';
   let resolvedThumbUrl = ephemeral.thumbUrl || '';
@@ -4436,9 +4476,14 @@ export async function resolveReelStreamSource(
   let parsedFromPost: ParsedScrapeCreatorsReel | null = null;
 
   if (!upstreamVideoUrl) {
+    const fastStreamDeps: ReelsServiceDependencies = {
+      ...(deps ?? {}),
+      scrapeTimeoutMs: deps?.scrapeTimeoutMs ?? 6_000,
+      scrapeMaxAttempts: deps?.scrapeMaxAttempts ?? 1,
+    };
     const postPayload = await fetchScrapeCreatorsJson(
       `/v1/instagram/post?url=${encodeURIComponent(permalink)}&cache_max_age=7d&include_play_count=true&download_media=false`,
-      deps
+      fastStreamDeps
     );
     const parsed = parseScrapeCreatorsPostPayload(postPayload, shortcode);
     if (!parsed || !parsed.videoSourceUrl) {
@@ -4453,7 +4498,10 @@ export async function resolveReelStreamSource(
       nowMs
     );
 
-    if (existing) {
+    // Self-heal metadata in background so video streaming starts immediately without blocking on DB writes
+    if (existing && !deps?.skipBackgroundWorkers) {
+      void selfHealReelFromParsedPost(supabase, existing, parsed, nowIso).catch(() => undefined);
+    } else if (existing) {
       existing = await selfHealReelFromParsedPost(supabase, existing, parsed, nowIso);
     }
   }

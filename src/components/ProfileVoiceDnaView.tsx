@@ -33,6 +33,8 @@ interface ProfileVoiceDnaViewProps {
   creatorProfile: CreatorProfile | null;
   activeBrand?: BrandProfile | null;
   onSaveBrandIdentity?: (identity: BrandIdentityProfile) => Promise<void> | void;
+  personalHelperName?: string;
+  onChangePersonalHelperName?: (nextName: string) => void;
   voiceDna: VoiceDnaProfile | null;
   onUpdateVoiceDna: (next: VoiceDnaProfile | null) => void;
   creatorMemory: CreatorMemoryStore | null;
@@ -60,6 +62,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   creatorProfile,
   activeBrand = null,
   onSaveBrandIdentity,
+  personalHelperName = 'AI Helper',
+  onChangePersonalHelperName,
   voiceDna,
   onUpdateVoiceDna,
   creatorMemory,
@@ -76,6 +80,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   const [brandDraft, setBrandDraft] = useState<BrandIdentityProfile>(() =>
     normalizeBrandIdentity(creatorProfile?.brandIdentity, creatorProfile, activeBrand)
   );
+  const [helperNameDraft, setHelperNameDraft] = useState<string>(personalHelperName);
   const [brandSavedAt, setBrandSavedAt] = useState<string | null>(null);
   const [isSavingBrand, setIsSavingBrand] = useState(false);
   const [brandSaveError, setBrandSaveError] = useState<string | null>(null);
@@ -83,6 +88,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   useEffect(() => {
     setBrandDraft(normalizeBrandIdentity(creatorProfile?.brandIdentity, creatorProfile, activeBrand));
   }, [creatorProfile, activeBrand]);
+
+  useEffect(() => {
+    setHelperNameDraft(personalHelperName);
+  }, [personalHelperName]);
 
   const activeNiche =
     creatorProfile?.radarProfile?.nicheLabel ||
@@ -121,6 +130,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
     setIsSavingBrand(true);
     setBrandSaveError(null);
     try {
+      if (onChangePersonalHelperName && helperNameDraft.trim() !== personalHelperName) {
+        onChangePersonalHelperName(helperNameDraft);
+      }
       await onSaveBrandIdentity(cleaned);
       setBrandSavedAt('Brand DNA saved & synced across AI Agent, Script Studio, and Video Analyzer.');
       window.setTimeout(() => setBrandSavedAt(null), 3500);
@@ -296,6 +308,31 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 className="w-full rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:border-[#E89D3C] focus:outline-none"
               />
             </label>
+
+            {onChangePersonalHelperName && (
+              <label className="block space-y-1.5 md:col-span-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-label text-[11px] font-bold uppercase tracking-[0.06em] text-[#8D99A6]">
+                    Personal AI Helper Name
+                  </span>
+                  <span className="text-[11px] text-[#64748B]">
+                    Appears in your top Daily Brief pill &amp; AI Agent context
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  maxLength={24}
+                  data-testid="brand-dna-helper-name-input"
+                  value={helperNameDraft}
+                  onChange={(e) => setHelperNameDraft(e.target.value)}
+                  onBlur={() => {
+                    onChangePersonalHelperName(helperNameDraft);
+                  }}
+                  placeholder="e.g. Poppy, Max, Tom, AI"
+                  className="w-full sm:max-w-xs rounded-[6px] border border-[#222B35] bg-[#0B0E11] px-3 py-2 text-[13px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:border-[#E89D3C] focus:outline-none"
+                />
+              </label>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

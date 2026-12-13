@@ -556,7 +556,7 @@ export interface VaultItem {
 }
 
 export type TemplateCategory =
-  | 'MR Signature'
+  | 'Creator Signature'
   | 'IG Reels / TikTok'
   | 'YouTube'
   | 'Carousels'

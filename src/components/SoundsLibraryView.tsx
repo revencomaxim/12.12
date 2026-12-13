@@ -38,6 +38,7 @@ import {
 import { formatCompactMetric, type GlobalReelItem } from '../types/reelsFeed';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
+import { splitIntoMasonryColumns, useIsDesktop } from '../hooks/useIsDesktop';
 import { SoundScrubber } from './SoundScrubber';
 
 interface SoundsLibraryViewProps {
@@ -420,6 +421,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
   onSelectReel,
   onAdaptSoundInStudio,
 }) => {
+  const isDesktop = useIsDesktop();
   const [tracks, setTracks] = useState<GlobalAudioTrackRow[]>([]);
   const [totalCached, setTotalCached] = useState<number>(0);
   const [sort, setSort] = useState<AudioLibrarySortMode>(mode === 'saved' ? 'saved' : 'trending');
@@ -645,7 +647,11 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
       };
 
       try {
-        const proxyUrl = `/api/audio/${encodeURIComponent(id)}/stream`;
+        const streamParams = new URLSearchParams();
+        if (track.title) streamParams.set('title', track.title);
+        if (track.artist) streamParams.set('artist', track.artist);
+        const streamQuery = streamParams.toString();
+        const proxyUrl = `/api/audio/${encodeURIComponent(id)}/stream${streamQuery ? `?${streamQuery}` : ''}`;
         try {
           await tryPlayUrl(proxyUrl);
         } catch (proxyErr) {
@@ -980,6 +986,11 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
     [tracks, includeOriginalAudio, mode, sort]
   );
 
+  const desktopColumns = useMemo(
+    () => splitIntoMasonryColumns(visibleTracks),
+    [visibleTracks]
+  );
+
   const handleToggleSave = useCallback(
     async (track: GlobalAudioTrackRow) => {
       const id = track.audio_id;
@@ -1040,9 +1051,16 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
 
     try {
       let audioBlob: Blob | null = null;
-      const res = await aiFetch(`/api/audio/${encodeURIComponent(id)}/download`, {
-        method: 'GET',
-      });
+      const dlParams = new URLSearchParams();
+      if (track.title) dlParams.set('title', track.title);
+      if (track.artist) dlParams.set('artist', track.artist);
+      const dlQuery = dlParams.toString();
+      const res = await aiFetch(
+        `/api/audio/${encodeURIComponent(id)}/download${dlQuery ? `?${dlQuery}` : ''}`,
+        {
+          method: 'GET',
+        }
+      );
       if (isValidAudioResponse(res)) {
         const candidateBlob = await res.blob();
         if (candidateBlob.size > 0 && !candidateBlob.type.toLowerCase().includes('json')) {
@@ -1793,8 +1811,8 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {visibleTracks.map((track) => {
+          {(() => {
+            const renderSoundCard = (track: GlobalAudioTrackRow) => {
               const isActive = activeTrackId === track.audio_id;
               return (
                 <SoundTrackCard
@@ -1827,8 +1845,30 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   onHotspotUpdated={handleHotspotUpdated}
                 />
               );
-            })}
-          </div>
+            };
+
+            if (isDesktop) {
+              return (
+                <div
+                  data-testid="sounds-desktop-masonry"
+                  className="grid grid-cols-2 gap-4 items-start"
+                >
+                  <div className="flex flex-col gap-4 min-w-0">
+                    {desktopColumns.left.map(renderSoundCard)}
+                  </div>
+                  <div className="flex flex-col gap-4 min-w-0">
+                    {desktopColumns.right.map(renderSoundCard)}
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div className="grid grid-cols-1 gap-3">
+                {visibleTracks.map(renderSoundCard)}
+              </div>
+            );
+          })()}
 
           {/* Subtle Bottom Prefetch Indicator (only visible if user reaches bottom while fetching or on network error) */}
           {(isLoadingMore || prefetchError) && (

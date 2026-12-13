@@ -1,0 +1,658 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Circle,
+  Clock,
+  Layers,
+  Pencil,
+  Plus,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import type {
+  CalendarPlanCategory,
+  CalendarPlanItem,
+  IdeaNote,
+  ReminderPreset,
+} from '../../types/script';
+import {
+  MAX_PERSONAL_HELPER_NAME_LENGTH,
+  sanitizePersonalHelperName,
+  type PersonalHelperBrief,
+  type PersonalHelperMove,
+} from '../../utils/personalHelperBrief';
+
+export interface PersonalHelperPillProps {
+  brief: PersonalHelperBrief;
+  dueNotes: IdeaNote[];
+  onRenameHelper: (nextName: string) => void;
+  onAskHelper: (brief: PersonalHelperBrief) => void;
+  onTriggerMove: (move: PersonalHelperMove) => void;
+  onToggleCalendarTask: (taskId: string, completed: boolean) => void;
+  onMoveTaskToToday: (taskId: string, todayKey: string) => void;
+  onMarkReminderDone: (noteId: string) => void;
+  onSnoozeReminder: (noteId: string, preset: ReminderPreset) => void;
+  onSendReminderToBrainstorm: (note: IdeaNote) => void;
+  onSendReminderToCarousel: (note: IdeaNote) => void;
+  onOpenNotes: () => void;
+  onOpenQuickNote: () => void;
+  onOpenCalendarDate: (dateKey: string) => void;
+}
+
+const CATEGORY_LABELS: Record<CalendarPlanCategory, string> = {
+  film: 'Film',
+  edit: 'Edit',
+  script: 'Script',
+  post: 'Post',
+  task: 'Task',
+};
+
+const CATEGORY_STYLES: Record<CalendarPlanCategory, string> = {
+  film: 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/30',
+  edit: 'bg-sky-500/15 text-sky-300 border-sky-400/25',
+  script: 'bg-violet-500/15 text-violet-300 border-violet-400/25',
+  post: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/25',
+  task: 'bg-white/[0.06] text-[#CBD5E1] border-white/[0.12]',
+};
+
+function formatReminderTime(iso?: string | null): string {
+  if (!iso) return 'Due now';
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return 'Due now';
+  const now = new Date();
+  const isSameDay =
+    dt.getFullYear() === now.getFullYear() &&
+    dt.getMonth() === now.getMonth() &&
+    dt.getDate() === now.getDate();
+  if (isSameDay) {
+    return dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  }
+  return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = ({
+  brief,
+  dueNotes,
+  onRenameHelper,
+  onAskHelper,
+  onTriggerMove,
+  onToggleCalendarTask,
+  onMoveTaskToToday,
+  onMarkReminderDone,
+  onSnoozeReminder,
+  onSendReminderToBrainstorm,
+  onSendReminderToCarousel,
+  onOpenNotes,
+  onOpenQuickNote,
+  onOpenCalendarDate,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [nameDraft, setNameDraft] = useState(brief.helperName);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!isRenaming) {
+      setNameDraft(brief.helperName);
+    }
+  }, [brief.helperName, isRenaming]);
+
+  useEffect(() => {
+    if (isRenaming) {
+      window.requestAnimationFrame(() => {
+        renameInputRef.current?.focus();
+        renameInputRef.current?.select();
+      });
+    }
+  }, [isRenaming]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!containerRef.current) return;
+      if (!containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+        setIsRenaming(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (isRenaming) {
+        event.stopPropagation();
+        setIsRenaming(false);
+        setNameDraft(brief.helperName);
+        return;
+      }
+      setOpen(false);
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, isRenaming, brief.helperName]);
+
+  const commitRename = () => {
+    const clean = sanitizePersonalHelperName(nameDraft);
+    onRenameHelper(clean);
+    setNameDraft(clean);
+    setIsRenaming(false);
+  };
+
+  const cancelRename = () => {
+    setNameDraft(brief.helperName);
+    setIsRenaming(false);
+  };
+
+  const visibleDueNotes = dueNotes.slice(0, 3);
+  const extraDueCount = Math.max(0, dueNotes.length - visibleDueNotes.length);
+  const hasTodayItems =
+    brief.carriedOverTasks.length > 0 ||
+    brief.todayTasks.length > 0 ||
+    visibleDueNotes.length > 0;
+
+  return (
+    <div
+      ref={containerRef}
+      className="hidden md:flex relative items-center justify-center pointer-events-auto"
+    >
+      {/* Stationary Centered Floating Glass Trigger Pill */}
+      <button
+        type="button"
+        data-testid="desktop-personal-helper-pill"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-label={`${brief.helperName} Daily Brief: ${brief.headlineCue}`}
+        onClick={() => {
+          setOpen((prev) => !prev);
+          if (open) setIsRenaming(false);
+        }}
+        className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 bg-[#111419]/80 backdrop-blur-xl border ${
+          open ? 'border-[#F59E0B]/55' : 'border-white/[0.11] hover:border-[#F59E0B]/45'
+        } shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70`}
+      >
+        <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+          {brief.hasUrgentPulse && (
+            <span className="absolute inline-flex h-full w-full rounded-full bg-[#F59E0B]/60 animate-ping motion-reduce:hidden" />
+          )}
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#F59E0B]" />
+        </span>
+
+        <span
+          data-testid="desktop-personal-helper-name"
+          className="text-[12px] font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap"
+        >
+          {brief.helperName}
+        </span>
+
+        <span className="text-[11px] text-white/30" aria-hidden="true">
+          ·
+        </span>
+
+        <span
+          data-testid="desktop-personal-helper-cue"
+          className="text-[12px] font-normal text-[#CBD5E1] max-w-[240px] lg:max-w-[340px] truncate"
+        >
+          {brief.headlineCue}
+        </span>
+
+        {brief.badgeCount > 0 && (
+          <span
+            data-testid="desktop-personal-helper-badge"
+            className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/35 font-mono text-[10px] font-semibold text-[#FBBF24] shrink-0"
+          >
+            {brief.badgeCount}
+          </span>
+        )}
+
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-[#94A3B8] shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180 text-[#F59E0B]' : ''
+          }`}
+        />
+      </button>
+
+      {/* Focused Daily Brief Popover */}
+      {open && (
+        <div
+          role="dialog"
+          aria-label={`${brief.helperName} Daily Brief`}
+          data-testid="desktop-personal-helper-popover"
+          className="absolute left-1/2 -translate-x-1/2 top-[calc(100%+10px)] z-[65] w-[460px] max-w-[calc(100vw-32px)] max-h-[min(76vh,620px)] overflow-y-auto rounded-2xl bg-[#111419]/95 backdrop-blur-2xl border border-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.72)] text-left"
+        >
+          {/* 1. Helper Identity & Quick Chat Header */}
+          <div className="sticky top-0 z-10 px-4 py-3.5 bg-[#111419]/95 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {isRenaming ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    commitRename();
+                  }}
+                  className="flex items-center gap-1.5"
+                >
+                  <input
+                    ref={renameInputRef}
+                    type="text"
+                    value={nameDraft}
+                    maxLength={MAX_PERSONAL_HELPER_NAME_LENGTH}
+                    data-testid="helper-rename-input"
+                    aria-label="Personal AI Helper Name"
+                    placeholder="e.g. Poppy, Max, Tom, AI"
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    className="w-40 rounded-lg bg-[#0B0D10] border border-[#F59E0B]/55 px-2.5 py-1 text-[13px] font-medium text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#F59E0B]"
+                  />
+                  <button
+                    type="submit"
+                    data-testid="helper-rename-save-btn"
+                    className="inline-flex items-center justify-center h-7 px-2.5 rounded-lg bg-[#F59E0B] text-[#0B0D10] text-[11px] font-semibold hover:bg-[#FBBF24] transition-colors cursor-pointer"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelRename}
+                    aria-label="Cancel rename"
+                    className="inline-flex items-center justify-center h-7 w-7 rounded-lg bg-white/[0.05] text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              ) : (
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-[#F59E0B] shrink-0" />
+                    <h2 className="text-[14px] font-semibold text-[#F8FAFC] truncate">
+                      {brief.helperName}
+                    </h2>
+                    <button
+                      type="button"
+                      data-testid="helper-rename-btn"
+                      onClick={() => {
+                        setNameDraft(brief.helperName);
+                        setIsRenaming(true);
+                      }}
+                      title="Rename your AI helper"
+                      aria-label="Rename your AI helper"
+                      className="inline-flex items-center justify-center h-6 w-6 rounded-md text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#94A3B8] mt-0.5 pl-3.5">
+                    Daily Brief · {brief.dateLabel}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              data-testid="helper-ask-ai-btn"
+              onClick={() => {
+                setOpen(false);
+                setIsRenaming(false);
+                onAskHelper(brief);
+              }}
+              className="inline-flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-[12px] font-semibold transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Ask {brief.helperName}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="p-4 space-y-4">
+            {/* 2. Next Best Move (Max 2 Concrete Actions) */}
+            {brief.nextBestMoves.length > 0 && (
+              <section aria-label="Next Best Move" className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#94A3B8]">
+                    Next Best Move
+                  </span>
+                  {brief.readyScriptsCount > 0 && (
+                    <span className="font-mono text-[10px] text-[#FBBF24]">
+                      {brief.readyScriptsCount} ready to film
+                    </span>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  {brief.nextBestMoves.map((move) => (
+                    <div
+                      key={move.id}
+                      className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] border border-white/[0.08] hover:border-[#F59E0B]/30 px-3.5 py-2.5 transition-colors"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[12.5px] font-medium text-[#F8FAFC] truncate">
+                          {move.title}
+                        </div>
+                        <div className="text-[11px] text-[#94A3B8] truncate mt-0.5">
+                          {move.detail}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpen(false);
+                          setIsRenaming(false);
+                          onTriggerMove(move);
+                        }}
+                        className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/35 text-[11px] font-semibold text-[#FBBF24] transition-colors cursor-pointer"
+                      >
+                        <span>{move.ctaLabel}</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* 3. Today's Reminders & Schedule */}
+            <section aria-label="Today's Reminders and Schedule" className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#94A3B8]">
+                  Today&apos;s Reminders &amp; Schedule
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setIsRenaming(false);
+                    onOpenQuickNote();
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3 h-3 text-[#F59E0B]" />
+                  <span>Quick Note</span>
+                </button>
+              </div>
+
+              {!hasTodayItems ? (
+                <div className="rounded-xl bg-white/[0.025] border border-white/[0.06] px-3.5 py-3 flex items-center justify-between gap-3">
+                  <p className="text-[12px] text-[#94A3B8]">
+                    All clear for today — no due reminders or open tasks.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      setIsRenaming(false);
+                      onOpenCalendarDate(brief.todayKey);
+                    }}
+                    className="shrink-0 text-[11px] font-medium text-[#FBBF24] hover:text-[#FDE68A] transition-colors cursor-pointer"
+                  >
+                    Plan Today →
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {/* Carried Over Calendar Tasks */}
+                  {brief.carriedOverTasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      carriedOver
+                      onToggle={() => onToggleCalendarTask(task.id, !task.completed)}
+                      onMoveToToday={() => onMoveTaskToToday(task.id, brief.todayKey)}
+                    />
+                  ))}
+
+                  {/* Today's Calendar Tasks */}
+                  {brief.todayTasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      onToggle={() => onToggleCalendarTask(task.id, !task.completed)}
+                    />
+                  ))}
+
+                  {/* Due Quick Note Reminders (100% parity with existing actions) */}
+                  {visibleDueNotes.map((note) => (
+                    <div
+                      key={note.id}
+                      data-testid={`helper-due-reminder-${note.id}`}
+                      className="rounded-xl bg-[#F59E0B]/[0.06] border border-[#F59E0B]/25 px-3 py-2.5 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <Clock className="w-3 h-3 text-[#F59E0B] shrink-0" />
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#FBBF24]">
+                              Reminder · {formatReminderTime(note.remindAt)}
+                            </span>
+                          </div>
+                          <div className="text-[12.5px] font-medium text-[#F8FAFC] truncate mt-0.5">
+                            {note.title || note.content.slice(0, 64)}
+                          </div>
+                          {note.title && note.content && (
+                            <p className="text-[11px] text-[#94A3B8] line-clamp-1 mt-0.5">
+                              {note.content}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onMarkReminderDone(note.id)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/25 text-[11px] font-medium text-emerald-300 transition-colors cursor-pointer"
+                        >
+                          <Check className="w-3 h-3" />
+                          <span>Mark Done</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onSnoozeReminder(note.id, '1h')}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] font-medium text-[#CBD5E1] transition-colors cursor-pointer"
+                        >
+                          <span>Snooze 1h</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onSnoozeReminder(note.id, 'tomorrow_9am')}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] font-medium text-[#CBD5E1] transition-colors cursor-pointer"
+                        >
+                          <span>Tomorrow</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false);
+                            setIsRenaming(false);
+                            onSendReminderToBrainstorm(note);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#F59E0B]/15 hover:bg-[#F59E0B]/25 border border-[#F59E0B]/30 text-[11px] font-medium text-[#FBBF24] transition-colors cursor-pointer"
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          <span>Build in Brainstorm</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false);
+                            setIsRenaming(false);
+                            onSendReminderToCarousel(note);
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11px] font-medium text-[#CBD5E1] transition-colors cursor-pointer"
+                        >
+                          <Layers className="w-3 h-3" />
+                          <span>Send to Carousels</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  {extraDueCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        setIsRenaming(false);
+                        onOpenNotes();
+                      }}
+                      className="w-full text-center py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.07] text-[11.5px] font-medium text-[#FBBF24] transition-colors cursor-pointer"
+                    >
+                      +{extraDueCount} more due in Notes →
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* 4. Tomorrow's Heads-Up */}
+            <section aria-label="Tomorrow's Heads-Up" className="space-y-2 pt-2 border-t border-white/[0.07]">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#94A3B8]">
+                  Tomorrow&apos;s Heads-Up
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setIsRenaming(false);
+                    onOpenCalendarDate(brief.tomorrowKey);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer"
+                >
+                  <Calendar className="w-3 h-3 text-[#F59E0B]" />
+                  <span>Open Timeline</span>
+                </button>
+              </div>
+
+              {brief.tomorrowTasks.length === 0 ? (
+                <div className="rounded-xl bg-white/[0.025] border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-[12px] text-[#94A3B8]">
+                    Nothing scheduled for tomorrow yet
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="helper-schedule-tomorrow-btn"
+                    onClick={() => {
+                      setOpen(false);
+                      setIsRenaming(false);
+                      onOpenCalendarDate(brief.tomorrowKey);
+                    }}
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-[11px] font-semibold text-[#F8FAFC] transition-colors cursor-pointer"
+                  >
+                    <span>Schedule Tomorrow →</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {brief.tomorrowTasks.slice(0, 4).map((task) => {
+                    const cat = task.category || 'task';
+                    return (
+                      <div
+                        key={task.id}
+                        className="flex items-center justify-between gap-2.5 rounded-lg bg-white/[0.025] border border-white/[0.06] px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-semibold ${CATEGORY_STYLES[cat]}`}
+                          >
+                            {CATEGORY_LABELS[cat]}
+                          </span>
+                          <span className="text-[12px] text-[#E2E8F0] truncate">
+                            {task.title}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {brief.tomorrowTasks.length > 4 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        setIsRenaming(false);
+                        onOpenCalendarDate(brief.tomorrowKey);
+                      }}
+                      className="text-[11px] font-medium text-[#94A3B8] hover:text-[#FBBF24] transition-colors cursor-pointer pl-1"
+                    >
+                      +{brief.tomorrowTasks.length - 4} more on tomorrow&apos;s timeline →
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+interface TaskRowProps {
+  task: CalendarPlanItem;
+  carriedOver?: boolean;
+  onToggle: () => void;
+  onMoveToToday?: () => void;
+}
+
+const TaskRow: React.FC<TaskRowProps> = ({
+  task,
+  carriedOver = false,
+  onToggle,
+  onMoveToToday,
+}) => {
+  const cat = task.category || 'task';
+  return (
+    <div className="flex items-center justify-between gap-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={task.completed ? `Mark "${task.title}" incomplete` : `Complete "${task.title}"`}
+          className="shrink-0 text-[#94A3B8] hover:text-[#F59E0B] transition-colors cursor-pointer"
+        >
+          {task.completed ? (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          ) : (
+            <Circle className="w-4 h-4" />
+          )}
+        </button>
+        <div className="min-w-0 flex-1">
+          <div
+            className={`text-[12.5px] truncate ${
+              task.completed ? 'line-through text-[#64748B]' : 'text-[#F8FAFC]'
+            }`}
+          >
+            {task.title}
+          </div>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <span
+              className={`px-1.5 py-0.2 rounded border text-[9.5px] font-semibold ${CATEGORY_STYLES[cat]}`}
+            >
+              {CATEGORY_LABELS[cat]}
+            </span>
+            {carriedOver && (
+              <span className="px-1.5 py-0.2 rounded border border-[#F59E0B]/30 bg-[#F59E0B]/10 text-[9.5px] font-semibold text-[#FBBF24]">
+                Carried Over
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {carriedOver && onMoveToToday && (
+        <button
+          type="button"
+          onClick={onMoveToToday}
+          className="shrink-0 px-2 py-1 rounded-md bg-white/[0.05] hover:bg-[#F59E0B]/15 border border-white/[0.09] hover:border-[#F59E0B]/35 text-[10.5px] font-medium text-[#CBD5E1] hover:text-[#FBBF24] transition-colors cursor-pointer"
+        >
+          Move to Today
+        </button>
+      )}
+    </div>
+  );
+};

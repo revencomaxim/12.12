@@ -116,7 +116,7 @@ export const AiSkillTrainerModal: React.FC<AiSkillTrainerModalProps> = ({
           brief: cleanBrief,
           referenceUrls: urls,
           scope,
-          brandName: activeBrand?.name || 'MR',
+          brandName: activeBrand?.name || 'My Workspace',
           brandVoice: activeBrand
             ? `${activeBrand.voiceSummary || ''} ${activeBrand.speakingStyle || ''}`.trim()
             : '',

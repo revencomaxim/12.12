@@ -1,4 +1,4 @@
-import { db } from './index.ts';
+import { db, isCloudSqlConfigured } from './index.ts';
 import { users } from './schema.ts';
 
 export async function getOrCreateUser(
@@ -12,6 +12,16 @@ export async function getOrCreateUser(
     const cleanEmail = (email || `${cleanUid}@users.local`).trim().slice(0, 320);
     const cleanName = displayName.trim().slice(0, 160);
     const cleanPhoto = photoUrl.trim().slice(0, 1024);
+
+    if (!isCloudSqlConfigured()) {
+      return {
+        uid: cleanUid,
+        email: cleanEmail,
+        displayName: cleanName,
+        photoUrl: cleanPhoto,
+        updatedAt: new Date(),
+      };
+    }
 
     const result = await db
       .insert(users)

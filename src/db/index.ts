@@ -6,7 +6,86 @@ declare global {
   var _postgresPool: Pool | undefined;
 }
 
+export function isCloudSqlConfigured(): boolean {
+  return Boolean(
+    process.env.SQL_HOST &&
+      process.env.SQL_USER &&
+      process.env.SQL_PASSWORD &&
+      process.env.SQL_DB_NAME
+  );
+}
+
+function createMockPool(): Pool {
+  const emptyResult = { rows: [], rowCount: 0 };
+  const mockClient = {
+    query: async () => emptyResult,
+    release: () => {},
+  };
+  return {
+    query: async () => emptyResult,
+    connect: async () => mockClient,
+    end: async () => {},
+    on: () => mockClient,
+  } as unknown as Pool;
+}
+
+function createMockDrizzleDb(): ReturnType<typeof drizzle<typeof schema>> {
+  const createChain = (resolvedValue: unknown = []): unknown => {
+    const fn = () => createChain(resolvedValue);
+    return new Proxy(fn, {
+      get(_target, prop) {
+        if (prop === 'then') {
+          return (resolve: (val: unknown) => void, reject?: (err: unknown) => void) =>
+            Promise.resolve(resolvedValue).then(resolve, reject);
+        }
+        if (prop === 'catch') {
+          return (reject: (err: unknown) => void) => Promise.resolve(resolvedValue).catch(reject);
+        }
+        if (prop === 'finally') {
+          return (cb: () => void) => Promise.resolve(resolvedValue).finally(cb);
+        }
+        if (
+          prop === 'findMany' ||
+          prop === 'findFirst' ||
+          prop === 'findUnique'
+        ) {
+          return async () => (prop === 'findMany' ? [] : null);
+        }
+        if (prop === 'create' || prop === 'update') {
+          return async (d?: { data?: unknown }) => d?.data ?? {};
+        }
+        if (prop === 'delete') {
+          return async () => ({});
+        }
+        return () => createChain(resolvedValue);
+      },
+    });
+  };
+
+  return new Proxy({} as ReturnType<typeof drizzle<typeof schema>>, {
+    get(_target, prop) {
+      if (prop === 'then' || prop === 'catch' || prop === 'finally') {
+        return undefined;
+      }
+      if (prop === 'query') {
+        return new Proxy(
+          {},
+          {
+            get() {
+              return createChain([]);
+            },
+          }
+        );
+      }
+      return () => createChain([]);
+    },
+  });
+}
+
 export const createPool = () => {
+  if (!isCloudSqlConfigured()) {
+    return createMockPool();
+  }
   if (!global._postgresPool) {
     global._postgresPool = new Pool({
       host: process.env.SQL_HOST,
@@ -25,17 +104,21 @@ export const createPool = () => {
   return global._postgresPool;
 };
 
-export function isCloudSqlConfigured(): boolean {
-  return Boolean(
-    process.env.SQL_HOST &&
-      process.env.SQL_USER &&
-      process.env.SQL_PASSWORD &&
-      process.env.SQL_DB_NAME
-  );
+let db: ReturnType<typeof drizzle<typeof schema>>;
+try {
+  if (!isCloudSqlConfigured()) {
+    console.warn('[AI Studio] Cloud SQL not configured — using mock database');
+    db = createMockDrizzleDb();
+  } else {
+    const pool = createPool();
+    db = drizzle(pool, { schema });
+  }
+} catch {
+  console.warn('[AI Studio] Database not connected — using mock');
+  db = createMockDrizzleDb();
 }
-
 const pool = createPool();
-export const db = drizzle(pool, { schema });
+export { db };
 
 export async function closeDatabasePool(): Promise<void> {
   if (!global._postgresPool) return;

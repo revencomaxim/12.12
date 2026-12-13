@@ -1,0 +1,1769 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  AlignLeft,
+  ArrowRight,
+  CalendarPlus,
+  Camera,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCopy,
+  Clock,
+  Edit3,
+  ExternalLink,
+  Eye,
+  Film,
+  Heart,
+  Instagram,
+  Loader2,
+  MessageCircle,
+  MessageSquare,
+  MoreHorizontal,
+  Play,
+  RefreshCw,
+  Send,
+  Sparkles,
+  Upload,
+  X,
+} from 'lucide-react';
+import { LAYER_CLASS } from '../utils/layerScale';
+import { getProxiedImageUrl } from '../utils/mediaProxy';
+import { aiFetch } from '../utils/aiClientUtils';
+import { AutoResizeTextarea } from './AutoResizeTextarea';
+import { formatTakenAtLabel } from '../utils/instagramEnrichmentPipeline';
+import {
+  filterPulsePostsByTimeline,
+  formatPulseWindowDateRange,
+  matchImportedViewEntriesToPosts,
+  normalizePulseTimelineWindow,
+  parseImportedViewsPayload,
+  parseVerifiedViewsInput,
+  type ImportedViewEntry,
+  type InstagramBoardSuggestion,
+  type InstagramDailyPulseState,
+  type InstagramPulsePost,
+  type InstagramPulseReminder,
+  type PulseTimelineWindow,
+} from '../utils/instagramPulseUtils';
+import {
+  buildConsolidatedNextMoves,
+  buildPulseReelGlobalItem,
+  computePulseSignals,
+  dedupePulseReels,
+  getPulsePostDisplayTitle,
+  sortAndFilterPulseReels,
+  type PulseReelSortOption,
+} from '../utils/pulseAnalytics';
+import type { GlobalReelItem } from '../types/reelsFeed';
+import type { ScriptBlueprint } from '../types/script';
+
+export interface DesktopChannelPulseHubProps {
+  pulseState: InstagramDailyPulseState;
+  isSyncing: boolean;
+  error: string | null;
+  connectedIgHandle?: string | null;
+  vaultScripts: ScriptBlueprint[];
+  onChangeInstagramUrl: (nextUrl: string) => void;
+  onToggleAutoSyncDaily: (enabled: boolean) => void;
+  onChangeTimelineWindow?: (timelineWindow: PulseTimelineWindow) => void;
+  onSyncNow: (overrideUrl?: string, options?: { forceRefresh?: boolean }) => Promise<void>;
+  onScheduleReminder: (reminder: InstagramPulseReminder) => void;
+  onScheduleAllReminders: (reminders: InstagramPulseReminder[]) => void;
+  onDropSuggestionToBoard: (suggestion: InstagramBoardSuggestion) => void;
+  onDropAllSuggestionsToBoard: (suggestions: InstagramBoardSuggestion[]) => void;
+  onOpenBoardTab: () => void;
+  onUpdatePostVerifiedViews?: (shortcode: string, exactViews: number | null) => void;
+  onApplyBulkVerifiedViews?: (viewsMap: Record<string, number>) => void;
+  onPlayReel: (reel: GlobalReelItem) => void;
+  onReplicateReel: (reel: GlobalReelItem) => void;
+}
+
+function fmtNum(val: number): string {
+  if (!Number.isFinite(val)) return '0';
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
+  if (val >= 1_000) return `${(val / 1_000).toFixed(1)}K`;
+  return String(Math.round(val));
+}
+
+function fmtDelta(val: number): string | null {
+  if (!Number.isFinite(val) || val === 0) return null;
+  return `${val > 0 ? '+' : ''}${fmtNum(val)}`;
+}
+
+function extractCleanHandle(raw?: string | null): string {
+  if (!raw) return '';
+  return raw
+    .trim()
+    .replace(/^https?:\/\/(?:www\.)?instagram\.com\//i, '')
+    .replace(/^@+/, '')
+    .split(/[/?#]/)[0]
+    .trim();
+}
+
+function formatLastSyncedLabel(syncedAt?: string | null, dateKey?: string | null): string {
+  if (syncedAt) {
+    const ms = Date.parse(syncedAt);
+    if (Number.isFinite(ms)) {
+      const diffMins = Math.max(0, Math.round((Date.now() - ms) / 60000));
+      if (diffMins < 1) return 'Synced just now';
+      if (diffMins < 60) return `Synced ${diffMins}m ago`;
+      const diffHrs = Math.round(diffMins / 60);
+      if (diffHrs < 24) return `Synced ${diffHrs}h ago`;
+      return `Synced ${new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+    }
+  }
+  return dateKey ? `Synced ${dateKey}` : 'Not synced yet';
+}
+
+const DESKTOP_RANGE_OPTIONS: Array<{ id: PulseTimelineWindow; label: string }> = [
+  { id: '7d', label: '7D' },
+  { id: '30d', label: '30D' },
+  { id: 'last10', label: 'Last 10' },
+  { id: 'last25', label: 'Last 25' },
+  { id: 'all', label: 'All' },
+];
+
+const SORT_OPTIONS: Array<{ id: PulseReelSortOption; label: string }> = [
+  { id: 'latest', label: 'Latest' },
+  { id: 'views', label: 'Most Views' },
+  { id: 'outlier', label: 'Highest Outlier' },
+  { id: 'likes', label: 'Most Likes' },
+];
+
+export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
+  pulseState,
+  isSyncing,
+  error,
+  connectedIgHandle,
+  vaultScripts,
+  onChangeInstagramUrl,
+  onToggleAutoSyncDaily,
+  onChangeTimelineWindow,
+  onSyncNow,
+  onScheduleReminder,
+  onScheduleAllReminders,
+  onDropSuggestionToBoard,
+  onDropAllSuggestionsToBoard,
+  onOpenBoardTab,
+  onUpdatePostVerifiedViews,
+  onApplyBulkVerifiedViews,
+  onPlayReel,
+  onReplicateReel,
+}) => {
+  const snapshot = pulseState.latestSnapshot;
+  const analysis = pulseState.latestAnalysis;
+
+  const initialHandle = extractCleanHandle(
+    snapshot?.username || pulseState.instagramUrlOrHandle || connectedIgHandle || ''
+  );
+
+  const [isEditingHandle, setIsEditingHandle] = useState(false);
+  const [handleDraft, setHandleDraft] = useState(
+    pulseState.instagramUrlOrHandle || connectedIgHandle || snapshot?.username || ''
+  );
+  const [handleValidationError, setHandleValidationError] = useState<string | null>(null);
+
+  const [localTimelineWindow, setLocalTimelineWindow] = useState<PulseTimelineWindow>(() =>
+    normalizePulseTimelineWindow(pulseState.timelineWindow)
+  );
+  const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importPasteText, setImportPasteText] = useState('');
+  const [isScanningViews, setIsScanningViews] = useState(false);
+  const [importFeedback, setImportFeedback] = useState<string | null>(null);
+  const [copiedHelper, setCopiedHelper] = useState(false);
+
+  const [aiBreakdownOpen, setAiBreakdownOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<PulseReelSortOption>('latest');
+  const [winnersOnly, setWinnersOnly] = useState(false);
+  const [showAllMoves, setShowAllMoves] = useState(false);
+
+  const [editingViewsShortcode, setEditingViewsShortcode] = useState<string | null>(null);
+  const [viewsDraftInput, setViewsDraftInput] = useState('');
+  const [brokenThumbSet, setBrokenThumbSet] = useState<Record<string, boolean>>({});
+
+  const overflowMenuRef = useRef<HTMLDivElement | null>(null);
+  const screenshotInputRef = useRef<HTMLInputElement | null>(null);
+  const handleInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const incoming = pulseState.instagramUrlOrHandle || connectedIgHandle || snapshot?.username || '';
+    if (incoming && !isEditingHandle) {
+      setHandleDraft(incoming);
+    }
+  }, [pulseState.instagramUrlOrHandle, connectedIgHandle, snapshot?.username, isEditingHandle]);
+
+  useEffect(() => {
+    if (pulseState.timelineWindow) {
+      setLocalTimelineWindow(normalizePulseTimelineWindow(pulseState.timelineWindow));
+    }
+  }, [pulseState.timelineWindow]);
+
+  useEffect(() => {
+    if (!overflowMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (overflowMenuRef.current && !overflowMenuRef.current.contains(e.target as Node)) {
+        setOverflowMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOverflowMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [overflowMenuOpen]);
+
+  const activeTimelineWindow = normalizePulseTimelineWindow(
+    onChangeTimelineWindow ? pulseState.timelineWindow : localTimelineWindow
+  );
+
+  const handleSelectWindow = (next: PulseTimelineWindow) => {
+    setLocalTimelineWindow(next);
+    onChangeTimelineWindow?.(next);
+  };
+
+  const cleanHandle = extractCleanHandle(
+    snapshot?.username || pulseState.instagramUrlOrHandle || connectedIgHandle || ''
+  );
+
+  // Deduplicate BEFORE window filtering, KPI math, Winner Spotlight, Signals, or Grid rendering
+  const dedupedAllPosts = useMemo(
+    () => dedupePulseReels(snapshot?.recentPosts || []),
+    [snapshot?.recentPosts]
+  );
+
+  const windowedDedupedPosts = useMemo(
+    () => filterPulsePostsByTimeline(dedupedAllPosts, activeTimelineWindow),
+    [dedupedAllPosts, activeTimelineWindow]
+  );
+
+  const analytics = useMemo(
+    () => computePulseSignals(windowedDedupedPosts, snapshot?.followersCount || 0),
+    [windowedDedupedPosts, snapshot?.followersCount]
+  );
+
+  const displayedGridPosts = useMemo(
+    () =>
+      sortAndFilterPulseReels(
+        analytics.reels,
+        analytics.outlierRatioByShortcode,
+        sortBy,
+        winnersOnly
+      ),
+    [analytics.reels, analytics.outlierRatioByShortcode, sortBy, winnersOnly]
+  );
+
+  const winnerCount = useMemo(
+    () =>
+      analytics.reels.filter((p) => {
+        const ratio = analytics.outlierRatioByShortcode[p.shortcode];
+        return typeof ratio === 'number' && ratio >= 1.5;
+      }).length,
+    [analytics.reels, analytics.outlierRatioByShortcode]
+  );
+
+  const windowDateRange = useMemo(
+    () => formatPulseWindowDateRange(analytics.reels),
+    [analytics.reels]
+  );
+
+  const activeRangeLabel =
+    DESKTOP_RANGE_OPTIONS.find((o) => o.id === activeTimelineWindow)?.label ||
+    (activeTimelineWindow === 'last5' ? 'Last 5' : '30D');
+
+  const linkedScriptIds = useMemo(
+    () => new Set((vaultScripts || []).map((s) => s.id)),
+    [vaultScripts]
+  );
+
+  const scheduledSet = useMemo(
+    () => new Set(pulseState.scheduledReminderIds || []),
+    [pulseState.scheduledReminderIds]
+  );
+  const droppedSet = useMemo(
+    () => new Set(pulseState.droppedSuggestionIds || []),
+    [pulseState.droppedSuggestionIds]
+  );
+
+  const allNextMoves = useMemo(
+    () => buildConsolidatedNextMoves(analysis, scheduledSet, droppedSet),
+    [analysis, scheduledSet, droppedSet]
+  );
+  const visibleNextMoves = showAllMoves ? allNextMoves : allNextMoves.slice(0, 3);
+  const unscheduledReminders = useMemo(
+    () => (analysis?.reminders || []).filter((r) => !scheduledSet.has(r.id)),
+    [analysis?.reminders, scheduledSet]
+  );
+  const undroppedSuggestions = useMemo(
+    () => (analysis?.boardSuggestions || []).filter((s) => !droppedSet.has(s.id)),
+    [analysis?.boardSuggestions, droppedSet]
+  );
+
+  const igReelsGridUrl =
+    cleanHandle && /^[A-Za-z0-9._]{2,35}$/.test(cleanHandle)
+      ? `https://www.instagram.com/${encodeURIComponent(cleanHandle)}/reels/`
+      : '';
+
+  const submitHandleAndSync = (rawInput: string, options?: { forceRefresh?: boolean }) => {
+    const trimmed = rawInput.trim();
+    const cleaned = extractCleanHandle(trimmed);
+    if (!cleaned) {
+      setHandleValidationError('Enter an Instagram @handle or profile URL before syncing.');
+      handleInputRef.current?.focus();
+      return;
+    }
+    setHandleValidationError(null);
+    setIsEditingHandle(false);
+    onChangeInstagramUrl(trimmed);
+    void onSyncNow(trimmed, options);
+  };
+
+  const handleSyncPrimaryClick = () => {
+    const target = (isEditingHandle ? handleDraft : cleanHandle || handleDraft).trim();
+    if (!target) {
+      setIsEditingHandle(true);
+      setHandleValidationError('Enter an Instagram @handle or profile URL before syncing.');
+      setTimeout(() => handleInputRef.current?.focus(), 0);
+      return;
+    }
+    submitHandleAndSync(target);
+  };
+
+  const openViewsEditor = (post: InstagramPulsePost) => {
+    if (!onUpdatePostVerifiedViews) return;
+    setEditingViewsShortcode(post.shortcode);
+    setViewsDraftInput(
+      typeof post.viewCount === 'number' && post.viewCount > 0 ? String(post.viewCount) : ''
+    );
+  };
+
+  const commitViewsEdit = (shortcode: string) => {
+    if (!onUpdatePostVerifiedViews) {
+      setEditingViewsShortcode(null);
+      return;
+    }
+    const trimmed = viewsDraftInput.trim();
+    if (!trimmed) {
+      onUpdatePostVerifiedViews(shortcode, null);
+      setEditingViewsShortcode(null);
+      return;
+    }
+    const parsed = parseVerifiedViewsInput(trimmed);
+    if (parsed !== null) {
+      onUpdatePostVerifiedViews(shortcode, parsed);
+    }
+    setEditingViewsShortcode(null);
+  };
+
+  const applyImportedEntries = (entries: ImportedViewEntry[]) => {
+    const nextMap = matchImportedViewEntriesToPosts(entries, dedupedAllPosts);
+    const matchedCount = Object.keys(nextMap).length;
+    if (matchedCount === 0) {
+      setImportFeedback(
+        'Found view numbers, but could not match them to synced Reels. Click any view counter below to enter exact views directly.'
+      );
+      return;
+    }
+    if (onApplyBulkVerifiedViews) {
+      onApplyBulkVerifiedViews(nextMap);
+    } else if (onUpdatePostVerifiedViews) {
+      for (const [sc, views] of Object.entries(nextMap)) {
+        onUpdatePostVerifiedViews(sc, views);
+      }
+    }
+    setImportFeedback(`Applied verified views to ${matchedCount} Reel${matchedCount === 1 ? '' : 's'}.`);
+    setImportPasteText('');
+  };
+
+  const handleImportTextOrJson = async () => {
+    const raw = importPasteText.trim();
+    if (!raw) return;
+    if (!snapshot || dedupedAllPosts.length === 0) {
+      setImportFeedback('Sync your Instagram channel first so we can match these Reels.');
+      return;
+    }
+    setImportFeedback(null);
+    const localMap = parseImportedViewsPayload(raw, dedupedAllPosts);
+    const localEntries: ImportedViewEntry[] = Object.entries(localMap).map(([shortcode, viewCount]) => ({
+      shortcode,
+      viewCount,
+    }));
+    if (localEntries.length > 0) {
+      applyImportedEntries(localEntries);
+      return;
+    }
+    setIsScanningViews(true);
+    try {
+      const resp = await aiFetch('/api/instagram/import-views-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rawText: raw,
+          knownPosts: dedupedAllPosts.map((p) => ({
+            shortcode: p.shortcode,
+            title: p.title,
+            caption: p.caption,
+            likeCount: p.likeCount,
+          })),
+        }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as {
+        entries?: ImportedViewEntry[];
+        error?: string;
+      };
+      if (!resp.ok) throw new Error(data.error || 'Could not parse views.');
+      if (!data.entries || data.entries.length === 0) {
+        setImportFeedback('No Reel view numbers detected. Paste lines like "Reel URL -> 14.2K views" or upload a screenshot.');
+      } else {
+        applyImportedEntries(data.entries);
+      }
+    } catch (err) {
+      setImportFeedback(err instanceof Error ? err.message : 'Unable to scan pasted text.');
+    } finally {
+      setIsScanningViews(false);
+    }
+  };
+
+  const handleScanScreenshotFile = async (file: File) => {
+    if (!file) return;
+    setImportFeedback(null);
+    setIsScanningViews(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const base64 = dataUrl.split(',')[1] || '';
+      const resp = await aiFetch('/api/instagram/import-views-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: base64,
+          mimeType: file.type || 'image/png',
+          knownPosts: dedupedAllPosts.map((p) => ({
+            shortcode: p.shortcode,
+            title: p.title,
+            caption: p.caption,
+            likeCount: p.likeCount,
+          })),
+        }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as {
+        entries?: ImportedViewEntry[];
+        error?: string;
+      };
+      if (!resp.ok) throw new Error(data.error || 'Could not read screenshot.');
+      if (!data.entries || data.entries.length === 0) {
+        setImportFeedback('No Reel views detected in that screenshot. Try uploading your /reels/ grid tab.');
+      } else {
+        applyImportedEntries(data.entries);
+      }
+    } catch (err) {
+      setImportFeedback(err instanceof Error ? err.message : 'Unable to scan screenshot.');
+    } finally {
+      setIsScanningViews(false);
+    }
+  };
+
+  const handleCopyBrowserSyncSnippet = () => {
+    const snippet = `(() => { const seen = new Set(); const out = []; for (const a of document.querySelectorAll('a[href*="/reel/"],a[href*="/reels/"]')) { const m = (a.href || '').match(/\\/reels?\\/([A-Za-z0-9_-]{5,32})/); if (!m || seen.has(m[1])) continue; seen.add(m[1]); const raw = (a.innerText || a.parentElement?.innerText || '').trim().replace(/\\s+/g, ' '); const cnt = raw.match(/\\b([0-9][0-9.,]*\\s*[kKmM]?)\\b/); if (cnt) out.push(m[1] + ' ' + cnt[1]); } const payload = out.join('\\n'); if (!payload) { alert('No Reel views found on this page. Open instagram.com/YOURHANDLE/reels/ first.'); return; } if (navigator.clipboard?.writeText) { navigator.clipboard.writeText(payload).then(() => alert('Copied ' + out.length + ' Reel view rows! Paste them back into My Channel Pulse.')).catch(() => prompt('Copy these ' + out.length + ' Reel view rows:', payload)); } else if (typeof copy === 'function') { copy(payload); alert('Copied ' + out.length + ' Reel view rows! Paste them back into My Channel Pulse.'); } else { prompt('Copy these ' + out.length + ' Reel view rows:', payload); } })();`;
+    navigator.clipboard
+      ?.writeText(snippet)
+      .then(() => {
+        setCopiedHelper(true);
+        setTimeout(() => setCopiedHelper(false), 2600);
+      })
+      .catch(() => {});
+  };
+
+  // =========================================================================
+  // UNCONNECTED EMPTY STATE (No snapshot yet & no handle synced)
+  // =========================================================================
+  if (!snapshot) {
+    return (
+      <div
+        data-testid="desktop-channel-pulse-hub"
+        data-tour="ig-pulse-panel"
+        className="max-w-6xl mx-auto px-4 sm:px-6 py-10"
+      >
+        <div className="max-w-xl mx-auto rounded-2xl border border-white/[0.08] bg-[#111419] p-8 space-y-6">
+          <div className="flex flex-col items-center text-center space-y-2.5">
+            <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-[#F59E0B]">
+              <Instagram className="w-5 h-5" />
+            </div>
+            <h1 className="font-display text-xl font-semibold tracking-tight text-[#F8FAFC]">
+              Connect Your Instagram Channel
+            </h1>
+            <p className="text-[13px] text-[#A1A1AA] max-w-md leading-relaxed">
+              Sync your public Reels to surface outlier winners, duration sweet spots, caption signals, and Studio-ready next moves.
+            </p>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitHandleAndSync(handleDraft);
+            }}
+            className="space-y-3"
+          >
+            <div>
+              <label htmlFor="desktop-pulse-setup-handle" className="sr-only">
+                Instagram handle or profile URL
+              </label>
+              <input
+                ref={handleInputRef}
+                id="desktop-pulse-setup-handle"
+                data-testid="desktop-pulse-setup-input"
+                type="text"
+                value={handleDraft}
+                aria-invalid={Boolean(handleValidationError)}
+                onChange={(e) => {
+                  setHandleDraft(e.target.value);
+                  if (handleValidationError && e.target.value.trim()) {
+                    setHandleValidationError(null);
+                  }
+                }}
+                placeholder="@yourhandle or https://instagram.com/yourhandle/"
+                className={`w-full h-11 px-4 rounded-xl bg-[#0B0D10] border text-sm text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none transition-colors ${
+                  handleValidationError
+                    ? 'border-rose-500/70 focus:border-rose-400'
+                    : 'border-white/[0.10] focus:border-[#F59E0B]'
+                }`}
+              />
+              {handleValidationError && (
+                <p role="alert" className="mt-2 text-xs text-rose-300 font-medium">
+                  {handleValidationError}
+                </p>
+              )}
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
+              >
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSyncing}
+              data-testid="desktop-pulse-connect-sync-btn"
+              className="w-full h-11 px-5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 transition-colors"
+            >
+              {isSyncing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Syncing Channel…</span>
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="w-4 h-4" />
+                  <span>{initialHandle ? `Connect & Sync @${initialHandle}` : 'Connect & Sync Channel'}</span>
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // CONNECTED DESKTOP CREATOR ANALYTICS HUB
+  // =========================================================================
+  const winnerReel = analytics.winnerReel;
+  const winnerRatio = analytics.winnerOutlierRatio;
+  const winnerThumbSrc = winnerReel
+    ? getProxiedImageUrl(winnerReel.thumbnailUrl || winnerReel.thumbnail_url)
+    : undefined;
+  const winnerHasLinkedScript = Boolean(
+    winnerReel?.linkedScriptId &&
+      (linkedScriptIds.size === 0 || linkedScriptIds.has(winnerReel.linkedScriptId))
+  );
+
+  return (
+    <div
+      data-testid="desktop-channel-pulse-hub"
+      data-tour="ig-pulse-panel"
+      className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6 text-[#F8FAFC]"
+    >
+      {/* 1. SINGLE UNIFIED DARK-ROOM CONTROL HEADER */}
+      <header className="rounded-2xl border border-white/[0.08] bg-[#111419] px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        {/* Left: Connected @handle (inline editable) + Last synced */}
+        <div className="flex items-center gap-3 min-w-0">
+          {isEditingHandle ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitHandleAndSync(handleDraft);
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                ref={handleInputRef}
+                type="text"
+                autoFocus
+                aria-label="Edit Instagram handle or URL"
+                value={handleDraft}
+                onChange={(e) => {
+                  setHandleDraft(e.target.value);
+                  if (handleValidationError && e.target.value.trim()) setHandleValidationError(null);
+                }}
+                placeholder="@yourhandle"
+                className={`h-9 w-56 px-3 rounded-lg bg-[#0B0D10] border text-xs text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none ${
+                  handleValidationError
+                    ? 'border-rose-500/70'
+                    : 'border-white/[0.14] focus:border-[#F59E0B]'
+                }`}
+              />
+              <button
+                type="submit"
+                disabled={isSyncing}
+                className="h-9 px-3 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold cursor-pointer whitespace-nowrap"
+              >
+                Save &amp; Sync
+              </button>
+              <button
+                type="button"
+                aria-label="Cancel handle edit"
+                onClick={() => {
+                  setIsEditingHandle(false);
+                  setHandleValidationError(null);
+                  setHandleDraft(
+                    pulseState.instagramUrlOrHandle || connectedIgHandle || snapshot.username || ''
+                  );
+                }}
+                className="h-9 w-9 rounded-lg border border-white/[0.08] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                data-testid="desktop-pulse-handle-edit-btn"
+                onClick={() => {
+                  setHandleDraft(cleanHandle ? `@${cleanHandle}` : '');
+                  setIsEditingHandle(true);
+                  setTimeout(() => handleInputRef.current?.focus(), 0);
+                }}
+                title="Edit connected Instagram handle"
+                className="group inline-flex items-center gap-2 h-9 px-3 rounded-xl bg-[#0B0D10] border border-white/[0.08] hover:border-[#F59E0B]/50 transition-colors cursor-pointer min-w-0"
+              >
+                <Instagram className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                <span className="text-[13px] font-semibold text-[#F8FAFC] truncate">
+                  @{cleanHandle || snapshot.username}
+                </span>
+                <Edit3 className="w-3 h-3 text-[#71717A] group-hover:text-[#F59E0B] shrink-0 transition-colors" />
+              </button>
+              <div className="hidden lg:flex items-center gap-2 text-xs text-[#71717A] tabular-nums whitespace-nowrap">
+                <span>{formatLastSyncedLabel(snapshot.syncedAt, snapshot.dateKey)}</span>
+                {windowDateRange && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{windowDateRange}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Center/Right: Date-Range Switcher + Auto 1x/day + Primary Sync Now + Overflow Menu */}
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div
+            role="group"
+            aria-label="Date range"
+            data-testid="desktop-pulse-range-switcher"
+            className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#0B0D10] border border-white/[0.08]"
+          >
+            {DESKTOP_RANGE_OPTIONS.map((opt) => {
+              const active = activeTimelineWindow === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  data-testid={`desktop-pulse-range-${opt.id}`}
+                  onClick={() => handleSelectWindow(opt.id)}
+                  className={`h-8 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-white/[0.10] text-[#F8FAFC] font-semibold'
+                      : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={pulseState.autoSyncDaily}
+            data-testid="desktop-pulse-auto-sync"
+            onClick={() => onToggleAutoSyncDaily(!pulseState.autoSyncDaily)}
+            className={`h-9 px-3 rounded-xl border inline-flex items-center gap-2 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+              pulseState.autoSyncDaily
+                ? 'border-amber-500/35 bg-amber-500/[0.08] text-[#F8FAFC]'
+                : 'border-white/[0.08] bg-[#0B0D10] text-[#A1A1AA] hover:text-[#F8FAFC]'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                pulseState.autoSyncDaily ? 'bg-[#F59E0B]/35' : 'bg-white/[0.10]'
+              }`}
+            >
+              <span
+                className={`inline-block h-3 w-3 rounded-full transition-transform ${
+                  pulseState.autoSyncDaily
+                    ? 'translate-x-3.5 bg-[#F59E0B]'
+                    : 'translate-x-0.5 bg-[#71717A]'
+                }`}
+              />
+            </span>
+            <span>Auto 1x/day</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSyncing}
+            data-testid="desktop-pulse-sync-now-btn"
+            onClick={handleSyncPrimaryClick}
+            className="h-9 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 whitespace-nowrap shrink-0 transition-colors"
+          >
+            {isSyncing ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="w-3.5 h-3.5" />
+            )}
+            <span>{isSyncing ? 'Syncing…' : 'Sync Now'}</span>
+          </button>
+
+          <div ref={overflowMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={overflowMenuOpen}
+              aria-label="More channel options"
+              data-testid="desktop-pulse-overflow-btn"
+              onClick={() => setOverflowMenuOpen((v) => !v)}
+              className="h-9 w-9 rounded-xl border border-white/[0.08] bg-[#0B0D10] hover:border-white/[0.18] text-[#A1A1AA] hover:text-[#F8FAFC] inline-flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+
+            {overflowMenuOpen && (
+              <div
+                role="menu"
+                data-testid="desktop-pulse-overflow-menu"
+                className={`absolute right-0 top-[calc(100%+8px)] ${LAYER_CLASS.DROPDOWN_POPOVER} w-60 rounded-xl border border-white/[0.10] bg-[#111419] shadow-[0_16px_40px_rgba(0,0,0,0.65)] p-1.5 space-y-0.5`}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="desktop-pulse-menu-import-insights"
+                  onClick={() => {
+                    setImportOpen((v) => !v);
+                    setOverflowMenuOpen(false);
+                  }}
+                  className="w-full h-9 px-3 rounded-lg text-left text-xs font-medium text-[#E4E4E7] hover:bg-white/[0.06] inline-flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Camera className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                    <span>Import Exact Insights Views</span>
+                  </span>
+                  {importOpen && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isSyncing}
+                  data-testid="desktop-pulse-menu-reanalyze"
+                  onClick={() => {
+                    setOverflowMenuOpen(false);
+                    submitHandleAndSync(cleanHandle || handleDraft, { forceRefresh: true });
+                  }}
+                  className="w-full h-9 px-3 rounded-lg text-left text-xs font-medium text-[#E4E4E7] hover:bg-white/[0.06] inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                  <span>Re-analyze Patterns</span>
+                </button>
+                {snapshot.profileUrl && (
+                  <a
+                    role="menuitem"
+                    href={snapshot.profileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setOverflowMenuOpen(false)}
+                    className="w-full h-9 px-3 rounded-lg text-left text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06] inline-flex items-center gap-2 transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    <span>Open @{cleanHandle || snapshot.username} on IG</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {handleValidationError && isEditingHandle && (
+        <p role="alert" className="text-xs text-rose-300 font-medium -mt-3 px-1">
+          {handleValidationError}
+        </p>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Optional Import Exact Insights Views Drawer */}
+      {importOpen && (
+        <section
+          data-testid="desktop-pulse-import-drawer"
+          className="rounded-2xl border border-amber-500/25 bg-[#111419] p-5 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold text-[#F8FAFC] flex items-center gap-2">
+                <Eye className="w-4 h-4 text-[#F59E0B]" />
+                <span>Import Exact Insights Views</span>
+              </h2>
+              <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                Upload a screenshot of your Instagram /reels/ tab or paste Reel view counts to verify exact views and refine outlier multipliers.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close import drawer"
+              onClick={() => setImportOpen(false)}
+              className="p-1.5 rounded-lg text-[#71717A] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <input
+            ref={screenshotInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleScanScreenshotFile(f);
+              e.target.value = '';
+            }}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-white/[0.08] bg-[#0B0D10] p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-[#F8FAFC]">
+                  1. Upload /reels/ Grid Screenshot
+                </div>
+                <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                  Reads exact numbers (2,185, 12.4K, 58.2K) and matches cover titles or likes automatically.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isScanningViews}
+                  onClick={() => screenshotInputRef.current?.click()}
+                  className="h-9 px-3.5 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isScanningViews ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isScanningViews ? 'Scanning…' : 'Upload Screenshot'}</span>
+                </button>
+                {igReelsGridUrl && (
+                  <a
+                    href={igReelsGridUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="h-9 px-3 rounded-lg border border-white/[0.10] bg-white/[0.03] hover:border-white/[0.20] text-xs font-medium text-[#E4E4E7] inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                    <span>Open IG /reels/</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCopyBrowserSyncSnippet}
+                  className="h-9 px-3 rounded-lg border border-white/[0.10] bg-white/[0.03] hover:border-[#F59E0B]/45 text-xs font-medium text-[#E4E4E7] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ClipboardCopy className="w-3.5 h-3.5 text-[#F59E0B]" />
+                  <span>{copiedHelper ? 'Copied Helper' : 'Copy Browser Sync'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.08] bg-[#0B0D10] p-4 space-y-2.5">
+              <div className="text-xs font-semibold text-[#F8FAFC]">
+                2. Paste Reel Views Text / JSON
+              </div>
+              <AutoResizeTextarea
+                rows={3}
+                minHeight={72}
+                maxHeight={200}
+                value={importPasteText}
+                onChange={(e) => setImportPasteText(e.target.value)}
+                placeholder={'https://instagram.com/reel/ABC123/ 18.4K views\nDay 1/30 Coffee B-roll: 4,210'}
+                className="w-full rounded-lg border border-white/[0.10] bg-[#111419] px-3 py-2 text-xs text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none focus:border-[#F59E0B]"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={isScanningViews || !importPasteText.trim()}
+                  onClick={() => void handleImportTextOrJson()}
+                  className="h-8 px-3.5 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold cursor-pointer disabled:opacity-45"
+                >
+                  Apply Views
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {importFeedback && (
+            <div className="text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-3.5 py-2">
+              {importFeedback}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 2. EXECUTIVE HERO STRIP: 4 CRISP KPI TILES + SINGLE OUTLIER WINNER SPOTLIGHT */}
+      <section
+        aria-label="Channel overview and top outlier"
+        className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch"
+      >
+        {/* Left: 4 KPI Cards */}
+        <div className="xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {/* KPI 1: Followers */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111419] p-4 flex flex-col justify-between gap-3">
+            <span className="text-xs font-medium text-[#A1A1AA]">Followers</span>
+            <div>
+              <div className="flex items-baseline gap-1.5">
+                <span
+                  data-testid="desktop-pulse-kpi-followers"
+                  className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums"
+                >
+                  {fmtNum(snapshot.followersCount)}
+                </span>
+                {fmtDelta(snapshot.followersDelta) && (
+                  <span className="text-xs font-mono text-emerald-400 tabular-nums">
+                    {fmtDelta(snapshot.followersDelta)}
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-[#71717A] mt-1 tabular-nums">
+                {snapshot.postsCount.toLocaleString()} total posts
+              </div>
+            </div>
+          </div>
+
+          {/* KPI 2: Verified Views */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111419] p-4 flex flex-col justify-between gap-3">
+            <span className="text-xs font-medium text-[#A1A1AA]">Verified Views</span>
+            <div>
+              <div className="flex items-baseline gap-1.5">
+                <span
+                  data-testid="desktop-pulse-kpi-views"
+                  className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums"
+                >
+                  {analytics.totalViews !== null ? fmtNum(analytics.totalViews) : '—'}
+                </span>
+              </div>
+              <div className="text-[11px] text-[#71717A] mt-1 tabular-nums truncate">
+                {activeRangeLabel} · {analytics.verifiedReelsCount} verified
+              </div>
+            </div>
+          </div>
+
+          {/* KPI 3: Median Views */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111419] p-4 flex flex-col justify-between gap-3">
+            <span className="text-xs font-medium text-[#A1A1AA]">Median Views</span>
+            <div>
+              <div className="flex items-baseline gap-1.5">
+                <span
+                  data-testid="desktop-pulse-kpi-median"
+                  className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums"
+                >
+                  {analytics.medianViews !== null ? fmtNum(analytics.medianViews) : '—'}
+                </span>
+              </div>
+              <div className="text-[11px] text-[#71717A] mt-1 truncate">
+                {analytics.medianViews !== null ? 'Outlier baseline' : 'Needs 3+ views'}
+              </div>
+            </div>
+          </div>
+
+          {/* KPI 4: Engagement Rate */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111419] p-4 flex flex-col justify-between gap-3">
+            <span className="text-xs font-medium text-[#A1A1AA]">Engagement Rate</span>
+            <div>
+              <div className="flex items-baseline gap-1.5">
+                <span
+                  data-testid="desktop-pulse-kpi-engagement"
+                  className="text-2xl font-semibold tracking-tight text-[#F8FAFC] tabular-nums"
+                >
+                  {analytics.engagementRate}%
+                </span>
+              </div>
+              <div className="text-[11px] text-[#71717A] mt-1 tabular-nums truncate">
+                {fmtNum(analytics.totalLikes)} likes · {fmtNum(analytics.totalComments)} comments
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Single Outlier Winner Spotlight Card */}
+        <div
+          data-testid="desktop-pulse-winner-spotlight"
+          className="xl:col-span-5 rounded-2xl border border-emerald-500/25 bg-[#111419] p-4 flex items-stretch gap-4"
+        >
+          {winnerReel ? (
+            <>
+              <button
+                type="button"
+                aria-label={`Play top performer ${getPulsePostDisplayTitle(winnerReel)}`}
+                onClick={() =>
+                  onPlayReel(
+                    buildPulseReelGlobalItem(
+                      winnerReel,
+                      cleanHandle || snapshot.username,
+                      winnerRatio
+                    )
+                  )
+                }
+                className="group relative w-[86px] shrink-0 aspect-[9/16] rounded-xl overflow-hidden bg-[#0B0D10] border border-white/[0.08] cursor-pointer"
+              >
+                {winnerThumbSrc && !brokenThumbSet[`winner-${winnerReel.shortcode}`] ? (
+                  <img
+                    src={winnerThumbSrc}
+                    alt={getPulsePostDisplayTitle(winnerReel)}
+                    referrerPolicy="no-referrer"
+                    onError={() =>
+                      setBrokenThumbSet((prev) => ({
+                        ...prev,
+                        [`winner-${winnerReel.shortcode}`]: true,
+                      }))
+                    }
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#161B22] to-[#0B0D10] text-[#71717A]">
+                    <Film className="w-5 h-5" />
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-black/30 group-hover:bg-black/45 transition-colors flex items-center justify-center">
+                  <span className="w-9 h-9 rounded-full bg-black/70 backdrop-blur-md border border-white/20 text-white group-hover:border-[#F59E0B] group-hover:text-[#F59E0B] inline-flex items-center justify-center transition-colors">
+                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                  </span>
+                </div>
+              </button>
+
+              <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
+                <div className="space-y-1.5">
+                  <div className="flex items-center flex-wrap gap-2 text-xs">
+                    <span className="font-mono font-semibold text-emerald-400 tabular-nums">
+                      {winnerRatio !== null ? `${winnerRatio.toFixed(1)}x median` : 'Top Performer'}
+                    </span>
+                    <span aria-hidden="true" className="text-[#52525B]">
+                      ·
+                    </span>
+                    <span className="text-[#A1A1AA]">Outlier Spotlight</span>
+                    {winnerHasLinkedScript && (
+                      <>
+                        <span aria-hidden="true" className="text-[#52525B]">
+                          ·
+                        </span>
+                        <span className="text-[#F59E0B] font-medium">Script Linked</span>
+                      </>
+                    )}
+                  </div>
+
+                  <h2 className="text-[14px] font-semibold text-[#F8FAFC] leading-snug line-clamp-2">
+                    {getPulsePostDisplayTitle(winnerReel)}
+                  </h2>
+
+                  <div className="flex items-center gap-2 text-xs text-[#A1A1AA] tabular-nums">
+                    <span>
+                      {typeof winnerReel.viewCount === 'number' && winnerReel.viewCount > 0
+                        ? `${fmtNum(winnerReel.viewCount)} views`
+                        : `${fmtNum(winnerReel.likeCount)} likes`}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{winnerReel.publishedLabel || formatTakenAtLabel(winnerReel.takenAt)}</span>
+                    {winnerReel.durationLabel && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{winnerReel.durationLabel}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    data-testid="desktop-pulse-winner-replicate-btn"
+                    onClick={() =>
+                      onReplicateReel(
+                        buildPulseReelGlobalItem(
+                          winnerReel,
+                          cleanHandle || snapshot.username,
+                          winnerRatio
+                        )
+                      )
+                    }
+                    className="h-9 px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                  >
+                    <span>Replicate in Studio</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <a
+                    href={winnerReel.permalink || winnerReel.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Open winning Reel on Instagram"
+                    title="Open on Instagram"
+                    className="h-9 w-9 rounded-xl border border-white/[0.10] bg-[#0B0D10] hover:border-white/[0.20] text-[#A1A1AA] hover:text-[#F8FAFC] inline-flex items-center justify-center transition-colors shrink-0"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="flex-1 flex flex-col justify-center gap-1.5 px-2">
+              <div className="text-xs font-medium text-[#A1A1AA]">Outlier Spotlight</div>
+              <p className="text-sm text-[#E4E4E7]">
+                No Reels found in the {activeRangeLabel} window.
+              </p>
+              <button
+                type="button"
+                onClick={() => handleSelectWindow('all')}
+                className="self-start text-xs font-medium text-[#F59E0B] hover:underline cursor-pointer mt-1"
+              >
+                View all synced Reels →
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 3. ACTIONABLE PATTERN INTELLIGENCE ("Performance Signals" + Collapsible AI Breakdown) */}
+      <section aria-label="Performance signals" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="text-sm font-semibold text-[#F8FAFC]">Performance Signals</h2>
+            <span className="text-xs text-[#71717A] tabular-nums">
+              What worked vs. what flopped across {analytics.totalReels} unique Reels
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {analysis && (
+              <button
+                type="button"
+                aria-expanded={aiBreakdownOpen}
+                data-testid="desktop-pulse-ai-breakdown-toggle"
+                onClick={() => setAiBreakdownOpen((v) => !v)}
+                className="h-8 px-3 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-white/[0.16] text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <span>View full AI breakdown</span>
+                {aiBreakdownOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={isSyncing}
+              data-testid="desktop-pulse-reanalyze-inline-btn"
+              onClick={() => submitHandleAndSync(cleanHandle || handleDraft, { forceRefresh: true })}
+              className="h-8 px-3 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#F59E0B]/45 text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              <RefreshCw className={`w-3 h-3 text-[#F59E0B] ${isSyncing ? 'animate-spin' : ''}`} />
+              <span>Re-analyze</span>
+            </button>
+          </div>
+        </div>
+
+        <div
+          data-testid="desktop-pulse-signals-strip"
+          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"
+        >
+          {/* Signal 1: Duration Sweet Spot */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111419] p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 text-[#A1A1AA] font-medium">
+                <Clock className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <span>Duration Sweet Spot</span>
+              </span>
+              <span className="font-mono text-[11px] text-[#F59E0B] tabular-nums">
+                {analytics.signals.durationSweetSpot.badge}
+              </span>
+            </div>
+            <div className="text-[14px] font-semibold text-[#F8FAFC] tabular-nums">
+              {analytics.signals.durationSweetSpot.headline}
+            </div>
+            <p className="text-xs text-[#A1A1AA] leading-relaxed">
+              {analytics.signals.durationSweetSpot.detail}
+            </p>
+          </div>
+
+          {/* Signal 2: Caption & Hook Clarity */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111419] p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 text-[#A1A1AA] font-medium">
+                <AlignLeft className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Caption &amp; Hook Clarity</span>
+              </span>
+              <span className="font-mono text-[11px] text-emerald-400 tabular-nums">
+                {analytics.signals.captionClarity.badge}
+              </span>
+            </div>
+            <div className="text-[14px] font-semibold text-[#F8FAFC]">
+              {analytics.signals.captionClarity.headline}
+            </div>
+            <p className="text-xs text-[#A1A1AA] leading-relaxed">
+              {analytics.signals.captionClarity.detail}
+            </p>
+          </div>
+
+          {/* Signal 3: Discussion Driver */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111419] p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 text-[#A1A1AA] font-medium">
+                <MessageSquare className="w-3.5 h-3.5 text-sky-400" />
+                <span>Discussion Driver</span>
+              </span>
+              <span className="font-mono text-[11px] text-sky-400 tabular-nums">
+                {analytics.signals.discussionDriver.badge}
+              </span>
+            </div>
+            <div className="text-[14px] font-semibold text-[#F8FAFC] line-clamp-1">
+              {analytics.signals.discussionDriver.headline}
+            </div>
+            <p className="text-xs text-[#A1A1AA] leading-relaxed">
+              {analytics.signals.discussionDriver.detail}
+            </p>
+          </div>
+
+          {/* Signal 4: Momentum & Cadence */}
+          <div className="rounded-2xl border border-white/[0.08] bg-[#111419] p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 text-[#A1A1AA] font-medium">
+                <Activity
+                  className={`w-3.5 h-3.5 ${
+                    analytics.signals.momentumCadence.trend === 'up'
+                      ? 'text-emerald-400'
+                      : analytics.signals.momentumCadence.trend === 'down'
+                        ? 'text-rose-400'
+                        : 'text-[#F59E0B]'
+                  }`}
+                />
+                <span>Momentum &amp; Cadence</span>
+              </span>
+              <span
+                className={`font-mono text-[11px] tabular-nums ${
+                  analytics.signals.momentumCadence.trend === 'up'
+                    ? 'text-emerald-400'
+                    : analytics.signals.momentumCadence.trend === 'down'
+                      ? 'text-rose-400'
+                      : 'text-[#A1A1AA]'
+                }`}
+              >
+                {analytics.signals.momentumCadence.badge}
+              </span>
+            </div>
+            <div className="text-[14px] font-semibold text-[#F8FAFC] tabular-nums">
+              {analytics.signals.momentumCadence.headline}
+            </div>
+            <p className="text-xs text-[#A1A1AA] leading-relaxed">
+              {analytics.signals.momentumCadence.detail}
+            </p>
+          </div>
+        </div>
+
+        {/* Collapsible Full AI Breakdown Accordion */}
+        {analysis && aiBreakdownOpen && (
+          <div
+            data-testid="desktop-pulse-ai-breakdown-drawer"
+            className="rounded-2xl border border-white/[0.08] bg-[#111419] p-5 space-y-3"
+          >
+            <div className="text-xs font-medium text-[#A1A1AA]">
+              Weekly AI Breakdown · Grounded in observed metrics
+            </div>
+            <p className="text-[13px] text-[#E4E4E7] leading-relaxed max-w-4xl">
+              {analysis.executiveSummary}
+            </p>
+            {analysis.weeklyPatterns.length > 0 && (
+              <ul className="space-y-1.5 pt-2 border-t border-white/[0.06]">
+                {analysis.weeklyPatterns.map((pattern, idx) => (
+                  <li
+                    key={idx}
+                    className="text-xs text-[#A1A1AA] leading-relaxed flex items-start gap-2"
+                  >
+                    <span className="text-[#F59E0B] font-semibold mt-0.5">·</span>
+                    <span>{pattern}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* 4. DEDUPLICATED, SORTABLE 4-COLUMN REEL PERFORMANCE GRID */}
+      <section aria-label="Tracked Reels" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2
+              data-testid="desktop-pulse-grid-heading"
+              className="text-sm font-semibold text-[#F8FAFC] tabular-nums"
+            >
+              Tracked Reels · {analytics.totalReels} unique
+            </h2>
+            {analytics.reels.some(
+              (p) => p.isVideo && p.enrichmentStatus === 'pending' && p.viewCount === null
+            ) && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#F59E0B]">
+                <Loader2 className="w-3 h-3 animate-spin" />
+                <span>Enriching views…</span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Sort Reels"
+              className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#111419] border border-white/[0.08]"
+            >
+              {SORT_OPTIONS.map((opt) => {
+                const active = sortBy === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    data-testid={`desktop-pulse-sort-${opt.id}`}
+                    onClick={() => setSortBy(opt.id)}
+                    className={`h-7 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-white/[0.10] text-[#F8FAFC] font-semibold'
+                        : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              aria-pressed={winnersOnly}
+              data-testid="desktop-pulse-winners-only-btn"
+              onClick={() => setWinnersOnly((v) => !v)}
+              className={`h-9 px-3 rounded-xl border text-xs font-medium whitespace-nowrap cursor-pointer transition-colors tabular-nums ${
+                winnersOnly
+                  ? 'border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#F59E0B] font-semibold'
+                  : 'border-white/[0.08] bg-[#111419] text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.16]'
+              }`}
+            >
+              Winners Only (1.5x+){winnerCount > 0 ? ` · ${winnerCount}` : ''}
+            </button>
+          </div>
+        </div>
+
+        {displayedGridPosts.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-white/[0.12] bg-[#111419] px-6 py-10 text-center space-y-2.5">
+            <p className="text-sm font-medium text-[#E4E4E7]">
+              {winnersOnly
+                ? 'No Reels hit 1.5x median in this range yet.'
+                : `No synced Reels match the ${activeRangeLabel} window.`}
+            </p>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              {winnersOnly && (
+                <button
+                  type="button"
+                  onClick={() => setWinnersOnly(false)}
+                  className="h-8 px-3 rounded-lg border border-white/[0.12] text-xs font-medium text-[#F8FAFC] hover:border-[#F59E0B] cursor-pointer"
+                >
+                  Show All Reels
+                </button>
+              )}
+              {activeTimelineWindow !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectWindow('all')}
+                  className="h-8 px-3 rounded-lg bg-[#F59E0B] text-[#0B0D10] text-xs font-semibold cursor-pointer"
+                >
+                  Switch to All
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div
+            data-testid="desktop-pulse-reels-grid"
+            className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4"
+          >
+            {displayedGridPosts.map((post) => {
+              const ratio = analytics.outlierRatioByShortcode[post.shortcode] ?? null;
+              const thumbUrl = getProxiedImageUrl(post.thumbnailUrl || post.thumbnail_url);
+              const isEditingViews = editingViewsShortcode === post.shortcode;
+              const globalReel = buildPulseReelGlobalItem(
+                post,
+                cleanHandle || snapshot.username,
+                ratio
+              );
+              const displayTitle = getPulsePostDisplayTitle(post);
+              const dateLabel = post.publishedLabel || formatTakenAtLabel(post.takenAt);
+
+              return (
+                <article
+                  key={post.shortcode}
+                  data-testid={`desktop-pulse-reel-card-${post.shortcode}`}
+                  className="rounded-2xl border border-white/[0.08] bg-[#111419] hover:border-white/[0.16] transition-colors overflow-hidden flex flex-col"
+                >
+                  {/* 9:16 Media Thumbnail Stage */}
+                  <div className="relative aspect-[9/16] bg-[#0B0D10] overflow-hidden group">
+                    {thumbUrl && !brokenThumbSet[post.shortcode] ? (
+                      <img
+                        src={thumbUrl}
+                        alt={displayTitle}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setBrokenThumbSet((prev) => ({ ...prev, [post.shortcode]: true }))
+                        }
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#161B22] to-[#0B0D10] text-[#71717A] p-4 text-center">
+                        <Film className="w-6 h-6" />
+                        <span className="text-[11px] line-clamp-2">{displayTitle}</span>
+                      </div>
+                    )}
+
+                    {/* Measured Contrast Scrim */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/35 flex flex-col justify-between p-3">
+                      {/* Top Row: Outlier Multiplier (left) + Date (right) */}
+                      <div className="flex items-center justify-between gap-2">
+                        {ratio !== null ? (
+                          <span
+                            data-testid={`desktop-pulse-outlier-${post.shortcode}`}
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold tabular-nums backdrop-blur-md border ${
+                              ratio >= 1.5
+                                ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                                : ratio >= 1.0
+                                  ? 'bg-black/65 border-white/15 text-[#E4E4E7]'
+                                  : 'bg-black/60 border-white/10 text-[#A1A1AA]'
+                            }`}
+                          >
+                            {ratio.toFixed(1)}x
+                          </span>
+                        ) : (
+                          <span />
+                        )}
+
+                        <span className="text-[11px] font-mono text-white/85 bg-black/60 backdrop-blur-sm px-2 py-0.5 rounded-md tabular-nums">
+                          {dateLabel}
+                        </span>
+                      </div>
+
+                      {/* Center Play Button — Obsidian Glass + Tungsten Amber (Zero Pink) */}
+                      <div className="flex items-center justify-center">
+                        <button
+                          type="button"
+                          aria-label={`Play ${displayTitle}`}
+                          data-testid={`desktop-pulse-play-${post.shortcode}`}
+                          onClick={() => onPlayReel(globalReel)}
+                          className="w-11 h-11 rounded-full bg-black/70 backdrop-blur-md border border-white/20 text-white hover:border-[#F59E0B] hover:text-[#F59E0B] transition-colors flex items-center justify-center cursor-pointer"
+                        >
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
+                        </button>
+                      </div>
+
+                      {/* Bottom Title & Duration */}
+                      <div className="space-y-1">
+                        <h3 className="text-[13px] font-medium text-white leading-snug line-clamp-2">
+                          {displayTitle}
+                        </h3>
+                        {post.durationLabel && (
+                          <div className="text-[11px] font-mono text-white/65 tabular-nums">
+                            {post.durationLabel}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card Footer: Verified Views Editor + Likes/Comments + Replicate CTA */}
+                  <div className="p-3 border-t border-white/[0.06] space-y-2.5">
+                    {isEditingViews ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          commitViewsEdit(post.shortcode);
+                        }}
+                        className="flex items-center gap-1.5"
+                      >
+                        <input
+                          type="text"
+                          autoFocus
+                          data-testid={`desktop-pulse-views-input-${post.shortcode}`}
+                          value={viewsDraftInput}
+                          onChange={(e) => setViewsDraftInput(e.target.value)}
+                          placeholder="e.g. 14200"
+                          className="w-full min-w-0 h-7 px-2 rounded-md bg-[#0B0D10] border border-[#F59E0B] text-xs font-mono text-[#F8FAFC] focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          aria-label="Save verified views"
+                          className="h-7 w-7 rounded-md bg-[#F59E0B] text-[#0B0D10] inline-flex items-center justify-center cursor-pointer shrink-0"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Cancel view edit"
+                          onClick={() => setEditingViewsShortcode(null)}
+                          className="h-7 w-7 rounded-md border border-white/[0.10] text-[#A1A1AA] hover:text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                        <button
+                          type="button"
+                          data-testid={`desktop-pulse-views-${post.shortcode}`}
+                          onClick={() => openViewsEditor(post)}
+                          title="Click to verify exact Insights views"
+                          className="group/v inline-flex items-center gap-1 text-[#F8FAFC] hover:text-[#F59E0B] transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                          <span>
+                            {typeof post.viewCount === 'number' && post.viewCount > 0
+                              ? fmtNum(post.viewCount)
+                              : 'Verify'}
+                          </span>
+                          {onUpdatePostVerifiedViews && (
+                            <Edit3 className="w-3 h-3 text-[#71717A] group-hover/v:text-[#F59E0B] transition-colors" />
+                          )}
+                        </button>
+
+                        <div className="flex items-center gap-2.5 text-[#A1A1AA]">
+                          <span className="inline-flex items-center gap-1">
+                            <Heart className="w-3 h-3 text-[#71717A]" />
+                            {fmtNum(post.likeCount)}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <MessageCircle className="w-3 h-3 text-[#71717A]" />
+                            {fmtNum(post.commentCount)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-testid={`desktop-pulse-replicate-${post.shortcode}`}
+                        onClick={() => onReplicateReel(globalReel)}
+                        className="flex-1 h-8 px-2.5 rounded-lg border border-white/[0.10] bg-[#0B0D10] hover:border-[#F59E0B]/55 hover:text-[#F59E0B] text-xs font-medium text-[#E4E4E7] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <span>Replicate</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                      <a
+                        href={post.permalink || post.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Open ${displayTitle} on Instagram`}
+                        title="Open on Instagram"
+                        className="h-8 w-8 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-white/[0.18] text-[#71717A] hover:text-[#F8FAFC] inline-flex items-center justify-center transition-colors shrink-0"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* 5. FOCUSED "NEXT 3 MOVES" ACTION RAIL */}
+      {allNextMoves.length > 0 && (
+        <section
+          aria-label="Next 3 moves"
+          data-testid="desktop-pulse-next-moves"
+          className="space-y-3 pt-2 border-t border-white/[0.06]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-baseline gap-2.5">
+              <h2 className="text-sm font-semibold text-[#F8FAFC]">Next 3 Moves</h2>
+              <span className="text-xs text-[#71717A]">
+                Grounded in your synced Reels &amp; Creator DNA
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {undroppedSuggestions.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="desktop-pulse-drop-all-btn"
+                  onClick={() => onDropAllSuggestionsToBoard(undroppedSuggestions)}
+                  className="h-8 px-3 rounded-lg bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Send className="w-3 h-3" />
+                  <span>Drop All to Board ({undroppedSuggestions.length})</span>
+                </button>
+              )}
+              {unscheduledReminders.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="desktop-pulse-schedule-all-btn"
+                  onClick={() => onScheduleAllReminders(unscheduledReminders)}
+                  className="h-8 px-3 rounded-lg border border-white/[0.10] bg-[#111419] hover:border-[#F59E0B]/45 text-xs font-medium text-[#E4E4E7] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <CalendarPlus className="w-3 h-3 text-[#F59E0B]" />
+                  <span>Schedule All ({unscheduledReminders.length})</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenBoardTab}
+                className="h-8 px-3 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-white/[0.18] text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+              >
+                Open Board →
+              </button>
+              {allNextMoves.length > 3 && (
+                <button
+                  type="button"
+                  data-testid="desktop-pulse-toggle-all-moves-btn"
+                  onClick={() => setShowAllMoves((v) => !v)}
+                  className="h-8 px-2.5 rounded-lg text-xs font-medium text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+                >
+                  {showAllMoves ? 'Show top 3' : `Show all (${allNextMoves.length})`}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {visibleNextMoves.map((move) => (
+              <div
+                key={`${move.kind}-${move.id}`}
+                className="rounded-2xl border border-white/[0.08] bg-[#111419] p-4 flex flex-col justify-between gap-3.5"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span
+                      className={`font-medium ${
+                        move.kind === 'board' ? 'text-[#F59E0B]' : 'text-sky-400'
+                      }`}
+                    >
+                      {move.categoryLabel}
+                    </span>
+                    <span aria-hidden="true" className="text-[#52525B]">
+                      ·
+                    </span>
+                    <span className="text-[#71717A] truncate tabular-nums">{move.meta}</span>
+                  </div>
+
+                  <h3 className="text-[14px] font-semibold text-[#F8FAFC] leading-snug">
+                    {move.title}
+                  </h3>
+
+                  <p className="text-xs text-[#A1A1AA] leading-relaxed line-clamp-2">
+                    {move.rationale}
+                  </p>
+                </div>
+
+                {move.kind === 'board' ? (
+                  <button
+                    type="button"
+                    disabled={move.done}
+                    onClick={() => onDropSuggestionToBoard(move.suggestion)}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                      move.done
+                        ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 cursor-default'
+                        : 'bg-[#0B0D10] hover:border-[#F59E0B]/55 border border-white/[0.10] text-[#F8FAFC] cursor-pointer'
+                    }`}
+                  >
+                    {move.done ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Dropped to Board</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        <span>Drop &amp; Wire to Board</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={move.done}
+                    onClick={() => onScheduleReminder(move.reminder)}
+                    className={`w-full h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                      move.done
+                        ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 cursor-default'
+                        : 'bg-[#0B0D10] hover:border-[#F59E0B]/55 border border-white/[0.10] text-[#F8FAFC] cursor-pointer'
+                    }`}
+                  >
+                    {move.done ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Scheduled</span>
+                      </>
+                    ) : (
+                      <>
+                        <CalendarPlus className="w-3.5 h-3.5 text-[#F59E0B]" />
+                        <span>Schedule</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};

@@ -631,7 +631,7 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
       {/* Header Toolbar */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-white/[0.08]">
         <div className="min-w-0">
-          <div className="text-[11px] font-mono tracking-wider text-amber-400">
+          <div className="md:hidden text-[11px] font-mono tracking-wider text-amber-400">
             Shoot Board
           </div>
           <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#F8FAFC] mt-0.5">

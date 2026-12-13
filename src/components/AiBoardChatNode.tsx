@@ -407,7 +407,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
         {
           id: `msg-init-${Date.now()}`,
           role: 'assistant',
-          text: `Fresh conversation ready for ${selectedBrand?.name || 'MR'}. Wired sources stay intact.`,
+          text: `Fresh conversation ready for ${selectedBrand?.name || 'My Workspace'}. Wired sources stay intact.`,
           toolMode: 'chat',
           connectedSourceCount: resolvedContext.sources.length,
           createdAt: nowIso,
@@ -603,7 +603,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               fileName: file.name,
               mimeType: 'application/pdf',
               base64Data: base64,
-              brandName: selectedBrand?.name || 'MR',
+              brandName: selectedBrand?.name || 'My Workspace',
             }),
           });
           const data = (await resp.json()) as { summary?: string; highlights?: string[] };
@@ -819,7 +819,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           connectedContext: enrichedConnectedContext,
           allBoardContext,
           brandVoiceBlock: resolvedContext.brandVoiceBlock,
-          brandName: selectedBrand?.name || 'MR',
+          brandName: selectedBrand?.name || 'My Workspace',
           brandId: selectedBrand?.id,
           focusPreset,
           toolMode: toolToUse,
@@ -1944,7 +1944,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                       type="button"
                       onClick={() =>
                         onSpawnOutputCard({
-                          title: `${selectedBrand?.name || 'MR'} Draft`,
+                          title: `${selectedBrand?.name || 'My Workspace'} Draft`,
                           content: msg.text,
                           outputFormat:
                             msg.toolMode === 'carousel'

@@ -156,6 +156,7 @@ export interface CreatorProfile {
   viralVideoInsights?: ViralVideoInsights | null;
   aiContext: CompiledAIContext;
   brandIdentity?: BrandIdentityProfile | null;
+  personalHelperName?: string;
   radarProfile?: CreatorRadarProfile | null;
   voiceDna?: VoiceDnaProfile | null;
   creatorMemory?: CreatorMemoryStore | null;
@@ -2593,6 +2594,15 @@ export function sanitizeCreatorProfilePayload(raw: unknown): CreatorProfile {
     viralVideoInsights,
     aiContext: aiContextWithVoiceDna,
     ...(resolvedBrandIdentity ? { brandIdentity: resolvedBrandIdentity } : {}),
+    ...(typeof obj.personalHelperName === 'string' && obj.personalHelperName.trim()
+      ? {
+          personalHelperName: obj.personalHelperName
+            .replace(/[\u0000-\u001F\u007F]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 24),
+        }
+      : {}),
     ...(resolvedRadarProfile ? { radarProfile: resolvedRadarProfile } : {}),
     ...(resolvedVoiceDna ? { voiceDna: resolvedVoiceDna } : {}),
     ...(resolvedCreatorMemory ? { creatorMemory: resolvedCreatorMemory } : {}),

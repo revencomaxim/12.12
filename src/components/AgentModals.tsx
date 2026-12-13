@@ -64,7 +64,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
   const isLight = theme === 'light';
   const [tab, setTab] = useState<'share' | 'template'>('share');
   const [tplTitle, setTplTitle] = useState(board.title || 'My Agent Workflow');
-  const [tplCategory, setTplCategory] = useState<TemplateCategory>('MR Signature');
+  const [tplCategory, setTplCategory] = useState<TemplateCategory>('Creator Signature');
   const [tplTags, setTplTags] = useState('Viral, Agent, Workflow');
   const [tplDesc, setTplDesc] = useState(
     board.description || 'Reusable visual research + AI scripting workflow.'
@@ -74,7 +74,7 @@ export const AgentShareModal: React.FC<AgentShareModalProps> = ({
   if (!open) return null;
 
   const shareMode = board.shareMode || 'private';
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://mr.studio';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://youtumax.app';
   const shareSlug = board.shareSlug || board.id;
   const publicUrl = `${origin}/?board=${encodeURIComponent(shareSlug)}&share=${shareMode}`;
 

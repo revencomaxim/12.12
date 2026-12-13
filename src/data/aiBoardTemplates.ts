@@ -310,20 +310,25 @@ export function createStarterOtterCrewBoard(
  * Full 5-Step Short-Form Content System Blueprint (matches Poppy §3 starter onboarding workflow).
  */
 export function createStarterFiveStepAgentBoard(
-  brandName = 'MR',
+  brandName = 'My Workspace',
   brandId = DEFAULT_OTTERCREW_BRAND_ID,
   nowIso = new Date().toISOString()
 ): AiBoard {
   const stamp = Date.now();
+  const cleanBrand = brandName.trim() || 'My Workspace';
+  const isGenericBrand =
+    cleanBrand.toLowerCase() === 'my workspace' || cleanBrand.toLowerCase() === 'creator studio';
   return {
     id: `board-5step-${stamp}`,
-    title: `${brandName} Short-Form Content System`,
+    title: isGenericBrand
+      ? 'Short-Form Content System'
+      : `${cleanBrand} Short-Form Content System`,
     description:
       'Complete 5-step Agent architecture: Business, Voice & Creator Profile, Model References, New Ideas, and Expert Brain wired into YouTuMax AI Agent & Content Project.',
     brandId,
     templateId: 'tpl-oc-5step-system',
     starred: true,
-    notes: `# ${brandName} Production Notes\n- Keep opening hooks under 3 seconds\n- Test 2 contrasting thumbnails per week\n- Move winning drafts straight into Content Studio`,
+    notes: `# ${cleanBrand} Production Notes\n- Keep opening hooks under 3 seconds\n- Test 2 contrasting thumbnails per week\n- Move winning drafts straight into Content Studio`,
     viewport: { x: 40, y: 20, zoom: 0.72 },
     groups: [
       {
@@ -398,7 +403,9 @@ export function createStarterFiveStepAgentBoard(
         height: 54,
         zIndex: 2,
         accentColor: '#F28C28',
-        content: `${brandName}’s Short-Form Content System ⚡ Built with YouTuMax AI Agent`,
+        content: isGenericBrand
+          ? 'Short-Form Content System ⚡ Built with YouTuMax AI Agent'
+          : `${cleanBrand}’s Short-Form Content System ⚡ Built with YouTuMax AI Agent`,
         annotationStyle: {
           fontSize: 28,
           bold: true,
@@ -833,7 +840,7 @@ export const SLASH_PROMPTS: SlashPromptItem[] = [
 ];
 
 export const TEMPLATE_CATEGORIES: TemplateCategory[] = [
-  'MR Signature',
+  'Creator Signature',
   'IG Reels / TikTok',
   'YouTube',
   'Carousels',
@@ -857,104 +864,104 @@ type CompactTemplateSeed = [
 ];
 
 const TEMPLATE_SEEDS: CompactTemplateSeed[] = [
-  // MR Signature (11)
+  // Creator Signature (11)
   [
     'tpl-oc-viral-engine',
-    'MR Viral Content Engine',
-    'MR Signature',
+    'Viral Content Strategy Board',
+    'Creator Signature',
     'Full Workflow',
-    'Wire outlier Reels + voice notes to produce a week of MR scripts and carousels.',
-    'Turn all wired inspiration and voice sparks into 3 MR Reel scripts with visual hooks and save-worthy takeaways.',
+    'Wire outlier Reels + voice notes to produce a week of high-retention scripts and carousels.',
+    'Turn all wired inspiration and voice sparks into 3 Reel scripts in your voice with visual hooks and save-worthy takeaways.',
     'short-script',
   ],
   [
     'tpl-oc-split-screen-proof',
     'Before/After Split-Screen Breakdown',
-    'MR Signature',
+    'Creator Signature',
     '35s Reel',
     'Open on frame-1 visual proof comparing amateur vs cinematic execution.',
-    'Write a 35s split-screen MR Reel showing the raw vs upgraded result in the first 2 seconds.',
+    'Write a 35s split-screen Reel showing the raw vs upgraded result in the first 2 seconds.',
     'short-script',
   ],
   [
     'tpl-oc-bts-system',
     'Behind-the-Scenes Creator System',
-    'MR Signature',
+    'Creator Signature',
     'Reel + Carousel',
-    'Show the real desk, camera rig, or AI workflow behind an MR production.',
-    'Create a transparent behind-the-scenes MR Reel and companion 7-slide carousel showing the exact workflow.',
+    'Show the real desk, camera rig, or AI workflow behind your production.',
+    'Create a transparent behind-the-scenes Reel and companion 7-slide carousel showing your exact workflow.',
     'carousel',
   ],
   [
     'tpl-oc-30-day-series',
     '30-Day Signature Series Architect',
-    'MR Signature',
+    'Creator Signature',
     'Series Map',
     'Design a bingeable episodic format with recurring hook geometry and next-episode cliffhangers.',
-    'Build a 10-episode MR mini-series blueprint with episode titles, visual hooks, and next-day bridges.',
+    'Build a 10-episode mini-series blueprint with episode titles, visual hooks, and next-day bridges.',
     'mindmap',
   ],
   [
     'tpl-oc-voice-spark-pack',
     'Voice Note to Multi-Platform Pack',
-    'MR Signature',
+    'Creator Signature',
     'Repurpose',
     'Drop a raw 60-second voice rant and multiply it into Reels, Carousel, and Newsletter.',
-    'Turn my voice note transcript into 2 Reels scripts, 1 Instagram Carousel, and 5 viral hooks in MR voice.',
+    'Turn my voice note transcript into 2 Reels scripts, 1 Instagram Carousel, and 5 viral hooks in your voice.',
     'short-script',
   ],
   [
     'tpl-oc-contrarian-craft',
     'Contrarian Filmmaking Myth-Buster',
-    'MR Signature',
+    'Creator Signature',
     '40s Reel',
     'Challenge expensive gear myths with a 3-step solo craft demonstration.',
-    'Draft a sharp myth-busting MR Reel script proving technique beats gear with 3 concrete steps.',
+    'Draft a sharp myth-busting Reel script proving technique beats gear with 3 concrete steps.',
     'short-script',
   ],
   [
     'tpl-oc-brand-story',
     'Founder / Personal Brand Origin Story',
-    'MR Signature',
+    'Creator Signature',
     'Storytelling',
     'Build deep audience trust with a vulnerable turning-point narrative and lesson.',
-    'Write an authentic MR origin story script with a hook, struggle, shift, and audience takeaway.',
+    'Write an authentic creator origin story script with a hook, struggle, shift, and audience takeaway.',
     'short-script',
   ],
   [
     'tpl-oc-case-study',
     'Client or Project Transformation Case Study',
-    'MR Signature',
+    'Creator Signature',
     'Authority',
     'Turn a real creative win into a magnetic authority post that attracts inbound leads.',
-    'Structure a high-converting MR transformation breakdown highlighting the before state, exact moves, and outcome.',
+    'Structure a high-converting transformation breakdown highlighting the before state, exact moves, and outcome.',
     'carousel',
   ],
   [
     'tpl-oc-visual-deconstruct',
     'Viral Video Frame-by-Frame Deconstructor',
-    'MR Signature',
+    'Creator Signature',
     'Mindmap',
-    'Paste any breakout video URL and map its hook, pacing, visuals, and MR remix.',
-    'Deconstruct the wired video into a branching visual mindmap and propose 3 original MR adaptations.',
+    'Paste any breakout video URL and map its hook, pacing, visuals, and custom remix.',
+    'Deconstruct the wired video into a branching visual mindmap and propose 3 original adaptations in your voice.',
     'mindmap',
   ],
   [
     'tpl-oc-monthly-sprint',
     'Monthly Content Pillar Sprint Board',
-    'MR Signature',
+    'Creator Signature',
     'Strategy',
     'Organize Growth, Trust, and Conversion pillars across 12 scheduled posts.',
-    'Build a balanced 12-post MR content calendar across Viral Reach, Craft Authority, and Offer Conversion.',
+    'Build a balanced 12-post content calendar across Viral Reach, Craft Authority, and Offer Conversion.',
     'mindmap',
   ],
   [
     'tpl-oc-community-challenge',
     'Interactive Audience Challenge Launch',
-    'MR Signature',
+    'Creator Signature',
     'Community',
     'Spark comments and UGC submissions with a 7-day creative challenge format.',
-    'Design a 7-day MR audience challenge launch Reel, pinned comment prompt, and daily check-in hooks.',
+    'Design a 7-day audience challenge launch Reel, pinned comment prompt, and daily check-in hooks.',
     'hook-pack',
   ],
 
@@ -1563,15 +1570,6 @@ const TEMPLATE_SEEDS: CompactTemplateSeed[] = [
     'deep-research',
   ],
   [
-    'tpl-pwr-api-webhook',
-    'Headless AI Agent Prompt & API Pipeline',
-    'Power Users',
-    'API / MCP',
-    'Structure clean JSON outputs for Zapier, Make, n8n, and MCP automation.',
-    'Generate a strictly structured content pack ready to feed downstream Content Studio or API workflows.',
-    'chat',
-  ],
-  [
     'tpl-pwr-course-curriculum',
     'Flagship Course / Community Curriculum Architect',
     'Power Users',
@@ -1579,6 +1577,15 @@ const TEMPLATE_SEEDS: CompactTemplateSeed[] = [
     'Map modules, lessons, quick wins, and milestone templates from braindumps.',
     'Map all wired notes into a clear 5-module curriculum mindmap with lesson titles and deliverables.',
     'mindmap',
+  ],
+  [
+    'tpl-pwr-batch-sprint',
+    '30-Day Batch Production Sprint Matrix',
+    'Power Users',
+    'Sprint System',
+    'Turn 1 core pillar theme into 12 Reels, 4 Carousels, and a full monthly shoot schedule.',
+    'Use all wired pillar topics, hooks, and creator voice notes to generate a 30-day batch filming and publishing matrix.',
+    'short-script',
   ],
 ];
 
@@ -1609,7 +1616,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = TEMPLATE_SEEDS.map(
     ],
     authorName: 'Studio Blueprint',
     usageCountLabel: `${formatLabel} Template`,
-    isOfficial: idx < 12 || category === 'MR Signature',
+    isOfficial: idx < 12 || category === 'Creator Signature',
   })
 );
 
@@ -1657,15 +1664,6 @@ export const AGENT_TUTORIAL_COURSES: Array<{
     summary: 'Pull winning ads from the Meta Ads drawer, inspect visual hooks, and generate 3 fresh variations.',
     actionLabel: 'Open Ads Matrix',
     targetTemplateId: 'tpl-ad-3-hooks-1-body',
-  },
-  {
-    id: 'tut-mcp-api',
-    title: 'Connect MCP, Claude & API Automations',
-    duration: '3 min',
-    level: 'Power User',
-    summary: 'Push board context into external AI clients or automate script generation via REST API.',
-    actionLabel: 'Open Power Template',
-    targetTemplateId: 'tpl-pwr-api-webhook',
   },
 ];
 

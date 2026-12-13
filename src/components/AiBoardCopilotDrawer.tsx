@@ -883,8 +883,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     if (isDiscoveryScopeActive) return 'Creator';
     const handle = creatorProfile?.instagramHandle?.replace(/^@+/, '').trim();
     if (handle && handle.toLowerCase() !== 'yourhandle') return `@${handle}`;
-    if (activeBrand?.name && activeBrand.name !== 'Creator Studio') return activeBrand.name;
-    return 'there';
+    const brand = activeBrand?.name?.trim();
+    if (brand && brand !== 'Creator Studio' && brand !== 'My Workspace') return brand;
+    return 'Creator';
   }, [isDiscoveryScopeActive, creatorProfile?.instagramHandle, activeBrand?.name]);
 
   useEffect(() => {

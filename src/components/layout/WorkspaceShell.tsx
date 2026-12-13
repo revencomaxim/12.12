@@ -46,6 +46,8 @@ export interface WorkspaceShellProps {
   aiAgentOpen: boolean;
   hideAiAgentTrigger?: boolean;
   fullViewportContent?: boolean;
+  /** When true on desktop (md:+), removes outer padding so the AI Agent Board canvas spans 100% edge-to-edge */
+  fullBleedDesktopCanvas?: boolean;
   /** Optional nested view key (e.g. Studio AI Agent Sources vs Canvas) that resets upper header visibility */
   resetHeaderKey?: string;
   creatorHandle?: string | null;
@@ -61,6 +63,8 @@ export interface WorkspaceShellProps {
   onOpenSettings?: () => void;
   dueReminderCount?: number;
   reminderSlot?: React.ReactNode;
+  /** Desktop-only (>= 768px) centered Named Personal AI Helper floating pill + Daily Brief popover */
+  desktopHelperSlot?: React.ReactNode;
   banners?: React.ReactNode;
   /** Always-mounted VideoRadar feed slot kept alive via CSS visibility */
   videoRadarSlot: React.ReactNode;
@@ -69,7 +73,7 @@ export interface WorkspaceShellProps {
 }
 
 const PRIMARY_STEPS: Array<{
-  id: Exclude<WorkspaceSection, 'dna'>;
+  id: Exclude<WorkspaceSection, 'dna' | 'content-studio'>;
   step: string;
   label: string;
   mobileLabel: string;
@@ -95,6 +99,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   aiAgentOpen,
   hideAiAgentTrigger = false,
   fullViewportContent = false,
+  fullBleedDesktopCanvas = false,
   resetHeaderKey,
   creatorHandle,
   creatorDisplayName,
@@ -109,6 +114,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   onOpenSettings,
   dueReminderCount = 0,
   reminderSlot,
+  desktopHelperSlot,
   banners,
   videoRadarSlot,
   children,
@@ -815,23 +821,57 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               )}
             </header>
 
+            {/* Mobile-only (< 768px) legacy Idea Reminder pill — strictly preserved untouched */}
             {reminderSlot && (
-              <div className="pointer-events-auto md:pl-36 md:pr-6 xl:px-36">
+              <div className="md:hidden pointer-events-auto">
                 {reminderSlot}
               </div>
             )}
           </div>
 
+          {/* Desktop-only (>= 768px) Centered Named Personal AI Helper Pill (Full-Bleed Canvas Overlay) */}
+          {desktopHelperSlot && fullBleedDesktopCanvas && (
+            <div
+              data-testid="desktop-personal-helper-slot"
+              className="hidden md:flex justify-center absolute top-[62px] inset-x-0 z-[45] pointer-events-none md:pl-36 md:pr-52 lg:pr-6 xl:px-36"
+            >
+              {desktopHelperSlot}
+            </div>
+          )}
+
+          {/* Desktop-only (>= 768px) Centered Named Personal AI Helper Pill (Normal Scrolled Pages) */}
+          {desktopHelperSlot && !fullViewportContent && !fullBleedDesktopCanvas && (
+            <div
+              data-testid="desktop-personal-helper-slot"
+              className="hidden md:flex justify-center w-full relative z-[35] pt-0.5 pb-1.5 pointer-events-none md:pl-36 md:pr-52 lg:pr-6 xl:px-36"
+            >
+              {desktopHelperSlot}
+            </div>
+          )}
+
           {/* System / Sync Banners + Main Viewport Stage */}
           <div
             ref={contentWrapperRef}
             data-header-hidden="false"
+            data-fullbleed-canvas={fullBleedDesktopCanvas ? 'true' : 'false'}
             className={
-              fullViewportContent
-                ? 'flex-1 min-h-0 flex flex-col overflow-hidden md:pl-36 md:pr-6 xl:px-36 pt-[var(--workspace-header-h,64px)] data-[header-hidden=true]:pt-0 transition-[padding-top] duration-200 ease-out motion-reduce:transition-none'
-                : 'min-w-0 flex flex-col md:pl-36 md:pr-6 xl:px-36'
+              fullBleedDesktopCanvas
+                ? 'flex-1 min-h-0 flex flex-col overflow-hidden pt-[var(--workspace-header-h,64px)] md:pt-0 md:px-0 data-[header-hidden=true]:pt-0 transition-[padding-top] duration-200 ease-out motion-reduce:transition-none'
+                : fullViewportContent
+                  ? 'flex-1 min-h-0 flex flex-col overflow-hidden md:pl-36 md:pr-6 xl:px-36 pt-[var(--workspace-header-h,64px)] data-[header-hidden=true]:pt-0 transition-[padding-top] duration-200 ease-out motion-reduce:transition-none'
+                  : 'min-w-0 flex flex-col md:pl-36 md:pr-6 xl:px-36'
             }
           >
+            {/* Desktop-only (>= 768px) Centered Named Personal AI Helper Pill (Non-Full-Bleed Full-Viewport Studio Views) */}
+            {desktopHelperSlot && fullViewportContent && !fullBleedDesktopCanvas && (
+              <div
+                data-testid="desktop-personal-helper-slot"
+                className="hidden md:flex justify-center shrink-0 w-full relative z-[35] pt-0.5 pb-1.5 pointer-events-none"
+              >
+                {desktopHelperSlot}
+              </div>
+            )}
+
             {banners}
 
             <div

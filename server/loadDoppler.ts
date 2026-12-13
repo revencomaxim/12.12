@@ -39,6 +39,16 @@ export function getDopplerSecret(key: string): string | undefined {
   return latestDopplerSecrets.get(key);
 }
 
+function isPlaceholderEnvValue(raw: string | undefined): boolean {
+  if (!raw) return true;
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (/^(MY_GEMINI_API_KEY|YOUR_GEMINI_API_KEY|YOUR_API_KEY|REPLACE_ME|CHANGE_ME|PLACEHOLDER)$/i.test(trimmed)) {
+    return true;
+  }
+  return /^<[^>]+>$/.test(trimmed);
+}
+
 function redactSecretSubstrings(text: string, token?: string): string {
   let out = String(text || 'Unknown error');
   if (token) {
@@ -205,7 +215,7 @@ export async function loadDopplerSecrets(
       if (useDefaultEnv) {
         latestDopplerSecrets.set(key, value);
       }
-      if (!targetEnv[key]) {
+      if (!targetEnv[key] || isPlaceholderEnvValue(targetEnv[key])) {
         targetEnv[key] = value;
         loadedCount += 1;
       }

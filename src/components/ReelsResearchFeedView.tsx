@@ -403,6 +403,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       typeof document !== 'undefined'
         ? document.querySelector<HTMLElement>('[data-workspace-scroll-container="true"]')
         : null;
+    const effectiveRoot = scrollRoot && scrollRoot.contains(cardEl) ? scrollRoot : null;
     let hasBeenVisible = false;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -415,7 +416,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         }
       },
       {
-        root: scrollRoot || null,
+        root: effectiveRoot,
         threshold: [0, 0.25],
       }
     );

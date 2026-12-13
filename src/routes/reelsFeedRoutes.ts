@@ -1062,20 +1062,26 @@ export function createReelsFeedRouter() {
       });
     }
 
-    const shortcode = extractExactInstagramShortcode(req.params.shortcode);
-    if (!shortcode) {
+    const rawIdentifier = String(req.params.shortcode || '').trim();
+    if (!rawIdentifier || rawIdentifier.length > 128 || !/^[A-Za-z0-9_-]+$/.test(rawIdentifier)) {
       return res.status(400).json({
-        error: 'Invalid Instagram Reel shortcode.',
+        error: 'Invalid Instagram Reel shortcode or id.',
         code: 'INVALID_SHORTCODE',
       });
     }
 
+    const urlHint =
+      typeof req.query.url === 'string' && req.query.url.trim().length > 0
+        ? req.query.url.trim().slice(0, 500)
+        : undefined;
+
     try {
       const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
-      let resolved = await resolveReelStreamSource(shortcode, {
+      let resolved = await resolveReelStreamSource(rawIdentifier, {
         requireExistingInDb: false,
         triggerBackgroundR2Cache: true,
         forceFresh,
+        urlHint,
       });
 
       if (resolved.mode === 'redirect') {
@@ -1099,7 +1105,7 @@ export function createReelsFeedRouter() {
         method: 'GET',
         headers: upstreamHeaders,
         maxRedirects: 5,
-        timeoutMs: 25_000,
+        timeoutMs: 18_000,
         allowedHostCheck: isAllowedMediaSourceHost,
       });
 
@@ -1109,16 +1115,17 @@ export function createReelsFeedRouter() {
         return !ct || ct.startsWith('video/') || ct.includes('octet-stream');
       };
 
-      if (!isValidVideoResponse(upstreamRes) && resolved.fromEphemeralCache && !forceFresh) {
+      if (!isValidVideoResponse(upstreamRes) && !forceFresh) {
         try {
           await upstreamRes.body?.cancel();
         } catch {
           // ignore
         }
-        const refreshed = await resolveReelStreamSource(shortcode, {
+        const refreshed = await resolveReelStreamSource(rawIdentifier, {
           requireExistingInDb: false,
           triggerBackgroundR2Cache: false,
           forceFresh: true,
+          urlHint,
         });
         if (refreshed.mode === 'redirect') {
           res.setHeader('Cache-Control', 'private, max-age=300');
@@ -1129,7 +1136,7 @@ export function createReelsFeedRouter() {
           method: 'GET',
           headers: upstreamHeaders,
           maxRedirects: 5,
-          timeoutMs: 25_000,
+          timeoutMs: 18_000,
           allowedHostCheck: isAllowedMediaSourceHost,
         }));
       }
@@ -1141,17 +1148,26 @@ export function createReelsFeedRouter() {
           // ignore
         }
         console.warn(
-          `[ReelsStream] Upstream MP4 proxy failed for ${shortcode}: HTTP ${upstreamRes.status}`
+          `[ReelsStream] Upstream MP4 proxy failed for ${rawIdentifier}: HTTP ${upstreamRes.status}`
         );
         return res.status(502).json({
           error: `Upstream video stream returned HTTP ${upstreamRes.status}.`,
-          details: `Upstream Instagram CDN returned HTTP ${upstreamRes.status} for ${shortcode}.`,
+          details: `Upstream Instagram CDN returned HTTP ${upstreamRes.status} for ${rawIdentifier}.`,
           code: 'UPSTREAM_STREAM_FAILED',
         });
       }
 
+      if (req.aborted || res.destroyed) {
+        try {
+          await upstreamRes.body?.cancel();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
       const upstreamCt = (upstreamRes.headers.get('content-type') || '').toLowerCase();
-      res.status(upstreamRes.status === 206 ? 206 : 200);
+      res.status(safeRange && upstreamRes.status === 206 ? 206 : 200);
       res.setHeader(
         'Content-Type',
         upstreamCt.startsWith('video/') ? upstreamCt : 'video/mp4'
@@ -1159,7 +1175,7 @@ export function createReelsFeedRouter() {
       const contentLength = upstreamRes.headers.get('content-length');
       if (contentLength) res.setHeader('Content-Length', contentLength);
       const contentRange = upstreamRes.headers.get('content-range');
-      if (contentRange) res.setHeader('Content-Range', contentRange);
+      if (safeRange && contentRange) res.setHeader('Content-Range', contentRange);
       res.setHeader(
         'Accept-Ranges',
         upstreamRes.headers.get('accept-ranges') || 'bytes'
@@ -1174,14 +1190,17 @@ export function createReelsFeedRouter() {
         upstreamRes.body as unknown as NodeWebReadableStream<Uint8Array>
       );
       const cleanup = () => {
-        if (!nodeStream.destroyed) nodeStream.destroy();
+        if (!nodeStream.destroyed) {
+          nodeStream.destroy();
+        }
       };
+      req.on('close', cleanup);
       res.on('close', () => {
         if (!res.writableFinished) cleanup();
       });
       nodeStream.on('error', (streamErr) => {
         console.warn(
-          `[ReelsStream] Stream pipe error for ${shortcode}:`,
+          `[ReelsStream] Stream pipe error for ${rawIdentifier}:`,
           streamErr instanceof Error ? streamErr.message : streamErr
         );
         if (!res.headersSent) {
@@ -1194,7 +1213,7 @@ export function createReelsFeedRouter() {
       return;
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err || 'Video stream failed.');
-      console.warn(`[ReelsStream] Failed to stream ${shortcode}:`, detail);
+      console.warn(`[ReelsStream] Failed to stream ${rawIdentifier}:`, detail);
       if (res.headersSent) {
         if (!res.writableEnded) res.end();
         return;

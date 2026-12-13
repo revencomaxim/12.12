@@ -173,7 +173,10 @@ export const initAuth = (
       cachedCurrentUser = null;
       cachedAccessToken = null;
       onAuthState(null, null, { event: 'INITIAL_SESSION' });
-      onAuthError?.(createGoogleFlowError(err, { inIframe: isRunningInsideIframe() }));
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      if (!/not configured|config is missing/i.test(msg)) {
+        onAuthError?.(createGoogleFlowError(err, { inIframe: isRunningInsideIframe() }));
+      }
     }
   })();
 

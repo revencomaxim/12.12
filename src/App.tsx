@@ -183,6 +183,22 @@ import {
 } from './utils/creatorNervousSystem';
 import type { StudioInspirationStatus } from './components/CircularAnalyzingBadge';
 import { ReminderBanner } from './components/ReminderBanner';
+import { PersonalHelperPill } from './components/layout/PersonalHelperPill';
+import {
+  buildPersonalHelperBrief,
+  DEFAULT_PERSONAL_HELPER_NAME,
+  loadPersonalHelperName,
+  sanitizePersonalHelperName,
+  savePersonalHelperName,
+  type PersonalHelperBrief,
+  type PersonalHelperMove,
+  type PulseWinnerSummary,
+} from './utils/personalHelperBrief';
+import {
+  buildPulseReelGlobalItem,
+  computePulseSignals,
+  dedupePulseReels,
+} from './utils/pulseAnalytics';
 import { ScriptStudioView } from './components/ScriptStudioView';
 import { StoryboardStudioView } from './components/StoryboardStudioView';
 import { VideoAnalyzerView, type AnalyzedLinkMetadata } from './components/VideoAnalyzerView';
@@ -444,6 +460,7 @@ import { getSupabaseAccessToken } from './lib/supabaseClient';
 import type { EmailRegisterOutcome } from './components/landing/AuthModal';
 import type { CarouselPhotoCloudRecord } from './types/script';
 import { AiBoardWorkspaceView } from './components/AiBoardWorkspaceView';
+import { AiBoardContentStudioView } from './components/AiBoardContentStudioView';
 import { AiBoardCopilotDrawer } from './components/AiBoardCopilotDrawer';
 import { AiSkillTrainerModal } from './components/AiSkillTrainerModal';
 import {
@@ -933,6 +950,10 @@ export default function App() {
   const [navHistory, setNavHistory] = useState<MobileNavLocation[]>([]);
 
   const [studioDesktopAgentOpen, setStudioDesktopAgentOpen] = useState<boolean>(true);
+  const [contentStudioRepurposeSeed, setContentStudioRepurposeSeed] = useState<{
+    title: string;
+    content: string;
+  } | null>(null);
   const [pendingAdaptRequest, setPendingAdaptRequest] = useState<{
     requestId: string;
     reel: GlobalReelItem;
@@ -1018,6 +1039,11 @@ export default function App() {
             setMrCopilotOpen(false);
           }
           setActiveTab(mapWorkspaceToLegacyTab('studio', subTab));
+          break;
+        }
+        case 'content-studio': {
+          setActiveSection('content-studio');
+          setActiveTab('aiboard');
           break;
         }
         case 'pipeline': {
@@ -2141,6 +2167,9 @@ export default function App() {
   const [creatorProfile, setCreatorProfile] = useState<CreatorProfile | null>(null);
   const creatorProfileRef = useRef<CreatorProfile | null>(creatorProfile);
   creatorProfileRef.current = creatorProfile;
+  const [personalHelperName, setPersonalHelperName] = useState<string>(() =>
+    loadPersonalHelperName()
+  );
   const [voiceDna, setVoiceDna] = useState<VoiceDnaProfile | null>(() => loadStoredVoiceDna());
   const [creatorMemory, setCreatorMemory] = useState<CreatorMemoryStore>(() =>
     loadStoredCreatorMemory()
@@ -5216,6 +5245,7 @@ export default function App() {
       setCreatorProfile(null);
       setActiveCreatorAIContext(null);
     }
+    setPersonalHelperName(DEFAULT_PERSONAL_HELPER_NAME);
     hydratedProfileUidRef.current = null;
     setCloudProfileHydrated(false);
     setOnboardingForceOpen(false);
@@ -6105,6 +6135,7 @@ export default function App() {
       : sanitizeCreatorProfilePayload({
           niche: identity.positioning || syncedBrand.niche || 'Creator Storytelling',
           brandIdentity: identity,
+          personalHelperName,
           brandVoiceStyle: {
             toneAttributes: syncedBrand.toneAttributes || [],
             speakingCadence: syncedBrand.speakingStyle || '',
@@ -6162,6 +6193,52 @@ export default function App() {
     }
 
     showBoardImportToast('Saved Brand Identity & DNA across AI Agent, Scripts & Analyzer');
+  };
+
+  // Keep personalHelperName hydrated from Cloud-synced CreatorProfile when present
+  useEffect(() => {
+    const cloudHelperName = creatorProfile?.personalHelperName;
+    if (cloudHelperName && cloudHelperName.trim()) {
+      const clean = sanitizePersonalHelperName(cloudHelperName);
+      setPersonalHelperName((prev) => {
+        if (prev === clean) return prev;
+        savePersonalHelperName(clean);
+        return clean;
+      });
+    }
+  }, [creatorProfile?.personalHelperName]);
+
+  const handleUpdatePersonalHelperName = (nextRawName: string) => {
+    const clean = savePersonalHelperName(nextRawName);
+    setPersonalHelperName(clean);
+    const prevProfile = creatorProfileRef.current;
+    if (prevProfile && prevProfile.personalHelperName !== clean) {
+      const nowIso = new Date().toISOString();
+      const updatedProfile = sanitizeCreatorProfilePayload({
+        ...prevProfile,
+        personalHelperName: clean,
+        updatedAt: nowIso,
+      });
+      const activeIdentity = getActiveCalibrationIdentity();
+      const stamped = stampProfileWithIdentity(
+        updatedProfile,
+        activeIdentity,
+        updatedProfile.onboardingCompletedAt ? 'completed' : 'skipped',
+        nowIso
+      );
+      creatorProfileRef.current = stamped;
+      setCreatorProfile(stamped);
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.creatorProfile, JSON.stringify(stamped));
+      } catch {
+        // ignore storage quota errors
+      }
+      saveCalibrationRecordToStorage(activeIdentity, stamped);
+      const user = googleUserRef.current;
+      if (user?.uid && !isSigningOutRef.current && !revokedSessionGuardRef.current) {
+        saveCreatorProfileToCloud(user.uid, stamped).catch(() => {});
+      }
+    }
   };
 
   const handleDeleteAiBrand = (brandId: string) => {
@@ -6366,7 +6443,7 @@ export default function App() {
     const nextDeck = convertBoardOutputToCarouselDeck({
       title,
       content,
-      brandName: activeBrand?.name || 'MR',
+      brandName: activeBrand?.name || 'My Workspace',
     });
     setCarouselDecks((prev) => [nextDeck, ...prev]);
     setActiveCarouselDeckId(nextDeck.id);
@@ -6555,6 +6632,12 @@ export default function App() {
     try {
       const activeBrand = aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0];
       const todayDateKey = toLocalDateKey(Date.now());
+      const liveCreatorDna = buildCreatorNervousSystemContext(
+        creatorProfile,
+        activeBrand,
+        igPulseState,
+        personalHelperName
+      );
       const res = await aiFetch('/api/instagram/daily-pulse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -6563,9 +6646,18 @@ export default function App() {
           previousSnapshot: igPulseState.latestSnapshot,
           manualVerifiedViews: igPulseState.manualVerifiedViews || {},
           timelineWindow: igPulseState.timelineWindow || '30d',
-          brandName: activeBrand?.name || creatorProfile?.instagramHandle || 'Creator Studio',
-          brandNiche: activeBrand?.niche || creatorProfile?.niche || 'Creator & Content Growth',
-          brandVoiceSummary: activeBrand?.voiceSummary || '',
+          brandName:
+            liveCreatorDna.brandName ||
+            activeBrand?.name ||
+            creatorProfile?.instagramHandle ||
+            'Creator Studio',
+          brandNiche:
+            liveCreatorDna.niche ||
+            activeBrand?.niche ||
+            creatorProfile?.niche ||
+            'Creator & Content Growth',
+          brandVoiceSummary: liveCreatorDna.voiceAndTone || activeBrand?.voiceSummary || '',
+          creatorDnaContext: liveCreatorDna,
           todayDateKey,
           ultraEcoMode,
           ...(options?.forceRefresh ? { forceRefresh: true } : {}),
@@ -10807,9 +10899,118 @@ export default function App() {
   );
 
   const creatorNervousSystemCtx = useMemo(
-    () => buildCreatorNervousSystemContext(creatorProfile, activeStudioBrand, igPulseState),
-    [creatorProfile, activeStudioBrand, igPulseState]
+    () =>
+      buildCreatorNervousSystemContext(
+        creatorProfile,
+        activeStudioBrand,
+        igPulseState,
+        personalHelperName
+      ),
+    [creatorProfile, activeStudioBrand, igPulseState, personalHelperName]
   );
+
+  const pulseWinnerSummary = useMemo<PulseWinnerSummary | null>(() => {
+    const snap = igPulseState.latestSnapshot;
+    const rawPosts = snap?.recentPosts;
+    if (!rawPosts || rawPosts.length === 0) return null;
+    const deduped = dedupePulseReels(rawPosts);
+    if (deduped.length === 0) return null;
+    const computed = computePulseSignals(deduped, snap?.followersCount ?? 0);
+    if (!computed.winnerReel) return null;
+    return {
+      reel: computed.winnerReel,
+      outlierRatio: computed.winnerOutlierRatio,
+      username: snap?.username || creatorProfile?.instagramHandle || undefined,
+    };
+  }, [igPulseState.latestSnapshot, creatorProfile?.instagramHandle]);
+
+  const personalHelperBrief = useMemo<PersonalHelperBrief>(() => {
+    const hasBrandDna = Boolean(
+      creatorNervousSystemCtx.businessSummary ||
+        creatorNervousSystemCtx.niche ||
+        creatorNervousSystemCtx.offer
+    );
+    return buildPersonalHelperBrief({
+      helperName: personalHelperName,
+      dueReminders: dueReminderNotes,
+      scripts: savedScripts,
+      carousels: carouselDecks,
+      calendarItems: calendarTasks,
+      pulseWinner: pulseWinnerSummary,
+      hasBrandDna,
+    });
+  }, [
+    personalHelperName,
+    dueReminderNotes,
+    savedScripts,
+    carouselDecks,
+    calendarTasks,
+    pulseWinnerSummary,
+    creatorNervousSystemCtx.businessSummary,
+    creatorNervousSystemCtx.niche,
+    creatorNervousSystemCtx.offer,
+  ]);
+
+  const handleAskPersonalHelper = (brief: PersonalHelperBrief) => {
+    handleSelectCopilotContext({
+      kind: 'section',
+      title: `${brief.helperName} Daily Brief`,
+      subtitle: brief.dateLabel,
+      snippet: brief.chatBriefContext,
+    });
+    if (isStudioAiAgent && typeof window !== 'undefined' && window.innerWidth >= 768) {
+      setMrCopilotOpen(false);
+      setStudioDesktopAgentOpen(true);
+      window.requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLTextAreaElement>('[data-testid="aiboard-chat-input"]');
+        el?.focus();
+      });
+    } else {
+      setMrCopilotOpen(true);
+    }
+  };
+
+  const handlePersonalHelperMove = (move: PersonalHelperMove) => {
+    if (move.action === 'open-teleprompter' && move.scriptId) {
+      setActiveScriptId(move.scriptId);
+      setFilmingScriptId(move.scriptId);
+      return;
+    }
+    if (move.action === 'open-pipeline') {
+      setPipelineMode('shoot-board');
+      handleSelectWorkspaceSubTab('pipeline', 'board');
+      return;
+    }
+    if (move.action === 'replicate-winner' && pulseWinnerSummary) {
+      const globalReel = buildPulseReelGlobalItem(
+        pulseWinnerSummary.reel,
+        pulseWinnerSummary.username ||
+          igPulseState.latestSnapshot?.username ||
+          creatorProfile?.instagramHandle ||
+          'creator',
+        pulseWinnerSummary.outlierRatio
+      );
+      handleAdaptReelInStudio(globalReel);
+      return;
+    }
+    if (move.action === 'build-note') {
+      const note = dueReminderNotes.find((n) => n.id === move.noteId) || dueReminderNotes[0];
+      if (note) {
+        handleSendNoteToBrainstorm(note);
+      } else {
+        navigateTab('notes');
+      }
+      return;
+    }
+    if (move.action === 'plan-today') {
+      handleOpenCalendarDate(personalHelperBrief.todayKey);
+      setPipelineMode('timeline');
+      return;
+    }
+    if (move.action === 'complete-dna') {
+      handleSelectWorkspaceSubTab('dna', 'profile');
+    }
+  };
 
   const creatorNervousSystemPrompt = useMemo(
     () => formatNervousSystemPrompt(creatorNervousSystemCtx),
@@ -11249,6 +11450,8 @@ export default function App() {
 
   const isStudioAiAgent =
     activeSection === 'studio' && activeSubTabs.studio === 'ai-agent';
+
+  const isFullBleedDesktopCanvas = isStudioAiAgent && aiBoardSection === 'canvas';
 
   const isFullViewportStudio =
     isStudioAiAgent ||
@@ -12013,12 +12216,14 @@ export default function App() {
   const renderUnifiedAiAgent = (variant: 'sheet' | 'embedded') => {
     if (!aiBoardBrands[0]) return null;
     const activeViewLabel =
-      activeTab === 'aiboard'
-        ? !aiBoardSectionLabel ||
-          aiBoardSectionLabel === 'AI Agent Board' ||
-          aiBoardSectionLabel === 'Active Board'
-          ? 'AI Agent Board'
-          : `AI Agent Board · ${aiBoardSectionLabel}`
+      activeSection === 'content-studio'
+        ? 'Content Studio'
+        : activeTab === 'aiboard'
+          ? !aiBoardSectionLabel ||
+            aiBoardSectionLabel === 'AI Agent Board' ||
+            aiBoardSectionLabel === 'Active Board'
+            ? 'AI Agent Board'
+            : `AI Agent Board · ${aiBoardSectionLabel}`
         : activeTab === 'videoradar'
           ? 'VideoRadar · Discovery Feed'
           : activeTab === 'tracked'
@@ -12096,7 +12301,13 @@ export default function App() {
         activeSkillId={activeAiSkillId}
         onSelectSkill={setActiveAiSkillId}
         onOpenSkillTrainer={() => setSkillTrainerOpen(true)}
-        onClose={() => setMrCopilotOpen(false)}
+        onClose={() => {
+          if (variant === 'embedded') {
+            setStudioDesktopAgentOpen(false);
+          } else {
+            setMrCopilotOpen(false);
+          }
+        }}
         onSendVideoToInspiration={handleSendCopilotVideoToInspiration}
         onSaveToVault={handleAddAiVaultItem}
         onDropReplyToBoard={handleDropCopilotReplyToBoard}
@@ -12165,17 +12376,32 @@ export default function App() {
         onOpenQuickNote={() => setQuickNoteOpen(true)}
         onToggleAiAgent={() => {
           if (isStudioAiAgent) {
+            const isDesktop = typeof window === 'undefined' ? true : window.innerWidth >= 768;
             setMrCopilotOpen(false);
-            setStudioDesktopAgentOpen(true);
-            setAiBoardSection('canvas');
-            setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
-            if (typeof window !== 'undefined') {
-              window.requestAnimationFrame(() => {
-                const el = document.querySelector<HTMLTextAreaElement>(
-                  '[data-testid="studio-embedded-ai-agent-pane"] textarea, [data-testid="ai-board-mobile-agent-tab"] textarea'
-                );
-                el?.focus();
+            if (isDesktop) {
+              setStudioDesktopAgentOpen((open) => {
+                const nextOpen = !open;
+                if (nextOpen && typeof window !== 'undefined') {
+                  window.requestAnimationFrame(() => {
+                    const el = document.querySelector<HTMLTextAreaElement>(
+                      '[data-testid="studio-embedded-ai-agent-pane"] textarea'
+                    );
+                    el?.focus();
+                  });
+                }
+                return nextOpen;
               });
+            } else {
+              setAiBoardSection('canvas');
+              setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
+              if (typeof window !== 'undefined') {
+                window.requestAnimationFrame(() => {
+                  const el = document.querySelector<HTMLTextAreaElement>(
+                    '[data-testid="ai-board-mobile-agent-tab"] textarea'
+                  );
+                  el?.focus();
+                });
+              }
             }
           } else {
             setMrCopilotOpen((o) => !o);
@@ -12185,6 +12411,7 @@ export default function App() {
         aiAgentOpen={isStudioAiAgent ? studioDesktopAgentOpen : mrCopilotOpen}
         hideAiAgentTrigger={isStudioAiAgent}
         fullViewportContent={isFullViewportStudio}
+        fullBleedDesktopCanvas={isFullBleedDesktopCanvas}
         resetHeaderKey={`${aiBoardSection}:${studioViewMode}:${studioMobileScreen}:${carouselWorkspaceMode}:${analyzerMode}:${discoverSoundsMode}:${discoverTrackedMode}:${pipelineMode}`}
         creatorHandle={creatorProfile?.instagramHandle || igPulseState.instagramUrlOrHandle || null}
         creatorDisplayName={googleUser?.displayName || googleUser?.email || null}
@@ -12211,6 +12438,33 @@ export default function App() {
               onOpenNotes={() => navigateTab('notes')}
             />
           ) : null
+        }
+        desktopHelperSlot={
+          <PersonalHelperPill
+            brief={personalHelperBrief}
+            dueNotes={dueReminderNotes}
+            onRenameHelper={handleUpdatePersonalHelperName}
+            onAskHelper={handleAskPersonalHelper}
+            onTriggerMove={handlePersonalHelperMove}
+            onToggleCalendarTask={(taskId, completed) =>
+              handleUpdateCalendarTask(taskId, { completed })
+            }
+            onMoveTaskToToday={(taskId, todayKey) =>
+              handleUpdateCalendarTask(taskId, { dateKey: todayKey })
+            }
+            onMarkReminderDone={(noteId) =>
+              handleUpdateIdeaNote(noteId, { status: 'implemented', remindAt: null })
+            }
+            onSnoozeReminder={(noteId, preset) => handleSnoozeIdeaNote(noteId, preset)}
+            onSendReminderToBrainstorm={handleSendNoteToBrainstorm}
+            onSendReminderToCarousel={handleSendNoteToCarousel}
+            onOpenNotes={() => navigateTab('notes')}
+            onOpenQuickNote={() => setQuickNoteOpen(true)}
+            onOpenCalendarDate={(dateKey) => {
+              handleOpenCalendarDate(dateKey);
+              setPipelineMode('timeline');
+            }}
+          />
         }
         banners={workspaceBanners}
         videoRadarSlot={
@@ -12277,7 +12531,13 @@ export default function App() {
         {activeSection === 'discover' && activeSubTabs.discover === 'tracked' && (
           <div key={`discover-tracked-${discoverTrackedMode}`} className="animate-view-enter">
             {discoverTopStrip}
-            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+            <div
+              className={`${
+                discoverTrackedMode === 'my-channel'
+                  ? 'max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4 md:hidden'
+                  : 'max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4'
+              } flex items-center gap-1.5 overflow-x-auto scrollbar-none`}
+            >
               <button
                 type="button"
                 onClick={() => setDiscoverTrackedMode('creators')}
@@ -12343,6 +12603,7 @@ export default function App() {
                 onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
                 onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
                 onSendReelToBoardAgent={handleSendReelToBoardAgent}
+                onAdaptInStudio={handleAdaptReelInStudio}
               />
             )}
           </div>
@@ -12574,19 +12835,15 @@ export default function App() {
               onSendToCarouselStudio={handleCreateCarouselFromAiBoard}
               onScheduleCalendarPost={handleScheduleCalendarFromAiBoard}
               onRescheduleCalendarTask={handleRescheduleCalendarTask}
-              copilotOpen={isStudioAiAgent ? false : mrCopilotOpen}
+              copilotOpen={isStudioAiAgent ? studioDesktopAgentOpen : mrCopilotOpen}
               onToggleCopilot={() => {
                 if (isStudioAiAgent) {
+                  const isDesktop = typeof window === 'undefined' ? true : window.innerWidth >= 768;
                   setMrCopilotOpen(false);
-                  setStudioDesktopAgentOpen(true);
-                  setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
-                  if (typeof window !== 'undefined') {
-                    window.requestAnimationFrame(() => {
-                      const el = document.querySelector<HTMLTextAreaElement>(
-                        '[data-testid="studio-embedded-ai-agent-pane"] textarea, [data-testid="ai-board-mobile-agent-tab"] textarea'
-                      );
-                      el?.focus();
-                    });
+                  if (isDesktop) {
+                    setStudioDesktopAgentOpen((open) => !open);
+                  } else {
+                    setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
                   }
                 } else {
                   setMrCopilotOpen((o) => !o);
@@ -12662,6 +12919,12 @@ export default function App() {
               onChangeDesktopAgentOpen={(next) => {
                 setMrCopilotOpen(false);
                 setStudioDesktopAgentOpen(next);
+              }}
+              userDisplayName={googleUser?.displayName || null}
+              onOpenContentStudio={(seed) => {
+                if (seed) setContentStudioRepurposeSeed(seed);
+                setActiveSection('content-studio');
+                setActiveTab('aiboard');
               }}
               onRetryInspirationAnalysis={handleRetryInspirationAnalysis}
             />
@@ -12888,11 +13151,66 @@ export default function App() {
         )}
 
         {/* ============================================================
+            CONTENT STUDIO · STANDALONE DESKTOP DOCK DESTINATION
+            ============================================================ */}
+        {activeSection === 'content-studio' && (aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0]) && (
+          <div key="standalone-content-studio" className="animate-view-enter w-full">
+            <AiBoardContentStudioView
+              activeBrand={aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0]}
+              boards={aiBoards.filter((b) => !b.deletedAt)}
+              activeBoardId={activeAiBoardId}
+              scripts={savedScripts}
+              carouselDecks={carouselDecks}
+              calendarTasks={calendarTasks}
+              ultraEcoMode={ultraEcoMode}
+              studioPosts={aiStudioPosts}
+              onSaveStudioPost={handleSaveStudioPost}
+              onUpdateStudioPostStatus={handleUpdateStudioPostStatus}
+              onDeleteStudioPost={handleDeleteStudioPost}
+              onOpenBoardById={(bid) => {
+                setActiveAiBoardId(bid);
+                setAiBoardSection('canvas');
+                handleSelectWorkspaceSubTab('studio', 'ai-agent');
+              }}
+              initialRepurposeSeed={contentStudioRepurposeSeed}
+              onConsumeRepurposeSeed={() => setContentStudioRepurposeSeed(null)}
+              onSendToScriptStudio={handleCreateScriptFromAiBoard}
+              onSendToCarouselStudio={handleCreateCarouselFromAiBoard}
+              onScheduleCalendarPost={handleScheduleCalendarFromAiBoard}
+              onRescheduleCalendarTask={handleRescheduleCalendarTask}
+              onDropItemToBoard={(payload) => {
+                setPendingBoardImport({
+                  sourceLabel: 'Content Studio',
+                  nodeSpec: {
+                    kind: payload.kind === 'output' ? 'output' : 'note',
+                    title: payload.title,
+                    content: payload.content,
+                    width: 340,
+                    height: 220,
+                    accentColor: '#D6A662',
+                  },
+                });
+              }}
+              onSelectCopilotContext={handleSelectCopilotContext}
+              onOpenExistingScript={(scriptId) => {
+                handleSelectScript(scriptId, true);
+                navigateTab('studio', { studioScreen: 'editor' });
+              }}
+              onOpenExistingCarousel={(deckId) => {
+                setActiveCarouselDeckId(deckId);
+                navigateTab('carousels', { carouselMode: 'photo-designer' });
+              }}
+            />
+          </div>
+        )}
+
+        {/* ============================================================
             04 PIPELINE · SHOOT BOARD & TIMELINE / CALENDAR
             ============================================================ */}
         {activeSection === 'pipeline' && (
           <div key={`pipeline-${pipelineMode}`} className="animate-view-enter">
-            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+            {/* Mobile-only Pipeline mode switcher (< 768px untouched); desktop switches via secondary floating dock */}
+            <div className="md:hidden max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
               <button
                 type="button"
                 data-testid="pipeline-mode-board"
@@ -12920,7 +13238,7 @@ export default function App() {
             </div>
 
             {pipelineMode === 'shoot-board' ? (
-              <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
+              <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4">
                 <PipelineBoardSection
                   scripts={savedScripts.filter((s) => !s.archived)}
                   carouselDecks={carouselDecks}
@@ -13041,6 +13359,8 @@ export default function App() {
                 aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0]
               }
               onSaveBrandIdentity={handleSaveBrandIdentity}
+              personalHelperName={personalHelperName}
+              onChangePersonalHelperName={handleUpdatePersonalHelperName}
               voiceDna={voiceDna}
               onUpdateVoiceDna={handleUpdateVoiceDna}
               creatorMemory={creatorMemory}

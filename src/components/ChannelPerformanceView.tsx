@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Instagram, Sparkles, TrendingUp } from 'lucide-react';
 import { DailyInstagramPulsePanel } from './DailyInstagramPulsePanel';
+import { DesktopChannelPulseHub } from './DesktopChannelPulseHub';
 import { OutlierWinnerBanner } from './OutlierWinnerBanner';
 import { ReelNativePlayerModal } from './ReelNativePlayerModal';
 import {
@@ -53,6 +54,7 @@ interface ChannelPerformanceViewProps {
   onDissectReelIntoScript?: (payload: DissectReelPayload) => void;
   onSendReelToVideoAnalyzer?: (payload: ReelWorkspaceTransferPayload) => void;
   onSendReelToBoardAgent?: (payload: ReelWorkspaceTransferPayload) => void;
+  onAdaptInStudio?: (reel: GlobalReelItem) => void;
 }
 
 export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
@@ -80,6 +82,7 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
   onDissectReelIntoScript,
   onSendReelToVideoAnalyzer,
   onSendReelToBoardAgent,
+  onAdaptInStudio,
 }) => {
   const [attachingInsight, setAttachingInsight] = useState<PulseOutlierInsight | null>(null);
   const [playingReel, setPlayingReel] = useState<GlobalReelItem | null>(null);
@@ -102,6 +105,18 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
     onTriggerPulseOutlierAction?.(insight.chip);
   };
 
+  const handleReplicateReel = (reel: GlobalReelItem) => {
+    if (onAdaptInStudio) {
+      onAdaptInStudio(reel);
+      return;
+    }
+    if (personalOutlierInsight) {
+      handleDissectInsight(personalOutlierInsight);
+      return;
+    }
+    onOpenStrategyBoard();
+  };
+
   const cleanHandle = (
     connectedIgHandle ||
     igPulseState.instagramUrlOrHandle ||
@@ -113,97 +128,121 @@ export const ChannelPerformanceView: React.FC<ChannelPerformanceViewProps> = ({
     .trim();
 
   return (
-    <main
-      data-testid="channel-performance-view"
-      className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6"
-    >
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#222B35]">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-[#E89D3C]" />
-            <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-              CHANNEL ANALYTICS · PERSONAL FEED
-            </span>
-          </div>
-          <h1 className="font-title text-[22px] font-semibold text-[#F3F5F7]">
-            My Channel Performance
-          </h1>
-          <p className="text-[13px] text-[#8D99A6]">
-            {cleanHandle
-              ? `Live Instagram Pulse & personal outlier detection scoped strictly to @${cleanHandle}.`
-              : 'Connect your Instagram handle to monitor personal Reel views, engagement, and outliers.'}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenProfileSettings}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#D6DEE6] cursor-pointer self-start sm:self-auto"
-        >
-          <Instagram className="w-3.5 h-3.5 text-[#E89D3C]" />
-          <span>{cleanHandle ? `@${cleanHandle}` : 'Configure IG Handle'}</span>
-        </button>
-      </header>
-
-      {/* Personal Outlier Winner Banner (strictly own channel) */}
-      {personalOutlierInsight ? (
-        <OutlierWinnerBanner
-          insight={personalOutlierInsight}
-          testId="channel-personal-outlier-banner"
-          onDissect={handleDissectInsight}
+    <main data-testid="channel-performance-view">
+      {/* DESKTOP (>= 768px): Redesigned Obsidian + Tungsten Amber Creator Analytics Hub */}
+      <div className="hidden md:block">
+        <DesktopChannelPulseHub
+          pulseState={igPulseState}
+          isSyncing={isSyncingIgPulse}
+          error={igPulseError}
+          connectedIgHandle={connectedIgHandle}
+          vaultScripts={vaultScripts}
+          onChangeInstagramUrl={onChangeIgPulseUrl}
+          onToggleAutoSyncDaily={onToggleIgPulseAutoSync}
+          onChangeTimelineWindow={onChangeIgPulseTimelineWindow}
+          onSyncNow={onSyncIgPulseNow}
+          onScheduleReminder={onScheduleIgPulseReminder}
+          onScheduleAllReminders={onScheduleAllIgPulseReminders}
+          onDropSuggestionToBoard={onDropIgPulseSuggestion}
+          onDropAllSuggestionsToBoard={onDropAllIgPulseSuggestions}
+          onOpenBoardTab={onOpenStrategyBoard}
+          onUpdatePostVerifiedViews={onUpdateIgPostVerifiedViews}
+          onApplyBulkVerifiedViews={onApplyBulkVerifiedViews}
+          onPlayReel={(reel) => setPlayingReel(reel)}
+          onReplicateReel={handleReplicateReel}
         />
-      ) : (
-        <div className="bg-[#13181E] border border-[#222B35] rounded-[10px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="w-4 h-4 text-[#E89D3C] shrink-0" />
-            <span className="text-[13px] text-[#C2CBD4]">
-              Sync your Instagram channel below to highlight your highest-performing personal outlier Reel.
-            </span>
+      </div>
+
+      {/* MOBILE (< 768px): Strictly Preserved Original Pulse Layout */}
+      <div className="md:hidden max-w-[1360px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#222B35]">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-[#E89D3C]" />
+              <span className="font-label text-[12px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
+                CHANNEL ANALYTICS · PERSONAL FEED
+              </span>
+            </div>
+            <h1 className="font-title text-[22px] font-semibold text-[#F3F5F7]">
+              My Channel Performance
+            </h1>
+            <p className="text-[13px] text-[#8D99A6]">
+              {cleanHandle
+                ? `Live Instagram Pulse & personal outlier detection scoped strictly to @${cleanHandle}.`
+                : 'Connect your Instagram handle to monitor personal Reel views, engagement, and outliers.'}
+            </p>
           </div>
+
           <button
             type="button"
-            onClick={() => {
-              if (!cleanHandle) {
-                const input = document.getElementById('ig-pulse-handle-input') as HTMLInputElement | null;
-                input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                input?.focus();
-                return;
-              }
-              void onSyncIgPulseNow(cleanHandle, { forceRefresh: true });
-            }}
-            disabled={isSyncingIgPulse}
-            className="px-3 py-1.5 rounded-[6px] bg-[#E89D3C] hover:bg-[#FF9F40] text-[#0B0E11] text-[12px] font-semibold cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+            onClick={onOpenProfileSettings}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#D6DEE6] cursor-pointer self-start sm:self-auto"
           >
-            {isSyncingIgPulse
-              ? 'Syncing...'
-              : cleanHandle
-                ? 'Sync My Channel'
-                : 'Enter @handle'}
+            <Instagram className="w-3.5 h-3.5 text-[#E89D3C]" />
+            <span>{cleanHandle ? `@${cleanHandle}` : 'Configure IG Handle'}</span>
           </button>
-        </div>
-      )}
+        </header>
 
-      {/* Daily Instagram Pulse Full Panel */}
-      <DailyInstagramPulsePanel
-        pulseState={igPulseState}
-        isSyncing={isSyncingIgPulse}
-        error={igPulseError}
-        onChangeInstagramUrl={onChangeIgPulseUrl}
-        onToggleAutoSyncDaily={onToggleIgPulseAutoSync}
-        onChangeTimelineWindow={onChangeIgPulseTimelineWindow}
-        onSyncNow={onSyncIgPulseNow}
-        onScheduleReminder={onScheduleIgPulseReminder}
-        onScheduleAllReminders={onScheduleAllIgPulseReminders}
-        onDropSuggestionToBoard={onDropIgPulseSuggestion}
-        onDropAllSuggestionsToBoard={onDropAllIgPulseSuggestions}
-        onOpenBoardTab={onOpenStrategyBoard}
-        onUpdatePostVerifiedViews={onUpdateIgPostVerifiedViews}
-        onApplyBulkVerifiedViews={onApplyBulkVerifiedViews}
-        onTriggerOutlierNextMove={onTriggerPulseOutlierAction}
-        vaultScripts={vaultScripts}
-        savedAnalyses={savedAnalyses}
-        onDissectOutlierInsight={handleDissectInsight}
-      />
+        {/* Personal Outlier Winner Banner (strictly own channel) */}
+        {personalOutlierInsight ? (
+          <OutlierWinnerBanner
+            insight={personalOutlierInsight}
+            testId="channel-personal-outlier-banner"
+            onDissect={handleDissectInsight}
+          />
+        ) : (
+          <div className="bg-[#13181E] border border-[#222B35] rounded-[10px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-4 h-4 text-[#E89D3C] shrink-0" />
+              <span className="text-[13px] text-[#C2CBD4]">
+                Sync your Instagram channel below to highlight your highest-performing personal outlier Reel.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!cleanHandle) {
+                  const input = document.getElementById('ig-pulse-handle-input') as HTMLInputElement | null;
+                  input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  input?.focus();
+                  return;
+                }
+                void onSyncIgPulseNow(cleanHandle, { forceRefresh: true });
+              }}
+              disabled={isSyncingIgPulse}
+              className="px-3 py-1.5 rounded-[6px] bg-[#E89D3C] hover:bg-[#FF9F40] text-[#0B0E11] text-[12px] font-semibold cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
+            >
+              {isSyncingIgPulse
+                ? 'Syncing...'
+                : cleanHandle
+                  ? 'Sync My Channel'
+                  : 'Enter @handle'}
+            </button>
+          </div>
+        )}
+
+        {/* Daily Instagram Pulse Full Panel */}
+        <DailyInstagramPulsePanel
+          pulseState={igPulseState}
+          isSyncing={isSyncingIgPulse}
+          error={igPulseError}
+          onChangeInstagramUrl={onChangeIgPulseUrl}
+          onToggleAutoSyncDaily={onToggleIgPulseAutoSync}
+          onChangeTimelineWindow={onChangeIgPulseTimelineWindow}
+          onSyncNow={onSyncIgPulseNow}
+          onScheduleReminder={onScheduleIgPulseReminder}
+          onScheduleAllReminders={onScheduleAllIgPulseReminders}
+          onDropSuggestionToBoard={onDropIgPulseSuggestion}
+          onDropAllSuggestionsToBoard={onDropAllIgPulseSuggestions}
+          onOpenBoardTab={onOpenStrategyBoard}
+          onUpdatePostVerifiedViews={onUpdateIgPostVerifiedViews}
+          onApplyBulkVerifiedViews={onApplyBulkVerifiedViews}
+          onTriggerOutlierNextMove={onTriggerPulseOutlierAction}
+          vaultScripts={vaultScripts}
+          savedAnalyses={savedAnalyses}
+          onDissectOutlierInsight={handleDissectInsight}
+        />
+      </div>
 
       <ReelContextAttachModal
         open={Boolean(attachingInsight)}

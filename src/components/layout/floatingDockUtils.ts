@@ -4,6 +4,7 @@ export type PrimaryDockItemId =
   | 'discover'
   | 'vault'
   | 'studio'
+  | 'content-studio'
   | 'pipeline'
   | 'pulse'
   | 'dna';
@@ -20,6 +21,7 @@ export const DEFAULT_PRIMARY_DOCK_ORDER: readonly PrimaryDockItemId[] = [
   'discover',
   'vault',
   'studio',
+  'content-studio',
   'pipeline',
   'pulse',
   'dna',
@@ -34,6 +36,7 @@ export const DEFAULT_FLOATING_DOCK_ORDER: readonly FloatingDockItemId[] = [
   'discover',
   'vault',
   'studio',
+  'content-studio',
   'pipeline',
   'pulse',
   'calendar',
@@ -77,6 +80,15 @@ function sanitizeGroupOrder<T extends FloatingDockItemId>(
   for (const canonicalId of defaults) {
     if (!seen.has(canonicalId)) {
       seen.add(canonicalId);
+      // When migrating an existing saved order that already contains 'studio' but lacks
+      // the newly introduced 'content-studio' item, place 'content-studio' directly after 'studio'.
+      if (canonicalId === ('content-studio' as T)) {
+        const studioIdx = result.indexOf('studio' as T);
+        if (studioIdx !== -1) {
+          result.splice(studioIdx + 1, 0, canonicalId);
+          continue;
+        }
+      }
       result.push(canonicalId);
     }
   }
@@ -88,7 +100,8 @@ function sanitizeGroupOrder<T extends FloatingDockItemId>(
  * Sanitizes any persisted or untrusted full dock order array:
  * - keeps only valid canonical IDs
  * - drops duplicates (preserving first occurrence)
- * - appends any missing canonical IDs in default order
+ * - inserts missing 'content-studio' directly after 'studio' when migrating saved orders
+ * - appends any other missing canonical IDs in default order
  */
 export function sanitizeDockOrder(raw: unknown): FloatingDockItemId[] {
   return sanitizeGroupOrder(raw, DEFAULT_FLOATING_DOCK_ORDER, isFloatingDockItemId);
@@ -301,6 +314,10 @@ export function resolveActiveDockId({
 
   if (activeSection === 'studio') {
     return 'studio';
+  }
+
+  if (activeSection === 'content-studio') {
+    return 'content-studio';
   }
 
   if (activeSection === 'pipeline') {
