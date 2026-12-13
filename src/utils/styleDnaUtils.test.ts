@@ -2,78 +2,92 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BUILT_IN_STYLE_PROFILES,
-  CANDID_STORYTELLING_STYLE_DNA,
   DEFAULT_STYLE_DNA,
 } from '../data/referenceScripts';
 import {
   ensureBuiltInStyleProfiles,
   filterCustomStyleProfiles,
   isBuiltInStyleId,
+  isLegacyRemovedStyleProfile,
   normalizeActiveStyleId,
 } from './styleDnaUtils';
 import type { StyleDNA } from '../types/script';
 
-test('CANDID_STORYTELLING_STYLE_DNA encodes high-contrast moody aesthetic, quick rhythmic cuts, minimalist location framing, and 6-beat structure without creator names or gym brands', () => {
-  assert.equal(CANDID_STORYTELLING_STYLE_DNA.id, 'candid-storytelling-style');
-  assert.equal(CANDID_STORYTELLING_STYLE_DNA.name, 'Candid Storytelling Style');
-  assert.equal(CANDID_STORYTELLING_STYLE_DNA.beatStructure.length, 6);
-  assert.ok(CANDID_STORYTELLING_STYLE_DNA.signaturePhrases.length >= 4);
-  assert.match(
-    CANDID_STORYTELLING_STYLE_DNA.visualSignature,
-    /high-contrast|matte charcoal|silhouette|monochrome/i
+test('BUILT_IN_STYLE_PROFILES keeps only the universal Creator Core base blueprint and excludes Candid Storytelling Style', () => {
+  assert.equal(BUILT_IN_STYLE_PROFILES.length, 1);
+  assert.equal(BUILT_IN_STYLE_PROFILES[0].id, DEFAULT_STYLE_DNA.id);
+  assert.equal(
+    BUILT_IN_STYLE_PROFILES.some(
+      (p) => p.id === 'candid-storytelling-style' || /candid storytelling/i.test(p.name)
+    ),
+    false
   );
-  assert.match(CANDID_STORYTELLING_STYLE_DNA.pacingFormula, /quick rhythmic/i);
-  assert.match(
-    CANDID_STORYTELLING_STYLE_DNA.defaultFraming,
-    /minimalist location-based|locked-off|off-axis|active distraction/i
-  );
-  const serialized = JSON.stringify(CANDID_STORYTELLING_STYLE_DNA);
-  assert.equal(/basic[\s-]?fit|mcfit/i.test(serialized), false);
-  assert.equal(/bennett|looper/i.test(serialized), false);
 });
 
-test('ensureBuiltInStyleProfiles upgrades legacy storage with Candid Storytelling Style and migrates older preset IDs cleanly', () => {
+test('ensureBuiltInStyleProfiles strips legacy Candid Storytelling Style from cached storage while preserving user custom styles', () => {
   const customStyle: StyleDNA = {
     ...DEFAULT_STYLE_DNA,
     id: 'custom-user-style-1',
-    name: 'Custom Travel Doc Style',
-    sourceLabel: 'Imported Google Doc',
+    name: 'Fast 3-Step Tutorial',
+    sourceLabel: 'Custom Blueprint · Fast 3-Step Tutorial',
+  };
+  const legacyCandidPreset: StyleDNA = {
+    ...DEFAULT_STYLE_DNA,
+    id: 'candid-storytelling-style',
+    name: 'Candid Storytelling Style',
+    sourceLabel: 'Self-Documentary Storytelling Blueprint · Active Distraction & Observer Framing',
+  };
+  const legacyCloudCopy: StyleDNA = {
+    ...DEFAULT_STYLE_DNA,
+    id: 'cloud-copy-999',
+    name: 'Candid Storytelling Style',
+    sourceLabel: 'Self-Documentary Storytelling Blueprint',
   };
   const legacyNamedPreset: StyleDNA = {
-    ...CANDID_STORYTELLING_STYLE_DNA,
+    ...DEFAULT_STYLE_DNA,
     id: 'bennett-looper-style',
     name: 'Legacy Preset',
   };
 
   const hydrated = ensureBuiltInStyleProfiles([
     DEFAULT_STYLE_DNA,
+    legacyCandidPreset,
+    legacyCloudCopy,
     legacyNamedPreset,
     customStyle,
     customStyle,
   ]);
 
-  assert.equal(hydrated.length, BUILT_IN_STYLE_PROFILES.length + 1);
+  assert.equal(hydrated.length, 2);
   assert.equal(hydrated[0].id, DEFAULT_STYLE_DNA.id);
-  assert.equal(hydrated[1].id, CANDID_STORYTELLING_STYLE_DNA.id);
-  assert.equal(hydrated[2].id, customStyle.id);
-  assert.equal(normalizeActiveStyleId('bennett-looper-style'), CANDID_STORYTELLING_STYLE_DNA.id);
+  assert.equal(hydrated[1].id, customStyle.id);
+  assert.equal(normalizeActiveStyleId('candid-storytelling-style'), DEFAULT_STYLE_DNA.id);
+  assert.equal(normalizeActiveStyleId('bennett-looper-style'), DEFAULT_STYLE_DNA.id);
+  assert.equal(normalizeActiveStyleId(customStyle.id), customStyle.id);
 });
 
-test('isBuiltInStyleId and filterCustomStyleProfiles prevent built-in presets from being uploaded as custom cloud docs', () => {
+test('isBuiltInStyleId, isLegacyRemovedStyleProfile, and filterCustomStyleProfiles keep base and removed presets out of custom cloud styles', () => {
   assert.equal(isBuiltInStyleId(DEFAULT_STYLE_DNA.id), true);
-  assert.equal(isBuiltInStyleId(CANDID_STORYTELLING_STYLE_DNA.id), true);
-  assert.equal(isBuiltInStyleId('bennett-looper-style'), true);
+  assert.equal(isBuiltInStyleId('candid-storytelling-style'), false);
   assert.equal(isBuiltInStyleId('custom-style-abc'), false);
 
+  const removedById: StyleDNA = {
+    ...DEFAULT_STYLE_DNA,
+    id: 'candid-storytelling-style',
+    name: 'Any Name',
+  };
   const customStyle: StyleDNA = {
     ...DEFAULT_STYLE_DNA,
     id: 'custom-style-abc',
     name: 'My Custom Style',
   };
 
+  assert.equal(isLegacyRemovedStyleProfile(removedById), true);
+  assert.equal(isLegacyRemovedStyleProfile(customStyle), false);
+
   const filtered = filterCustomStyleProfiles([
     DEFAULT_STYLE_DNA,
-    CANDID_STORYTELLING_STYLE_DNA,
+    removedById,
     customStyle,
   ]);
   assert.deepEqual(

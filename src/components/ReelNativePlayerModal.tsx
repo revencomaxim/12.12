@@ -22,7 +22,9 @@ import {
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
-import { getProxiedImageUrl, resolveReelPlaybackUrl } from '../utils/mediaProxy';
+import { getProxiedImageUrl } from '../utils/mediaProxy';
+import { releasePrewarmForReel } from '../utils/videoPrewarmer';
+import { useReelVideoPlayback } from '../hooks/useReelVideoPlayback';
 import {
   loadCustomVaultHooks,
   loadSavedVaultHookIds,
@@ -142,12 +144,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
 }) => {
   const [activeReel, setActiveReel] = useState<GlobalReelItem | null>(reel);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
-  const [hasLoadedVideoFrame, setHasLoadedVideoFrame] = useState<boolean>(false);
   const [thumbFailed, setThumbFailed] = useState<boolean>(false);
-  const [videoError, setVideoError] = useState<string | null>(null);
-  const [videoRetryNonce, setVideoRetryNonce] = useState(0);
-  const [fallbackStreamUrl, setFallbackStreamUrl] = useState<string | null>(null);
-  const [hasAttemptedFallback, setHasAttemptedFallback] = useState(false);
   const [isSavingVault, setIsSavingVault] = useState(false);
   const [isRefreshingStats, setIsRefreshingStats] = useState(false);
   const [isPreparingDissect, setIsPreparingDissect] = useState(false);
@@ -168,6 +165,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
   const mobileBodyRef = useRef<HTMLDivElement | null>(null);
   const desktopBodyRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const userRequestedPlayRef = useRef(false);
 
   const isMinimizingRef = useRef(false);
   const minimizeTimerRef = useRef<number | null>(null);
@@ -213,10 +211,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
         ? { ...reel, ai_breakdown: initialCachedAnalysis }
         : reel;
     setActiveReel(mergedReel);
-    setVideoError(null);
-    setFallbackStreamUrl(null);
-    setHasAttemptedFallback(false);
-    setHasLoadedVideoFrame(false);
+    if (mergedReel?.shortcode) {
+      releasePrewarmForReel(mergedReel.shortcode);
+    }
+    userRequestedPlayRef.current = false;
     setThumbFailed(false);
     setIsBuffering(false);
     setLocalTrackedOverride(null);
@@ -278,18 +276,52 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
     return lockWorkspaceBackgroundScroll();
   }, [isModalOpen]);
 
-  // Set webkit-playsinline attribute explicitly on the video element for older iOS Safari builds
-  // and cleanly release native video hardware decoder buffers when switching reels or unmounting.
+  const attemptModalPlay = useCallback((vid: HTMLVideoElement | null) => {
+    if (!vid || typeof vid.play !== 'function') return;
+    if (!userRequestedPlayRef.current) return;
+    setIsBuffering(true);
+    const playPromise = vid.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        setIsBuffering(false);
+      });
+    }
+  }, []);
+
+  const {
+    videoSrc: streamVideoSrc,
+    videoReady: hasLoadedVideoFrame,
+    isResolving: isResolvingStream,
+    isRecovering: isRecoveringStream,
+    videoError,
+    errorReason,
+    markVideoReady,
+    handleVideoError,
+    handleManualRetry,
+  } = useReelVideoPlayback({
+    reel: activeReel,
+    active: Boolean(activeReel),
+    autoPlay: false,
+    errorMessage: 'Video stream could not be played in browser.',
+    videoRef,
+    onPlayAttempt: attemptModalPlay,
+  });
+
+  // Set webkit-playsinline attribute explicitly whenever the video element mounts (fast or cold path)
   useEffect(() => {
     const vid = videoRef.current;
     if (vid) {
       vid.setAttribute('webkit-playsinline', 'true');
       vid.setAttribute('playsinline', 'true');
     }
+  }, [activeReel?.shortcode, streamVideoSrc]);
+
+  // Cleanly release native video hardware decoder buffers when switching reels or unmounting.
+  useEffect(() => {
     return () => {
-      releaseMediaElement(vid);
+      releaseMediaElement(videoRef.current);
     };
-  }, [activeReel?.shortcode, fallbackStreamUrl, videoRetryNonce]);
+  }, [activeReel?.shortcode]);
 
   const savedBreakdown: ReelAiBreakdown | null = useMemo(
     () =>
@@ -305,10 +337,6 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
       ? localTrackedOverride
       : Boolean(isCreatorTracked ?? creator?.is_tracked);
   }, [activeReel, localTrackedOverride, isCreatorTracked, creator?.is_tracked]);
-
-  const streamVideoSrc = resolveReelPlaybackUrl(activeReel, {
-    fallbackStreamUrl,
-  });
 
   const safeThumbUrl = activeReel
     ? getSafeR2MediaUrl(activeReel.thumb_r2_url) ||
@@ -577,42 +605,11 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
     []
   );
 
-  const handleVideoElementError = async () => {
-    if (!activeReel) return;
-    setIsBuffering(false);
-    setHasLoadedVideoFrame(false);
-    if (!hasAttemptedFallback) {
-      setHasAttemptedFallback(true);
-      const freshStreamUrl = `/api/reels/${encodeURIComponent(activeReel.shortcode)}/stream?fresh=1&r=${
-        videoRetryNonce + 1
-      }_${Date.now()}`;
-      setFallbackStreamUrl(freshStreamUrl);
-      setVideoError(null);
-      setIsBuffering(true);
-      aiFetch(`/api/reels/${encodeURIComponent(activeReel.shortcode)}/ensure-video`, {
-        method: 'POST',
-      })
-        .then((res) => res.json().catch(() => ({})))
-        .then((data) => {
-          if (data?.reel) {
-            const updated = data.reel as GlobalReelItem;
-            setActiveReel(updated);
-            onReelUpdated?.(updated);
-          }
-        })
-        .catch(() => {
-          // Never block or surface R2 caching errors in the player modal
-        });
-      return;
-    }
-
-    setVideoError('Video stream could not be played in browser.');
-  };
-
   const handlePosterPlayClick = useCallback(() => {
+    userRequestedPlayRef.current = true;
+    setIsBuffering(true);
     const vid = videoRef.current;
     if (!vid) return;
-    setIsBuffering(true);
     const playPromise = vid.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
@@ -873,7 +870,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
           workingBreakdown = analyzed.breakdown;
         }
       }
-      const permanentVideoUrl = getSafeR2MediaUrl(workingReel.video_r2_url) || streamVideoSrc;
+      const permanentVideoUrl =
+        getSafeR2MediaUrl(workingReel.video_r2_url) ||
+        streamVideoSrc ||
+        `/api/reels/${encodeURIComponent(workingReel.shortcode)}/stream`;
       onSendToVideoAnalyzer({
         reel: workingReel,
         videoUrl: permanentVideoUrl,
@@ -908,7 +908,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
           workingBreakdown = analyzed.breakdown;
         }
       }
-      const permanentVideoUrl = getSafeR2MediaUrl(workingReel.video_r2_url) || streamVideoSrc;
+      const permanentVideoUrl =
+        getSafeR2MediaUrl(workingReel.video_r2_url) ||
+        streamVideoSrc ||
+        `/api/reels/${encodeURIComponent(workingReel.shortcode)}/stream`;
       onSendToBoardAgent({
         reel: workingReel,
         videoUrl: permanentVideoUrl,
@@ -955,7 +958,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
 
       onDissectIntoScript({
         reel: workingReel,
-        videoUrl: getSafeR2MediaUrl(workingReel.video_r2_url) || streamVideoSrc,
+        videoUrl:
+          getSafeR2MediaUrl(workingReel.video_r2_url) ||
+          streamVideoSrc ||
+          `/api/reels/${encodeURIComponent(workingReel.shortcode)}/stream`,
         transcript,
         breakdown: normalizeReelAiBreakdown(workingReel.ai_breakdown) || savedBreakdown,
       });
@@ -963,7 +969,10 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
     } catch {
       onDissectIntoScript({
         reel: activeReel,
-        videoUrl: getSafeR2MediaUrl(activeReel.video_r2_url) || streamVideoSrc,
+        videoUrl:
+          getSafeR2MediaUrl(activeReel.video_r2_url) ||
+          streamVideoSrc ||
+          `/api/reels/${encodeURIComponent(activeReel.shortcode)}/stream`,
         transcript: (activeReel.transcript || '').trim(),
         breakdown: savedBreakdown,
       });
@@ -1252,27 +1261,36 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
               {!videoError && streamVideoSrc && (
                 <video
                   ref={videoRef}
-                  key={`${streamVideoSrc}-${videoRetryNonce}`}
+                  key={activeReel.shortcode}
                   controls
                   playsInline
-                  preload="metadata"
+                  preload="auto"
                   poster={safeThumbUrl || undefined}
                   src={streamVideoSrc}
                   onLoadStart={() => setIsBuffering(true)}
                   onWaiting={() => setIsBuffering(true)}
                   onLoadedData={() => {
-                    setHasLoadedVideoFrame(true);
+                    markVideoReady();
                     setIsBuffering(false);
+                    if (userRequestedPlayRef.current && videoRef.current?.paused) {
+                      attemptModalPlay(videoRef.current);
+                    }
                   }}
                   onCanPlay={() => {
-                    setHasLoadedVideoFrame(true);
+                    markVideoReady();
                     setIsBuffering(false);
+                    if (userRequestedPlayRef.current && videoRef.current?.paused) {
+                      attemptModalPlay(videoRef.current);
+                    }
                   }}
                   onPlaying={() => {
-                    setHasLoadedVideoFrame(true);
+                    markVideoReady();
                     setIsBuffering(false);
                   }}
-                  onError={() => void handleVideoElementError()}
+                  onError={(e) => {
+                    setIsBuffering(true);
+                    handleVideoError(e.currentTarget);
+                  }}
                   className={`relative z-[2] w-full h-full object-contain bg-[#07090C] transition-opacity duration-200 ${
                     hasLoadedVideoFrame ? 'opacity-100' : 'opacity-0 pointer-events-none'
                   }`}
@@ -1288,13 +1306,13 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
                   className="absolute inset-0 z-[3] flex flex-col items-center justify-center gap-2 bg-[#07090C]/30 hover:bg-[#07090C]/20 transition-colors cursor-pointer"
                 >
                   <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0B0E11]/85 border border-white/20 text-[#F8FAFC] shadow-xl backdrop-blur-md">
-                    {isBuffering ? (
+                    {isBuffering || isRecoveringStream || isResolvingStream ? (
                       <Loader2 className="h-5 w-5 animate-spin text-[#F59E0B]" />
                     ) : (
                       <Play className="h-5 w-5 fill-[#F8FAFC] ml-0.5" />
                     )}
                   </span>
-                  {isBuffering && (
+                  {(isBuffering || isRecoveringStream || isResolvingStream) && (
                     <span className="px-2.5 py-0.5 rounded-full bg-[#0B0E11]/80 border border-white/10 font-mono text-[10px] uppercase tracking-[0.06em] text-[#D4D4D8]">
                       Loading video
                     </span>
@@ -1305,25 +1323,34 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
               {/* Graceful Stream Fallback Overlay */}
               {videoError && (
                 <div className="absolute inset-0 z-[4] flex flex-col items-center justify-center gap-3 bg-[#07090C]/70 backdrop-blur-[2px] p-4 text-center">
-                  <p className="text-[12px] font-medium leading-relaxed text-[#F3F5F7] max-w-[260px]">
-                    {videoError}
-                  </p>
+                  <div className="flex flex-col items-center gap-1">
+                    <p className="text-[12px] font-medium leading-relaxed text-[#F3F5F7] max-w-[260px]">
+                      {videoError}
+                    </p>
+                    {errorReason && (
+                      <p
+                        data-testid="modal-video-error-reason"
+                        className="text-[10px] font-mono text-zinc-500"
+                      >
+                        {errorReason}
+                      </p>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setVideoError(null);
-                        setFallbackStreamUrl(null);
-                        setHasAttemptedFallback(false);
-                        setHasLoadedVideoFrame(false);
-                        setIsBuffering(true);
-                        setVideoRetryNonce((n) => n + 1);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#222B35] bg-[#13181E] px-3 py-1.5 text-[12px] font-medium text-[#F3F5F7] hover:border-[#E89D3C] transition-colors cursor-pointer"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      Retry stream
-                    </button>
+                    {errorReason !== 'NOT_A_VIDEO_POST' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          userRequestedPlayRef.current = true;
+                          setIsBuffering(true);
+                          handleManualRetry();
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#222B35] bg-[#13181E] px-3 py-1.5 text-[12px] font-medium text-[#F3F5F7] hover:border-[#E89D3C] transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Retry stream
+                      </button>
+                    )}
                     <a
                       href={safePermalink}
                       target="_blank"

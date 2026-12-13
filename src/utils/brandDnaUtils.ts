@@ -14,6 +14,54 @@ function clampField(value: unknown, maxLen: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLen) : '';
 }
 
+function isPlaceholderHandle(value: string): boolean {
+  const clean = value.replace(/^@+/, '').trim().toLowerCase();
+  return !clean || clean === 'creator' || clean === 'handle' || clean === 'username';
+}
+
+/**
+ * Replaces legacy literal `@creator` placeholders with the user's real handle,
+ * brand name, or natural "This brand" phrasing, and repairs broken punctuation
+ * like `". get clear results"` -> `". Get clear results"`.
+ */
+export function sanitizeCreatorPositioning(
+  raw: unknown,
+  options?: { handle?: string | null; brandName?: string | null; maxLen?: number }
+): string {
+  const maxLen = options?.maxLen ?? 280;
+  if (typeof raw !== 'string') return '';
+  let text = raw.replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+
+  const rawHandle = typeof options?.handle === 'string' ? options.handle.trim() : '';
+  const cleanHandle = !isPlaceholderHandle(rawHandle)
+    ? `@${rawHandle.replace(/^@+/, '')}`
+    : '';
+  const rawBrand = typeof options?.brandName === 'string' ? options.brandName.trim() : '';
+  const cleanBrand =
+    rawBrand &&
+    rawBrand.toLowerCase() !== 'creator studio' &&
+    !isPlaceholderHandle(rawBrand)
+      ? rawBrand
+      : '';
+  const subject = cleanHandle || cleanBrand || 'This brand';
+
+  text = text.replace(/(^|[^\w])@creator\b/gi, (_match, prefix: string) => `${prefix}${subject}`);
+  text = text
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .replace(/\.{2,}/g, '.')
+    .replace(/\.\s+(get\s+clear\s+results\b)/gi, ' $1')
+    .replace(/([.!?]\s+)([a-z])/g, (_m, sep: string, ch: string) => `${sep}${ch.toUpperCase()}`)
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (text && /^[a-z]/.test(text)) {
+    text = text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  return text.slice(0, maxLen).trim();
+}
+
 export function normalizeBrandIdentity(
   raw: unknown,
   fallbackProfile?: Partial<CreatorProfile> | null,
@@ -21,17 +69,28 @@ export function normalizeBrandIdentity(
 ): BrandIdentityProfile {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
 
+  const rawHandle =
+    clampField(fallbackProfile?.instagramHandle, 80) ||
+    clampField(fallbackProfile?.aiContext?.creatorHandle, 80) ||
+    clampField(fallbackBrand?.handle, 80);
+  const safeHandle = !isPlaceholderHandle(rawHandle) ? rawHandle.replace(/^@+/, '') : '';
+
   const fallbackName =
     clampField(fallbackBrand?.name, 100) ||
-    (fallbackProfile?.instagramHandle ? fallbackProfile.instagramHandle.replace(/^@/, '') : '') ||
+    safeHandle ||
     'Creator Studio';
+
+  const resolvedBrandName = clampField(obj.brandName, 100) || fallbackName;
+  const positioningOpts = {
+    handle: safeHandle,
+    brandName: resolvedBrandName,
+    maxLen: 280,
+  };
 
   const rawFallbackPositioning =
     clampField(fallbackBrand?.tagline, 280) ||
     clampField(fallbackProfile?.aiContext?.positioningStatement, 280);
-  const fallbackPositioning = rawFallbackPositioning
-    .replace(/^@creator\b\s*/i, 'Your brand ')
-    .slice(0, 280);
+  const fallbackPositioning = sanitizeCreatorPositioning(rawFallbackPositioning, positioningOpts);
 
   const fallbackVisualVibe =
     clampField(fallbackBrand?.visualStyle, 280) ||
@@ -52,9 +111,11 @@ export function normalizeBrandIdentity(
       : '') ||
     clampField(fallbackProfile?.aiContext?.voiceDnaSummary, 280);
 
+  const cleanExplicitPositioning = sanitizeCreatorPositioning(obj.positioning, positioningOpts);
+
   return {
-    brandName: clampField(obj.brandName, 100) || fallbackName,
-    positioning: clampField(obj.positioning, 280) || fallbackPositioning,
+    brandName: resolvedBrandName,
+    positioning: cleanExplicitPositioning || fallbackPositioning,
     visualVibe: clampField(obj.visualVibe, 280) || fallbackVisualVibe,
     targetAudience: clampField(obj.targetAudience, 280) || fallbackAudience,
     coreOffers: clampField(obj.coreOffers, 320) || fallbackOffers,

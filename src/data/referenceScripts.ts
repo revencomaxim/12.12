@@ -58,73 +58,8 @@ export const DEFAULT_STYLE_DNA: StyleDNA = {
   ],
 };
 
-export const CANDID_STORYTELLING_STYLE_DNA: StyleDNA = {
-  id: 'candid-storytelling-style',
-  name: 'Candid Storytelling Style',
-  sourceLabel: 'Self-Documentary Storytelling Blueprint · Active Distraction & Observer Framing',
-  voiceTone:
-    'Grounded peer-to-peer self-documentary cadence (120–138 WPM)—calm, candid, and unhurried like a voice memo to a friend. Intentionally preserves natural breaths, pauses, casual openers ("Dude...", "Honestly..."), and human verbal tics ("...right?") with zero guru preaching.',
-  pacingFormula:
-    '38–45 seconds total (~82–108 spoken words). Alternates unhurried locked-off observer anchors (5–10s holds) with quick rhythmic cutaways on physical beats and breath pauses (plates clinking, doorway transitions, shoes lacing, heavy exhales), closing on a quiet lingering beat with zero CTA begging.',
-  hookPattern:
-    'Zero "Hey guys" intro—enters mid-action and mid-thought in 0–3s using 4 proven shapes: Counterintuitive Reversal ("If you wanna film yourself, do something that distracts you, right?"), Casual Friend Confession ("Dude, when I first started..."), Instant-Tell Observation ("I can tell almost immediately..."), or a punchy Thesis Fragment.',
-  visualSignature:
-    'High-contrast, moody organic film aesthetic: lifted matte charcoal shadows, deep dark-interior-to-bright-window/doorway silhouettes, warm-neutral skin tones, desaturated concrete/teal-sage palette, soft highlight bloom, subtle 35mm grain, and selective gritty monochrome (B&W) for raw physical grit. Minimalist logo-free utility wardrobe (plain white/charcoal ribbed tank or heavyweight tee, worn or backwards cap).',
-  captionFormula:
-    'Lowercase intimate documentary 1-line reflection -> short 2–3 line honest journal note naming the quiet truth -> zero cringy "comment X / subscribe" begging -> minimal ambient tags.',
-  defaultFraming:
-    'Minimalist location-based observer framing: locked-off 24–35mm static wide or medium-wide parked on the floor, bench, rack, or high room corner with generous negative space and 30° off-axis blocking (never dead-center news-anchor talking head). Pair with foreground-blocked floor frames and an Active Distraction task (loading plates, chalking hands, lacing shoes, wiping sweat) so hands stay busy and natural.',
-  targetDurationSeconds: 42,
-  targetWordRange: [82, 108],
-  beatStructure: [
-    {
-      timeSegment: '0:00 – 0:04',
-      section: 'Mid-Action Cold Open',
-      purpose:
-        'Locked-off observer wide or dark doorway silhouette entering mid-task (Active Distraction) + conversational reversal or friend confession hook.',
-    },
-    {
-      timeSegment: '0:04 – 0:09',
-      section: 'Rhythmic Texture Cut',
-      purpose:
-        'Quick rhythmic 1–2s cutaway sequence (chalk dust, iron plates, footsteps, window rim light) synced to ambient room sound and a natural breath pause.',
-    },
-    {
-      timeSegment: '0:09 – 0:18',
-      section: 'Off-Axis Honest Tension',
-      purpose:
-        'Return to static 30° off-axis observer frame (held 6–9s uncut) naming the quiet internal resistance everyone feels while keeping hands busy.',
-    },
-    {
-      timeSegment: '0:18 – 0:26',
-      section: 'In-Between Grit Insert',
-      purpose:
-        'Fast rhythmic cutaways of unglamorous in-between moments (catching breath hands-on-knees, adjusting straps, gritty B&W detail) proving the lived reality.',
-    },
-    {
-      timeSegment: '0:26 – 0:36',
-      section: 'Grounded Realization',
-      purpose:
-        'High-contrast silhouette or wide room frame with generous negative space delivering the calm counterintuitive truth in natural voice-memo cadence.',
-    },
-    {
-      timeSegment: '0:36 – 0:42',
-      section: 'Quiet Lingering Ending',
-      purpose:
-        'Zero CTA begging. Land one calm final sentence, exhale or walk out of the locked frame, and cut 0.5s later over soft felt piano + room tone so it echoes.',
-    },
-  ],
-  signaturePhrases: [
-    'Dude, honestly...',
-    '...do something that distracts you, right?',
-    'I can tell almost immediately whether...',
-    'Documenting your life—it’s a lifestyle.',
-  ],
-};
-
 export const BUILT_IN_STYLE_PROFILES: StyleDNA[] = [
   DEFAULT_STYLE_DNA,
-  CANDID_STORYTELLING_STYLE_DNA,
 ];
 
 export const REFERENCE_SCRIPTS: ScriptBlueprint[] = [

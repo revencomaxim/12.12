@@ -8,8 +8,28 @@ export interface PublicSupabaseConfig {
 
 let cachedClient: SupabaseClient | null = null;
 let clientInitPromise: Promise<SupabaseClient> | null = null;
+let cachedPublicConfig: PublicSupabaseConfig | null = null;
 
-async function resolvePublicSupabaseConfig(): Promise<PublicSupabaseConfig> {
+export const GOOGLE_PROVIDER_DISABLED_MESSAGE =
+  'Google sign-in is not enabled yet — please sign in with Email & Password below.';
+
+function getViteEnvSupabaseFallback(): PublicSupabaseConfig | null {
+  try {
+    const env = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env;
+    const viteUrl = (env?.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+    const viteAnon = (env?.VITE_SUPABASE_ANON_KEY || '').trim();
+    if (viteUrl && viteAnon) {
+      return { supabaseUrl: viteUrl, supabaseAnonKey: viteAnon };
+    }
+  } catch {
+    // non-Vite test runtime
+  }
+  return null;
+}
+
+export async function getPublicSupabaseConfig(): Promise<PublicSupabaseConfig> {
+  if (cachedPublicConfig) return cachedPublicConfig;
+
   // 1. Prefer server runtime config hydrated dynamically from Doppler
   try {
     const res = await fetch('/api/auth/public-config', {
@@ -21,40 +41,88 @@ async function resolvePublicSupabaseConfig(): Promise<PublicSupabaseConfig> {
       error?: string;
     };
     if (res.ok && payload.supabaseUrl && payload.supabaseAnonKey) {
-      return {
+      cachedPublicConfig = {
         supabaseUrl: payload.supabaseUrl.trim().replace(/\/+$/, ''),
         supabaseAnonKey: payload.supabaseAnonKey.trim(),
       };
+      return cachedPublicConfig;
     }
     if (!res.ok && payload.error) {
-      // Only throw immediately if Vite env fallback is not present
-      const viteUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
-      const viteAnon = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
-      if (viteUrl && viteAnon) {
-        return { supabaseUrl: viteUrl, supabaseAnonKey: viteAnon };
+      const fallback = getViteEnvSupabaseFallback();
+      if (fallback) {
+        cachedPublicConfig = fallback;
+        return fallback;
       }
       throw new Error(payload.error);
     }
   } catch (err) {
-    const viteUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
-    const viteAnon = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
-    if (viteUrl && viteAnon) {
-      return { supabaseUrl: viteUrl, supabaseAnonKey: viteAnon };
+    const fallback = getViteEnvSupabaseFallback();
+    if (fallback) {
+      cachedPublicConfig = fallback;
+      return fallback;
     }
     throw err instanceof Error
       ? err
       : new Error('Unable to load Supabase authentication configuration from server.');
   }
 
-  const viteUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const viteAnon = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
-  if (viteUrl && viteAnon) {
-    return { supabaseUrl: viteUrl, supabaseAnonKey: viteAnon };
+  const fallback = getViteEnvSupabaseFallback();
+  if (fallback) {
+    cachedPublicConfig = fallback;
+    return fallback;
   }
 
   throw new Error(
     'Supabase public authentication config is missing. Ensure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (or SUPABASE_ANON_KEY) are set in Doppler.'
   );
+}
+
+/**
+ * Checks `${SUPABASE_URL}/auth/v1/settings` (3s timeout) to verify whether the Google OAuth
+ * provider is enabled in Supabase before redirecting the tab.
+ * Returns `false` strictly when `settings?.external?.google === false`; otherwise returns `true`
+ * so enabling Google in Supabase Dashboard works immediately with zero code changes.
+ */
+export async function checkSupabaseGoogleProviderEnabled(options?: {
+  config?: PublicSupabaseConfig;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+}): Promise<boolean> {
+  const fetchFn = options?.fetchImpl ?? (typeof fetch === 'function' ? fetch : null);
+  if (!fetchFn) return true;
+
+  let cfg: PublicSupabaseConfig;
+  try {
+    cfg = options?.config ?? (await getPublicSupabaseConfig());
+  } catch {
+    return true;
+  }
+
+  const timeoutMs = options?.timeoutMs ?? 3_000;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetchFn(`${cfg.supabaseUrl}/auth/v1/settings`, {
+      method: 'GET',
+      headers: {
+        apikey: cfg.supabaseAnonKey,
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) return true;
+    const data = (await res.json().catch(() => null)) as {
+      external?: { google?: boolean };
+    } | null;
+    if (data?.external?.google === false) {
+      return false;
+    }
+    return true;
+  } catch {
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -64,7 +132,7 @@ async function resolvePublicSupabaseConfig(): Promise<PublicSupabaseConfig> {
 export async function getSupabaseClient(): Promise<SupabaseClient> {
   if (cachedClient) return cachedClient;
   if (!clientInitPromise) {
-    clientInitPromise = resolvePublicSupabaseConfig()
+    clientInitPromise = getPublicSupabaseConfig()
       .then((cfg) => {
         const client = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
           auth: {

@@ -116,6 +116,8 @@ import {
   computeRelativeLuminance,
   deriveSlideOrder,
   detectSlideLayoutIssues,
+  ensureSlideTextReadability,
+  estimateScrimAlphaAtY,
   evaluateLayerReadability,
   getExportDimensions,
   getTypographyCanvasScale,
@@ -255,22 +257,7 @@ const ANCHOR_ALIGN: Record<string, 'left' | 'center' | 'right'> = {
 };
 
 function estimateEffectiveScrimAlphaAtY(design: CarouselSlideDesign, yPct: number): number {
-  const { type, opacity } = design.scrim;
-  if (type === 'none' || opacity <= 0.01) return 0;
-  if (type === 'full') return opacity * 0.72;
-  if (type === 'bottom') {
-    if (yPct <= 34) return 0;
-    const t = Math.min(1, (yPct - 34) / 66);
-    return opacity * t;
-  }
-  if (type === 'top') {
-    if (yPct >= 66) return 0;
-    const t = Math.min(1, (66 - yPct) / 66);
-    return opacity * t;
-  }
-  // vignette
-  const distFromCenter = Math.abs(yPct - 50) / 50;
-  return opacity * (0.25 + 0.65 * distFromCenter);
+  return estimateScrimAlphaAtY(design.scrim, yPct);
 }
 
 export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
@@ -561,25 +548,26 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
   }, [isPreviewExpanded, showVaultModal, showIgPreviewModal, showHookVariantsModal, showSnapshotsModal]);
 
   const activeDesign: CarouselSlideDesign = useMemo(() => {
-    if (!activeSlide) {
-      return buildDefaultSlideDesign(
-        { headline: 'Slide 1', bodyCopy: '', role: 'Cover', slideNumber: 1 },
-        BUILT_IN_CAROUSEL_STYLE_REFS[0],
-        0,
-        1,
-        aspectRatio
-      );
-    }
-    return activeSlide.design
-      ? sanitizeSlideDesign(activeSlide.design, activeSlide, safeSlideIdx, deck.slides.length)
-      : buildDefaultSlideDesign(
-          activeSlide,
+    const rawDesign = !activeSlide
+      ? buildDefaultSlideDesign(
+          { headline: 'Slide 1', bodyCopy: '', role: 'Cover', slideNumber: 1 },
           BUILT_IN_CAROUSEL_STYLE_REFS[0],
-          safeSlideIdx,
-          deck.slides.length,
+          0,
+          1,
           aspectRatio
-        );
-  }, [activeSlide, safeSlideIdx, deck.slides.length, aspectRatio]);
+        )
+      : activeSlide.design
+        ? sanitizeSlideDesign(activeSlide.design, activeSlide, safeSlideIdx, deck.slides.length)
+        : buildDefaultSlideDesign(
+            activeSlide,
+            BUILT_IN_CAROUSEL_STYLE_REFS[0],
+            safeSlideIdx,
+            deck.slides.length,
+            aspectRatio
+          );
+    const hasPhoto = Boolean(rawDesign.photoId && photoUrls[rawDesign.photoId]);
+    return ensureSlideTextReadability(rawDesign, { hasPhoto });
+  }, [activeSlide, safeSlideIdx, deck.slides.length, aspectRatio, photoUrls]);
 
   const activeLayer: CarouselTextLayer | null = useMemo(() => {
     if (activeDesign.textLayers.length === 0) return null;

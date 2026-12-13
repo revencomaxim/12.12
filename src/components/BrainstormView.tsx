@@ -978,16 +978,17 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
             </div>
           </div>
 
-          {styleProfiles.length > 1 && (
+          {styleProfiles.length > 0 && (
             <div>
               <label htmlFor="style-select" className="block text-xs font-semibold text-[#A2B3BC] mb-1.5">
-                Target Blueprint Style DNA
+                Script Style Blueprint
               </label>
               <select
                 id="style-select"
+                data-testid="brainstorm-style-select"
                 value={activeStyle.id}
                 onChange={(e) => onSelectStyle(e.target.value)}
-                className="w-full sm:w-80 px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                className="w-full sm:w-80 px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
               >
                 {styleProfiles.map((p) => (
                   <option key={p.id} value={p.id}>

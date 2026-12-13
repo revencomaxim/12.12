@@ -3,10 +3,13 @@ import {
   Activity,
   Bookmark,
   CalendarDays,
+  Clapperboard,
   Dna,
   Kanban,
   Layers,
+  Lightbulb,
   Radar,
+  Repeat2,
   Sparkles,
   StickyNote,
 } from 'lucide-react';
@@ -33,14 +36,17 @@ interface DockItemDescriptor {
 
 const DOCK_ITEM_META: Record<FloatingDockItemId, DockItemDescriptor> = {
   discover: { id: 'discover', label: 'Discover', icon: Radar },
+  brainstorm: { id: 'brainstorm', label: 'Brainstorm', icon: Lightbulb },
   vault: { id: 'vault', label: 'Vault', icon: Bookmark },
   studio: { id: 'studio', label: 'Studio', icon: Sparkles },
-  'content-studio': { id: 'content-studio', label: 'Content Studio', icon: Layers },
+  carousels: { id: 'carousels', label: 'Carousels', icon: Layers },
+  'content-studio': { id: 'content-studio', label: 'Repurpose', icon: Repeat2 },
   pipeline: { id: 'pipeline', label: 'Pipeline', icon: Kanban },
   pulse: { id: 'pulse', label: 'My Channel Pulse', icon: Activity },
   dna: { id: 'dna', label: 'Creator DNA', icon: Dna },
   notes: { id: 'notes', label: 'Notes', icon: StickyNote },
   calendar: { id: 'calendar', label: 'Timeline & Calendar', icon: CalendarDays },
+  storyboard: { id: 'storyboard', label: 'Storyboard', icon: Clapperboard },
 };
 
 type DockPillGroup = 'primary' | 'secondary';
@@ -234,13 +240,13 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
           )}
         </button>
 
-        {/* Right-Side Hover Label Pill — primary tooltips clear secondary dock cleanly */}
+        {/* Right-Side Hover Label Pill — primary tooltips clear secondary dock cleanly (left >= 135px) */}
         {!isDraggingAny && (
           <div
             role="tooltip"
             className={`pointer-events-none absolute ${
               group === 'primary'
-                ? 'left-[calc(100%+72px)]'
+                ? 'left-[calc(100%+78px)]'
                 : 'left-[calc(100%+14px)]'
             } top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs font-medium text-[#F8FAFC] shadow-2xl whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-within:opacity-100 group-focus-within:translate-x-0 transition-all duration-150`}
           >
@@ -270,10 +276,10 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
       data-testid="workspace-floating-dock"
       className={`hidden md:flex fixed left-4 top-1/2 -translate-y-1/2 ${LAYER_CLASS.APP_CHROME} items-center gap-2.5 pointer-events-none select-none`}
     >
-      {/* Pill 1: Primary Left Floating Glass Dock (6 core workspace destinations) */}
+      {/* Pill 1: Primary Left Floating Glass Dock (9 core workspace destinations) */}
       <div
         data-testid="workspace-floating-dock-primary"
-        className="youtumax-float-pill pointer-events-auto relative z-20 flex flex-col items-center gap-1.5 p-1.5 rounded-2xl bg-[#111419]/70 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"
+        className="youtumax-float-pill pointer-events-auto relative z-20 flex flex-col items-center gap-1 p-1.5 max-h-[calc(100vh-48px)] rounded-2xl bg-[#111419]/70 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"
         style={{
           animationDelay: '0s',
           animationPlayState: isDraggingAny ? 'paused' : undefined,
@@ -282,7 +288,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
         {primaryOrder.map((id) => renderDockButton(id, 'primary'))}
       </div>
 
-      {/* Pill 2: Secondary Quick Utility Floating Glass Pill (Notes + Timeline & Calendar) */}
+      {/* Pill 2: Secondary Quick Utility Floating Glass Pill (Notes + Timeline & Calendar + Storyboard) */}
       <div
         data-testid="workspace-floating-dock-secondary"
         className="youtumax-float-pill pointer-events-auto relative z-10 flex flex-col items-center gap-1.5 p-1.5 rounded-2xl bg-[#111419]/70 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"

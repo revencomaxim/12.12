@@ -19,7 +19,9 @@ import { LAYER_CLASS } from '../../utils/layerScale';
 import { useLinkedAgentAssets } from '../../utils/ecosystemBus';
 import { useScrollRevealHeader } from '../../hooks/useScrollRevealHeader';
 import {
-  SECTION_SUB_TABS,
+  getDesktopStandaloneSectionLabel,
+  getDesktopSubTabsForView,
+  getMobileSubTabsForSection,
   SECTION_TITLES,
   type WorkspaceSection,
   type WorkspaceSubTab,
@@ -31,6 +33,7 @@ import {
   resolveActiveDockId,
   type FloatingDockItemId,
 } from './floatingDockUtils';
+import { isAdminUser } from '../../utils/adminAccess';
 
 export interface WorkspaceShellProps {
   activeSection: WorkspaceSection;
@@ -39,7 +42,9 @@ export interface WorkspaceShellProps {
   onSelectSubTab: (section: WorkspaceSection, subTab: WorkspaceSubTab) => void;
   onSelectDockItem?: (id: FloatingDockItemId) => void;
   discoverTrackedMode?: 'creators' | 'my-channel';
+  studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
   pipelineMode?: 'shoot-board' | 'timeline';
+  isAdmin?: boolean;
   onOpenQuickNote: () => void;
   onToggleAiAgent: () => void;
   onOpenQuickJump?: () => void;
@@ -92,7 +97,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   onSelectSubTab,
   onSelectDockItem,
   discoverTrackedMode = 'creators',
+  studioScriptsMode = 'scripts',
   pipelineMode = 'shoot-board',
+  isAdmin: isAdminProp,
   onOpenQuickNote,
   onToggleAiAgent,
   onOpenQuickJump,
@@ -129,7 +136,34 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   const lastHeaderHeightRef = useRef<number>(64);
 
   const linkedAssetsCount = useLinkedAgentAssets().length;
-  const currentSubTabs = SECTION_SUB_TABS[activeSection];
+  const resolvedIsAdmin = isAdminProp ?? isAdminUser(userEmail);
+  const currentSubTabs = useMemo(
+    () => getMobileSubTabsForSection(activeSection, resolvedIsAdmin),
+    [activeSection, resolvedIsAdmin]
+  );
+  const desktopSubTabs = useMemo(
+    () =>
+      getDesktopSubTabsForView({
+        activeSection,
+        activeSubTabs,
+        discoverTrackedMode,
+        studioScriptsMode,
+        pipelineMode,
+        isAdmin: resolvedIsAdmin,
+      }),
+    [activeSection, activeSubTabs, discoverTrackedMode, studioScriptsMode, pipelineMode, resolvedIsAdmin]
+  );
+  const desktopStandaloneMeta = useMemo(
+    () =>
+      getDesktopStandaloneSectionLabel({
+        activeSection,
+        activeSubTabs,
+        discoverTrackedMode,
+        studioScriptsMode,
+        pipelineMode,
+      }),
+    [activeSection, activeSubTabs, discoverTrackedMode, studioScriptsMode, pipelineMode]
+  );
   const currentSubTabId = activeSubTabs[activeSection];
   const sectionMeta = SECTION_TITLES[activeSection];
   const cleanHandle = creatorHandle ? `@${creatorHandle.replace(/^@/, '')}` : null;
@@ -140,9 +174,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         activeSection,
         activeSubTabs,
         discoverTrackedMode,
+        studioScriptsMode,
         pipelineMode,
       }),
-    [activeSection, activeSubTabs, discoverTrackedMode, pipelineMode]
+    [activeSection, activeSubTabs, discoverTrackedMode, studioScriptsMode, pipelineMode]
   );
 
   const handleDockItemClick = (id: FloatingDockItemId) => {
@@ -156,6 +191,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       onSelectSubTab('discover', 'tracked');
     } else if (id === 'calendar') {
       onSelectSection('pipeline');
+    } else if (id === 'brainstorm' || id === 'storyboard') {
+      onSelectSubTab('studio', 'scripts');
+    } else if (id === 'carousels') {
+      onSelectSubTab('studio', 'carousels');
     } else {
       onSelectSection(id);
     }
@@ -163,6 +202,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
   const isVideoRadarVisible =
     activeSection === 'discover' && activeSubTabs.discover === 'videoradar';
+  const shiftForRightAgentDrawer = aiAgentOpen && !fullBleedDesktopCanvas;
 
   const headerResetCompositeKey = `${activeSection}:${currentSubTabId}:${fullViewportContent ? '1' : '0'}:${resetHeaderKey || ''}`;
   const { resetHeaderVisibility } = useScrollRevealHeader({
@@ -482,7 +522,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               {/* Layer 2: Center Sub-Tab Frame — symmetrically centered on xl (>=1280px) viewport */}
               <div className="w-full md:pl-36 md:pr-52 lg:pr-6 xl:px-36 flex items-center justify-center pointer-events-none">
                 <div className="pointer-events-auto min-w-0 max-w-full">
-                  {currentSubTabs.length > 0 ? (
+                  {desktopSubTabs.length > 0 ? (
                     <div
                       role="tablist"
                       aria-label={`${sectionMeta.label} views`}
@@ -490,7 +530,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       style={{ animationDelay: '0.7s' }}
                       className="youtumax-float-pill inline-flex items-center gap-1 max-w-full overflow-x-auto scrollbar-none rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] p-1 shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
                     >
-                      {currentSubTabs.map((tab) => {
+                      {desktopSubTabs.map((tab) => {
                         const isActive = currentSubTabId === tab.id;
                         return (
                           <button
@@ -517,15 +557,13 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       style={{ animationDelay: '0.7s' }}
                       className="youtumax-float-pill inline-flex items-center gap-2 h-10 px-4 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
                     >
-                      {sectionMeta.step && (
+                      {desktopStandaloneMeta.step && (
                         <span className="font-mono text-[11px] text-[#F59E0B] tabular-nums">
-                          {sectionMeta.step}
+                          {desktopStandaloneMeta.step}
                         </span>
                       )}
                       <span className="text-xs font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap">
-                        {activeSection === 'pipeline' && pipelineMode === 'timeline'
-                          ? 'Timeline & Calendar'
-                          : sectionMeta.label}
+                        {desktopStandaloneMeta.label}
                       </span>
                     </div>
                   )}
@@ -843,7 +881,11 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           {desktopHelperSlot && !fullViewportContent && !fullBleedDesktopCanvas && (
             <div
               data-testid="desktop-personal-helper-slot"
-              className="hidden md:flex justify-center w-full relative z-[35] pt-0.5 pb-1.5 pointer-events-none md:pl-36 md:pr-52 lg:pr-6 xl:px-36"
+              className={`hidden md:flex justify-center w-full relative z-[35] pt-0.5 pb-1.5 pointer-events-none transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
+                shiftForRightAgentDrawer
+                  ? 'md:pl-24 md:pr-[452px] xl:pl-24 xl:pr-[452px]'
+                  : 'md:pl-36 md:pr-52 lg:pr-6 xl:px-36'
+              }`}
             >
               {desktopHelperSlot}
             </div>
@@ -854,12 +896,21 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             ref={contentWrapperRef}
             data-header-hidden="false"
             data-fullbleed-canvas={fullBleedDesktopCanvas ? 'true' : 'false'}
+            data-agent-drawer-open={shiftForRightAgentDrawer ? 'true' : 'false'}
             className={
               fullBleedDesktopCanvas
                 ? 'flex-1 min-h-0 flex flex-col overflow-hidden pt-[var(--workspace-header-h,64px)] md:pt-0 md:px-0 data-[header-hidden=true]:pt-0 transition-[padding-top] duration-200 ease-out motion-reduce:transition-none'
                 : fullViewportContent
-                  ? 'flex-1 min-h-0 flex flex-col overflow-hidden md:pl-36 md:pr-6 xl:px-36 pt-[var(--workspace-header-h,64px)] data-[header-hidden=true]:pt-0 transition-[padding-top] duration-200 ease-out motion-reduce:transition-none'
-                  : 'min-w-0 flex flex-col md:pl-36 md:pr-6 xl:px-36'
+                  ? `flex-1 min-h-0 flex flex-col overflow-hidden pt-[var(--workspace-header-h,64px)] data-[header-hidden=true]:pt-0 transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
+                      shiftForRightAgentDrawer
+                        ? 'md:pl-24 md:pr-[452px] xl:pl-24 xl:pr-[452px]'
+                        : 'md:pl-36 md:pr-6 xl:px-36'
+                    }`
+                  : `min-w-0 flex flex-col transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
+                      shiftForRightAgentDrawer
+                        ? 'md:pl-24 md:pr-[452px] xl:pl-24 xl:pr-[452px]'
+                        : 'md:pl-36 md:pr-6 xl:px-36'
+                    }`
             }
           >
             {/* Desktop-only (>= 768px) Centered Named Personal AI Helper Pill (Non-Full-Bleed Full-Viewport Studio Views) */}

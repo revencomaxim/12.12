@@ -20,6 +20,7 @@ import {
   sanitizeAudioDownloadFilename,
   sanitizeAudioId,
 } from '../utils/audioLibraryUtils.ts';
+import { AllScrapeCreatorsKeysExhaustedError } from '../../server/scrapeCreatorsPool.ts';
 
 const AUDIO_STREAM_RATE_WINDOW_MS = 60_000;
 const AUDIO_STREAM_RATE_MAX_PER_IP = 120;
@@ -58,6 +59,13 @@ function parseOptionalInt(
 
 
 function classifyAudioRouteError(err: unknown): { status: number; error: string; code: string } {
+  if (err instanceof AllScrapeCreatorsKeysExhaustedError) {
+    return {
+      status: 402,
+      error: err.message,
+      code: err.code,
+    };
+  }
   const raw = err instanceof Error ? err.message : String(err || 'Unexpected audio server error.');
   const lower = raw.toLowerCase();
   if (

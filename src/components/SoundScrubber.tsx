@@ -9,6 +9,7 @@ import {
   detectPeakDropWindow,
   formatAudioSeconds,
   formatSegmentRangeLabel,
+  getTrackPeakStartSec,
   recordLocalClipDownload,
   resolveTrackSegmentHighlight,
   sliceAudioBufferToWavBlob,
@@ -25,6 +26,7 @@ interface SoundScrubberProps {
   mediaDuration: number;
   isLoopingRange: boolean;
   onSeek: (track: GlobalAudioTrackRow, targetSec: number) => void;
+  onJumpToPeakDrop?: (track: GlobalAudioTrackRow, startSec?: number) => void;
   onPlayRange: (track: GlobalAudioTrackRow, startSec: number, endSec: number) => void;
   onUpdateLoopBounds?: (audioId: string, startSec: number, endSec: number) => void;
   onStopLoopRange: () => void;
@@ -54,6 +56,7 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
   mediaDuration,
   isLoopingRange,
   onSeek,
+  onJumpToPeakDrop,
   onPlayRange,
   onUpdateLoopBounds,
   onStopLoopRange,
@@ -410,6 +413,17 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
     userTouchedRangeRef.current = true;
     const snapped = clampClipRange(highlight.startSec, highlight.endSec, effectiveDuration, 2);
     setClipRange(snapped);
+    if (onJumpToPeakDrop) {
+      const safePeakSec = getTrackPeakStartSec(
+        {
+          ...track,
+          peakStartSec: snapped.startSec > 0 ? snapped.startSec : undefined,
+        },
+        effectiveDuration
+      );
+      onJumpToPeakDrop(track, safePeakSec);
+      return;
+    }
     onPlayRange(track, snapped.startSec, snapped.endSec);
   };
 
@@ -529,8 +543,9 @@ export const SoundScrubber: React.FC<SoundScrubberProps> = ({
 
         <button
           type="button"
+          data-testid={`sound-scrubber-peak-btn-${trackId}`}
           onClick={handleSnapToHighlight}
-          title="Jump & preview highlighted beat segment"
+          title="Jump straight to Peak Drop and play"
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-amber-500/35 bg-amber-500/12 hover:bg-amber-500/20 text-[10px] font-mono tabular-nums text-amber-300 cursor-pointer transition-colors"
         >
           <Flame className="w-3 h-3 shrink-0 text-amber-400" />

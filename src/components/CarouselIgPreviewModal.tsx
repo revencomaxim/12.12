@@ -21,6 +21,7 @@ import {
   CarouselAspectRatio,
   buildDefaultSlideDesign,
   computeCssTextEffectStyle,
+  ensureSlideTextReadability,
   getExportDimensions,
   getTypographyCanvasScale,
   hexToRgb,
@@ -108,9 +109,12 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
 
   const safeIdx = Math.max(0, Math.min(deck.slides.length - 1, slideIdx));
   const currentSlide = deck.slides[safeIdx];
-  const currentDesign = currentSlide.design
+  const rawCurrentDesign = currentSlide.design
     ? sanitizeSlideDesign(currentSlide.design, currentSlide, safeIdx, deck.slides.length)
     : buildDefaultSlideDesign(currentSlide, BUILT_IN_CAROUSEL_STYLE_REFS[0], safeIdx, deck.slides.length, aspectRatio);
+  const currentDesign = ensureSlideTextReadability(rawCurrentDesign, {
+    hasPhoto: Boolean(rawCurrentDesign.photoId && photoUrls[rawCurrentDesign.photoId]),
+  });
 
   const exportDims = getExportDimensions(aspectRatio);
   const feedPreviewWidthPx = aspectRatio === '16:9' ? 380 : 340;
@@ -141,10 +145,13 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
 
   // Cover Slide 01 for 3x3 grid crop preview
   const coverSlide = deck.slides[0];
-  const coverDesign = coverSlide.design
+  const rawCoverDesign = coverSlide.design
     ? sanitizeSlideDesign(coverSlide.design, coverSlide, 0, deck.slides.length)
     : buildDefaultSlideDesign(coverSlide, BUILT_IN_CAROUSEL_STYLE_REFS[0], 0, deck.slides.length, aspectRatio);
-  const coverPhotoUrl = coverDesign.photoId ? photoUrls[coverDesign.photoId] ?? null : null;
+  const coverPhotoUrl = rawCoverDesign.photoId ? photoUrls[rawCoverDesign.photoId] ?? null : null;
+  const coverDesign = ensureSlideTextReadability(rawCoverDesign, {
+    hasPhoto: Boolean(coverPhotoUrl),
+  });
   const gridTileWidthPx = 126;
   const gridScaleFactor = (gridTileWidthPx / exportDims.width) * getTypographyCanvasScale(aspectRatio);
 

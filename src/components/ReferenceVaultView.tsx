@@ -1,17 +1,33 @@
 import React, { useMemo, useState } from 'react';
 import { aiFetch } from '../utils/aiClientUtils';
-import { Copy, Check, Search, ArrowUpRight, Loader2, Flame, Sparkles } from 'lucide-react';
+import {
+  Copy,
+  Check,
+  Search,
+  ArrowUpRight,
+  Loader2,
+  Flame,
+  Sparkles,
+  Plus,
+  Pencil,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { ScriptBlueprint, StyleDNA } from '../types/script';
-import { countSpokenWords, estimateDurationSeconds } from '../utils/scriptUtils';
+import { countSpokenWords, estimateDurationSeconds, scriptToMarkdown } from '../utils/scriptUtils';
 import { compareBangersByFollowerGrowth, getFollowersGained, isBangerScript } from '../utils/vaultUtils';
 import { formatCompactMetric } from '../utils/workflowUtils';
+import { isBuiltInStyleId } from '../utils/styleDnaUtils';
 
 interface ReferenceVaultViewProps {
   referenceScripts: ScriptBlueprint[];
+  savedScripts?: ScriptBlueprint[];
   styleProfiles: StyleDNA[];
   activeStyleId: string;
   onSelectStyle: (id: string) => void;
   onAddStyleProfile: (profile: StyleDNA) => void;
+  onUpdateStyleProfile?: (profile: StyleDNA) => void;
+  onDeleteStyleProfile?: (styleId: string) => void;
   onCloneToStudio: (script: ScriptBlueprint) => void;
   onBrainstormFromReference: (script: ScriptBlueprint) => void;
   onBuildInStudio?: (script: ScriptBlueprint) => void;
@@ -22,10 +38,13 @@ interface ReferenceVaultViewProps {
 
 export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
   referenceScripts,
+  savedScripts = [],
   styleProfiles,
   activeStyleId,
   onSelectStyle,
   onAddStyleProfile,
+  onUpdateStyleProfile,
+  onDeleteStyleProfile,
   onCloneToStudio,
   onBrainstormFromReference,
   onBuildInStudio,
@@ -38,16 +57,27 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedCaption, setCopiedCaption] = useState(false);
 
-  // Paste custom reference scripts to extract a new Style DNA profile
+  // Paste or pick a saved script to extract a reusable Script Style Blueprint
   const [showAnalyzer, setShowAnalyzer] = useState(false);
+  const [customStyleName, setCustomStyleName] = useState('');
   const [customSourceLabel, setCustomSourceLabel] = useState('');
+  const [selectedSeedScriptId, setSelectedSeedScriptId] = useState('');
   const [customRawText, setCustomRawText] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
 
+  // Inline rename state for user-created custom script styles
+  const [renamingStyleId, setRenamingStyleId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+
   const activeStyle = useMemo(
     () => styleProfiles.find((p) => p.id === activeStyleId) ?? styleProfiles[0],
     [styleProfiles, activeStyleId]
+  );
+
+  const nonArchivedSavedScripts = useMemo(
+    () => savedScripts.filter((s) => !s.archived && Array.isArray(s.timeline) && s.timeline.length > 0),
+    [savedScripts]
   );
 
   const bangerCount = useMemo(
@@ -110,21 +140,38 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
     }
   };
 
+  const handlePickSavedScriptSeed = (scriptId: string) => {
+    setSelectedSeedScriptId(scriptId);
+    if (!scriptId) return;
+    const found = nonArchivedSavedScripts.find((s) => s.id === scriptId);
+    if (!found) return;
+    setCustomRawText(scriptToMarkdown(found));
+    if (!customStyleName.trim()) {
+      setCustomStyleName(`${found.title.slice(0, 36).trim()} Style`);
+    }
+    if (!customSourceLabel.trim()) {
+      setCustomSourceLabel(`Extracted from saved script · ${found.title}`);
+    }
+  };
+
   const handleAnalyzeCustomStyle = async (e: React.FormEvent) => {
     e.preventDefault();
     setAnalyzeError(null);
     if (customRawText.trim().length < 80) {
-      setAnalyzeError('Paste at least one short sample script (80+ characters) so we can analyze its structure.');
+      setAnalyzeError('Paste at least one short sample script (80+ characters) or pick a saved script above so we can analyze its structure.');
       return;
     }
     setIsAnalyzing(true);
     try {
+      const effectiveLabel =
+        customSourceLabel.trim() ||
+        (customStyleName.trim() ? `Custom Blueprint · ${customStyleName.trim()}` : 'Custom Script Style Sample');
       const res = await aiFetch('/api/style/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           rawText: customRawText.trim(),
-          sourceLabel: customSourceLabel.trim() || 'Pasted Blueprint Sample',
+          sourceLabel: effectiveLabel,
           ecoMode: ultraEcoMode,
         }),
       });
@@ -132,16 +179,32 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
       if (!res.ok) {
         throw new Error(data.error || 'Could not analyze blueprint style.');
       }
-      onAddStyleProfile(data.styleDNA);
-      onSelectStyle(data.styleDNA.id);
+      const nextProfile: StyleDNA = {
+        ...data.styleDNA,
+        name: customStyleName.trim() || data.styleDNA.name || 'Custom Script Style',
+        sourceLabel: effectiveLabel,
+      };
+      onAddStyleProfile(nextProfile);
+      onSelectStyle(nextProfile.id);
+      setCustomStyleName('');
       setCustomRawText('');
       setCustomSourceLabel('');
+      setSelectedSeedScriptId('');
       setShowAnalyzer(false);
     } catch (err) {
       setAnalyzeError(err instanceof Error ? err.message : 'Failed to analyze custom style.');
     } finally {
       setIsAnalyzing(false);
     }
+  };
+
+  const handleCommitRename = (profile: StyleDNA) => {
+    const trimmed = renameDraft.trim();
+    if (trimmed && trimmed !== profile.name && onUpdateStyleProfile) {
+      onUpdateStyleProfile({ ...profile, name: trimmed });
+    }
+    setRenamingStyleId(null);
+    setRenameDraft('');
   };
 
   const selectedWordCount = selectedScript ? countSpokenWords(selectedScript.timeline) : 0;
@@ -152,12 +215,12 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
       data-tour="reference-vault-content"
       className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10"
     >
-      {/* Section 1: Style DNA Manager */}
+      {/* Section 1: Script Style Blueprints Manager */}
       <section aria-labelledby="style-dna-heading" className="border-b border-[#1A2830] pb-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="max-w-2xl">
             <p className="text-xs font-mono text-[#2BB3C0]">
-              Style DNA Manager · {activeStyle.sourceLabel}
+              Script Style Blueprints · {activeStyle.sourceLabel}
             </p>
             <h1
               id="style-dna-heading"
@@ -170,12 +233,12 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
           <div className="flex flex-wrap items-center gap-3">
             {styleProfiles.length > 1 && (
               <label className="flex items-center gap-2 text-sm text-[#A2B3BC]">
-                <span>Active Profile:</span>
+                <span>Active Style:</span>
                 <select
                   data-testid="style-profile-select"
                   value={activeStyle.id}
                   onChange={(e) => onSelectStyle(e.target.value)}
-                  className="bg-[#090F13] border border-[#24353F] rounded-md px-3 py-2 text-sm text-[#F1F5F6] focus:outline-none focus:border-[#2BB3C0]"
+                  className="bg-[#090F13] border border-[#24353F] rounded-md px-3 py-2 text-sm text-[#F1F5F6] focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
                 >
                   {styleProfiles.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -187,98 +250,263 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
             )}
             <button
               type="button"
+              data-testid="add-script-style-btn"
               onClick={() => setShowAnalyzer((prev) => !prev)}
-              className="px-4 py-2 text-sm font-medium text-[#E2EBEE] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap"
             >
-              {showAnalyzer ? 'Close Analyzer' : 'Analyze New Script Style'}
+              {showAnalyzer ? (
+                <>
+                  <X className="w-4 h-4" />
+                  Close Style Builder
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4" />
+                  Add Script Style
+                </>
+              )}
             </button>
           </div>
         </div>
 
-        {/* Saved & Built-in Style DNA Profiles Switcher */}
+        {/* Base & User Custom Script Style Profiles Switcher */}
         <div
           role="group"
-          aria-label="Style DNA profiles"
+          aria-label="Script style blueprints"
           data-testid="style-profiles-strip"
           className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
         >
           {styleProfiles.map((profile) => {
             const isActive = profile.id === activeStyle.id;
+            const isBuiltIn = isBuiltInStyleId(profile.id);
+            const isRenaming = renamingStyleId === profile.id;
             return (
-              <button
+              <div
                 key={profile.id}
-                type="button"
                 data-testid={`style-profile-card-${profile.id}`}
-                aria-pressed={isActive}
-                onClick={() => onSelectStyle(profile.id)}
-                className={`text-left rounded-lg border px-4 py-3 transition-colors cursor-pointer ${
+                className={`group rounded-lg border px-4 py-3 transition-colors ${
                   isActive
                     ? 'bg-[#111B21] border-[#F28C28] text-[#F1F5F6]'
                     : 'bg-[#0D1418] border-[#1C2A32] text-[#C6D4DB] hover:border-[#2BB3C0]/70 hover:bg-[#10191F]'
                 }`}
               >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-semibold text-sm text-[#F1F5F6] leading-snug">
-                    {profile.name}
-                  </span>
-                  <span
-                    className={`text-[11px] font-mono tabular-nums shrink-0 ${
-                      isActive ? 'text-[#F28C28]' : 'text-[#7D939E]'
-                    }`}
-                  >
-                    {isActive ? 'Active' : `~${profile.targetDurationSeconds}s`}
-                  </span>
+                <div className="flex items-start justify-between gap-2">
+                  {isRenaming ? (
+                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                      <input
+                        type="text"
+                        aria-label="Rename script style"
+                        value={renameDraft}
+                        onChange={(e) => setRenameDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleCommitRename(profile);
+                          } else if (e.key === 'Escape') {
+                            setRenamingStyleId(null);
+                            setRenameDraft('');
+                          }
+                        }}
+                        autoFocus
+                        className="flex-1 min-w-0 px-2 py-1 text-xs text-[#F1F5F6] bg-[#090F13] border border-[#2BB3C0] rounded focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleCommitRename(profile)}
+                        className="p-1 text-[#34D399] hover:text-[#6EE7B7] cursor-pointer"
+                        title="Save name"
+                        aria-label="Save script style name"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRenamingStyleId(null);
+                          setRenameDraft('');
+                        }}
+                        className="p-1 text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
+                        title="Cancel rename"
+                        aria-label="Cancel rename"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => onSelectStyle(profile.id)}
+                      className="flex-1 min-w-0 text-left cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-sm text-[#F1F5F6] leading-snug truncate">
+                          {profile.name}
+                        </span>
+                        {isBuiltIn && (
+                          <span className="shrink-0 rounded bg-white/[0.06] border border-white/[0.1] px-1.5 py-0.5 text-[10px] font-mono text-[#A2B3BC]">
+                            Base
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  )}
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span
+                      className={`text-[11px] font-mono tabular-nums ${
+                        isActive ? 'text-[#F28C28] font-semibold' : 'text-[#7D939E]'
+                      }`}
+                    >
+                      {isActive ? 'Active' : `~${profile.targetDurationSeconds}s`}
+                    </span>
+                    {!isBuiltIn && !isRenaming && onUpdateStyleProfile && (
+                      <button
+                        type="button"
+                        data-testid={`rename-style-btn-${profile.id}`}
+                        onClick={() => {
+                          setRenamingStyleId(profile.id);
+                          setRenameDraft(profile.name);
+                        }}
+                        title="Rename custom script style"
+                        aria-label={`Rename ${profile.name}`}
+                        className="p-1 text-[#6D828D] hover:text-[#2BB3C0] rounded cursor-pointer transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {!isBuiltIn && !isRenaming && onDeleteStyleProfile && (
+                      <button
+                        type="button"
+                        data-testid={`delete-style-btn-${profile.id}`}
+                        onClick={() => onDeleteStyleProfile(profile.id)}
+                        title="Delete custom script style"
+                        aria-label={`Delete ${profile.name}`}
+                        className="p-1 text-[#6D828D] hover:text-[#F87171] rounded cursor-pointer transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <p className="mt-1 text-xs text-[#8CA0AB] line-clamp-1">{profile.sourceLabel}</p>
-                <p className="mt-1.5 text-[11px] font-mono tabular-nums text-[#7D939E]">
-                  ~{profile.targetDurationSeconds}s · {profile.targetWordRange[0]}–{profile.targetWordRange[1]} words · {profile.beatStructure.length} beats
-                </p>
-              </button>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectStyle(profile.id)}
+                  className="w-full text-left cursor-pointer"
+                >
+                  <p className="mt-1 text-xs text-[#8CA0AB] line-clamp-1">{profile.sourceLabel}</p>
+                  <p className="mt-1.5 text-[11px] font-mono tabular-nums text-[#7D939E]">
+                    ~{profile.targetDurationSeconds}s · {profile.targetWordRange[0]}–{profile.targetWordRange[1]} words · {profile.beatStructure.length} beats
+                  </p>
+                </button>
+              </div>
             );
           })}
+
+          {/* Quick + Add Script Style Card */}
+          <button
+            type="button"
+            data-testid="add-script-style-card"
+            onClick={() => setShowAnalyzer(true)}
+            className="text-left rounded-lg border border-dashed border-[#24353F] hover:border-[#F28C28]/70 bg-[#090F13]/70 hover:bg-[#0E161C] px-4 py-3 transition-colors cursor-pointer flex flex-col justify-center"
+          >
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F6]">
+              <Plus className="w-4 h-4 text-[#F28C28]" />
+              <span>Add Custom Script Style</span>
+            </div>
+            <p className="mt-1 text-xs text-[#8CA0AB]">
+              Paste any script you love or pick a saved script to build a reusable pacing &amp; hook blueprint for Studio and Brainstorm.
+            </p>
+          </button>
         </div>
 
-        {/* Optional Paste-to-Analyze Drawer */}
+        {/* Optional Paste-or-Pick-to-Analyze Drawer */}
         {showAnalyzer && (
           <form
             onSubmit={handleAnalyzeCustomStyle}
+            data-testid="add-script-style-form"
             className="mt-6 bg-[#0D1418] border border-[#1C2A32] rounded-lg p-6 space-y-4"
           >
             <div>
               <h2 className="font-display text-xl font-bold text-[#F1F5F6]">
-                Extract Style DNA from Any Script Sample
+                Build a Reusable Script Style Blueprint
               </h2>
+              <p className="text-xs text-[#8CA0AB] mt-0.5">
+                Name your style, paste any script sample (or load one of your saved scripts), and we&apos;ll extract its pacing, hook formula, and visual rhythm.
+              </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="md:col-span-1">
-                <label
-                  htmlFor="custom-style-label"
-                  className="block text-xs font-medium text-[#A2B3BC] mb-1.5"
-                >
-                  Source Label
-                </label>
-                <input
-                  id="custom-style-label"
-                  type="text"
-                  value={customSourceLabel}
-                  onChange={(e) => setCustomSourceLabel(e.target.value)}
-                  placeholder="e.g., Documentary Shorts Series"
-                  className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-                />
+              <div className="md:col-span-1 space-y-3">
+                <div>
+                  <label
+                    htmlFor="custom-style-name"
+                    className="block text-xs font-medium text-[#A2B3BC] mb-1.5"
+                  >
+                    Style Name
+                  </label>
+                  <input
+                    id="custom-style-name"
+                    type="text"
+                    value={customStyleName}
+                    onChange={(e) => setCustomStyleName(e.target.value)}
+                    placeholder="e.g., Fast 3-Step Tutorial"
+                    className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                  />
+                </div>
+                {nonArchivedSavedScripts.length > 0 && (
+                  <div>
+                    <label
+                      htmlFor="custom-style-saved-script"
+                      className="block text-xs font-medium text-[#A2B3BC] mb-1.5"
+                    >
+                      Or Load One of Your Saved Scripts
+                    </label>
+                    <select
+                      id="custom-style-saved-script"
+                      value={selectedSeedScriptId}
+                      onChange={(e) => handlePickSavedScriptSeed(e.target.value)}
+                      className="w-full px-3 py-2 text-sm text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
+                    >
+                      <option value="">Choose a saved script...</option>
+                      {nonArchivedSavedScripts.slice(0, 30).map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.title || 'Untitled Script'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div>
+                  <label
+                    htmlFor="custom-style-label"
+                    className="block text-xs font-medium text-[#A2B3BC] mb-1.5"
+                  >
+                    Notes / Source Label (Optional)
+                  </label>
+                  <input
+                    id="custom-style-label"
+                    type="text"
+                    value={customSourceLabel}
+                    onChange={(e) => setCustomSourceLabel(e.target.value)}
+                    placeholder="e.g., Punchy talking-head breakdown"
+                    className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                  />
+                </div>
               </div>
               <div className="md:col-span-2">
                 <label
                   htmlFor="custom-style-text"
                   className="block text-xs font-medium text-[#A2B3BC] mb-1.5"
                 >
-                  Paste Reference Script Text
+                  Reference Script Sample
                 </label>
                 <textarea
                   id="custom-style-text"
-                  rows={4}
+                  rows={7}
                   value={customRawText}
                   onChange={(e) => setCustomRawText(e.target.value)}
-                  placeholder="Paste your script structure, visual cues, spoken lines, and caption..."
+                  placeholder="Paste any script structure, hook, visual cues, spoken lines, and caption..."
                   className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                 />
               </div>
@@ -288,14 +516,21 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 {analyzeError}
               </p>
             )}
-            <div className="flex justify-end">
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAnalyzer(false)}
+                className="px-3.5 py-2 text-sm font-medium text-[#A2B3BC] hover:text-[#F1F5F6] rounded-md cursor-pointer"
+              >
+                Cancel
+              </button>
               <button
                 type="submit"
                 disabled={isAnalyzing}
                 className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
               >
                 {isAnalyzing && <Loader2 className="w-4 h-4 animate-spin" />}
-                {isAnalyzing ? 'Analyzing Style DNA...' : 'Extract & Activate Style DNA'}
+                {isAnalyzing ? 'Analyzing Script Style...' : 'Extract & Save Script Style'}
               </button>
             </div>
           </form>

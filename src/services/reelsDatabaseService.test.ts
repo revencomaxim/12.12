@@ -682,6 +682,26 @@ describe('Fix 6: Defensive parser, real image Content-Type, in-flight dedupe & h
       r2Error: null,
       r2Configured: true,
       scrapeCreatorsConfigured: true,
+      scrapeCreatorsOk: true,
+      scrapeCreatorsPool: {
+        totalKeys: 1,
+        activeKeys: 1,
+        rateLimitedKeys: 0,
+        exhaustedKeys: 0,
+        lastDopplerSyncAt: null,
+        keys: [
+          {
+            label: 'SCRAPECREATORS_API_KEY',
+            maskedKey: '****t-sc',
+            status: 'active',
+            successCount: 0,
+            failCount: 0,
+            lastUsedAt: null,
+            cooldownUntil: null,
+            lastError: null,
+          },
+        ],
+      },
     });
   });
 });
@@ -1500,6 +1520,26 @@ describe('Automated Onboarding -> DB-First VideoRadar Seeding -> Strict Zero-API
       r2Error: null,
       r2Configured: true,
       scrapeCreatorsConfigured: true,
+      scrapeCreatorsOk: true,
+      scrapeCreatorsPool: {
+        totalKeys: 1,
+        activeKeys: 1,
+        rateLimitedKeys: 0,
+        exhaustedKeys: 0,
+        lastDopplerSyncAt: null,
+        keys: [
+          {
+            label: 'SCRAPECREATORS_API_KEY',
+            maskedKey: '****-key',
+            status: 'active',
+            successCount: 0,
+            failCount: 0,
+            lastUsedAt: null,
+            cooldownUntil: null,
+            lastError: null,
+          },
+        ],
+      },
     });
 
     assert.equal(workerPuts.length, 3);
@@ -3036,7 +3076,93 @@ describe('Discover vs For You ranking & Universal Search deadline cap', () => {
     assert.equal(result.reels[0].shortcode, 'LOCAL_CACHE_HIT_1');
     clearReelsServiceCachesForTests();
   });
+
+  it('normalizes Popular Search query casing across pages and self-heals HTTP 400 cursor mismatches without warnings', async () => {
+    clearReelsServiceCachesForTests();
+    const mock = createMockSupabase({});
+    // Seed a legacy mismatched cursor under lowercase key `marketing`
+    mock.nicheLogs.set('marketing_growth', {
+      niche_key: 'marketing_growth',
+      niche_label: 'Marketing & Growth',
+      query_cursors: { marketing: 'legacy_mismatched_cursor_Marketing' },
+      used_queries: [],
+      suggested_terms: [],
+      snowball_handles: [],
+      synced_handles: [],
+      last_synced_at: new Date().toISOString(),
+    });
+
+    const requestedQueries: Array<{ query: string | null; cursor: string | null }> = [];
+    const warnings: string[] = [];
+    const origWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map((a) => String(a)).join(' '));
+    };
+
+    try {
+      const batch = await batchMoreNicheReels(
+        { nicheLabel: 'Marketing & Growth', minViews: 25_000 },
+        {
+          supabase: mock.supabase,
+          skipBackgroundWorkers: true,
+          env: { SCRAPECREATORS_API_KEY: 'sc_cursor_test' } as NodeJS.ProcessEnv,
+          fetchImpl: (async (url: string | URL) => {
+            const parsedUrl = new URL(String(url));
+            const q = parsedUrl.searchParams.get('query');
+            const cur = parsedUrl.searchParams.get('cursor');
+            requestedQueries.push({ query: q, cursor: cur });
+
+            if (cur === 'legacy_mismatched_cursor_Marketing') {
+              return new Response(
+                JSON.stringify({ message: 'Cursor does not match the requested query' }),
+                { status: 400, headers: { 'content-type': 'application/json' } }
+              );
+            }
+            // Enforce strict case equality on subsequent cursor pagination just like live ScrapeCreators
+            if (cur === 'fresh_cursor_marketing' && q !== 'marketing') {
+              return new Response(
+                JSON.stringify({ message: 'Cursor does not match the requested query' }),
+                { status: 400, headers: { 'content-type': 'application/json' } }
+              );
+            }
+            return new Response(
+              JSON.stringify({
+                posts: Array.from({ length: 12 }, (_, idx) => ({
+                  type: 'reel',
+                  code: `MkTgReEl${String(idx).padStart(2, '0')}_`,
+                  play_count: 90_000 + idx * 10_000,
+                  display_url: `https://scontent.cdninstagram.com/mktg_${idx}.jpg`,
+                  caption: { text: `Marketing hook #${idx}` },
+                  user: { username: `mktg_creator_${idx}`, follower_count: 40_000 },
+                })),
+                cursor: 'fresh_cursor_marketing',
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } }
+            );
+          }) as unknown as typeof fetch,
+          mirrorImage: async (_src, key) => `https://pub-123.r2.dev/${key}`,
+        }
+      );
+
+      assert.equal(batch.reels.length, 12);
+      assert.equal(requestedQueries[0]?.query, 'marketing');
+      assert.equal(requestedQueries[0]?.cursor, 'legacy_mismatched_cursor_Marketing');
+      assert.equal(requestedQueries[1]?.query, 'marketing');
+      assert.equal(requestedQueries[1]?.cursor, null);
+      assert.equal(
+        warnings.some((w) => w.includes('Cursor does not match')),
+        false,
+        'Stale cursor mismatch should self-heal cleanly without logging a PopularSearch warning'
+      );
+      const updatedLog = mock.nicheLogs.get('marketing_growth');
+      assert.equal(updatedLog?.query_cursors?.marketing, 'fresh_cursor_marketing');
+    } finally {
+      console.warn = origWarn;
+      clearReelsServiceCachesForTests();
+    }
+  });
 });
+
 
 
 

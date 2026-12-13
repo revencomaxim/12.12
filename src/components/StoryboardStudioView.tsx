@@ -72,6 +72,7 @@ interface StoryboardStudioViewProps {
   onGenerateBoardFromScript: (script: ScriptBlueprint) => void;
   onOpenLinkedScript?: (scriptId: string) => void;
   onOpenSceneDirector?: () => void;
+  onCreateScriptInStudio?: () => void;
 }
 
 export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
@@ -86,6 +87,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
   onGenerateBoardFromScript,
   onOpenLinkedScript,
   onOpenSceneDirector,
+  onCreateScriptInStudio,
 }) => {
   const activeBoard = useMemo(
     () => boards.find((b) => b.id === activeBoardId) ?? boards[0] ?? null,
@@ -832,7 +834,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 Start a blank zoomable canvas or generate cards directly from a script, link memos magnetically, and arrange everything neatly from the bottom dock.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                {scripts[0] && (
+                {scripts[0] ? (
                   <button
                     type="button"
                     onClick={() => onGenerateBoardFromScript(scripts[0])}
@@ -841,6 +843,18 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                     <Clapperboard className="w-3.5 h-3.5" aria-hidden="true" />
                     Generate from &ldquo;{scripts[0].title.slice(0, 32)}&rdquo;
                   </button>
+                ) : (
+                  onCreateScriptInStudio && (
+                    <button
+                      type="button"
+                      data-testid="storyboard-empty-create-script-btn"
+                      onClick={onCreateScriptInStudio}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0B0D10] bg-[#F59E0B] hover:bg-amber-400 rounded-md cursor-pointer transition-colors"
+                    >
+                      <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Create Script in Studio &rarr;</span>
+                    </button>
+                  )
                 )}
                 <button
                   type="button"

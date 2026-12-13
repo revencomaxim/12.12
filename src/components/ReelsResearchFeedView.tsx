@@ -23,6 +23,10 @@ import {
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
+import {
+  releasePrewarmedVideoElement,
+  warmTopVisibleR2Reels,
+} from '../utils/videoPrewarmer';
 import { lockWorkspaceBackgroundScroll } from '../utils/videoDetailsSheetUtils';
 import { OverlayPortal } from './OverlayPortal';
 import { ReelNativePlayerModal } from './ReelNativePlayerModal';
@@ -42,6 +46,7 @@ import {
   formatSearchSourceBannerText,
   mergeDeduplicatedReels,
   parseNumericMinViews,
+  shouldAutoPausePlayingCard,
   shouldRenderVideoRadarSkeletons,
   toSearchApiSortParam,
   type VideoRadarMode,
@@ -394,35 +399,103 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   // Keep playingReelId intact across tab switches/phone unlocks so returning to the tab
   // never unexpectedly resets the user's currently playing inline Reel back to an idle card.
 
-  // ONE shared IntersectionObserver for the single active playing card to auto-pause when scrolled away
+  // ONE shared IntersectionObserver + passive scroll guard for the single active playing card
+  // to auto-pause reliably when scrolled out of view without interfering with instant first-click playback.
   useEffect(() => {
     if (!playingReelId) return;
     const cardEl = cardRefsMap.current.get(playingReelId);
-    if (!cardEl || typeof IntersectionObserver === 'undefined') return;
+    if (!cardEl) return;
+
+    const playStartedAt = Date.now();
     const scrollRoot =
       typeof document !== 'undefined'
         ? document.querySelector<HTMLElement>('[data-workspace-scroll-container="true"]')
         : null;
-    const effectiveRoot = scrollRoot && scrollRoot.contains(cardEl) ? scrollRoot : null;
-    let hasBeenVisible = false;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.25) {
-          hasBeenVisible = true;
-        } else if (!entry.isIntersecting && hasBeenVisible) {
-          setPlayingReelId((curr) => (curr === playingReelId ? null : curr));
+    const useScrollRoot =
+      Boolean(scrollRoot && scrollRoot.contains(cardEl) && scrollRoot.scrollHeight > scrollRoot.clientHeight + 2);
+    const effectiveRoot = useScrollRoot ? scrollRoot : null;
+
+    const pauseIfStillActive = () => {
+      const activeVideo = cardEl.querySelector('video');
+      if (activeVideo && !activeVideo.paused) {
+        try {
+          activeVideo.pause();
+        } catch {
+          // Ignore pause errors on detached media elements
         }
-      },
-      {
-        root: effectiveRoot,
-        threshold: [0, 0.25],
       }
-    );
-    observer.observe(cardEl);
+      setPlayingReelId((curr) => (curr === playingReelId ? null : curr));
+    };
+
+    const observer =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              if (
+                shouldAutoPausePlayingCard({
+                  elapsedSincePlayMs: Date.now() - playStartedAt,
+                  rectHeight: entry.boundingClientRect.height,
+                  isIntersecting: entry.isIntersecting,
+                  intersectionRatio: entry.intersectionRatio,
+                  threshold: 0.15,
+                })
+              ) {
+                pauseIfStillActive();
+              }
+            },
+            {
+              root: effectiveRoot,
+              threshold: [0, 0.15],
+            }
+          )
+        : null;
+
+    observer?.observe(cardEl);
+
+    // Passive scroll check covers scrolling on either `[data-workspace-scroll-container]` or `window`
+    const handleScrollVisibilityCheck = () => {
+      const rect = cardEl.getBoundingClientRect();
+      const rootRect = effectiveRoot
+        ? effectiveRoot.getBoundingClientRect()
+        : {
+            top: 0,
+            bottom: typeof window !== 'undefined' ? window.innerHeight : 900,
+          };
+      const visibleTop = Math.max(rect.top, rootRect.top);
+      const visibleBottom = Math.min(rect.bottom, rootRect.bottom);
+      const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+      const ratio = rect.height > 0 ? visibleHeight / rect.height : 0;
+
+      if (
+        shouldAutoPausePlayingCard({
+          elapsedSincePlayMs: Date.now() - playStartedAt,
+          rectHeight: rect.height,
+          isIntersecting: visibleHeight > 0,
+          intersectionRatio: ratio,
+          threshold: 0.15,
+        })
+      ) {
+        pauseIfStillActive();
+      }
+    };
+
+    if (scrollRoot) {
+      scrollRoot.addEventListener('scroll', handleScrollVisibilityCheck, { passive: true });
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('scroll', handleScrollVisibilityCheck, { passive: true });
+    }
+
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
+      if (scrollRoot) {
+        scrollRoot.removeEventListener('scroll', handleScrollVisibilityCheck);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('scroll', handleScrollVisibilityCheck);
+      }
     };
   }, [playingReelId]);
 
@@ -782,7 +855,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       searchOriginRef.current = 'universal';
       if (!opts?.silent) {
         setIsLoadingInitial(true);
+        // Clear previous Discover feed cards immediately so stale unfiltered cards never render under an active search
+        reelsRef.current = [];
+        setReels([]);
       }
+      setLocalPreview(null);
       setFeedError(null);
       consecutiveEmptyLiveRef.current = 0;
       hasAutoRetriedEmptyRef.current = false;
@@ -804,6 +881,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           body: JSON.stringify({
             query: q,
             scope: scopeToUse,
+            mode: forceLive ? 'live' : 'local',
+            localOnly: !forceLive,
+            live: forceLive,
             sort: toSearchApiSortParam(currentSort),
             min_views: parseNumericMinViews(currentMinViews),
             offset: 0,
@@ -1209,10 +1289,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     selectedChannels,
   ]);
 
-  // 0-credit local Universal Search preview as user types
+  // 0-credit local Universal Search preview as user types (hidden once search is submitted)
   useEffect(() => {
     const trimmed = universalQuery.trim();
-    if (trimmed.length < 2) {
+    if (
+      trimmed.length < 2 ||
+      (activeMode === 'search' &&
+        activeSearchQuery &&
+        activeSearchQuery.trim().toLowerCase() === trimmed.toLowerCase())
+    ) {
       setLocalPreview(null);
       return;
     }
@@ -1225,9 +1310,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           query: trimmed,
           scope: universalScope,
           min_views: parseNumericMinViews(minViews),
+          mode: 'local',
           live: false,
           localOnly: true,
-          limit: 1,
+          previewOnly: true,
+          limit: SEARCH_PAGE_SIZE,
         }),
       })
         .then((res) => (res.ok ? res.json() : null))
@@ -1242,7 +1329,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   ? data.cached_count
                   : typeof data.cachedCount === 'number'
                     ? data.cachedCount
-                    : 0,
+                    : Array.isArray(data.reels)
+                      ? data.reels.length
+                      : 0,
           });
         })
         .catch(() => {
@@ -1254,7 +1343,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [universalQuery, universalScope, minViews]);
+  }, [universalQuery, universalScope, minViews, activeMode, activeSearchQuery]);
 
   const resetSearchWaterfallState = useCallback(
     (queryStr: string, scopeToUse: UniversalSearchScope) => {
@@ -1517,21 +1606,36 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       });
   }, [initialReelShortcode, onConsumeInitialReelShortcode, reels, openReelModal]);
 
-  const filteredReels = useMemo(
-    () =>
-      filterReelsBySearchInput({
-        reels,
-        inputQuery: universalQuery,
-        activeMode,
-        activeSearchQuery,
-      }),
-    [reels, universalQuery, activeMode, activeSearchQuery]
-  );
+  const isSearchActive = activeMode === 'search' && Boolean(activeSearchQuery?.trim());
+
+  const filteredReels = useMemo(() => {
+    if (isSearchActive) {
+      return [...reels];
+    }
+    return filterReelsBySearchInput({
+      reels,
+      inputQuery: universalQuery,
+      activeMode,
+      activeSearchQuery,
+    });
+  }, [isSearchActive, reels, universalQuery, activeMode, activeSearchQuery]);
   const visibleReels = useMemo(
     () => filteredReels.slice(0, visibleCount),
     [filteredReels, visibleCount]
   );
   const hasMoreWindowed = visibleCount < filteredReels.length;
+
+  // Desktop-only passive metadata warm for top 2 visible R2-backed cards (strictly no-op on mobile/touch)
+  useEffect(() => {
+    if (isLoadingInitial || visibleReels.length === 0) return;
+    warmTopVisibleR2Reels(visibleReels);
+  }, [isLoadingInitial, visibleReels]);
+
+  useEffect(() => {
+    return () => {
+      releasePrewarmedVideoElement();
+    };
+  }, []);
 
   // ONE shared IntersectionObserver scoped strictly to mounted windowed cards for >= 60% dwell impressions
   useEffect(() => {
@@ -2503,8 +2607,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             )}
           </form>
 
-          {/* Instant 0-credit preview hint while typing a query */}
-          {localPreview && localPreview.query === universalQuery.trim() && (
+          {/* Instant 0-credit preview hint while typing a query (hidden once search results are active) */}
+          {!isSearchActive && localPreview && localPreview.query === universalQuery.trim() && (
             <div
               data-testid="videoradar-local-preview-banner"
               className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#222B35] bg-[#13181E] px-3 py-1.5 text-[11px] text-[#8D99A6]"
@@ -2513,19 +2617,35 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 {localPreview.cachedCount} cached{' '}
                 {localPreview.cachedCount === 1 ? 'match' : 'matches'}
               </span>
-              <button
-                type="button"
-                data-testid="videoradar-search-live-btn"
-                disabled={isLoadingInitial && activeMode === 'search'}
-                onClick={() =>
-                  submitUniversalSearch(universalQuery, universalScope, {
-                    live: true,
-                  })
-                }
-                className="font-semibold text-[#E89D3C] hover:underline cursor-pointer"
-              >
-                Search Live Instagram →
-              </button>
+              <div className="flex items-center gap-3">
+                {localPreview.cachedCount > 0 && (
+                  <button
+                    type="button"
+                    data-testid="videoradar-view-cached-btn"
+                    onClick={() =>
+                      submitUniversalSearch(universalQuery, universalScope, {
+                        live: false,
+                      })
+                    }
+                    className="font-semibold text-[#F3F5F7] hover:text-[#E89D3C] hover:underline cursor-pointer"
+                  >
+                    Show cached
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="videoradar-search-live-btn"
+                  disabled={isLoadingInitial && activeMode === 'search'}
+                  onClick={() =>
+                    submitUniversalSearch(universalQuery, universalScope, {
+                      live: true,
+                    })
+                  }
+                  className="font-semibold text-[#E89D3C] hover:underline cursor-pointer"
+                >
+                  Search Live Instagram →
+                </button>
+              </div>
             </div>
           )}
 
@@ -3223,10 +3343,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               <Film className="h-5 w-5" />
             </div>
             <h3 className="mt-4 text-[15px] font-semibold text-[#F3F5F7]">
-              {activeSearchQuery && matchedCreators.length > 0
+              {isSearchActive && matchedCreators.length > 0
                 ? `${matchedCreators.length} creator ${matchedCreators.length === 1 ? 'profile' : 'profiles'} matched above`
-                : activeSearchQuery
-                  ? `No Reels found for "${activeSearchQuery}"`
+                : isSearchActive
+                  ? `No matching Reels found for "${activeSearchQuery}"`
                   : universalQuery.trim()
                     ? `No loaded Reels match "${universalQuery.trim()}"`
                     : activeTab === 'vault'
@@ -3238,10 +3358,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           : 'Start building your Reels research feed'}
             </h3>
             <p className="mt-1.5 mx-auto max-w-md text-[13px] text-[#8D99A6]">
-              {activeSearchQuery && matchedCreators.length > 0
-                ? 'Click Preview Reels on any creator card above to load their Instagram Reels, or run a live topic search.'
-                : activeSearchQuery
-                  ? 'Try a broader keyword, switch search scope, or return to your Fresh Mix feed.'
+              {isSearchActive && matchedCreators.length > 0
+                ? 'Click Preview Reels on any creator card above to load their Instagram Reels, or pull more live results.'
+                : isSearchActive
+                  ? 'Try pulling fresh results from Instagram, searching a broader keyword, or clearing search.'
                   : universalQuery.trim()
                     ? 'Press Enter or click Search Live Instagram below to search the full library and live creators.'
                     : activeTab === 'vault'
@@ -3253,7 +3373,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           : 'Click Batch New Videos, add a new niche topic, or paste a single Reel URL.'}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              {universalQuery.trim() && !activeSearchQuery && (
+              {universalQuery.trim() && !isSearchActive && (
                 <button
                   type="button"
                   onClick={() => submitUniversalSearch(universalQuery, universalScope, { live: true })}
@@ -3264,9 +3384,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   Search &ldquo;{universalQuery.trim()}&rdquo;
                 </button>
               )}
-              {activeMode === 'search' && activeSearchQuery && searchOriginRef.current === 'universal' && (
+              {isSearchActive && activeSearchQuery && searchOriginRef.current === 'universal' && (
                 <button
                   type="button"
+                  data-testid="videoradar-empty-pull-more-btn"
                   onClick={() =>
                     void executeUniversalSearch(activeSearchQuery, universalScope, {
                       live: true,
@@ -3280,17 +3401,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                 >
                   <Search className="h-3.5 w-3.5" />
-                  Pull Next Batch from Instagram
+                  Pull More
                 </button>
               )}
-              {(activeSearchQuery || universalQuery.trim()) && (
+              {(isSearchActive || universalQuery.trim()) && (
                 <button
                   type="button"
+                  data-testid="videoradar-empty-clear-search-btn"
                   onClick={handleExitSearchMode}
                   className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#123138] border border-[#1D4D57] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  Back to Fresh Mix
+                  Clear Search
                 </button>
               )}
               {minViews !== '' && (
@@ -3312,7 +3434,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   Reset filters
                 </button>
               )}
-              {activeTab !== 'vault' && (
+              {!isSearchActive && activeTab !== 'vault' && (
                 <button
                   type="button"
                   onClick={() => void handleBatchNewVideos()}

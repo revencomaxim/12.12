@@ -243,6 +243,84 @@ export function detectPeakDropWindow(
   return clampClipRange(bestStart, bestStart + winInt, safeDur);
 }
 
+export interface TrackPeakCandidate {
+  audio_id?: string | null;
+  duration_ms?: number | null;
+  highlight_start_ms?: number | null;
+  peakStartSec?: number | null;
+  dropStartSec?: number | null;
+  highlightStartSec?: number | null;
+  defaultClipInSec?: number | null;
+  most_downloaded_segment?: { startSec: number; endSec: number; count: number } | null;
+}
+
+/**
+ * Computes the safe 1-click "Peak Drop" jump target in seconds for any sound track.
+ *
+ * Priority:
+ *  1) Stored positive peak/drop/highlight timestamp (`peakStartSec`, `dropStartSec`,
+ *     `highlightStartSec`, `highlight_start_ms / 1000`, community `most_downloaded_segment.startSec`,
+ *     or `defaultClipInSec`).
+ *  2) Otherwise ~32% of the effective duration (~9.6s on a 30s preview, ~44.8s on a 2:20 track).
+ *
+ * Preview Duration Clamp (CRITICAL):
+ *  If the resolved peak timestamp is within 3s of (or beyond) `effectiveDuration`,
+ *  clamps cleanly to `Math.max(0, Math.min(effectiveDuration * 0.35, effectiveDuration - 6))`
+ *  (or `effectiveDuration * 0.35` on ultra-short <=6s clips) so jumping never lands at the end
+ *  of a 30s iTunes fallback preview.
+ */
+export function getTrackPeakStartSec(
+  track: TrackPeakCandidate | null | undefined,
+  loadedDuration?: number | null
+): number {
+  const effectiveDuration =
+    typeof loadedDuration === 'number' && Number.isFinite(loadedDuration) && loadedDuration > 0.5
+      ? loadedDuration
+      : typeof track?.duration_ms === 'number' &&
+          Number.isFinite(track.duration_ms) &&
+          track.duration_ms > 500
+        ? track.duration_ms / 1000
+        : 30;
+
+  const isPositiveFinite = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+  let candidate: number | null = null;
+  if (isPositiveFinite(track?.peakStartSec)) {
+    candidate = track.peakStartSec;
+  } else if (isPositiveFinite(track?.dropStartSec)) {
+    candidate = track.dropStartSec;
+  } else if (isPositiveFinite(track?.highlightStartSec)) {
+    candidate = track.highlightStartSec;
+  } else if (isPositiveFinite(track?.highlight_start_ms)) {
+    candidate = track.highlight_start_ms / 1000;
+  } else if (
+    track?.most_downloaded_segment &&
+    track.most_downloaded_segment.count > 0 &&
+    isPositiveFinite(track.most_downloaded_segment.startSec)
+  ) {
+    candidate = track.most_downloaded_segment.startSec;
+  } else if (isPositiveFinite(track?.defaultClipInSec)) {
+    candidate = track.defaultClipInSec;
+  }
+
+  if (candidate === null) {
+    candidate = effectiveDuration * 0.32;
+  }
+
+  // Preview Duration Clamp: never jump within 3s of (or past) the actual loaded duration
+  if (candidate >= effectiveDuration - 3) {
+    const safeFallback =
+      effectiveDuration > 6
+        ? Math.min(effectiveDuration * 0.35, effectiveDuration - 6)
+        : effectiveDuration * 0.35;
+    candidate = Math.max(0, safeFallback);
+  }
+
+  const bounded = Math.max(0, Math.min(candidate, Math.max(0, effectiveDuration - 0.5)));
+  return Math.round(bounded * 10) / 10;
+}
+
 /**
  * Resolves the active highlighted band for a track:
  * 1) Community / user Most Downloaded hotspot if download history exists

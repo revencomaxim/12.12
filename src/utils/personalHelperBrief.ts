@@ -71,6 +71,37 @@ export function hasCustomPersonalHelperName(name: string): boolean {
   return sanitizePersonalHelperName(name) !== DEFAULT_PERSONAL_HELPER_NAME;
 }
 
+/**
+ * Strips raw Markdown syntax (headings, bold/italic markers, inline code, links,
+ * bullets, blockquotes) into clean single-line plain text for compact preview UIs.
+ */
+export function stripMarkdownForPreview(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw
+    .replace(/\r\n?/g, '\n')
+    .replace(/```[^\n]*\n?([\s\S]*?)```/g, '$1')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/^\s*[-*+•]\s+/gm, '')
+    .replace(/^\s*\d+[.)]\s+/gm, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*\*([\s\S]*?)\*\*\*/g, '$1')
+    .replace(/___([\s\S]*?)___/g, '$1')
+    .replace(/\*\*([\s\S]*?)\*\*/g, '$1')
+    .replace(/__([\s\S]*?)__/g, '$1')
+    .replace(/~~([\s\S]*?)~~/g, '$1')
+    .replace(/(^|[^\w])\*([^*\n]+)\*(?!\w)/g, '$1$2')
+    .replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, '$1$2')
+    .replace(/(?:^|\s)#{1,6}(?=\s|$)/g, ' ')
+    .replace(/[`*_~]+/g, (token) => (token.length >= 2 || token === '`' ? '' : token))
+    .replace(/\n+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned;
+}
+
 function resolveStorage<T extends Pick<Storage, 'getItem'> | Pick<Storage, 'setItem'>>(
   storage: T | null | undefined
 ): T | Storage | null {
@@ -175,9 +206,10 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
 
   if (readyScripts.length > 0) {
     const topScript = readyScripts[0];
+    const cleanScriptTitle = stripMarkdownForPreview(topScript.title) || 'Untitled script';
     nextBestMoves.push({
       id: `move-film-${topScript.id}`,
-      title: `Film "${topScript.title}"`,
+      title: `Film "${cleanScriptTitle}"`,
       detail: `${plural(readyScripts.length, 'script')} ready to film in Pipeline.`,
       ctaLabel: 'Open Teleprompter',
       action: 'open-teleprompter',
@@ -186,12 +218,13 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
   }
 
   if (winnerReel && nextBestMoves.length < 2) {
-    const winnerTitle = (
-      winnerReel.customTitle ||
-      winnerReel.aiTopicTitle ||
-      winnerReel.title ||
-      `Reel ${winnerReel.shortcode}`
-    ).trim();
+    const winnerTitle =
+      stripMarkdownForPreview(
+        winnerReel.customTitle ||
+          winnerReel.aiTopicTitle ||
+          winnerReel.title ||
+          `Reel ${winnerReel.shortcode}`
+      ) || `Reel ${winnerReel.shortcode}`;
     const ratioStr =
       typeof winnerRatio === 'number' && winnerRatio >= 1.5
         ? `${winnerRatio.toFixed(1)}x median outlier`
@@ -208,9 +241,13 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
 
   if (dueReminders.length > 0 && nextBestMoves.length < 2) {
     const topNote = dueReminders[0];
+    const cleanNoteTitle =
+      stripMarkdownForPreview(topNote.title) ||
+      stripMarkdownForPreview(topNote.content).slice(0, 64) ||
+      'Quick Note';
     nextBestMoves.push({
       id: `move-note-${topNote.id}`,
-      title: `Turn "${topNote.title}" into content`,
+      title: `Turn "${cleanNoteTitle}" into content`,
       detail: `${plural(dueReminders.length, 'reminder')} due now in Quick Notes.`,
       ctaLabel: 'Build in Studio',
       action: 'build-note',
@@ -291,10 +328,11 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
   const hasUrgentPulse = dueReminders.length > 0 || readyScripts.length > 0;
 
   // Structured plain-text brief for `Ask [Name] ->` unified AI Agent handoff
+  const cleanHeadlineCue = stripMarkdownForPreview(headlineCue);
   const briefLines: string[] = [
     `Personal Assistant Identity: ${helperName}`,
     `Date: ${dateLabel} (${todayKey})`,
-    `Status Summary: ${headlineCue}`,
+    `Status Summary: ${cleanHeadlineCue}`,
   ];
   if (nextBestMoves.length > 0) {
     briefLines.push(
@@ -305,7 +343,7 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
     briefLines.push(
       `Today's Tasks (${incompleteTodayTasks.length}): ${incompleteTodayTasks
         .slice(0, 5)
-        .map((t) => `[${t.category}] ${t.title}`)
+        .map((t) => `[${t.category}] ${stripMarkdownForPreview(t.title)}`)
         .join('; ')}`
     );
   }
@@ -313,7 +351,7 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
     briefLines.push(
       `Carried-Over Tasks (${carriedOverTasks.length}): ${carriedOverTasks
         .slice(0, 4)
-        .map((t) => `${t.dateKey}: ${t.title}`)
+        .map((t) => `${t.dateKey}: ${stripMarkdownForPreview(t.title)}`)
         .join('; ')}`
     );
   }
@@ -321,7 +359,7 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
     briefLines.push(
       `Due Quick Note Reminders (${dueReminders.length}): ${dueReminders
         .slice(0, 4)
-        .map((n) => n.title)
+        .map((n) => stripMarkdownForPreview(n.title || n.content))
         .join('; ')}`
     );
   }
@@ -329,7 +367,7 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
     briefLines.push(
       `Scripts Ready to Film (${readyScripts.length}): ${readyScripts
         .slice(0, 4)
-        .map((s) => s.title)
+        .map((s) => stripMarkdownForPreview(s.title))
         .join('; ')}`
     );
   }
@@ -337,7 +375,7 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
     briefLines.push(
       `Tomorrow (${tomorrowKey}) Heads-Up (${tomorrowTasks.length}): ${tomorrowTasks
         .slice(0, 5)
-        .map((t) => `[${t.category}] ${t.title}`)
+        .map((t) => `[${t.category}] ${stripMarkdownForPreview(t.title)}`)
         .join('; ')}`
     );
   }
@@ -347,7 +385,7 @@ export function buildPersonalHelperBrief(input: PersonalHelperBriefInput): Perso
     todayKey,
     tomorrowKey,
     dateLabel,
-    headlineCue,
+    headlineCue: cleanHeadlineCue,
     badgeCount,
     hasUrgentPulse,
     nextBestMoves,

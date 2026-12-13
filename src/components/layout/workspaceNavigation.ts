@@ -83,10 +83,128 @@ export const SECTION_TITLES: Record<WorkspaceSection, { step?: string; label: st
   discover: { step: '01', label: 'Discover', mobileLabel: 'Discover' },
   vault: { step: '02', label: 'Vault', mobileLabel: 'Vault' },
   studio: { step: '03', label: 'Studio', mobileLabel: 'Studio' },
-  'content-studio': { label: 'Content Studio', mobileLabel: 'Studio' },
+  'content-studio': { label: 'Repurpose', mobileLabel: 'Studio' },
   pipeline: { step: '04', label: 'Pipeline', mobileLabel: 'Pipeline' },
   dna: { label: 'Creator DNA', mobileLabel: 'DNA' },
 };
+
+export interface DesktopSubTabContext {
+  activeSection: WorkspaceSection;
+  activeSubTabs: WorkspaceSubTabMap;
+  discoverTrackedMode?: 'creators' | 'my-channel';
+  studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
+  pipelineMode?: 'shoot-board' | 'timeline';
+  isAdmin?: boolean;
+}
+
+/**
+ * Returns the desktop-only (>= 768px) top floating glass sub-tab pills.
+ * Enforces clean, de-mixed desktop architecture:
+ * - Discover: VideoRadar | Sounds Library ONLY (My Channel Pulse hides pill)
+ * - Vault: Saved Reels | Blueprints | Saved Sounds ONLY (Notes hides pill)
+ * - Studio: AI Agent | Script Studio ONLY (Brainstorm, Carousels, Storyboard hide pill)
+ * - Repurpose / Pipeline / Calendar: standalone (no sub-tab pill)
+ * - Creator DNA: Profile & Brand DNA | Plan & Usage (+ System Status ONLY when isAdmin === true)
+ */
+export function getDesktopSubTabsForView({
+  activeSection,
+  activeSubTabs,
+  discoverTrackedMode = 'creators',
+  studioScriptsMode = 'scripts',
+  isAdmin = false,
+}: DesktopSubTabContext): SubTabDescriptor[] {
+  if (activeSection === 'discover') {
+    if (activeSubTabs.discover === 'tracked' && discoverTrackedMode === 'my-channel') {
+      return [];
+    }
+    return SECTION_SUB_TABS.discover.filter((tab) => tab.id !== 'tracked');
+  }
+
+  if (activeSection === 'vault') {
+    if (activeSubTabs.vault === 'quick-notes') {
+      return [];
+    }
+    return SECTION_SUB_TABS.vault.filter((tab) => tab.id !== 'quick-notes');
+  }
+
+  if (activeSection === 'studio') {
+    if (activeSubTabs.studio === 'carousels') {
+      return [];
+    }
+    if (
+      activeSubTabs.studio === 'scripts' &&
+      (studioScriptsMode === 'brainstorm' || studioScriptsMode === 'storyboard')
+    ) {
+      return [];
+    }
+    return SECTION_SUB_TABS.studio.filter((tab) => tab.id !== 'carousels');
+  }
+
+  if (activeSection === 'dna') {
+    const base: SubTabDescriptor<DnaSubTab>[] = [
+      { id: 'profile', label: 'Profile & Brand DNA' },
+      { id: 'usage', label: 'Plan & Usage' },
+    ];
+    if (isAdmin) {
+      base.push({ id: 'system-status', label: 'System Status' });
+    }
+    return base;
+  }
+
+  return [];
+}
+
+/**
+ * Returns mobile (< 768px) sub-tabs strictly preserving all existing mobile layouts
+ * while still honoring admin-only visibility for System Status inside Creator DNA.
+ */
+export function getMobileSubTabsForSection(
+  section: WorkspaceSection,
+  isAdmin = false
+): SubTabDescriptor[] {
+  if (section === 'dna' && !isAdmin) {
+    return SECTION_SUB_TABS.dna.filter((tab) => tab.id !== 'system-status');
+  }
+  return SECTION_SUB_TABS[section];
+}
+
+/**
+ * Resolves the clean standalone section pill label on desktop (>= 768px)
+ * whenever the active dock destination has no top sub-tab pill.
+ */
+export function getDesktopStandaloneSectionLabel({
+  activeSection,
+  activeSubTabs,
+  discoverTrackedMode = 'creators',
+  studioScriptsMode = 'scripts',
+  pipelineMode = 'shoot-board',
+}: DesktopSubTabContext): { step?: string; label: string } {
+  if (activeSection === 'discover' && activeSubTabs.discover === 'tracked' && discoverTrackedMode === 'my-channel') {
+    return { label: 'My Channel Pulse' };
+  }
+  if (activeSection === 'vault' && activeSubTabs.vault === 'quick-notes') {
+    return { label: 'Notes' };
+  }
+  if (activeSection === 'studio' && activeSubTabs.studio === 'carousels') {
+    return { label: 'Carousels' };
+  }
+  if (activeSection === 'studio' && activeSubTabs.studio === 'scripts') {
+    if (studioScriptsMode === 'brainstorm') return { label: 'Brainstorm' };
+    if (studioScriptsMode === 'storyboard') return { label: 'Storyboard' };
+  }
+  if (activeSection === 'content-studio') {
+    return { label: 'Repurpose' };
+  }
+  if (activeSection === 'pipeline') {
+    return pipelineMode === 'timeline'
+      ? { label: 'Timeline & Calendar' }
+      : { step: SECTION_TITLES.pipeline.step, label: SECTION_TITLES.pipeline.label };
+  }
+  return {
+    step: SECTION_TITLES[activeSection].step,
+    label: SECTION_TITLES[activeSection].label,
+  };
+}
 
 const VALID_SECTIONS: readonly WorkspaceSection[] = [
   'discover',
@@ -134,6 +252,7 @@ export function parseWorkspaceLocationFromUrl(href: string): {
   section: WorkspaceSection;
   subTabs: WorkspaceSubTabMap;
   discoverTrackedMode?: 'creators' | 'my-channel';
+  studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
   pipelineMode?: 'shoot-board' | 'timeline';
 } {
   const fallback = {
@@ -156,6 +275,43 @@ export function parseWorkspaceLocationFromUrl(href: string): {
       };
     }
 
+    if (rawSection === 'brainstorm') {
+      return {
+        section: 'studio',
+        subTabs: { ...DEFAULT_SUB_TABS, studio: 'scripts' },
+        studioScriptsMode: 'brainstorm',
+      };
+    }
+
+    if (rawSection === 'carousels') {
+      return {
+        section: 'studio',
+        subTabs: { ...DEFAULT_SUB_TABS, studio: 'carousels' },
+      };
+    }
+
+    if (rawSection === 'storyboard') {
+      return {
+        section: 'studio',
+        subTabs: { ...DEFAULT_SUB_TABS, studio: 'scripts' },
+        studioScriptsMode: 'storyboard',
+      };
+    }
+
+    if (rawSection === 'notes') {
+      return {
+        section: 'vault',
+        subTabs: { ...DEFAULT_SUB_TABS, vault: 'quick-notes' },
+      };
+    }
+
+    if (rawSection === 'repurpose') {
+      return {
+        section: 'content-studio',
+        subTabs: { ...DEFAULT_SUB_TABS },
+      };
+    }
+
     if (rawSection === 'calendar') {
       return {
         section: 'pipeline',
@@ -164,16 +320,31 @@ export function parseWorkspaceLocationFromUrl(href: string): {
       };
     }
 
-    if (!isWorkspaceSection(rawSection)) return fallback;
+    if (!isWorkspaceSection(rawSection)) {
+      if (rawTab === 'status' || rawTab === 'system-status') {
+        return {
+          section: 'dna',
+          subTabs: { ...DEFAULT_SUB_TABS, dna: 'system-status' },
+        };
+      }
+      return fallback;
+    }
 
     const subTabs: WorkspaceSubTabMap = { ...DEFAULT_SUB_TABS };
-    if (isValidSubTabForSection(rawSection, rawTab)) {
-      (subTabs as Record<WorkspaceSection, WorkspaceSubTab>)[rawSection] = rawTab;
+    const normalizedTab = rawSection === 'dna' && rawTab === 'status' ? 'system-status' : rawTab;
+    if (isValidSubTabForSection(rawSection, normalizedTab)) {
+      (subTabs as Record<WorkspaceSection, WorkspaceSubTab>)[rawSection] = normalizedTab;
     }
 
     const discoverTrackedMode =
       rawSection === 'discover' && subTabs.discover === 'tracked' && rawMode === 'my-channel'
         ? ('my-channel' as const)
+        : undefined;
+    const studioScriptsMode =
+      rawSection === 'studio' &&
+      subTabs.studio === 'scripts' &&
+      (rawMode === 'brainstorm' || rawMode === 'storyboard')
+        ? (rawMode as 'brainstorm' | 'storyboard')
         : undefined;
     const pipelineMode =
       rawSection === 'pipeline' && rawMode === 'timeline'
@@ -184,6 +355,7 @@ export function parseWorkspaceLocationFromUrl(href: string): {
       section: rawSection,
       subTabs,
       ...(discoverTrackedMode ? { discoverTrackedMode } : {}),
+      ...(studioScriptsMode ? { studioScriptsMode } : {}),
       ...(pipelineMode ? { pipelineMode } : {}),
     };
   } catch {
@@ -196,6 +368,7 @@ export function syncWorkspaceUrl(
   tab: WorkspaceSubTab,
   options?: {
     discoverTrackedMode?: 'creators' | 'my-channel';
+    studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
     pipelineMode?: 'shoot-board' | 'timeline';
   }
 ): void {
@@ -210,6 +383,26 @@ export function syncWorkspaceUrl(
     if (section === 'discover' && tab === 'tracked' && options?.discoverTrackedMode === 'my-channel') {
       if (currentSection === 'pulse' && !currentTab) return;
       url.searchParams.set('section', 'pulse');
+      url.searchParams.delete('tab');
+    } else if (section === 'vault' && tab === 'quick-notes') {
+      if (currentSection === 'notes' && !currentTab) return;
+      url.searchParams.set('section', 'notes');
+      url.searchParams.delete('tab');
+    } else if (section === 'studio' && tab === 'carousels') {
+      if (currentSection === 'carousels' && !currentTab) return;
+      url.searchParams.set('section', 'carousels');
+      url.searchParams.delete('tab');
+    } else if (section === 'studio' && tab === 'scripts' && options?.studioScriptsMode === 'brainstorm') {
+      if (currentSection === 'brainstorm' && !currentTab) return;
+      url.searchParams.set('section', 'brainstorm');
+      url.searchParams.delete('tab');
+    } else if (section === 'studio' && tab === 'scripts' && options?.studioScriptsMode === 'storyboard') {
+      if (currentSection === 'storyboard' && !currentTab) return;
+      url.searchParams.set('section', 'storyboard');
+      url.searchParams.delete('tab');
+    } else if (section === 'pipeline' && options?.pipelineMode === 'timeline') {
+      if (currentSection === 'calendar' && !currentTab) return;
+      url.searchParams.set('section', 'calendar');
       url.searchParams.delete('tab');
     } else if (section === 'pipeline' || section === 'content-studio') {
       if (currentSection === section && !currentTab) return;

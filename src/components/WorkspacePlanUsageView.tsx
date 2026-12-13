@@ -33,7 +33,8 @@ export interface WorkspacePlanUsageViewProps {
   onExitGuest: () => void;
   onOpenSettings: () => void;
   onDownloadBackup: () => void;
-  onOpenSystemStatus: () => void;
+  onOpenSystemStatus?: () => void;
+  canViewSystemStatus?: boolean;
 }
 
 const PLAN_DETAILS: Record<
@@ -78,6 +79,7 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
   onOpenSettings,
   onDownloadBackup,
   onOpenSystemStatus,
+  canViewSystemStatus = false,
 }) => {
   const activePlan = selectedPlan ? PLAN_DETAILS[selectedPlan.tier] : PLAN_DETAILS.pro;
   const billingLabel =
@@ -166,15 +168,17 @@ export const WorkspacePlanUsageView: React.FC<WorkspacePlanUsageViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onOpenSystemStatus}
-              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-white/[0.2] text-xs font-medium text-[#D4D4D8] cursor-pointer transition-colors"
-            >
-              View System Health
-            </button>
-          </div>
+          {canViewSystemStatus && onOpenSystemStatus && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={onOpenSystemStatus}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-white/[0.2] text-xs font-medium text-[#D4D4D8] cursor-pointer transition-colors"
+              >
+                View System Health
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="rounded-xl border border-white/[0.08] bg-[#111419] p-5 flex flex-col justify-between gap-4">

@@ -1,34 +1,143 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Activity,
   CheckCircle2,
   Cloud,
   Cpu,
   Database,
+  KeyRound,
   Radar,
   RefreshCw,
   XCircle,
 } from 'lucide-react';
 import type {
+  MaskedScrapeCreatorsKeyMetrics,
   OverallSystemStatus,
+  ScrapeCreatorsSyncResult,
   SystemHealthSnapshot,
 } from '../hooks/useSystemHealth';
 
 interface SystemStatusViewProps {
   health: SystemHealthSnapshot | null;
   loading: boolean;
+  syncingKeys?: boolean;
   error: string | null;
   status: OverallSystemStatus;
   onRefresh: () => void;
+  onSyncScrapeCreatorsKeys?: () => Promise<ScrapeCreatorsSyncResult> | void;
+}
+
+function formatCompactKeyLabel(rawLabel: string): string {
+  const upper = String(rawLabel || 'KEY').trim().toUpperCase();
+  if (upper === 'SCRAPECREATORS_API_KEY') return 'KEY';
+  if (upper.startsWith('SCRAPECREATORS_API_')) {
+    return upper.slice('SCRAPECREATORS_API_'.length);
+  }
+  return upper;
+}
+
+function formatPoolCountsSummary(
+  pool: NonNullable<SystemHealthSnapshot['scrapeCreatorsPool']>
+): string {
+  if (pool.totalKeys === 0) return '0 keys configured';
+  const parts: string[] = [`${pool.activeKeys}/${pool.totalKeys} keys active`];
+  if (pool.rateLimitedKeys > 0) parts.push(`${pool.rateLimitedKeys} rate limited`);
+  if (pool.exhaustedKeys > 0) parts.push(`${pool.exhaustedKeys} exhausted`);
+  return parts.join(' · ');
+}
+
+function getKeyBadgeStyle(status: MaskedScrapeCreatorsKeyMetrics['status']): {
+  container: string;
+  dot: string;
+  label: string;
+} {
+  if (status === 'active') {
+    return {
+      container: 'bg-[#10262B] border-[#1D4D57] text-[#38B27A]',
+      dot: 'bg-[#38B27A]',
+      label: 'Active',
+    };
+  }
+  if (status === 'rate_limited') {
+    return {
+      container: 'bg-[#261D12] border-[#E89D3C]/45 text-[#E89D3C]',
+      dot: 'bg-[#E89D3C]',
+      label: 'Rate Limited',
+    };
+  }
+  return {
+    container: 'bg-[#2A1416] border-[#E04F4F]/45 text-[#E04F4F]',
+    dot: 'bg-[#E04F4F]',
+    label: 'Exhausted',
+  };
 }
 
 export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
   health,
   loading,
+  syncingKeys = false,
   error,
   status,
   onRefresh,
+  onSyncScrapeCreatorsKeys,
 }) => {
+  const [syncNotice, setSyncNotice] = useState<{
+    tone: 'success' | 'warn' | 'error';
+    text: string;
+  } | null>(null);
+
+  const pool = health?.scrapeCreatorsPool ?? null;
+
+  const handleSyncKeysClick = async () => {
+    if (!onSyncScrapeCreatorsKeys || syncingKeys) return;
+    setSyncNotice(null);
+    const result = await onSyncScrapeCreatorsKeys();
+    if (!result) return;
+    if (!result.ok) {
+      setSyncNotice({
+        tone: 'error',
+        text: result.error || 'Could not sync ScrapeCreators keys.',
+      });
+      return;
+    }
+    const summaryText = result.summary
+      ? formatPoolCountsSummary(result.summary)
+      : 'Pool refreshed';
+    const deltaParts: string[] = [];
+    if (result.addedCount > 0) deltaParts.push(`+${result.addedCount} added`);
+    if (result.prunedCount > 0) deltaParts.push(`-${result.prunedCount} removed`);
+    if (result.resetCount > 0) deltaParts.push(`${result.resetCount} reset`);
+    const suffix = deltaParts.length > 0 ? ` (${deltaParts.join(', ')})` : '';
+
+    if (result.error) {
+      setSyncNotice({
+        tone: 'warn',
+        text: `Env synced · ${summaryText}${suffix} · Doppler note: ${result.error}`,
+      });
+      return;
+    }
+
+    setSyncNotice({
+      tone: 'success',
+      text: `${result.syncedFromDoppler ? 'Doppler synced' : 'Env synced'} · ${summaryText}${suffix}`,
+    });
+  };
+
+  const scrapeCreatorsDetail = (() => {
+    const telemetryPart = health?.scrapeCreatorsTelemetry
+      ? `${health.scrapeCreatorsTelemetry.api_calls_made} live calls · ${health.scrapeCreatorsTelemetry.cache_hits_count} cache hits · ~${health.scrapeCreatorsTelemetry.credits_saved_est} credits saved`
+      : null;
+
+    if (pool && pool.totalKeys > 0) {
+      const poolText = formatPoolCountsSummary(pool);
+      return telemetryPart ? `${poolText} · ${telemetryPart}` : poolText;
+    }
+    if (health?.scrapeCreatorsOk) {
+      return telemetryPart ? `Ready · ${telemetryPart}` : 'API credentials configured & ready';
+    }
+    return 'SCRAPECREATORS_API_KEY missing or all keys exhausted';
+  })();
+
   const cards = [
     {
       id: 'supabase',
@@ -53,14 +162,10 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
     {
       id: 'scrapecreators',
       title: 'ScrapeCreators API',
-      subtitle: 'Popular Search, Creator Snowballing & live play counts',
+      subtitle: 'Auto-rotating multi-key pool · Search, Reels & Sounds',
       ok: Boolean(health?.scrapeCreatorsOk),
       icon: Radar,
-      detail: health?.scrapeCreatorsOk
-        ? health.scrapeCreatorsTelemetry
-          ? `Ready · ${health.scrapeCreatorsTelemetry.api_calls_made} live calls · ${health.scrapeCreatorsTelemetry.cache_hits_count} cache hits · ~${health.scrapeCreatorsTelemetry.credits_saved_est} credits saved`
-          : 'API credentials configured & ready'
-        : 'SCRAPECREATORS_API_KEY missing or disabled',
+      detail: scrapeCreatorsDetail,
     },
     {
       id: 'agent',
@@ -159,6 +264,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {cards.map((card) => {
           const Icon = card.icon;
+          const isScrapeCreatorsCard = card.id === 'scrapecreators';
           return (
             <section
               key={card.id}
@@ -178,21 +284,107 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                   </div>
                 </div>
 
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border font-mono text-[11px] shrink-0 ${
-                    card.ok
-                      ? 'bg-[#123138] border-[#1D4D57] text-[#38B27A]'
-                      : 'bg-[#2A1416] border-[#E04F4F]/45 text-[#E04F4F]'
-                  }`}
-                >
-                  {card.ok ? (
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                  ) : (
-                    <XCircle className="w-3.5 h-3.5" />
+                <div className="flex items-center gap-2 shrink-0">
+                  {isScrapeCreatorsCard && onSyncScrapeCreatorsKeys && (
+                    <button
+                      type="button"
+                      data-testid="system-status-sync-keys-btn"
+                      disabled={syncingKeys || status === 'auth-required'}
+                      onClick={() => void handleSyncKeysClick()}
+                      title="Re-poll Doppler for new SCRAPECREATORS_API_KEY_* keys and reset exhausted cooldowns"
+                      className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[#E89D3C]/45 bg-[#261D12]/80 text-[#E89D3C] hover:bg-[#E89D3C] hover:text-[#0B0E11] font-mono text-[11px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${syncingKeys ? 'animate-spin' : ''}`} />
+                      <span>{syncingKeys ? 'Syncing...' : 'Sync Keys'}</span>
+                    </button>
                   )}
-                  <span>{card.ok ? 'ONLINE' : 'CHECK'}</span>
-                </span>
+
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border font-mono text-[11px] shrink-0 ${
+                      card.ok
+                        ? 'bg-[#123138] border-[#1D4D57] text-[#38B27A]'
+                        : 'bg-[#2A1416] border-[#E04F4F]/45 text-[#E04F4F]'
+                    }`}
+                  >
+                    {card.ok ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <XCircle className="w-3.5 h-3.5" />
+                    )}
+                    <span>{card.ok ? 'ONLINE' : 'CHECK'}</span>
+                  </span>
+                </div>
               </div>
+
+              {isScrapeCreatorsCard && pool && (
+                <div
+                  data-testid="scrapecreators-key-pool-panel"
+                  className="hidden md:flex flex-col gap-2.5 pt-1"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#8D99A6]">
+                    <span className="inline-flex items-center gap-1.5 text-[#D8E0E8]">
+                      <KeyRound className="w-3.5 h-3.5 text-[#E89D3C]" />
+                      <span>{formatPoolCountsSummary(pool)}</span>
+                    </span>
+                    {pool.lastDopplerSyncAt && (
+                      <span className="text-[10px] text-[#5B6773]">
+                        Doppler sync {new Date(pool.lastDopplerSyncAt).toLocaleTimeString()}
+                      </span>
+                    )}
+                  </div>
+
+                  {pool.keys.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {pool.keys.map((entry) => {
+                        const style = getKeyBadgeStyle(entry.status);
+                        const tooltip = [
+                          `${entry.label} (${entry.maskedKey})`,
+                          `Status: ${style.label}`,
+                          `OK: ${entry.successCount} · Fail: ${entry.failCount}`,
+                          entry.lastError ? `Last error: ${entry.lastError}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join('\n');
+                        return (
+                          <span
+                            key={`${entry.label}-${entry.maskedKey}`}
+                            data-testid="scrapecreators-key-badge"
+                            title={tooltip}
+                            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[5px] border font-mono text-[10.5px] leading-none ${style.container}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`} />
+                            <span className="text-[#F3F5F7]/90 font-semibold">
+                              {formatCompactKeyLabel(entry.label)}
+                            </span>
+                            <span className="text-[#8D99A6]">·</span>
+                            <span>{entry.maskedKey}</span>
+                            <span className="opacity-85">[{style.label}]</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-[11px] font-mono text-[#E89D3C]/90">
+                      Add SCRAPECREATORS_API_KEY_1, _2, etc. in Doppler then click Sync Keys.
+                    </div>
+                  )}
+
+                  {syncNotice && (
+                    <div
+                      data-testid="scrapecreators-sync-notice"
+                      className={`text-[11px] font-mono px-2.5 py-1.5 rounded-[6px] border ${
+                        syncNotice.tone === 'success'
+                          ? 'bg-[#10262B] border-[#1D4D57] text-[#38B27A]'
+                          : syncNotice.tone === 'warn'
+                            ? 'bg-[#261D12] border-[#E89D3C]/45 text-[#E89D3C]'
+                            : 'bg-[#2A1416] border-[#E04F4F]/45 text-[#F8B4B4]'
+                      }`}
+                    >
+                      {syncNotice.text}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="pt-3 border-t border-[#222B35] font-mono text-[11px] text-[#8D99A6] break-all">
                 {card.detail}

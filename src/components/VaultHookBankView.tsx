@@ -35,6 +35,7 @@ import type { ProductionFormat } from '../types/script';
 import { aiFetch } from '../utils/aiClientUtils';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
+import { getHookAdaptUiCopy } from '../utils/hookBankUtils';
 
 export interface QuickPickSubjectChip {
   id: string;
@@ -327,10 +328,11 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
           })),
           subject: cleanSubject,
           productionFormat: adaptFormat,
+          applyVoiceDna: useVoiceDna,
           useVoiceDna,
-          voiceDnaSummary,
-          cameraGearSummary,
-          nicheSummary,
+          voiceDnaSummary: useVoiceDna ? voiceDnaSummary : '',
+          cameraGearSummary: useVoiceDna ? cameraGearSummary : '',
+          nicheSummary: useVoiceDna ? nicheSummary : '',
         }),
       });
 
@@ -899,7 +901,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#D6A662]">
-                      Subject & Voice DNA Adaptation Engine
+                      {getHookAdaptUiCopy(useVoiceDna, adaptedResults.length > 0).modalBadge}
                     </span>
                     <span className="rounded border border-white/[0.08] bg-[#0B0C0E] px-2 py-0.5 font-mono text-[10px] text-zinc-400">
                       {adaptTargetHooks.length} {adaptTargetHooks.length === 1 ? 'Template' : 'Templates'}
@@ -1039,30 +1041,38 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                 </div>
 
                 {/* Generate / Re-Adapt Action Button */}
-                <div className="flex items-center justify-between border-t border-white/[0.08] pt-4">
-                  <span className="font-mono text-[11px] text-zinc-400">
-                    Generates 3 distinct variations per template (Sharp Direct · High-Tension · Visual/Cinematic Twist)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleRunAdaptation}
-                    disabled={isAdapting}
-                    data-testid="vault-run-adaptation-btn"
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#D6A662] px-5 py-2.5 text-xs font-semibold text-[#0B0C0E] transition hover:bg-[#e0b472] disabled:opacity-60"
-                  >
-                    {isAdapting ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Adapting with Voice DNA...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="h-3.5 w-3.5" />
-                        {adaptedResults.length > 0 ? 'Regenerate Variations' : 'Adapt to My Subject'}
-                      </>
-                    )}
-                  </button>
-                </div>
+                {(() => {
+                  const adaptCopy = getHookAdaptUiCopy(useVoiceDna, adaptedResults.length > 0);
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+                      <span
+                        data-testid="vault-adapt-helper-subtitle"
+                        className="font-mono text-[11px] text-zinc-400"
+                      >
+                        {adaptCopy.helperSubtitle}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleRunAdaptation}
+                        disabled={isAdapting}
+                        data-testid="vault-run-adaptation-btn"
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#D6A662] px-5 py-2.5 text-xs font-semibold text-[#0B0C0E] transition hover:bg-[#e0b472] disabled:opacity-60 cursor-pointer shrink-0"
+                      >
+                        {isAdapting ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            {adaptCopy.loadingLabel}
+                          </>
+                        ) : (
+                          <>
+                            {useVoiceDna && <Sparkles className="h-3.5 w-3.5" />}
+                            {adaptCopy.ctaLabel}
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 {adaptError && (
                   <div className="rounded-xl border border-white/[0.12] bg-[#0B0C0E] p-3 text-xs text-zinc-300">

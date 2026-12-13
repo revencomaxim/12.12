@@ -6,6 +6,7 @@ import {
   formatBrandDnaSystemBlock,
   hasAnyBrandIdentityFields,
   normalizeBrandIdentity,
+  sanitizeCreatorPositioning,
   type BrandIdentityProfile,
 } from './brandDnaUtils.ts';
 
@@ -1494,9 +1495,16 @@ export function compileCreatorAIContext(
       viralInsights?.repeatableFormula ? ` while doubling down on proven winner patterns (${viralInsights.repeatableFormula})` : ''
     }.`;
 
-  const positioningStatement =
+  const cleanAudienceClause = audience.replace(/[.!?]+$/g, '').trim();
+  const cleanOfferClause = offer.replace(/[.!?]+$/g, '').trim();
+  const rawPositioningStatement =
     aiOverrides?.positioningStatement?.trim() ||
-    `${subjectLabel} blends ${nicheLabel}${occupationsSkills.length > 0 ? ` as a ${occupationsSkills.join(' / ')}` : ''} (${businessModelsLabel}), helping ${audience} get clear results through ${offer}.`;
+    `${subjectLabel} blends ${nicheLabel}${occupationsSkills.length > 0 ? ` as a ${occupationsSkills.join(' / ')}` : ''} (${businessModelsLabel}), helping ${cleanAudienceClause} get clear results through ${cleanOfferClause}.`;
+  const positioningStatement = sanitizeCreatorPositioning(rawPositioningStatement, {
+    handle: ig.handle,
+    brandName: subjectLabel,
+    maxLen: 320,
+  });
 
   const voiceDnaSummary =
     aiOverrides?.voiceDnaSummary?.trim() ||
@@ -2737,7 +2745,10 @@ export function decodeCreatorContextHeader(rawHeader: string | null | undefined)
       weeklyCadence: String(parsed.weeklyCadence || WEEKLY_CADENCE_OPTIONS[1]).slice(0, 60),
       bottleneckLabel: String(parsed.bottleneckLabel || '0–3s Hooks').slice(0, 80),
       strategicBlendNarrative: String(parsed.strategicBlendNarrative || '').slice(0, 340),
-      positioningStatement: String(parsed.positioningStatement || '').slice(0, 320),
+      positioningStatement: sanitizeCreatorPositioning(parsed.positioningStatement || '', {
+        handle: typeof parsed.creatorHandle === 'string' ? parsed.creatorHandle : '',
+        maxLen: 320,
+      }),
       voiceDnaSummary: String(parsed.voiceDnaSummary || '').slice(0, 320),
       signaturePhrases: Array.isArray(parsed.signaturePhrases)
         ? parsed.signaturePhrases.filter((s): s is string => typeof s === 'string').slice(0, 6)

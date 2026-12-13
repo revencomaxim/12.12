@@ -1,38 +1,41 @@
-import { BUILT_IN_STYLE_PROFILES } from '../data/referenceScripts';
+import { BUILT_IN_STYLE_PROFILES, DEFAULT_STYLE_DNA } from '../data/referenceScripts';
 import { StyleDNA } from '../types/script';
 
-const BUILT_IN_STYLE_ID_SET = new Set([
-  ...BUILT_IN_STYLE_PROFILES.map((p) => p.id),
+const BUILT_IN_STYLE_ID_SET = new Set(BUILT_IN_STYLE_PROFILES.map((profile) => profile.id));
+
+const LEGACY_REMOVED_STYLE_IDS = new Set([
+  'candid-storytelling-style',
   'bennett-looper-style',
 ]);
 
-/**
- * Returns true if a StyleDNA profile ID belongs to a shipped built-in preset
- * (e.g. Days 20–30 Solo Cinematic Blueprint or Candid Storytelling Style).
- */
-export function isBuiltInStyleId(id: string): boolean {
-  return BUILT_IN_STYLE_ID_SET.has(id);
+export function isBuiltInStyleId(styleId: string): boolean {
+  return BUILT_IN_STYLE_ID_SET.has(styleId);
 }
 
-/**
- * Resolves any legacy preset ID to its current built-in StyleDNA ID.
- */
-export function normalizeActiveStyleId(id: string): string {
-  if (id === 'bennett-looper-style') {
-    return 'candid-storytelling-style';
+export function isLegacyRemovedStyleProfile(profile: StyleDNA | null | undefined): boolean {
+  if (!profile) return true;
+  if (LEGACY_REMOVED_STYLE_IDS.has(profile.id)) return true;
+  const normalizedName = String(profile.name || '').trim().toLowerCase();
+  if (normalizedName === 'candid storytelling style') return true;
+  const normalizedSource = String(profile.sourceLabel || '').trim().toLowerCase();
+  if (normalizedSource.includes('self-documentary storytelling blueprint')) return true;
+  return false;
+}
+
+export function normalizeActiveStyleId(styleId: string | null | undefined): string {
+  if (!styleId || LEGACY_REMOVED_STYLE_IDS.has(styleId)) {
+    return DEFAULT_STYLE_DNA.id;
   }
-  return id;
+  return styleId;
 }
 
-/**
- * Filters a list of StyleDNA profiles down to user-created / extracted custom profiles only,
- * deduplicating by ID while preserving order.
- */
-export function filterCustomStyleProfiles(profiles: StyleDNA[]): StyleDNA[] {
-  const seen = new Set<string>();
+export function filterCustomStyleProfiles(loaded: StyleDNA[] | null | undefined): StyleDNA[] {
+  if (!Array.isArray(loaded)) return [];
+  const seen = new Set<string>(BUILT_IN_STYLE_ID_SET);
   const custom: StyleDNA[] = [];
-  for (const profile of profiles) {
-    if (!profile?.id || isBuiltInStyleId(profile.id) || seen.has(profile.id)) continue;
+  for (const profile of loaded) {
+    if (!profile || !profile.id || seen.has(profile.id)) continue;
+    if (isLegacyRemovedStyleProfile(profile)) continue;
     seen.add(profile.id);
     custom.push(profile);
   }
@@ -40,11 +43,10 @@ export function filterCustomStyleProfiles(profiles: StyleDNA[]): StyleDNA[] {
 }
 
 /**
- * Ensures all built-in StyleDNA profiles are always present at the top of the Style DNA Manager
- * (even for returning users with older localStorage or Firestore profiles), followed by any
- * user-extracted custom profiles without duplicates.
+ * Guarantees that the base Creator Core blueprint is always present and up to date
+ * while migrating legacy removed presets (like Candid Storytelling Style) out of local/cloud state
+ * and preserving all user-created custom script styles.
  */
-export function ensureBuiltInStyleProfiles(loaded: StyleDNA[]): StyleDNA[] {
-  const custom = filterCustomStyleProfiles(Array.isArray(loaded) ? loaded : []);
-  return [...BUILT_IN_STYLE_PROFILES, ...custom];
+export function ensureBuiltInStyleProfiles(loaded: StyleDNA[] | null | undefined): StyleDNA[] {
+  return [...BUILT_IN_STYLE_PROFILES, ...filterCustomStyleProfiles(loaded)];
 }

@@ -13,6 +13,43 @@ import {
   type R2UploadMode,
 } from './r2Media.ts';
 import {
+  checkPublicR2VideoExists,
+  clearR2VideoMirrorCachesForTests,
+  enqueueReelVideoMirrorToR2,
+  markPublicR2VideoKnownPresent,
+} from '../../server/r2VideoMirror.ts';
+import {
+  buildScrapeCreatorsPostPath,
+  buildScrapeCreatorsUserReelsFallbackPath,
+  classifyScrapeCreatorsLookupFailure,
+  extractCanonicalInstagramShortcode,
+  extractVideoUrlFromDashManifest,
+  formatScNoVideoUrlDiagnosticLine,
+  isExplicitPhotoOnlyPostPayload,
+  isInstagramCdnUrlExpired,
+  isPolarisSyntheticId,
+  isPureNumericId,
+  isUuidLike,
+  isValidDirectR2VideoUrl,
+  NEGATIVE_STREAM_CACHE_TTL_MS,
+  resolveCanonicalShortcodeFromRecord,
+  STREAM_CACHED_IG_PROBE_TIMEOUT_MS,
+  STREAM_RESOLVE_TIMEOUT_MS,
+  STREAM_UPSTREAM_HEADERS_TIMEOUT_MS,
+  unescapeInstagramMediaUrl,
+  type ReelMediaFailureReason,
+} from '../../server/reelMediaResolver.ts';
+import {
+  AllScrapeCreatorsKeysExhaustedError,
+  discoverKeysFromEnv,
+  getScrapeCreatorsPoolSummary,
+  hasAnyScrapeCreatorsKey,
+  resetScrapeCreatorsPoolForTests,
+  scrapeCreatorsFetch,
+  ScrapeCreatorsNotConfiguredError,
+  type ScrapeCreatorsPoolSummary,
+} from '../../server/scrapeCreatorsPool.ts';
+import {
   cleanCaptionHookLine,
   isRawShortcodeTitle,
 } from '../utils/reelOutlierUtils.ts';
@@ -352,6 +389,7 @@ const MAX_BACKGROUND_THUMB_BACKFILL = 6;
 interface EphemeralMediaCacheEntry {
   videoUrl?: string;
   thumbUrl?: string;
+  cachedAtMs: number;
   expiresAt: number;
 }
 
@@ -372,6 +410,7 @@ export function rememberEphemeralMediaUrls(
   ephemeralMediaUrlCache.set(code, {
     videoUrl: videoUrl || existing?.videoUrl,
     thumbUrl: thumbUrl || existing?.thumbUrl,
+    cachedAtMs: videoUrl ? nowMs : (existing?.cachedAtMs ?? nowMs),
     expiresAt: nowMs + EPHEMERAL_MEDIA_TTL_MS,
   });
 
@@ -384,18 +423,27 @@ export function rememberEphemeralMediaUrls(
 export function getEphemeralMediaUrls(
   shortcode: string,
   nowMs = Date.now()
-): { videoUrl: string | null; thumbUrl: string | null } {
+): { videoUrl: string | null; thumbUrl: string | null; cachedAtMs: number | null } {
   const code = String(shortcode || '').trim();
-  if (!code) return { videoUrl: null, thumbUrl: null };
+  if (!code) return { videoUrl: null, thumbUrl: null, cachedAtMs: null };
   const entry = ephemeralMediaUrlCache.get(code);
-  if (!entry) return { videoUrl: null, thumbUrl: null };
+  if (!entry) return { videoUrl: null, thumbUrl: null, cachedAtMs: null };
   if (entry.expiresAt <= nowMs) {
     ephemeralMediaUrlCache.delete(code);
-    return { videoUrl: null, thumbUrl: null };
+    return { videoUrl: null, thumbUrl: null, cachedAtMs: null };
+  }
+  let validVideoUrl: string | null = entry.videoUrl || null;
+  if (
+    validVideoUrl &&
+    isInstagramCdnUrlExpired(validVideoUrl, { cachedAtMs: entry.cachedAtMs, nowMs })
+  ) {
+    validVideoUrl = null;
+    clearEphemeralMediaVideoUrl(code);
   }
   return {
-    videoUrl: entry.videoUrl || null,
+    videoUrl: validVideoUrl,
     thumbUrl: entry.thumbUrl || null,
+    cachedAtMs: validVideoUrl ? entry.cachedAtMs : null,
   };
 }
 
@@ -407,6 +455,7 @@ export function clearEphemeralMediaVideoUrl(shortcode: string): void {
   if (entry.thumbUrl) {
     ephemeralMediaUrlCache.set(code, {
       thumbUrl: entry.thumbUrl,
+      cachedAtMs: entry.cachedAtMs,
       expiresAt: entry.expiresAt,
     });
   } else {
@@ -414,8 +463,88 @@ export function clearEphemeralMediaVideoUrl(shortcode: string): void {
   }
 }
 
+const RESOLVED_IG_STREAM_TTL_MS = 20 * 60 * 1000; // 20 minutes for fresh Instagram MP4 URLs
+const RESOLVED_R2_STREAM_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours for permanent R2 edge URLs
+const RESOLVED_STREAM_MAX_ENTRIES = 1_000;
+const NEGATIVE_STREAM_410_TTL_MS = NEGATIVE_STREAM_CACHE_TTL_MS; // Strictly <= 30s (always bypassed on ?fresh=1)
+
+export interface ResolvedStreamCacheEntry {
+  url: string;
+  isR2: boolean;
+  cachedAtMs: number;
+  expiresAt: number;
+}
+
+interface NegativeStreamCacheEntry {
+  statusCode: 404 | 410 | 422 | 502 | 503;
+  reason: ReelMediaFailureReason;
+  details: string;
+  expiresAt: number;
+}
+
+const resolvedStreamUrlCache = new Map<string, ResolvedStreamCacheEntry>();
+const negativeStreamCache = new Map<string, NegativeStreamCacheEntry>();
+
+export function rememberResolvedStreamUrl(
+  shortcode: string,
+  entry: { url: string; isR2: boolean },
+  nowMs = Date.now()
+): void {
+  const code = String(shortcode || '').trim();
+  const cleanUrl = String(entry.url || '').trim();
+  if (!code || !cleanUrl) return;
+  const ttlMs = entry.isR2 ? RESOLVED_R2_STREAM_TTL_MS : RESOLVED_IG_STREAM_TTL_MS;
+  resolvedStreamUrlCache.set(code, {
+    url: cleanUrl,
+    isR2: entry.isR2,
+    cachedAtMs: nowMs,
+    expiresAt: nowMs + ttlMs,
+  });
+  negativeStreamCache.delete(code);
+  if (entry.isR2) {
+    markPublicR2VideoKnownPresent(code, cleanUrl, nowMs);
+  }
+  if (resolvedStreamUrlCache.size > RESOLVED_STREAM_MAX_ENTRIES) {
+    const oldest = resolvedStreamUrlCache.keys().next().value;
+    if (oldest) resolvedStreamUrlCache.delete(oldest);
+  }
+}
+
+export function getResolvedStreamCacheEntry(
+  shortcode: string,
+  nowMs = Date.now()
+): ResolvedStreamCacheEntry | null {
+  const code = String(shortcode || '').trim();
+  if (!code) return null;
+  const entry = resolvedStreamUrlCache.get(code);
+  if (!entry) return null;
+  if (entry.expiresAt <= nowMs) {
+    resolvedStreamUrlCache.delete(code);
+    return null;
+  }
+  if (
+    !entry.isR2 &&
+    isInstagramCdnUrlExpired(entry.url, { cachedAtMs: entry.cachedAtMs, nowMs })
+  ) {
+    resolvedStreamUrlCache.delete(code);
+    return null;
+  }
+  return entry;
+}
+
+export function clearResolvedStreamCacheEntry(shortcode: string): void {
+  const code = String(shortcode || '').trim();
+  if (!code) return;
+  resolvedStreamUrlCache.delete(code);
+  negativeStreamCache.delete(code);
+}
+
 export function clearReelsServiceCachesForTests(): void {
   ephemeralMediaUrlCache.clear();
+  resolvedStreamUrlCache.clear();
+  negativeStreamCache.clear();
+  inFlightStreamResolveMap.clear();
+  clearR2VideoMirrorCachesForTests();
   inFlightVideoCaches.clear();
   inFlightThumbRepairs.clear();
   recentThumbRepairAttempts.clear();
@@ -430,6 +559,7 @@ export function clearReelsServiceCachesForTests(): void {
   scrapeCreatorsTelemetry.api_calls_made = 0;
   scrapeCreatorsTelemetry.cache_hits_count = 0;
   scrapeCreatorsTelemetry.credits_saved_est = 0;
+  resetScrapeCreatorsPoolForTests();
 }
 
 export function isReelMediaUnavailable(shortcode: string): boolean {
@@ -475,7 +605,7 @@ export function getSupabaseAdminClient(
 }
 
 export function getScrapeCreatorsApiKey(env: NodeJS.ProcessEnv = process.env): string {
-  return (env.SCRAPECREATORS_API_KEY || '').trim();
+  return discoverKeysFromEnv(env)[0]?.key || '';
 }
 
 /**
@@ -506,20 +636,7 @@ export function normalizeInstagramHandle(raw: string | null | undefined): string
  * NEVER calls `.toUpperCase()` or `.toLowerCase()`.
  */
 export function extractExactInstagramShortcode(raw: string | null | undefined): string | null {
-  const trimmed = String(raw || '').trim();
-  if (!trimmed) return null;
-  // Ignore `/share/...` directly until redirects are resolved by resolveInstagramShortcode()
-  if (/instagram\.com\/share\//i.test(trimmed)) {
-    return null;
-  }
-  const pathMatch = trimmed.match(/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]{5,32})/i);
-  if (pathMatch?.[1]) {
-    return pathMatch[1];
-  }
-  if (/^[A-Za-z0-9_-]{5,32}$/.test(trimmed)) {
-    return trimmed;
-  }
-  return null;
+  return extractCanonicalInstagramShortcode(raw);
 }
 
 export function buildCanonicalReelPermalink(shortcode: string): string {
@@ -1211,23 +1328,186 @@ function extractThumbUrl(
   );
 }
 
+function isHttpVideoCandidateUrl(val: unknown): val is string {
+  if (typeof val !== 'string') return false;
+  const trimmed = unescapeInstagramMediaUrl(val);
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  // Ignore obvious static image URLs when scanning generic media_url/carousel nodes
+  const lower = trimmed.toLowerCase();
+  if (/\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(lower) && !lower.includes('.mp4')) {
+    return false;
+  }
+  return true;
+}
+
+function pickBestFromVideoVersions(versions: unknown): string {
+  if (!Array.isArray(versions) || versions.length === 0) return '';
+  let bestUrl = '';
+  let bestScore = -1;
+
+  for (let i = 0; i < versions.length; i++) {
+    const entry = versions[i];
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    const rawUrl = unescapeInstagramMediaUrl(
+      pickFirstString(rec.url, rec.video_url, rec.videoUrl, rec.src)
+    );
+    if (!isHttpVideoCandidateUrl(rawUrl)) continue;
+
+    const lowerUrl = rawUrl.toLowerCase();
+    const codec = String(rec.codec ?? rec.mime_type ?? rec.type ?? '').toLowerCase();
+    let score = 100 - Math.min(i, 20); // Preserve IG's default priority as baseline
+    if (lowerUrl.includes('.mp4')) score += 40;
+    if (codec.includes('avc1') || codec.includes('h264') || codec.includes('mp4')) score += 35;
+    if (rec.type === 101 || rec.type === 102 || rec.type === 103) score += 25; // IG H.264 progressive MP4 types
+    if (lowerUrl.includes('vp9') || lowerUrl.includes('hevc') || codec.includes('vp9') || codec.includes('hev1')) {
+      score -= 30;
+    }
+    if (lowerUrl.includes('.m3u8') || lowerUrl.includes('.mpd')) {
+      score -= 80;
+    }
+    const width = Number(rec.width || 0);
+    if (Number.isFinite(width) && width >= 480 && width <= 1080) {
+      score += 10;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestUrl = rawUrl;
+    }
+  }
+  return bestUrl;
+}
+
+/**
+ * Recursively extracts the best H.264 MP4 URL across ALL Instagram / ScrapeCreators JSON shapes:
+ * - `video_url`, `videoUrl`
+ * - `data.xdt_shortcode_media.video_url`, `data.shortcode_media.video_url`
+ * - `items[0].video_versions[0].url`, `video_versions` (preferring H.264 MP4)
+ * - `media.video_url`, `reel.video_url`, `node.video_url`, `clips_metadata`
+ * - Video slides inside `edge_sidecar_to_children` and `carousel_media`
+ * Always unescapes `&amp;` and `\u0026` so Instagram's `oh=` HMAC signature stays valid.
+ */
+export function extractBestMp4VideoUrl(payload: unknown): string {
+  const visited = new Set<object>();
+
+  const walk = (node: unknown, depth: number): string => {
+    if (!node || typeof node !== 'object' || depth > 7) return '';
+    if (visited.has(node)) return '';
+    visited.add(node);
+
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const found = walk(item, depth + 1);
+        if (found) return found;
+      }
+      return '';
+    }
+
+    const obj = node as Record<string, unknown>;
+
+    // 1. Direct MP4 fields on this node
+    const direct = unescapeInstagramMediaUrl(pickFirstString(obj.video_url, obj.videoUrl));
+    if (isHttpVideoCandidateUrl(direct)) return direct;
+
+    // 2. `video_versions` array on this node (prefer H.264 MP4)
+    const fromVersions = pickBestFromVideoVersions(obj.video_versions);
+    if (fromVersions) return fromVersions;
+
+    // 3. Priority nested wrappers used by Instagram GraphQL & ScrapeCreators
+    const priorityChildren: unknown[] = [
+      obj.xdt_shortcode_media,
+      obj.shortcode_media,
+      obj.media,
+      obj.post,
+      obj.reel,
+      obj.item,
+      obj.node,
+      obj.data,
+      obj.items,
+      obj.clips_metadata,
+      obj.carousel_media,
+      (obj.edge_sidecar_to_children as Record<string, unknown> | undefined)?.edges,
+    ];
+    for (const child of priorityChildren) {
+      if (!child) continue;
+      const found = walk(child, depth + 1);
+      if (found) return found;
+    }
+
+    // 4. Direct `media_url` if it looks like a video (not a JPEG/WebP photo)
+    const mediaUrl = unescapeInstagramMediaUrl(pickFirstString(obj.media_url, obj.mediaUrl));
+    if (isHttpVideoCandidateUrl(mediaUrl)) {
+      const lower = mediaUrl.toLowerCase();
+      const mediaTypeNum = Number(obj.media_type ?? 0);
+      const isVideoFlag = obj.is_video === true || mediaTypeNum === 2;
+      if (isVideoFlag || lower.includes('.mp4') || lower.includes('video')) {
+        return mediaUrl;
+      }
+    }
+
+    // 5. Fallback shallow walk across any remaining nested objects
+    for (const key of Object.keys(obj)) {
+      if (
+        key === 'xdt_shortcode_media' ||
+        key === 'shortcode_media' ||
+        key === 'media' ||
+        key === 'post' ||
+        key === 'reel' ||
+        key === 'item' ||
+        key === 'node' ||
+        key === 'data' ||
+        key === 'items' ||
+        key === 'clips_metadata' ||
+        key === 'carousel_media' ||
+        key === 'edge_sidecar_to_children' ||
+        key === 'video_versions' ||
+        key === 'image_versions2' ||
+        key === 'owner' ||
+        key === 'user' ||
+        key === 'comments' ||
+        key === 'edge_media_to_comment' ||
+        key === 'edge_media_to_parent_comment'
+      ) {
+        continue;
+      }
+      const val = obj[key];
+      if (val && typeof val === 'object') {
+        const found = walk(val, depth + 1);
+        if (found) return found;
+      }
+    }
+
+    // 6. DASH manifest XML fallback (`<BaseURL>` inside `video_dash_manifest`) when progressive URLs are absent
+    const dashUrl = extractVideoUrlFromDashManifest(
+      obj.video_dash_manifest ?? obj.dash_manifest ?? obj.videoDashManifest
+    );
+    if (isHttpVideoCandidateUrl(dashUrl)) {
+      return dashUrl;
+    }
+
+    return '';
+  };
+
+  return walk(payload, 0);
+}
+
 function extractVideoUrl(
   media: Record<string, unknown>,
   rawObj?: Record<string, unknown>,
   rawData?: Record<string, unknown>
 ): string {
-  const videoVersionFirst =
-    Array.isArray(media.video_versions) && media.video_versions.length > 0
-      ? ((media.video_versions[0] as Record<string, unknown>)?.url as string | undefined)
-      : undefined;
-
-  return pickFirstString(
-    media.video_url,
-    videoVersionFirst,
-    rawObj?.video_url,
-    rawData?.video_url,
-    media.media_url
-  );
+  const fromMedia = extractBestMp4VideoUrl(media);
+  if (fromMedia) return fromMedia;
+  if (rawData) {
+    const fromData = extractBestMp4VideoUrl(rawData);
+    if (fromData) return fromData;
+  }
+  if (rawObj) {
+    const fromRaw = extractBestMp4VideoUrl(rawObj);
+    if (fromRaw) return fromRaw;
+  }
+  return '';
 }
 
 function extractOwnerInfo(
@@ -1299,22 +1579,36 @@ export function parseSingleReelObject(
 
   const rawPermalink = pickFirstString(
     media.permalink,
+    media.instagram_url,
+    media.reel_url,
     media.url,
     media.link,
     rawObj.permalink,
+    rawObj.instagram_url,
+    rawObj.reel_url,
     rawObj.url
   );
-  const shortcode =
-    extractExactInstagramShortcode(
-      pickFirstString(
-        media.shortcode,
-        media.code,
-        rawObj.shortcode,
-        rawObj.code,
-        rawPermalink,
-        fallbackShortcode
-      )
-    ) || '';
+  // Iterate candidates in priority order so a synthetic `POLARIS_...` or UUID in one field
+  // never shadows a real canonical shortcode in `media.code` or `permalink`.
+  const shortcodeCandidates: Array<unknown> = [
+    media.shortcode,
+    media.code,
+    rawObj.shortcode,
+    rawObj.code,
+    rawPermalink,
+    media.url,
+    rawObj.url,
+    fallbackShortcode,
+  ];
+  let shortcode = '';
+  for (const candidate of shortcodeCandidates) {
+    if (typeof candidate !== 'string' || !candidate.trim()) continue;
+    const extracted = extractCanonicalInstagramShortcode(candidate);
+    if (extracted) {
+      shortcode = extracted;
+      break;
+    }
+  }
   if (!shortcode) return null;
 
   const ownerInfo = extractOwnerInfo(media, rawObj);
@@ -1806,14 +2100,7 @@ async function fetchScrapeCreatorsJson(
   pathAndQuery: string,
   deps?: ReelsServiceDependencies
 ): Promise<unknown> {
-  const env = deps?.env ?? process.env;
-  const apiKey = getScrapeCreatorsApiKey(env);
-  if (!apiKey) {
-    throw new Error(
-      'SCRAPECREATORS_API_KEY is not configured on the server. Add it in Settings > Secrets.'
-    );
-  }
-  const fetchFn = deps?.fetchImpl ?? fetch;
+  const env = deps?.env;
   const normalizedPath = ensureRequiredScrapeCreatorsParams(pathAndQuery);
   const retryDelayMs =
     typeof deps?.retryDelayMs === 'number' && Number.isFinite(deps.retryDelayMs) && deps.retryDelayMs >= 0
@@ -1829,54 +2116,50 @@ async function fetchScrapeCreatorsJson(
       : 2;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const timeoutPromise = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        const err = new Error(`ScrapeCreators request timed out after ${timeoutMs}ms`);
-        err.name = 'TimeoutError';
-        reject(err);
-      }, timeoutMs);
-    });
+    let resp: Response;
     try {
-      const resp = await Promise.race([
-        fetchFn(`${SCRAPECREATORS_BASE_URL}${normalizedPath}`, {
-          method: 'GET',
-          headers: {
-            Accept: 'application/json',
-            'x-api-key': apiKey,
-          },
-          signal: controller.signal,
-        }),
-        timeoutPromise,
-      ]);
-      const text = await resp.text();
-      let json: unknown = null;
-      try {
-        json = text ? JSON.parse(text) : {};
-      } catch {
-        json = { raw: text.slice(0, 300) };
+      resp = await scrapeCreatorsFetch(normalizedPath, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+        },
+        timeoutMs,
+        env,
+        fetchImpl: deps?.fetchImpl,
+      });
+    } catch (err) {
+      if (
+        err instanceof AllScrapeCreatorsKeysExhaustedError ||
+        err instanceof ScrapeCreatorsNotConfiguredError
+      ) {
+        throw err;
       }
-      if (!resp.ok) {
-        if (resp.status === 503 && attempt === 0 && maxAttempts > 1) {
-          console.warn(
-            `[ScrapeCreators] HTTP 503 missing play counts (0 credits charged) on ${normalizedPath}; retrying once after ${retryDelayMs}ms.`
-          );
-          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
-          continue;
-        }
-        const errDetail =
-          json && typeof json === 'object' && 'message' in json
-            ? String((json as Record<string, unknown>).message)
-            : `HTTP ${resp.status}`;
-        throw new Error(`ScrapeCreators API error (${resp.status}): ${errDetail}`);
-      }
-      scrapeCreatorsTelemetry.api_calls_made += 1;
-      return json;
-    } finally {
-      if (timer) clearTimeout(timer);
+      throw err;
     }
+
+    const text = await resp.text();
+    let json: unknown = null;
+    try {
+      json = text ? JSON.parse(text) : {};
+    } catch {
+      json = { raw: text.slice(0, 300) };
+    }
+    if (!resp.ok) {
+      if (resp.status === 503 && attempt === 0 && maxAttempts > 1) {
+        console.warn(
+          `[ScrapeCreators] HTTP 503 missing play counts (0 credits charged) on ${normalizedPath}; retrying once after ${retryDelayMs}ms.`
+        );
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        continue;
+      }
+      const errDetail =
+        json && typeof json === 'object' && 'message' in json
+          ? String((json as Record<string, unknown>).message)
+          : `HTTP ${resp.status}`;
+      throw new Error(`ScrapeCreators API error (${resp.status}): ${errDetail}`);
+    }
+    scrapeCreatorsTelemetry.api_calls_made += 1;
+    return json;
   }
   throw new Error('ScrapeCreators API request exhausted retries.');
 }
@@ -2215,11 +2498,17 @@ export async function checkReelsServiceHealth(
   r2Error: string | null;
   r2Configured: boolean;
   scrapeCreatorsConfigured: boolean;
+  scrapeCreatorsOk: boolean;
+  scrapeCreatorsPool: ScrapeCreatorsPoolSummary;
 }> {
   const env = deps?.env ?? process.env;
   const r2Cfg = getR2Config(env);
   const r2Configured = r2Cfg.configured;
-  const scrapeCreatorsConfigured = Boolean(getScrapeCreatorsApiKey(env));
+  const scrapeCreatorsPool = getScrapeCreatorsPoolSummary(env);
+  const scrapeCreatorsConfigured = hasAnyScrapeCreatorsKey(env);
+  const scrapeCreatorsOk =
+    scrapeCreatorsPool.totalKeys > 0 &&
+    (scrapeCreatorsPool.activeKeys > 0 || scrapeCreatorsPool.rateLimitedKeys > 0);
 
   let supabaseOk = false;
   try {
@@ -2247,6 +2536,8 @@ export async function checkReelsServiceHealth(
     r2Error: r2Health.r2Error,
     r2Configured,
     scrapeCreatorsConfigured,
+    scrapeCreatorsOk,
+    scrapeCreatorsPool,
   };
 }
 
@@ -2484,13 +2775,20 @@ export async function syncCreatorChannel(
       }
     }
 
-    // Remember any temporary MP4/thumbnail URLs returned by ScrapeCreators so instant playback & pre-caching avoid a 2nd API call
+    // Remember fresh MP4/thumbnail URLs and immediately enqueue background R2 mirroring for EVERY synced reel
     for (const item of fetchedReels) {
       rememberEphemeralMediaUrls(
         item.shortcode,
         { videoUrl: item.videoSourceUrl, thumbUrl: item.thumbSourceUrl },
         nowMs
       );
+      if (item.videoSourceUrl) {
+        rememberResolvedStreamUrl(
+          item.shortcode,
+          { url: unescapeInstagramMediaUrl(item.videoSourceUrl), isR2: false },
+          nowMs
+        );
+      }
     }
 
     const mergedReels = await safeMergeUpsertReels(supabase, incomingReels, { nowIso });
@@ -2512,8 +2810,8 @@ export async function syncCreatorChannel(
 
     const outputReels = (finalReels || mergedReels) as GlobalReelRow[];
 
-    // Non-blocking background pre-cacher for top 8 uncached Reels (concurrency: 2)
-    scheduleBackgroundVideoPreCache(outputReels, deps);
+    // Immediately enqueue non-blocking background R2 mirroring for ALL freshly synced reels with hot MP4 URLs
+    enqueueFreshIngestedReelsForR2Mirror(fetchedReels, outputReels, supabase, deps, nowMs);
 
     return {
       creator: savedCreator,
@@ -2848,6 +3146,32 @@ export async function runHighViewNicheDiscoveryBatch(
     return true;
   };
 
+  // Helper to expand compound UI niche labels like "Marketing & Growth" into clean Instagram Popular Search terms
+  const expandPopularSearchCandidates = (rawQuery: string): string[] => {
+    const raw = String(rawQuery || '').trim();
+    if (!raw) return [];
+    const results: string[] = [];
+    const pushClean = (val: string) => {
+      const normalized = val
+        .replace(/[^a-zA-Z0-9\s-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (normalized.length >= 2 && !results.some((r) => r.toLowerCase() === normalized.toLowerCase())) {
+        results.push(normalized);
+      }
+    };
+
+    if (/[&/|,+:;—–]/.test(raw)) {
+      for (const part of raw.split(/[&/|,+:;—–]+/)) {
+        pushClean(part);
+      }
+      pushClean(raw.replace(/[&/|,+:;—–]+/g, ' '));
+    } else {
+      pushClean(raw);
+    }
+    return results;
+  };
+
   // Helper to pick the next Popular Search query + cursor without repeating exhausted used_queries
   const pickNextPopularQuery = (): { query: string; cursor: string | null } | null => {
     // 1. Any query that already has an active pagination cursor from a previous call
@@ -2858,17 +3182,18 @@ export async function runHighViewNicheDiscoveryBatch(
       }
     }
     // 2. Unvisited base keywords, interest queries, or harvested suggested_terms not in used_queries
-    const candidates = [
+    const rawCandidates = [
       ...baseKeywords,
       ...interestQueries,
       ...suggestedTermsList,
       nicheLabel,
     ];
-    for (const rawQ of candidates) {
-      const cleaned = String(rawQ || '').trim();
-      const lower = cleaned.toLowerCase();
-      if (!cleaned || usedQueriesSet.has(lower)) continue;
-      return { query: cleaned, cursor: null };
+    for (const rawQ of rawCandidates) {
+      for (const cleaned of expandPopularSearchCandidates(rawQ)) {
+        const lower = cleaned.toLowerCase();
+        if (!cleaned || usedQueriesSet.has(lower)) continue;
+        return { query: cleaned, cursor: null };
+      }
     }
     return null;
   };
@@ -2881,14 +3206,17 @@ export async function runHighViewNicheDiscoveryBatch(
     const nextQ = pickNextPopularQuery();
     if (!nextQ) return false;
 
-    const qLower = nextQ.query.toLowerCase();
-    const cursorParam = nextQ.cursor ? `&cursor=${encodeURIComponent(nextQ.cursor)}` : '';
-    apiCallsUsed += 1;
-    usedPopularSearch = true;
+    // ScrapeCreators binds each pagination cursor strictly to the exact query string (case-sensitive).
+    // Always send the canonical trimmed lowercase string so Page 1 and Page 2+ match `queryCursors[qLower]`.
+    const canonicalQuery = nextQ.query.trim().toLowerCase();
+    const qLower = canonicalQuery;
+    const runPopularRequest = async (cursor: string | null): Promise<boolean> => {
+      const cursorParam = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+      apiCallsUsed += 1;
+      usedPopularSearch = true;
 
-    try {
       const payload = await fetchScrapeCreatorsJson(
-        `/v1/instagram/search/popular?query=${encodeURIComponent(nextQ.query)}${cursorParam}`,
+        `/v1/instagram/search/popular?query=${encodeURIComponent(canonicalQuery)}${cursorParam}`,
         deps
       );
       rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(payload));
@@ -2899,7 +3227,7 @@ export async function runHighViewNicheDiscoveryBatch(
       // Save or clear cursor & mark used_queries so we never repeat exhausted terms
       if (
         parsedPop.cursor &&
-        parsedPop.cursor !== nextQ.cursor &&
+        parsedPop.cursor !== cursor &&
         (parsedPop.reels.length > 0 || parsedPop.zeroViewCreators.length > 0)
       ) {
         queryCursors[qLower] = parsedPop.cursor;
@@ -2939,13 +3267,54 @@ export async function runHighViewNicheDiscoveryBatch(
         addQualifyingReel(reelItem, nextQ.query, 'niche_trend');
       }
       return true;
+    };
+
+    try {
+      return await runPopularRequest(nextQ.cursor);
     } catch (err) {
       delete queryCursors[qLower];
+      const errMsg = err instanceof Error ? err.message : String(err || '');
+      const lowerErr = errMsg.toLowerCase();
+      const isCursorMismatch =
+        Boolean(nextQ.cursor) &&
+        (lowerErr.includes('cursor does not match') ||
+          lowerErr.includes('invalid cursor') ||
+          lowerErr.includes('expired cursor'));
+
+      // Self-heal legacy/stale cursors already stored in `niche_sync_log.query_cursors` by retrying once without cursor
+      if (isCursorMismatch) {
+        if (apiCallsUsed < maxApiCalls) {
+          try {
+            return await runPopularRequest(null);
+          } catch (retryErr) {
+            delete queryCursors[qLower];
+            usedQueriesSet.add(qLower);
+            const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr || '');
+            const isExpectedRetry404 =
+              /\b404\b/.test(retryMsg) ||
+              retryMsg.toLowerCase().includes('does not have a popular page');
+            if (!isExpectedRetry404) {
+              console.warn(
+                `[ReelsPopularSearch] Popular search warning for "${canonicalQuery}":`,
+                retryMsg
+              );
+            }
+            return false;
+          }
+        }
+        usedQueriesSet.add(qLower);
+        return false;
+      }
+
       usedQueriesSet.add(qLower);
-      console.warn(
-        `[ReelsPopularSearch] Popular search warning for "${nextQ.query}":`,
-        err instanceof Error ? err.message : err
-      );
+      const isExpectedNoPopularPage404 =
+        /\b404\b/.test(errMsg) || lowerErr.includes('does not have a popular page');
+      if (!isExpectedNoPopularPage404) {
+        console.warn(
+          `[ReelsPopularSearch] Popular search warning for "${canonicalQuery}":`,
+          errMsg
+        );
+      }
       return false;
     }
   };
@@ -3391,6 +3760,13 @@ export async function runHighViewNicheDiscoveryBatch(
         { videoUrl: d.parsed.videoSourceUrl, thumbUrl: d.parsed.thumbSourceUrl },
         nowMs
       );
+      if (d.parsed.videoSourceUrl) {
+        rememberResolvedStreamUrl(
+          d.parsed.shortcode,
+          { url: unescapeInstagramMediaUrl(d.parsed.videoSourceUrl), isR2: false },
+          nowMs
+        );
+      }
     }
 
     savedReels = await safeMergeUpsertReels(supabase, incomingReels, {
@@ -3398,7 +3774,14 @@ export async function runHighViewNicheDiscoveryBatch(
       nowIso,
     });
 
-    scheduleBackgroundVideoPreCache(savedReels, deps);
+    // Immediately enqueue non-blocking background R2 mirroring for EVERY newly batched Reel with a fresh video_url
+    enqueueFreshIngestedReelsForR2Mirror(
+      qualifyingList.map((d) => d.parsed),
+      savedReels,
+      supabase,
+      deps,
+      nowMs
+    );
   }
 
   if (rawAudioHarvestItems.length > 0) {
@@ -4130,7 +4513,7 @@ export async function ensureReelVideoCached(
 
     const fetchFreshFromScrapeCreators = async () => {
       const postPayload = await fetchScrapeCreatorsJson(
-        `/v1/instagram/post?url=${encodeURIComponent(permalink)}&cache_max_age=7d&include_play_count=true&download_media=false`,
+        buildScrapeCreatorsPostPath(permalink, { forceFresh: true }),
         deps
       );
       creditsUsed += 1;
@@ -4377,12 +4760,216 @@ async function selfHealReelFromParsedPost(
   }
 }
 
+export class ReelStreamUnavailableError extends Error {
+  readonly statusCode: 404 | 410 | 422 | 502 | 503;
+  readonly code = 'STREAM_UNAVAILABLE' as const;
+  readonly reason: ReelMediaFailureReason;
+  readonly details: string;
+  readonly shortcode?: string;
+
+  constructor(
+    details: string,
+    statusCode: 404 | 410 | 422 | 502 | 503 = 410,
+    reason: ReelMediaFailureReason = statusCode === 502 ? 'UPSTREAM_TIMEOUT' : 'SC_NO_VIDEO_URL',
+    shortcode?: string
+  ) {
+    super('Stream unavailable');
+    this.name = 'ReelStreamUnavailableError';
+    this.statusCode = statusCode;
+    this.reason = reason;
+    this.details = details;
+    this.shortcode = shortcode;
+  }
+}
+
+export const STREAM_SCRAPECREATORS_TIMEOUT_MS = STREAM_RESOLVE_TIMEOUT_MS;
+export { STREAM_CACHED_IG_PROBE_TIMEOUT_MS, STREAM_UPSTREAM_HEADERS_TIMEOUT_MS };
+export const STREAM_UPSTREAM_TIMEOUT_MS = STREAM_SCRAPECREATORS_TIMEOUT_MS;
+
+type ResolvedReelStreamSource =
+  | { mode: 'redirect'; redirectUrl: string; reel: GlobalReelRow }
+  | { mode: 'proxy'; upstreamVideoUrl: string; reel: GlobalReelRow; fromEphemeralCache: boolean };
+
+const inFlightStreamResolveMap = new Map<string, Promise<ResolvedReelStreamSource>>();
+
+async function persistMirroredR2VideoUrlToSupabase(
+  supabase: SupabaseClient,
+  shortcode: string,
+  r2Url: string,
+  nowIso: string = new Date().toISOString()
+): Promise<void> {
+  rememberResolvedStreamUrl(shortcode, { url: r2Url, isR2: true });
+  try {
+    await safeMergeUpsertReels(
+      supabase,
+      [
+        {
+          shortcode,
+          permalink: buildCanonicalReelPermalink(shortcode),
+          video_r2_url: r2Url,
+          video_cached: true,
+          updated_at: nowIso,
+        },
+      ],
+      { nowIso }
+    );
+  } catch (err) {
+    console.warn(
+      `[ReelsStream] Non-fatal Supabase video_r2_url persist warning for ${shortcode}:`,
+      err instanceof Error ? err.message : err
+    );
+  }
+}
+
 /**
- * Resolves the instant playback source for `GET /api/reels/:shortcode/stream`:
- * - If already cached in R2 -> returns `{ mode: 'redirect', redirectUrl }` immediately (0ms).
- * - If not cached yet -> resolves a fresh Instagram MP4 URL (reusing ephemeral cache unless `forceFresh`),
- *   fires off non-blocking background R2 mirroring (when R2 is healthy), and returns `{ mode: 'proxy', upstreamVideoUrl }`
- *   so `<video>` starts playing in < 1 second even if R2 upload is unavailable.
+ * Immediately enqueues non-blocking background R2 video mirroring (deduped by shortcode,
+ * max 3 concurrent uploads) for EVERY freshly ingested Reel that already has a hot
+ * Instagram CDN MP4 URL from `batch-more`, `universal-search`, `load-more`, or `syncCreatorChannel`.
+ * Costs ZERO extra ScrapeCreators credits and runs while the CDN URLs are brand new.
+ */
+function enqueueFreshIngestedReelsForR2Mirror(
+  parsedItems: ReadonlyArray<Pick<ParsedScrapeCreatorsReel, 'shortcode' | 'videoSourceUrl'>>,
+  savedReels: ReadonlyArray<Pick<GlobalReelRow, 'shortcode' | 'video_r2_url' | 'video_cached'>>,
+  supabase: SupabaseClient,
+  deps?: ReelsServiceDependencies,
+  nowMs = Date.now()
+): string[] {
+  if (deps?.skipBackgroundWorkers) return [];
+  const env = deps?.env ?? process.env;
+  const r2Cfg = getR2Config(env);
+  if (
+    !r2Cfg.configured ||
+    (!r2Cfg.workerConfigured && getR2TlsCircuitStatus(r2Cfg.endpoint, env).tripped)
+  ) {
+    return [];
+  }
+
+  const alreadyMirrored = new Set<string>();
+  for (const row of savedReels) {
+    if (row.shortcode && row.video_r2_url && row.video_cached !== false) {
+      alreadyMirrored.add(row.shortcode);
+    }
+  }
+
+  const enqueued: string[] = [];
+  const seen = new Set<string>();
+  for (const item of parsedItems) {
+    const code = extractCanonicalInstagramShortcode(item.shortcode);
+    if (!code || seen.has(code) || alreadyMirrored.has(code)) continue;
+    const freshVideoUrl = unescapeInstagramMediaUrl(item.videoSourceUrl);
+    if (!freshVideoUrl || !/^https?:\/\//i.test(freshVideoUrl)) continue;
+    seen.add(code);
+    rememberResolvedStreamUrl(code, { url: freshVideoUrl, isR2: false }, nowMs);
+    enqueued.push(code);
+    void enqueueReelVideoMirrorToR2(code, {
+      sourceUrl: freshVideoUrl,
+      env,
+      fetchImpl: deps?.fetchImpl,
+      dnsLookup: deps?.dnsLookup,
+      onMirrored: async (mirroredCode, r2Url) => {
+        await persistMirroredR2VideoUrlToSupabase(supabase, mirroredCode, r2Url);
+      },
+    });
+  }
+  return enqueued;
+}
+
+/**
+ * Non-blocking helper hooked into `/api/reels/feed`, `/api/reels/batch-more`,
+ * `/api/reels/universal-search`, `/api/reels/:shortcode/stream`, and `/resolve`:
+ * Enqueues uncached Reels into the concurrency-limited (max 3) R2 video mirror queue,
+ * using hot in-memory MP4 URLs whenever available (0 extra ScrapeCreators credits) or
+ * resolving via R2 HEAD / ScrapeCreators when `resolveIfMissing` is true.
+ */
+export function enqueueReelsForBackgroundR2Mirror(
+  reels: ReadonlyArray<Pick<GlobalReelRow, 'shortcode' | 'video_r2_url' | 'video_cached' | 'permalink'>>,
+  options?: {
+    maxItems?: number;
+    resolveIfMissing?: boolean;
+    deps?: ReelsServiceDependencies;
+  }
+): string[] {
+  const deps = options?.deps;
+  if (deps?.skipBackgroundWorkers) return [];
+
+  const env = deps?.env ?? process.env;
+  const r2Cfg = getR2Config(env);
+  if (
+    !r2Cfg.configured ||
+    (!r2Cfg.workerConfigured && getR2TlsCircuitStatus(r2Cfg.endpoint, env).tripped)
+  ) {
+    return [];
+  }
+
+  const supabase = deps?.supabase ?? getSupabaseAdminClient(env);
+  if (!supabase) return [];
+
+  const limit = Math.max(1, Math.min(40, options?.maxItems ?? AUTO_PRECACHE_TOP_N));
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const enqueued: string[] = [];
+
+  for (const reel of reels) {
+    if (enqueued.length >= limit) break;
+    const code = extractCanonicalInstagramShortcode(reel.shortcode || reel.permalink);
+    if (!code || (reel.video_r2_url && reel.video_cached !== false)) continue;
+
+    const cachedResolved = getResolvedStreamCacheEntry(code, nowMs);
+    if (cachedResolved?.isR2) {
+      // Already in R2; patch DB row silently so future feed queries include video_r2_url
+      void persistMirroredR2VideoUrlToSupabase(supabase, code, cachedResolved.url);
+      continue;
+    }
+
+    const ephemeral = getEphemeralMediaUrls(code, nowMs);
+    const hotSourceUrl =
+      (cachedResolved && !cachedResolved.isR2 ? cachedResolved.url : null) ||
+      ephemeral.videoUrl ||
+      null;
+
+    if (!hotSourceUrl && !options?.resolveIfMissing) {
+      continue;
+    }
+
+    enqueued.push(code);
+    void enqueueReelVideoMirrorToR2(code, {
+      sourceUrl: hotSourceUrl,
+      resolveSourceUrl: !hotSourceUrl
+        ? async () => {
+            // Check R2 edge first (0 ScrapeCreators credits!)
+            const alreadyOnR2 = await checkPublicR2VideoExists(code, { env });
+            if (alreadyOnR2) return alreadyOnR2;
+            const resolved = await resolveReelStreamSource(
+              code,
+              {
+                requireExistingInDb: false,
+                triggerBackgroundR2Cache: false,
+                urlHint: reel.permalink || undefined,
+                timeoutMs: STREAM_SCRAPECREATORS_TIMEOUT_MS,
+              },
+              deps
+            ).catch(() => null);
+            if (!resolved) return null;
+            return resolved.mode === 'redirect' ? resolved.redirectUrl : resolved.upstreamVideoUrl;
+          }
+        : undefined,
+      env,
+      fetchImpl: deps?.fetchImpl,
+      dnsLookup: deps?.dnsLookup,
+      onMirrored: async (mirroredCode, r2Url) => {
+        await persistMirroredR2VideoUrlToSupabase(supabase, mirroredCode, r2Url);
+      },
+    });
+  }
+
+  return enqueued;
+}
+
+/**
+ * Resolves the instant playback source for `GET /api/reels/:shortcode/stream` and `GET /api/reels/:shortcode/resolve`:
+ * - Fast path 1: In-memory `resolvedStreamUrlCache` (24h for R2, 20m for fresh IG URLs).
+ * - Fast path 2: Permanent `video_r2_url` from Supabase `global_reels` (or cached R2 HEAD check).
+ * - Fallback: Deduped ScrapeCreators post fetch (`6000ms` timeout, `/reel/` with automatic `/p/` fallback)
+ *   + recursive H.264 MP4 extraction + non-blocking concurrency-limited background R2 mirror!
  */
 export async function resolveReelStreamSource(
   rawIdentifier: string,
@@ -4391,25 +4978,112 @@ export async function resolveReelStreamSource(
     triggerBackgroundR2Cache?: boolean;
     forceFresh?: boolean;
     urlHint?: string;
+    timeoutMs?: number;
   },
   deps?: ReelsServiceDependencies
-): Promise<
-  | { mode: 'redirect'; redirectUrl: string; reel: GlobalReelRow }
-  | { mode: 'proxy'; upstreamVideoUrl: string; reel: GlobalReelRow; fromEphemeralCache: boolean }
-> {
+): Promise<ResolvedReelStreamSource> {
+  // Detach shared in-flight resolution from individual HTTP request aborts and deduplicate BOTH
+  // normal and forceFresh requests so Chrome's second Range request immediately joins the same promise!
+  const cleanId = String(rawIdentifier || '').trim();
+  const dedupeKey = !deps && cleanId ? `${cleanId}:${options?.forceFresh ? 'fresh' : 'cached'}` : '';
+  if (dedupeKey) {
+    // If a fresh resolution is already in flight for this Reel, join it even for a normal request
+    const inFlightFresh = inFlightStreamResolveMap.get(`${cleanId}:fresh`);
+    if (inFlightFresh) {
+      return inFlightFresh;
+    }
+    const existingInFlight = inFlightStreamResolveMap.get(dedupeKey);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
+  }
+
+  const runPromise = resolveReelStreamSourceInternal(rawIdentifier, options, deps);
+  if (dedupeKey) {
+    inFlightStreamResolveMap.set(dedupeKey, runPromise);
+    const cleanup = () => {
+      if (inFlightStreamResolveMap.get(dedupeKey) === runPromise) {
+        inFlightStreamResolveMap.delete(dedupeKey);
+      }
+    };
+    runPromise.then(cleanup, cleanup);
+  }
+  return runPromise;
+}
+
+async function resolveReelStreamSourceInternal(
+  rawIdentifier: string,
+  options?: {
+    requireExistingInDb?: boolean;
+    triggerBackgroundR2Cache?: boolean;
+    forceFresh?: boolean;
+    urlHint?: string;
+    timeoutMs?: number;
+  },
+  deps?: ReelsServiceDependencies
+): Promise<ResolvedReelStreamSource> {
   const trimmedId = String(rawIdentifier || '').trim();
-  const parsedShortcodeFromId = extractExactInstagramShortcode(trimmedId);
+  const identifierLooksLikeDbId =
+    isUuidLike(trimmedId) || isPureNumericId(trimmedId) || isPolarisSyntheticId(trimmedId);
+  const parsedShortcodeFromId = extractCanonicalInstagramShortcode(trimmedId);
   const parsedShortcodeFromHint = options?.urlHint
-    ? extractExactInstagramShortcode(options.urlHint)
+    ? extractCanonicalInstagramShortcode(options.urlHint)
     : null;
 
   if (!trimmedId || trimmedId.length > 128 || !/^[A-Za-z0-9_-]+$/.test(trimmedId)) {
-    throw new Error('Invalid Instagram Reel shortcode.');
+    throw new ReelStreamUnavailableError(
+      'Invalid Instagram Reel shortcode or id format.',
+      404,
+      'BAD_SHORTCODE'
+    );
+  }
+
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const nowIso = new Date(nowMs).toISOString();
+  const initialCacheCode = parsedShortcodeFromId || parsedShortcodeFromHint || '';
+
+  if (options?.forceFresh && initialCacheCode) {
+    clearResolvedStreamCacheEntry(initialCacheCode);
+    clearEphemeralMediaVideoUrl(initialCacheCode);
+  } else if (!options?.forceFresh && initialCacheCode && !deps?.supabase && !options?.requireExistingInDb) {
+    // Ultra-fast memory short-circuit (0 DB round-trips, 0 ScrapeCreators credits)
+    const cachedHit = getResolvedStreamCacheEntry(initialCacheCode, nowMs);
+    if (cachedHit) {
+      const placeholderReel = mergeReelRow(null, {
+        shortcode: initialCacheCode,
+        permalink: buildCanonicalReelPermalink(initialCacheCode),
+        video_r2_url: cachedHit.isR2 ? cachedHit.url : null,
+        video_cached: cachedHit.isR2,
+      });
+      if (cachedHit.isR2 && isValidDirectR2VideoUrl(cachedHit.url)) {
+        return {
+          mode: 'redirect',
+          redirectUrl: cachedHit.url,
+          reel: placeholderReel,
+        };
+      }
+      if (!cachedHit.isR2) {
+        return {
+          mode: 'proxy',
+          upstreamVideoUrl: unescapeInstagramMediaUrl(cachedHit.url),
+          reel: placeholderReel,
+          fromEphemeralCache: true,
+        };
+      }
+    }
+
+    const negHit = negativeStreamCache.get(initialCacheCode);
+    if (negHit && negHit.expiresAt > nowMs) {
+      throw new ReelStreamUnavailableError(
+        negHit.details,
+        negHit.statusCode,
+        negHit.reason,
+        initialCacheCode
+      );
+    }
   }
 
   const supabase = requireSupabase(deps);
-  const nowMs = (deps?.nowMs ?? Date.now)();
-  const nowIso = new Date(nowMs).toISOString();
 
   let existing: GlobalReelRow | null = null;
   if (parsedShortcodeFromId) {
@@ -4421,7 +5095,7 @@ export async function resolveReelStreamSource(
     existing = (byShortcode as GlobalReelRow | null) ?? null;
   }
 
-  // Fallback lookup by database `id` when caller passes a DB id instead of shortcode
+  // Fallback lookup by database `id` when caller passes a UUID, numeric PK, or `ig_<shortcode>` id
   if (!existing) {
     try {
       const { data: byDbId, error: byIdErr } = await supabase
@@ -4437,22 +5111,49 @@ export async function resolveReelStreamSource(
     }
   }
 
-  const shortcode =
-    existing?.shortcode || parsedShortcodeFromId || parsedShortcodeFromHint || null;
+  const existingExtra = existing as
+    | (GlobalReelRow & { instagram_url?: string | null; reel_url?: string | null; url?: string | null })
+    | null;
+  const shortcode = resolveCanonicalShortcodeFromRecord(
+    existingExtra,
+    trimmedId,
+    options?.urlHint
+  );
+
+  if (!existing && (options?.requireExistingInDb === true || (!shortcode && identifierLooksLikeDbId))) {
+    throw new ReelStreamUnavailableError(
+      `Reel not found in database for identifier "${trimmedId}".`,
+      404,
+      'DB_REEL_NOT_FOUND'
+    );
+  }
+
   if (!shortcode) {
-    throw new Error('Invalid Instagram Reel shortcode.');
+    throw new ReelStreamUnavailableError(
+      `Could not extract a valid canonical Instagram shortcode for "${trimmedId}".`,
+      410,
+      'BAD_SHORTCODE'
+    );
   }
 
-  if (!existing && options?.requireExistingInDb === true) {
-    throw new Error('Reel not found in database.');
+  if (existing && !existing.shortcode) {
+    existing = { ...existing, shortcode };
   }
 
+  if (options?.forceFresh) {
+    clearResolvedStreamCacheEntry(shortcode);
+    clearEphemeralMediaVideoUrl(shortcode);
+  }
+
+  // 1. Fast R2 short-circuit from Supabase `global_reels.video_r2_url` (only when valid https:// R2 URL)
   if (
     !options?.forceFresh &&
     existing &&
     existing.video_cached !== false &&
-    existing.video_r2_url
+    existing.video_r2_url &&
+    isValidDirectR2VideoUrl(existing.video_r2_url)
   ) {
+    rememberResolvedStreamUrl(shortcode, { url: existing.video_r2_url, isR2: true }, nowMs);
     return {
       mode: 'redirect',
       redirectUrl: existing.video_r2_url,
@@ -4460,49 +5161,372 @@ export async function resolveReelStreamSource(
     };
   }
 
-  if (options?.forceFresh) {
-    clearEphemeralMediaVideoUrl(shortcode);
+  // 2. Fast in-memory resolved URL cache check (by resolved canonical shortcode)
+  if (!options?.forceFresh) {
+    const cachedByCode = getResolvedStreamCacheEntry(shortcode, nowMs);
+    if (cachedByCode && cachedByCode.isR2 && isValidDirectR2VideoUrl(cachedByCode.url)) {
+      return {
+        mode: 'redirect',
+        redirectUrl: cachedByCode.url,
+        reel:
+          existing ||
+          mergeReelRow(null, { shortcode, video_r2_url: cachedByCode.url, video_cached: true }),
+      };
+    }
+    const negByCode = negativeStreamCache.get(shortcode);
+    if (negByCode && negByCode.expiresAt > nowMs) {
+      throw new ReelStreamUnavailableError(
+        negByCode.details,
+        negByCode.statusCode,
+        negByCode.reason,
+        shortcode
+      );
+    }
+  }
+
+  const env = deps?.env ?? process.env;
+  const r2Cfg = getR2Config(env);
+
+  // 3. Cached R2 edge existence check (`HEAD https://.../videos/${shortcode}.mp4`) in case R2 already has the MP4
+  if (
+    !options?.forceFresh &&
+    !deps?.fetchImpl &&
+    !deps?.skipBackgroundWorkers &&
+    r2Cfg.publicBaseUrl
+  ) {
+    const existingOnR2Url = await checkPublicR2VideoExists(shortcode, { env, nowMs });
+    if (existingOnR2Url && isValidDirectR2VideoUrl(existingOnR2Url)) {
+      rememberResolvedStreamUrl(shortcode, { url: existingOnR2Url, isR2: true }, nowMs);
+      void persistMirroredR2VideoUrlToSupabase(supabase, shortcode, existingOnR2Url, nowIso);
+      const patchedRow: GlobalReelRow = existing
+        ? { ...existing, video_r2_url: existingOnR2Url, video_cached: true }
+        : mergeReelRow(null, {
+            shortcode,
+            permalink: buildCanonicalReelPermalink(shortcode),
+            video_r2_url: existingOnR2Url,
+            video_cached: true,
+          });
+      return {
+        mode: 'redirect',
+        redirectUrl: existingOnR2Url,
+        reel: patchedRow,
+      };
+    }
   }
 
   const safeUrlHint =
     options?.urlHint && /^https:\/\/(www\.)?instagram\.com\//i.test(options.urlHint.trim())
       ? options.urlHint.trim()
       : null;
-  const permalink = existing?.permalink || safeUrlHint || buildCanonicalReelPermalink(shortcode);
+  const rawStoredPermalink =
+    existingExtra?.permalink ||
+    existingExtra?.instagram_url ||
+    existingExtra?.reel_url ||
+    existingExtra?.url ||
+    null;
+  const validStoredPermalink =
+    rawStoredPermalink && extractCanonicalInstagramShortcode(rawStoredPermalink) === shortcode
+      ? rawStoredPermalink
+      : null;
+  const permalink = validStoredPermalink || safeUrlHint || buildCanonicalReelPermalink(shortcode);
+
+  const cachedResolvedNonR2 = !options?.forceFresh
+    ? getResolvedStreamCacheEntry(shortcode, nowMs)
+    : null;
   const ephemeral = getEphemeralMediaUrls(shortcode, nowMs);
-  let upstreamVideoUrl = ephemeral.videoUrl || '';
+  let upstreamVideoUrl = unescapeInstagramMediaUrl(
+    (cachedResolvedNonR2 && !cachedResolvedNonR2.isR2 ? cachedResolvedNonR2.url : '') ||
+      ephemeral.videoUrl ||
+      ''
+  );
   let resolvedThumbUrl = ephemeral.thumbUrl || '';
   const fromEphemeralCache = Boolean(upstreamVideoUrl);
   let parsedFromPost: ParsedScrapeCreatorsReel | null = null;
 
   if (!upstreamVideoUrl) {
+    const requestedTimeout =
+      options?.timeoutMs ?? deps?.scrapeTimeoutMs ?? STREAM_SCRAPECREATORS_TIMEOUT_MS;
+    const boundedTimeoutMs = Math.max(
+      500,
+      Math.min(requestedTimeout, STREAM_SCRAPECREATORS_TIMEOUT_MS)
+    );
     const fastStreamDeps: ReelsServiceDependencies = {
       ...(deps ?? {}),
-      scrapeTimeoutMs: deps?.scrapeTimeoutMs ?? 6_000,
+      scrapeTimeoutMs: boundedTimeoutMs,
       scrapeMaxAttempts: deps?.scrapeMaxAttempts ?? 1,
     };
-    const postPayload = await fetchScrapeCreatorsJson(
-      `/v1/instagram/post?url=${encodeURIComponent(permalink)}&cache_max_age=7d&include_play_count=true&download_media=false`,
-      fastStreamDeps
-    );
-    const parsed = parseScrapeCreatorsPostPayload(postPayload, shortcode);
-    if (!parsed || !parsed.videoSourceUrl) {
-      throw new Error(`Instagram MP4 stream URL was not returned for ${shortcode}.`);
+
+    const canonicalReelUrl = buildCanonicalReelPermalink(shortcode);
+    const postFallbackUrl = `https://www.instagram.com/p/${shortcode}/`;
+    const candidateUrls: string[] = [];
+    for (const urlCandidate of [permalink, canonicalReelUrl, postFallbackUrl]) {
+      if (urlCandidate && !candidateUrls.includes(urlCandidate)) {
+        candidateUrls.push(urlCandidate);
+      }
     }
-    parsedFromPost = parsed;
-    upstreamVideoUrl = parsed.videoSourceUrl;
-    resolvedThumbUrl = parsed.thumbSourceUrl || resolvedThumbUrl;
+
+    let lastLookupErr: unknown = null;
+    let lastPostPayload: unknown = null;
+    let bestParsed: ParsedScrapeCreatorsReel | null = null;
+    let extractedMp4Url = '';
+    let confirmedPhotoOnly = false;
+    let fatalPoolError = false;
+
+    // Primary (`/reel/${shortcode}/`) + Fallback A (`/p/${shortcode}/`) via `/v1/instagram/post`
+    for (let idx = 0; idx < candidateUrls.length; idx++) {
+      const targetIgUrl = candidateUrls[idx];
+      try {
+        let postPayload = await fetchScrapeCreatorsJson(
+          buildScrapeCreatorsPostPath(targetIgUrl, { forceFresh: options?.forceFresh }),
+          fastStreamDeps
+        );
+        lastPostPayload = postPayload;
+        let parsed = parseScrapeCreatorsPostPayload(postPayload, shortcode);
+        let recursiveMp4 = unescapeInstagramMediaUrl(
+          parsed?.videoSourceUrl || extractBestMp4VideoUrl(postPayload)
+        );
+
+        // If ScrapeCreators returned an Instagram MP4 whose `oe=` signature already expired,
+        // re-fetch once so Click 1 gets a valid signed MP4 URL.
+        if (
+          recursiveMp4 &&
+          !options?.forceFresh &&
+          isInstagramCdnUrlExpired(recursiveMp4, { nowMs })
+        ) {
+          try {
+            const livePayload = await fetchScrapeCreatorsJson(
+              buildScrapeCreatorsPostPath(targetIgUrl, { forceFresh: true }),
+              fastStreamDeps
+            );
+            lastPostPayload = livePayload;
+            const liveParsed = parseScrapeCreatorsPostPayload(livePayload, shortcode);
+            const liveMp4 = unescapeInstagramMediaUrl(
+              liveParsed?.videoSourceUrl || extractBestMp4VideoUrl(livePayload)
+            );
+            if (liveMp4) {
+              postPayload = livePayload;
+              parsed = liveParsed;
+              recursiveMp4 = liveMp4;
+            }
+          } catch {
+            // Fall back to the original candidate if uncached re-fetch fails
+          }
+        }
+
+        if (recursiveMp4) {
+          bestParsed = parsed ? { ...parsed, videoSourceUrl: recursiveMp4 } : null;
+          extractedMp4Url = recursiveMp4;
+          break;
+        }
+
+        // Photo-only / image carousel post explicitly has NO video track -> stop immediately!
+        if (isExplicitPhotoOnlyPostPayload(postPayload, recursiveMp4)) {
+          confirmedPhotoOnly = true;
+          lastLookupErr = new Error(`Instagram post ${shortcode} is a photo/carousel with no video track.`);
+          break;
+        }
+
+        // If `/reel/` returned a valid JSON payload with NO video URL, try `/p/` fallback once
+        lastLookupErr = new Error(`Instagram MP4 stream URL was not returned for ${shortcode}.`);
+      } catch (lookupErr) {
+        lastLookupErr = lookupErr;
+        if (
+          lookupErr instanceof AllScrapeCreatorsKeysExhaustedError ||
+          lookupErr instanceof ScrapeCreatorsNotConfiguredError
+        ) {
+          fatalPoolError = true;
+          break;
+        }
+        const msg = (
+          lookupErr instanceof Error ? lookupErr.message : String(lookupErr || '')
+        ).toLowerCase();
+        // Do not burn a second timeout window if the first lookup already timed out
+        if (msg.includes('abort') || msg.includes('timeout') || msg.includes('timed out')) {
+          break;
+        }
+      }
+    }
+
+    // Fallback B (Creator Reels Lookup): if `/reel/` & `/p/` returned no video URL and we know
+    // `creator_handle`, fetch `/v1/instagram/user/reels?handle=...` via W6's `scrapeCreatorsFetch`,
+    // match `media.code === shortcode`, AND opportunistically refresh sibling reels in RAM/R2!
+    const creatorHandleForFallback =
+      existing?.creator_handle ||
+      (existingExtra as { handle?: string | null } | null)?.handle ||
+      '';
+    const userReelsFallbackPath =
+      !extractedMp4Url && !confirmedPhotoOnly && !fatalPoolError
+        ? buildScrapeCreatorsUserReelsFallbackPath(creatorHandleForFallback)
+        : '';
+
+    if (userReelsFallbackPath) {
+      try {
+        const userReelsResp = await scrapeCreatorsFetch(userReelsFallbackPath, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          timeoutMs: boundedTimeoutMs,
+          env,
+          fetchImpl: deps?.fetchImpl,
+        });
+        const userReelsText = await userReelsResp.text();
+        let userReelsJson: unknown = null;
+        try {
+          userReelsJson = userReelsText ? JSON.parse(userReelsText) : null;
+        } catch {
+          userReelsJson = null;
+        }
+
+        if (userReelsResp.ok && userReelsJson && typeof userReelsJson === 'object') {
+          const parsedCreatorReels = parseScrapeCreatorsUserReelsPayload(
+            userReelsJson,
+            creatorHandleForFallback
+          );
+          const peerReelsToMirror: Array<Pick<ParsedScrapeCreatorsReel, 'shortcode' | 'videoSourceUrl'>> = [];
+
+          for (const item of parsedCreatorReels) {
+            const itemVideoUrl = unescapeInstagramMediaUrl(item.videoSourceUrl);
+            if (!itemVideoUrl || !/^https?:\/\//i.test(itemVideoUrl)) continue;
+
+            if (item.shortcode === shortcode && !extractedMp4Url) {
+              extractedMp4Url = itemVideoUrl;
+              bestParsed = { ...item, videoSourceUrl: itemVideoUrl };
+            } else if (item.shortcode && item.shortcode !== shortcode) {
+              // Opportunistically warm sibling reels from the same creator response (0 extra credits!)
+              rememberEphemeralMediaUrls(
+                item.shortcode,
+                { videoUrl: itemVideoUrl, thumbUrl: item.thumbSourceUrl },
+                nowMs
+              );
+              rememberResolvedStreamUrl(
+                item.shortcode,
+                { url: itemVideoUrl, isR2: false },
+                nowMs
+              );
+              peerReelsToMirror.push({ shortcode: item.shortcode, videoSourceUrl: itemVideoUrl });
+            }
+          }
+
+          // Opportunistically enqueue background R2 mirroring for DB-known sibling reels without video_r2_url
+          if (peerReelsToMirror.length > 0 && !deps?.skipBackgroundWorkers) {
+            const peerCodes = peerReelsToMirror.map((p) => p.shortcode).slice(0, 24);
+            void Promise.resolve(
+              supabase
+                .from('global_reels')
+                .select('shortcode, video_r2_url, video_cached')
+                .in('shortcode', peerCodes)
+            )
+              .then(({ data: dbPeers }) => {
+                const knownDbRows = (dbPeers || []) as Array<
+                  Pick<GlobalReelRow, 'shortcode' | 'video_r2_url' | 'video_cached'>
+                >;
+                if (knownDbRows.length === 0) return;
+                const knownSet = new Set(knownDbRows.map((r) => r.shortcode));
+                const matchingPeers = peerReelsToMirror.filter((p) => knownSet.has(p.shortcode));
+                enqueueFreshIngestedReelsForR2Mirror(
+                  matchingPeers,
+                  knownDbRows,
+                  supabase,
+                  deps,
+                  nowMs
+                );
+              })
+              .catch(() => undefined);
+          }
+
+          // Also scan raw `items[]` directly in case a node didn't pass strict reel parsing
+          if (!extractedMp4Url) {
+            const rawItems = extractRawItemsFromScrapeCreatorsPayload(userReelsJson);
+            for (const rawItem of rawItems) {
+              const { media } = unwrapScrapeCreatorsMediaNode(rawItem);
+              const candidateCode = resolveCanonicalShortcodeFromRecord({
+                shortcode: pickFirstString(
+                  media.code,
+                  media.shortcode,
+                  rawItem.code,
+                  rawItem.shortcode
+                ),
+                permalink: pickFirstString(media.permalink, rawItem.permalink),
+                url: pickFirstString(media.url, rawItem.url),
+              });
+              if (candidateCode !== shortcode) continue;
+              const rawMp4 = unescapeInstagramMediaUrl(extractBestMp4VideoUrl(rawItem));
+              if (rawMp4) {
+                extractedMp4Url = rawMp4;
+                break;
+              }
+            }
+          }
+        }
+      } catch (fallbackErr) {
+        if (
+          fallbackErr instanceof AllScrapeCreatorsKeysExhaustedError ||
+          fallbackErr instanceof ScrapeCreatorsNotConfiguredError
+        ) {
+          lastLookupErr = fallbackErr;
+        }
+      }
+    }
+
+    if (confirmedPhotoOnly) {
+      const detail = `Instagram post ${shortcode} is a photo or carousel without a video stream.`;
+      negativeStreamCache.set(shortcode, {
+        statusCode: 422,
+        reason: 'NOT_A_VIDEO_POST',
+        details: detail,
+        expiresAt: nowMs + NEGATIVE_STREAM_410_TTL_MS,
+      });
+      throw new ReelStreamUnavailableError(detail, 422, 'NOT_A_VIDEO_POST', shortcode);
+    }
+
+    if (!extractedMp4Url) {
+      const classified = classifyScrapeCreatorsLookupFailure(
+        lastLookupErr ?? new Error(`Instagram MP4 stream URL was not returned for ${shortcode}.`)
+      );
+      const effectiveStatus: 404 | 410 | 422 | 502 | 503 =
+        classified.statusCode === 402 ? 503 : classified.statusCode;
+
+      if (classified.reason === 'SC_NO_VIDEO_URL') {
+        console.warn(
+          formatScNoVideoUrlDiagnosticLine({
+            shortcode,
+            handle: creatorHandleForFallback,
+            payload: lastPostPayload,
+          })
+        );
+      }
+
+      // Strictly cap negative cache at <= 30s and NEVER negative-cache key exhaustion or transient timeouts/5xx
+      if (classified.shouldNegativeCache) {
+        negativeStreamCache.set(shortcode, {
+          statusCode: effectiveStatus,
+          reason: classified.reason,
+          details: classified.detail,
+          expiresAt: nowMs + NEGATIVE_STREAM_410_TTL_MS,
+        });
+      }
+      throw new ReelStreamUnavailableError(
+        classified.detail,
+        effectiveStatus,
+        classified.reason,
+        shortcode
+      );
+    }
+
+    parsedFromPost = bestParsed;
+    upstreamVideoUrl = extractedMp4Url;
+    resolvedThumbUrl = bestParsed?.thumbSourceUrl || resolvedThumbUrl;
     rememberEphemeralMediaUrls(
       shortcode,
       { videoUrl: upstreamVideoUrl, thumbUrl: resolvedThumbUrl },
       nowMs
     );
+    rememberResolvedStreamUrl(shortcode, { url: upstreamVideoUrl, isR2: false }, nowMs);
 
     // Self-heal metadata in background so video streaming starts immediately without blocking on DB writes
-    if (existing && !deps?.skipBackgroundWorkers) {
-      void selfHealReelFromParsedPost(supabase, existing, parsed, nowIso).catch(() => undefined);
-    } else if (existing) {
-      existing = await selfHealReelFromParsedPost(supabase, existing, parsed, nowIso);
+    if (existing && bestParsed && !deps?.skipBackgroundWorkers) {
+      void selfHealReelFromParsedPost(supabase, existing, bestParsed, nowIso).catch(() => undefined);
+    } else if (existing && bestParsed) {
+      existing = await selfHealReelFromParsedPost(supabase, existing, bestParsed, nowIso);
     }
   }
 
@@ -4511,7 +5535,12 @@ export async function resolveReelStreamSource(
     allowedHostCheck: isAllowedMediaSourceHost,
   });
   if (!safeUpstream) {
-    throw new Error('Upstream MP4 URL failed media host validation.');
+    throw new ReelStreamUnavailableError(
+      'Upstream MP4 URL failed media host validation.',
+      410,
+      'SC_NO_VIDEO_URL',
+      shortcode
+    );
   }
 
   const fallbackReelRow: GlobalReelRow =
@@ -4528,26 +5557,22 @@ export async function resolveReelStreamSource(
       posted_at: parsedFromPost?.postedAt || null,
     });
 
-  // Fire-and-forget background R2 upload (Worker Bridge or S3 fallback); NEVER blocks live playback
-  const env = deps?.env ?? process.env;
-  const r2Cfg = getR2Config(env);
+  // Fire-and-forget concurrency-limited (max 3) background R2 mirror; NEVER blocks live playback
   if (
     options?.triggerBackgroundR2Cache !== false &&
     !deps?.skipBackgroundWorkers &&
     r2Cfg.configured &&
     (r2Cfg.workerConfigured || !getR2TlsCircuitStatus(r2Cfg.endpoint, env).tripped)
   ) {
-    void ensureReelVideoCached(shortcode, {
-      ...deps,
-      preResolvedVideoUrl: upstreamVideoUrl,
-      preResolvedThumbUrl: resolvedThumbUrl || null,
-    }).catch((err) => {
-      if (!isR2TlsHandshakeError(err)) {
-        console.warn(
-          `[ReelsStream] Background R2 mirror failed for ${shortcode} (live proxy unaffected):`,
-          err instanceof Error ? err.message : err
-        );
-      }
+    void enqueueReelVideoMirrorToR2(shortcode, {
+      sourceUrl: upstreamVideoUrl,
+      forceOverwrite: Boolean(options?.forceFresh),
+      env,
+      fetchImpl: deps?.fetchImpl,
+      dnsLookup: deps?.dnsLookup,
+      onMirrored: async (mirroredCode, r2Url) => {
+        await persistMirroredR2VideoUrlToSupabase(supabase, mirroredCode, r2Url);
+      },
     });
   }
 
@@ -5949,6 +6974,13 @@ export async function loadMoreReelsFromApi(
               { videoUrl: item.videoSourceUrl, thumbUrl: item.thumbSourceUrl },
               nowMs
             );
+            if (item.videoSourceUrl) {
+              rememberResolvedStreamUrl(
+                item.shortcode,
+                { url: unescapeInstagramMediaUrl(item.videoSourceUrl), isR2: false },
+                nowMs
+              );
+            }
           }
 
           const saved = await safeMergeUpsertReels(
@@ -5973,6 +7005,9 @@ export async function loadMoreReelsFromApi(
             })),
             { nowIso }
           );
+
+          // Immediately enqueue background R2 mirroring for every newly loaded creator reel with fresh video_url
+          enqueueFreshIngestedReelsForR2Mirror(unseenItems, saved, supabase, deps, nowMs);
 
           await extractAndUpsertAudioToSupabase(
             supabase,
@@ -7548,6 +8583,7 @@ export interface UniversalReelSearchParams {
   forceLive?: boolean;
   liveFirst?: boolean;
   localOnly?: boolean;
+  previewOnly?: boolean;
   autoLiveIfUnder8?: boolean;
   onlyCallLiveIfLocalCountUnder?: number;
   maxApiCalls?: number;
@@ -7681,11 +8717,24 @@ export async function runUniversalReelSearch(
     : [[], new Map<string, string>(), new Map<string, ReelImpressionRecord>()];
   const trackedSet = new Set(userTrackedHandles);
 
-  const term = cleanQuery.toLowerCase();
+  const term = cleanQuery.toLowerCase().trim();
+  const strippedHandleTerm = term.replace(/^[@#]+/, '');
+  const looksLikeCreatorHandle =
+    parsedIntent.intent === 'creator' ||
+    (parsedIntent.scopeUsed === 'auto' &&
+      !term.includes(' ') &&
+      /^[a-z0-9._]{3,30}$/i.test(strippedHandleTerm));
+  const handleMatchTarget = (
+    parsedIntent.handle || (looksLikeCreatorHandle ? strippedHandleTerm : '')
+  ).toLowerCase();
   const safePostgrestTerm = sanitizePostgrestKeyword(
-    parsedIntent.handle || parsedIntent.hashtag || cleanQuery
+    handleMatchTarget || parsedIntent.hashtag || cleanQuery
   );
-  const tokens = term.split(/\s+/).filter((t) => t.length >= 2).slice(0, 5);
+  const tokens = term
+    .split(/\s+/)
+    .map((t) => t.replace(/^[@#]+/, ''))
+    .filter((t) => t.length >= 2)
+    .slice(0, 5);
 
   const dbSortCol =
     normalizedSort === 'posted_at'
@@ -7702,6 +8751,36 @@ export async function runUniversalReelSearch(
     .order(dbSortCol, { ascending: false, nullsFirst: false })
     .limit(600);
 
+  // Also run a targeted DB search so cached Reels outside the top-600 by views are never missed
+  let targetedReelsRaw: GlobalReelRow[] = [];
+  if (safePostgrestTerm.length >= 2) {
+    try {
+      let targetedQuery = supabase.from('global_reels').select('*');
+      if (minViews > 0) {
+        targetedQuery = targetedQuery.not('views', 'is', null).gte('views', minViews);
+      }
+      if (typeof (targetedQuery as { or?: unknown }).or === 'function') {
+        const pattern = `%${safePostgrestTerm}%`;
+        const { data: targetedData } = await targetedQuery
+          .or(`creator_handle.ilike.${pattern},title.ilike.${pattern},caption.ilike.${pattern}`)
+          .order(dbSortCol, { ascending: false, nullsFirst: false })
+          .limit(200);
+        if (Array.isArray(targetedData)) {
+          targetedReelsRaw = targetedData as GlobalReelRow[];
+        }
+      }
+    } catch {
+      // Fall back gracefully when mock or older query builder does not support `.or()`
+    }
+  }
+
+  const candidateRowsByCode = new Map<string, GlobalReelRow>();
+  for (const row of [...targetedReelsRaw, ...((localReelsRaw || []) as GlobalReelRow[])]) {
+    if (row?.shortcode && !candidateRowsByCode.has(row.shortcode)) {
+      candidateRowsByCode.set(row.shortcode, row);
+    }
+  }
+
   const formatReelRow = (r: GlobalReelRow): GlobalReelRow => ({
     ...r,
     ...(!r.thumb_r2_url
@@ -7711,18 +8790,34 @@ export async function runUniversalReelSearch(
     saved_from: userVaultMap.get(r.shortcode) ?? r.saved_from ?? null,
   });
 
-  const localMatches = ((localReelsRaw || []) as GlobalReelRow[])
+  const extractCaptionHashtags = (text: string | null | undefined): string[] => {
+    if (!text) return [];
+    const matches = text.match(/#[a-z0-9_]+/gi);
+    return matches ? matches.map((m) => m.slice(1).toLowerCase()) : [];
+  };
+
+  let directHandleMatchCount = 0;
+  const localMatches = Array.from(candidateRowsByCode.values())
     .filter((r) => {
       if (r.media_unavailable === true || unavailableMediaShortcodes.has(r.shortcode)) return false;
       if (r.views !== null && r.views <= 0) return false;
       if (minViews > 0 && (r.views === null || r.views < minViews)) return false;
       if (impressionsMap.get(r.shortcode)?.interaction === 'skipped') return false;
 
-      if (parsedIntent.intent === 'creator' && parsedIntent.handle) {
-        const handle = normalizeInstagramHandle(r.creator_handle);
-        if (handle.includes(parsedIntent.handle)) return true;
+      const normalizedHandle = normalizeInstagramHandle(r.creator_handle);
+      const isDirectHandleMatch = Boolean(
+        handleMatchTarget &&
+          normalizedHandle &&
+          (normalizedHandle === handleMatchTarget || normalizedHandle.includes(handleMatchTarget))
+      );
+      if (isDirectHandleMatch) {
+        directHandleMatchCount += 1;
+        return true;
       }
 
+      const titleLower = (r.title || '').toLowerCase();
+      const captionLower = (r.caption || '').toLowerCase();
+      const captionHashtags = extractCaptionHashtags(r.caption);
       const searchTags = Array.isArray(r.search_tags)
         ? r.search_tags.map((t) => String(t).toLowerCase())
         : [];
@@ -7732,14 +8827,30 @@ export async function runUniversalReelSearch(
       const trendKeywords = Array.isArray(r.trend_keywords)
         ? r.trend_keywords.map((t) => String(t).toLowerCase())
         : [];
-      const haystack = `${r.title || ''} ${r.caption || ''} ${r.creator_handle || ''} ${[
-        ...searchTags,
-        ...nicheTags,
-        ...trendKeywords,
-      ].join(' ')}`.toLowerCase();
+      const allTags = [...captionHashtags, ...searchTags, ...nicheTags, ...trendKeywords];
 
-      if (haystack.includes(term) || haystack.includes(tagKey)) return true;
-      if (parsedIntent.hashtag && haystack.includes(parsedIntent.hashtag)) return true;
+      // Explicit @creator search: match handle, @mention, or hashtag/title/caption mention cleanly
+      if (parsedIntent.intent === 'creator' && handleMatchTarget) {
+        if (
+          titleLower.includes(handleMatchTarget) ||
+          captionLower.includes(`@${handleMatchTarget}`) ||
+          captionLower.includes(handleMatchTarget) ||
+          allTags.some((t) => t === handleMatchTarget || t === `@${handleMatchTarget}`)
+        ) {
+          return true;
+        }
+        return false;
+      }
+
+      const haystack = `${normalizedHandle} ${titleLower} ${captionLower} ${allTags.join(' ')}`;
+      if (term && haystack.includes(term)) return true;
+      if (strippedHandleTerm && strippedHandleTerm !== term && haystack.includes(strippedHandleTerm)) {
+        return true;
+      }
+      if (tagKey && haystack.includes(tagKey)) return true;
+      if (parsedIntent.hashtag && (captionHashtags.includes(parsedIntent.hashtag) || haystack.includes(parsedIntent.hashtag))) {
+        return true;
+      }
       if (parsedIntent.audioId && haystack.includes(parsedIntent.audioId)) return true;
       return tokens.length > 0 && tokens.every((tok) => haystack.includes(tok));
     })
@@ -7751,7 +8862,7 @@ export async function runUniversalReelSearch(
     .order('followers_count', { ascending: false })
     .limit(100);
 
-  const creatorQueryTerm = (parsedIntent.handle || term).toLowerCase();
+  const creatorQueryTerm = (handleMatchTarget || term).toLowerCase();
   const localCreatorMatches: UniversalSearchCreatorMatch[] = ((localCreatorsRaw || []) as GlobalCreatorRow[])
     .filter((c) => {
       const hay = `${c.handle || ''} ${c.full_name || ''} ${c.display_name || ''}`.toLowerCase();
@@ -7782,10 +8893,31 @@ export async function runUniversalReelSearch(
     typeof params.onlyCallLiveIfLocalCountUnder === 'number' &&
     localMatches.length >= params.onlyCallLiveIfLocalCountUnder;
 
+  // When searching a creator handle (e.g. `devinjatho` or `@porsche`) with 0 local matches,
+  // fall through cleanly to live ScrapeCreators lookup unless this is a background typing preview.
+  const handleZeroLocalFallthrough =
+    looksLikeCreatorHandle &&
+    Boolean(handleMatchTarget) &&
+    directHandleMatchCount === 0 &&
+    localMatches.length === 0 &&
+    hasScrapeKey &&
+    !params.previewOnly &&
+    !blockedByBrainLocalGate;
+
+  if (handleZeroLocalFallthrough) {
+    laneState.lane = 'creator_snowball';
+    const existingQueue = (laneState.creator_queue || []).filter(
+      (h) => h.toLowerCase() !== handleMatchTarget
+    );
+    laneState.creator_queue = [handleMatchTarget, ...existingQueue];
+    laneState.creator_index = 0;
+  }
+
   const shouldCallLive =
     hasScrapeKey &&
     !blockedByBrainLocalGate &&
-    (params.liveFirst === true ||
+    (handleZeroLocalFallthrough ||
+      params.liveFirst === true ||
       params.forceLive === true ||
       params.live === true ||
       params.laneState !== undefined ||
@@ -7800,6 +8932,14 @@ export async function runUniversalReelSearch(
       impressionsByShortcode: impressionsMap,
       nowMs,
     });
+    // Prioritize direct handle matches at the top when the query looks like a creator handle
+    if (handleMatchTarget && directHandleMatchCount > 0) {
+      sortedLocal.sort((a, b) => {
+        const aExact = normalizeInstagramHandle(a.creator_handle) === handleMatchTarget ? 2 : normalizeInstagramHandle(a.creator_handle).includes(handleMatchTarget) ? 1 : 0;
+        const bExact = normalizeInstagramHandle(b.creator_handle) === handleMatchTarget ? 2 : normalizeInstagramHandle(b.creator_handle).includes(handleMatchTarget) ? 1 : 0;
+        return bExact - aExact;
+      });
+    }
     const pagedLocal = sortedLocal.slice(offset, offset + limit);
     const totalMatching = sortedLocal.length;
     const hasMoreLocal = offset + pagedLocal.length < totalMatching;
@@ -7817,8 +8957,8 @@ export async function runUniversalReelSearch(
       creators: localCreatorMatches,
       live_count: 0,
       local_count: pagedLocal.length,
-      cached_count: cachedCount,
-      cachedCount,
+      cached_count: totalMatching,
+      cachedCount: totalMatching,
       total_matching: totalMatching,
       offset,
       has_more: hasMoreLocal || canFetchMoreLive,
@@ -8004,10 +9144,11 @@ export async function runUniversalReelSearch(
     }
 
     if (laneState.lane === 'popular') {
+      const popularQuery = cleanQuery.trim().toLowerCase();
       const cursorQuery = laneState.popular_cursor
         ? `&cursor=${encodeURIComponent(laneState.popular_cursor)}`
         : '';
-      const path = `/v1/instagram/search/popular?query=${encodeURIComponent(cleanQuery)}&cache_max_age=7d${cursorQuery}`;
+      const path = `/v1/instagram/search/popular?query=${encodeURIComponent(popularQuery)}&cache_max_age=7d${cursorQuery}`;
       creditsUsed += 1;
       try {
         const popularPayload = await fetchScrapeCreatorsJson(path, getSearchLaneDeps());
@@ -8257,6 +9398,13 @@ export async function runUniversalReelSearch(
         { videoUrl: item.videoSourceUrl, thumbUrl: item.thumbSourceUrl },
         nowMs
       );
+      if (item.videoSourceUrl) {
+        rememberResolvedStreamUrl(
+          item.shortcode,
+          { url: unescapeInstagramMediaUrl(item.videoSourceUrl), isR2: false },
+          nowMs
+        );
+      }
     }
 
     // ZERO BRAND DNA CONTAMINATION: Pass NO priorityNicheKey and NO niche_tags!
@@ -8286,6 +9434,9 @@ export async function runUniversalReelSearch(
         { nowIso }
       )
     ).map(formatReelRow);
+
+    // Immediately enqueue background R2 video mirroring for EVERY live search Reel with a fresh video_url
+    enqueueFreshIngestedReelsForR2Mirror(parsedList, liveSavedReels, supabase, deps, nowMs);
 
     // Non-blocking background R2 thumbnail mirroring
     void mirrorImagesInBatches(

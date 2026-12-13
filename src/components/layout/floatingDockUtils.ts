@@ -2,14 +2,16 @@ import type { WorkspaceSection, WorkspaceSubTabMap } from './workspaceNavigation
 
 export type PrimaryDockItemId =
   | 'discover'
+  | 'brainstorm'
   | 'vault'
   | 'studio'
+  | 'carousels'
   | 'content-studio'
   | 'pipeline'
   | 'pulse'
   | 'dna';
 
-export type SecondaryDockItemId = 'notes' | 'calendar';
+export type SecondaryDockItemId = 'notes' | 'calendar' | 'storyboard';
 
 export type FloatingDockItemId = PrimaryDockItemId | SecondaryDockItemId;
 
@@ -19,8 +21,10 @@ export const SECONDARY_DOCK_STORAGE_KEY = 'youtumax_floating_dock_secondary_orde
 
 export const DEFAULT_PRIMARY_DOCK_ORDER: readonly PrimaryDockItemId[] = [
   'discover',
+  'brainstorm',
   'vault',
   'studio',
+  'carousels',
   'content-studio',
   'pipeline',
   'pulse',
@@ -30,17 +34,21 @@ export const DEFAULT_PRIMARY_DOCK_ORDER: readonly PrimaryDockItemId[] = [
 export const DEFAULT_SECONDARY_DOCK_ORDER: readonly SecondaryDockItemId[] = [
   'notes',
   'calendar',
+  'storyboard',
 ] as const;
 
 export const DEFAULT_FLOATING_DOCK_ORDER: readonly FloatingDockItemId[] = [
   'discover',
+  'brainstorm',
   'vault',
   'studio',
+  'carousels',
   'content-studio',
   'pipeline',
   'pulse',
-  'calendar',
   'notes',
+  'calendar',
+  'storyboard',
   'dna',
 ] as const;
 
@@ -58,6 +66,21 @@ export function isPrimaryDockItemId(value: unknown): value is PrimaryDockItemId 
 
 export function isSecondaryDockItemId(value: unknown): value is SecondaryDockItemId {
   return typeof value === 'string' && VALID_SECONDARY_ID_SET.has(value);
+}
+
+function insertAfterAnchor<T extends FloatingDockItemId>(
+  list: T[],
+  item: T,
+  anchors: readonly FloatingDockItemId[]
+): boolean {
+  for (const anchor of anchors) {
+    const idx = list.indexOf(anchor as T);
+    if (idx !== -1) {
+      list.splice(idx + 1, 0, item);
+      return true;
+    }
+  }
+  return false;
 }
 
 function sanitizeGroupOrder<T extends FloatingDockItemId>(
@@ -80,14 +103,35 @@ function sanitizeGroupOrder<T extends FloatingDockItemId>(
   for (const canonicalId of defaults) {
     if (!seen.has(canonicalId)) {
       seen.add(canonicalId);
-      // When migrating an existing saved order that already contains 'studio' but lacks
-      // the newly introduced 'content-studio' item, place 'content-studio' directly after 'studio'.
-      if (canonicalId === ('content-studio' as T)) {
-        const studioIdx = result.indexOf('studio' as T);
-        if (studioIdx !== -1) {
-          result.splice(studioIdx + 1, 0, canonicalId);
-          continue;
-        }
+      // Preserve user-customized ordering while cleanly slotting newly added dock icons
+      // right after their canonical neighbor:
+      //  - 'brainstorm' -> directly after 'discover'
+      //  - 'carousels'  -> directly after 'studio'
+      //  - 'content-studio' -> directly after 'carousels' (or 'studio' if absent)
+      //  - 'storyboard' -> directly after 'calendar'
+      if (
+        canonicalId === ('brainstorm' as T) &&
+        insertAfterAnchor(result, canonicalId, ['discover'])
+      ) {
+        continue;
+      }
+      if (
+        canonicalId === ('carousels' as T) &&
+        insertAfterAnchor(result, canonicalId, ['studio'])
+      ) {
+        continue;
+      }
+      if (
+        canonicalId === ('content-studio' as T) &&
+        insertAfterAnchor(result, canonicalId, ['carousels', 'studio'])
+      ) {
+        continue;
+      }
+      if (
+        canonicalId === ('storyboard' as T) &&
+        insertAfterAnchor(result, canonicalId, ['calendar'])
+      ) {
+        continue;
       }
       result.push(canonicalId);
     }
@@ -100,7 +144,7 @@ function sanitizeGroupOrder<T extends FloatingDockItemId>(
  * Sanitizes any persisted or untrusted full dock order array:
  * - keeps only valid canonical IDs
  * - drops duplicates (preserving first occurrence)
- * - inserts missing 'content-studio' directly after 'studio' when migrating saved orders
+ * - migrates missing new dock items directly after their canonical neighbors
  * - appends any other missing canonical IDs in default order
  */
 export function sanitizeDockOrder(raw: unknown): FloatingDockItemId[] {
@@ -193,7 +237,7 @@ export function savePrimaryDockOrder(
 }
 
 /**
- * Loads the secondary quick-utility pill order (`notes`, `calendar`),
+ * Loads the secondary quick-utility pill order (`notes`, `calendar`, `storyboard`),
  * cleanly migrating relative order from any legacy `youtumax_floating_dock_order`.
  */
 export function loadSecondaryDockOrder(
@@ -285,17 +329,19 @@ export interface ActiveDockResolutionInput {
   activeSection: WorkspaceSection;
   activeSubTabs: WorkspaceSubTabMap;
   discoverTrackedMode?: 'creators' | 'my-channel';
+  studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
   pipelineMode?: 'shoot-board' | 'timeline';
 }
 
 /**
- * Guarantees strictly mutually exclusive active highlighting across all 8 floating dock icons.
+ * Guarantees strictly mutually exclusive active highlighting across all 12 floating dock icons.
  * Exactly one icon is active for any workspace state.
  */
 export function resolveActiveDockId({
   activeSection,
   activeSubTabs,
   discoverTrackedMode = 'creators',
+  studioScriptsMode = 'scripts',
   pipelineMode = 'shoot-board',
 }: ActiveDockResolutionInput): FloatingDockItemId {
   if (activeSection === 'discover') {
@@ -313,6 +359,13 @@ export function resolveActiveDockId({
   }
 
   if (activeSection === 'studio') {
+    if (activeSubTabs.studio === 'carousels') {
+      return 'carousels';
+    }
+    if (activeSubTabs.studio === 'scripts') {
+      if (studioScriptsMode === 'brainstorm') return 'brainstorm';
+      if (studioScriptsMode === 'storyboard') return 'storyboard';
+    }
     return 'studio';
   }
 

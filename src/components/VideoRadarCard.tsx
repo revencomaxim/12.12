@@ -26,11 +26,17 @@ import {
   type GlobalReelItem,
 } from '../types/reelsFeed';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
+import { getProxiedImageUrl } from '../utils/mediaProxy';
 import {
-  getProxiedImageUrl,
-  resolveReelFreshStreamUrl,
-  resolveReelPlaybackUrl,
-} from '../utils/mediaProxy';
+  cancelDesktopHoverPrewarm,
+  releasePrewarmForReel,
+  scheduleDesktopHoverPrewarm,
+} from '../utils/videoPrewarmer';
+import {
+  computeRemainingColdDeadlineMs,
+  REEL_COLD_LOAD_DEADLINE_MS,
+  useReelVideoPlayback,
+} from '../hooks/useReelVideoPlayback';
 
 export interface VideoRadarCardProps {
   reel: GlobalReelItem;
@@ -56,7 +62,33 @@ export interface VideoRadarCardProps {
 }
 
 const releaseVideoElement = releaseMediaElement;
-const INLINE_STALL_WATCHDOG_MS = 8_000;
+export const INLINE_STALL_WATCHDOG_MS = REEL_COLD_LOAD_DEADLINE_MS;
+export const INLINE_STREAM_UNAVAILABLE_MESSAGE = 'Video stream unavailable';
+
+export function computeInlineWatchdogRemainingMs(
+  startedAtMs: number | null,
+  nowMs: number,
+  deadlineMs = INLINE_STALL_WATCHDOG_MS
+): number {
+  return computeRemainingColdDeadlineMs(startedAtMs, nowMs, deadlineMs);
+}
+
+/**
+ * Always allows ONE silent fresh recovery on Attempt 1 failure regardless of elapsed time
+ * (no premature 3500ms cutoff), preventing false first-click errors while the server resolves.
+ */
+export function shouldAllowInlineFreshRetry(params: {
+  alreadyRetriedFresh: boolean;
+  isUsingFreshFallback: boolean;
+  currentUrl: string;
+  freshUrl: string;
+  startedAtMs?: number | null;
+  nowMs?: number;
+}): boolean {
+  if (params.alreadyRetriedFresh || params.isUsingFreshFallback) return false;
+  if (params.currentUrl && params.freshUrl && params.currentUrl === params.freshUrl) return false;
+  return true;
+}
 
 export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
   ({
@@ -89,24 +121,11 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
 
     const [thumbLoaded, setThumbLoaded] = useState(false);
     const [thumbFailed, setThumbFailed] = useState(false);
-    const [videoReady, setVideoReady] = useState(false);
-    const [videoError, setVideoError] = useState<string | null>(null);
-    const [useFreshStreamFallback, setUseFreshStreamFallback] = useState(false);
-    const [retryNonce, setRetryNonce] = useState(0);
 
     const videoElRef = useRef<HTMLVideoElement | null>(null);
     const progressBarRef = useRef<HTMLDivElement | null>(null);
     const isMutedRef = useRef<boolean>(isMuted);
     isMutedRef.current = isMuted;
-
-    // Shared media URL resolver (identical R2 -> same-origin stream priority as Video Details modal)
-    const primaryVideoUrl = resolveReelPlaybackUrl(reel);
-    const freshProxyStreamUrl = resolveReelFreshStreamUrl(reel, retryNonce);
-    const inlineVideoUrl = useFreshStreamFallback
-      ? freshProxyStreamUrl
-      : retryNonce > 0
-        ? resolveReelPlaybackUrl(reel, { retryNonce })
-        : primaryVideoUrl;
 
     // Stable ref callback identity so parent/state re-renders NEVER trigger a null ref pass
     // that would call releaseVideoElement() and wipe out `src` mid-stream.
@@ -165,60 +184,40 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
       }
     }, []);
 
-    // Reset state when switching into inline playback (NEVER strip `src` in this effect's cleanup!)
+    const {
+      videoSrc: inlineVideoUrl,
+      videoReady,
+      isResolving,
+      videoError,
+      errorReason,
+      markVideoReady,
+      handleVideoError,
+      handleManualRetry,
+    } = useReelVideoPlayback({
+      reel,
+      active: isPlayingInline,
+      autoPlay: true,
+      errorMessage: INLINE_STREAM_UNAVAILABLE_MESSAGE,
+      videoRef: videoElRef,
+      onPlayAttempt: attemptInlinePlay,
+    });
+
     useEffect(() => {
-      if (!isPlayingInline) {
-        setVideoReady(false);
-        setVideoError(null);
-        setUseFreshStreamFallback(false);
-        setRetryNonce(0);
+      if (!isPlayingInline && progressBarRef.current) {
+        progressBarRef.current.style.width = '0%';
+      }
+    }, [isPlayingInline]);
+
+    const handleRetryInlinePlayback = useCallback(
+      (e: React.MouseEvent) => {
+        e.stopPropagation();
         if (progressBarRef.current) {
           progressBarRef.current.style.width = '0%';
         }
-        return;
-      }
-
-      setVideoReady(false);
-      setVideoError(null);
-      if (progressBarRef.current) {
-        progressBarRef.current.style.width = '0%';
-      }
-
-      const vid = videoElRef.current;
-      if (vid) {
-        if (useFreshStreamFallback || retryNonce > 0) {
-          try {
-            vid.load();
-          } catch {
-            // ignore reload edge cases
-          }
-        }
-        attemptInlinePlay(vid);
-      }
-    }, [isPlayingInline, inlineVideoUrl, useFreshStreamFallback, retryNonce, attemptInlinePlay]);
-
-    // 8-second stall watchdog: if readyState < 2 after 8s of buffering, stop infinite spinner cleanly
-    useEffect(() => {
-      if (!isPlayingInline || videoReady || videoError) return;
-      const timer = window.setTimeout(() => {
-        const vid = videoElRef.current;
-        if (vid && (vid.readyState >= 2 || vid.currentTime > 0)) {
-          setVideoReady(true);
-          return;
-        }
-        setVideoReady(true);
-        setVideoError('Stream unavailable — open Details or Instagram');
-      }, INLINE_STALL_WATCHDOG_MS);
-      return () => window.clearTimeout(timer);
-    }, [isPlayingInline, videoReady, videoError, inlineVideoUrl, retryNonce]);
-
-    const handleRetryInlinePlayback = useCallback((e: React.MouseEvent) => {
-      e.stopPropagation();
-      setVideoError(null);
-      setVideoReady(false);
-      setUseFreshStreamFallback(true);
-      setRetryNonce((n) => n + 1);
-    }, []);
+        handleManualRetry();
+      },
+      [handleManualRetry]
+    );
 
     const safeThumb = rawSafeThumb && !thumbFailed ? rawSafeThumb : null;
     const trendOnly = isTrendOnlyOutlier(reel.outlier_score);
@@ -261,6 +260,8 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
         ref={(node) => registerCardRef(reel.shortcode, node)}
         data-shortcode={reel.shortcode}
         onClick={() => onOpenDetails(reel)}
+        onMouseEnter={() => scheduleDesktopHoverPrewarm(reel)}
+        onMouseLeave={() => cancelDesktopHoverPrewarm(reel.shortcode)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -280,69 +281,71 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
         >
           {isPlayingInline ? (
             <>
-              <video
-                ref={attachVideoRef}
-                data-testid={`videoradar-inline-video-${reel.shortcode}`}
-                src={inlineVideoUrl}
-                poster={safeThumb || undefined}
-                autoPlay
-                playsInline
-                muted={isMuted}
-                loop
-                preload="auto"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onStopInlinePlay();
-                }}
-                onLoadedData={() => {
-                  setVideoReady(true);
-                  setVideoError(null);
-                }}
-                onCanPlay={(e) => {
-                  setVideoReady(true);
-                  setVideoError(null);
-                  if (e.currentTarget.paused) {
-                    attemptInlinePlay(e.currentTarget);
-                  }
-                }}
-                onPlaying={() => {
-                  setVideoReady(true);
-                  setVideoError(null);
-                }}
-                onTimeUpdate={(e) => {
-                  const videoEl = e.currentTarget;
-                  if (videoEl.currentTime > 0 && !videoReady) {
-                    setVideoReady(true);
-                    setVideoError(null);
-                  }
-                  if (
-                    progressBarRef.current &&
-                    videoEl.duration &&
-                    Number.isFinite(videoEl.duration)
-                  ) {
-                    const pct = Math.min(
-                      100,
-                      Math.max(0, (videoEl.currentTime / videoEl.duration) * 100)
-                    );
-                    progressBarRef.current.style.width = `${pct}%`;
-                  }
-                }}
-                onError={() => {
-                  if (!useFreshStreamFallback && inlineVideoUrl !== freshProxyStreamUrl) {
-                    setUseFreshStreamFallback(true);
-                    setVideoReady(false);
-                    setVideoError(null);
-                    return;
-                  }
-                  setVideoReady(true);
-                  setVideoError('Stream unavailable — open Details or Instagram');
-                }}
-                className="w-full h-full object-cover"
-              />
+              {/* Crisp poster stays directly underneath until first video frame renders -> zero black flash */}
+              {safeThumb && (
+                <img
+                  src={safeThumb}
+                  alt={reel.title}
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 w-full h-full object-cover"
+                />
+              )}
+              {inlineVideoUrl && (
+                <video
+                  ref={attachVideoRef}
+                  data-testid={`videoradar-inline-video-${reel.shortcode}`}
+                  src={inlineVideoUrl}
+                  poster={safeThumb || undefined}
+                  autoPlay
+                  playsInline
+                  muted={isMuted}
+                  loop
+                  preload="auto"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onStopInlinePlay();
+                  }}
+                  onLoadedData={markVideoReady}
+                  onCanPlay={(e) => {
+                    if (e.currentTarget.readyState >= 2) {
+                      markVideoReady();
+                    }
+                    if (e.currentTarget.paused) {
+                      attemptInlinePlay(e.currentTarget);
+                    }
+                  }}
+                  onPlaying={markVideoReady}
+                  onTimeUpdate={(e) => {
+                    const videoEl = e.currentTarget;
+                    if (videoEl.currentTime > 0 && !videoReady) {
+                      markVideoReady();
+                    }
+                    if (
+                      progressBarRef.current &&
+                      videoEl.duration &&
+                      Number.isFinite(videoEl.duration)
+                    ) {
+                      const pct = Math.min(
+                        100,
+                        Math.max(0, (videoEl.currentTime / videoEl.duration) * 100)
+                      );
+                      progressBarRef.current.style.width = `${pct}%`;
+                    }
+                  }}
+                  onError={(e) => {
+                    handleVideoError(e.currentTarget);
+                  }}
+                  className={`relative z-[1] w-full h-full object-cover transition-opacity duration-100 ${
+                    videoReady && !videoError ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              )}
 
-              {/* Loading spinner while inline video buffers */}
-              {!videoReady && !videoError && (
-                <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/30">
+              {/* Loading spinner over crisp poster while inline video resolves or buffers */}
+              {(!videoReady || isResolving) && !videoError && (
+                <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/25">
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/75 border border-white/15">
                     <Loader2 className="h-5 w-5 animate-spin text-[#E89D3C]" />
                   </div>
@@ -358,19 +361,31 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#222B35] bg-[#13181E]">
                     <Film className="h-5 w-5 text-[#E89D3C]" />
                   </div>
-                  <p className="text-[12px] font-medium text-[#F3F5F7] max-w-[230px]">
-                    {videoError}
-                  </p>
+                  <div className="flex flex-col items-center gap-1">
+                    <p className="text-[12px] font-medium text-[#F3F5F7] max-w-[230px]">
+                      {videoError}
+                    </p>
+                    {errorReason && (
+                      <p
+                        data-testid={`videoradar-inline-error-reason-${reel.shortcode}`}
+                        className="text-[10px] font-mono text-zinc-500"
+                      >
+                        {errorReason}
+                      </p>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    <button
-                      type="button"
-                      data-testid={`videoradar-inline-retry-btn-${reel.shortcode}`}
-                      onClick={handleRetryInlinePlayback}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#13181E] border border-[#E89D3C]/60 text-[11px] font-semibold text-[#E89D3C] hover:bg-[#E89D3C]/10 cursor-pointer"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>Retry</span>
-                    </button>
+                    {errorReason !== 'NOT_A_VIDEO_POST' && (
+                      <button
+                        type="button"
+                        data-testid={`videoradar-inline-retry-btn-${reel.shortcode}`}
+                        onClick={handleRetryInlinePlayback}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#13181E] border border-[#E89D3C]/60 text-[11px] font-semibold text-[#E89D3C] hover:bg-[#E89D3C]/10 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Retry</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={(e) => {
@@ -488,7 +503,10 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 type="button"
                 data-testid={`videoradar-inline-play-btn-${reel.shortcode}`}
                 aria-label="Play video"
-                onClick={(e) => onStartInlinePlay(e, reel)}
+                onClick={(e) => {
+                  releasePrewarmForReel(reel.shortcode);
+                  onStartInlinePlay(e, reel);
+                }}
                 className="absolute inset-0 m-auto z-10 w-14 h-14 rounded-full bg-black/75 border border-white/20 hover:border-[#E89D3C] text-white flex items-center justify-center active:scale-95 transition-transform duration-150 cursor-pointer"
               >
                 <Play className="w-6 h-6 fill-white translate-x-0.5" />
@@ -625,7 +643,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               type="button"
               data-testid={`reel-save-vault-btn-${reel.shortcode}`}
               onClick={(e) => onQuickVaultToggle(e, reel)}
-              className={`inline-flex items-center justify-center gap-1 min-h-[38px] px-1.5 sm:px-2 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 md:gap-0.5 min-h-[38px] px-1.5 sm:px-2 md:px-1.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 reel.vault_saved
                   ? 'bg-amber-500/12 border-amber-500/45 text-amber-300'
                   : 'bg-[#0B0D10] border-white/[0.08] text-[#D4D4D8] hover:border-amber-500/40 hover:text-[#F8FAFC]'
@@ -643,10 +661,10 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               type="button"
               data-testid={`reel-adapt-studio-btn-${reel.shortcode}`}
               onClick={(e) => onAdaptInStudio(e, reel)}
-              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 min-h-[38px] px-2 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+              className="flex-1 min-w-0 md:shrink-0 inline-flex items-center justify-center gap-1 min-h-[38px] px-2 md:px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] md:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
             >
-              <Sparkles className="w-3 h-3 shrink-0" />
-              <span className="truncate">{adaptButtonLabel}</span>
+              <Sparkles className="w-3 h-3 shrink-0 md:hidden 2xl:inline" />
+              <span className="truncate md:overflow-visible md:text-clip">{adaptButtonLabel}</span>
             </button>
 
             <button
@@ -656,9 +674,9 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 e.stopPropagation();
                 onOpenDetails(reel);
               }}
-              className="inline-flex items-center justify-center gap-1 min-h-[38px] px-2 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#D4D4D8] hover:text-[#F8FAFC] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 min-h-[38px] px-2 md:px-1.5 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#D4D4D8] hover:text-[#F8FAFC] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <Info className="w-3 h-3 shrink-0 text-[#8D99A6] xl:hidden 2xl:inline" />
+              <Info className="w-3 h-3 shrink-0 text-[#8D99A6] md:hidden 2xl:inline" />
               <span>Details</span>
             </button>
           </div>

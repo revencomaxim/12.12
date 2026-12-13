@@ -5,6 +5,8 @@
  * with `net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin`.
  */
 
+import { getCachedResolvedReelPlayback } from './videoPrewarmer';
+
 const INSTAGRAM_CDN_HOST_PATTERN =
   /(^|\.)(cdninstagram\.com|fbcdn\.net|instagram\.com)$|scontent/i;
 
@@ -116,15 +118,25 @@ export function resolveReelPlaybackUrl(
     return safeOverride;
   }
 
+  const identifier = String(reel.shortcode || reel.id || '').trim();
+
   const rawR2Candidate = reel.video_r2_url ?? reel.r2VideoUrl ?? null;
   if (!opts?.fresh && reel.video_cached !== false) {
     const safeR2Url = getSafeDirectPermanentVideoUrl(rawR2Candidate);
     if (safeR2Url) {
       return safeR2Url;
     }
+    if (identifier) {
+      const clientResolved = getCachedResolvedReelPlayback(identifier);
+      if (clientResolved?.isR2) {
+        const safeCachedR2 = getSafeDirectPermanentVideoUrl(clientResolved.playableUrl);
+        if (safeCachedR2) {
+          return safeCachedR2;
+        }
+      }
+    }
   }
 
-  const identifier = String(reel.shortcode || reel.id || '').trim();
   if (!identifier) return '';
 
   const params = new URLSearchParams();

@@ -6,6 +6,7 @@ import {
   Download,
   ExternalLink,
   Film,
+  Flame,
   Loader2,
   Music,
   Pause,
@@ -38,6 +39,7 @@ import {
 import { formatCompactMetric, type GlobalReelItem } from '../types/reelsFeed';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
+import { getTrackPeakStartSec, type TrackPeakCandidate } from '../utils/audioClipUtils';
 import { splitIntoMasonryColumns, useIsDesktop } from '../hooks/useIsDesktop';
 import { SoundScrubber } from './SoundScrubber';
 
@@ -102,7 +104,9 @@ interface SoundTrackCardProps {
   currentTime: number;
   mediaDuration: number;
   isLoopingRange: boolean;
+  isPeakFlashing: boolean;
   onTogglePlay: (track: GlobalAudioTrackRow) => void;
+  onJumpToPeakDrop: (track: GlobalAudioTrackRow, startSec?: number) => void;
   onToggleScrubber: (audioId: string) => void;
   onSeek: (track: GlobalAudioTrackRow, targetSec: number) => void;
   onPlayRange: (track: GlobalAudioTrackRow, startSec: number, endSec: number) => void;
@@ -135,7 +139,9 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
     currentTime,
     mediaDuration,
     isLoopingRange,
+    isPeakFlashing,
     onTogglePlay,
+    onJumpToPeakDrop,
     onToggleScrubber,
     onSeek,
     onPlayRange,
@@ -280,6 +286,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
             mediaDuration={mediaDuration}
             isLoopingRange={isLoopingRange}
             onSeek={onSeek}
+            onJumpToPeakDrop={onJumpToPeakDrop}
             onPlayRange={onPlayRange}
             onUpdateLoopBounds={onUpdateLoopBounds}
             onStopLoopRange={onStopLoopRange}
@@ -350,6 +357,21 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
               >
                 <Scissors className="w-3 h-3" />
                 <span>Trim Clip</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid={`sound-peak-drop-btn-${track.audio_id}`}
+                onClick={() => onJumpToPeakDrop(track)}
+                title="Jump straight to the song's Peak Drop and play"
+                className={`hidden md:inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border text-[11px] font-medium cursor-pointer transition-all duration-200 ${
+                  isPeakFlashing
+                    ? 'border-[#F59E0B] bg-[#F59E0B]/25 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
+                    : 'border-amber-500/30 bg-amber-500/[0.08] text-amber-300 hover:border-amber-400/60 hover:bg-amber-500/15'
+                }`}
+              >
+                <Flame className="w-3 h-3 shrink-0 text-amber-400" />
+                <span>Peak Drop</span>
               </button>
             </div>
 
@@ -457,9 +479,12 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
   const activeTrackIdRef = useRef<string | null>(null);
   const loopRangeRef = useRef<{ startSec: number; endSec: number } | null>(null);
   const pendingSeekSecRef = useRef<number | null>(null);
+  const pendingPeakCandidateRef = useRef<TrackPeakCandidate | null>(null);
+  const peakFlashTimerRef = useRef<number | null>(null);
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [audioLoadingId, setAudioLoadingId] = useState<string | null>(null);
+  const [peakFlashId, setPeakFlashId] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [mediaDuration, setMediaDuration] = useState<number>(0);
   const [isLoopingRange, setIsLoopingRange] = useState<boolean>(false);
@@ -499,16 +524,21 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
 
     const applyPendingSeek = () => {
       const pending = pendingSeekSecRef.current;
-      if (pending === null || el.readyState < 1) return;
+      const peakCandidate = pendingPeakCandidateRef.current;
+      if ((pending === null && peakCandidate === null) || el.readyState < 1) return;
+      const realDuration = Number.isFinite(el.duration) && el.duration > 0.5 ? el.duration : null;
+      const rawTarget =
+        peakCandidate !== null && realDuration !== null
+          ? getTrackPeakStartSec(peakCandidate, realDuration)
+          : (pending ?? 0);
       const maxDur =
-        Number.isFinite(el.duration) && el.duration > 0
-          ? Math.max(0, el.duration - 0.1)
-          : pending;
-      const clamped = Math.max(0, Math.min(pending, maxDur));
+        realDuration !== null ? Math.max(0, realDuration - 0.1) : rawTarget;
+      const clamped = Math.max(0, Math.min(rawTarget, maxDur));
       try {
         el.currentTime = clamped;
         setCurrentTime(clamped);
         pendingSeekSecRef.current = null;
+        pendingPeakCandidateRef.current = null;
       } catch {
         // Keep queued until canplay if media controller rejects early seek
       }
@@ -559,6 +589,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
 
   const stopActiveAudio = useCallback(() => {
     pendingSeekSecRef.current = null;
+    pendingPeakCandidateRef.current = null;
     loopRangeRef.current = null;
     setIsLoopingRange(false);
     setPlayingId(null);
@@ -575,6 +606,10 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (peakFlashTimerRef.current) {
+        window.clearTimeout(peakFlashTimerRef.current);
+        peakFlashTimerRef.current = null;
+      }
       if (sharedAudioRef.current) {
         releaseMediaElement(sharedAudioRef.current);
         sharedAudioRef.current = null;
@@ -585,7 +620,11 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
   const loadAndPlaySharedTrack = useCallback(
     async (
       track: GlobalAudioTrackRow,
-      opts?: { startSec?: number; loopRange?: { startSec: number; endSec: number } | null }
+      opts?: {
+        startSec?: number;
+        peakCandidate?: TrackPeakCandidate | null;
+        loopRange?: { startSec: number; endSec: number } | null;
+      }
     ) => {
       const id = track.audio_id;
       const audio = getOrCreateSharedAudio();
@@ -599,27 +638,35 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
       setIsLoopingRange(Boolean(opts?.loopRange));
 
       if (sameTrackLoaded) {
-        if (requestedStart !== null) {
+        if (requestedStart !== null || opts?.peakCandidate) {
           if (audio.readyState >= 1) {
+            const realDuration =
+              Number.isFinite(audio.duration) && audio.duration > 0.5 ? audio.duration : null;
+            const resolvedTarget =
+              opts?.peakCandidate && realDuration !== null
+                ? getTrackPeakStartSec(opts.peakCandidate, realDuration)
+                : (requestedStart ?? 0);
             const maxDur =
-              Number.isFinite(audio.duration) && audio.duration > 0
-                ? Math.max(0, audio.duration - 0.1)
-                : requestedStart;
-            const clamped = Math.max(0, Math.min(requestedStart, maxDur));
+              realDuration !== null ? Math.max(0, realDuration - 0.1) : resolvedTarget;
+            const clamped = Math.max(0, Math.min(resolvedTarget, maxDur));
             try {
               audio.currentTime = clamped;
               pendingSeekSecRef.current = null;
+              pendingPeakCandidateRef.current = null;
               setCurrentTime(clamped);
             } catch {
-              pendingSeekSecRef.current = requestedStart;
-              setCurrentTime(requestedStart);
+              pendingSeekSecRef.current = resolvedTarget;
+              pendingPeakCandidateRef.current = opts?.peakCandidate ?? null;
+              setCurrentTime(resolvedTarget);
             }
           } else {
             pendingSeekSecRef.current = requestedStart;
-            setCurrentTime(requestedStart);
+            pendingPeakCandidateRef.current = opts?.peakCandidate ?? null;
+            if (requestedStart !== null) setCurrentTime(requestedStart);
           }
         } else {
           pendingSeekSecRef.current = null;
+          pendingPeakCandidateRef.current = null;
         }
         try {
           await audio.play();
@@ -634,6 +681,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
       audio.pause();
       activeTrackIdRef.current = id;
       pendingSeekSecRef.current = requestedStart !== null && requestedStart > 0 ? requestedStart : null;
+      pendingPeakCandidateRef.current = opts?.peakCandidate ?? null;
       setActiveTrackId(id);
       setAudioLoadingId(id);
       setCurrentTime(requestedStart ?? 0);
@@ -681,6 +729,43 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
       void loadAndPlaySharedTrack(track, { loopRange: null });
     },
     [playingId, stopActiveAudio, loadAndPlaySharedTrack]
+  );
+
+  const handleJumpToPeakDrop = useCallback(
+    (track: GlobalAudioTrackRow, explicitStartSec?: number) => {
+      const audio = getOrCreateSharedAudio();
+      const sameTrackLoaded =
+        activeTrackIdRef.current === track.audio_id && Boolean(audio.getAttribute('src'));
+      const loadedDuration =
+        sameTrackLoaded && Number.isFinite(audio.duration) && audio.duration > 0.5
+          ? audio.duration
+          : undefined;
+
+      const peakCandidate: TrackPeakCandidate =
+        typeof explicitStartSec === 'number' &&
+        Number.isFinite(explicitStartSec) &&
+        explicitStartSec > 0
+          ? { ...track, peakStartSec: explicitStartSec }
+          : track;
+
+      const targetSec = getTrackPeakStartSec(peakCandidate, loadedDuration);
+
+      if (peakFlashTimerRef.current) {
+        window.clearTimeout(peakFlashTimerRef.current);
+      }
+      setPeakFlashId(track.audio_id);
+      peakFlashTimerRef.current = window.setTimeout(() => {
+        setPeakFlashId((curr) => (curr === track.audio_id ? null : curr));
+        peakFlashTimerRef.current = null;
+      }, 950);
+
+      void loadAndPlaySharedTrack(track, {
+        startSec: targetSec,
+        peakCandidate,
+        loopRange: null,
+      });
+    },
+    [getOrCreateSharedAudio, loadAndPlaySharedTrack]
   );
 
   const handleSeek = useCallback(
@@ -1831,7 +1916,9 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
                   currentTime={isActive ? currentTime : 0}
                   mediaDuration={isActive ? mediaDuration : 0}
                   isLoopingRange={isActive ? isLoopingRange : false}
+                  isPeakFlashing={peakFlashId === track.audio_id}
                   onTogglePlay={handleTogglePlay}
+                  onJumpToPeakDrop={handleJumpToPeakDrop}
                   onToggleScrubber={handleToggleScrubber}
                   onSeek={handleSeek}
                   onPlayRange={handlePlayRange}

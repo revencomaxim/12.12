@@ -2560,6 +2560,233 @@ export function autoTuneLayerVisibility(
   };
 }
 
+/**
+ * Estimates effective scrim opacity (0..1) at vertical position `yPct` (0=top, 100=bottom),
+ * matching the directional CSS stops in `buildDirectionalCssScrim`.
+ */
+export function estimateScrimAlphaAtY(
+  scrim: CarouselSlideDesign['scrim'],
+  yPct: number
+): number {
+  const { type, opacity } = scrim;
+  const clampedY = Math.max(0, Math.min(100, Number.isFinite(yPct) ? yPct : 50));
+  const op = Math.max(0, Math.min(1, Number.isFinite(opacity) ? opacity : 0));
+  if (type === 'none' || op <= 0.01) return 0;
+  if (type === 'full') return Math.min(1, op * 0.82);
+  if (type === 'bottom') {
+    if (clampedY <= 22) return 0;
+    if (clampedY <= 58) return op * 0.72 * ((clampedY - 22) / 36);
+    return Math.min(1, op * (0.72 + 0.4 * ((clampedY - 58) / 42)));
+  }
+  if (type === 'top') {
+    if (clampedY >= 78) return 0;
+    if (clampedY >= 42) return op * 0.72 * ((78 - clampedY) / 36);
+    return Math.min(1, op * (0.72 + 0.4 * ((42 - clampedY) / 42)));
+  }
+  if (type === 'mid-fade-bottom') {
+    if (clampedY <= 22) return 0;
+    if (clampedY <= 38) return op * 0.42 * ((clampedY - 22) / 16);
+    if (clampedY <= 52) return op * (0.42 + 0.5 * ((clampedY - 38) / 14));
+    if (clampedY <= 64) return op * (0.92 + 0.08 * ((clampedY - 52) / 12));
+    return op;
+  }
+  if (type === 'mid-fade-top') {
+    const invY = 100 - clampedY;
+    if (invY <= 22) return 0;
+    if (invY <= 38) return op * 0.42 * ((invY - 22) / 16);
+    if (invY <= 52) return op * (0.42 + 0.5 * ((invY - 38) / 14));
+    if (invY <= 64) return op * (0.92 + 0.08 * ((invY - 52) / 12));
+    return op;
+  }
+  if (type === 'mid-split-bottom') {
+    if (clampedY <= 46) return 0;
+    if (clampedY <= 49) return op * 0.52 * ((clampedY - 46) / 3);
+    if (clampedY <= 53) return op * (0.52 + 0.48 * ((clampedY - 49) / 4));
+    return op;
+  }
+  // vignette
+  const distFromCenter = Math.abs(clampedY - 50) / 50;
+  return Math.min(1, op * (0.16 + 0.8 * distFromCenter));
+}
+
+/**
+ * Guarantees WCAG AA (>= 4.5:1) legibility on every text layer by automatically fixing
+ * dark text (e.g. `#334155` / `#0F172A`) that lands over a dark surface, dark scrim, or
+ * unscrimmed photo region, while preserving legitimate high-contrast light-paper slides.
+ */
+export function ensureSlideTextReadability(
+  design: CarouselSlideDesign,
+  options?: { hasPhoto?: boolean }
+): CarouselSlideDesign {
+  const hasPhoto = Boolean(options?.hasPhoto ?? design.photoId);
+  const scrimRgb = hexToRgb(design.scrim.color || '#070B0E');
+  const scrimLum = computeRelativeLuminance(scrimRgb.r, scrimRgb.g, scrimRgb.b);
+  const bgRgb = hexToRgb(design.backgroundColor || '#070B0E');
+  const bgLum = computeRelativeLuminance(bgRgb.r, bgRgb.g, bgRgb.b);
+  const isLightScrimColor = scrimLum >= 0.65;
+
+  let changed = false;
+  let needsDarkScrim = false;
+  let anyLayerUsesLightScrim = false;
+  const lightenedLayerYs: number[] = [];
+
+  const nextLayers = design.textLayers.map((layer) => {
+    if (!layer.text.trim()) return layer;
+
+    const txtRgb = hexToRgb(layer.color || '#FFFFFF');
+    const txtLum = computeRelativeLuminance(txtRgb.r, txtRgb.g, txtRgb.b);
+    const alphaAtY = estimateScrimAlphaAtY(design.scrim, layer.y);
+
+    const hasSolidLightBackdrop =
+      layer.backdrop === 'solid' &&
+      computeRelativeLuminance(
+        hexToRgb(layer.backdropColor || '#0B1116').r,
+        hexToRgb(layer.backdropColor || '#0B1116').g,
+        hexToRgb(layer.backdropColor || '#0B1116').b
+      ) >= 0.65;
+
+    const hasSolidDarkBackdrop =
+      layer.backdrop === 'solid' &&
+      computeRelativeLuminance(
+        hexToRgb(layer.backdropColor || '#0B1116').r,
+        hexToRgb(layer.backdropColor || '#0B1116').g,
+        hexToRgb(layer.backdropColor || '#0B1116').b
+      ) < 0.22;
+
+    const sitsOnOpaqueLightScrim = isLightScrimColor && alphaAtY >= 0.78;
+    if (sitsOnOpaqueLightScrim && txtLum < 0.32) {
+      anyLayerUsesLightScrim = true;
+    }
+
+    // 1. Dark or muted text (`#334155`, `#0F172A`, `#475569`) NOT protected by an opaque light scrim/backdrop
+    if (txtLum < 0.28) {
+      const darkBaseLum = hasPhoto
+        ? 0.08
+        : design.scrim.type.startsWith('mid-')
+          ? 0.03
+          : bgLum;
+      const evalDark = evaluateLayerReadability(
+        darkBaseLum,
+        layer.color,
+        alphaAtY,
+        design.scrim.color,
+        layer.backdrop,
+        layer.backdropColor
+      );
+
+      if (!sitsOnOpaqueLightScrim && !hasSolidLightBackdrop && evalDark.contrastRatio < 4.5) {
+        changed = true;
+        needsDarkScrim = true;
+        lightenedLayerYs.push(layer.y);
+        const upgradedColor = layer.role === 'headline' || layer.role === 'kicker' ? '#FFFFFF' : '#F1F5F9';
+        const backdropRgb = hexToRgb(layer.backdropColor || '#070B0E');
+        const backdropIsLight =
+          layer.backdrop !== 'none' &&
+          computeRelativeLuminance(backdropRgb.r, backdropRgb.g, backdropRgb.b) > 0.5;
+        return {
+          ...layer,
+          color: upgradedColor,
+          shadowStrength: Math.max(layer.shadowStrength, 0.58),
+          ...(backdropIsLight ? { backdropColor: '#070B0E' } : {}),
+        };
+      }
+    }
+
+    // 2. Light text sitting directly over an opaque white/paper scrim with no dark backdrop
+    if (txtLum >= 0.58 && sitsOnOpaqueLightScrim && !hasSolidDarkBackdrop) {
+      const evalLight = evaluateLayerReadability(
+        0.92,
+        layer.color,
+        alphaAtY,
+        design.scrim.color,
+        layer.backdrop,
+        layer.backdropColor
+      );
+      if (evalLight.contrastRatio < 4.5) {
+        changed = true;
+        anyLayerUsesLightScrim = true;
+        return {
+          ...layer,
+          color: layer.role === 'headline' || layer.role === 'kicker' ? '#0F172A' : '#1E293B',
+          shadowStrength: Math.min(layer.shadowStrength, 0.06),
+        };
+      }
+    }
+
+    // 3. Light text over a raw photo with zero scrim and no backdrop -> ensure readability scrim
+    if (hasPhoto && txtLum >= 0.55 && !hasSolidDarkBackdrop && (design.scrim.type === 'none' || (!isLightScrimColor && alphaAtY < 0.35))) {
+      needsDarkScrim = true;
+      lightenedLayerYs.push(layer.y);
+      if (layer.shadowStrength < 0.5) {
+        changed = true;
+        return {
+          ...layer,
+          shadowStrength: 0.58,
+        };
+      }
+    }
+
+    return layer;
+  });
+
+  if (!changed && !needsDarkScrim) {
+    return design;
+  }
+
+  let nextScrim = design.scrim;
+  let finalLayers = nextLayers;
+
+  if (needsDarkScrim) {
+    const avgY =
+      lightenedLayerYs.length > 0
+        ? lightenedLayerYs.reduce((a, b) => a + b, 0) / lightenedLayerYs.length
+        : 75;
+
+    if (!anyLayerUsesLightScrim) {
+      const desiredType: CarouselScrimType =
+        design.scrim.type === 'none' || isLightScrimColor
+          ? avgY < 42
+            ? 'top'
+            : avgY > 58
+              ? 'bottom'
+              : 'full'
+          : design.scrim.type;
+      const desiredOpacity = Math.max(design.scrim.opacity, 0.78);
+      if (
+        design.scrim.type !== desiredType ||
+        isLightScrimColor ||
+        design.scrim.opacity < desiredOpacity
+      ) {
+        nextScrim = {
+          type: desiredType,
+          color: '#070B0E',
+          opacity: desiredOpacity,
+        };
+        changed = true;
+      }
+    } else {
+      // Split slide where another layer legitimately uses the light scrim: protect lightened layers with a dark frosted pill
+      finalLayers = nextLayers.map((layer) => {
+        if (!lightenedLayerYs.includes(layer.y) || layer.backdrop !== 'none') return layer;
+        changed = true;
+        return {
+          ...layer,
+          backdrop: 'frost' as const,
+          backdropColor: '#070B0E',
+          shadowStrength: Math.max(layer.shadowStrength, 0.62),
+        };
+      });
+    }
+  }
+
+  if (!changed) return design;
+  return {
+    ...design,
+    scrim: nextScrim,
+    textLayers: finalLayers,
+  };
+}
+
 // ============================================================================
 // POSITIONING, SMART REPOSITION & LAYOUT ISSUE DETECTION
 // ============================================================================

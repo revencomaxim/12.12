@@ -383,6 +383,178 @@ export interface CachedEnrichedMetricEntry {
   enrichmentStatus: 'pending' | 'enriched' | 'unavailable';
 }
 
+const PLACEHOLDER_IG_HANDLES = new Set(['mr', 'yourhandle', 'creator', 'handle', 'yourbrand']);
+
+/**
+ * Extracts a normalized Instagram username (without leading @) from a handle or profile URL,
+ * returning '' for empty or generic placeholder handles.
+ */
+export function extractInstagramUsername(input?: string | null): string {
+  const raw = typeof input === 'string' ? input.trim() : '';
+  if (!raw) return '';
+  let candidate = raw;
+  const urlMatch = raw.match(/instagram\.com\/([A-Za-z0-9._]{2,35})/i);
+  if (urlMatch?.[1]) {
+    candidate = urlMatch[1];
+  }
+  const clean = candidate.replace(/^@+/, '').replace(/\/+$/, '').trim();
+  if (!clean || !/^[A-Za-z0-9._]{2,35}$/.test(clean)) return '';
+  if (PLACEHOLDER_IG_HANDLES.has(clean.toLowerCase())) return '';
+  return clean;
+}
+
+/**
+ * Builds a ready-to-render InstagramDailySnapshot from cached server DB posts
+ * (returned by read-only `GET /api/instagram/videos/metrics?username=...`) so fresh
+ * desktop sessions hydrate My Channel Pulse automatically with zero paid live scrapes.
+ */
+export function buildHydratedPulseSnapshotFromCachedPosts(
+  handleOrUrl: string,
+  profilePosts: readonly InstagramPulsePost[],
+  metricsByShortcode: Record<string, CachedEnrichedMetricEntry> = {},
+  options?: {
+    manualVerifiedViews?: Record<string, number>;
+    followersCount?: number;
+    fullName?: string;
+    profilePicUrl?: string;
+    timelineWindow?: PulseTimelineWindow;
+    nowMs?: number;
+  }
+): InstagramDailySnapshot | null {
+  const username = extractInstagramUsername(handleOrUrl);
+  const validPosts = (Array.isArray(profilePosts) ? profilePosts : []).filter(
+    (p) => Boolean(p?.shortcode)
+  );
+  if (!username || validPosts.length === 0) return null;
+
+  const nowMs = options?.nowMs ?? Date.now();
+  const nowDate = new Date(nowMs);
+  const yyyy = nowDate.getFullYear();
+  const mm = String(nowDate.getMonth() + 1).padStart(2, '0');
+  const dd = String(nowDate.getDate()).padStart(2, '0');
+  const dateKey = `${yyyy}-${mm}-${dd}`;
+
+  const enrichedPosts: InstagramPulsePost[] = validPosts.slice(0, 30).map((post) => {
+    const cached = metricsByShortcode?.[post.shortcode];
+    const cachedViews =
+      cached && typeof cached.views === 'number' && cached.views > 0
+        ? Math.round(cached.views)
+        : null;
+    const baseViews =
+      typeof post.viewCount === 'number' && post.viewCount > 0 ? Math.round(post.viewCount) : null;
+    const viewCount = baseViews ?? cachedViews;
+    const viewSource: InstagramViewSource =
+      viewCount !== null
+        ? (post.viewSource && post.viewSource !== 'unavailable'
+            ? post.viewSource
+            : cached?.viewSource || 'brightdata_api')
+        : 'unavailable';
+    return {
+      ...post,
+      viewCount,
+      viewSource,
+      views_updated_at: post.views_updated_at ?? cached?.views_updated_at ?? cached?.viewsFetchedAt ?? null,
+      viewsFetchedAt: post.viewsFetchedAt ?? cached?.viewsFetchedAt ?? cached?.views_updated_at ?? null,
+      enrichmentStatus: viewCount !== null ? 'enriched' : post.enrichmentStatus || 'unavailable',
+    };
+  });
+
+  const baseSnapshot: InstagramDailySnapshot = {
+    dateKey,
+    syncedAt: new Date(nowMs).toISOString(),
+    username,
+    fullName: options?.fullName?.trim() || `@${username}`,
+    profileUrl: `https://www.instagram.com/${username}/`,
+    profilePicUrl: options?.profilePicUrl || '',
+    followersCount:
+      typeof options?.followersCount === 'number' && Number.isFinite(options.followersCount)
+        ? Math.max(0, Math.round(options.followersCount))
+        : 0,
+    postsCount: enrichedPosts.length,
+    totalViews: null,
+    totalLikes: 0,
+    totalComments: 0,
+    avgEngagementRate: 0,
+    followersDelta: 0,
+    totalViewsDelta: 0,
+    totalLikesDelta: 0,
+    syncedTimelineWindow: normalizePulseTimelineWindow(options?.timelineWindow),
+    recentPosts: enrichedPosts,
+  };
+
+  return recalculateSnapshotMetrics(baseSnapshot, options?.manualVerifiedViews || {}, nowMs);
+}
+
+/**
+ * Compactly sanitizes InstagramDailyPulseState for cloud workspace settings persistence
+ * so fresh browser sessions immediately restore the latest Pulse snapshot.
+ */
+export function sanitizeInstagramPulseForCloud(
+  raw: unknown
+): InstagramDailyPulseState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Partial<InstagramDailyPulseState>;
+  const manualViews: Record<string, number> = {};
+  if (obj.manualVerifiedViews && typeof obj.manualVerifiedViews === 'object') {
+    for (const [k, v] of Object.entries(obj.manualVerifiedViews)) {
+      if (k.trim() && typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        manualViews[k.trim()] = Math.round(v);
+      }
+    }
+  }
+  const sanitizeSnap = (snap: unknown): InstagramDailySnapshot | null => {
+    if (!snap || typeof snap !== 'object') return null;
+    const s = snap as Partial<InstagramDailySnapshot>;
+    const username = extractInstagramUsername(s.username || s.profileUrl);
+    if (!username) return null;
+    const posts = Array.isArray(s.recentPosts) ? s.recentPosts.slice(0, 30) : [];
+    const normalized: InstagramDailySnapshot = {
+      dateKey: typeof s.dateKey === 'string' && s.dateKey ? s.dateKey : new Date().toISOString().slice(0, 10),
+      syncedAt: typeof s.syncedAt === 'string' && s.syncedAt ? s.syncedAt : new Date().toISOString(),
+      username,
+      fullName: typeof s.fullName === 'string' ? s.fullName.slice(0, 120) : `@${username}`,
+      profileUrl: typeof s.profileUrl === 'string' && s.profileUrl ? s.profileUrl : `https://www.instagram.com/${username}/`,
+      profilePicUrl: typeof s.profilePicUrl === 'string' ? s.profilePicUrl.slice(0, 600) : '',
+      followersCount: typeof s.followersCount === 'number' && Number.isFinite(s.followersCount) ? Math.max(0, Math.round(s.followersCount)) : 0,
+      postsCount: typeof s.postsCount === 'number' && Number.isFinite(s.postsCount) ? Math.max(0, Math.round(s.postsCount)) : posts.length,
+      totalViews: typeof s.totalViews === 'number' && Number.isFinite(s.totalViews) && s.totalViews > 0 ? Math.round(s.totalViews) : null,
+      totalLikes: typeof s.totalLikes === 'number' && Number.isFinite(s.totalLikes) ? Math.max(0, Math.round(s.totalLikes)) : 0,
+      totalComments: typeof s.totalComments === 'number' && Number.isFinite(s.totalComments) ? Math.max(0, Math.round(s.totalComments)) : 0,
+      avgEngagementRate: typeof s.avgEngagementRate === 'number' && Number.isFinite(s.avgEngagementRate) ? s.avgEngagementRate : 0,
+      followersDelta: typeof s.followersDelta === 'number' && Number.isFinite(s.followersDelta) ? Math.round(s.followersDelta) : 0,
+      totalViewsDelta: typeof s.totalViewsDelta === 'number' && Number.isFinite(s.totalViewsDelta) ? Math.round(s.totalViewsDelta) : 0,
+      totalLikesDelta: typeof s.totalLikesDelta === 'number' && Number.isFinite(s.totalLikesDelta) ? Math.round(s.totalLikesDelta) : 0,
+      ...(s.syncedTimelineWindow ? { syncedTimelineWindow: normalizePulseTimelineWindow(s.syncedTimelineWindow) } : {}),
+      recentPosts: posts,
+    };
+    return recalculateSnapshotMetrics(normalized, manualViews);
+  };
+
+  const latestSnapshot = sanitizeSnap(obj.latestSnapshot);
+  const history = Array.isArray(obj.history)
+    ? obj.history
+        .slice(0, 7)
+        .map((h) => sanitizeSnap(h))
+        .filter((h): h is InstagramDailySnapshot => Boolean(h))
+    : [];
+
+  const handle = typeof obj.instagramUrlOrHandle === 'string' ? obj.instagramUrlOrHandle.trim().slice(0, 240) : '';
+  if (!latestSnapshot && !handle && history.length === 0) return null;
+
+  return {
+    instagramUrlOrHandle: handle || latestSnapshot?.profileUrl || '',
+    autoSyncDaily: obj.autoSyncDaily !== false,
+    timelineWindow: normalizePulseTimelineWindow(obj.timelineWindow),
+    lastSyncedDateKey: typeof obj.lastSyncedDateKey === 'string' ? obj.lastSyncedDateKey : latestSnapshot?.dateKey || null,
+    latestSnapshot,
+    latestAnalysis: obj.latestAnalysis && typeof obj.latestAnalysis === 'object' ? obj.latestAnalysis : null,
+    history,
+    scheduledReminderIds: Array.isArray(obj.scheduledReminderIds) ? obj.scheduledReminderIds.slice(-80) : [],
+    droppedSuggestionIds: Array.isArray(obj.droppedSuggestionIds) ? obj.droppedSuggestionIds.slice(-80) : [],
+    manualVerifiedViews: manualViews,
+  };
+}
+
 /**
  * Hydrates cached background-enriched view counts from `GET /api/instagram/videos/metrics`
  * into the active Pulse snapshot without triggering any live scraping.
@@ -391,13 +563,38 @@ export interface CachedEnrichedMetricEntry {
 export function mergeCachedEnrichedMetrics(
   prev: InstagramDailyPulseState,
   metricsByShortcode: Record<string, CachedEnrichedMetricEntry>,
-  options?: { clearStalePending?: boolean; extraProfilePosts?: InstagramPulsePost[] }
+  options?: {
+    clearStalePending?: boolean;
+    extraProfilePosts?: InstagramPulsePost[];
+    fallbackUsername?: string;
+  }
 ): InstagramDailyPulseState {
+  const extraPosts = Array.isArray(options?.extraProfilePosts) ? options.extraProfilePosts : [];
   if (!prev.latestSnapshot) {
-    return prev;
+    const resolvedHandle =
+      options?.fallbackUsername || extractInstagramUsername(prev.instagramUrlOrHandle);
+    if (!resolvedHandle || extraPosts.length === 0) {
+      return prev;
+    }
+    const hydratedSnap = buildHydratedPulseSnapshotFromCachedPosts(
+      resolvedHandle,
+      extraPosts,
+      metricsByShortcode,
+      {
+        manualVerifiedViews: prev.manualVerifiedViews,
+        timelineWindow: prev.timelineWindow,
+      }
+    );
+    if (!hydratedSnap) return prev;
+    return {
+      ...prev,
+      instagramUrlOrHandle: prev.instagramUrlOrHandle || hydratedSnap.profileUrl,
+      lastSyncedDateKey: prev.lastSyncedDateKey || hydratedSnap.dateKey,
+      latestSnapshot: hydratedSnap,
+      history: prev.history.length > 0 ? prev.history : [hydratedSnap],
+    };
   }
   const hasMetrics = Boolean(metricsByShortcode && Object.keys(metricsByShortcode).length > 0);
-  const extraPosts = Array.isArray(options?.extraProfilePosts) ? options.extraProfilePosts : [];
   if (!hasMetrics && extraPosts.length === 0 && !options?.clearStalePending) {
     return prev;
   }

@@ -41,10 +41,7 @@ const SUPABASE_AUTH_STORAGE_KEY_PATTERN =
   /^sb-.*-auth-token|^supabase\.auth\.token$/i;
 
 const PRIVATE_USER_STORAGE_KEY_PATTERN =
-  /^(cutline_|mr_|sb-|supabase\.auth\.token$|ytm_google_redirect_pending)/i;
-
-const PRESERVED_ANONYMOUS_UI_KEY_PATTERN =
-  /^youtumax_floating_dock_/i;
+  /^(cutline_|youtumax_|mr_|sb-|supabase\.auth\.token$|ytm_google_redirect_pending)/i;
 
 export interface MinimalWebStorage {
   length: number;
@@ -54,10 +51,7 @@ export interface MinimalWebStorage {
 
 export function isPrivateUserStorageKey(key: string): boolean {
   if (!key) return false;
-  if (PRESERVED_ANONYMOUS_UI_KEY_PATTERN.test(key)) return false;
-  if (PRIVATE_USER_STORAGE_KEY_PATTERN.test(key)) return true;
-  if (/^youtumax_/i.test(key)) return true;
-  return false;
+  return PRIVATE_USER_STORAGE_KEY_PATTERN.test(key);
 }
 
 export function purgeAuthStorageKeys(

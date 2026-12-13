@@ -10,6 +10,10 @@ import {
 } from 'lucide-react';
 import { GoogleSignInButton } from '../GoogleSignInButton';
 import { buildStandaloneGoogleSignInUrl, isRunningInsideIframe } from '../../lib/googleAuthUtils';
+import {
+  checkSupabaseGoogleProviderEnabled,
+  GOOGLE_PROVIDER_DISABLED_MESSAGE,
+} from '../../lib/supabaseClient';
 
 export interface AuthModalPlan {
   tier: string;
@@ -81,6 +85,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showReset, setShowReset] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCheckingGoogleProvider, setIsCheckingGoogleProvider] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [signupNotice, setSignupNotice] = useState<string | null>(null);
@@ -99,9 +104,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       !localError &&
       /this tab|blocked the sign-in window/i.test(authError)
   );
-  const busy = isSigningIn || isSubmitting;
+  const busy = isSigningIn || isSubmitting || isCheckingGoogleProvider;
 
   const displayError = localError || authError;
+
+  const handleGoogleAuthClick = async (trigger: () => Promise<void>) => {
+    setLocalError(null);
+    onClearError?.();
+    setIsCheckingGoogleProvider(true);
+    try {
+      const enabled = await checkSupabaseGoogleProviderEnabled();
+      if (!enabled) {
+        setLocalError(GOOGLE_PROVIDER_DISABLED_MESSAGE);
+        return;
+      }
+    } finally {
+      setIsCheckingGoogleProvider(false);
+    }
+    await trigger();
+  };
 
   // Lock background page scroll while modal is open and restore cleanly on close
   useEffect(() => {
@@ -355,12 +376,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               fullWidth
               disabled={busy}
               onClick={() => {
-                setLocalError(null);
-                onClearError?.();
-                void onGoogleSignIn();
+                void handleGoogleAuthClick(onGoogleSignIn);
               }}
               label={
-                isSigningIn
+                isSigningIn || isCheckingGoogleProvider
                   ? 'Connecting Google...'
                   : mode === 'signup'
                     ? 'Continue with Google'
@@ -489,9 +508,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="button"
                   disabled={busy}
                   onClick={() => {
-                    setLocalError(null);
-                    onClearError?.();
-                    void onGoogleSignInRedirect();
+                    void handleGoogleAuthClick(onGoogleSignInRedirect);
                   }}
                   className="cursor-pointer font-semibold text-amber-400 underline hover:text-amber-300 disabled:opacity-50"
                 >

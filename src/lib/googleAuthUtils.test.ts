@@ -222,15 +222,17 @@ test('formatFirebaseAuthErrorMessage never points users at blocked popup dead-en
   assert.match(iframeMsg, /new tab/i);
 });
 
-test('purgeUserLocalDataKeys clears private user state while preserving anonymous floating dock layout', () => {
+test('purgeUserLocalDataKeys clears ALL cutline_*, youtumax_*, mr_*, and sb-* keys on sign out', () => {
   const store = new Map<string, string>([
     ['cutline_notes_v1', '[]'],
     ['cutline_creator_profile_v1', '{}'],
+    ['cutline_script_item_v2:starter-day-31', '{}'],
     ['mr_sound_clip_stats_v1', '{}'],
     ['sb-proj-auth-token', '{"access_token":"abc"}'],
     ['youtumax_calibration_memory_v1', '{}'],
-    ['youtumax_floating_dock_order_v1', '["discover","vault"]'],
+    ['youtumax_floating_dock_primary_order', '["discover","vault"]'],
     ['youtumax_floating_dock_hint_dismissed_v1', '1'],
+    ['youtumax_personal_helper_name', 'Poppy'],
     ['theme_preference', 'dark'],
   ]);
 
@@ -248,21 +250,28 @@ test('purgeUserLocalDataKeys clears private user state while preserving anonymou
 
   assert.equal(isPrivateUserStorageKey('cutline_notes_v1'), true);
   assert.equal(isPrivateUserStorageKey('youtumax_calibration_memory_v1'), true);
-  assert.equal(isPrivateUserStorageKey('youtumax_floating_dock_order_v1'), false);
+  assert.equal(isPrivateUserStorageKey('youtumax_floating_dock_primary_order'), true);
+  assert.equal(isPrivateUserStorageKey('youtumax_personal_helper_name'), true);
+  assert.equal(isPrivateUserStorageKey('theme_preference'), false);
 
   const removed = purgeUserLocalDataKeys(fakeStorage);
   assert.ok(removed.includes('cutline_notes_v1'));
+  assert.ok(removed.includes('cutline_script_item_v2:starter-day-31'));
   assert.ok(removed.includes('mr_sound_clip_stats_v1'));
   assert.ok(removed.includes('sb-proj-auth-token'));
   assert.ok(removed.includes('youtumax_calibration_memory_v1'));
+  assert.ok(removed.includes('youtumax_floating_dock_primary_order'));
+  assert.ok(removed.includes('youtumax_personal_helper_name'));
 
   assert.equal(store.has('cutline_notes_v1'), false);
   assert.equal(store.has('cutline_creator_profile_v1'), false);
+  assert.equal(store.has('cutline_script_item_v2:starter-day-31'), false);
   assert.equal(store.has('mr_sound_clip_stats_v1'), false);
   assert.equal(store.has('sb-proj-auth-token'), false);
   assert.equal(store.has('youtumax_calibration_memory_v1'), false);
-  assert.equal(store.has('youtumax_floating_dock_order_v1'), true);
-  assert.equal(store.has('youtumax_floating_dock_hint_dismissed_v1'), true);
+  assert.equal(store.has('youtumax_floating_dock_primary_order'), false);
+  assert.equal(store.has('youtumax_floating_dock_hint_dismissed_v1'), false);
+  assert.equal(store.has('youtumax_personal_helper_name'), false);
   assert.equal(store.has('theme_preference'), true);
 });
 

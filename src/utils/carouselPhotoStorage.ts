@@ -12,6 +12,25 @@ const DB_NAME = 'cutline_carousel_photos_v1';
 const STORE_NAME = 'photos';
 const DB_VERSION = 1;
 
+const openPhotoDbConnections = new Set<IDBDatabase>();
+
+function closeTrackedPhotoDb(db: IDBDatabase | null | undefined): void {
+  if (!db) return;
+  openPhotoDbConnections.delete(db);
+  try {
+    db.close();
+  } catch {
+    // ignore close errors
+  }
+}
+
+export function closeAllOpenCarouselPhotoDbConnections(): void {
+  for (const db of Array.from(openPhotoDbConnections)) {
+    closeTrackedPhotoDb(db);
+  }
+  openPhotoDbConnections.clear();
+}
+
 function openPhotoDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof window === 'undefined' || !window.indexedDB) {
@@ -25,55 +44,109 @@ function openPhotoDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_NAME);
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      openPhotoDbConnections.add(db);
+      db.onversionchange = () => {
+        closeTrackedPhotoDb(db);
+      };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error || new Error('Failed to open photo storage.'));
   });
 }
 
 export async function saveCarouselPhotoBlob(photoId: string, blob: Blob): Promise<void> {
   const db = await openPhotoDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(blob, photoId);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error('Failed to store photo locally.'));
-  });
-  db.close();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(blob, photoId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Failed to store photo locally.'));
+    });
+  } finally {
+    closeTrackedPhotoDb(db);
+  }
 }
 
 export async function loadCarouselPhotoBlob(photoId: string): Promise<Blob | null> {
+  let db: IDBDatabase | null = null;
   try {
-    const db = await openPhotoDb();
+    db = await openPhotoDb();
     const blob = await new Promise<Blob | null>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
+      const tx = db!.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).get(photoId);
       req.onsuccess = () => resolve((req.result as Blob | undefined) ?? null);
       req.onerror = () => reject(req.error || new Error('Failed to read local photo.'));
     });
-    db.close();
     return blob;
   } catch {
     return null;
+  } finally {
+    closeTrackedPhotoDb(db);
   }
 }
 
 export async function deleteCarouselPhotoBlob(photoId: string): Promise<void> {
+  let db: IDBDatabase | null = null;
   try {
-    const db = await openPhotoDb();
+    db = await openPhotoDb();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const tx = db!.transaction(STORE_NAME, 'readwrite');
       tx.objectStore(STORE_NAME).delete(photoId);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
-    db.close();
   } catch {
     // ignore cleanup failures
+  } finally {
+    closeTrackedPhotoDb(db);
   }
 }
 
-export async function deleteCarouselPhotoDb(): Promise<void> {
+export async function purgeCarouselPhotoDb(): Promise<void> {
+  closeAllOpenCarouselPhotoDbConnections();
   if (typeof window === 'undefined' || !window.indexedDB) return;
+
+  // Step 1: Check whether the DB exists before opening so we never accidentally recreate it
+  let shouldClearStore = true;
+  if (typeof window.indexedDB.databases === 'function') {
+    try {
+      const dbs = await window.indexedDB.databases();
+      shouldClearStore = dbs.some((info) => info.name === DB_NAME);
+    } catch {
+      shouldClearStore = true;
+    }
+  }
+
+  // Step 2: Clear the 'photos' object store if accessible, then immediately close the handle
+  if (shouldClearStore) {
+    let db: IDBDatabase | null = null;
+    try {
+      db = await openPhotoDb();
+      if (db.objectStoreNames.contains(STORE_NAME)) {
+        await new Promise<void>((resolve) => {
+          try {
+            const tx = db!.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
+          } catch {
+            resolve();
+          }
+        });
+      }
+    } catch {
+      // ignore if store cannot be opened
+    } finally {
+      closeTrackedPhotoDb(db);
+      closeAllOpenCarouselPhotoDbConnections();
+    }
+  }
+
+  // Step 3: Delete the database cleanly, resolving on onsuccess, onerror, or a 500ms timeout if blocked
   try {
     await new Promise<void>((resolve) => {
       let settled = false;
@@ -82,19 +155,30 @@ export async function deleteCarouselPhotoDb(): Promise<void> {
         settled = true;
         resolve();
       };
-      const timer = window.setTimeout(done, 800);
+      const fallbackTimer = window.setTimeout(done, 800);
+      let blockedTimer: number | null = null;
       const finish = () => {
-        window.clearTimeout(timer);
+        window.clearTimeout(fallbackTimer);
+        if (blockedTimer !== null) window.clearTimeout(blockedTimer);
         done();
       };
       const req = window.indexedDB.deleteDatabase(DB_NAME);
       req.onsuccess = finish;
       req.onerror = finish;
-      req.onblocked = finish;
+      req.onblocked = () => {
+        closeAllOpenCarouselPhotoDbConnections();
+        if (blockedTimer === null) {
+          blockedTimer = window.setTimeout(finish, 500);
+        }
+      };
     });
   } catch {
     // ignore IndexedDB delete errors in restricted environments
   }
+}
+
+export async function deleteCarouselPhotoDb(): Promise<void> {
+  await purgeCarouselPhotoDb();
 }
 
 interface DecodedRasterSource {
@@ -235,19 +319,21 @@ export async function hasCarouselPhotoBlob(photoId: string): Promise<boolean> {
 }
 
 export async function listLocalCarouselPhotoIds(): Promise<string[]> {
+  let db: IDBDatabase | null = null;
   try {
-    const db = await openPhotoDb();
+    db = await openPhotoDb();
     const keys = await new Promise<string[]>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
+      const tx = db!.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).getAllKeys();
       req.onsuccess = () =>
         resolve(Array.isArray(req.result) ? req.result.map((k) => String(k)) : []);
       req.onerror = () => reject(req.error || new Error('Failed to list local photo keys.'));
     });
-    db.close();
     return keys;
   } catch {
     return [];
+  } finally {
+    closeTrackedPhotoDb(db);
   }
 }
 

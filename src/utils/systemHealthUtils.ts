@@ -4,6 +4,28 @@ export interface ScrapeCreatorsTelemetrySnapshot {
   credits_saved_est: number;
 }
 
+export type ScrapeCreatorsKeyStatus = 'active' | 'rate_limited' | 'exhausted';
+
+export interface MaskedScrapeCreatorsKeyMetrics {
+  label: string;
+  maskedKey: string;
+  status: ScrapeCreatorsKeyStatus;
+  successCount: number;
+  failCount: number;
+  lastUsedAt: string | null;
+  cooldownUntil: string | null;
+  lastError: string | null;
+}
+
+export interface ScrapeCreatorsPoolSummary {
+  totalKeys: number;
+  activeKeys: number;
+  rateLimitedKeys: number;
+  exhaustedKeys: number;
+  lastDopplerSyncAt: string | null;
+  keys: MaskedScrapeCreatorsKeyMetrics[];
+}
+
 export interface SystemHealthSnapshot {
   ok: boolean;
   supabaseOk: boolean;
@@ -15,6 +37,7 @@ export interface SystemHealthSnapshot {
   r2Error?: string | null;
   scrapeCreatorsOk: boolean;
   scrapeCreatorsTelemetry?: ScrapeCreatorsTelemetrySnapshot | null;
+  scrapeCreatorsPool?: ScrapeCreatorsPoolSummary | null;
   geminiOk?: boolean;
   checkedAt?: string | null;
 }
@@ -26,14 +49,78 @@ export type OverallSystemStatus =
   | 'checking'
   | 'auth-required';
 
+function normalizeKeyStatus(raw: unknown): ScrapeCreatorsKeyStatus {
+  if (raw === 'rate_limited' || raw === 'exhausted') return raw;
+  return 'active';
+}
+
+export function normalizeScrapeCreatorsPoolSummary(
+  raw: unknown
+): ScrapeCreatorsPoolSummary | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const rawKeys = Array.isArray(obj.keys) ? obj.keys : [];
+  const keys: MaskedScrapeCreatorsKeyMetrics[] = rawKeys
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'))
+    .map((entry) => ({
+      label: typeof entry.label === 'string' && entry.label.trim() ? entry.label.trim() : 'KEY',
+      maskedKey:
+        typeof entry.maskedKey === 'string' && entry.maskedKey.trim()
+          ? entry.maskedKey.trim()
+          : '****',
+      status: normalizeKeyStatus(entry.status),
+      successCount: Math.max(0, Number(entry.successCount) || 0),
+      failCount: Math.max(0, Number(entry.failCount) || 0),
+      lastUsedAt: typeof entry.lastUsedAt === 'string' ? entry.lastUsedAt : null,
+      cooldownUntil: typeof entry.cooldownUntil === 'string' ? entry.cooldownUntil : null,
+      lastError: typeof entry.lastError === 'string' ? entry.lastError : null,
+    }));
+
+  const activeKeys =
+    typeof obj.activeKeys === 'number' && Number.isFinite(obj.activeKeys)
+      ? Math.max(0, Math.round(obj.activeKeys))
+      : keys.filter((k) => k.status === 'active').length;
+  const rateLimitedKeys =
+    typeof obj.rateLimitedKeys === 'number' && Number.isFinite(obj.rateLimitedKeys)
+      ? Math.max(0, Math.round(obj.rateLimitedKeys))
+      : keys.filter((k) => k.status === 'rate_limited').length;
+  const exhaustedKeys =
+    typeof obj.exhaustedKeys === 'number' && Number.isFinite(obj.exhaustedKeys)
+      ? Math.max(0, Math.round(obj.exhaustedKeys))
+      : keys.filter((k) => k.status === 'exhausted').length;
+  const totalKeys =
+    typeof obj.totalKeys === 'number' && Number.isFinite(obj.totalKeys)
+      ? Math.max(0, Math.round(obj.totalKeys))
+      : keys.length;
+
+  return {
+    totalKeys,
+    activeKeys,
+    rateLimitedKeys,
+    exhaustedKeys,
+    lastDopplerSyncAt:
+      typeof obj.lastDopplerSyncAt === 'string' && obj.lastDopplerSyncAt.trim()
+        ? obj.lastDopplerSyncAt
+        : null,
+    keys,
+  };
+}
+
 export function normalizeSystemHealthSnapshot(
   raw: Record<string, unknown> | null | undefined,
   nowIso: string = new Date().toISOString()
 ): SystemHealthSnapshot {
   const supabaseOk = Boolean(raw?.supabaseOk);
   const r2Ok = Boolean(raw?.r2Ok);
-  // Server endpoint /api/reels/health returns `scrapeCreatorsConfigured`; accept either key.
-  const scrapeCreatorsOk = Boolean(raw?.scrapeCreatorsOk ?? raw?.scrapeCreatorsConfigured);
+  const scrapeCreatorsPool = normalizeScrapeCreatorsPoolSummary(raw?.scrapeCreatorsPool);
+  // Server endpoint /api/reels/health returns `scrapeCreatorsOk` & `scrapeCreatorsConfigured`.
+  const scrapeCreatorsOk =
+    raw?.scrapeCreatorsOk !== undefined
+      ? Boolean(raw.scrapeCreatorsOk)
+      : scrapeCreatorsPool
+        ? scrapeCreatorsPool.totalKeys > 0 &&
+          (scrapeCreatorsPool.activeKeys > 0 || scrapeCreatorsPool.rateLimitedKeys > 0)
+        : Boolean(raw?.scrapeCreatorsConfigured);
   const geminiOk = raw?.geminiOk !== undefined ? Boolean(raw.geminiOk) : true;
   const ok =
     raw?.ok !== undefined
@@ -64,6 +151,7 @@ export function normalizeSystemHealthSnapshot(
           },
         }
       : {}),
+    ...(scrapeCreatorsPool ? { scrapeCreatorsPool } : {}),
     geminiOk,
     checkedAt:
       typeof raw?.checkedAt === 'string' && raw.checkedAt.trim()

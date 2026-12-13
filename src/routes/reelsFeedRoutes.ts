@@ -13,13 +13,14 @@ import {
   batchMoreNicheReels,
   bootstrapUserVideoRadar,
   checkReelsServiceHealth,
+  clearResolvedStreamCacheEntry,
   DEFAULT_DISCOVERY_MIN_VIEWS,
+  enqueueReelsForBackgroundR2Mirror,
   ensureReelTranscript,
   ensureReelVideoCached,
   extractExactInstagramShortcode,
   getDashboardOutlierWinner,
   getNicheScoutCooldownStatus,
-  getScrapeCreatorsApiKey,
   getScrapeCreatorsTelemetrySnapshot,
   getSupabaseConfig,
   getUserRadarStatus,
@@ -32,6 +33,7 @@ import {
   previewCreatorReels,
   queryReelsFeed,
   recordReelImpressions,
+  ReelStreamUnavailableError,
   refreshSingleReelStats,
   removeUserVaultReel,
   repairMissingThumbnails,
@@ -41,6 +43,8 @@ import {
   runUniversalReelSearch,
   saveUserVaultReel,
   scoutNicheReels,
+  STREAM_SCRAPECREATORS_TIMEOUT_MS,
+  STREAM_UPSTREAM_HEADERS_TIMEOUT_MS,
   syncCreatorChannel,
   toggleReelVaultSaved,
   trackUserChannel,
@@ -58,6 +62,23 @@ import { normalizeUniversalSearchScope } from '../utils/universalSearchUtils.ts'
 import { getR2Config, isAllowedMediaSourceHost, MAX_IMAGE_BYTES } from '../services/r2Media.ts';
 import { readResponseBufferWithLimit, safeFetchPublicUrl } from '../utils/ssrfGuard.ts';
 import { getDopplerStatus } from '../../server/loadDoppler.ts';
+import {
+  buildCleanUpstreamVideoHeaders,
+  classifyScrapeCreatorsLookupFailure,
+  isInstagramCdnUrlExpired,
+  isValidDirectR2VideoUrl,
+  isValidUpstreamVideoResponse,
+  sanitizeReelMediaLogDetail,
+  STREAM_CACHED_IG_PROBE_TIMEOUT_MS,
+  unescapeInstagramMediaUrl,
+  type ReelMediaFailureReason,
+} from '../../server/reelMediaResolver.ts';
+import {
+  AllScrapeCreatorsKeysExhaustedError,
+  getScrapeCreatorsPoolSummary,
+  hasAnyScrapeCreatorsKey,
+  syncScrapeCreatorsKeysFromDoppler,
+} from '../../server/scrapeCreatorsPool.ts';
 
 const STREAM_RATE_WINDOW_MS = 60_000;
 const STREAM_RATE_MAX_PER_IP = 120;
@@ -122,6 +143,13 @@ function parseFeedTab(rawTab: unknown, vaultOnlyRaw: unknown): ReelsFeedTab {
 }
 
 function classifyReelsRouteError(err: unknown): { status: number; error: string; code: string } {
+  if (err instanceof AllScrapeCreatorsKeysExhaustedError) {
+    return {
+      status: 402,
+      error: err.message,
+      code: err.code,
+    };
+  }
   const raw = err instanceof Error ? err.message : String(err || 'Unexpected server error.');
   const lower = raw.toLowerCase();
   if (
@@ -187,6 +215,7 @@ export function createReelsFeedRouter() {
       } catch (err) {
         const r2Cfg = getR2Config();
         const doppler = getDopplerStatus();
+        const pool = getScrapeCreatorsPoolSummary();
         return res.json({
           supabaseOk: false,
           r2Ok: false,
@@ -194,11 +223,54 @@ export function createReelsFeedRouter() {
           r2Bucket: r2Cfg.bucketName,
           r2Error: err instanceof Error ? err.message : 'Health check failed.',
           r2Configured: r2Cfg.configured,
-          scrapeCreatorsConfigured: Boolean(getScrapeCreatorsApiKey()),
+          scrapeCreatorsConfigured: hasAnyScrapeCreatorsKey(),
+          scrapeCreatorsOk:
+            pool.totalKeys > 0 && (pool.activeKeys > 0 || pool.rateLimitedKeys > 0),
+          scrapeCreatorsPool: pool,
           doppler: {
             status: doppler.status,
             loaded_count: doppler.loadedCount,
           },
+        });
+      }
+    }
+  );
+
+  /**
+   * POST /api/system/scrapecreators/sync-keys
+   * Forces an immediate read-only Doppler re-poll for ScrapeCreators keys, resets exhausted cooldowns
+   * by default, and returns the strictly masked pool summary (zero raw keys).
+   */
+  router.post(
+    '/api/system/scrapecreators/sync-keys',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const resetExhausted =
+          req.body && typeof req.body === 'object' && 'resetExhausted' in req.body
+            ? Boolean((req.body as Record<string, unknown>).resetExhausted)
+            : true;
+        const result = await syncScrapeCreatorsKeysFromDoppler({
+          force: true,
+          resetExhausted,
+        });
+        return res.json({
+          ok: true,
+          syncedFromDoppler: result.syncedFromDoppler,
+          addedCount: result.addedCount,
+          prunedCount: result.prunedCount,
+          resetCount: result.resetCount,
+          error: result.error,
+          scrapeCreatorsOk:
+            result.summary.totalKeys > 0 &&
+            (result.summary.activeKeys > 0 || result.summary.rateLimitedKeys > 0),
+          scrapeCreatorsPool: result.summary,
+        });
+      } catch (err) {
+        return res.status(500).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to sync ScrapeCreators keys.',
+          scrapeCreatorsPool: getScrapeCreatorsPoolSummary(),
         });
       }
     }
@@ -210,12 +282,19 @@ export function createReelsFeedRouter() {
   router.get('/api/reels/status', requireVerifiedUserOrGuest, (_req: AuthRequest, res: Response) => {
     const supabaseCfg = getSupabaseConfig();
     const r2Cfg = getR2Config();
-    const scrapeConfigured = Boolean(getScrapeCreatorsApiKey());
+    const scrapeConfigured = hasAnyScrapeCreatorsKey();
+    const pool = getScrapeCreatorsPoolSummary();
     return res.json({
       supabaseConfigured: supabaseCfg.configured,
       scrapeCreatorsConfigured: scrapeConfigured,
+      scrapeCreatorsOk: pool.totalKeys > 0 && (pool.activeKeys > 0 || pool.rateLimitedKeys > 0),
+      scrapeCreatorsPool: pool,
       r2Configured: r2Cfg.configured,
-      ready: supabaseCfg.configured && scrapeConfigured && r2Cfg.configured,
+      ready:
+        supabaseCfg.configured &&
+        scrapeConfigured &&
+        pool.activeKeys > 0 &&
+        r2Cfg.configured,
     });
   });
 
@@ -325,6 +404,13 @@ export function createReelsFeedRouter() {
       };
 
       const result = await queryReelsFeed(params);
+      if (Array.isArray(result.reels) && result.reels.length > 0) {
+        // Mirror up to 8 unmirrored Reels on EVERY returned page (Page 1, Page 2+, offset > 0)
+        enqueueReelsForBackgroundR2Mirror(result.reels, {
+          maxItems: 8,
+          resolveIfMissing: true,
+        });
+      }
       return res.json(result);
     } catch (err) {
       const { status, error, code } = classifyReelsRouteError(err);
@@ -401,8 +487,13 @@ export function createReelsFeedRouter() {
         const sort = parseSortBy(body.sort ?? body.sortBy);
         const seed = typeof body.seed === 'string' ? body.seed.trim().slice(0, 80) : undefined;
         const offset = parseOptionalNumber(body.offset, { min: 0, max: 10_000 }) ?? 0;
-        const localOnly = body.localOnly === true || body.previewOnly === true;
-        const explicitDisableLive = body.force_live === false || body.live === false;
+        const modeParam =
+          typeof body.mode === 'string' ? body.mode.trim().toLowerCase() : '';
+        const previewOnly = body.previewOnly === true;
+        const localOnly =
+          body.localOnly === true || previewOnly || modeParam === 'local';
+        const explicitDisableLive =
+          body.force_live === false || body.live === false || modeParam === 'local';
         const liveFirst = !localOnly && !explicitDisableLive;
         const forceLive = body.force_live === true || body.live === true || liveFirst;
         const allowAutoLive = !localOnly && !explicitDisableLive;
@@ -436,6 +527,7 @@ export function createReelsFeedRouter() {
           forceLive: explicitDisableLive ? false : forceLive,
           liveFirst,
           localOnly,
+          previewOnly,
           autoLiveIfUnder8: allowAutoLive,
           minViews,
           livePage,
@@ -444,6 +536,12 @@ export function createReelsFeedRouter() {
           excludeShortcodes,
           laneState,
         });
+        if (Array.isArray(result.reels) && result.reels.length > 0) {
+          enqueueReelsForBackgroundR2Mirror(result.reels, {
+            maxItems: Math.min(32, result.reels.length),
+            resolveIfMissing: false,
+          });
+        }
         return res.json(result);
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
@@ -526,6 +624,12 @@ export function createReelsFeedRouter() {
           page,
           minViews,
         });
+        if (Array.isArray(result.reels) && result.reels.length > 0) {
+          enqueueReelsForBackgroundR2Mirror(result.reels, {
+            maxItems: Math.min(32, result.reels.length),
+            resolveIfMissing: false,
+          });
+        }
         return res.json(result);
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
@@ -572,6 +676,12 @@ export function createReelsFeedRouter() {
           minViews,
           dnaEnvelopeBlock: dnaEnvelope?.promptBlock || undefined,
         });
+        if (Array.isArray(result.reels) && result.reels.length > 0) {
+          enqueueReelsForBackgroundR2Mirror(result.reels, {
+            maxItems: Math.min(32, result.reels.length),
+            resolveIfMissing: false,
+          });
+        }
         return res.json(result);
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
@@ -1045,13 +1155,119 @@ export function createReelsFeedRouter() {
     }
   );
 
+  const sendReelMediaFailure = (
+    res: Response,
+    params: {
+      id: string;
+      shortcode?: string | null;
+      status: number;
+      reason: ReelMediaFailureReason;
+      detail: string;
+      error?: string;
+    }
+  ) => {
+    const safeDetail = sanitizeReelMediaLogDetail(params.detail);
+    const scLabel = String(params.shortcode || '').trim() || 'unknown';
+    console.warn(
+      `[ReelMedia] fail id=${params.id} shortcode=${scLabel} reason=${params.reason} detail=${safeDetail}`
+    );
+    res.setHeader('X-Stream-Reason', params.reason);
+    return res.status(params.status).json({
+      error: params.error || 'Stream unavailable',
+      code: 'STREAM_UNAVAILABLE',
+      reason: params.reason,
+    });
+  };
+
+  /**
+   * GET /api/reels/:shortcode/resolve
+   * Lightweight resolve-before-mount endpoint returning fast JSON:
+   * `{ playableUrl, isR2, shortcode }` using the exact same in-memory cache + R2 edge check +
+   * deduped ScrapeCreators resolver + non-blocking background R2 mirror queue.
+   * NEVER returns raw Instagram CDN URLs directly to the browser.
+   */
+  router.get('/api/reels/:shortcode/resolve', async (req: AuthRequest, res: Response) => {
+    const ip = getTrustedClientIp(req);
+    if (!checkStreamRateLimit(ip)) {
+      return res.status(429).json({
+        error: 'Too many video resolve requests. Please wait a moment.',
+        code: 'RATE_LIMITED',
+      });
+    }
+
+    const rawIdentifier = String(req.params.shortcode || '').trim();
+    if (!rawIdentifier || rawIdentifier.length > 128 || !/^[A-Za-z0-9_-]+$/.test(rawIdentifier)) {
+      return sendReelMediaFailure(res, {
+        id: rawIdentifier || 'empty',
+        status: 400,
+        reason: 'BAD_SHORTCODE',
+        detail: 'Invalid Instagram Reel shortcode or id.',
+        error: 'Invalid Instagram Reel shortcode or id.',
+      });
+    }
+
+    const urlHint =
+      typeof req.query.url === 'string' && req.query.url.trim().length > 0
+        ? req.query.url.trim().slice(0, 500)
+        : undefined;
+    const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
+
+    try {
+      const resolved = await resolveReelStreamSource(rawIdentifier, {
+        requireExistingInDb: false,
+        triggerBackgroundR2Cache: true,
+        forceFresh,
+        urlHint,
+        timeoutMs: STREAM_SCRAPECREATORS_TIMEOUT_MS,
+      });
+
+      const resolvedShortcode = resolved.reel.shortcode || rawIdentifier;
+      if (resolved.mode === 'redirect' && isValidDirectR2VideoUrl(resolved.redirectUrl)) {
+        res.setHeader('Cache-Control', 'public, max-age=300');
+        return res.json({
+          playableUrl: resolved.redirectUrl,
+          isR2: true,
+          shortcode: resolvedShortcode,
+        });
+      }
+
+      res.setHeader('Cache-Control', 'private, max-age=60');
+      const streamUrl = forceFresh
+        ? `/api/reels/${encodeURIComponent(resolvedShortcode)}/stream?v=${Date.now()}`
+        : `/api/reels/${encodeURIComponent(resolvedShortcode)}/stream`;
+      return res.json({
+        playableUrl: streamUrl,
+        isR2: false,
+        shortcode: resolvedShortcode,
+      });
+    } catch (err) {
+      if (err instanceof ReelStreamUnavailableError) {
+        return sendReelMediaFailure(res, {
+          id: rawIdentifier,
+          shortcode: err.shortcode,
+          status: err.statusCode,
+          reason: err.reason,
+          detail: err.details,
+        });
+      }
+      const classified = classifyScrapeCreatorsLookupFailure(err);
+      const effectiveStatus = classified.statusCode === 402 ? 503 : classified.statusCode;
+      return sendReelMediaFailure(res, {
+        id: rawIdentifier,
+        status: effectiveStatus,
+        reason: classified.reason,
+        detail: classified.detail,
+      });
+    }
+  });
+
   /**
    * GET /api/reels/:shortcode/stream
    * Instant stream-through playback endpoint:
-   * - If permanently cached in R2 -> immediate 302 redirect to `reel.video_r2_url` (0ms server work).
-   * - If not cached yet -> resolves a fresh upstream MP4 via ScrapeCreators (or in-memory cache),
-   *   streams directly to the browser with full HTTP Range support (<1s start), AND fires off
-   *   a non-blocking background R2 upload so future replays serve straight from R2.
+   * - If permanently cached in R2 -> immediate 302 redirect to confirmed `reel.video_r2_url`.
+   * - If not cached yet -> resolves a fresh upstream MP4 via ScrapeCreators and streams directly
+   *   with clean minimal headers (NO Referer/Origin/Cookie/Host), strict media Content-Type checks,
+   *   HTTP Range support, and background R2 mirroring.
    */
   router.get('/api/reels/:shortcode/stream', async (req: AuthRequest, res: Response) => {
     const ip = getTrustedClientIp(req);
@@ -1064,9 +1280,12 @@ export function createReelsFeedRouter() {
 
     const rawIdentifier = String(req.params.shortcode || '').trim();
     if (!rawIdentifier || rawIdentifier.length > 128 || !/^[A-Za-z0-9_-]+$/.test(rawIdentifier)) {
-      return res.status(400).json({
+      return sendReelMediaFailure(res, {
+        id: rawIdentifier || 'empty',
+        status: 400,
+        reason: 'BAD_SHORTCODE',
+        detail: 'Invalid Instagram Reel shortcode or id.',
         error: 'Invalid Instagram Reel shortcode or id.',
-        code: 'INVALID_SHORTCODE',
       });
     }
 
@@ -1075,6 +1294,8 @@ export function createReelsFeedRouter() {
         ? req.query.url.trim().slice(0, 500)
         : undefined;
 
+    let resolvedShortcode: string | null = null;
+
     try {
       const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
       let resolved = await resolveReelStreamSource(rawIdentifier, {
@@ -1082,78 +1303,122 @@ export function createReelsFeedRouter() {
         triggerBackgroundR2Cache: true,
         forceFresh,
         urlHint,
+        timeoutMs: STREAM_SCRAPECREATORS_TIMEOUT_MS,
       });
+      resolvedShortcode = resolved.reel.shortcode || null;
 
-      if (resolved.mode === 'redirect') {
-        res.setHeader('Cache-Control', 'private, max-age=300');
+      if (resolved.mode === 'redirect' && isValidDirectR2VideoUrl(resolved.redirectUrl)) {
+        res.setHeader('Cache-Control', 'public, max-age=3600');
         return res.redirect(302, resolved.redirectUrl);
+      }
+      if (resolved.mode === 'redirect') {
+        return sendReelMediaFailure(res, {
+          id: rawIdentifier,
+          shortcode: resolvedShortcode,
+          status: 502,
+          reason: 'R2_OBJECT_MISSING',
+          detail: 'Stored R2 video URL failed https validation.',
+        });
       }
 
       const rawRange = typeof req.headers.range === 'string' ? req.headers.range.trim() : '';
       const safeRange = /^bytes=\d*-\d*(,\s*\d*-\d*)*$/i.test(rawRange) ? rawRange : '';
+      const upstreamHeaders = buildCleanUpstreamVideoHeaders(safeRange);
 
-      const upstreamHeaders: Record<string, string> = {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Accept: '*/*',
-      };
-      if (safeRange) {
-        upstreamHeaders.Range = safeRange;
+      // Fast Probe Cap: if using a cached non-R2 Instagram URL, skip immediately when `oe=` is expired
+      // or cap the header probe strictly at 1500ms before falling straight back to ScrapeCreators!
+      let upstreamRes: globalThis.Response | null = null;
+      const firstUpstreamUrl = unescapeInstagramMediaUrl(resolved.upstreamVideoUrl);
+      const shouldSkipCachedProbe =
+        !forceFresh &&
+        resolved.fromEphemeralCache &&
+        isInstagramCdnUrlExpired(firstUpstreamUrl);
+
+      if (!shouldSkipCachedProbe) {
+        const firstAttemptTimeoutMs =
+          !forceFresh && resolved.fromEphemeralCache
+            ? STREAM_CACHED_IG_PROBE_TIMEOUT_MS
+            : STREAM_UPSTREAM_HEADERS_TIMEOUT_MS;
+        try {
+          ({ response: upstreamRes } = await safeFetchPublicUrl(firstUpstreamUrl, {
+            method: 'GET',
+            headers: upstreamHeaders,
+            maxRedirects: 5,
+            timeoutMs: firstAttemptTimeoutMs,
+            allowedHostCheck: isAllowedMediaSourceHost,
+          }));
+        } catch (firstFetchErr) {
+          // If a cached IG URL failed/timed out at connect time, fall through to fresh ScrapeCreators lookup once
+          if (forceFresh || !resolved.fromEphemeralCache) {
+            throw firstFetchErr;
+          }
+        }
       }
 
-      let { response: upstreamRes } = await safeFetchPublicUrl(resolved.upstreamVideoUrl, {
-        method: 'GET',
-        headers: upstreamHeaders,
-        maxRedirects: 5,
-        timeoutMs: 18_000,
-        allowedHostCheck: isAllowedMediaSourceHost,
-      });
-
-      const isValidVideoResponse = (resp: globalThis.Response) => {
-        if (!resp.ok && resp.status !== 206) return false;
-        const ct = (resp.headers.get('content-type') || '').toLowerCase();
-        return !ct || ct.startsWith('video/') || ct.includes('octet-stream');
-      };
-
-      if (!isValidVideoResponse(upstreamRes) && !forceFresh) {
-        try {
-          await upstreamRes.body?.cancel();
-        } catch {
-          // ignore
+      if ((!upstreamRes || !isValidUpstreamVideoResponse(upstreamRes)) && !forceFresh) {
+        if (upstreamRes) {
+          try {
+            await upstreamRes.body?.cancel();
+          } catch {
+            // ignore
+          }
         }
+        clearResolvedStreamCacheEntry(resolved.reel.shortcode || rawIdentifier);
         const refreshed = await resolveReelStreamSource(rawIdentifier, {
           requireExistingInDb: false,
-          triggerBackgroundR2Cache: false,
+          triggerBackgroundR2Cache: true,
           forceFresh: true,
           urlHint,
+          timeoutMs: STREAM_SCRAPECREATORS_TIMEOUT_MS,
         });
-        if (refreshed.mode === 'redirect') {
-          res.setHeader('Cache-Control', 'private, max-age=300');
+        resolvedShortcode = refreshed.reel.shortcode || resolvedShortcode;
+        if (refreshed.mode === 'redirect' && isValidDirectR2VideoUrl(refreshed.redirectUrl)) {
+          res.setHeader('Cache-Control', 'public, max-age=3600');
           return res.redirect(302, refreshed.redirectUrl);
         }
+        if (refreshed.mode === 'redirect') {
+          return sendReelMediaFailure(res, {
+            id: rawIdentifier,
+            shortcode: resolvedShortcode,
+            status: 502,
+            reason: 'R2_OBJECT_MISSING',
+            detail: 'Refreshed R2 video URL failed https validation.',
+          });
+        }
         resolved = refreshed;
-        ({ response: upstreamRes } = await safeFetchPublicUrl(resolved.upstreamVideoUrl, {
-          method: 'GET',
-          headers: upstreamHeaders,
-          maxRedirects: 5,
-          timeoutMs: 18_000,
-          allowedHostCheck: isAllowedMediaSourceHost,
-        }));
+        ({ response: upstreamRes } = await safeFetchPublicUrl(
+          unescapeInstagramMediaUrl(resolved.upstreamVideoUrl),
+          {
+            method: 'GET',
+            headers: upstreamHeaders,
+            maxRedirects: 5,
+            timeoutMs: STREAM_UPSTREAM_HEADERS_TIMEOUT_MS,
+            allowedHostCheck: isAllowedMediaSourceHost,
+          }
+        ));
       }
 
-      if (!isValidVideoResponse(upstreamRes)) {
-        try {
-          await upstreamRes.body?.cancel();
-        } catch {
-          // ignore
+      if (!upstreamRes || !isValidUpstreamVideoResponse(upstreamRes)) {
+        const upstreamStatus = upstreamRes?.status ?? 502;
+        const upstreamCt = upstreamRes?.headers.get('content-type') || 'unknown';
+        if (upstreamRes) {
+          try {
+            await upstreamRes.body?.cancel();
+          } catch {
+            // ignore
+          }
         }
-        console.warn(
-          `[ReelsStream] Upstream MP4 proxy failed for ${rawIdentifier}: HTTP ${upstreamRes.status}`
-        );
-        return res.status(502).json({
-          error: `Upstream video stream returned HTTP ${upstreamRes.status}.`,
-          details: `Upstream Instagram CDN returned HTTP ${upstreamRes.status} for ${rawIdentifier}.`,
-          code: 'UPSTREAM_STREAM_FAILED',
+        const expiredOrGone =
+          upstreamStatus === 403 || upstreamStatus === 404 || upstreamStatus === 410;
+        const reason: ReelMediaFailureReason = upstreamRes
+          ? (`IG_CDN_ERROR_${upstreamStatus}` as ReelMediaFailureReason)
+          : 'UPSTREAM_TIMEOUT';
+        return sendReelMediaFailure(res, {
+          id: rawIdentifier,
+          shortcode: resolvedShortcode,
+          status: expiredOrGone ? 410 : 502,
+          reason,
+          detail: `Upstream Instagram CDN returned HTTP ${upstreamStatus} (content-type=${upstreamCt})`,
         });
       }
 
@@ -1198,11 +1463,7 @@ export function createReelsFeedRouter() {
       res.on('close', () => {
         if (!res.writableFinished) cleanup();
       });
-      nodeStream.on('error', (streamErr) => {
-        console.warn(
-          `[ReelsStream] Stream pipe error for ${rawIdentifier}:`,
-          streamErr instanceof Error ? streamErr.message : streamErr
-        );
+      nodeStream.on('error', () => {
         if (!res.headersSent) {
           res.status(502).end();
         } else if (!res.writableEnded) {
@@ -1212,18 +1473,28 @@ export function createReelsFeedRouter() {
       nodeStream.pipe(res);
       return;
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err || 'Video stream failed.');
-      console.warn(`[ReelsStream] Failed to stream ${rawIdentifier}:`, detail);
       if (res.headersSent) {
         if (!res.writableEnded) res.end();
         return;
       }
-      const lower = detail.toLowerCase();
-      if (lower.includes('not found')) {
-        return res.status(404).json({ error: detail, details: detail, code: 'REEL_NOT_FOUND' });
+      if (err instanceof ReelStreamUnavailableError) {
+        return sendReelMediaFailure(res, {
+          id: rawIdentifier,
+          shortcode: err.shortcode || resolvedShortcode,
+          status: err.statusCode,
+          reason: err.reason,
+          detail: err.details,
+        });
       }
-      const { status, error, code } = classifyReelsRouteError(err);
-      return res.status(status).json({ error, details: detail, code });
+      const classified = classifyScrapeCreatorsLookupFailure(err);
+      const effectiveStatus = classified.statusCode === 402 ? 503 : classified.statusCode;
+      return sendReelMediaFailure(res, {
+        id: rawIdentifier,
+        shortcode: resolvedShortcode,
+        status: effectiveStatus,
+        reason: classified.reason,
+        detail: classified.detail,
+      });
     }
   });
 

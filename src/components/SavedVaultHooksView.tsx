@@ -60,6 +60,8 @@ interface SavedVaultHooksViewProps {
   onRecordExport: (entry: GoogleDocExportResult) => void;
   onSelectStyle: (id: string) => void;
   onAddStyleProfile: (profile: StyleDNA) => void;
+  onUpdateStyleProfile?: (profile: StyleDNA) => void;
+  onDeleteStyleProfile?: (styleId: string) => void;
   onCloneToStudio: (refScript: ScriptBlueprint) => void;
   onBrainstormFromReference: (refScript: ScriptBlueprint) => void;
   examplePackLoaded: boolean;
@@ -155,6 +157,8 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
   onRecordExport,
   onSelectStyle,
   onAddStyleProfile,
+  onUpdateStyleProfile,
+  onDeleteStyleProfile,
   onCloneToStudio,
   onBrainstormFromReference,
   examplePackLoaded,
@@ -274,10 +278,13 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
       {activeTab === 'blueprints' && (
         <ReferenceVaultView
           referenceScripts={referenceScripts}
+          savedScripts={savedScripts}
           styleProfiles={styleProfiles}
           activeStyleId={activeStyleId}
           onSelectStyle={onSelectStyle}
           onAddStyleProfile={onAddStyleProfile}
+          onUpdateStyleProfile={onUpdateStyleProfile}
+          onDeleteStyleProfile={onDeleteStyleProfile}
           onCloneToStudio={onCloneToStudio}
           onBrainstormFromReference={onBrainstormFromReference}
           onBuildInStudio={onBuildBlueprintInStudio}

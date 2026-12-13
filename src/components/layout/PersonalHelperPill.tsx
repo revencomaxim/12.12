@@ -22,6 +22,7 @@ import type {
 import {
   MAX_PERSONAL_HELPER_NAME_LENGTH,
   sanitizePersonalHelperName,
+  stripMarkdownForPreview,
   type PersonalHelperBrief,
   type PersonalHelperMove,
 } from '../../utils/personalHelperBrief';
@@ -202,7 +203,7 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = ({
           data-testid="desktop-personal-helper-cue"
           className="text-[12px] font-normal text-[#CBD5E1] max-w-[240px] lg:max-w-[340px] truncate"
         >
-          {brief.headlineCue}
+          {stripMarkdownForPreview(brief.headlineCue)}
         </span>
 
         {brief.badgeCount > 0 && (
@@ -333,10 +334,10 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = ({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="text-[12.5px] font-medium text-[#F8FAFC] truncate">
-                          {move.title}
+                          {stripMarkdownForPreview(move.title)}
                         </div>
                         <div className="text-[11px] text-[#94A3B8] truncate mt-0.5">
-                          {move.detail}
+                          {stripMarkdownForPreview(move.detail)}
                         </div>
                       </div>
                       <button
@@ -416,7 +417,10 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = ({
                   ))}
 
                   {/* Due Quick Note Reminders (100% parity with existing actions) */}
-                  {visibleDueNotes.map((note) => (
+                  {visibleDueNotes.map((note) => {
+                    const cleanTitle = stripMarkdownForPreview(note.title);
+                    const cleanContent = stripMarkdownForPreview(note.content);
+                    return (
                     <div
                       key={note.id}
                       data-testid={`helper-due-reminder-${note.id}`}
@@ -431,11 +435,11 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = ({
                             </span>
                           </div>
                           <div className="text-[12.5px] font-medium text-[#F8FAFC] truncate mt-0.5">
-                            {note.title || note.content.slice(0, 64)}
+                            {cleanTitle || cleanContent.slice(0, 64) || 'Quick Note'}
                           </div>
-                          {note.title && note.content && (
+                          {cleanTitle && cleanContent && (
                             <p className="text-[11px] text-[#94A3B8] line-clamp-1 mt-0.5">
-                              {note.content}
+                              {cleanContent}
                             </p>
                           )}
                         </div>
@@ -490,7 +494,8 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = ({
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
 
                   {extraDueCount > 0 && (
                     <button
@@ -563,7 +568,7 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = ({
                             {CATEGORY_LABELS[cat]}
                           </span>
                           <span className="text-[12px] text-[#E2E8F0] truncate">
-                            {task.title}
+                            {stripMarkdownForPreview(task.title)}
                           </span>
                         </div>
                       </div>
@@ -627,7 +632,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
               task.completed ? 'line-through text-[#64748B]' : 'text-[#F8FAFC]'
             }`}
           >
-            {task.title}
+            {stripMarkdownForPreview(task.title)}
           </div>
           <div className="flex items-center gap-1.5 mt-0.5">
             <span

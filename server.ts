@@ -26,6 +26,7 @@ import { createMediaProxyRouter } from './src/routes/mediaProxyRoutes.ts';
 import { createInstagramBotRouter, type RawBodyRequest } from './src/routes/instagramBotRoutes.ts';
 import { createReelsFeedRouter } from './src/routes/reelsFeedRoutes.ts';
 import { createAudioLibraryRouter } from './src/routes/audioLibraryRoutes.ts';
+import { getScrapeCreatorsPoolSummary } from './server/scrapeCreatorsPool.ts';
 import { createBoardItemsRouter } from './src/routes/boardItemsRoutes.ts';
 import { createNotesUploadRouter } from './src/routes/notesUploadRoutes.ts';
 import { createTimelineItemsRouter } from './src/routes/timelineItemsRoutes.ts';
@@ -1262,6 +1263,7 @@ async function createServer() {
       aiStudioConfigured: readiness.aiStudio.ready,
       vertexConfigured: readiness.vertexAi.ready,
       keyPoolSize: keyPool.size(),
+      scrapeCreatorsPool: getScrapeCreatorsPoolSummary(),
       unlimitedQueueEnabled: true,
       promptCacheEnabled: true,
     });
@@ -10424,6 +10426,7 @@ ${transcriptBlock}`;
         hooks,
         subject,
         productionFormat,
+        applyVoiceDna,
         useVoiceDna,
         voiceDnaSummary,
         cameraGearSummary,
@@ -10442,16 +10445,20 @@ ${transcriptBlock}`;
           ? (productionFormat as ProductionFormat)
           : 'cinematic_visual';
 
+      const shouldApplyVoiceDna =
+        typeof applyVoiceDna === 'boolean'
+          ? applyVoiceDna && !isDiscoveryMode
+          : useVoiceDna !== false && !isDiscoveryMode;
+
       const cleanSubject =
         typeof subject === 'string' && subject.trim()
           ? subject.trim().slice(0, 600)
-          : typeof nicheSummary === 'string' && nicheSummary.trim()
+          : shouldApplyVoiceDna && typeof nicheSummary === 'string' && nicheSummary.trim()
             ? nicheSummary.trim().slice(0, 300)
-            : 'solo cinematic filmmaking and visual storytelling';
+            : 'your target video subject';
 
-      const requestVoice = getRequestVoiceDna();
-      const requestCreator = getRequestCreatorContext();
-      const shouldApplyVoiceDna = useVoiceDna !== false && !isDiscoveryMode;
+      const requestVoice = shouldApplyVoiceDna ? getRequestVoiceDna() : null;
+      const requestCreator = shouldApplyVoiceDna ? getRequestCreatorContext() : null;
 
       const voiceBlock = shouldApplyVoiceDna
         ? [
@@ -10470,7 +10477,7 @@ ${transcriptBlock}`;
           ]
             .filter(Boolean)
             .join('\n')
-        : 'Discovery / Objective Mode: Adapt purely to the requested Subject without forcing personal creator niche bias.';
+        : 'Pure Structural Mode (Creator Voice DNA OFF): Do NOT inject personal Creator Voice DNA, personal gear, or creator-specific niche bias. Adapt strictly from the structural hook archetype, target subject, and chosen production format.';
 
       const formatMandate =
         targetFormat === 'cinematic_visual'

@@ -143,20 +143,55 @@ export function sortSearchReels<
 }
 
 /**
- * Deduplicates incoming reels against `existing` by `shortcode`, preserving `existing` order.
+ * Deduplicates incoming reels against `existing` by `shortcode`, preserving `existing` order
+ * while upgrading existing entries in-place whenever an incoming card carries newly mirrored
+ * `video_r2_url` / `video_cached` / `thumb_r2_url` media fields (never losing R2 URLs on merges).
  */
 export function mergeDeduplicatedReels<T extends Pick<GlobalReelItem, 'shortcode'>>(
   existing: readonly T[],
   incoming: readonly T[]
 ): T[] {
-  const seen = new Set(existing.map((r) => r.shortcode));
-  const additions: T[] = [];
+  const indexByCode = new Map<string, number>();
+  const next = existing.map((item, idx) => {
+    if (item?.shortcode) indexByCode.set(item.shortcode, idx);
+    return item;
+  });
+
+  let mutated = false;
   for (const item of incoming) {
-    if (!item?.shortcode || seen.has(item.shortcode)) continue;
-    seen.add(item.shortcode);
-    additions.push(item);
+    if (!item?.shortcode) continue;
+    const existingIdx = indexByCode.get(item.shortcode);
+    if (existingIdx !== undefined) {
+      const prevRec = next[existingIdx] as unknown as Partial<GlobalReelItem>;
+      const incRec = item as unknown as Partial<GlobalReelItem>;
+      const upgradedVideoR2 = incRec.video_r2_url || prevRec.video_r2_url || null;
+      const upgradedThumbR2 = incRec.thumb_r2_url || prevRec.thumb_r2_url || null;
+      const upgradedCached = Boolean(
+        (incRec.video_cached && incRec.video_r2_url) ||
+          (prevRec.video_cached && prevRec.video_r2_url) ||
+          upgradedVideoR2
+      );
+      if (
+        upgradedVideoR2 !== (prevRec.video_r2_url ?? null) ||
+        upgradedThumbR2 !== (prevRec.thumb_r2_url ?? null) ||
+        upgradedCached !== Boolean(prevRec.video_cached)
+      ) {
+        next[existingIdx] = {
+          ...next[existingIdx],
+          ...(upgradedVideoR2 ? { video_r2_url: upgradedVideoR2 } : {}),
+          ...(upgradedThumbR2 ? { thumb_r2_url: upgradedThumbR2 } : {}),
+          ...(upgradedCached ? { video_cached: true } : {}),
+        };
+        mutated = true;
+      }
+      continue;
+    }
+    indexByCode.set(item.shortcode, next.length);
+    next.push(item);
+    mutated = true;
   }
-  return additions.length > 0 ? [...existing, ...additions] : [...existing];
+
+  return mutated ? next : [...existing];
 }
 
 export interface VideoRadarControllerSnapshot {
@@ -403,3 +438,37 @@ export function filterReelsBySearchInput<
   }
   return params.reels.filter((reel) => matchesVideoRadarSearchQuery(reel, trimmed));
 }
+
+export const INLINE_PLAY_AUTOPAUSE_GRACE_MS = 450;
+
+/**
+ * Determines whether an inline-playing VideoRadar card has scrolled out of view and
+ * should cleanly auto-pause, while strictly guarding instant first-click playback
+ * (ignoring callbacks within 450ms of Play click or collapsed 0-height rects).
+ */
+export function shouldAutoPausePlayingCard(params: {
+  elapsedSincePlayMs: number;
+  rectHeight: number;
+  isIntersecting: boolean;
+  intersectionRatio?: number;
+  threshold?: number;
+}): boolean {
+  const graceMs = INLINE_PLAY_AUTOPAUSE_GRACE_MS;
+  if (!Number.isFinite(params.elapsedSincePlayMs) || params.elapsedSincePlayMs < graceMs) {
+    return false;
+  }
+  if (!Number.isFinite(params.rectHeight) || params.rectHeight <= 0) {
+    return false;
+  }
+  const threshold = params.threshold ?? 0.15;
+  if (!params.isIntersecting) return true;
+  if (
+    typeof params.intersectionRatio === 'number' &&
+    Number.isFinite(params.intersectionRatio) &&
+    params.intersectionRatio < threshold
+  ) {
+    return true;
+  }
+  return false;
+}
+

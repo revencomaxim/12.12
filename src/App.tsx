@@ -4,6 +4,7 @@ import { MotionConfig } from 'motion/react';
 import {
   ArrowRight,
   CheckCircle2,
+  Clapperboard,
   Loader2,
   MailCheck,
   RefreshCw,
@@ -15,6 +16,7 @@ import {
 import type { ActiveTab } from './components/TopBar';
 import { QuickJumpModal } from './components/QuickJumpModal';
 import { SystemStatusView } from './components/SystemStatusView';
+import { isAdminUser } from './utils/adminAccess';
 import { WorkspaceShell } from './components/layout/WorkspaceShell';
 import type { FloatingDockItemId } from './components/layout/floatingDockUtils';
 import {
@@ -225,8 +227,10 @@ import {
   ensureBuiltInStyleProfiles,
   filterCustomStyleProfiles,
   isBuiltInStyleId,
+  isLegacyRemovedStyleProfile,
   normalizeActiveStyleId,
 } from './utils/styleDnaUtils';
+import { formatHookBankScriptMeta } from './utils/hookBankUtils';
 import {
   CarouselDeck,
   CarouselReferenceBlueprint,
@@ -382,6 +386,7 @@ import {
   hasCarouselPhotoBlob,
   listLocalCarouselPhotoIds,
   loadCarouselPhotoBlob,
+  purgeCarouselPhotoDb,
   saveCarouselPhotoBlob,
 } from './utils/carouselPhotoStorage';
 import { replaceGoogleDocWithScript } from './lib/googleDocs';
@@ -448,6 +453,7 @@ import {
   saveCreatorProfileToCloud,
   deleteAiBoardFromCloud,
   deleteBrandProfileFromCloud,
+  deleteStyleFromCloud,
   deleteVaultItemFromCloud,
   isUnauthorizedCloudSyncError,
   registerCloudSyncUnauthorizedHandler,
@@ -542,11 +548,13 @@ import {
   applyManualVerifiedViews,
   applyReelContextToPulseState,
   buildBoardNodeFromInstagramSuggestion,
+  extractInstagramUsername,
   extractSharedInstagramHandle,
   loadInstagramPulseState,
   mergeCachedEnrichedMetrics,
   mergeCloudReelContextsIntoPulseState,
   mergeDailyPulseResult,
+  sanitizeInstagramPulseForCloud,
   saveInstagramPulseState,
   type CachedEnrichedMetricEntry,
   type InstagramBoardSuggestion,
@@ -930,7 +938,8 @@ export default function App() {
   >('blueprints');
   const [studioScriptsMode, setStudioScriptsMode] = useState<
     'scripts' | 'brainstorm' | 'storyboard'
-  >('scripts');
+  >(() => initialWorkspaceLocation.studioScriptsMode || 'scripts');
+  const [storyboardPickerScriptId, setStoryboardPickerScriptId] = useState<string>('');
   const [pipelineMode, setPipelineMode] = useState<'shoot-board' | 'timeline'>(
     () => initialWorkspaceLocation.pipelineMode || 'shoot-board'
   );
@@ -989,23 +998,29 @@ export default function App() {
     [activeSubTabs]
   );
 
+  const isAdminRef = useRef<boolean>(false);
+
   const handleSelectWorkspaceSubTab = useCallback(
     (section: WorkspaceSection, subTab: WorkspaceSubTab) => {
+      const effectiveSubTab =
+        section === 'dna' && subTab === 'system-status' && !isAdminRef.current
+          ? ('profile' as WorkspaceSubTab)
+          : subTab;
       setActiveSection(section);
-      setActiveSubTabs((prev) => ({ ...prev, [section]: subTab }));
-      if (section === 'discover' && subTab === 'sounds') {
+      setActiveSubTabs((prev) => ({ ...prev, [section]: effectiveSubTab }));
+      if (section === 'discover' && effectiveSubTab === 'sounds') {
         setDiscoverSoundsMode('library');
       }
-      if (section === 'discover' && subTab === 'tracked') {
+      if (section === 'discover' && effectiveSubTab === 'tracked') {
         setDiscoverTrackedMode('creators');
       }
-      if (section === 'studio' && subTab === 'scripts') {
+      if (section === 'studio' && effectiveSubTab === 'scripts') {
         setStudioScriptsMode('scripts');
       }
-      if (section === 'studio' && subTab === 'ai-agent') {
+      if (section === 'studio' && effectiveSubTab === 'ai-agent') {
         setMrCopilotOpen(false);
       }
-      setActiveTab(mapWorkspaceToLegacyTab(section, subTab));
+      setActiveTab(mapWorkspaceToLegacyTab(section, effectiveSubTab));
     },
     []
   );
@@ -1017,11 +1032,16 @@ export default function App() {
           setDiscoverTrackedMode('creators');
           setActiveSection('discover');
           const nextSubTab =
-            activeSubTabs.discover === 'tracked' && discoverTrackedMode === 'my-channel'
-              ? 'videoradar'
-              : activeSubTabs.discover;
+            activeSubTabs.discover === 'tracked' ? 'videoradar' : activeSubTabs.discover;
           setActiveSubTabs((prev) => ({ ...prev, discover: nextSubTab }));
           setActiveTab(mapWorkspaceToLegacyTab('discover', nextSubTab));
+          break;
+        }
+        case 'brainstorm': {
+          setActiveSection('studio');
+          setActiveSubTabs((prev) => ({ ...prev, studio: 'scripts' }));
+          setStudioScriptsMode('brainstorm');
+          setActiveTab('brainstorm');
           break;
         }
         case 'vault': {
@@ -1034,11 +1054,20 @@ export default function App() {
         }
         case 'studio': {
           setActiveSection('studio');
-          const subTab = activeSubTabs.studio;
-          if (subTab === 'ai-agent') {
+          const nextSubTab =
+            activeSubTabs.studio === 'carousels' ? 'ai-agent' : activeSubTabs.studio;
+          setActiveSubTabs((prev) => ({ ...prev, studio: nextSubTab }));
+          setStudioScriptsMode('scripts');
+          if (nextSubTab === 'ai-agent') {
             setMrCopilotOpen(false);
           }
-          setActiveTab(mapWorkspaceToLegacyTab('studio', subTab));
+          setActiveTab(mapWorkspaceToLegacyTab('studio', nextSubTab));
+          break;
+        }
+        case 'carousels': {
+          setActiveSection('studio');
+          setActiveSubTabs((prev) => ({ ...prev, studio: 'carousels' }));
+          setActiveTab('carousels');
           break;
         }
         case 'content-studio': {
@@ -1071,14 +1100,28 @@ export default function App() {
           setActiveTab('notes');
           break;
         }
+        case 'storyboard': {
+          setActiveSection('studio');
+          setActiveSubTabs((prev) => ({ ...prev, studio: 'scripts' }));
+          setStudioScriptsMode('storyboard');
+          setActiveTab('storyboard');
+          break;
+        }
         case 'dna': {
           setActiveSection('dna');
-          setActiveTab(mapWorkspaceToLegacyTab('dna', activeSubTabs.dna));
+          const safeDnaTab =
+            activeSubTabs.dna === 'system-status' && !isAdminRef.current
+              ? 'profile'
+              : activeSubTabs.dna;
+          if (safeDnaTab !== activeSubTabs.dna) {
+            setActiveSubTabs((prev) => ({ ...prev, dna: safeDnaTab }));
+          }
+          setActiveTab(mapWorkspaceToLegacyTab('dna', safeDnaTab));
           break;
         }
       }
     },
-    [activeSubTabs, discoverTrackedMode]
+    [activeSubTabs]
   );
 
   // Fresh post-Creator DNA transition bridge (strictly in-memory, never triggered on refresh)
@@ -1172,10 +1215,14 @@ export default function App() {
     }
 
     const mapped = mapLegacyTabToWorkspace(safeTab, loc.subView);
+    const safeSubTab =
+      mapped.section === 'dna' && mapped.subTab === 'system-status' && !isAdminRef.current
+        ? ('profile' as WorkspaceSubTab)
+        : mapped.subTab;
     setActiveSection(mapped.section);
     setActiveSubTabs((prev) => ({
       ...prev,
-      [mapped.section]: mapped.subTab,
+      [mapped.section]: safeSubTab,
     }));
     if (mapped.discoverTrackedMode) {
       setDiscoverTrackedMode(mapped.discoverTrackedMode);
@@ -1332,6 +1379,7 @@ export default function App() {
   const activeTabRef = useRef<ActiveTab>(activeTab);
   activeTabRef.current = activeTab;
   const googleUserRef = useRef<User | null>(null);
+  const canPersistWorkspaceLocallyRef = useRef<boolean>(false);
 
   const analyzerPreviewUrlRef = useRef<string | null>(null);
   analyzerPreviewUrlRef.current = analyzerPreviewUrl;
@@ -1355,6 +1403,7 @@ export default function App() {
   const hydratedBoardAttemptRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       if (analyzerResult) {
         const { stripped, extracted } = stripVideoAnalysisThumbnailsForStorage(analyzerResult);
@@ -1396,6 +1445,7 @@ export default function App() {
   }, [analyzerResult]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       const isActive =
         analyzerJob &&
@@ -1504,7 +1554,7 @@ export default function App() {
     };
   }, [pollingJobId]);
 
-  // Persisted Style DNA profiles (always includes built-in presets like Candid Storytelling Style)
+  // Persisted Style DNA profiles (includes universal Creator Core base blueprint + user custom styles)
   const [styleProfiles, setStyleProfiles] = useState<StyleDNA[]>(() => {
     const loaded = loadJson<StyleDNA[]>(STORAGE_KEYS.styles, []);
     return ensureBuiltInStyleProfiles(loaded);
@@ -1537,6 +1587,7 @@ export default function App() {
   });
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.activeScriptId, JSON.stringify(activeScriptId));
     } catch {
@@ -1670,6 +1721,7 @@ export default function App() {
   );
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(DEVICE_OVERRIDE_STORAGE_KEY, deviceOverride);
     } catch {
@@ -1699,6 +1751,7 @@ export default function App() {
   const [pendingCarouselSeed, setPendingCarouselSeed] = useState<CarouselNoteSeed | null>(null);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.ultraEcoMode, String(ultraEcoMode));
     } catch {
@@ -1707,6 +1760,7 @@ export default function App() {
   }, [ultraEcoMode]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.carouselDecks, JSON.stringify(carouselDecks));
     } catch {
@@ -1715,6 +1769,7 @@ export default function App() {
   }, [carouselDecks]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.carouselBlueprints,
@@ -1726,6 +1781,7 @@ export default function App() {
   }, [carouselBlueprints]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.carouselStyleRefs,
@@ -1737,6 +1793,7 @@ export default function App() {
   }, [carouselStyleRefs]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.carouselFavorites,
@@ -1761,6 +1818,7 @@ export default function App() {
   });
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.productionBoards,
@@ -1772,6 +1830,7 @@ export default function App() {
   }, [productionBoards]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.activeBoardId, JSON.stringify(activeBoardId));
     } catch {
@@ -1821,6 +1880,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.sceneLocations,
@@ -1832,6 +1892,7 @@ export default function App() {
   }, [sceneLocations]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.activeSceneLocationId,
@@ -1843,6 +1904,7 @@ export default function App() {
   }, [activeSceneLocationId]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.scenePlans,
@@ -1854,6 +1916,7 @@ export default function App() {
   }, [scenePlans]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.activeScenePlanId, JSON.stringify(activeScenePlanId));
     } catch {
@@ -1896,6 +1959,7 @@ export default function App() {
   );
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.productionSettings,
@@ -1913,6 +1977,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.focusSprints, JSON.stringify(focusSprints.slice(0, 200)));
     } catch {
@@ -1921,6 +1986,7 @@ export default function App() {
   }, [focusSprints]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.scriptLearnings,
@@ -1932,6 +1998,7 @@ export default function App() {
   }, [scriptLearnings]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       if (lastActivity) {
         window.localStorage.setItem(STORAGE_KEYS.lastActivity, JSON.stringify(lastActivity));
@@ -2103,6 +2170,7 @@ export default function App() {
   );
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         'cutline_ai_board_custom_templates_v1',
@@ -2114,6 +2182,7 @@ export default function App() {
   }, [aiCustomTemplates]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         'cutline_mr_agent_studio_posts_v1',
@@ -2125,6 +2194,7 @@ export default function App() {
   }, [aiStudioPosts]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         'cutline_ai_board_scouted_videos_v1',
@@ -2256,6 +2326,7 @@ export default function App() {
         return prev;
       });
     }
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       if (creatorProfile) {
         window.localStorage.setItem(STORAGE_KEYS.creatorProfile, JSON.stringify(creatorProfile));
@@ -2269,6 +2340,7 @@ export default function App() {
 
   useEffect(() => {
     setActiveVoiceDna(voiceDna);
+    if (!canPersistWorkspaceLocallyRef.current) return;
     saveStoredVoiceDna(voiceDna);
   }, [voiceDna]);
 
@@ -2300,6 +2372,7 @@ export default function App() {
 
   useEffect(() => {
     setActiveCreatorMemory(creatorMemory);
+    if (!canPersistWorkspaceLocallyRef.current) return;
     saveStoredCreatorMemory(creatorMemory);
   }, [creatorMemory]);
 
@@ -2340,7 +2413,9 @@ export default function App() {
       creatorMemoryRef.current = synced;
       setCreatorMemory(synced);
       setActiveCreatorMemory(synced);
-      saveStoredCreatorMemory(synced);
+      if (canPersistWorkspaceLocallyRef.current) {
+        saveStoredCreatorMemory(synced);
+      }
     }
   }, [
     productionSettings.cameraGear,
@@ -2351,6 +2426,8 @@ export default function App() {
   const [igPulseState, setIgPulseState] = useState<InstagramDailyPulseState>(() =>
     loadInstagramPulseState(extractSharedInstagramHandle(aiBoardBrands, activeAiBrandId))
   );
+  const igPulseStateRef = useRef<InstagramDailyPulseState>(igPulseState);
+  igPulseStateRef.current = igPulseState;
   const [isSyncingIgPulse, setIsSyncingIgPulse] = useState(false);
   const [igPulseError, setIgPulseError] = useState<string | null>(null);
   const igAutoSyncAttemptedRef = useRef(false);
@@ -2367,10 +2444,13 @@ export default function App() {
   } | null>(null);
 
   useEffect(() => {
+    igPulseStateRef.current = igPulseState;
+    if (!canPersistWorkspaceLocallyRef.current) return;
     saveInstagramPulseState(igPulseState);
   }, [igPulseState]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.aiCustomSkills, JSON.stringify(aiCustomSkills.slice(0, 24)));
       window.localStorage.setItem(STORAGE_KEYS.activeAiSkillId, JSON.stringify(activeAiSkillId));
@@ -2404,6 +2484,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.aiBoardBrands, JSON.stringify(aiBoardBrands.slice(0, 20)));
       window.localStorage.setItem(STORAGE_KEYS.activeAiBrandId, JSON.stringify(activeAiBrandId));
@@ -2413,6 +2494,7 @@ export default function App() {
   }, [aiBoardBrands, activeAiBrandId]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       const extractedAll: Array<{ id: string; blueprintId: string; dataUrl: string }> = [];
       const strippedBoards = aiBoards.slice(0, 30).map((b) => {
@@ -2462,6 +2544,7 @@ export default function App() {
   }, [aiBoards, activeAiBoardId]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.aiBoardFolders, JSON.stringify(aiBoardFolders.slice(0, 20)));
     } catch {
@@ -2470,6 +2553,7 @@ export default function App() {
   }, [aiBoardFolders]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.aiBoardVault, JSON.stringify(aiBoardVault.slice(0, 120)));
     } catch {
@@ -2478,6 +2562,7 @@ export default function App() {
   }, [aiBoardVault]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.aiBoardTheme, JSON.stringify(aiBoardTheme));
     } catch {
@@ -2542,28 +2627,60 @@ export default function App() {
   const [isSyncingImages, setIsSyncingImages] = useState(false);
 
   const canProbeSystemHealth = Boolean(googleUser || guestSession || isAutostartPreview);
+  canPersistWorkspaceLocallyRef.current = canProbeSystemHealth && !isSigningOutRef.current;
   const {
     health: systemHealth,
     loading: systemHealthLoading,
+    syncingKeys: systemHealthSyncingKeys,
     error: systemHealthError,
     status: systemStatus,
     refresh: refreshSystemHealth,
+    syncScrapeCreatorsKeys,
   } = useSystemHealth(60_000, canProbeSystemHealth);
+
+  const isAdmin = useMemo(() => isAdminUser(googleUser?.email), [googleUser?.email]);
+  isAdminRef.current = isAdmin;
+
+  // Redirect desktop ?tab=tracked safely to VideoRadar (Tracked Channels removed on desktop only; mobile < 768px untouched)
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.innerWidth < 768) return;
+    if (
+      activeSection === 'discover' &&
+      activeSubTabs.discover === 'tracked' &&
+      discoverTrackedMode !== 'my-channel'
+    ) {
+      setActiveSubTabs((prev) => ({ ...prev, discover: 'videoradar' }));
+      setActiveTab('videoradar');
+    }
+  }, [activeSection, activeSubTabs.discover, discoverTrackedMode]);
+
+  // Enforce admin-only access for System Status inside Creator DNA
+  useEffect(() => {
+    if (isAdmin) return;
+    if (activeSection === 'dna' && activeSubTabs.dna === 'system-status') {
+      setActiveSubTabs((prev) => ({ ...prev, dna: 'profile' }));
+      setActiveTab('profile');
+    } else if (activeTab === 'system-status') {
+      setActiveTab('profile');
+    }
+  }, [isAdmin, activeSection, activeSubTabs.dna, activeTab]);
 
   useEffect(() => {
     if (
+      isAdmin &&
       (activeTab === 'system-status' ||
         (activeSection === 'dna' && activeSubTabs.dna === 'system-status')) &&
       canProbeSystemHealth
     ) {
       void refreshSystemHealth();
     }
-  }, [activeTab, activeSection, activeSubTabs.dna, canProbeSystemHealth, refreshSystemHealth]);
+  }, [isAdmin, activeTab, activeSection, activeSubTabs.dna, canProbeSystemHealth, refreshSystemHealth]);
 
   useEffect(() => {
     if (!canProbeSystemHealth || landingPreviewActive) return;
     syncWorkspaceUrl(activeSection, activeSubTabs[activeSection], {
       discoverTrackedMode,
+      studioScriptsMode,
       pipelineMode,
     });
   }, [
@@ -2572,6 +2689,7 @@ export default function App() {
     activeSection,
     activeSubTabs,
     discoverTrackedMode,
+    studioScriptsMode,
     pipelineMode,
   ]);
 
@@ -2588,6 +2706,7 @@ export default function App() {
   }, [googleUser?.uid]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.autoDocSyncEnabled,
@@ -2599,6 +2718,7 @@ export default function App() {
   }, [autoDocSyncEnabled]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.autoImageSyncEnabled,
@@ -3056,6 +3176,10 @@ export default function App() {
             : lastActivityRef.current,
         exportHistory: mergedOverrides.exportHistory ?? exportHistoryRef.current,
         creatorMemory: mergedOverrides.creatorMemory ?? creatorMemoryRef.current,
+        instagramPulse:
+          'instagramPulse' in mergedOverrides
+            ? mergedOverrides.instagramPulse ?? null
+            : sanitizeInstagramPulseForCloud(igPulseStateRef.current),
       };
       trackCloudWrite(
         'settings',
@@ -3451,7 +3575,8 @@ export default function App() {
             styleProfilesRef.current,
             cloudStyles,
             {
-              shouldUploadLocal: (s) => !isBuiltInStyleId(s.id),
+              shouldUploadLocal: (s) =>
+                !isBuiltInStyleId(s.id) && !isLegacyRemovedStyleProfile(s),
               preserveOrder: true,
               unsyncedLocalIds: unsyncedLocalIdsRef.current.styles,
             }
@@ -3473,7 +3598,14 @@ export default function App() {
             { preserveOrder: true, unsyncedLocalIds: unsyncedLocalIdsRef.current.styles }
           );
         }
-        setStyleProfiles([...BUILT_IN_STYLE_PROFILES, ...customStyles]);
+        const nextProfiles = [...BUILT_IN_STYLE_PROFILES, ...customStyles];
+        setStyleProfiles(nextProfiles);
+        setActiveStyleId((curr) => {
+          const normalized = normalizeActiveStyleId(curr);
+          return nextProfiles.some((p) => p.id === normalized)
+            ? normalized
+            : DEFAULT_STYLE_DNA.id;
+        });
       },
       onBrainstorms: (cloudSessions) => {
         if (!initialDone.brainstorms) {
@@ -4115,6 +4247,36 @@ export default function App() {
             finalLast = localLast.updatedAt > cloudLast.updatedAt ? localLast : cloudLast;
           }
           setLastActivity(finalLast ?? null);
+          const cloudPulse = cloudSettings.instagramPulse
+            ? sanitizeInstagramPulseForCloud(cloudSettings.instagramPulse)
+            : null;
+          if (cloudPulse?.latestSnapshot) {
+            setIgPulseState((prev) => {
+              const prevSnap = prev.latestSnapshot;
+              const cloudSnap = cloudPulse.latestSnapshot!;
+              const prevTs = prevSnap?.syncedAt ? Date.parse(prevSnap.syncedAt) : 0;
+              const cloudTs = cloudSnap.syncedAt ? Date.parse(cloudSnap.syncedAt) : 0;
+              const shouldAdoptCloud =
+                !prevSnap ||
+                cloudTs > prevTs ||
+                (prevSnap.recentPosts.length === 0 && cloudSnap.recentPosts.length > 0);
+              if (!shouldAdoptCloud) return prev;
+              const merged = {
+                ...cloudPulse,
+                instagramUrlOrHandle:
+                  cloudPulse.instagramUrlOrHandle ||
+                  prev.instagramUrlOrHandle ||
+                  cloudSnap.profileUrl,
+                manualVerifiedViews: {
+                  ...(cloudPulse.manualVerifiedViews || {}),
+                  ...(prev.manualVerifiedViews || {}),
+                },
+              };
+              return cloudReelContextsRef.current.length > 0
+                ? mergeCloudReelContextsIntoPulseState(merged, cloudReelContextsRef.current)
+                : merged;
+            });
+          }
           if (
             localExportsAdded ||
             localFavsAdded ||
@@ -4213,6 +4375,14 @@ export default function App() {
         setCloudProfileHydrated(true);
         const activeIdentity = getActiveCalibrationIdentity(currentUser, false);
         const localProfile = loadCalibrationRecordFromStorage(activeIdentity)?.profile || null;
+        const rawCloudPos = [
+          (cloudProfile as { brandIdentity?: { positioning?: string } } | null | undefined)
+            ?.brandIdentity?.positioning || '',
+          cloudProfile?.aiContext?.positioningStatement || '',
+        ].join(' ');
+        const hadLegacyCreatorPlaceholder =
+          /(?:^|[^\w])@creator\b/i.test(rawCloudPos) ||
+          /\.\s+get\s+clear\s+results\b/i.test(rawCloudPos);
         const cleanCloud = cloudProfile ? sanitizeCreatorProfilePayload(cloudProfile) : null;
         const merged = mergeCalibrationProfiles(localProfile, cleanCloud);
         if (merged) {
@@ -4226,8 +4396,10 @@ export default function App() {
           setCreatorProfile(stamped);
           saveCalibrationRecordToStorage(activeIdentity, stamped);
           if (
-            hasResolvedOnboarding(stamped) &&
-            (!cleanCloud || (stamped.onboardingCompletedAt && !cleanCloud.onboardingCompletedAt))
+            (hasResolvedOnboarding(stamped) &&
+              (!cleanCloud ||
+                (stamped.onboardingCompletedAt && !cleanCloud.onboardingCompletedAt))) ||
+            hadLegacyCreatorPlaceholder
           ) {
             saveCreatorProfileToCloud(uid, stamped).catch(() => {});
           }
@@ -4266,8 +4438,9 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     void refreshLocalPhotoIds();
-  }, [carouselDecks]);
+  }, [carouselDecks, canProbeSystemHealth]);
 
   const imageSyncSummary = useMemo(
     () => computeImageSyncSummary(carouselDecks, cloudPhotoIds, localPhotoIds),
@@ -4432,6 +4605,7 @@ export default function App() {
 
   // Granular compressed localStorage sync for scripts (minimizes memory & write churn on low-end mobile devices)
   const flushScriptsToLocalStorage = (scriptsToSync: ScriptBlueprint[]) => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     const result = syncScriptsToStorage(
       window.localStorage,
       scriptsToSync,
@@ -4443,6 +4617,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     const prevIds = scriptStorageOrderedIdsRef.current;
     const isStructuralChange =
       prevIds.length !== savedScripts.length ||
@@ -4466,6 +4641,7 @@ export default function App() {
   // Guarantee any pending debounced script edit is flushed cleanly before tab close or mobile backgrounding
   useEffect(() => {
     const handleFlush = () => {
+      if (!canPersistWorkspaceLocallyRef.current) return;
       flushScriptsToLocalStorage(savedScriptsRef.current);
     };
     const handleVisibilityChange = () => {
@@ -4484,31 +4660,38 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     window.localStorage.setItem(STORAGE_KEYS.styles, JSON.stringify(styleProfiles));
   }, [styleProfiles]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     window.localStorage.setItem(STORAGE_KEYS.activeStyle, JSON.stringify(activeStyleId));
   }, [activeStyleId]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     window.localStorage.setItem(STORAGE_KEYS.brainstorms, JSON.stringify(brainstormHistory));
   }, [brainstormHistory]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     window.localStorage.setItem(STORAGE_KEYS.exports, JSON.stringify(exportHistory));
   }, [exportHistory]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     window.localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(chatThreads));
   }, [chatThreads]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     const metadataOnly = musicTracks.map(({ audioDataUrl: _audio, ...rest }) => rest);
     window.localStorage.setItem(STORAGE_KEYS.tracks, JSON.stringify(metadataOnly));
   }, [musicTracks]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       const extractedAll: Array<{ id: string; blueprintId: string; dataUrl: string }> = [];
       const strippedHistory = savedAnalyses.slice(0, 20).map((item) => {
@@ -4529,6 +4712,7 @@ export default function App() {
   }, [savedAnalyses]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEYS.notes,
@@ -4540,6 +4724,7 @@ export default function App() {
   }, [ideaNotes]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.calendarTasks, JSON.stringify(calendarTasks));
     } catch {
@@ -4548,6 +4733,7 @@ export default function App() {
   }, [calendarTasks]);
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       window.localStorage.setItem(STORAGE_KEYS.browserAlerts, JSON.stringify(browserAlertsEnabled));
     } catch {
@@ -4773,12 +4959,15 @@ export default function App() {
     dayNumber: number;
     seriesTotal: number;
     targetDurationSeconds: number;
+    styleId?: string;
   }) => {
     setIsGeneratingQuick(true);
     try {
+      const selectedStyle =
+        (payload.styleId && styleProfiles.find((p) => p.id === payload.styleId)) || activeStyle;
       const effectiveTargetSeconds = resolvePitchTargetDurationSeconds({
         selectedDurationSeconds: payload.targetDurationSeconds,
-        styleTargetSeconds: activeStyle.targetDurationSeconds,
+        styleTargetSeconds: selectedStyle.targetDurationSeconds,
         fallbackSeconds: 50,
       });
       const res = await aiFetch('/api/scripts/generate', {
@@ -4791,7 +4980,7 @@ export default function App() {
           seriesTotal: payload.seriesTotal,
           seriesModeEnabled: productionSettings.seriesModeEnabled,
           targetDurationSeconds: effectiveTargetSeconds,
-          styleDNA: activeStyle,
+          styleDNA: selectedStyle,
           referenceSummary: buildReferenceSummary(),
           performanceContext: performanceInsights.promptDigest || undefined,
           ecoMode: ultraEcoMode,
@@ -5738,9 +5927,11 @@ export default function App() {
   const handleGoogleSignOut = async (options?: { skipRemoteRevoke?: boolean }) => {
     if (isSigningOutRef.current) return;
     isSigningOutRef.current = true;
+    // Immediately freeze all localStorage/IndexedDB persistence effects before mutating state
+    canPersistWorkspaceLocallyRef.current = false;
     try {
       // Synchronously purge Supabase localStorage/sessionStorage auth keys, ALL private user
-      // storage keys (cutline_*, youtumax_*, mr_*), and IndexedDB FIRST so an immediate
+      // storage keys (cutline_*, youtumax_*, mr_*, sb-*), and IndexedDB FIRST so an immediate
       // reload or storage audit never finds lingering user state or resurrects the session.
       purgeBrowserSupabaseAuthStorage();
       currentUserIdRef.current = null;
@@ -5762,8 +5953,18 @@ export default function App() {
       // Isolate local state so switching accounts on a shared phone/laptop never leaks previous drafts
       resetWorkspaceToCleanStarter({ clearLocalStorage: true });
       clearAllUserLocalStorageKeys();
-      void deleteCarouselPhotoDb();
+      // Reset URL query params cleanly to `/`
+      if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
+        try {
+          window.history.replaceState(null, '', '/');
+        } catch {
+          // ignore sandbox history limits
+        }
+      }
+      await purgeCarouselPhotoDb();
       await logout({ skipRemoteRevoke: Boolean(options?.skipRemoteRevoke) });
+      // Final synchronous sweep after remote revoke in case any async callback touched storage
+      clearAllUserLocalStorageKeys();
     } finally {
       isSigningOutRef.current = false;
     }
@@ -6513,6 +6714,7 @@ export default function App() {
   });
 
   useEffect(() => {
+    if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       localStorage.setItem('cutline_ai_board_custom_prompts_v1', JSON.stringify(sharedCustomPrompts));
     } catch {
@@ -6551,14 +6753,19 @@ export default function App() {
           lastError?: string | null;
         };
         const pending = Number(payload.pendingCount || 0);
-        setIgPulseState((prev) =>
-          mergeCachedEnrichedMetrics(prev, payload.metrics || {}, {
+        setIgPulseState((prev) => {
+          const hydrated = mergeCachedEnrichedMetrics(prev, payload.metrics || {}, {
             clearStalePending: pending === 0,
             extraProfilePosts: Array.isArray(payload.profilePosts)
               ? payload.profilePosts
               : undefined,
-          })
-        );
+            fallbackUsername: cleanUser || undefined,
+          });
+          if (hydrated === prev) return prev;
+          return cloudReelContextsRef.current.length > 0
+            ? mergeCloudReelContextsIntoPulseState(hydrated, cloudReelContextsRef.current)
+            : hydrated;
+        });
         if (payload.lastError && pending === 0) {
           setIgPulseError(payload.lastError);
         }
@@ -6672,12 +6879,16 @@ export default function App() {
       if (!res.ok || !data.snapshot || !data.analysis) {
         throw new Error(data.error || 'Could not pull Instagram Daily Pulse.');
       }
-      setIgPulseState((prev) =>
-        mergeCloudReelContextsIntoPulseState(
+      setIgPulseState((prev) => {
+        const nextPulse = mergeCloudReelContextsIntoPulseState(
           mergeDailyPulseResult(prev, data.snapshot!, data.analysis!),
           cloudReelContextsRef.current
-        )
-      );
+        );
+        persistWorkspaceDebounced({
+          instagramPulse: sanitizeInstagramPulseForCloud(nextPulse),
+        });
+        return nextPulse;
+      });
 
       // Distill new Bright Data top-performing / underperforming signals into Self-Cleaning Creator Memory
       const brightDataSignals = extractBrightDataSignalsForMemory({
@@ -6726,25 +6937,44 @@ export default function App() {
     }
   };
 
-  // On page load and when Firebase auth resolves: NEVER scrape Instagram — only read cached background-enriched DB metrics.
+  // On page load and when auth / Creator DNA handle resolves: NEVER scrape Instagram — only read cached background-enriched DB metrics.
+  const connectedPulseHandle = useMemo(() => {
+    return (
+      extractInstagramUsername(igPulseState.latestSnapshot?.username) ||
+      extractInstagramUsername(igPulseState.instagramUrlOrHandle) ||
+      extractInstagramUsername(creatorProfile?.instagramHandle) ||
+      extractInstagramUsername(creatorProfile?.aiContext?.creatorHandle) ||
+      extractInstagramUsername(extractSharedInstagramHandle(aiBoardBrands, activeAiBrandId))
+    );
+  }, [
+    igPulseState.latestSnapshot?.username,
+    igPulseState.instagramUrlOrHandle,
+    creatorProfile?.instagramHandle,
+    creatorProfile?.aiContext?.creatorHandle,
+    aiBoardBrands,
+    activeAiBrandId,
+  ]);
+
   useEffect(() => {
     const authBucketKey = syncedUid || googleUser?.uid || '__guest__';
-    if (igAutoSyncAttemptedRef.current && igHydratedBucketRef.current === authBucketKey) {
+    const hydrationKey = `${authBucketKey}:${connectedPulseHandle || '__none__'}`;
+    if (igAutoSyncAttemptedRef.current && igHydratedBucketRef.current === hydrationKey) {
+      return;
+    }
+    const storedCodes = (igPulseState.latestSnapshot?.recentPosts || []).map((p) => p.shortcode);
+    const storedUsername = igPulseState.latestSnapshot?.username || connectedPulseHandle;
+    if (storedCodes.length === 0 && !storedUsername) {
       return;
     }
     igAutoSyncAttemptedRef.current = true;
-    igHydratedBucketRef.current = authBucketKey;
-    const storedCodes = (igPulseState.latestSnapshot?.recentPosts || []).map((p) => p.shortcode);
-    const storedUsername = igPulseState.latestSnapshot?.username;
-    if (storedCodes.length > 0 || storedUsername) {
-      void hydrateCachedInstagramMetrics(storedCodes, storedUsername).then((pending: number) => {
-        if (pending > 0) {
-          startIgMetricsPolling(storedCodes, 4000, storedUsername);
-        }
-      });
-    }
+    igHydratedBucketRef.current = hydrationKey;
+    void hydrateCachedInstagramMetrics(storedCodes, storedUsername).then((pending: number) => {
+      if (pending > 0) {
+        startIgMetricsPolling(storedCodes, 4000, storedUsername);
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncedUid, googleUser?.uid]);
+  }, [syncedUid, googleUser?.uid, connectedPulseHandle]);
 
   const handleScheduleIgPulseReminder = (reminder: InstagramPulseReminder) => {
     handleCreateCalendarTask({
@@ -9377,9 +9607,12 @@ export default function App() {
     adjustmentInstructions: string;
     targetDurationSeconds: number;
     mode: 'replace' | 'copy';
+    styleId?: string;
   }) => {
     setIsRevisingScript(true);
     try {
+      const selectedStyle =
+        (params.styleId && styleProfiles.find((p) => p.id === params.styleId)) || activeStyle;
       const payload = buildScriptRevisionPayload({
         script: params.script,
         adjustmentInstructions: params.adjustmentInstructions,
@@ -9392,7 +9625,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...payload,
-          styleDNA: activeStyle,
+          styleDNA: selectedStyle,
           performanceContext: performanceInsights.promptDigest || undefined,
           ecoMode: ultraEcoMode,
         }),
@@ -10067,13 +10300,45 @@ export default function App() {
   };
 
   const handleAddStyleProfile = (profile: StyleDNA) => {
-    setStyleProfiles((prev) => [profile, ...prev]);
+    setStyleProfiles((prev) => ensureBuiltInStyleProfiles([profile, ...prev]));
     if (googleUser?.emailVerified) {
       trackCloudWrite(
         'styles',
         profile.id,
         saveStyleToCloud(googleUser.uid, profile),
         'Failed to save style profile to cloud.'
+      );
+    }
+  };
+
+  const handleUpdateStyleProfile = (profile: StyleDNA) => {
+    if (isBuiltInStyleId(profile.id)) return;
+    setStyleProfiles((prev) =>
+      prev.map((item) => (item.id === profile.id ? profile : item))
+    );
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'styles',
+        profile.id,
+        saveStyleToCloud(googleUser.uid, profile),
+        'Failed to update style profile in cloud.'
+      );
+    }
+  };
+
+  const handleDeleteStyleProfile = (styleId: string) => {
+    if (isBuiltInStyleId(styleId)) return;
+    setStyleProfiles((prev) => prev.filter((item) => item.id !== styleId));
+    if (activeStyleId === styleId) {
+      setActiveStyleId(DEFAULT_STYLE_DNA.id);
+      persistWorkspaceDebounced({ activeStyleId: DEFAULT_STYLE_DNA.id });
+    }
+    if (googleUser?.emailVerified) {
+      trackCloudWrite(
+        'styles',
+        styleId,
+        deleteStyleFromCloud(googleUser.uid, styleId),
+        'Failed to delete style profile from cloud.'
       );
     }
   };
@@ -11955,6 +12220,8 @@ export default function App() {
       onRecordExport={handleRecordExport}
       onSelectStyle={handleSelectStyleProfile}
       onAddStyleProfile={handleAddStyleProfile}
+      onUpdateStyleProfile={handleUpdateStyleProfile}
+      onDeleteStyleProfile={handleDeleteStyleProfile}
       onCloneToStudio={handleCloneReferenceToStudio}
       onBrainstormFromReference={handleBrainstormFromReference}
       examplePackLoaded={examplePackLoaded}
@@ -11989,17 +12256,22 @@ export default function App() {
       onOpenHookInStudio={({
         subject,
         variation,
-        sourceTemplate,
         category,
         productionFormat,
       }) => {
         const isSilent = productionFormat === 'cinematic_visual';
+        const formattedMeta = formatHookBankScriptMeta({
+          subject,
+          hookText: variation.hookText,
+          styleLabel: variation.style,
+          category,
+        });
         const readyPayload: ReadyProjectPayload = {
           hasValidDeliverable: true,
-          title: `${subject.slice(0, 48)} (${variation.style})`,
+          title: formattedMeta.title,
           productionFormat,
           platforms: ['instagram', 'tiktok', 'youtube'],
-          summaryLine: `Adapted from Vault Hook Bank (${category}): ${sourceTemplate}`,
+          summaryLine: formattedMeta.goal,
           audioDirection: variation.audioCue,
           totalDurationSec: 20,
           cameraGearUsed:
@@ -12372,7 +12644,9 @@ export default function App() {
         onSelectSubTab={handleSelectWorkspaceSubTab}
         onSelectDockItem={handleSelectFloatingDockItem}
         discoverTrackedMode={discoverTrackedMode}
+        studioScriptsMode={studioScriptsMode}
         pipelineMode={pipelineMode}
+        isAdmin={isAdmin}
         onOpenQuickNote={() => setQuickNoteOpen(true)}
         onToggleAiAgent={() => {
           if (isStudioAiAgent) {
@@ -12944,7 +13218,8 @@ export default function App() {
                 : ''
             }`}
           >
-            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
+            {/* Mobile-only Script Editor | Brainstorm | Storyboard sub-strip (< 768px untouched); desktop uses dedicated left dock icons */}
+            <div className="md:hidden max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none shrink-0">
               {(
                 [
                   { id: 'scripts', label: 'Script Editor' },
@@ -12998,36 +13273,124 @@ export default function App() {
               />
             ) : studioScriptsMode === 'storyboard' ? (
               <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-                <StoryboardStudioView
-                  boards={productionBoards}
-                  activeBoardId={activeBoardId}
-                  scripts={savedScripts}
-                  ultraEcoMode={ultraEcoMode}
-                  onSelectBoard={(id) => {
-                    setActiveBoardId(id);
-                    const bd = productionBoards.find((b) => b.id === id);
-                    if (bd) {
-                      recordResumeActivity(
-                        'storyboard',
-                        bd.title || 'Production Board',
-                        'Continue Storyboard',
-                        bd.id
-                      );
-                    }
-                  }}
-                  onSaveBoard={handleSaveProductionBoard}
-                  onDeleteBoard={handleDeleteProductionBoard}
-                  onCreateBlankBoard={handleCreateBlankBoard}
-                  onGenerateBoardFromScript={handleGenerateBoardFromScript}
-                  onOpenLinkedScript={(scriptId) => {
-                    if (savedScripts.some((s) => s.id === scriptId)) {
-                      handleSelectScript(scriptId, true);
-                    }
-                    setStudioScriptsMode('scripts');
-                    navigateTab('studio', { studioScreen: 'editor' });
-                  }}
-                  onOpenSceneDirector={() => navigateTab('aiboard')}
-                />
+                {(() => {
+                  const nonArchivedScripts = [...savedScripts]
+                    .filter((s) => !s.archived)
+                    .sort((a, b) =>
+                      String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+                    );
+                  const defaultPickerId =
+                    (activeScriptId &&
+                      nonArchivedScripts.some((s) => s.id === activeScriptId) &&
+                      activeScriptId) ||
+                    nonArchivedScripts[0]?.id ||
+                    '';
+                  const effectivePickerId =
+                    (storyboardPickerScriptId &&
+                      nonArchivedScripts.some((s) => s.id === storyboardPickerScriptId) &&
+                      storyboardPickerScriptId) ||
+                    defaultPickerId;
+                  const pickedScript =
+                    nonArchivedScripts.find((s) => s.id === effectivePickerId) || null;
+
+                  return (
+                    <div
+                      data-testid="desktop-storyboard-script-bar"
+                      className="hidden md:flex items-center justify-between gap-3 max-w-6xl w-full mx-auto px-4 sm:px-6 py-2.5 shrink-0"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.1em] text-amber-400 shrink-0">
+                          <Clapperboard className="w-3.5 h-3.5" />
+                          <span>Script Source</span>
+                        </span>
+                        {nonArchivedScripts.length > 0 ? (
+                          <>
+                            <select
+                              aria-label="Select script for storyboard"
+                              data-testid="storyboard-script-picker"
+                              value={effectivePickerId}
+                              onChange={(e) => setStoryboardPickerScriptId(e.target.value)}
+                              className="max-w-[320px] min-w-[200px] h-8 px-2.5 rounded-lg border border-white/[0.1] bg-[#111419] text-xs text-[#F8FAFC] focus:border-amber-500/60 focus:outline-none truncate cursor-pointer"
+                            >
+                              {nonArchivedScripts.map((s) => (
+                                <option key={s.id} value={s.id}>
+                                  {s.title || 'Untitled Script'}
+                                </option>
+                              ))}
+                            </select>
+                            {pickedScript && (
+                              <button
+                                type="button"
+                                data-testid="storyboard-load-script-btn"
+                                onClick={() => handleOpenStoryboardForScript(pickedScript)}
+                                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                              >
+                                <span>Open Script Board</span>
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-xs text-[#A1A1AA]">
+                            No scripts drafted yet — start one in Studio or build a blank board below.
+                          </span>
+                        )}
+                      </div>
+
+                      {nonArchivedScripts.length === 0 && (
+                        <button
+                          type="button"
+                          data-testid="storyboard-topbar-create-script-btn"
+                          onClick={() => {
+                            setStudioScriptsMode('scripts');
+                            handleSelectWorkspaceSubTab('studio', 'scripts');
+                          }}
+                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors shrink-0"
+                        >
+                          <span>Create Script in Studio &rarr;</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                <div className="flex-1 min-h-0 flex flex-col overflow-hidden md:max-w-6xl md:w-full md:mx-auto md:px-4 md:pb-4">
+                  <div className="flex-1 min-h-0 flex flex-col overflow-hidden md:rounded-xl md:border md:border-white/[0.08]">
+                    <StoryboardStudioView
+                      boards={productionBoards}
+                      activeBoardId={activeBoardId}
+                      scripts={savedScripts}
+                      ultraEcoMode={ultraEcoMode}
+                      onSelectBoard={(id) => {
+                        setActiveBoardId(id);
+                        const bd = productionBoards.find((b) => b.id === id);
+                        if (bd) {
+                          recordResumeActivity(
+                            'storyboard',
+                            bd.title || 'Production Board',
+                            'Continue Storyboard',
+                            bd.id
+                          );
+                        }
+                      }}
+                      onSaveBoard={handleSaveProductionBoard}
+                      onDeleteBoard={handleDeleteProductionBoard}
+                      onCreateBlankBoard={handleCreateBlankBoard}
+                      onGenerateBoardFromScript={handleGenerateBoardFromScript}
+                      onOpenLinkedScript={(scriptId) => {
+                        if (savedScripts.some((s) => s.id === scriptId)) {
+                          handleSelectScript(scriptId, true);
+                        }
+                        setStudioScriptsMode('scripts');
+                        navigateTab('studio', { studioScreen: 'editor' });
+                      }}
+                      onOpenSceneDirector={() => navigateTab('aiboard')}
+                      onCreateScriptInStudio={() => {
+                        setStudioScriptsMode('scripts');
+                        handleSelectWorkspaceSubTab('studio', 'scripts');
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
             ) : (
               <ScriptStudioView
@@ -13043,6 +13406,8 @@ export default function App() {
                   navigateTab('library', { libraryTab: 'docs' });
                 }}
                 activeStyle={activeStyle}
+                styleProfiles={styleProfiles}
+                onSelectStyle={handleSelectStyleProfile}
                 isGeneratingQuick={isGeneratingQuick}
                 ultraEcoMode={ultraEcoMode}
                 carouselDecks={carouselDecks}
@@ -13400,19 +13765,24 @@ export default function App() {
               onExitGuest={() => handleExitGuestMode('manual')}
               onOpenSettings={() => setSettingsModalOpen(true)}
               onDownloadBackup={() => handleDownloadWorkspaceBackup()}
-              onOpenSystemStatus={() => handleSelectWorkspaceSubTab('dna', 'system-status')}
+              canViewSystemStatus={isAdmin}
+              onOpenSystemStatus={
+                isAdmin ? () => handleSelectWorkspaceSubTab('dna', 'system-status') : undefined
+              }
             />
           </div>
         )}
 
-        {activeSection === 'dna' && activeSubTabs.dna === 'system-status' && (
+        {isAdmin && activeSection === 'dna' && activeSubTabs.dna === 'system-status' && (
           <div key="dna-system-status" className="animate-view-enter">
             <SystemStatusView
               health={systemHealth}
               loading={systemHealthLoading}
+              syncingKeys={systemHealthSyncingKeys}
               error={systemHealthError}
               status={systemStatus}
               onRefresh={() => void refreshSystemHealth()}
+              onSyncScrapeCreatorsKeys={syncScrapeCreatorsKeys}
             />
           </div>
         )}
@@ -13611,6 +13981,7 @@ export default function App() {
         scripts={savedScripts.filter((s) => !s.archived)}
         cachedReels={quickJumpReels}
         trackedCreators={quickJumpCreators}
+        canViewSystemStatus={isAdmin}
       />
 
       {playingJumpReel && (

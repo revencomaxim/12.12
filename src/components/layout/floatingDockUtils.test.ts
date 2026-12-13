@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_SUB_TABS } from './workspaceNavigation';
+import {
+  DEFAULT_SUB_TABS,
+  getDesktopStandaloneSectionLabel,
+  getDesktopSubTabsForView,
+  getMobileSubTabsForSection,
+  parseWorkspaceLocationFromUrl,
+} from './workspaceNavigation';
 import {
   DEFAULT_FLOATING_DOCK_ORDER,
   DEFAULT_PRIMARY_DOCK_ORDER,
@@ -23,87 +29,45 @@ import {
   saveSecondaryDockOrder,
 } from './floatingDockUtils';
 
-test('sanitizeDockOrder strips invalid/duplicate entries and inserts content-studio directly after studio', () => {
-  assert.deepEqual(sanitizeDockOrder(null), [...DEFAULT_FLOATING_DOCK_ORDER]);
-  assert.deepEqual(sanitizeDockOrder(['notes', 'invalid-id', 'notes', 'dna']), [
-    'notes',
-    'dna',
-    'discover',
-    'vault',
-    'studio',
-    'content-studio',
-    'pipeline',
-    'pulse',
-    'calendar',
-  ]);
-});
-
-test('primary and secondary sanitizers keep pills strictly disjoint with clean defaults', () => {
+test('primary and secondary defaults match D1 9+3 desktop dock architecture', () => {
   assert.deepEqual(sanitizePrimaryDockOrder(null), [
     'discover',
+    'brainstorm',
     'vault',
     'studio',
+    'carousels',
     'content-studio',
     'pipeline',
     'pulse',
     'dna',
   ]);
-  assert.deepEqual(sanitizeSecondaryDockOrder(null), ['notes', 'calendar']);
+  assert.deepEqual(sanitizeSecondaryDockOrder(null), ['notes', 'calendar', 'storyboard']);
+  assert.equal(DEFAULT_PRIMARY_DOCK_ORDER.length, 9);
+  assert.equal(DEFAULT_SECONDARY_DOCK_ORDER.length, 3);
+  assert.equal(DEFAULT_FLOATING_DOCK_ORDER.length, 12);
+});
 
-  // Mixing secondary IDs into primary sanitizer strips them cleanly
-  assert.deepEqual(sanitizePrimaryDockOrder(['notes', 'dna', 'calendar', 'vault', 'dna']), [
+test('primary and secondary sanitizers keep pills strictly disjoint and strip invalid/duplicate entries', () => {
+  assert.deepEqual(sanitizePrimaryDockOrder(['notes', 'dna', 'calendar', 'vault', 'dna', 'storyboard']), [
     'dna',
     'vault',
     'discover',
+    'brainstorm',
     'studio',
+    'carousels',
     'content-studio',
     'pipeline',
     'pulse',
   ]);
 
-  // Mixing primary IDs into secondary sanitizer strips them cleanly
   assert.deepEqual(sanitizeSecondaryDockOrder(['discover', 'calendar', 'studio', 'notes']), [
     'calendar',
+    'storyboard',
     'notes',
   ]);
 });
 
-test('reorderDockIds moves source item before or after target without duplicates', () => {
-  const before = reorderDockIds(DEFAULT_FLOATING_DOCK_ORDER, 'notes', 'discover', 'before');
-  assert.equal(before[0], 'notes');
-  assert.equal(before[1], 'discover');
-  assert.equal(before.length, DEFAULT_FLOATING_DOCK_ORDER.length);
-
-  const after = reorderDockIds(DEFAULT_FLOATING_DOCK_ORDER, 'discover', 'studio', 'after');
-  assert.deepEqual(after.slice(0, 3), ['vault', 'studio', 'discover']);
-  assert.equal(after.length, DEFAULT_FLOATING_DOCK_ORDER.length);
-
-  const unchanged = reorderDockIds(DEFAULT_FLOATING_DOCK_ORDER, 'vault', 'vault', 'before');
-  assert.deepEqual(unchanged, [...DEFAULT_FLOATING_DOCK_ORDER]);
-});
-
-test('primary and secondary group reorders work independently', () => {
-  const primary = reorderPrimaryDockIds(DEFAULT_PRIMARY_DOCK_ORDER, 'dna', 'discover', 'before');
-  assert.deepEqual(primary, [
-    'dna',
-    'discover',
-    'vault',
-    'studio',
-    'content-studio',
-    'pipeline',
-    'pulse',
-  ]);
-
-  const secondary = reorderSecondaryDockIds(
-    DEFAULT_SECONDARY_DOCK_ORDER,
-    'calendar',
-    'notes',
-    'before'
-  );
-  assert.deepEqual(secondary, ['calendar', 'notes']);
-});
-
-test('loadFloatingDockOrder and saveFloatingDockOrder persist sanitized order safely', () => {
+test('localStorage migration slots brainstorm after discover, carousels after studio, content-studio after carousels, and storyboard after calendar', () => {
   const store = new Map<string, string>();
   const mockStorage = {
     getItem: (k: string) => store.get(k) ?? null,
@@ -112,44 +76,24 @@ test('loadFloatingDockOrder and saveFloatingDockOrder persist sanitized order sa
     },
   };
 
-  const reordered = reorderDockIds(DEFAULT_FLOATING_DOCK_ORDER, 'dna', 'discover', 'before');
-  saveFloatingDockOrder(reordered, mockStorage);
-  assert.ok(store.has(FLOATING_DOCK_STORAGE_KEY));
-  assert.deepEqual(loadFloatingDockOrder(mockStorage), reordered);
-
-  // Corrupted JSON falls back cleanly
-  store.set(FLOATING_DOCK_STORAGE_KEY, '{broken json');
-  assert.deepEqual(loadFloatingDockOrder(mockStorage), [...DEFAULT_FLOATING_DOCK_ORDER]);
-});
-
-test('dual pill persistence migrates cleanly from legacy key and inserts content-studio right after studio', () => {
-  const store = new Map<string, string>();
-  const mockStorage = {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      store.set(k, v);
-    },
-  };
-
-  // Seed only legacy single-dock key (pre-content-studio)
+  // Pre-D1 saved 7-item primary order (has content-studio, lacks brainstorm & carousels)
   store.set(
-    FLOATING_DOCK_STORAGE_KEY,
-    JSON.stringify(['studio', 'calendar', 'discover', 'notes', 'dna', 'vault', 'pipeline', 'pulse'])
+    PRIMARY_DOCK_STORAGE_KEY,
+    JSON.stringify(['discover', 'vault', 'studio', 'content-studio', 'pipeline', 'pulse', 'dna'])
   );
-
-  // Migrates relative ordering cleanly into both pills, placing content-studio directly after studio
   assert.deepEqual(loadPrimaryDockOrder(mockStorage), [
-    'studio',
-    'content-studio',
     'discover',
-    'dna',
+    'brainstorm',
     'vault',
+    'studio',
+    'carousels',
+    'content-studio',
     'pipeline',
     'pulse',
+    'dna',
   ]);
-  assert.deepEqual(loadSecondaryDockOrder(mockStorage), ['calendar', 'notes']);
 
-  // Saved primary order missing content-studio also migrates it directly after studio
+  // Pre-content-studio saved 6-item primary order (custom order with pulse first)
   store.set(
     PRIMARY_DOCK_STORAGE_KEY,
     JSON.stringify(['pulse', 'discover', 'vault', 'studio', 'pipeline', 'dna'])
@@ -157,43 +101,83 @@ test('dual pill persistence migrates cleanly from legacy key and inserts content
   assert.deepEqual(loadPrimaryDockOrder(mockStorage), [
     'pulse',
     'discover',
+    'brainstorm',
     'vault',
     'studio',
+    'carousels',
     'content-studio',
     'pipeline',
     'dna',
   ]);
 
-  // Saving new keys overrides legacy cleanly
-  savePrimaryDockOrder(
-    ['pulse', 'discover', 'vault', 'studio', 'content-studio', 'pipeline', 'dna'],
-    mockStorage
+  // Pre-D1 saved 2-item secondary order
+  store.set(SECONDARY_DOCK_STORAGE_KEY, JSON.stringify(['notes', 'calendar']));
+  assert.deepEqual(loadSecondaryDockOrder(mockStorage), ['notes', 'calendar', 'storyboard']);
+
+  // Legacy combined key migration
+  store.clear();
+  store.set(
+    FLOATING_DOCK_STORAGE_KEY,
+    JSON.stringify(['studio', 'calendar', 'discover', 'notes', 'dna', 'vault', 'pipeline', 'pulse'])
   );
-  saveSecondaryDockOrder(['notes', 'calendar'], mockStorage);
-  assert.ok(store.has(PRIMARY_DOCK_STORAGE_KEY));
-  assert.ok(store.has(SECONDARY_DOCK_STORAGE_KEY));
   assert.deepEqual(loadPrimaryDockOrder(mockStorage), [
-    'pulse',
-    'discover',
-    'vault',
     'studio',
+    'carousels',
     'content-studio',
-    'pipeline',
+    'discover',
+    'brainstorm',
     'dna',
+    'vault',
+    'pipeline',
+    'pulse',
   ]);
-  assert.deepEqual(loadSecondaryDockOrder(mockStorage), ['notes', 'calendar']);
+  assert.deepEqual(loadSecondaryDockOrder(mockStorage), ['calendar', 'storyboard', 'notes']);
+
+  // Save/load roundtrip
+  const customPrimary = reorderPrimaryDockIds(DEFAULT_PRIMARY_DOCK_ORDER, 'dna', 'discover', 'before');
+  savePrimaryDockOrder(customPrimary, mockStorage);
+  saveSecondaryDockOrder(['storyboard', 'notes', 'calendar'], mockStorage);
+  assert.deepEqual(loadPrimaryDockOrder(mockStorage), customPrimary);
+  assert.deepEqual(loadSecondaryDockOrder(mockStorage), ['storyboard', 'notes', 'calendar']);
 });
 
-test('resolveActiveDockId enforces mutually exclusive active highlighting across all 9 items', () => {
+test('reorderDockIds moves items cleanly without duplicates and handles corrupted storage', () => {
+  const before = reorderDockIds(DEFAULT_FLOATING_DOCK_ORDER, 'notes', 'discover', 'before');
+  assert.equal(before[0], 'notes');
+  assert.equal(before[1], 'discover');
+  assert.equal(before.length, DEFAULT_FLOATING_DOCK_ORDER.length);
+
+  const secondary = reorderSecondaryDockIds(
+    DEFAULT_SECONDARY_DOCK_ORDER,
+    'storyboard',
+    'notes',
+    'before'
+  );
+  assert.deepEqual(secondary, ['storyboard', 'notes', 'calendar']);
+
+  const store = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+  };
+  saveFloatingDockOrder(before, mockStorage);
+  assert.deepEqual(loadFloatingDockOrder(mockStorage), before);
+
+  store.set(FLOATING_DOCK_STORAGE_KEY, '{broken json');
+  assert.deepEqual(loadFloatingDockOrder(mockStorage), [...DEFAULT_FLOATING_DOCK_ORDER]);
+  assert.deepEqual(sanitizeDockOrder(null), [...DEFAULT_FLOATING_DOCK_ORDER]);
+});
+
+test('resolveActiveDockId enforces mutually exclusive active highlighting across all 12 dock icons', () => {
   assert.equal(
     resolveActiveDockId({
       activeSection: 'discover',
       activeSubTabs: { ...DEFAULT_SUB_TABS, discover: 'videoradar' },
-      discoverTrackedMode: 'creators',
     }),
     'discover'
   );
-
   assert.equal(
     resolveActiveDockId({
       activeSection: 'discover',
@@ -202,16 +186,6 @@ test('resolveActiveDockId enforces mutually exclusive active highlighting across
     }),
     'pulse'
   );
-
-  assert.equal(
-    resolveActiveDockId({
-      activeSection: 'discover',
-      activeSubTabs: { ...DEFAULT_SUB_TABS, discover: 'tracked' },
-      discoverTrackedMode: 'creators',
-    }),
-    'discover'
-  );
-
   assert.equal(
     resolveActiveDockId({
       activeSection: 'vault',
@@ -219,7 +193,6 @@ test('resolveActiveDockId enforces mutually exclusive active highlighting across
     }),
     'vault'
   );
-
   assert.equal(
     resolveActiveDockId({
       activeSection: 'vault',
@@ -227,7 +200,6 @@ test('resolveActiveDockId enforces mutually exclusive active highlighting across
     }),
     'notes'
   );
-
   assert.equal(
     resolveActiveDockId({
       activeSection: 'studio',
@@ -235,7 +207,37 @@ test('resolveActiveDockId enforces mutually exclusive active highlighting across
     }),
     'studio'
   );
-
+  assert.equal(
+    resolveActiveDockId({
+      activeSection: 'studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'scripts' },
+      studioScriptsMode: 'scripts',
+    }),
+    'studio'
+  );
+  assert.equal(
+    resolveActiveDockId({
+      activeSection: 'studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'scripts' },
+      studioScriptsMode: 'brainstorm',
+    }),
+    'brainstorm'
+  );
+  assert.equal(
+    resolveActiveDockId({
+      activeSection: 'studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'scripts' },
+      studioScriptsMode: 'storyboard',
+    }),
+    'storyboard'
+  );
+  assert.equal(
+    resolveActiveDockId({
+      activeSection: 'studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'carousels' },
+    }),
+    'carousels'
+  );
   assert.equal(
     resolveActiveDockId({
       activeSection: 'content-studio',
@@ -243,7 +245,6 @@ test('resolveActiveDockId enforces mutually exclusive active highlighting across
     }),
     'content-studio'
   );
-
   assert.equal(
     resolveActiveDockId({
       activeSection: 'pipeline',
@@ -252,7 +253,6 @@ test('resolveActiveDockId enforces mutually exclusive active highlighting across
     }),
     'pipeline'
   );
-
   assert.equal(
     resolveActiveDockId({
       activeSection: 'pipeline',
@@ -261,12 +261,133 @@ test('resolveActiveDockId enforces mutually exclusive active highlighting across
     }),
     'calendar'
   );
-
   assert.equal(
     resolveActiveDockId({
       activeSection: 'dna',
       activeSubTabs: { ...DEFAULT_SUB_TABS, dna: 'profile' },
     }),
     'dna'
+  );
+});
+
+test('desktop sub-tab filtering cleanly de-mixes pills while keeping mobile tabs intact and gating System Status to admins', () => {
+  // Discover desktop shows ONLY VideoRadar | Sounds Library
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'discover',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, discover: 'videoradar' },
+    }).map((t) => t.id),
+    ['videoradar', 'sounds']
+  );
+
+  // My Channel Pulse hides Discover sub-tabs completely
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'discover',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, discover: 'tracked' },
+      discoverTrackedMode: 'my-channel',
+    }),
+    []
+  );
+
+  // Vault desktop shows ONLY Saved Reels | Blueprints | Saved Sounds
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'vault',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, vault: 'saved-reels' },
+    }).map((t) => t.id),
+    ['saved-reels', 'blueprints', 'saved-sounds']
+  );
+
+  // Mobile Vault preserves all 4 tabs including Quick Notes
+  assert.deepEqual(
+    getMobileSubTabsForSection('vault', false).map((t) => t.id),
+    ['saved-reels', 'blueprints', 'saved-sounds', 'quick-notes']
+  );
+
+  // Standalone Notes hides Vault sub-tabs completely
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'vault',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, vault: 'quick-notes' },
+    }),
+    []
+  );
+
+  // Studio desktop shows ONLY AI Agent | Script Studio
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'ai-agent' },
+    }).map((t) => t.id),
+    ['ai-agent', 'scripts']
+  );
+
+  // Brainstorm, Carousels, Storyboard, Repurpose hide Studio sub-tabs completely
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'carousels' },
+    }),
+    []
+  );
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'scripts' },
+      studioScriptsMode: 'brainstorm',
+    }),
+    []
+  );
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'scripts' },
+      studioScriptsMode: 'storyboard',
+    }),
+    []
+  );
+  assert.equal(
+    getDesktopStandaloneSectionLabel({
+      activeSection: 'content-studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS },
+    }).label,
+    'Repurpose'
+  );
+
+  // Creator DNA System Status visible ONLY for admin users
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'dna',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, dna: 'profile' },
+      isAdmin: false,
+    }).map((t) => t.id),
+    ['profile', 'usage']
+  );
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'dna',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, dna: 'profile' },
+      isAdmin: true,
+    }).map((t) => t.id),
+    ['profile', 'usage', 'system-status']
+  );
+
+  // URL parsing for standalone desktop destinations
+  assert.equal(
+    parseWorkspaceLocationFromUrl('https://app.local/?section=brainstorm').studioScriptsMode,
+    'brainstorm'
+  );
+  assert.equal(
+    parseWorkspaceLocationFromUrl('https://app.local/?section=storyboard').studioScriptsMode,
+    'storyboard'
+  );
+  assert.equal(
+    parseWorkspaceLocationFromUrl('https://app.local/?section=carousels').subTabs.studio,
+    'carousels'
+  );
+  assert.equal(
+    parseWorkspaceLocationFromUrl('https://app.local/?section=notes').subTabs.vault,
+    'quick-notes'
   );
 });

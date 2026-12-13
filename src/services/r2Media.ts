@@ -612,6 +612,7 @@ async function fetchExternalMediaBuffer(params: {
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Referer: 'https://www.instagram.com/',
         Accept: params.accept || '*/*',
       },
       maxRedirects: 5,
@@ -971,6 +972,79 @@ export async function mirrorVideoToR2(
   }
 
   return publicUrl;
+}
+
+/**
+ * Direct MP4 buffer upload helper for the background R2 video mirror queue.
+ * Reuses the existing Cloudflare Worker R2 Bridge (with Doppler 401 retry) and S3Client fallback,
+ * always writing to `videos/${shortcode}.mp4` with `video/mp4` and immutable 1-year caching.
+ */
+export async function uploadVideoBufferToR2(params: {
+  buffer: Buffer;
+  shortcode: string;
+  env?: NodeJS.ProcessEnv;
+  client?: S3Client | null;
+  fetchImpl?: typeof fetch;
+}): Promise<string | null> {
+  const cleanCode = String(params.shortcode || '').trim();
+  if (!/^[A-Za-z0-9_-]{4,40}$/.test(cleanCode)) {
+    throw new Error('Invalid Instagram shortcode for R2 video upload.');
+  }
+  if (!Buffer.isBuffer(params.buffer) || params.buffer.byteLength === 0) {
+    return null;
+  }
+
+  const env = params.env ?? process.env;
+  const cfg = getR2Config(env);
+  const safeKey = sanitizeR2Key(`videos/${cleanCode}.mp4`);
+  const publicUrl = buildR2PublicUrl(safeKey, env);
+
+  if (cfg.workerConfigured) {
+    const workerRes = await uploadBufferViaR2Worker({
+      workerBaseUrl: cfg.uploadWorkerUrl,
+      uploadSecret: cfg.uploadSecret,
+      key: safeKey,
+      body: params.buffer,
+      contentType: 'video/mp4',
+      cacheControl: IMMUTABLE_CACHE_CONTROL,
+      fetchImpl: params.fetchImpl,
+      timeoutMs: VIDEO_FETCH_TIMEOUT_MS,
+      allowDopplerFallback: !params.env || params.env === process.env,
+    });
+    if (!workerRes.ok) {
+      throw new Error(workerRes.error || `Cloudflare R2 Worker MP4 upload failed for ${safeKey}.`);
+    }
+    return publicUrl;
+  }
+
+  const client = params.client !== undefined ? params.client : getR2S3Client(env);
+  if (!client || !cfg.s3Configured) {
+    return null;
+  }
+  const tlsCircuit = getR2TlsCircuitStatus(cfg.endpoint, env);
+  if (tlsCircuit.tripped) {
+    return null;
+  }
+
+  try {
+    await client.send(
+      new PutObjectCommand({
+        Bucket: cfg.bucketName,
+        Key: safeKey,
+        Body: params.buffer,
+        ContentType: 'video/mp4',
+        CacheControl: IMMUTABLE_CACHE_CONTROL,
+      })
+    );
+    return publicUrl;
+  } catch (err) {
+    if (isR2TlsHandshakeError(err)) {
+      tripR2TlsCircuit(cfg.endpoint, err);
+      return null;
+    }
+    const details = formatR2ErrorDetails(err, cfg.bucketName);
+    throw new Error(`Cloudflare R2 MP4 upload failed: ${details.formatted}`);
+  }
 }
 
 /**

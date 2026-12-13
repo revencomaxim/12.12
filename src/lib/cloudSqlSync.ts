@@ -20,7 +20,11 @@ import {
   StyleDNA,
   VideoAnalysisResult,
 } from '../types/script';
-import type { InstagramReelContextRecord } from '../utils/instagramPulseUtils';
+import {
+  sanitizeInstagramPulseForCloud,
+  type InstagramDailyPulseState,
+  type InstagramReelContextRecord,
+} from '../utils/instagramPulseUtils';
 import { sanitizeProductionBoardForSync } from '../utils/storyboardUtils';
 import {
   saveBlueprintThumbnailsToDb,
@@ -75,6 +79,7 @@ export interface WorkspaceCloudState {
   autoImageSyncEnabled?: boolean;
   carouselFavorites?: CarouselFavorites;
   creatorMemory?: CreatorMemoryStore;
+  instagramPulse?: InstagramDailyPulseState | null;
   lastActivity: ResumeActivityRecord | null;
   exportHistory: GoogleDocExportResult[];
   updatedAt: string;
@@ -269,6 +274,10 @@ export async function saveStyleToCloud(_uid: string, style: StyleDNA): Promise<v
     id: safeId,
     updatedAt: new Date().toISOString(),
   });
+}
+
+export async function deleteStyleFromCloud(_uid: string, styleId: string): Promise<void> {
+  await deleteRecord('styles', toSafeDocId(styleId, 'style'));
 }
 
 export async function saveBrainstormToCloud(
@@ -713,6 +722,9 @@ function normalizeWorkspaceSettings(
       ...(data.creatorMemory
         ? { creatorMemory: sanitizeCreatorMemoryStore(data.creatorMemory) }
         : {}),
+      ...(data.instagramPulse
+        ? { instagramPulse: sanitizeInstagramPulseForCloud(data.instagramPulse) }
+        : {}),
       lastActivity: (data.lastActivity as ResumeActivityRecord | null) ?? null,
       exportHistory: Array.isArray(data.exportHistory)
         ? (data.exportHistory as GoogleDocExportResult[])
@@ -750,6 +762,9 @@ function normalizeWorkspaceSettings(
     }),
     ...(data.creatorMemory
       ? { creatorMemory: sanitizeCreatorMemoryStore(data.creatorMemory) }
+      : {}),
+    ...(data.instagramPulse
+      ? { instagramPulse: sanitizeInstagramPulseForCloud(data.instagramPulse) }
       : {}),
     lastActivity: (data.lastActivity as ResumeActivityRecord | null) ?? null,
     exportHistory: Array.isArray(data.exportHistory)

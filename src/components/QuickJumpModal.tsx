@@ -37,6 +37,7 @@ interface QuickJumpModalProps {
   scripts: ScriptBlueprint[];
   cachedReels?: GlobalReelItem[];
   trackedCreators?: GlobalCreatorItem[];
+  canViewSystemStatus?: boolean;
 }
 
 interface QuickJumpEntry {
@@ -59,6 +60,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
   scripts,
   cachedReels = [],
   trackedCreators = [],
+  canViewSystemStatus = false,
 }) => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -134,14 +136,18 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
         icon: UserCheck,
         onSelect: () => onNavigateTab('profile'),
       },
-      {
-        id: 'view-status',
-        group: 'Views & Tools',
-        title: 'System Status',
-        subtitle: 'Live Supabase, Cloudflare R2, ScrapeCreators & AI diagnostics',
-        icon: Activity,
-        onSelect: () => onNavigateTab('system-status'),
-      },
+      ...(canViewSystemStatus
+        ? [
+            {
+              id: 'view-status',
+              group: 'Views & Tools' as const,
+              title: 'System Status',
+              subtitle: 'Live Supabase, Cloudflare R2, ScrapeCreators & AI diagnostics',
+              icon: Activity,
+              onSelect: () => onNavigateTab('system-status'),
+            },
+          ]
+        : []),
       {
         id: 'view-brainstorm',
         group: 'Views & Tools',

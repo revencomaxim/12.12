@@ -1,6 +1,7 @@
 import type { AiBoard, AiBoardEdge, AiBoardGroup, AiBoardNode, BrandProfile } from '../types/aiBoard';
 import type { CreatorProfile } from './onboardingUtils';
 import type { InstagramDailyPulseState } from './instagramPulseUtils';
+import { sanitizeCreatorPositioning } from './brandDnaUtils';
 
 export type ReferenceVideoFormat =
   | 'talking_head'
@@ -140,11 +141,16 @@ export function buildCreatorNervousSystemContext(
     'Creator Studio';
 
   const pulseSnap = channelPulse?.latestSnapshot || null;
+  const cleanHandleCandidate = (val: unknown): string => {
+    const cleaned = cleanField(val, 60);
+    if (!cleaned) return '';
+    return cleaned.replace(/^@+/, '').toLowerCase() === 'creator' ? '' : cleaned;
+  };
   const rawHandle =
-    cleanField(profile?.instagramHandle, 60) ||
-    cleanField(aiCtx?.creatorHandle, 60) ||
-    cleanField(brand?.handle, 60) ||
-    cleanField(pulseSnap?.username, 60);
+    cleanHandleCandidate(profile?.instagramHandle) ||
+    cleanHandleCandidate(aiCtx?.creatorHandle) ||
+    cleanHandleCandidate(brand?.handle) ||
+    cleanHandleCandidate(pulseSnap?.username);
   const creatorHandle = rawHandle ? (rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`) : '';
 
   const niche =
@@ -154,12 +160,17 @@ export function buildCreatorNervousSystemContext(
     cleanField(brand?.niche, 140) ||
     '';
 
-  const businessSummary =
+  const rawBusinessSummary =
     cleanField(bi?.positioning, 360) ||
     cleanField(aiCtx?.positioningStatement, 360) ||
     cleanField(brand?.businessSummary, 360) ||
     cleanField(brand?.brandSummary, 360) ||
     '';
+  const businessSummary = sanitizeCreatorPositioning(rawBusinessSummary, {
+    handle: creatorHandle,
+    brandName,
+    maxLen: 360,
+  });
 
   const offer =
     cleanField(bi?.coreOffers, 280) ||

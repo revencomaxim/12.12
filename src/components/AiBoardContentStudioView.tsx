@@ -687,7 +687,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
         {/* Header + 4-Tab Studio Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">Content Studio</h1>
+            <h1 className="text-xl sm:text-2xl font-display font-bold tracking-tight">Repurpose</h1>
             <p className="text-xs sm:text-sm text-[var(--ab-muted)] mt-0.5">
               Compose posts, repurpose scripts in {activeBrand.name}&apos;s voice, manage your pipeline, and schedule across channels.
             </p>
