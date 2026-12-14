@@ -283,6 +283,99 @@ export function countLineWords(text: string): number {
   return cleaned.split(/\s+/).filter(Boolean).length;
 }
 
+export interface DirectorPolishBeatUpdateInput {
+  beatIndex?: number;
+  onScreenText?: string;
+  spokenScript?: string;
+  visualCue?: string;
+  cameraAndFraming?: string;
+  actionAndLighting?: string;
+  audioOrCutCue?: string;
+  voiceover?: string;
+  notesOrDeliverable?: string;
+}
+
+/**
+ * Strips stage directions (bracketed cues, VISUAL:/CAMERA:/DELIVERY: prefixes) so spokenScript
+ * stays pure spoken dialogue for both Gravity Edit Prompt and Visual Pace Indicator.
+ */
+export function stripStageDirectionsFromSpoken(raw: string): string {
+  const text = (raw || '').trim();
+  if (!text) return '';
+  return text
+    .replace(/\[[^\]]{1,120}\]/g, ' ')
+    .replace(
+      /\((?:camera|cut|zoom|pan|pause|beat|visual|b-roll|angle|lighting|delivery|gentle|warm|soft|slow|fast|calm|smile|lean|whisper|pace|tone|energy|sfx|music)[^)]{0,100}\)/gi,
+      ' '
+    )
+    .replace(/^(?:VISUAL|CAMERA|SHOT|B-ROLL|DELIVERY|AUDIO)\s*:\s*[^\n]+(?:\n|$)/gim, '')
+    .replace(/^["“]|["”]$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Safely merges Director Polish beat updates while keeping spokenScript strictly pure spoken dialogue
+ * and visual/delivery directions in their dedicated fields.
+ */
+export function applyDirectorPolishTimelineUpdates(
+  timeline: TimelineBeat[],
+  incomingUpdates: DirectorPolishBeatUpdateInput[],
+  activeFormat: ScriptBlueprint['productionFormat'] = 'talking_head'
+): TimelineBeat[] {
+  return timeline.map((beat, idx) => {
+    const match =
+      incomingUpdates.find((u) => Number(u.beatIndex) === idx) || incomingUpdates[idx];
+    if (!match) return beat;
+
+    const isNonSpoken =
+      activeFormat === 'cinematic_visual' || activeFormat === 'text_over_broll';
+    const isVoiceover = activeFormat === 'voiceover_broll';
+
+    const cleanSpokenCandidate = stripStageDirectionsFromSpoken(match.spokenScript || '');
+    const cleanVoiceoverCandidate = stripStageDirectionsFromSpoken(match.voiceover || '');
+    const existingSpoken = (beat.spokenScript || '').trim();
+    const existingVoiceover = (beat.voiceover || '').trim();
+
+    let nextSpoken = existingSpoken;
+    let nextVoiceover = beat.voiceover;
+
+    if (isNonSpoken) {
+      nextSpoken = cleanSpokenCandidate || (match.spokenScript !== undefined ? '' : existingSpoken);
+    } else if (isVoiceover) {
+      const resolvedVo =
+        cleanVoiceoverCandidate ||
+        cleanSpokenCandidate ||
+        existingVoiceover ||
+        existingSpoken;
+      nextVoiceover = resolvedVo;
+      nextSpoken = resolvedVo;
+    } else {
+      nextSpoken = cleanSpokenCandidate || cleanVoiceoverCandidate || existingSpoken;
+    }
+
+    return {
+      ...beat,
+      visualCue: match.visualCue?.trim() || beat.visualCue,
+      onScreenText: match.onScreenText?.trim() || beat.onScreenText,
+      spokenScript: nextSpoken,
+      ...(nextVoiceover !== undefined ? { voiceover: nextVoiceover } : {}),
+      ...(match.cameraAndFraming?.trim()
+        ? { cameraAndFraming: match.cameraAndFraming.trim() }
+        : {}),
+      ...(match.actionAndLighting?.trim()
+        ? { actionAndLighting: match.actionAndLighting.trim() }
+        : {}),
+      ...(match.audioOrCutCue?.trim()
+        ? { audioOrCutCue: match.audioOrCutCue.trim() }
+        : {}),
+      ...(match.notesOrDeliverable?.trim()
+        ? { notesOrDeliverable: match.notesOrDeliverable.trim() }
+        : {}),
+    };
+  });
+}
+
 /**
  * Analyzes beat-by-beat timing and pacing across a script so the editor can show a Visual Pace Indicator
  * highlighting exactly which sections drag (over-worded, long un-cut monologues, slow hook, or under-filled dead air).

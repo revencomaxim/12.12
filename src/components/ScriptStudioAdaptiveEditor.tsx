@@ -450,7 +450,7 @@ export const ScriptStudioAdaptiveEditor: React.FC<ScriptStudioAdaptiveEditorProp
                       rows={2}
                       aria-label={`Shot framing and camera move for shot ${idx + 1}`}
                       value={beat.cameraAndFraming || beat.visualCue || ''}
-                      placeholder="e.g. Low-angle 35mm push-in, shallow DOF"
+                      placeholder="e.g. Close-up on hands or clean eye-level framing"
                       onChange={(e) =>
                         onBeatFieldChange(beat.id, 'cameraAndFraming', e.target.value)
                       }
@@ -462,7 +462,7 @@ export const ScriptStudioAdaptiveEditor: React.FC<ScriptStudioAdaptiveEditorProp
                       rows={2}
                       aria-label={`Lighting and visual note for shot ${idx + 1}`}
                       value={beat.actionAndLighting || ''}
-                      placeholder="Practical rim light, moody key contrast, subject motion"
+                      placeholder="Natural window light, clean background, clear subject action"
                       onChange={(e) =>
                         onBeatFieldChange(beat.id, 'actionAndLighting', e.target.value)
                       }

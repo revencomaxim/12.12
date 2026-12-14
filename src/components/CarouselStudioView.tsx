@@ -1619,7 +1619,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                 rows={3}
                 value={topicInput}
                 onChange={(e) => setTopicInput(e.target.value)}
-                placeholder="Example: Filming my 6am gym session alone taught me how side lighting & shadows tell a better story than talking to the camera..."
+                placeholder="Example: 3 beginner mistakes people make when starting out — and the simple shift that fixes each one..."
                 className="scroll-mt-24 w-full px-3 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] md:bg-[#0B0D10]/70 border border-[#24353F] md:border-white/[0.08] rounded-md md:rounded-xl leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
               />
             </div>

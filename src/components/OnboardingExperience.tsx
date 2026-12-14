@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,6 +25,8 @@ import {
 import { aiFetch } from '../utils/aiClientUtils';
 import { useLanguage } from '../i18n/LanguageContext';
 import { ObsidianSelect } from './ObsidianSelect';
+import { normalizeHandle } from '../utils/handleUtils';
+import type { CreatorProfileRecord } from '../types/creatorPersonalization';
 import {
   BOTTLENECK_OPTIONS,
   BUSINESS_TYPE_OPTIONS,
@@ -53,10 +55,11 @@ import {
 
 export interface OnboardingExperienceProps {
   initialProfile?: CreatorProfile | null;
+  activeProfileRecord?: CreatorProfileRecord | null;
   isRecalibrating?: boolean;
   isGuest?: boolean;
-  onComplete: (profile: CreatorProfile, options: { launchTour: boolean }) => void;
-  onSkip?: (draftProfile: CreatorProfile) => void;
+  onComplete: (profile: CreatorProfile, options: { launchTour: boolean }) => void | Promise<void>;
+  onSkip?: (draftProfile: CreatorProfile) => void | Promise<void>;
   onCancelRecalibrate?: () => void;
 }
 
@@ -95,6 +98,7 @@ const VIRAL_FORMAT_OPTIONS = [
 
 export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   initialProfile,
+  activeProfileRecord,
   isRecalibrating = false,
   isGuest = false,
   onComplete,
@@ -107,17 +111,32 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   const activeStepLabels = isQuickStart ? QUICK_STEP_LABELS : STEP_LABELS;
   const [phase, setPhase] = useState<WizardPhase>('steps');
   const [stepIndex, setStepIndex] = useState<number>(0);
-  const [direction, setDirection] = useState<number>(1);
-  const [quickAudienceNote, setQuickAudienceNote] = useState<string>(
-    initialProfile?.brandVoiceStyle?.targetAudience || ''
+  const [isCompleting, setIsCompleting] = useState<boolean>(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const savedAudience =
+    initialProfile?.brandVoiceStyle?.targetAudience ||
+    initialProfile?.brandIdentity?.targetAudience ||
+    activeProfileRecord?.brandIdentity?.targetAudience ||
+    '';
+  const savedOffer =
+    initialProfile?.brandVoiceStyle?.coreOffer ||
+    initialProfile?.brandIdentity?.coreOffers ||
+    activeProfileRecord?.brandIdentity?.coreOffers ||
+    '';
+  const savedHandle = normalizeHandle(
+    initialProfile?.instagramHandle ||
+      activeProfileRecord?.instagramHandle ||
+      initialProfile?.instagramUrl ||
+      ''
   );
 
+  const [quickAudienceNote, setQuickAudienceNote] = useState<string>(savedAudience);
+
   // Step 1: Instagram Identity & Reference Links
-  const [instagramInput, setInstagramInput] = useState<string>(
-    initialProfile?.instagramHandle || initialProfile?.instagramUrl || ''
-  );
+  const [instagramInput, setInstagramInput] = useState<string>(savedHandle);
   const [freshAccountConfirmed, setFreshAccountConfirmed] = useState<boolean>(
-    Boolean(isRecalibrating && !initialProfile?.instagramHandle && !initialProfile?.instagramUrl)
+    Boolean(isRecalibrating && !savedHandle)
   );
   const [referenceLinks, setReferenceLinks] = useState<string[]>(() => {
     const existing = (initialProfile?.analyzedLinks || [])
@@ -139,7 +158,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
         : initialProfile?.nichePresetId && initialProfile.nichePresetId !== 'custom'
           ? [initialProfile.nichePresetId]
           : [];
-    return fromProfile.length > 0 ? fromProfile : isRecalibrating ? [] : ['marketing'];
+    return fromProfile.length > 0 ? fromProfile : [];
   });
   const [customIndustries, setCustomIndustries] = useState<string[]>(() => {
     if (initialProfile?.customNiches && initialProfile.customNiches.length > 0) {
@@ -147,6 +166,14 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     }
     if (initialProfile?.nichePresetId === 'custom' && initialProfile.niche) {
       return [initialProfile.niche];
+    }
+    if (
+      isRecalibrating &&
+      activeProfileRecord?.niche &&
+      (!initialProfile?.selectedNichePresetIds ||
+        initialProfile.selectedNichePresetIds.filter((id) => id !== 'custom').length === 0)
+    ) {
+      return [activeProfileRecord.niche];
     }
     return [];
   });
@@ -171,9 +198,9 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   });
   const [customBusinessModelDraft, setCustomBusinessModelDraft] = useState<string>('');
 
-  // Step 3: Primary Growth Objective
-  const [primaryGrowthObjective, setPrimaryGrowthObjective] = useState<GrowthObjectiveId>(
-    initialProfile?.primaryGrowthObjective || 'followers-subscribers'
+  // Step 3: Primary Growth Objective (zero forced pre-selection on fresh onboarding)
+  const [primaryGrowthObjective, setPrimaryGrowthObjective] = useState<GrowthObjectiveId | ''>(
+    initialProfile?.primaryGrowthObjective || ''
   );
 
   // Step 4: Target Metrics & Weekly Cadence
@@ -184,7 +211,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     initialProfile?.weeklyCadence || WEEKLY_CADENCE_OPTIONS[1]
   );
 
-  // Step 5: Brand Voices & Style (+ custom brand voice)
+  // Step 5: Brand Voices & Style (+ custom brand voice) — ZERO hardcoded Contrarian/Direct defaults
   const [brandVoices, setBrandVoices] = useState<string[]>(() => {
     if (initialProfile?.brandVoices && initialProfile.brandVoices.length > 0) {
       return initialProfile.brandVoices;
@@ -192,18 +219,22 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     if (initialProfile?.brandVoiceStyle?.toneAttributes?.length) {
       return initialProfile.brandVoiceStyle.toneAttributes;
     }
-    return ['Direct & Zero-Fluff', 'Contrarian & Sharp'];
+    const savedToneStr = activeProfileRecord?.brandIdentity?.toneOfVoice || '';
+    if (savedToneStr.trim()) {
+      return savedToneStr
+        .split(/[,|]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 6);
+    }
+    return [];
   });
   const [customVoiceDraft, setCustomVoiceDraft] = useState<string>('');
   const [speakingCadence, setSpeakingCadence] = useState<string>(
-    initialProfile?.brandVoiceStyle?.speakingCadence || SPEAKING_CADENCE_OPTIONS[0].label
+    initialProfile?.brandVoiceStyle?.speakingCadence || ''
   );
-  const [targetAudience, setTargetAudience] = useState<string>(
-    initialProfile?.brandVoiceStyle?.targetAudience || ''
-  );
-  const [coreOffer, setCoreOffer] = useState<string>(
-    initialProfile?.brandVoiceStyle?.coreOffer || ''
-  );
+  const [targetAudience, setTargetAudience] = useState<string>(savedAudience);
+  const [coreOffer, setCoreOffer] = useState<string>(savedOffer);
   const [writingSample, setWritingSample] = useState<string>(
     initialProfile?.brandVoiceStyle?.writingSample || ''
   );
@@ -240,6 +271,13 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   const [validationError, setValidationError] = useState<string>('');
   const stageIntervalRef = useRef<number | null>(null);
 
+  // Reset dedicated scroll viewport to top cleanly on every step or phase transition
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [stepIndex, phase]);
+
   const combinedSelection = useMemo(
     () =>
       resolveCombinedNicheSelection({
@@ -247,10 +285,6 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
         customNiches: customIndustries,
       }),
     [selectedPresetIds, customIndustries]
-  );
-  const selectedPreset = useMemo(
-    () => getNichePresetMeta(combinedSelection.primaryPresetId),
-    [combinedSelection.primaryPresetId]
   );
   const resolvedNicheLabel = combinedSelection.combinedLabel;
   const normalizedIg = useMemo(() => normalizeInstagramIdentity(instagramInput), [instagramInput]);
@@ -302,7 +336,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   };
 
   const addCustomIndustry = () => {
-    const cleaned = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 60);
+    const cleaned = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 180);
     if (cleaned.length < 2) {
       setValidationError('Enter at least 2 characters for your custom industry or sub-niche.');
       return;
@@ -332,7 +366,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   };
 
   const addCustomOccupation = () => {
-    const cleaned = customOccupationDraft.trim().replace(/\s+/g, ' ').slice(0, 60);
+    const cleaned = customOccupationDraft.trim().replace(/\s+/g, ' ').slice(0, 160);
     if (cleaned.length < 2) return;
     setValidationError('');
     if (selectedOccupations.length >= 6) return;
@@ -354,7 +388,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   };
 
   const addCustomBusinessModel = () => {
-    const cleaned = customBusinessModelDraft.trim().replace(/\s+/g, ' ').slice(0, 60);
+    const cleaned = customBusinessModelDraft.trim().replace(/\s+/g, ' ').slice(0, 160);
     if (cleaned.length < 2) return;
     setValidationError('');
     if (selectedBusinessModels.length >= 5) return;
@@ -367,7 +401,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   const toggleBrandVoice = (voice: string) => {
     setBrandVoices((prev) => {
       if (prev.includes(voice)) {
-        return prev.length > 1 ? prev.filter((t) => t !== voice) : prev;
+        return prev.filter((t) => t !== voice);
       }
       if (prev.length >= 5) return [...prev.slice(1), voice];
       return [...prev, voice];
@@ -375,7 +409,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   };
 
   const addCustomVoice = () => {
-    const cleaned = customVoiceDraft.trim().replace(/\s+/g, ' ').slice(0, 50);
+    const cleaned = customVoiceDraft.trim().replace(/\s+/g, ' ').slice(0, 120);
     if (cleaned.length < 2) return;
     if (brandVoices.length >= 6) return;
     if (!brandVoices.some((v) => v.toLowerCase() === cleaned.toLowerCase())) {
@@ -482,7 +516,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
       selectedNichePresetIds: selectedPresetIds,
       customNiches: effectiveCustom,
     });
-    const primaryMeta = getNichePresetMeta(resolved.primaryPresetId);
+    const resolvedGoal: GrowthObjectiveId = primaryGrowthObjective || 'followers-subscribers';
 
     return {
       instagramHandle: normalizedIg.handle,
@@ -496,14 +530,14 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
       businessType: primaryBusinessTypeId,
       businessModels: effectiveModels,
       brandVoices: effectiveVoices,
-      primaryGrowthObjective,
+      primaryGrowthObjective: resolvedGoal,
       targetFollowersMilestone,
       weeklyCadence,
       brandVoiceStyle: {
         toneAttributes: effectiveVoices,
-        speakingCadence,
-        targetAudience: targetAudience.trim() || primaryMeta.defaultAudience,
-        coreOffer: coreOffer.trim() || primaryMeta.defaultOffer,
+        speakingCadence: speakingCadence.trim(),
+        targetAudience: targetAudience.trim(),
+        coreOffer: coreOffer.trim(),
         avoidRules: [],
         ...(writingSample.trim() ? { writingSample: writingSample.trim().slice(0, 1000) } : {}),
       },
@@ -515,9 +549,23 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     };
   };
 
-  const handleQuickFinish = () => {
+  const commitCompletion = async (
+    profileToCommit: CreatorProfile,
+    options: { launchTour: boolean }
+  ) => {
+    if (isCompleting) return;
+    setIsCompleting(true);
+    try {
+      await onComplete(profileToCommit, options);
+    } finally {
+      setIsCompleting(false);
+    }
+  };
+
+  const handleQuickFinish = async () => {
+    if (isCompleting) return;
     setValidationError('');
-    const pendingCustom = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 60);
+    const pendingCustom = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 180);
     const effectiveCustom =
       pendingCustom.length >= 2 &&
       !customIndustries.some((c) => c.toLowerCase() === pendingCustom.toLowerCase())
@@ -528,7 +576,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     if (quickAudienceNote.trim()) {
       draft.brandVoiceStyle = {
         ...draft.brandVoiceStyle,
-        targetAudience: quickAudienceNote.trim().slice(0, 220),
+        targetAudience: quickAudienceNote.trim().slice(0, 320),
       };
     }
     const now = new Date().toISOString();
@@ -565,15 +613,16 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
       onboardingSkippedAt: null,
       updatedAt: now,
     });
-    onComplete(completedProfile, { launchTour: false });
+    await commitCompletion(completedProfile, { launchTour: false });
   };
 
   const handleNextStep = () => {
+    if (isCompleting) return;
     setValidationError('');
     if (isQuickStart) {
       if (stepIndex === 0) {
         let nextCustom = customIndustries;
-        const pendingCustom = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 60);
+        const pendingCustom = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 180);
         if (
           pendingCustom.length >= 2 &&
           nextCustom.length < 4 &&
@@ -587,11 +636,14 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
           setValidationError('Pick a niche chip or type your own niche to personalize YouTuMax.');
           return;
         }
-        setDirection(1);
+        if (!primaryGrowthObjective) {
+          setValidationError('Pick a primary goal so YouTuMax can tailor your hooks and CTAs.');
+          return;
+        }
         setStepIndex(1);
         return;
       }
-      handleQuickFinish();
+      void handleQuickFinish();
       return;
     }
 
@@ -605,7 +657,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     }
     if (stepIndex === 1) {
       let nextCustom = customIndustries;
-      const pendingCustom = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 60);
+      const pendingCustom = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 180);
       if (
         pendingCustom.length >= 2 &&
         nextCustom.length < 4 &&
@@ -628,6 +680,10 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
         return;
       }
     }
+    if (stepIndex === 2 && !primaryGrowthObjective) {
+      setValidationError('Pick your primary growth objective to continue.');
+      return;
+    }
     if (stepIndex === 4 && customVoiceDraft.trim().length >= 2) {
       addCustomVoice();
     }
@@ -638,7 +694,6 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     }
 
     if (stepIndex < activeStepLabels.length - 1) {
-      setDirection(1);
       setStepIndex((prev) => prev + 1);
     } else {
       void runAiSynthesis();
@@ -648,57 +703,61 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   const handleBackStep = () => {
     setValidationError('');
     if (stepIndex > 0) {
-      setDirection(-1);
       setStepIndex((prev) => prev - 1);
     }
   };
 
-  const handleSkipForNow = () => {
-    if (!onSkip) return;
+  const handleSkipForNow = async () => {
+    if (!onSkip || isCompleting) return;
     setValidationError('');
-    const pendingCustom = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 60);
-    const effectiveCustom =
-      pendingCustom.length >= 2 &&
-      !customIndustries.some((c) => c.toLowerCase() === pendingCustom.toLowerCase())
-        ? [...customIndustries, pendingCustom].slice(0, 4)
-        : customIndustries;
+    setIsCompleting(true);
+    try {
+      const pendingCustom = customIndustryDraft.trim().replace(/\s+/g, ' ').slice(0, 180);
+      const effectiveCustom =
+        pendingCustom.length >= 2 &&
+        !customIndustries.some((c) => c.toLowerCase() === pendingCustom.toLowerCase())
+          ? [...customIndustries, pendingCustom].slice(0, 4)
+          : customIndustries;
 
-    const draft = buildDraftPayload({ customIndustries: effectiveCustom });
-    const now = new Date().toISOString();
-    const compiled = compileCreatorAIContext({
-      instagramHandle: draft.instagramHandle,
-      instagramUrl: draft.instagramUrl,
-      niche: draft.niche,
-      nichePresetId: draft.nichePresetId,
-      niches: draft.niches,
-      selectedNichePresetIds: draft.selectedNichePresetIds,
-      customNiches: draft.customNiches,
-      occupationsSkills: draft.occupationsSkills,
-      businessType: draft.businessType,
-      businessModels: draft.businessModels,
-      brandVoices: draft.brandVoices,
-      primaryGrowthObjective: draft.primaryGrowthObjective,
-      targetFollowersMilestone: draft.targetFollowersMilestone,
-      weeklyCadence: draft.weeklyCadence,
-      brandVoiceStyle: draft.brandVoiceStyle,
-      currentBottleneck: draft.currentBottleneck,
-      viralVideos: draft.viralVideos,
-      viralVideoInsights: draft.viralVideoInsights,
-    });
-    const skippedProfile = sanitizeCreatorProfilePayload({
-      ...initialProfile,
-      ...draft,
-      analyzedLinks: draft.referenceLinks.map((url) => ({
-        url,
-        kind: 'other' as const,
-        status: 'pending' as const,
-      })),
-      aiContext: compiled,
-      onboardingCompletedAt: initialProfile?.onboardingCompletedAt ?? null,
-      onboardingSkippedAt: initialProfile?.onboardingCompletedAt ? null : now,
-      updatedAt: now,
-    });
-    onSkip(skippedProfile);
+      const draft = buildDraftPayload({ customIndustries: effectiveCustom });
+      const now = new Date().toISOString();
+      const compiled = compileCreatorAIContext({
+        instagramHandle: draft.instagramHandle,
+        instagramUrl: draft.instagramUrl,
+        niche: draft.niche,
+        nichePresetId: draft.nichePresetId,
+        niches: draft.niches,
+        selectedNichePresetIds: draft.selectedNichePresetIds,
+        customNiches: draft.customNiches,
+        occupationsSkills: draft.occupationsSkills,
+        businessType: draft.businessType,
+        businessModels: draft.businessModels,
+        brandVoices: draft.brandVoices,
+        primaryGrowthObjective: draft.primaryGrowthObjective,
+        targetFollowersMilestone: draft.targetFollowersMilestone,
+        weeklyCadence: draft.weeklyCadence,
+        brandVoiceStyle: draft.brandVoiceStyle,
+        currentBottleneck: draft.currentBottleneck,
+        viralVideos: draft.viralVideos,
+        viralVideoInsights: draft.viralVideoInsights,
+      });
+      const skippedProfile = sanitizeCreatorProfilePayload({
+        ...initialProfile,
+        ...draft,
+        analyzedLinks: draft.referenceLinks.map((url) => ({
+          url,
+          kind: 'other' as const,
+          status: 'pending' as const,
+        })),
+        aiContext: compiled,
+        onboardingCompletedAt: initialProfile?.onboardingCompletedAt ?? null,
+        onboardingSkippedAt: initialProfile?.onboardingCompletedAt ? null : now,
+        updatedAt: now,
+      });
+      await onSkip(skippedProfile);
+    } finally {
+      setIsCompleting(false);
+    }
   };
 
   const runAiSynthesis = async () => {
@@ -795,18 +854,6 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     setPhase('reveal');
   };
 
-  const slideVariants = prefersReducedMotion
-    ? {
-        enter: { opacity: 1, x: 0 },
-        center: { opacity: 1, x: 0 },
-        exit: { opacity: 1, x: 0 },
-      }
-    : {
-        enter: (dir: number) => ({ opacity: 0, x: dir > 0 ? 28 : -28 }),
-        center: { opacity: 1, x: 0 },
-        exit: (dir: number) => ({ opacity: 0, x: dir > 0 ? -28 : 28 }),
-      };
-
   const submittedLinksForDisplay = useMemo(() => {
     const list: string[] = [];
     if (normalizedIg.url) list.push(normalizedIg.url);
@@ -827,10 +874,10 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   return (
     <div
       data-testid="onboarding-experience"
-      className="min-h-[100dvh] w-full bg-[#070B0E] text-[#E6EEF2] flex flex-col selection:bg-[#F28C28]/25 selection:text-white"
+      className="fixed inset-0 z-[95] flex flex-col h-[100dvh] w-full overflow-hidden bg-[#07090D] text-[#E6EEF2] selection:bg-[#F28C28]/25 selection:text-white"
     >
-      {/* Top calibration header */}
-      <header className="w-full border-b border-[#18242C] bg-[#0A1014]/90 backdrop-blur-md sticky top-0 z-20">
+      {/* 1. Sticky Top Calibration Header */}
+      <header className="shrink-0 w-full border-b border-white/[0.08] bg-[#090C11]/92 backdrop-blur-xl z-20">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <span className="inline-flex h-8 px-2 items-center justify-center rounded-md bg-[#F28C28] text-[#0A0F14] font-bold text-xs tracking-wider shrink-0">
@@ -895,8 +942,9 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
               <button
                 type="button"
                 data-testid="onboarding-skip-btn"
-                onClick={handleSkipForNow}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C5D4DD] hover:text-white bg-[#0D1418] hover:bg-[#142029] border border-[#243642] hover:border-[#2BB3C0] transition-colors px-3 py-1.5 rounded-md cursor-pointer"
+                disabled={isCompleting}
+                onClick={() => void handleSkipForNow()}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C5D4DD] hover:text-white bg-[#0D1418] hover:bg-[#142029] border border-[#243642] hover:border-[#2BB3C0] transition-colors px-3 py-1.5 rounded-md cursor-pointer disabled:opacity-50"
               >
                 <SkipForward className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
                 <span>Skip for now</span>
@@ -929,7 +977,6 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                     type="button"
                     onClick={() => {
                       if (idx <= stepIndex) {
-                        setDirection(idx < stepIndex ? -1 : 1);
                         setStepIndex(idx);
                       }
                     }}
@@ -965,22 +1012,22 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
         )}
       </header>
 
-      {/* Main content area */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex flex-col justify-between">
+      {/* 2. Dedicated Scrollable Main Content Viewport (isolated from underlying canvas wheel zoom) */}
+      <main
+        ref={scrollContainerRef}
+        data-onboarding-scroll="true"
+        onWheel={(e) => {
+          e.stopPropagation();
+        }}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain w-full"
+      >
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-10">
         {phase === 'steps' && (
-          <>
-            <div className="flex-1">
-              <AnimatePresence mode="wait" custom={direction}>
-                <motion.section
-                  key={`step-${isQuickStart ? 'quick' : 'deep'}-${stepIndex}`}
-                  custom={direction}
-                  variants={slideVariants}
-                  initial="enter"
-                  animate="center"
-                  exit="exit"
-                  transition={{ duration: 0.22, ease: 'easeOut' }}
-                  className="space-y-6"
-                >
+          <div>
+            <section
+              key={`step-${isQuickStart ? 'quick' : 'deep'}-${stepIndex}`}
+              className="space-y-6"
+            >
                   {/* QUICK START STEP 1: Niche & Audience + Primary Goal */}
                   {isQuickStart && stepIndex === 0 && (
                     <div className="space-y-6" data-testid="onboarding-quick-step-1">
@@ -1024,7 +1071,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               );
                             })}
                           </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                          <div className="space-y-2.5 pt-1">
                             <input
                               type="text"
                               data-testid="quick-custom-niche-input"
@@ -1033,7 +1080,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 setCustomIndustryDraft(e.target.value);
                                 setValidationError('');
                               }}
-                              placeholder="Or type a custom niche (e.g., B2B SaaS, Coffee Roasting)..."
+                              placeholder="e.g. Home Sourdough Baking, Personal Finance, Dog Training..."
                               className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
                             />
                             <input
@@ -1041,7 +1088,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               data-testid="quick-audience-input"
                               value={quickAudienceNote}
                               onChange={(e) => setQuickAudienceNote(e.target.value)}
-                              placeholder="Target audience (optional, e.g., busy founders)"
+                              placeholder="Target audience (optional, e.g., busy home bakers, first-time dog owners)"
                               className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#2BB3C0] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none"
                             />
                           </div>
@@ -1116,7 +1163,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               if (e.target.value.trim()) setFreshAccountConfirmed(false);
                               setValidationError('');
                             }}
-                            placeholder="e.g. @alex.films or https://instagram.com/alex.films"
+                            placeholder="e.g. @yourhandle or https://instagram.com/yourhandle"
                             className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors"
                           />
                           {normalizedIg.handle && (
@@ -1178,7 +1225,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               if (e.target.value.trim()) setFreshAccountConfirmed(false);
                               setValidationError('');
                             }}
-                            placeholder="e.g. @alex.films or https://instagram.com/alex.films"
+                            placeholder="e.g. @yourhandle or https://instagram.com/yourhandle"
                             className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-[#556975] outline-none transition-colors"
                           />
                           {normalizedIg.handle ? (
@@ -1780,7 +1827,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               type="text"
                               value={targetAudience}
                               onChange={(e) => setTargetAudience(e.target.value)}
-                              placeholder={selectedPreset.defaultAudience}
+                              placeholder="e.g. Home bakers, solo creators, or everyday learners in your niche"
                               className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
                             />
                           </div>
@@ -1796,7 +1843,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                               type="text"
                               value={coreOffer}
                               onChange={(e) => setCoreOffer(e.target.value)}
-                              placeholder={selectedPreset.defaultOffer}
+                              placeholder="e.g. Newsletter, digital guide, product, or community"
                               className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
                             />
                           </div>
@@ -1898,7 +1945,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                                 data-testid="viral-title-input"
                                 value={viralTitleDraft}
                                 onChange={(e) => setViralTitleDraft(e.target.value)}
-                                placeholder={`e.g. "Why 90% of ${selectedPreset.shortLabel} routines fail in week 2"`}
+                                placeholder='e.g. "The 1 small shift that changed my results in week 2"'
                                 className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
                               />
                             </div>
@@ -2108,64 +2155,17 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                       </div>
                     </div>
                   )}
-                </motion.section>
-              </AnimatePresence>
+            </section>
 
-              {validationError && (
-                <p
-                  role="alert"
-                  className="mt-4 text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3.5 py-2"
-                >
-                  {validationError}
-                </p>
-              )}
-            </div>
-
-            {/* Bottom Stepper Footer */}
-            <div className="mt-8 pt-5 border-t border-[#18242C] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleBackStep}
-                  disabled={stepIndex === 0}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg border border-[#22323C] text-xs font-medium text-[#C5D4DD] hover:bg-[#121D24] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  Back
-                </button>
-                {!isRecalibrating && onSkip && (
-                  <button
-                    type="button"
-                    data-testid="onboarding-skip-footer-btn"
-                    onClick={handleSkipForNow}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg text-xs font-medium text-[#95AAB7] hover:text-white hover:bg-[#121D24] transition-colors cursor-pointer"
-                  >
-                    <SkipForward className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                    Skip calibration
-                  </button>
-                )}
-              </div>
-
-              <button
-                type="button"
-                data-testid="onboarding-next-btn"
-                onClick={handleNextStep}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#F28C28] hover:bg-[#F79B3E] text-[#080C0F] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            {validationError && (
+              <p
+                role="alert"
+                className="mt-4 text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3.5 py-2"
               >
-                {stepIndex === activeStepLabels.length - 1 ? (
-                  <>
-                    <Sparkles className="w-4 h-4" />
-                    {isQuickStart ? 'Enter YouTuMax Workspace' : 'Synthesize My Growth Engine'}
-                  </>
-                ) : (
-                  <>
-                    Continue
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </div>
-          </>
+                {validationError}
+              </p>
+            )}
+          </div>
         )}
 
         {/* AI SYNTHESIS STEPPER */}
@@ -2352,30 +2352,115 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
               </div>
             </div>
 
-            {/* Action CTAs */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <button
-                type="button"
-                data-testid="onboarding-enter-direct-btn"
-                onClick={() => onComplete(synthesizedProfile, { launchTour: false })}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#243642] hover:bg-[#121D24] text-xs sm:text-sm font-medium text-[#D6E3EB] transition-colors"
-              >
-                Enter Workspace Directly
-              </button>
-              <button
-                type="button"
-                data-testid="onboarding-start-tour-btn"
-                onClick={() => onComplete(synthesizedProfile, { launchTour: true })}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#F28C28] hover:bg-[#F79B3E] text-[#080C0F] text-xs sm:text-sm font-semibold transition-colors"
-              >
-                <Compass className="w-4 h-4" />
-                Start 3-Min Interactive Tour
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
           </motion.div>
         )}
+        </div>
       </main>
+
+      {/* 3. Sticky Frosted-Glass Bottom Action Footer */}
+      {phase === 'steps' && (
+        <footer
+          data-testid="onboarding-sticky-footer"
+          className="shrink-0 w-full border-t border-white/[0.08] bg-[#090C11]/92 backdrop-blur-xl z-20 px-4 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]"
+        >
+          <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleBackStep}
+                disabled={stepIndex === 0 || isCompleting}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-white/[0.1] bg-white/[0.03] text-xs font-medium text-[#C5D4DD] hover:bg-white/[0.07] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back
+              </button>
+              {!isRecalibrating && onSkip && (
+                <button
+                  type="button"
+                  data-testid="onboarding-skip-footer-btn"
+                  disabled={isCompleting}
+                  onClick={() => void handleSkipForNow()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-medium text-[#95AAB7] hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <SkipForward className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                  Skip calibration
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              data-testid="onboarding-next-btn"
+              disabled={isCompleting}
+              onClick={handleNextStep}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#F79B3E] text-[#080C0F] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {isCompleting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Saving your Creator DNA...
+                </>
+              ) : stepIndex === activeStepLabels.length - 1 ? (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  {isQuickStart ? 'Enter YouTuMax Workspace' : 'Synthesize My Growth Engine'}
+                </>
+              ) : (
+                <>
+                  Continue
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </div>
+        </footer>
+      )}
+
+      {phase === 'reveal' && synthesizedProfile && (
+        <footer
+          data-testid="onboarding-reveal-footer"
+          className="shrink-0 w-full border-t border-white/[0.08] bg-[#090C11]/92 backdrop-blur-xl z-20 px-4 sm:px-6 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))]"
+        >
+          <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <button
+              type="button"
+              data-testid="onboarding-enter-direct-btn"
+              disabled={isCompleting}
+              onClick={() => void commitCompletion(synthesizedProfile, { launchTour: false })}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/[0.12] bg-white/[0.03] hover:bg-white/[0.08] text-xs sm:text-sm font-medium text-[#D6E3EB] transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {isCompleting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Saving Creator DNA...
+                </>
+              ) : (
+                'Enter Workspace Directly'
+              )}
+            </button>
+            <button
+              type="button"
+              data-testid="onboarding-start-tour-btn"
+              disabled={isCompleting}
+              onClick={() => void commitCompletion(synthesizedProfile, { launchTour: true })}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F28C28] hover:bg-[#F79B3E] text-[#080C0F] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {isCompleting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Saving Creator DNA...
+                </>
+              ) : (
+                <>
+                  <Compass className="w-4 h-4" />
+                  Start 3-Min Interactive Tour
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </div>
+        </footer>
+      )}
     </div>
   );
 };

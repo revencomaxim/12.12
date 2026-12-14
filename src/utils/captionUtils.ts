@@ -26,7 +26,9 @@ export const CAPTION_QUICK_EMOJIS: readonly CaptionEmojiItem[] = [
 ];
 
 const NUMBERED_EMOJIS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
-const FALLBACK_CINEMATIC_EMOJIS = ['🎥', '⚡', '💡', '🎯', '✂️', '🔥', '🎨', '🎧'];
+const FALLBACK_NEUTRAL_EMOJIS = ['💡', '✅', '⚡', '🎯', '📌', '🔥', '💬', '✨'];
+const FILMMAKING_CONTEXT_RE =
+  /\b(film|filmmaking|cinema|cinematography|camera|lens|shutter|fps|24fps|60fps|davinci|resolve|lut|s-log|apple log|footage|color grade|tripod|gimbal|b-roll|shoot)\b/i;
 
 const LEADING_BULLET_RE =
   /^(?:[-*•▸▹►→➤✓✔]\s+|\d+[.)]\s+|(?:[1-9]\uFE0F?\u20E3|🔟)\s+|[\p{Extended_Pictographic}\u2600-\u27BF][\uFE0F\u200D\p{Extended_Pictographic}]*\s+)/u;
@@ -42,13 +44,13 @@ export function pickContextualPointEmoji(text: string, index: number): string {
   if (/\b(sound|audio|sfx|music|mic|lav|riser|whoosh|beat)\b/.test(lower)) return '🎧';
   if (/\b(light|shadow|window|kelvin|exposure|lamp|darkroom|contrast)\b/.test(lower)) return '💡';
   if (/\b(color|grade|lut|davinci|resolve|log|s-log|apple log|skin)\b/.test(lower)) return '🎨';
-  if (/\b(camera|lens|shutter|fps|24fps|60fps|tripod|iphone|sony|angle|frame|framing|shot)\b/.test(lower)) return '🎥';
+  if (/\b(camera|lens|shutter|fps|24fps|60fps|tripod|sony|cinema|footage|framing|camera angle)\b/.test(lower)) return '🎥';
   if (/\b(cut|edit|pace|pacing|transition|timeline|speed ramp|match cut)\b/.test(lower)) return '✂️';
   if (/\b(hook|scroll|viral|retention|swipe|stop|attention|first 3)\b/.test(lower)) return '🔥';
   if (/\b(save|bookmark|comment|drop|dm|follow|share|part 2)\b/.test(lower)) return '📌';
   if (/\b(mistake|avoid|wrong|stop|never|ruin|flat|amateur)\b/.test(lower)) return '⚠️';
   if (/\b(step|rule|secret|trick|fix|result|win|pro)\b/.test(lower)) return '🎯';
-  return FALLBACK_CINEMATIC_EMOJIS[index % FALLBACK_CINEMATIC_EMOJIS.length];
+  return FALLBACK_NEUTRAL_EMOJIS[index % FALLBACK_NEUTRAL_EMOJIS.length];
 }
 
 function isHashtagLine(line: string): boolean {
@@ -102,7 +104,7 @@ export function formatCaptionForInstagram(
   const defaultLeadIn = options.leadInText?.trim() || "Here's the breakdown 👇";
   const defaultCta =
     options.fallbackCta?.trim() ||
-    'Save this for your next shoot & drop a comment with which tip hit hardest.';
+    'Save this to revisit later & drop a comment with your biggest takeaway.';
 
   const normalized = (rawCaption || '').replace(/\r\n/g, '\n').trim();
 
@@ -188,11 +190,13 @@ export function formatCaptionForInstagram(
     }
   }
 
-  // Format Hook line cleanly with a single lead emoji
+  // Format Hook line cleanly with a single lead emoji (only use film clapperboard for filmmaking context)
   const cleanHookBody = stripLeadingBulletOrEmoji(hookLine);
+  const fullContextForEmoji = `${hookLine} ${points.join(' ')} ${hashtagTokens.join(' ')}`;
+  const defaultHookEmoji = FILMMAKING_CONTEXT_RE.test(fullContextForEmoji) ? '🎬' : '✨';
   const formattedHook = HAS_LEADING_EMOJI_RE.test(hookLine)
     ? hookLine
-    : `🎬 ${cleanHookBody || hookLine}`;
+    : `${defaultHookEmoji} ${cleanHookBody || hookLine}`;
 
   // Optional flip order for the middle list points
   const orderedPoints = flipOrder ? [...points].reverse() : points;

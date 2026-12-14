@@ -62,6 +62,7 @@ import {
   formatInstagramLineBreaks,
   formatRepurposeSourceOptionLabel,
   formatScheduledChipDate,
+  getPlatformSpacingButtonLabel,
   mapActivePlatformsToPackagingIds,
   normalizeRepurposeTab,
   parseHashtagsInput,
@@ -181,10 +182,8 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
     setSubTab(normalizeRepurposeTab(initialSubTab));
   }, [initialSubTab]);
 
-  // Fallback internal studioPosts when caller does not supply state
-  const [internalPosts, setInternalPosts] = useState<StudioPostProject[]>(
-    () => STARTER_STUDIO_POSTS
-  );
+  // Fallback internal studioPosts when caller does not supply state (never seed demo posts)
+  const [internalPosts, setInternalPosts] = useState<StudioPostProject[]>([]);
   const studioPosts = externalStudioPosts ?? internalPosts;
   const activeSavedPosts = useMemo(
     () => studioPosts.filter((p) => p.status !== 'archived'),
@@ -901,7 +900,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                   data-testid="repurpose-topic-input"
                   value={repurposeTitle}
                   onChange={(e) => setRepurposeTitle(e.target.value)}
-                  placeholder="Topic or working title (e.g., 3-Second Hook Fix for High-Retention Reels)"
+                  placeholder="Topic or working title (e.g., 3 Beginner Mistakes to Avoid)"
                   className="w-full h-10 px-3.5 rounded-xl bg-[#0B0D11] border border-white/[0.10] focus:border-[#F59E0B]/50 focus:outline-none text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors"
                 />
 
@@ -1597,7 +1596,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] text-zinc-300 hover:text-zinc-100 transition-colors cursor-pointer"
                         >
                           <AlignLeft className="w-3 h-3 text-[#F59E0B]" />
-                          <span>Format IG Line Breaks</span>
+                          <span>{getPlatformSpacingButtonLabel(deskPlatform)}</span>
                         </button>
                         <span
                           data-testid="packaging-caption-counter"

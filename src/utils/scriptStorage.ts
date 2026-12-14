@@ -1,8 +1,19 @@
 import type { ScriptBlueprint } from '../types/script';
+import { buildUserStorageKey, getActiveStorageScope } from './scopedStorage.ts';
 
 export const LEGACY_SCRIPTS_STORAGE_KEY = 'cutline_saved_scripts_v1';
 export const SCRIPTS_INDEX_STORAGE_KEY = 'cutline_scripts_index_v2';
 export const SCRIPT_ITEM_KEY_PREFIX = 'cutline_script_item_v2:';
+
+function getActiveScriptsIndexKey(userId?: string | null): string {
+  const uid = userId !== undefined ? userId : getActiveStorageScope().userId;
+  return uid ? buildUserStorageKey(uid, 'scripts_index') : SCRIPTS_INDEX_STORAGE_KEY;
+}
+
+function getActiveScriptItemPrefix(userId?: string | null): string {
+  const uid = userId !== undefined ? userId : getActiveStorageScope().userId;
+  return uid ? `${buildUserStorageKey(uid, 'script_item')}:` : SCRIPT_ITEM_KEY_PREFIX;
+}
 
 export interface StorageLike {
   readonly length: number;
@@ -202,8 +213,8 @@ function fnv1a32(str: string): string {
   return (hash >>> 0).toString(36);
 }
 
-export function getScriptItemStorageKey(scriptId: string): string {
-  return `${SCRIPT_ITEM_KEY_PREFIX}${scriptId}`;
+export function getScriptItemStorageKey(scriptId: string, userId?: string | null): string {
+  return `${getActiveScriptItemPrefix(userId)}${scriptId}`;
 }
 
 export function computeScriptFingerprint(script: ScriptBlueprint, serializedJson?: string): string {
@@ -212,17 +223,20 @@ export function computeScriptFingerprint(script: ScriptBlueprint, serializedJson
 }
 
 /**
- * Loads scripts from granular compressed storage (`v2`), transparently migrating
- * any legacy monolithic `cutline_saved_scripts_v1` blob on first read.
+ * Loads scripts from granular compressed storage (`v2` or user-scoped `ytm:v3:*`).
+ * Never imports legacy unscoped keys into an authenticated userId session.
  */
 export function loadScriptsFromStorage(
   storage: StorageLike,
-  fallbackScripts: ScriptBlueprint[] = []
+  fallbackScripts: ScriptBlueprint[] = [],
+  userId?: string | null
 ): ScriptStorageLoadResult {
   const fingerprints: Record<string, string> = {};
+  const indexKey = getActiveScriptsIndexKey(userId);
+  const resolvedUid = userId !== undefined ? userId : getActiveStorageScope().userId;
 
   try {
-    const rawIndex = storage.getItem(SCRIPTS_INDEX_STORAGE_KEY);
+    const rawIndex = storage.getItem(indexKey);
     if (rawIndex) {
       const parsedIndex = JSON.parse(rawIndex) as Partial<ScriptsIndexPayload>;
       if (Array.isArray(parsedIndex.ids)) {
@@ -230,7 +244,7 @@ export function loadScriptsFromStorage(
         for (const id of parsedIndex.ids) {
           if (typeof id !== 'string' || !id) continue;
           try {
-            const rawItem = storage.getItem(getScriptItemStorageKey(id));
+            const rawItem = storage.getItem(getScriptItemStorageKey(id, resolvedUid));
             if (!rawItem) continue;
             const json = decompressScriptPayload(rawItem);
             const script = JSON.parse(json) as ScriptBlueprint;
@@ -250,36 +264,38 @@ export function loadScriptsFromStorage(
       }
     }
   } catch {
-    // Fall through to legacy migration
+    // Fall through
   }
 
-  // Legacy migration path from single monolithic JSON array
-  try {
-    const legacyRaw = storage.getItem(LEGACY_SCRIPTS_STORAGE_KEY);
-    if (legacyRaw) {
-      const parsed = JSON.parse(legacyRaw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const valid = parsed.filter(
-          (item): item is ScriptBlueprint =>
-            Boolean(item && typeof item === 'object' && typeof (item as ScriptBlueprint).id === 'string')
-        );
-        if (valid.length > 0) {
-          const synced = syncScriptsToStorage(storage, valid, {});
-          try {
-            storage.removeItem(LEGACY_SCRIPTS_STORAGE_KEY);
-          } catch {
-            // ignore cleanup failure
+  // Legacy migration path ONLY when unscoped (no authenticated userId)
+  if (!resolvedUid) {
+    try {
+      const legacyRaw = storage.getItem(LEGACY_SCRIPTS_STORAGE_KEY);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const valid = parsed.filter(
+            (item): item is ScriptBlueprint =>
+              Boolean(item && typeof item === 'object' && typeof (item as ScriptBlueprint).id === 'string')
+          );
+          if (valid.length > 0) {
+            const synced = syncScriptsToStorage(storage, valid, {});
+            try {
+              storage.removeItem(LEGACY_SCRIPTS_STORAGE_KEY);
+            } catch {
+              // ignore cleanup failure
+            }
+            return {
+              scripts: valid,
+              fingerprints: synced.fingerprints,
+              migratedFromLegacy: true,
+            };
           }
-          return {
-            scripts: valid,
-            fingerprints: synced.fingerprints,
-            migratedFromLegacy: true,
-          };
         }
       }
+    } catch {
+      // Ignore corrupt legacy data
     }
-  } catch {
-    // Ignore corrupt legacy data
   }
 
   return {
@@ -299,8 +315,11 @@ export function syncScriptsToStorage(
   storage: StorageLike,
   scripts: ScriptBlueprint[],
   prevFingerprints: Record<string, string>,
-  prevOrderedIds?: string[]
+  prevOrderedIds?: string[],
+  userId?: string | null
 ): ScriptStorageSyncResult {
+  const indexKey = getActiveScriptsIndexKey(userId);
+  const resolvedUid = userId !== undefined ? userId : getActiveStorageScope().userId;
   const nextFingerprints: Record<string, string> = {};
   const writtenIds: string[] = [];
   const removedIds: string[] = [];
@@ -318,7 +337,7 @@ export function syncScriptsToStorage(
 
     if (prevFingerprints[script.id] !== fp) {
       try {
-        storage.setItem(getScriptItemStorageKey(script.id), compressScriptPayload(json));
+        storage.setItem(getScriptItemStorageKey(script.id, resolvedUid), compressScriptPayload(json));
         writtenIds.push(script.id);
       } catch {
         // Storage quota exceeded: keep previous fingerprint state so a future save can retry
@@ -334,7 +353,7 @@ export function syncScriptsToStorage(
   for (const oldId of Object.keys(prevFingerprints)) {
     if (!seenIds.has(oldId)) {
       try {
-        storage.removeItem(getScriptItemStorageKey(oldId));
+        storage.removeItem(getScriptItemStorageKey(oldId, resolvedUid));
         removedIds.push(oldId);
       } catch {
         // ignore remove error
@@ -348,10 +367,10 @@ export function syncScriptsToStorage(
     baselineIds.some((id, idx) => id !== nextIds[idx]);
 
   let indexUpdated = false;
-  if (indexChanged || !storage.getItem(SCRIPTS_INDEX_STORAGE_KEY)) {
+  if (indexChanged || !storage.getItem(indexKey)) {
     try {
       const payload: ScriptsIndexPayload = { v: 2, ids: nextIds };
-      storage.setItem(SCRIPTS_INDEX_STORAGE_KEY, JSON.stringify(payload));
+      storage.setItem(indexKey, JSON.stringify(payload));
       indexUpdated = true;
     } catch {
       // ignore quota error
@@ -367,14 +386,24 @@ export function syncScriptsToStorage(
 }
 
 /**
- * Removes all granular script entries, index metadata, and legacy monolithic key.
+ * Removes all granular script entries, index metadata, scoped script keys, and legacy monolithic key.
  */
-export function clearAllScriptStorage(storage: StorageLike): void {
-  const keysToRemove: string[] = [LEGACY_SCRIPTS_STORAGE_KEY, SCRIPTS_INDEX_STORAGE_KEY];
+export function clearAllScriptStorage(storage: StorageLike, userId?: string | null): void {
+  const keysToRemove: string[] = [
+    LEGACY_SCRIPTS_STORAGE_KEY,
+    SCRIPTS_INDEX_STORAGE_KEY,
+    getActiveScriptsIndexKey(userId),
+  ];
+  const activeItemPrefix = getActiveScriptItemPrefix(userId);
   try {
     for (let i = 0; i < storage.length; i++) {
       const k = storage.key(i);
-      if (k && k.startsWith(SCRIPT_ITEM_KEY_PREFIX)) {
+      if (
+        k &&
+        (k.startsWith(SCRIPT_ITEM_KEY_PREFIX) ||
+          k.startsWith(activeItemPrefix) ||
+          /^ytm:v3:[^:]+:(scripts_index|script_item:)/.test(k))
+      ) {
         keysToRemove.push(k);
       }
     }

@@ -10,7 +10,12 @@ import {
   X,
 } from 'lucide-react';
 import { GoogleSignInButton } from '../GoogleSignInButton';
-import { buildStandaloneGoogleSignInUrl, isRunningInsideIframe } from '../../lib/googleAuthUtils';
+import {
+  buildStandaloneGoogleSignInUrl,
+  formatSupabaseAuthErrorMessage,
+  isAuthRateLimitError,
+  isRunningInsideIframe,
+} from '../../lib/googleAuthUtils';
 import {
   checkSupabaseGoogleProviderEnabled,
   GOOGLE_PROVIDER_DISABLED_MESSAGE,
@@ -88,6 +93,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCheckingGoogleProvider, setIsCheckingGoogleProvider] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [localErrorIsRateLimit, setLocalErrorIsRateLimit] = useState(false);
+  const [rateLimitCooldownSec, setRateLimitCooldownSec] = useState(0);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [signupNotice, setSignupNotice] = useState<string | null>(null);
 
@@ -106,8 +113,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       /this tab|blocked the sign-in window/i.test(authError)
   );
   const busy = isSigningIn || isSubmitting || isCheckingGoogleProvider;
+  const submitDisabled = busy || (mode === 'signup' && rateLimitCooldownSec > 0) || (showReset && rateLimitCooldownSec > 0);
 
   const displayError = localError || authError;
+  const showRateLimitSignInHint =
+    mode === 'signup' &&
+    !showReset &&
+    (localErrorIsRateLimit || (displayError ? /too many|rate limit|confirmation emails/i.test(displayError) : false));
+
+  // Countdown timer for rate-limit cooldown
+  useEffect(() => {
+    if (rateLimitCooldownSec <= 0 || typeof window === 'undefined') return;
+    const timer = window.setInterval(() => {
+      setRateLimitCooldownSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [rateLimitCooldownSec]);
 
   const handleGoogleAuthClick = async (trigger: () => Promise<void>) => {
     setLocalError(null);
@@ -167,6 +188,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (!open) {
       setShowReset(false);
       setLocalError(null);
+      setLocalErrorIsRateLimit(false);
       setResetNotice(null);
       setSignupNotice(null);
       setIsSubmitting(false);
@@ -178,6 +200,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const switchMode = (nextMode: 'signin' | 'signup') => {
     setShowReset(false);
     setLocalError(null);
+    setLocalErrorIsRateLimit(false);
     setResetNotice(null);
     setSignupNotice(null);
     onClearError?.();
@@ -186,14 +209,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitDisabled) return;
     setLocalError(null);
+    setLocalErrorIsRateLimit(false);
     setResetNotice(null);
     setSignupNotice(null);
     onClearError?.();
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setLocalError('Enter a valid email address.');
+      setLocalError('Please enter a valid email address.');
       return;
     }
 
@@ -203,7 +228,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         await onResetPassword(trimmedEmail);
         setResetNotice(`Password reset link sent to ${trimmedEmail}. Check your inbox.`);
       } catch (err) {
-        setLocalError(err instanceof Error ? err.message : 'Unable to send reset email.');
+        const rateLimited = isAuthRateLimitError(err);
+        setLocalErrorIsRateLimit(rateLimited);
+        if (rateLimited) setRateLimitCooldownSec(45);
+        setLocalError(formatSupabaseAuthErrorMessage(err, 'email'));
       } finally {
         setIsSubmitting(false);
       }
@@ -237,7 +265,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       onAuthSuccess?.();
       onClose();
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : 'Authentication failed.');
+      const rateLimited = isAuthRateLimitError(err);
+      setLocalErrorIsRateLimit(rateLimited);
+      if (rateLimited) setRateLimitCooldownSec(45);
+      setLocalError(formatSupabaseAuthErrorMessage(err, 'email'));
     } finally {
       setIsSubmitting(false);
     }
@@ -492,9 +523,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {displayError && (
             <div
               role="alert"
-              className="space-y-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs leading-relaxed text-red-300"
+              data-testid="auth-modal-error"
+              className="space-y-2 rounded-xl border border-amber-500/30 bg-[#1A1310]/90 p-3 text-xs leading-relaxed text-amber-200"
             >
               <p>{displayError}</p>
+              {showRateLimitSignInHint && (
+                <button
+                  type="button"
+                  onClick={() => switchMode('signin')}
+                  className="cursor-pointer font-semibold text-cyan-300 underline hover:text-cyan-200"
+                >
+                  Already have an account? Switch to Sign In
+                </button>
+              )}
               {authError && !localError && showNewTabFallback && (
                 <a
                   href={resolvedStandaloneUrl}
@@ -525,16 +566,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {(resetNotice || signupNotice) && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs leading-relaxed text-emerald-300"
+              data-testid="auth-modal-confirmation-notice"
+              className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs leading-relaxed text-emerald-200"
             >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{resetNotice || signupNotice}</span>
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                <span>{resetNotice || signupNotice}</span>
+              </div>
+              {signupNotice && mode === 'signup' && (
+                <button
+                  type="button"
+                  onClick={() => switchMode('signin')}
+                  className="cursor-pointer font-semibold text-emerald-300 underline hover:text-emerald-200 pl-6"
+                >
+                  Confirmed your email? Switch to Sign In
+                </button>
+              )}
             </div>
           )}
 
           <button
             type="submit"
-            disabled={busy}
+            disabled={submitDisabled}
             className="mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-amber-500 py-3 text-sm font-semibold text-[#0B0D10] shadow-[0_0_20px_-4px_rgba(245,158,11,0.55)] transition hover:bg-amber-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? (
@@ -547,6 +600,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       ? 'Creating Account...'
                       : 'Signing In...'}
                 </span>
+              </>
+            ) : rateLimitCooldownSec > 0 && (mode === 'signup' || showReset) ? (
+              <>
+                <Clock className="h-4 w-4" aria-hidden="true" />
+                <span>Try again in {rateLimitCooldownSec}s</span>
               </>
             ) : (
               <span>

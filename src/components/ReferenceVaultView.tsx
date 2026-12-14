@@ -18,9 +18,12 @@ import { countSpokenWords, estimateDurationSeconds, scriptToMarkdown } from '../
 import { compareBangersByFollowerGrowth, getFollowersGained, isBangerScript } from '../utils/vaultUtils';
 import { formatCompactMetric } from '../utils/workflowUtils';
 import { isBuiltInStyleId } from '../utils/styleDnaUtils';
+import { buildGearAwareFramingSummary } from '../utils/onboardingUtils';
+import type { CreatorPersonalization } from '../types/creatorPersonalization';
 import { ObsidianSelect } from './ObsidianSelect';
 
 interface ReferenceVaultViewProps {
+  activeProfileId?: string;
   referenceScripts: ScriptBlueprint[];
   savedScripts?: ScriptBlueprint[];
   styleProfiles: StyleDNA[];
@@ -35,9 +38,11 @@ interface ReferenceVaultViewProps {
   ultraEcoMode?: boolean;
   examplePackLoaded?: boolean;
   onLoadExamplePack?: () => void;
+  gearFormat?: CreatorPersonalization['gearFormat'];
 }
 
 export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
+  activeProfileId,
   referenceScripts,
   savedScripts = [],
   styleProfiles,
@@ -52,11 +57,26 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
   ultraEcoMode = true,
   examplePackLoaded = false,
   onLoadExamplePack,
+  gearFormat,
 }) => {
   const [selectedId, setSelectedId] = useState<string>(referenceScripts[0]?.id ?? '');
+  const [inspectedStyleId, setInspectedStyleId] = useState<string>(activeStyleId);
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedCaption, setCopiedCaption] = useState(false);
+
+  React.useEffect(() => {
+    setSelectedId(referenceScripts[0]?.id ?? '');
+    setInspectedStyleId(activeStyleId);
+    setCategoryFilter('All');
+    setSearchQuery('');
+  }, [activeProfileId]);
+
+  React.useEffect(() => {
+    setInspectedStyleId((prev) =>
+      styleProfiles.some((p) => p.id === prev) ? prev : activeStyleId
+    );
+  }, [styleProfiles, activeStyleId]);
 
   // Paste or pick a saved script to extract a reusable Script Style Blueprint
   const [showAnalyzer, setShowAnalyzer] = useState(false);
@@ -75,6 +95,22 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
     () => styleProfiles.find((p) => p.id === activeStyleId) ?? styleProfiles[0],
     [styleProfiles, activeStyleId]
   );
+
+  const inspectedStyle = useMemo(
+    () => styleProfiles.find((p) => p.id === inspectedStyleId) ?? activeStyle,
+    [styleProfiles, inspectedStyleId, activeStyle]
+  );
+
+  const isInspectingActive = inspectedStyle?.id === activeStyle?.id;
+  const resolvedLocationFraming = useMemo(() => {
+    if (!inspectedStyle) return '';
+    const rawFraming = (inspectedStyle.defaultFraming || '').trim();
+    const rawVisual = (inspectedStyle.visualSignature || '').trim();
+    if (!rawFraming || rawFraming.toLowerCase() === rawVisual.toLowerCase()) {
+      return buildGearAwareFramingSummary(gearFormat);
+    }
+    return rawFraming;
+  }, [inspectedStyle, gearFormat]);
 
   const nonArchivedSavedScripts = useMemo(
     () => savedScripts.filter((s) => !s.archived && Array.isArray(s.timeline) && s.timeline.length > 0),
@@ -187,6 +223,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
       };
       onAddStyleProfile(nextProfile);
       onSelectStyle(nextProfile.id);
+      setInspectedStyleId(nextProfile.id);
       setCustomStyleName('');
       setCustomRawText('');
       setCustomSourceLabel('');
@@ -220,18 +257,43 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
       <section aria-labelledby="style-dna-heading" className="border-b border-[#1A2830] pb-8">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="text-xs font-mono text-[#2BB3C0]">
-              Script Style Blueprints · {activeStyle.sourceLabel}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-mono text-[#2BB3C0]">
+                Script Style Blueprints · {inspectedStyle.sourceLabel}
+              </p>
+              {isInspectingActive ? (
+                <span
+                  data-testid="active-blueprint-badge"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/40 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-[#FBBF24]"
+                >
+                  Active Blueprint
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 px-2.5 py-0.5 text-[10px] font-mono font-semibold text-cyan-200">
+                  Previewing · Not Active
+                </span>
+              )}
+            </div>
             <h1
               id="style-dna-heading"
               className="mt-1 font-display text-3xl sm:text-4xl font-bold text-[#F1F5F6] [text-wrap:balance]"
             >
-              {activeStyle.name}
+              {inspectedStyle.name}
             </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {!isInspectingActive && (
+              <button
+                type="button"
+                data-testid="set-active-blueprint-btn"
+                onClick={() => onSelectStyle(inspectedStyle.id)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#49CBD7] rounded-xl md:rounded-full transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Check className="w-4 h-4" />
+                Set as Active Blueprint
+              </button>
+            )}
             {styleProfiles.length > 1 && (
               <div className="flex items-center gap-2 text-sm text-[#A2B3BC]">
                 <span>Active Style:</span>
@@ -240,7 +302,10 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                     data-testid="style-profile-select"
                     ariaLabel="Active Script Style"
                     value={activeStyle.id}
-                    onChange={onSelectStyle}
+                    onChange={(nextId) => {
+                      onSelectStyle(nextId);
+                      setInspectedStyleId(nextId);
+                    }}
                     options={styleProfiles.map((p) => ({
                       value: p.id,
                       label: p.name,
@@ -279,6 +344,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
         >
           {styleProfiles.map((profile) => {
             const isActive = profile.id === activeStyle.id;
+            const isInspected = profile.id === inspectedStyle.id;
             const isBuiltIn = isBuiltInStyleId(profile.id);
             const isRenaming = renamingStyleId === profile.id;
             return (
@@ -286,9 +352,13 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 key={profile.id}
                 data-testid={`style-profile-card-${profile.id}`}
                 className={`group rounded-lg border px-4 py-3 transition-colors ${
-                  isActive
-                    ? 'bg-[#111B21] border-[#F28C28] text-[#F1F5F6]'
-                    : 'bg-[#0D1418] border-[#1C2A32] text-[#C6D4DB] hover:border-[#2BB3C0]/70 hover:bg-[#10191F]'
+                  isInspected
+                    ? isActive
+                      ? 'bg-[#111B21] border-[#F28C28] text-[#F1F5F6]'
+                      : 'bg-[#10191F] border-[#2BB3C0] text-[#F1F5F6]'
+                    : isActive
+                      ? 'bg-[#0F181E] border-[#F28C28]/55 text-[#E2E8F0]'
+                      : 'bg-[#0D1418] border-[#1C2A32] text-[#C6D4DB] hover:border-[#2BB3C0]/70 hover:bg-[#10191F]'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -336,8 +406,8 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                   ) : (
                     <button
                       type="button"
-                      aria-pressed={isActive}
-                      onClick={() => onSelectStyle(profile.id)}
+                      aria-pressed={isInspected}
+                      onClick={() => setInspectedStyleId(profile.id)}
                       className="flex-1 min-w-0 text-left cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
@@ -356,10 +426,14 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                   <div className="flex items-center gap-1 shrink-0">
                     <span
                       className={`text-[11px] font-mono tabular-nums ${
-                        isActive ? 'text-[#F28C28] font-semibold' : 'text-[#7D939E]'
+                        isActive
+                          ? 'text-[#F28C28] font-semibold'
+                          : isInspected
+                            ? 'text-[#2BB3C0] font-semibold'
+                            : 'text-[#7D939E]'
                       }`}
                     >
-                      {isActive ? 'Active' : `~${profile.targetDurationSeconds}s`}
+                      {isActive ? 'Active' : isInspected ? 'Viewing' : `~${profile.targetDurationSeconds}s`}
                     </span>
                     {!isBuiltIn && !isRenaming && onUpdateStyleProfile && (
                       <button
@@ -393,7 +467,7 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => onSelectStyle(profile.id)}
+                  onClick={() => setInspectedStyleId(profile.id)}
                   className="w-full text-left cursor-pointer"
                 >
                   <p className="mt-1 text-xs text-[#8CA0AB] line-clamp-1">{profile.sourceLabel}</p>
@@ -542,21 +616,21 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
         <div className="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6" data-testid="active-style-dna-details">
           <div className="space-y-1.5">
             <h2 className="text-xs font-semibold text-[#2BB3C0]">01. Voice & Delivery</h2>
-            <p className="text-sm text-[#D7E2E7] leading-relaxed">{activeStyle.voiceTone}</p>
+            <p className="text-sm text-[#D7E2E7] leading-relaxed">{inspectedStyle.voiceTone}</p>
           </div>
           <div className="space-y-1.5">
             <h2 className="text-xs font-semibold text-[#2BB3C0]">02. Opening Hook Formula</h2>
-            <p className="text-sm text-[#D7E2E7] leading-relaxed">{activeStyle.hookPattern}</p>
+            <p className="text-sm text-[#D7E2E7] leading-relaxed">{inspectedStyle.hookPattern}</p>
           </div>
           <div className="space-y-1.5">
             <h2 className="text-xs font-semibold text-[#2BB3C0]">03. Visual Aesthetic & Lighting</h2>
-            <p className="text-sm text-[#D7E2E7] leading-relaxed">{activeStyle.visualSignature}</p>
+            <p className="text-sm text-[#D7E2E7] leading-relaxed">{inspectedStyle.visualSignature}</p>
           </div>
           <div className="space-y-1.5">
             <h2 className="text-xs font-semibold text-[#2BB3C0]">04. Cut Rhythm & Pacing</h2>
-            <p className="text-sm text-[#D7E2E7] leading-relaxed">{activeStyle.pacingFormula}</p>
+            <p className="text-sm text-[#D7E2E7] leading-relaxed">{inspectedStyle.pacingFormula}</p>
             <p className="text-xs font-mono tabular-nums text-[#7D939E] pt-1">
-              Target ~{activeStyle.targetDurationSeconds}s · {activeStyle.targetWordRange[0]}–{activeStyle.targetWordRange[1]} spoken words
+              Target ~{inspectedStyle.targetDurationSeconds}s · {inspectedStyle.targetWordRange[0]}–{inspectedStyle.targetWordRange[1]} spoken words
             </p>
           </div>
         </div>
@@ -569,21 +643,21 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
                 Location & Framing Parameters
               </h3>
               <p className="text-sm text-[#C6D4DB] leading-relaxed">
-                {activeStyle.defaultFraming}
+                {resolvedLocationFraming}
               </p>
             </div>
             <div className="space-y-1.5">
               <h3 className="text-xs font-semibold text-[#A2B3BC]">Caption Formula</h3>
               <p className="text-xs text-[#96AAB4] leading-relaxed">
-                {activeStyle.captionFormula}
+                {inspectedStyle.captionFormula}
               </p>
             </div>
-            {activeStyle.signaturePhrases.length > 0 && (
+            {inspectedStyle.signaturePhrases.length > 0 && (
               <div className="space-y-1.5">
                 <h3 className="text-xs font-semibold text-[#A2B3BC]">Signature Spoken Anchors</h3>
                 <ul className="space-y-1 text-xs font-mono text-[#D7E2E7]">
-                  {activeStyle.signaturePhrases.map((phrase, idx) => (
-                    <li key={`${activeStyle.id}-phrase-${idx}`} className="text-[#C6D4DB]">
+                  {inspectedStyle.signaturePhrases.map((phrase, idx) => (
+                    <li key={`${inspectedStyle.id}-phrase-${idx}`} className="text-[#C6D4DB]">
                       “{phrase}”
                     </li>
                   ))}
@@ -595,16 +669,18 @@ export const ReferenceVaultView: React.FC<ReferenceVaultViewProps> = ({
           <div className="lg:col-span-7 space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="text-xs font-semibold text-[#2BB3C0]">
-                Signature {activeStyle.beatStructure.length}-Beat Cut & Pacing Blueprint
+                Signature {inspectedStyle.beatStructure.length}-Beat Cut & Pacing Blueprint
               </h3>
               <span className="text-[11px] font-mono tabular-nums text-[#7D939E]">
-                Applied automatically in Brainstorm, Script Studio & AI Director
+                {isInspectingActive
+                  ? 'Active in Brainstorm, Script Studio & AI Agent'
+                  : 'Click "Set as Active Blueprint" above to apply across Studio'}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {activeStyle.beatStructure.map((beat, idx) => (
+              {inspectedStyle.beatStructure.map((beat, idx) => (
                 <div
-                  key={`${activeStyle.id}-beat-${idx}`}
+                  key={`${inspectedStyle.id}-beat-${idx}`}
                   className="bg-[#0D1418] border border-[#1C2A32] rounded-md p-3 space-y-1"
                 >
                   <div className="flex items-baseline justify-between gap-2">

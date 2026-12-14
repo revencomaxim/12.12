@@ -39,6 +39,8 @@ import {
   generateSrt,
   triggerTextFileDownload,
 } from '../utils/nleExportUtils';
+import { supportsFcpxmlExport } from '../utils/gravityPromptUtils';
+import type { CreatorGearFormat } from '../types/creatorPersonalization';
 import { ProductionFreeformCanvas, type StoryboardBoardTheme } from './ProductionFreeformCanvas';
 import { StoryboardTimelineBar } from './StoryboardTimelineBar';
 import { StoryboardSequenceGrid } from './StoryboardSequenceGrid';
@@ -74,6 +76,8 @@ interface StoryboardStudioViewProps {
   onOpenLinkedScript?: (scriptId: string) => void;
   onOpenSceneDirector?: () => void;
   onCreateScriptInStudio?: () => void;
+  editingSoftware?: string;
+  gearFormat?: Partial<CreatorGearFormat>;
 }
 
 export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
@@ -89,6 +93,8 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
   onOpenLinkedScript,
   onOpenSceneDirector,
   onCreateScriptInStudio,
+  editingSoftware,
+  gearFormat,
 }) => {
   const activeBoard = useMemo(
     () => boards.find((b) => b.id === activeBoardId) ?? boards[0] ?? null,
@@ -658,16 +664,18 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 <span className="hidden sm:inline">Focus</span>
               </button>
 
-              <button
-                type="button"
-                data-testid="storyboard-export-fcpxml-btn"
-                onClick={() => handleExportNle('fcpxml')}
-                title="Export timeline markers & title cuts (.fcpxml / .edl)"
-                className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono text-[#7DE3ED] bg-[#0D161C] hover:bg-[#13222B] border border-[#2BB3C0]/45 rounded cursor-pointer whitespace-nowrap"
-              >
-                <Film className="w-3 h-3" aria-hidden="true" />
-                .fcpxml
-              </button>
+              {supportsFcpxmlExport(editingSoftware) && (
+                <button
+                  type="button"
+                  data-testid="storyboard-export-fcpxml-btn"
+                  onClick={() => handleExportNle('fcpxml')}
+                  title={`Export timeline markers & title cuts (.fcpxml) for ${editingSoftware}`}
+                  className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-mono text-[#7DE3ED] bg-[#0D161C] hover:bg-[#13222B] border border-[#2BB3C0]/45 rounded cursor-pointer whitespace-nowrap"
+                >
+                  <Film className="w-3 h-3" aria-hidden="true" />
+                  .fcpxml
+                </button>
+              )}
 
               <button
                 type="button"
@@ -888,6 +896,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
               <ProductionFreeformCanvas
                 boardId={activeBoard.id}
                 items={activeBoard.canvasItems}
+                gearFormat={gearFormat}
                 drawings={activeBoard.drawings}
                 currentSecond={currentSecond}
                 selectedCardId={selectedCardId}

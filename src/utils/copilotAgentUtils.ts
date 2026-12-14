@@ -115,7 +115,7 @@ export interface CopilotAgentStepEvent {
 
 export interface CopilotPendingConfirmation {
   id: string;
-  toolName: 'delete_board_card' | 'create_or_update_script';
+  toolName: 'delete_board_card' | 'create_or_update_script' | 'update_script';
   title: string;
   description: string;
   targetId?: string;

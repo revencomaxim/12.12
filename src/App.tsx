@@ -74,6 +74,10 @@ import {
   updateProfileInCollection,
 } from './utils/creatorProfiles';
 import {
+  hydrateCreatorDnaFromOnboarding,
+  mergeRadarAnalysisSafely,
+} from './utils/onboardingHydration';
+import {
   convertTypedAgentScriptToBlueprint,
   extractTypedScriptFromAssistantText,
   mapProductionFormatToAgentFormat,
@@ -81,14 +85,41 @@ import {
   type SelectedBoardCardSummary,
   type TypedAgentScriptPayload,
 } from './utils/agentScriptPipelineUtils';
+import {
+  buildCanonicalWorkspaceSnapshot,
+  loadScopedSavedStories,
+  upsertScopedSavedStory,
+  type PersistedQuickStorySequence,
+} from './utils/agentWorkspaceSnapshot';
 import { ChannelPerformanceView } from './components/ChannelPerformanceView';
 import { ScheduleFocusView } from './components/ScheduleFocusView';
 import {
+  emitEcosystemEvent,
   getLinkedAssets,
   linkAssetToAgent,
+  resetEcosystemBusState,
+  switchLinkedAssetsScope,
+  unlinkAssetFromAgent,
   updateLiveWorkspaceState,
   type AgentActionReceiptItem,
 } from './utils/ecosystemBus';
+import {
+  buildProfileStorageKey,
+  buildUserStorageKey,
+  clearActiveStorageScope,
+  getActiveStorageScope,
+  getScopedJson,
+  purgeAllPrivateWorkspaceStorage,
+  purgeUserScopedStorage,
+  setActiveStorageScope,
+  setScopedJson,
+} from './utils/scopedStorage';
+import {
+  buildImmutableScriptPreImage,
+  reconcileNoteDeleteCascade,
+  reconcileScriptDeleteCascade,
+  reconcileScriptRenameCascade,
+} from './utils/agentWriteGuard';
 import { SavedVaultHooksView } from './components/SavedVaultHooksView';
 import { ProfileVoiceDnaView } from './components/ProfileVoiceDnaView';
 import { ReelNativePlayerModal } from './components/ReelNativePlayerModal';
@@ -134,6 +165,7 @@ import {
   type VoiceDnaProfile,
 } from './utils/voiceDnaUtils';
 import {
+  createEmptyCreatorMemoryStore,
   extractBrightDataSignalsForMemory,
   formatCreatorMemoryPrefixBlock,
   loadStoredCreatorMemory,
@@ -763,14 +795,93 @@ function createStarterCustomSkills(): AiCustomSkill[] {
   ];
 }
 
+function resolveScopedAppStorageKey(key: string): string {
+  const uid = getActiveStorageScope().userId;
+  if (!uid) return key;
+  return buildUserStorageKey(uid, key);
+}
+
 function loadJson<T>(key: string, fallback: T): T {
   try {
-    const raw = window.localStorage.getItem(key);
+    const scopedKey = resolveScopedAppStorageKey(key);
+    const raw = window.localStorage.getItem(scopedKey);
     if (!raw) return fallback;
     return JSON.parse(raw) as T;
   } catch {
     return fallback;
   }
+}
+
+function saveJsonScoped(key: string, value: unknown): void {
+  try {
+    const scopedKey = resolveScopedAppStorageKey(key);
+    window.localStorage.setItem(scopedKey, JSON.stringify(value));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function removeJsonScoped(key: string): void {
+  try {
+    const scopedKey = resolveScopedAppStorageKey(key);
+    window.localStorage.removeItem(scopedKey);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function buildVirtualBrandFromProfile(
+  profile: CreatorProfileRecord | null | undefined,
+  creatorProfile: CreatorProfile | null | undefined
+): BrandProfile {
+  const nowIso = new Date().toISOString();
+  const brandName =
+    profile?.brandIdentity?.brandName?.trim() ||
+    profile?.name?.trim() ||
+    creatorProfile?.brandIdentity?.brandName?.trim() ||
+    'My Workspace';
+  const niche =
+    profile?.niche?.trim() ||
+    creatorProfile?.niche?.trim() ||
+    '';
+  const handle =
+    profile?.instagramHandle?.trim() ||
+    creatorProfile?.instagramHandle?.trim() ||
+    '';
+  return {
+    id: profile?.id ? `virtual-brand-${profile.id}` : 'virtual-brand-primary',
+    name: brandName,
+    handle: handle ? (handle.startsWith('@') ? handle : `@${handle}`) : '',
+    avatarColor: '#E89D3C',
+    tagline: profile?.brandIdentity?.positioning?.trim() || niche,
+    niche,
+    targetAudience:
+      profile?.brandIdentity?.targetAudience?.trim() ||
+      creatorProfile?.brandVoiceStyle?.targetAudience ||
+      '',
+    voiceSummary:
+      profile?.brandIdentity?.toneOfVoice?.trim() ||
+      creatorProfile?.aiContext?.voiceDnaSummary ||
+      '',
+    toneAttributes: creatorProfile?.brandVoiceStyle?.toneAttributes || [],
+    speakingStyle: creatorProfile?.brandVoiceStyle?.speakingCadence || '',
+    avoidRules: creatorProfile?.brandVoiceStyle?.avoidRules || [],
+    topPhrases: [],
+    coreOffer:
+      profile?.brandIdentity?.coreOffers?.trim() ||
+      creatorProfile?.brandVoiceStyle?.coreOffer ||
+      '',
+    socialLinks: {
+      instagram: handle || '',
+      youtube: '',
+      tiktok: '',
+      linkedin: '',
+      website: '',
+    },
+    sampleScripts: [],
+    createdAt: profile?.createdAt || nowIso,
+    updatedAt: profile?.updatedAt || nowIso,
+  };
 }
 
 function createInitialSession(nicheOverride?: string): BrainstormSession {
@@ -811,7 +922,7 @@ function createStarterSavedScript(): ScriptBlueprint {
     subtitle: 'The Visual Proof Opening Framework',
     category: 'Hooks & Retention',
     targetLength: '~40 seconds',
-    goal: 'Show why slow verbal intros kill Reel retention and how leading with concrete visual proof + a contrarian opening line locks attention through the payoff.',
+    goal: 'Show why slow verbal intros lose viewer attention and how leading with concrete visual proof + a clear curiosity opening line locks attention through the payoff.',
     studioSetup: {
       framingAndLighting:
         'Clean eye-level talking-head framing with clear visual proof or on-screen example ready for beat 1.',
@@ -1488,9 +1599,9 @@ export default function App() {
         if (extracted.length > 0) {
           void saveBlueprintThumbnailsToDb(extracted);
         }
-        window.localStorage.setItem(STORAGE_KEYS.videoAnalysis, JSON.stringify(stripped));
+        saveJsonScoped(STORAGE_KEYS.videoAnalysis, stripped);
       } else {
-        window.localStorage.removeItem(STORAGE_KEYS.videoAnalysis);
+        removeJsonScoped(STORAGE_KEYS.videoAnalysis);
       }
     } catch {
       // ignore storage quota errors
@@ -1531,9 +1642,9 @@ export default function App() {
           analyzerJob.status === 'processing_video' ||
           analyzerJob.status === 'analyzing');
       if (isActive) {
-        window.localStorage.setItem(STORAGE_KEYS.activeVideoJob, JSON.stringify(analyzerJob));
+        saveJsonScoped(STORAGE_KEYS.activeVideoJob, analyzerJob);
       } else {
-        window.localStorage.removeItem(STORAGE_KEYS.activeVideoJob);
+        removeJsonScoped(STORAGE_KEYS.activeVideoJob);
       }
     } catch {
       // ignore storage quota errors
@@ -1575,7 +1686,7 @@ export default function App() {
         if (!res.ok) {
           if (res.status === 404) {
             setAnalyzerJob(null);
-            window.localStorage.removeItem(STORAGE_KEYS.activeVideoJob);
+            removeJsonScoped(STORAGE_KEYS.activeVideoJob);
             return;
           }
           throw new Error(data.error || 'Unable to check background analysis progress.');
@@ -1642,12 +1753,10 @@ export default function App() {
     normalizeActiveStyleId(loadJson<string>(STORAGE_KEYS.activeStyle, DEFAULT_STYLE_DNA.id))
   );
 
-  // Persisted Saved Scripts Library (granular per-script compressed storage)
+  // Persisted Saved Scripts Library (starts cleanly empty for fresh accounts — zero demo seeding)
   const initialScriptStorageRef = useRef<ReturnType<typeof loadScriptsFromStorage> | null>(null);
   if (initialScriptStorageRef.current === null) {
-    initialScriptStorageRef.current = loadScriptsFromStorage(window.localStorage, [
-      createStarterSavedScript(),
-    ]);
+    initialScriptStorageRef.current = loadScriptsFromStorage(window.localStorage, []);
   }
   const [savedScripts, setSavedScripts] = useState<ScriptBlueprint[]>(
     () => initialScriptStorageRef.current!.scripts
@@ -1666,11 +1775,7 @@ export default function App() {
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.activeScriptId, JSON.stringify(activeScriptId));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.activeScriptId, activeScriptId);
   }, [activeScriptId]);
 
   // Brainstorming state & history
@@ -1704,18 +1809,10 @@ export default function App() {
   const [ideaNotes, setIdeaNotes] = useState<IdeaNote[]>(() =>
     loadJson<IdeaNote[]>(STORAGE_KEYS.notes, []).map(sanitizeIdeaNoteForStorage)
   );
-  // Daily Production Calendar & Progress Tasks (First Page)
+  // Daily Production Calendar & Progress Tasks (clean empty default for fresh accounts)
   const [calendarTasks, setCalendarTasks] = useState<CalendarPlanItem[]>(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEYS.calendarTasks);
-      if (raw !== null) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed as CalendarPlanItem[];
-      }
-    } catch {
-      // fall through to starter items
-    }
-    return createStarterCalendarItems(toLocalDateKey(), savedScripts[0]?.id);
+    const loaded = loadJson<CalendarPlanItem[]>(STORAGE_KEYS.calendarTasks, []);
+    return Array.isArray(loaded) ? loaded : [];
   });
   const [homeFocusedDateKey, setHomeFocusedDateKey] = useState<string | null>(null);
   const [focusedTimelineTab, setFocusedTimelineTab] = useState<string | null>(null);
@@ -1723,6 +1820,8 @@ export default function App() {
   const [focusedRadarSearchQuery, setFocusedRadarSearchQuery] = useState<string | null>(null);
   const [quickNoteOpen, setQuickNoteOpen] = useState(false);
   const [quickIgStoriesOpen, setQuickIgStoriesOpen] = useState(false);
+  const [savedQuickStories, setSavedQuickStories] = useState<PersistedQuickStorySequence[]>([]);
+  const [activeQuickStoryId, setActiveQuickStoryId] = useState<string | null>(null);
   const [brainstormToolRequest, setBrainstormToolRequest] = useState<{
     tool: BrainstormToolTab;
     id: number;
@@ -1812,10 +1911,10 @@ export default function App() {
     }
   }, [deviceOverride]);
 
-  // Instagram Carousel Studio decks & reverse-engineered creator blueprints
+  // Instagram Carousel Studio decks & reverse-engineered creator blueprints (clean empty default)
   const [carouselDecks, setCarouselDecks] = useState<CarouselDeck[]>(() => {
     const loaded = loadJson<CarouselDeck[]>(STORAGE_KEYS.carouselDecks, []);
-    return loaded.length > 0 ? loaded : [createBlankCarouselDeck(7, 'Life → Filmmaking Lesson')];
+    return Array.isArray(loaded) ? loaded : [];
   });
   const [activeCarouselDeckId, setActiveCarouselDeckId] = useState<string>(
     () => carouselDecks[0]?.id ?? ''
@@ -1835,20 +1934,12 @@ export default function App() {
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.ultraEcoMode, String(ultraEcoMode));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.ultraEcoMode, ultraEcoMode);
   }, [ultraEcoMode]);
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.carouselDecks, JSON.stringify(carouselDecks));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.carouselDecks, carouselDecks);
   }, [carouselDecks]);
 
   useEffect(() => {
@@ -1887,12 +1978,10 @@ export default function App() {
     }
   }, [carouselFavorites]);
 
-  // Visual Storyboard & Cinematic Production Boards (6-frame live framing + lighting floorplan + freeform canvas)
+  // Visual Storyboard & Cinematic Production Boards (clean empty default for fresh accounts)
   const [productionBoards, setProductionBoards] = useState<ProductionBoard[]>(() => {
     const loaded = loadJson<ProductionBoard[]>(STORAGE_KEYS.productionBoards, []);
-    if (Array.isArray(loaded) && loaded.length > 0) return loaded;
-    const seedScript = savedScripts[0];
-    return [seedScript ? createStoryboardFromScript(seedScript) : createBlankProductionBoard()];
+    return Array.isArray(loaded) ? loaded : [];
   });
   const [activeBoardId, setActiveBoardId] = useState<string>(() => {
     const stored = loadJson<string>(STORAGE_KEYS.activeBoardId, '');
@@ -1914,11 +2003,7 @@ export default function App() {
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.activeBoardId, JSON.stringify(activeBoardId));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.activeBoardId, activeBoardId);
   }, [activeBoardId]);
 
   // Location-Aware Scene Director & 3D Floor Map
@@ -2000,11 +2085,7 @@ export default function App() {
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.activeScenePlanId, JSON.stringify(activeScenePlanId));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.activeScenePlanId, activeScenePlanId);
   }, [activeScenePlanId]);
 
   // Loading states for AI script generation, script redo/revision & 1-click Script <-> Carousel repurpose
@@ -2061,11 +2142,7 @@ export default function App() {
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.focusSprints, JSON.stringify(focusSprints.slice(0, 200)));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.focusSprints, focusSprints.slice(0, 200));
   }, [focusSprints]);
 
   useEffect(() => {
@@ -2084,43 +2161,39 @@ export default function App() {
     if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       if (lastActivity) {
-        window.localStorage.setItem(STORAGE_KEYS.lastActivity, JSON.stringify(lastActivity));
+        saveJsonScoped(STORAGE_KEYS.lastActivity, lastActivity);
       } else {
-        window.localStorage.removeItem(STORAGE_KEYS.lastActivity);
+        removeJsonScoped(STORAGE_KEYS.lastActivity);
       }
     } catch {
       // ignore storage quota errors
     }
   }, [lastActivity]);
 
-  // Visual AI Board (MR multi-brand workspace)
+  // Visual AI Board (clean empty defaults for fresh accounts — zero ottercrew auto-seeding)
   const [aiBoardBrands, setAiBoardBrands] = useState<BrandProfile[]>(() => {
     const stored = loadJson<BrandProfile[]>(STORAGE_KEYS.aiBoardBrands, []);
-    if (Array.isArray(stored) && stored.length > 0) return stored.map(migrateLegacyBrandProfile);
-    return [createDefaultOtterCrewBrand()];
+    return Array.isArray(stored) ? stored.map(migrateLegacyBrandProfile) : [];
   });
   const [activeAiBrandId, setActiveAiBrandId] = useState<string>(() => {
-    const stored = loadJson<string>(STORAGE_KEYS.activeAiBrandId, DEFAULT_OTTERCREW_BRAND_ID);
-    return stored || DEFAULT_OTTERCREW_BRAND_ID;
+    const stored = loadJson<string>(STORAGE_KEYS.activeAiBrandId, '');
+    return stored || '';
   });
   const [aiBoards, setAiBoards] = useState<AiBoard[]>(() => {
     const stored = loadJson<AiBoard[]>(STORAGE_KEYS.aiBoards, []);
-    if (Array.isArray(stored) && stored.length > 0) return stored.map(migrateLegacyAiBoard);
-    return [createStarterOtterCrewBoard()];
+    return Array.isArray(stored) ? stored.map(migrateLegacyAiBoard) : [];
   });
   const [activeAiBoardId, setActiveAiBoardId] = useState<string>(() => {
     const stored = loadJson<string>(STORAGE_KEYS.activeAiBoardId, '');
-    return stored || 'board-ottercrew-starter';
+    return stored || '';
   });
-  const [aiBoardFolders, setAiBoardFolders] = useState<AiBoardFolder[]>(() =>
-    loadJson<AiBoardFolder[]>(STORAGE_KEYS.aiBoardFolders, [
-      { id: 'folder-ottercrew-core', name: 'Core Campaigns', color: '#F28C28', createdAt: new Date().toISOString() },
-    ]).map((f) => ({ ...f, name: migrateLegacyBrandText(f.name) }))
-  );
+  const [aiBoardFolders, setAiBoardFolders] = useState<AiBoardFolder[]>(() => {
+    const stored = loadJson<AiBoardFolder[]>(STORAGE_KEYS.aiBoardFolders, []);
+    return Array.isArray(stored) ? stored.map((f) => ({ ...f, name: migrateLegacyBrandText(f.name) })) : [];
+  });
   const [aiBoardVault, setAiBoardVault] = useState<VaultItem[]>(() => {
     const stored = loadJson<VaultItem[]>(STORAGE_KEYS.aiBoardVault, []);
-    if (Array.isArray(stored) && stored.length > 0) return stored.map(migrateLegacyVaultItem);
-    return createStarterVaultItems();
+    return Array.isArray(stored) ? stored.map(migrateLegacyVaultItem) : [];
   });
   const [aiBoardTheme, setAiBoardTheme] = useState<BoardThemeMode>(() => {
     const stored = loadJson<BoardThemeMode>(STORAGE_KEYS.aiBoardTheme, 'dark');
@@ -2243,11 +2316,12 @@ export default function App() {
   const [copilotRecentActions, setCopilotRecentActions] = useState<string[]>([]);
   const [aiBoardSection, setAiBoardSection] = useState<BoardWorkspaceSection>('canvas');
   const [aiBoardSectionLabel, setAiBoardSectionLabel] = useState<string>('Active Board');
+  const [workspaceSessionEpoch, setWorkspaceSessionEpoch] = useState<number>(1);
   const [aiCustomTemplates, setAiCustomTemplates] = useState<BoardTemplate[]>(() =>
     loadJson<BoardTemplate[]>('cutline_ai_board_custom_templates_v1', [])
   );
   const [aiStudioPosts, setAiStudioPosts] = useState<StudioPostProject[]>(() =>
-    loadJson<StudioPostProject[]>('cutline_mr_agent_studio_posts_v1', STARTER_STUDIO_POSTS)
+    loadJson<StudioPostProject[]>('cutline_mr_agent_studio_posts_v1', [])
   );
   const [aiScoutedVideos, setAiScoutedVideos] = useState<ReferenceVideoItem[]>(() =>
     loadJson<ReferenceVideoItem[]>('cutline_ai_board_scouted_videos_v1', [])
@@ -2255,38 +2329,17 @@ export default function App() {
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(
-        'cutline_ai_board_custom_templates_v1',
-        JSON.stringify(aiCustomTemplates.slice(0, 60))
-      );
-    } catch {
-      // ignore quota
-    }
+    saveJsonScoped('cutline_ai_board_custom_templates_v1', aiCustomTemplates.slice(0, 60));
   }, [aiCustomTemplates]);
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(
-        'cutline_mr_agent_studio_posts_v1',
-        JSON.stringify(aiStudioPosts.slice(0, 80))
-      );
-    } catch {
-      // ignore quota
-    }
+    saveJsonScoped('cutline_mr_agent_studio_posts_v1', aiStudioPosts.slice(0, 80));
   }, [aiStudioPosts]);
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(
-        'cutline_ai_board_scouted_videos_v1',
-        JSON.stringify(aiScoutedVideos.slice(0, 60))
-      );
-    } catch {
-      // ignore quota
-    }
+    saveJsonScoped('cutline_ai_board_scouted_videos_v1', aiScoutedVideos.slice(0, 60));
   }, [aiScoutedVideos]);
 
   const handleSaveCustomBoardTemplate = (tpl: BoardTemplate) => {
@@ -2355,10 +2408,17 @@ export default function App() {
     () => getActiveCreatorPersonalization(creatorProfiles),
     [creatorProfiles]
   );
+  const resolvedActiveBrand = useMemo<BrandProfile>(
+    () =>
+      aiBoardBrands.find((b) => b.id === activeAiBrandId) ||
+      aiBoardBrands[0] ||
+      buildVirtualBrandFromProfile(activeCreatorProfileRecord, creatorProfile),
+    [aiBoardBrands, activeAiBrandId, activeCreatorProfileRecord, creatorProfile]
+  );
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    saveProfileCollectionToStorage(creatorProfiles);
+    saveProfileCollectionToStorage(creatorProfiles, undefined, googleUserRef.current?.uid || null);
   }, [creatorProfiles]);
 
   const getActiveCalibrationIdentity = (
@@ -2439,9 +2499,9 @@ export default function App() {
     if (!canPersistWorkspaceLocallyRef.current) return;
     try {
       if (creatorProfile) {
-        window.localStorage.setItem(STORAGE_KEYS.creatorProfile, JSON.stringify(creatorProfile));
+        saveJsonScoped(STORAGE_KEYS.creatorProfile, creatorProfile);
       } else {
-        window.localStorage.removeItem(STORAGE_KEYS.creatorProfile);
+        removeJsonScoped(STORAGE_KEYS.creatorProfile);
       }
     } catch {
       // ignore storage quota errors
@@ -2483,25 +2543,44 @@ export default function App() {
   useEffect(() => {
     setActiveCreatorMemory(creatorMemory);
     if (!canPersistWorkspaceLocallyRef.current) return;
-    saveStoredCreatorMemory(creatorMemory);
+    const scope = getActiveStorageScope();
+    saveStoredCreatorMemory(creatorMemory, scope.userId || undefined, scope.profileId || undefined);
   }, [creatorMemory]);
 
   const handleUpdateCreatorMemory = useCallback((next: CreatorMemoryStore) => {
+    const scope = getActiveStorageScope();
+    const activeUid = currentUserIdRef.current || googleUserRef.current?.uid || scope.userId || undefined;
+    const activePid = creatorProfilesRef.current?.activeProfileId || scope.profileId || undefined;
     creatorMemoryRef.current = next;
     setCreatorMemory(next);
     setActiveCreatorMemory(next);
-    saveStoredCreatorMemory(next);
+    saveStoredCreatorMemory(next, activeUid, activePid);
+    if (activePid) {
+      const nextCollection = updateProfileInCollection(
+        creatorProfilesRef.current,
+        activePid,
+        (rec) => ({
+          ...rec,
+          creatorMemory: next,
+        })
+      );
+      creatorProfilesRef.current = nextCollection;
+      setCreatorProfiles(nextCollection);
+      if (canPersistWorkspaceLocallyRef.current) {
+        saveProfileCollectionToStorage(nextCollection, undefined, activeUid);
+      }
+    }
     setCreatorProfile((prev) => {
       if (!prev) return prev;
       const updated: CreatorProfile = {
         ...prev,
+        creatorMemory: next,
         aiContext: {
           ...prev.aiContext,
           creatorMemory: next,
         },
         updatedAt: new Date().toISOString(),
       };
-      const activeUid = googleUserRef.current?.uid;
       if (activeUid) {
         saveCreatorProfileToCloud(activeUid, updated).catch(() => {});
       }
@@ -2520,11 +2599,12 @@ export default function App() {
       formatCreatorMemoryPrefixBlock(synced) !==
       formatCreatorMemoryPrefixBlock(creatorMemoryRef.current)
     ) {
+      const scope = getActiveStorageScope();
       creatorMemoryRef.current = synced;
       setCreatorMemory(synced);
       setActiveCreatorMemory(synced);
       if (canPersistWorkspaceLocallyRef.current) {
-        saveStoredCreatorMemory(synced);
+        saveStoredCreatorMemory(synced, scope.userId || undefined, scope.profileId || undefined);
       }
     }
   }, [
@@ -2562,8 +2642,8 @@ export default function App() {
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
     try {
-      window.localStorage.setItem(STORAGE_KEYS.aiCustomSkills, JSON.stringify(aiCustomSkills.slice(0, 24)));
-      window.localStorage.setItem(STORAGE_KEYS.activeAiSkillId, JSON.stringify(activeAiSkillId));
+      saveJsonScoped(STORAGE_KEYS.aiCustomSkills, aiCustomSkills.slice(0, 24));
+      saveJsonScoped(STORAGE_KEYS.activeAiSkillId, activeAiSkillId);
     } catch {
       // ignore storage quota errors
     }
@@ -2596,8 +2676,8 @@ export default function App() {
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
     try {
-      window.localStorage.setItem(STORAGE_KEYS.aiBoardBrands, JSON.stringify(aiBoardBrands.slice(0, 20)));
-      window.localStorage.setItem(STORAGE_KEYS.activeAiBrandId, JSON.stringify(activeAiBrandId));
+      saveJsonScoped(STORAGE_KEYS.aiBoardBrands, aiBoardBrands.slice(0, 20));
+      saveJsonScoped(STORAGE_KEYS.activeAiBrandId, activeAiBrandId);
     } catch {
       // ignore quota errors
     }
@@ -2615,8 +2695,8 @@ export default function App() {
       if (extractedAll.length > 0) {
         void saveBlueprintThumbnailsToDb(extractedAll);
       }
-      window.localStorage.setItem(STORAGE_KEYS.aiBoards, JSON.stringify(strippedBoards));
-      window.localStorage.setItem(STORAGE_KEYS.activeAiBoardId, JSON.stringify(activeAiBoardId));
+      saveJsonScoped(STORAGE_KEYS.aiBoards, strippedBoards);
+      saveJsonScoped(STORAGE_KEYS.activeAiBoardId, activeAiBoardId);
     } catch {
       // ignore quota errors
     }
@@ -2655,29 +2735,17 @@ export default function App() {
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.aiBoardFolders, JSON.stringify(aiBoardFolders.slice(0, 100)));
-    } catch {
-      // ignore quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.aiBoardFolders, aiBoardFolders.slice(0, 100));
   }, [aiBoardFolders]);
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.aiBoardVault, JSON.stringify(aiBoardVault.slice(0, 120)));
-    } catch {
-      // ignore quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.aiBoardVault, aiBoardVault.slice(0, 120));
   }, [aiBoardVault]);
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.aiBoardTheme, JSON.stringify(aiBoardTheme));
-    } catch {
-      // ignore quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.aiBoardTheme, aiBoardTheme);
   }, [aiBoardTheme]);
 
   // Persistent Supabase Auth (Google OAuth + Email/Password) & Google Docs token (strictly in memory)
@@ -2711,7 +2779,7 @@ export default function App() {
   const [cloudQuotaPaused, setCloudQuotaPaused] = useState<boolean>(false);
   const [cloudSyncRetryTick, setCloudSyncRetryTick] = useState(0);
   const [docsSelectedScriptId, setDocsSelectedScriptId] = useState<string>(
-    () => savedScripts[0]?.id ?? REFERENCE_SCRIPTS[0].id
+    () => savedScripts[0]?.id ?? ''
   );
   const [exportHistory, setExportHistory] = useState<GoogleDocExportResult[]>(() =>
     loadJson<GoogleDocExportResult[]>(STORAGE_KEYS.exports, [])
@@ -3286,11 +3354,7 @@ export default function App() {
     overrides?: Partial<Omit<WorkspaceCloudState, 'updatedAt'>>,
     immediate = false
   ) {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.workspaceUpdatedAt, JSON.stringify(new Date().toISOString()));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.workspaceUpdatedAt, new Date().toISOString());
     if (overrides) {
       workspacePendingOverridesRef.current = {
         ...workspacePendingOverridesRef.current,
@@ -3334,17 +3398,22 @@ export default function App() {
             : sanitizeInstagramPulseForCloud(igPulseStateRef.current),
         creatorProfiles: mergedOverrides.creatorProfiles ?? creatorProfilesRef.current,
       };
+      const writePromise = saveWorkspaceSettingsToCloud(current.uid, payload);
       trackCloudWrite(
         'settings',
         'workspace',
-        saveWorkspaceSettingsToCloud(current.uid, payload),
+        writePromise,
         'Failed to sync studio settings & preferences to cloud.'
       );
+      return writePromise;
     };
     if (immediate) {
-      flush();
+      return flush() ?? Promise.resolve();
     } else {
-      workspaceSaveTimerRef.current = window.setTimeout(flush, 300);
+      workspaceSaveTimerRef.current = window.setTimeout(() => {
+        void flush();
+      }, 300);
+      return Promise.resolve();
     }
   }
 
@@ -3359,11 +3428,7 @@ export default function App() {
     userSelectedScriptRef.current = true;
     activeScriptIdRef.current = id;
     setActiveScriptId(id);
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.activeScriptId, JSON.stringify(id));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.activeScriptId, id);
     if (recordActivity) {
       const sc = savedScriptsRef.current.find((s) => s.id === id);
       if (sc) {
@@ -3418,6 +3483,11 @@ export default function App() {
         if (transition === 'signed-out') {
           hydratedProfileUidRef.current = null;
           purgeBrowserSupabaseAuthStorage();
+          if (prevUserId) {
+            purgeUserScopedStorage(prevUserId);
+          }
+          purgeAllPrivateWorkspaceStorage();
+          clearActiveStorageScope();
           setGoogleUser(null);
           setAccessToken(null);
           setAuthReady(true);
@@ -3429,11 +3499,36 @@ export default function App() {
           return;
         }
 
-        // Genuine account switch (userA -> userB): isolate per-user local state cleanly
+        // Genuine account switch (userA -> userB): synchronously isolate per-user state BEFORE hydrating incoming user
         if (transition === 'user-changed' && prevUserId !== null && nextUserId !== prevUserId) {
           hydratedProfileUidRef.current = null;
+          if (prevUserId) {
+            purgeUserScopedStorage(prevUserId);
+          }
+          purgeAllPrivateWorkspaceStorage({ preserveSupabaseAuth: true });
           clearMinimizedVideoDetails();
           resetWorkspaceToCleanStarter({ clearLocalStorage: true });
+        }
+
+        // Bind active storage scope to the incoming user BEFORE rendering or hydrating
+        if (nextUserId) {
+          const restoredProfiles = loadProfileCollectionFromStorage(undefined, undefined, nextUserId);
+          setActiveStorageScope(nextUserId, restoredProfiles.activeProfileId);
+          switchLinkedAssetsScope(nextUserId, restoredProfiles.activeProfileId);
+          creatorProfilesRef.current = restoredProfiles;
+          setCreatorProfiles(restoredProfiles);
+          const restoredActive = getActiveCreatorProfile(restoredProfiles);
+          if (restoredActive) {
+            const profileMem = restoredActive.creatorMemory
+              ? restoredActive.creatorMemory
+              : loadStoredCreatorMemory(nextUserId, restoredActive.id);
+            creatorMemoryRef.current = profileMem;
+            setCreatorMemory(profileMem);
+            setActiveCreatorMemory(profileMem);
+            const profileVoice = restoredActive.voiceDna ?? loadStoredVoiceDna(nextUserId, restoredActive.id);
+            setVoiceDna(profileVoice);
+            setActiveVoiceDna(profileVoice);
+          }
         }
 
         setGoogleUser(user);
@@ -3588,6 +3683,12 @@ export default function App() {
 
   // Real-time Cloud SQL (PostgreSQL + WebSocket) Sync whenever user is authenticated & verified
   const syncedUid = googleUser?.emailVerified ? googleUser.uid : null;
+  useEffect(() => {
+    const uid = syncedUid || googleUser?.uid || 'guest';
+    const profileId = activeCreatorProfileRecord?.id || 'default';
+    setSavedQuickStories(loadScopedSavedStories(uid, profileId));
+    setActiveQuickStoryId(null);
+  }, [syncedUid, googleUser?.uid, activeCreatorProfileRecord?.id]);
 
   // Also hydrate creator calibration profile directly for signed-in users whose email is not yet verified
   useEffect(() => {
@@ -3691,9 +3792,9 @@ export default function App() {
             cloudScripts,
             {
               shouldUploadLocal: (s) =>
-                s.id !== 'starter-day-31' ||
-                cloudScripts.length === 0 ||
-                s.updatedAt !== s.createdAt,
+                s.id !== 'starter-day-31' &&
+                !s.id.startsWith('starter-') &&
+                unsyncedLocalIdsRef.current.scripts.has(s.id),
               unsyncedLocalIds: unsyncedLocalIdsRef.current.scripts,
             }
           );
@@ -3705,7 +3806,7 @@ export default function App() {
               'Failed to sync local script to cloud.'
             );
           }
-          nextScripts = merged.length > 0 ? merged : savedScriptsRef.current;
+          nextScripts = merged;
         } else {
           const reconciled = reconcileLiveCloudSnapshot(
             savedScriptsRef.current,
@@ -3713,7 +3814,7 @@ export default function App() {
             pendingUploadsRef.current.scripts,
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.scripts }
           );
-          nextScripts = reconciled.length > 0 ? reconciled : [createStarterSavedScript()];
+          nextScripts = reconciled;
         }
         setSavedScripts(nextScripts);
         setActiveScriptId((curr) => {
@@ -3926,7 +4027,9 @@ export default function App() {
             calendarTasksRef.current,
             cloudTasks,
             {
-              shouldUploadLocal: (t) => !t.id.startsWith('starter-plan-') || cloudTasks.length === 0,
+              shouldUploadLocal: (t) =>
+                !t.id.startsWith('starter-plan-') &&
+                unsyncedLocalIdsRef.current.calendarTasks.has(t.id),
               unsyncedLocalIds: unsyncedLocalIdsRef.current.calendarTasks,
             }
           );
@@ -3957,10 +4060,7 @@ export default function App() {
             carouselDecksRef.current,
             cloudDecks,
             {
-              shouldUploadLocal: (d) =>
-                d.title !== 'Untitled Carousel Deck' ||
-                d.createdAt !== d.updatedAt ||
-                cloudDecks.length === 0,
+              shouldUploadLocal: (d) => unsyncedLocalIdsRef.current.carousels.has(d.id),
               unsyncedLocalIds: unsyncedLocalIdsRef.current.carousels,
             }
           );
@@ -3972,7 +4072,7 @@ export default function App() {
               'Failed to sync local carousel deck to cloud.'
             );
           }
-          nextDecks = merged.length > 0 ? merged : carouselDecksRef.current;
+          nextDecks = merged;
         } else {
           const reconciled = reconcileLiveCloudSnapshot(
             carouselDecksRef.current,
@@ -3980,10 +4080,7 @@ export default function App() {
             pendingUploadsRef.current.carousels,
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.carousels }
           );
-          nextDecks =
-            reconciled.length > 0
-              ? reconciled
-              : [createBlankCarouselDeck(7, 'Life → Filmmaking Lesson')];
+          nextDecks = reconciled;
         }
         setCarouselDecks(nextDecks);
         setActiveCarouselDeckId((curr) =>
@@ -4107,9 +4204,8 @@ export default function App() {
             cloudBoards,
             {
               shouldUploadLocal: (b) =>
-                b.createdAt !== b.updatedAt ||
-                b.linkedScriptId !== 'starter-day-31' ||
-                cloudBoards.length === 0,
+                b.linkedScriptId !== 'starter-day-31' &&
+                unsyncedLocalIdsRef.current.productionBoards.has(b.id),
               unsyncedLocalIds: unsyncedLocalIdsRef.current.productionBoards,
             }
           );
@@ -4121,7 +4217,7 @@ export default function App() {
               'Failed to sync production board to cloud.'
             );
           }
-          nextBoards = merged.length > 0 ? merged : productionBoardsRef.current;
+          nextBoards = merged;
         } else {
           const reconciled = reconcileLiveCloudSnapshot(
             productionBoardsRef.current,
@@ -4129,14 +4225,7 @@ export default function App() {
             pendingUploadsRef.current.productionBoards,
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.productionBoards }
           );
-          nextBoards =
-            reconciled.length > 0
-              ? reconciled
-              : [
-                  savedScriptsRef.current[0]
-                    ? createStoryboardFromScript(savedScriptsRef.current[0])
-                    : createBlankProductionBoard(),
-                ];
+          nextBoards = reconciled;
         }
         setProductionBoards(nextBoards.slice(0, 30));
         setActiveBoardId((curr) =>
@@ -4151,7 +4240,8 @@ export default function App() {
             sceneLocationsRef.current,
             cloudLocations,
             {
-              shouldUploadLocal: (loc) => !loc.isDefaultGym || cloudLocations.length === 0,
+              shouldUploadLocal: (loc) =>
+                !loc.isDefaultGym && unsyncedLocalIdsRef.current.sceneLocations.has(loc.id),
               unsyncedLocalIds: unsyncedLocalIdsRef.current.sceneLocations,
             }
           );
@@ -4226,9 +4316,8 @@ export default function App() {
             cloudBrands.map(migrateLegacyBrandProfile),
             {
               shouldUploadLocal: (b) =>
-                b.id !== DEFAULT_OTTERCREW_BRAND_ID ||
-                cloudBrands.length === 0 ||
-                b.updatedAt !== b.createdAt,
+                b.id !== DEFAULT_OTTERCREW_BRAND_ID &&
+                unsyncedLocalIdsRef.current.brandProfiles.has(b.id),
               preserveOrder: true,
               unsyncedLocalIds: unsyncedLocalIdsRef.current.brandProfiles,
             }
@@ -4241,7 +4330,7 @@ export default function App() {
               'Failed to sync brand profile to cloud.'
             );
           }
-          nextBrands = merged.length > 0 ? merged : aiBoardBrandsRef.current;
+          nextBrands = merged;
         } else {
           nextBrands = reconcileLiveCloudSnapshot(
             aiBoardBrandsRef.current,
@@ -4249,11 +4338,10 @@ export default function App() {
             pendingUploadsRef.current.brandProfiles,
             { preserveOrder: true, unsyncedLocalIds: unsyncedLocalIdsRef.current.brandProfiles }
           );
-          if (nextBrands.length === 0) nextBrands = [createDefaultOtterCrewBrand()];
         }
         setAiBoardBrands(nextBrands.map(migrateLegacyBrandProfile));
         setActiveAiBrandId((curr) =>
-          nextBrands.some((b) => b.id === curr) ? curr : (nextBrands[0]?.id ?? DEFAULT_OTTERCREW_BRAND_ID)
+          nextBrands.some((b) => b.id === curr) ? curr : (nextBrands[0]?.id ?? '')
         );
       },
       onAiBoards: (cloudBoards) => {
@@ -4265,9 +4353,8 @@ export default function App() {
             cloudBoards.map(migrateLegacyAiBoard),
             {
               shouldUploadLocal: (b) =>
-                b.id !== 'board-ottercrew-starter' ||
-                cloudBoards.length === 0 ||
-                b.updatedAt !== b.createdAt,
+                b.id !== 'board-ottercrew-starter' &&
+                unsyncedLocalIdsRef.current.aiBoards.has(b.id),
               unsyncedLocalIds: unsyncedLocalIdsRef.current.aiBoards,
             }
           );
@@ -4279,7 +4366,7 @@ export default function App() {
               'Failed to sync YouTuMax Agent to cloud.'
             );
           }
-          nextBoards = merged.length > 0 ? merged : aiBoardsRef.current;
+          nextBoards = merged;
         } else {
           nextBoards = reconcileLiveCloudSnapshot(
             aiBoardsRef.current,
@@ -4287,7 +4374,6 @@ export default function App() {
             pendingUploadsRef.current.aiBoards,
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.aiBoards }
           );
-          if (nextBoards.length === 0) nextBoards = [createStarterOtterCrewBoard()];
         }
         setAiBoards(nextBoards.slice(0, 30).map(migrateLegacyAiBoard));
         setActiveAiBoardId((curr) =>
@@ -4303,9 +4389,9 @@ export default function App() {
             cloudVault.map(migrateLegacyVaultItem),
             {
               shouldUploadLocal: (v) =>
-                !v.id.startsWith('vault-starter-') ||
-                cloudVault.length === 0 ||
-                v.updatedAt !== v.createdAt,
+                !v.id.startsWith('vault-starter-') &&
+                !v.id.startsWith('vault-otter-') &&
+                unsyncedLocalIdsRef.current.vaultItems.has(v.id),
               unsyncedLocalIds: unsyncedLocalIdsRef.current.vaultItems,
             }
           );
@@ -4317,7 +4403,7 @@ export default function App() {
               'Failed to sync swipe vault item to cloud.'
             );
           }
-          nextVault = merged.length > 0 ? merged : aiBoardVaultRef.current;
+          nextVault = merged;
         } else {
           nextVault = reconcileLiveCloudSnapshot(
             aiBoardVaultRef.current,
@@ -4334,7 +4420,9 @@ export default function App() {
           workspaceSyncReadyRef.current = true;
           setStudioSyncHydrating(false);
           if (!cloudSettings) {
-            persistWorkspaceDebounced(undefined, true);
+            if (unsyncedLocalIdsRef.current.settings.has('workspace')) {
+              persistWorkspaceDebounced(undefined, true);
+            }
             return;
           }
           const localWorkspaceTs = loadJson<string>(STORAGE_KEYS.workspaceUpdatedAt, '');
@@ -4414,13 +4502,42 @@ export default function App() {
             const cloudCols = hydrateProfileCollection(cloudSettings.creatorProfiles);
             const cloudTs = Date.parse(cloudCols.updatedAt || '');
             const localTs = Date.parse(localCols.updatedAt || '');
-            if (
+            const shouldAdoptCloudCols =
               cloudCols.profiles.length > localCols.profiles.length ||
-              (!Number.isNaN(cloudTs) && (Number.isNaN(localTs) || cloudTs > localTs))
-            ) {
+              cloudCols.activeProfileId !== localCols.activeProfileId ||
+              (!Number.isNaN(cloudTs) && (Number.isNaN(localTs) || cloudTs >= localTs));
+            if (shouldAdoptCloudCols) {
               creatorProfilesRef.current = cloudCols;
               setCreatorProfiles(cloudCols);
-              saveProfileCollectionToStorage(cloudCols);
+              saveProfileCollectionToStorage(cloudCols, undefined, uid);
+              const activeRec = getActiveCreatorProfile(cloudCols);
+              if (activeRec) {
+                setActiveStorageScope(uid, activeRec.id);
+                switchLinkedAssetsScope(uid, activeRec.id);
+                const scopedMem =
+                  activeRec.creatorMemory ||
+                  loadStoredCreatorMemory(uid, activeRec.id) ||
+                  createEmptyCreatorMemoryStore();
+                creatorMemoryRef.current = scopedMem;
+                setCreatorMemory(scopedMem);
+                setActiveCreatorMemory(scopedMem);
+                const scopedVoice =
+                  activeRec.voiceDna ?? loadStoredVoiceDna(uid, activeRec.id) ?? null;
+                setVoiceDna(scopedVoice);
+                setActiveVoiceDna(scopedVoice);
+                if (activeRec.activeStyleId) {
+                  setActiveStyleId(activeRec.activeStyleId);
+                }
+                const savedBrainstorm = getScopedJson<BrainstormSession | null>(
+                  buildProfileStorageKey(uid, activeRec.id, 'brainstorm_session'),
+                  null
+                );
+                if (savedBrainstorm) {
+                  setCurrentSession(savedBrainstorm);
+                } else {
+                  setCurrentSession(createInitialSession(activeRec.niche || ''));
+                }
+              }
             }
           }
           if (cloudPulse?.latestSnapshot) {
@@ -4814,7 +4931,8 @@ export default function App() {
       window.localStorage,
       scriptsToSync,
       scriptStorageFingerprintsRef.current,
-      scriptStorageOrderedIdsRef.current
+      scriptStorageOrderedIdsRef.current,
+      currentUserIdRef.current || undefined
     );
     scriptStorageFingerprintsRef.current = result.fingerprints;
     scriptStorageOrderedIdsRef.current = scriptsToSync.map((s) => s.id);
@@ -4865,33 +4983,33 @@ export default function App() {
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    window.localStorage.setItem(STORAGE_KEYS.styles, JSON.stringify(styleProfiles));
+    saveJsonScoped(STORAGE_KEYS.styles, styleProfiles);
   }, [styleProfiles]);
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    window.localStorage.setItem(STORAGE_KEYS.activeStyle, JSON.stringify(activeStyleId));
+    saveJsonScoped(STORAGE_KEYS.activeStyle, activeStyleId);
   }, [activeStyleId]);
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    window.localStorage.setItem(STORAGE_KEYS.brainstorms, JSON.stringify(brainstormHistory));
+    saveJsonScoped(STORAGE_KEYS.brainstorms, brainstormHistory);
   }, [brainstormHistory]);
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    window.localStorage.setItem(STORAGE_KEYS.exports, JSON.stringify(exportHistory));
+    saveJsonScoped(STORAGE_KEYS.exports, exportHistory);
   }, [exportHistory]);
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
-    window.localStorage.setItem(STORAGE_KEYS.chats, JSON.stringify(chatThreads));
+    saveJsonScoped(STORAGE_KEYS.chats, chatThreads);
   }, [chatThreads]);
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
     const metadataOnly = musicTracks.map(({ audioDataUrl: _audio, ...rest }) => rest);
-    window.localStorage.setItem(STORAGE_KEYS.tracks, JSON.stringify(metadataOnly));
+    saveJsonScoped(STORAGE_KEYS.tracks, metadataOnly);
   }, [musicTracks]);
 
   useEffect(() => {
@@ -4906,10 +5024,7 @@ export default function App() {
       if (extractedAll.length > 0) {
         void saveBlueprintThumbnailsToDb(extractedAll);
       }
-      window.localStorage.setItem(
-        STORAGE_KEYS.videoAnalysesHistory,
-        JSON.stringify(strippedHistory)
-      );
+      saveJsonScoped(STORAGE_KEYS.videoAnalysesHistory, strippedHistory);
     } catch {
       // ignore storage quota errors
     }
@@ -4918,10 +5033,7 @@ export default function App() {
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
     try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.notes,
-        JSON.stringify(ideaNotes.map(sanitizeIdeaNoteForStorage))
-      );
+      saveJsonScoped(STORAGE_KEYS.notes, ideaNotes.map(sanitizeIdeaNoteForStorage));
     } catch {
       // ignore storage quota errors
     }
@@ -4930,7 +5042,7 @@ export default function App() {
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
     try {
-      window.localStorage.setItem(STORAGE_KEYS.calendarTasks, JSON.stringify(calendarTasks));
+      saveJsonScoped(STORAGE_KEYS.calendarTasks, calendarTasks);
     } catch {
       // ignore storage quota errors
     }
@@ -4939,7 +5051,7 @@ export default function App() {
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
     try {
-      window.localStorage.setItem(STORAGE_KEYS.browserAlerts, JSON.stringify(browserAlertsEnabled));
+      saveJsonScoped(STORAGE_KEYS.browserAlerts, browserAlertsEnabled);
     } catch {
       // ignore
     }
@@ -4965,6 +5077,12 @@ export default function App() {
 
   const handleUpdateSession = (updated: BrainstormSession) => {
     setCurrentSession(updated);
+    if (canPersistWorkspaceLocallyRef.current) {
+      const scope = getActiveStorageScope();
+      const uid = currentUserIdRef.current || scope.userId || 'local';
+      const pid = creatorProfilesRef.current?.activeProfileId || scope.profileId || 'default';
+      setScopedJson(buildProfileStorageKey(uid, pid, 'brainstorm_session'), updated);
+    }
     if (updated.rawThought.trim() && (updated.questions.length > 0 || updated.ideas.length > 0)) {
       setBrainstormHistory((prev) => {
         const filtered = prev.filter((item) => item.id !== updated.id);
@@ -5322,11 +5440,53 @@ export default function App() {
   };
 
   const handleUpdateScript = (updated: ScriptBlueprint) => {
+    const previous = savedScriptsRef.current.find((s) => s.id === updated.id);
     const nextScripts = savedScriptsRef.current.map((s) => (s.id === updated.id ? updated : s));
     savedScriptsRef.current = nextScripts;
     setSavedScripts(nextScripts);
     recordResumeActivity('studio', updated.title || `Day ${updated.dayNumber}`, 'Continue Script', updated.id);
     persistScriptDebounced(updated);
+
+    // Rename cascade: propagate script title rename to linked Timeline/Calendar tasks & Storyboards
+    if (previous && previous.title !== updated.title) {
+      const renameCascade = reconcileScriptRenameCascade(
+        updated.id,
+        previous.title,
+        updated.title,
+        calendarTasksRef.current,
+        productionBoardsRef.current
+      );
+      if (renameCascade.changedCalendarTasks.length > 0) {
+        calendarTasksRef.current = renameCascade.calendarTasks;
+        setCalendarTasks(renameCascade.calendarTasks);
+        if (googleUserRef.current?.emailVerified) {
+          for (const task of renameCascade.changedCalendarTasks) {
+            trackCloudWrite(
+              'calendarTasks',
+              task.id,
+              saveCalendarTaskToCloud(googleUserRef.current.uid, task),
+              'Failed to sync renamed calendar task to cloud.'
+            );
+          }
+        }
+        emitEcosystemEvent('timeline:updated', {
+          source: 'script-rename',
+          scriptId: updated.id,
+        });
+      }
+      if (renameCascade.changedProductionBoards.length > 0) {
+        productionBoardsRef.current = renameCascade.productionBoards;
+        setProductionBoards(renameCascade.productionBoards);
+        for (const board of renameCascade.changedProductionBoards) {
+          persistBoardDebounced(board);
+        }
+      }
+      if (copilotContext?.kind === 'script' && copilotContext.id === updated.id) {
+        setCopilotContext((curr) =>
+          curr && curr.id === updated.id ? { ...curr, title: updated.title } : curr
+        );
+      }
+    }
 
     // Bidirectional sync: propagate script title / spoken / visual / on-screen changes to any linked Storyboard
     const linkedBoards = productionBoardsRef.current.filter((b) => b.linkedScriptId === updated.id);
@@ -5347,24 +5507,74 @@ export default function App() {
         }
       }
     }
+    emitEcosystemEvent('scripts:updated', {
+      source: 'script-studio',
+      scriptId: updated.id,
+    });
   };
 
   const handleDeleteScript = (id: string) => {
     unsyncedLocalIdsRef.current.scripts.delete(id);
     syncPendingQueueToStorage();
-    setSavedScripts((prev) => {
-      const next = prev.filter((s) => s.id !== id);
-      if (activeScriptIdRef.current === id) {
-        const nextSafeId = pickSafeActiveScriptId(next, '', { preferNonArchived: true });
-        handleSelectScript(nextSafeId);
+    const nextScripts = savedScriptsRef.current.filter((s) => s.id !== id);
+    savedScriptsRef.current = nextScripts;
+    setSavedScripts(nextScripts);
+    if (activeScriptIdRef.current === id) {
+      const nextSafeId = pickSafeActiveScriptId(nextScripts, '', { preferNonArchived: true });
+      handleSelectScript(nextSafeId);
+    }
+    if (docsSelectedScriptId === id) {
+      setDocsSelectedScriptId(pickSafeActiveScriptId(nextScripts, '', { preferNonArchived: true }));
+    }
+    if (copilotContext?.kind === 'script' && copilotContext.id === id) {
+      setCopilotContext(null);
+    }
+    if (filmingScriptId === id) {
+      setFilmingScriptId(null);
+    }
+    unlinkAssetFromAgent('script', id);
+
+    // Delete cascade: cleanly detach linkedScriptId from Timeline/Calendar tasks & Storyboards
+    const deleteCascade = reconcileScriptDeleteCascade(
+      id,
+      calendarTasksRef.current,
+      productionBoardsRef.current
+    );
+    if (deleteCascade.changedCalendarTasks.length > 0) {
+      calendarTasksRef.current = deleteCascade.calendarTasks;
+      setCalendarTasks(deleteCascade.calendarTasks);
+      if (googleUserRef.current?.emailVerified) {
+        for (const task of deleteCascade.changedCalendarTasks) {
+          trackCloudWrite(
+            'calendarTasks',
+            task.id,
+            saveCalendarTaskToCloud(googleUserRef.current.uid, task),
+            'Failed to detach deleted script from calendar task.'
+          );
+        }
       }
-      return next;
-    });
+      emitEcosystemEvent('timeline:updated', {
+        source: 'script-delete',
+        scriptId: id,
+      });
+    }
+    if (deleteCascade.changedProductionBoards.length > 0) {
+      productionBoardsRef.current = deleteCascade.productionBoards;
+      setProductionBoards(deleteCascade.productionBoards);
+      for (const board of deleteCascade.changedProductionBoards) {
+        persistBoardDebounced(board);
+      }
+    }
+
     if (googleUser?.emailVerified) {
       deleteScriptFromCloud(googleUser.uid, id).catch((err) => {
         setCloudError(err instanceof Error ? err.message : 'Failed to delete script from cloud.');
       });
     }
+    emitEcosystemEvent('scripts:updated', {
+      source: 'script-delete',
+      scriptId: id,
+    });
   };
 
   const handleToggleArchiveScript = (scriptId: string, archived: boolean) => {
@@ -5598,49 +5808,24 @@ export default function App() {
       unsyncedLocalIdsRef.current[collectionKey].clear();
     });
     permanentlyFailedPhotoSyncIdsRef.current.clear();
+    copilotUndoSnapshotsRef.current.clear();
+    resetEcosystemBusState();
     if (clearLocalStorage) {
       clearAllScriptStorage(window.localStorage);
       scriptStorageFingerprintsRef.current = {};
       scriptStorageOrderedIdsRef.current = [];
-      Object.values(STORAGE_KEYS).forEach((key) => {
-        try {
-          window.localStorage.removeItem(key);
-        } catch {
-          // ignore
-        }
-      });
-      const secondaryKeys = [
-        'cutline_ig_daily_pulse_v1',
-        'cutline_ai_board_custom_prompts_v1',
-        'cutline_ai_board_pinned_prompts_v1',
-        'cutline_ai_board_custom_templates_v1',
-        'cutline_ai_board_scouted_videos_v1',
-        'cutline_mr_agent_studio_posts_v1',
-        'cutline_ig_grid_refs_v1',
-        'cutline_calibration_memory_v1',
-        'youtumax_creator_memory_v1',
-        'youtumax_first_video_checklist',
-        'youtumax_example_pack_loaded',
-        CREATOR_PROFILES_STORAGE_KEY,
-        ACTIVE_PROFILE_ID_STORAGE_KEY,
-      ];
-      secondaryKeys.forEach((k) => {
-        try {
-          window.localStorage.removeItem(k);
-        } catch {
-          // ignore
-        }
-      });
+      purgeAllPrivateWorkspaceStorage({ preserveSupabaseAuth: true });
       syncPendingQueueToStorage();
     }
-    const starter = createStarterSavedScript();
-    setSavedScripts([starter]);
-    setActiveScriptId(starter.id);
-    setDocsSelectedScriptId(starter.id);
+    savedScriptsRef.current = [];
+    setSavedScripts([]);
+    activeScriptIdRef.current = '';
+    setActiveScriptId('');
+    setDocsSelectedScriptId('');
     setStyleProfiles([...BUILT_IN_STYLE_PROFILES]);
     setActiveStyleId(DEFAULT_STYLE_DNA.id);
     setBrainstormHistory([]);
-    setCurrentSession(createInitialSession());
+    setCurrentSession(createInitialSession(''));
     const freshThread = createInitialChatThread();
     setChatThreads([freshThread]);
     setActiveChatId(freshThread.id);
@@ -5649,40 +5834,48 @@ export default function App() {
     setAnalyzerResult(null);
     setAnalyzerJob(null);
     setExportHistory([]);
+    ideaNotesRef.current = [];
     setIdeaNotes([]);
-    setCalendarTasks(createStarterCalendarItems(toLocalDateKey(), starter.id));
+    calendarTasksRef.current = [];
+    setCalendarTasks([]);
     setQuickNoteOpen(false);
-    const starterDeck = createBlankCarouselDeck(7, 'Life → Filmmaking Lesson');
-    setCarouselDecks([starterDeck]);
-    setActiveCarouselDeckId(starterDeck.id);
+    carouselDecksRef.current = [];
+    setCarouselDecks([]);
+    setActiveCarouselDeckId('');
     setCarouselBlueprints([]);
     setFocusSprints([]);
     setScriptLearnings([]);
     setScriptAnalysisError(null);
-    const starterBoard = createStoryboardFromScript(starter);
-    setProductionBoards([starterBoard]);
-    setActiveBoardId(starterBoard.id);
+    productionBoardsRef.current = [];
+    setProductionBoards([]);
+    setActiveBoardId('');
     setSceneLocations([BUILT_IN_STUDIO_ROOM_PRESETS[0]]);
     setActiveSceneLocationId(BUILT_IN_STUDIO_ROOM_PRESETS[0].id);
     setScenePlans([]);
     setActiveScenePlanId('');
-    setAiBoardBrands([createDefaultOtterCrewBrand()]);
-    setActiveAiBrandId(DEFAULT_OTTERCREW_BRAND_ID);
-    const starterAiBoard = createStarterOtterCrewBoard();
-    setAiBoards([starterAiBoard]);
-    setActiveAiBoardId(starterAiBoard.id);
-    setAiBoardFolders([
-      {
-        id: 'folder-ottercrew-core',
-        name: 'YouTuMax Campaigns',
-        color: '#F28C28',
-        createdAt: new Date().toISOString(),
-      },
-    ]);
-    setAiBoardVault(createStarterVaultItems());
+    aiBoardBrandsRef.current = [];
+    setAiBoardBrands([]);
+    setActiveAiBrandId('');
+    aiBoardsRef.current = [];
+    setAiBoards([]);
+    setActiveAiBoardId('');
+    setAiBoardFolders([]);
+    aiBoardVaultRef.current = [];
+    setAiBoardVault([]);
+    setAiStudioPosts([]);
+    setAiCustomTemplates([]);
+    setAiScoutedVideos([]);
     setAiCustomSkills(createStarterCustomSkills());
     setActiveAiSkillId(null);
-    setIgPulseState(loadInstagramPulseState(extractSharedInstagramHandle([createDefaultOtterCrewBrand()], DEFAULT_OTTERCREW_BRAND_ID)));
+    const emptyMemory = createEmptyCreatorMemoryStore();
+    creatorMemoryRef.current = emptyMemory;
+    setCreatorMemory(emptyMemory);
+    setActiveCreatorMemory(emptyMemory);
+    setVoiceDna(null);
+    setActiveVoiceDna(null);
+    setCopilotContext(null);
+    setCopilotRecentActions([]);
+    setIgPulseState(loadInstagramPulseState(''));
     setIgPulseError(null);
     igAutoSyncAttemptedRef.current = false;
     igHydratedBucketRef.current = null;
@@ -5695,7 +5888,9 @@ export default function App() {
     setDocSyncErrorMap({});
     cloudPhotosRef.current = new Map();
     setCloudPhotoIds(new Set());
+    setExamplePackLoaded(false);
     if (!preserveCalibrationProfile) {
+      creatorProfileRef.current = null;
       setCreatorProfile(null);
       setActiveCreatorAIContext(null);
       const cleanProfiles = hydrateProfileCollection(null);
@@ -5710,134 +5905,60 @@ export default function App() {
     setActiveSection('discover');
     setActiveSubTabs({ ...DEFAULT_SUB_TABS });
     setActiveTab('videoradar');
+    setWorkspaceSessionEpoch((epoch) => epoch + 1);
   };
 
-  // Seed workspace immediately upon completing the 7-step AI Onboarding Calibration
+  // Save calibrated Creator Profile upon completing Onboarding without auto-seeding demo records.
   // Preserves ALL existing user scripts, boards, notes, carousels, and custom brands.
-  const handleCompleteOnboarding = (
+  // Awaits canonical Creator DNA hydration & cloud persistence BEFORE unmounting onboarding or navigating.
+  const handleCompleteOnboarding = async (
     profile: CreatorProfile,
     options: { launchTour: boolean }
   ) => {
-    const wasRecalibrating = onboardingForceOpen;
     const activeIdentity = getActiveCalibrationIdentity();
-    const cleanProfile = stampProfileWithIdentity(
+    const nowIso = new Date().toISOString();
+    const stampedProfile = stampProfileWithIdentity(
       profile,
       activeIdentity,
       'completed',
-      profile.onboardingCompletedAt || new Date().toISOString()
+      profile.onboardingCompletedAt || nowIso
     );
+
+    const activeBrand =
+      aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0] || null;
+    const hydrated = hydrateCreatorDnaFromOnboarding({
+      onboardingProfile: stampedProfile,
+      existingCollection: creatorProfilesRef.current,
+      existingCreatorProfile: creatorProfileRef.current,
+      activeBrand,
+      personalHelperName,
+      nowIso,
+    });
+
+    const cleanProfile = hydrated.creatorProfile;
+    const nextProfilesCollection = hydrated.collection;
+
+    // 1. Update in-memory refs + React state + Pass 1 scoped localStorage synchronously
+    creatorProfileRef.current = cleanProfile;
     setCreatorProfile(cleanProfile);
     setActiveCreatorAIContext(cleanProfile.aiContext);
-    setOnboardingForceOpen(false);
     saveCalibrationRecordToStorage(activeIdentity, cleanProfile);
 
+    creatorProfilesRef.current = nextProfilesCollection;
+    setCreatorProfiles(nextProfilesCollection);
     const activeUid = googleUserRef.current?.uid || syncedUid;
-    if (activeUid) {
-      saveCreatorProfileToCloud(activeUid, cleanProfile).catch((err) => {
-        setCloudError(err instanceof Error ? err.message : 'Failed to save creator profile.');
-      });
+    if (canPersistWorkspaceLocallyRef.current) {
+      saveProfileCollectionToStorage(nextProfilesCollection, undefined, activeUid || undefined);
     }
 
-    // 1. Seed / update default Brand Profile with calibrated niche(s) & Instagram identity (never deletes other brands)
-    const seededBrand = buildNicheBrandProfile(cleanProfile, activeAiBrandId || DEFAULT_OTTERCREW_BRAND_ID);
-    setAiBoardBrands((prev) => {
-      const idx = prev.findIndex((b) => b.id === seededBrand.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = { ...prev[idx], ...seededBrand };
-        return next;
-      }
-      return [seededBrand, ...prev];
-    });
-    setActiveAiBrandId(seededBrand.id);
-    if (syncedUid) {
-      saveBrandProfileToCloud(syncedUid, seededBrand).catch(() => {});
-    }
-
-    // 2. Dynamically calibrate Style DNA to user's multi-select niches, skills, voices & viral winners
-    const calibratedStyle = buildPersonalizedStyleDNA(cleanProfile);
-    setStyleProfiles((prev) => {
-      const filtered = prev.filter((s) => s.id !== calibratedStyle.id);
-      return [calibratedStyle, ...filtered];
-    });
-    setActiveStyleId(calibratedStyle.id);
-    if (syncedUid) {
-      saveStyleToCloud(syncedUid, calibratedStyle).catch(() => {});
-    }
-
-    // 3. Dynamically adapt the starter Strategy Board if untouched (preserves all custom user boards)
-    const nowIso = new Date().toISOString();
-    const calibratedStarterBoard = createStarterOtterCrewBoard(nowIso, cleanProfile);
-    calibratedStarterBoard.brandId = seededBrand.id;
-    setAiBoards((prev) => {
-      const idx = prev.findIndex((b) => b.id === 'board-ottercrew-starter');
-      if (idx >= 0) {
-        const existing = prev[idx];
-        const isStarterUntouched =
-          existing.nodes.length <= 4 &&
-          existing.nodes.every((n) => n.id.startsWith('node-insp-') || n.id.startsWith('node-res-') || n.id === 'node-chat-main');
-        if (isStarterUntouched) {
-          const next = [...prev];
-          next[idx] = calibratedStarterBoard;
-          return next;
-        }
-        return prev;
-      }
-      return prev.length === 0 ? [calibratedStarterBoard] : prev;
-    });
-    if (syncedUid) {
-      const existingStarter = aiBoards.find((b) => b.id === 'board-ottercrew-starter');
-      if (
-        !existingStarter ||
-        (existingStarter.nodes.length <= 4 &&
-          existingStarter.nodes.every(
-            (n) => n.id.startsWith('node-insp-') || n.id.startsWith('node-res-') || n.id === 'node-chat-main'
-          ))
-      ) {
-        saveAiBoardToCloud(syncedUid, calibratedStarterBoard).catch(() => {});
-      }
-    }
-
-    // 4. Dynamically seed personalized Vault frameworks & viral patterns (preserving user-saved Vault items)
-    const personalizedVaultItems = buildPersonalizedVaultItems(cleanProfile, seededBrand.id);
-    setAiBoardVault((prev) => {
-      const userCustomItems = prev.filter(
-        (item) =>
-          !item.id.startsWith('vault-calibrated-') &&
-          !item.id.startsWith('vault-starter-') &&
-          !item.id.startsWith('vault-mr-')
-      );
-      return [...personalizedVaultItems, ...userCustomItems];
-    });
-    if (syncedUid) {
-      personalizedVaultItems.forEach((vItem) => {
-        saveVaultItemToCloud(syncedUid, vItem).catch(() => {});
-      });
-    }
-
-    // 5. Seed niche-native starter script ONLY if workspace is fresh / untouched default, or prepend cleanly for first-time calibration without deleting user scripts
-    const nicheStarterScript = buildNicheStarterScript(cleanProfile);
-    const hasExistingCustomScripts = savedScripts.some(
-      (s) => !(s.id === 'starter-day-31' && s.createdAt === s.updatedAt)
-    );
-    if (!hasExistingCustomScripts) {
-      setSavedScripts([nicheStarterScript]);
-      setActiveScriptId(nicheStarterScript.id);
-      setDocsSelectedScriptId(nicheStarterScript.id);
-    } else if (!wasRecalibrating) {
-      setSavedScripts((prev) =>
-        prev.some((s) => s.id === nicheStarterScript.id) ? prev : [nicheStarterScript, ...prev]
-      );
-    }
-
-    // 6. Calibrate active Brainstorm session niche
+    // 2. Calibrate active Brainstorm session niche without auto-seeding demo scripts/boards/vault items
     setCurrentSession((prev) => ({
       ...prev,
       niche: cleanProfile.niche || cleanProfile.aiContext.nicheLabel || prev.niche,
       updatedAt: nowIso,
     }));
 
-    // 7. Sync Instagram Pulse target URL if user entered an Instagram handle/URL
+    // 3. Sync Instagram Pulse target URL if user entered an Instagram handle/URL
     setIgPulseError(null);
     if (cleanProfile.instagramUrl) {
       setIgPulseState((prev) => ({
@@ -5846,18 +5967,38 @@ export default function App() {
       }));
     }
 
-    // 8. Kick off background VideoRadar analysis + DB-first warm-up, then run fresh ~2s DNA Transition Bridge into 01 Discover -> VideoRadar
-    void runRadarProfileAnalysisAndBootstrap(cleanProfile).catch(() => {});
+    // 4. AWAIT critical cloud persistence BEFORE closing onboarding or navigating so zero writes abort on unmount
+    const criticalSaves: Promise<unknown>[] = [];
+    if (activeUid) {
+      criticalSaves.push(
+        saveCreatorProfileToCloud(activeUid, cleanProfile).catch((err) => {
+          setCloudError(err instanceof Error ? err.message : 'Failed to save creator profile.');
+        })
+      );
+    }
+    criticalSaves.push(
+      Promise.resolve(
+        persistWorkspaceDebounced({ creatorProfiles: nextProfilesCollection }, true)
+      ).catch(() => {})
+    );
+    await Promise.allSettled(criticalSaves);
 
+    // 5. Close onboarding & transition into the workspace
+    setOnboardingForceOpen(false);
     updateFirstVideoChecklist({ dnaMapped: true });
     const resolvedBridgeNiche =
+      cleanProfile.niche ||
       cleanProfile.radarProfile?.nicheLabel ||
       cleanProfile.aiContext?.nicheLabel ||
-      cleanProfile.niche ||
       'your niche';
     dnaBridgeLaunchTourRef.current = Boolean(options.launchTour);
     setDnaBridgeNiche(resolvedBridgeNiche);
     handleSelectWorkspaceSubTab('discover', 'videoradar');
+
+    // 6. Decoupled background VideoRadar warm-up AFTER navigation — never blocks or overwrites manual DNA
+    window.setTimeout(() => {
+      void runRadarProfileAnalysisAndBootstrap(cleanProfile).catch(() => {});
+    }, 120);
   };
 
   // Single structured Gemini onboarding analysis + non-blocking DB-first VideoRadar warm-up
@@ -5904,7 +6045,7 @@ export default function App() {
     }
 
     const nicheLabel = String(
-      analyzed.niche_label || targetProfile.aiContext?.nicheLabel || targetProfile.niche || ''
+      analyzed.niche_label || targetProfile.niche || targetProfile.aiContext?.nicheLabel || ''
     ).trim();
     const nicheKey = String(analyzed.niche_key || '').trim();
     const voiceSummary = String(analyzed.voice_summary || '').trim();
@@ -5913,23 +6054,32 @@ export default function App() {
       : [];
 
     if (nicheLabel && nicheKey) {
-      const updatedProfile: CreatorProfile = {
-        ...targetProfile,
-        radarProfile: {
-          nicheLabel,
-          nicheKey,
-          voiceSummary,
-          interestTags,
-          analyzedAt: new Date().toISOString(),
+      const merged = mergeRadarAnalysisSafely({
+        currentProfile: creatorProfileRef.current || targetProfile,
+        currentCollection: creatorProfilesRef.current,
+        analyzed: {
+          niche_label: nicheLabel,
+          niche_key: nicheKey,
+          voice_summary: voiceSummary,
+          interest_tags: interestTags,
         },
-        updatedAt: new Date().toISOString(),
-      };
+      });
       const activeIdentity = getActiveCalibrationIdentity();
-      setCreatorProfile(updatedProfile);
-      saveCalibrationRecordToStorage(activeIdentity, updatedProfile);
+      creatorProfileRef.current = merged.creatorProfile;
+      setCreatorProfile(merged.creatorProfile);
+      saveCalibrationRecordToStorage(activeIdentity, merged.creatorProfile);
+
       const activeUid = googleUserRef.current?.uid || syncedUid;
+      if (merged.collection) {
+        creatorProfilesRef.current = merged.collection;
+        setCreatorProfiles(merged.collection);
+        if (canPersistWorkspaceLocallyRef.current) {
+          saveProfileCollectionToStorage(merged.collection, undefined, activeUid || undefined);
+        }
+        persistWorkspaceDebounced({ creatorProfiles: merged.collection });
+      }
       if (activeUid) {
-        saveCreatorProfileToCloud(activeUid, updatedProfile).catch(() => {});
+        saveCreatorProfileToCloud(activeUid, merged.creatorProfile).catch(() => {});
       }
     }
 
@@ -5960,23 +6110,51 @@ export default function App() {
   };
 
   // Remember skipped calibration (who, when, and any partial info entered) so users aren't prompted repeatedly
-  const handleSkipOnboarding = (draftProfile: CreatorProfile) => {
+  const handleSkipOnboarding = async (draftProfile: CreatorProfile) => {
     const activeIdentity = getActiveCalibrationIdentity();
+    const nowIso = new Date().toISOString();
     const stamped = stampProfileWithIdentity(draftProfile, activeIdentity, 'skipped');
-    setCreatorProfile(stamped);
-    setActiveCreatorAIContext(stamped.aiContext);
-    setOnboardingForceOpen(false);
-    saveCalibrationRecordToStorage(activeIdentity, stamped);
+    const activeBrand =
+      aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0] || null;
+    const hydrated = hydrateCreatorDnaFromOnboarding({
+      onboardingProfile: stamped,
+      existingCollection: creatorProfilesRef.current,
+      existingCreatorProfile: creatorProfileRef.current,
+      activeBrand,
+      personalHelperName,
+      nowIso,
+    });
+    const cleanProfile = hydrated.creatorProfile;
+    const nextProfilesCollection = hydrated.collection;
 
+    creatorProfileRef.current = cleanProfile;
+    setCreatorProfile(cleanProfile);
+    setActiveCreatorAIContext(cleanProfile.aiContext);
+    saveCalibrationRecordToStorage(activeIdentity, cleanProfile);
+
+    creatorProfilesRef.current = nextProfilesCollection;
+    setCreatorProfiles(nextProfilesCollection);
     const activeUid = googleUserRef.current?.uid || syncedUid;
-    if (activeUid) {
-      saveCreatorProfileToCloud(activeUid, stamped).catch(() => {});
+    if (canPersistWorkspaceLocallyRef.current) {
+      saveProfileCollectionToStorage(nextProfilesCollection, undefined, activeUid || undefined);
     }
 
-    if (stamped.instagramUrl) {
+    const criticalSaves: Promise<unknown>[] = [];
+    if (activeUid) {
+      criticalSaves.push(saveCreatorProfileToCloud(activeUid, cleanProfile).catch(() => {}));
+    }
+    criticalSaves.push(
+      Promise.resolve(
+        persistWorkspaceDebounced({ creatorProfiles: nextProfilesCollection }, true)
+      ).catch(() => {})
+    );
+    await Promise.allSettled(criticalSaves);
+
+    setOnboardingForceOpen(false);
+    if (cleanProfile.instagramUrl) {
       setIgPulseState((prev) => ({
         ...prev,
-        instagramUrlOrHandle: stamped.instagramUrl,
+        instagramUrlOrHandle: cleanProfile.instagramUrl,
       }));
     }
 
@@ -6197,10 +6375,17 @@ export default function App() {
     isSigningOutRef.current = true;
     // Immediately freeze all localStorage/IndexedDB persistence effects before mutating state
     canPersistWorkspaceLocallyRef.current = false;
+    const outgoingUid = currentUserIdRef.current || googleUserRef.current?.uid || null;
     try {
-      // Synchronously purge Supabase localStorage/sessionStorage auth keys, ALL private user
-      // storage keys (cutline_*, youtumax_*, mr_*, sb-*), and IndexedDB FIRST so an immediate
-      // reload or storage audit never finds lingering user state or resurrects the session.
+      // Synchronously purge Supabase localStorage/sessionStorage auth keys, ALL scoped & legacy
+      // private user storage keys (ytm:v3:*, cutline_*, youtumax_*, mr_*, sb-*), and IndexedDB FIRST
+      // so an immediate reload or account switch never sees lingering Account A data.
+      if (outgoingUid) {
+        purgeUserScopedStorage(outgoingUid);
+      }
+      purgeAllPrivateWorkspaceStorage();
+      clearActiveStorageScope();
+      resetEcosystemBusState();
       purgeBrowserSupabaseAuthStorage();
       currentUserIdRef.current = null;
       currentUserEmailVerifiedRef.current = false;
@@ -6232,6 +6417,7 @@ export default function App() {
       await purgeCarouselPhotoDb();
       await logout({ skipRemoteRevoke: Boolean(options?.skipRemoteRevoke) });
       // Final synchronous sweep after remote revoke in case any async callback touched storage
+      purgeAllPrivateWorkspaceStorage();
       clearAllUserLocalStorageKeys();
     } finally {
       isSigningOutRef.current = false;
@@ -6415,7 +6601,29 @@ export default function App() {
 
   const handleSelectStyleProfile = (id: string) => {
     setActiveStyleId(id);
-    persistWorkspaceDebounced({ activeStyleId: id });
+    const activePid = creatorProfilesRef.current?.activeProfileId;
+    if (activePid) {
+      const nextCollection = updateProfileInCollection(
+        creatorProfilesRef.current,
+        activePid,
+        (rec) => ({
+          ...rec,
+          activeStyleId: id,
+        })
+      );
+      creatorProfilesRef.current = nextCollection;
+      setCreatorProfiles(nextCollection);
+      if (canPersistWorkspaceLocallyRef.current) {
+        saveProfileCollectionToStorage(
+          nextCollection,
+          undefined,
+          currentUserIdRef.current || undefined
+        );
+      }
+      persistWorkspaceDebounced({ activeStyleId: id, creatorProfiles: nextCollection });
+    } else {
+      persistWorkspaceDebounced({ activeStyleId: id });
+    }
   };
 
   const persistCarouselDebounced = (deck: CarouselDeck, immediate = false) => {
@@ -6449,11 +6657,7 @@ export default function App() {
       : [deck, ...carouselDecksRef.current];
     carouselDecksRef.current = nextDecks;
     setCarouselDecks(nextDecks);
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.carouselDecks, JSON.stringify(nextDecks));
-    } catch {
-      // ignore storage quota errors
-    }
+    saveJsonScoped(STORAGE_KEYS.carouselDecks, nextDecks);
     setActiveCarouselDeckId(deck.id);
     recordResumeActivity('carousels', deck.title || 'Carousel Deck', 'Continue Carousel', deck.id);
     persistCarouselDebounced(deck, isNew || structureChanged);
@@ -6642,11 +6846,7 @@ export default function App() {
       creatorProfileRef.current = stampedProfile;
       setCreatorProfile(stampedProfile);
       setActiveCreatorAIContext(stampedProfile.aiContext);
-      try {
-        window.localStorage.setItem(STORAGE_KEYS.creatorProfile, JSON.stringify(stampedProfile));
-      } catch {
-        // ignore storage quota errors
-      }
+      saveJsonScoped(STORAGE_KEYS.creatorProfile, stampedProfile);
       saveCalibrationRecordToStorage(activeIdentity, stampedProfile);
     }
 
@@ -6684,115 +6884,127 @@ export default function App() {
     options?: { syncCloud?: boolean; toastMessage?: string }
   ): Promise<void> => {
     const nowIso = new Date().toISOString();
+    const activeUid = currentUserIdRef.current || googleUserRef.current?.uid || undefined;
+
+    // 1. Update active storage & linked-assets scope FIRST so all subsequent reads/writes stay strictly partitioned by (userId, activeProfileId)
+    setActiveStorageScope(activeUid || null, record.id);
+    switchLinkedAssetsScope(activeUid || null, record.id);
+
     creatorProfilesRef.current = nextCollection;
     setCreatorProfiles(nextCollection);
     if (canPersistWorkspaceLocallyRef.current) {
-      saveProfileCollectionToStorage(nextCollection);
+      saveProfileCollectionToStorage(nextCollection, undefined, activeUid);
     }
 
-    const activeBrand =
-      aiBoardBrands.find((b) => b.id === activeAiBrandId) ||
-      aiBoardBrands[0] ||
-      createDefaultOtterCrewBrand();
-    const syncedBrand = {
-      ...syncBrandIdentityToBrandProfile(activeBrand, record.brandIdentity, nowIso),
-      ...(record.instagramHandle ? { handle: record.instagramHandle } : {}),
-      ...(record.niche ? { niche: record.niche } : {}),
-    };
-    const nextBrands = aiBoardBrands.some((b) => b.id === syncedBrand.id)
-      ? aiBoardBrands.map((b) => (b.id === syncedBrand.id ? syncedBrand : b))
-      : [...aiBoardBrands, syncedBrand];
-    setAiBoardBrands(nextBrands);
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.aiBoardBrands,
-        JSON.stringify(nextBrands.slice(0, 20))
+    // Only sync onto an existing user brand if one exists; never auto-seed brand-ottercrew
+    let syncedBrand: BrandProfile | null = null;
+    if (aiBoardBrandsRef.current.length > 0) {
+      const activeBrand =
+        aiBoardBrandsRef.current.find((b) => b.id === activeAiBrandId) ||
+        aiBoardBrandsRef.current[0];
+      syncedBrand = {
+        ...syncBrandIdentityToBrandProfile(activeBrand, record.brandIdentity, nowIso),
+        handle: record.instagramHandle || '',
+        niche: record.niche || '',
+      };
+      const nextBrands = aiBoardBrandsRef.current.map((b) =>
+        b.id === syncedBrand!.id ? syncedBrand! : b
       );
-    } catch {
-      // ignore storage quota errors
+      aiBoardBrandsRef.current = nextBrands;
+      setAiBoardBrands(nextBrands);
+      if (canPersistWorkspaceLocallyRef.current) {
+        saveJsonScoped(STORAGE_KEYS.aiBoardBrands, nextBrands.slice(0, 20));
+      }
     }
 
     const helperClean = savePersonalHelperName(record.personalHelperName || 'AI Helper');
     setPersonalHelperName(helperClean);
 
-    if (record.voiceDna !== undefined) {
-      setVoiceDna(record.voiceDna);
-      setActiveVoiceDna(record.voiceDna);
-      saveStoredVoiceDna(record.voiceDna);
-    }
-    if (record.creatorMemory) {
-      creatorMemoryRef.current = record.creatorMemory;
-      setCreatorMemory(record.creatorMemory);
-      setActiveCreatorMemory(record.creatorMemory);
-      saveStoredCreatorMemory(record.creatorMemory);
+    // 2. Partition Voice DNA & Creator Memory strictly per (userId, activeProfileId) — NEVER keep Profile 1 memory on Profile 2
+    const nextVoiceDna =
+      record.voiceDna !== undefined
+        ? record.voiceDna
+        : loadStoredVoiceDna(activeUid, record.id);
+    setVoiceDna(nextVoiceDna ?? null);
+    setActiveVoiceDna(nextVoiceDna ?? null);
+    if (canPersistWorkspaceLocallyRef.current) {
+      saveStoredVoiceDna(nextVoiceDna ?? null, activeUid, record.id);
     }
 
-    const gearCam = record.personalization.gearFormat.cameraBody?.trim();
-    const nextProductionSettings =
-      gearCam && gearCam !== (productionSettingsRef.current.cameraGear || '').trim()
-        ? sanitizeProductionSettings({
-            ...productionSettingsRef.current,
-            cameraGear: gearCam,
-          })
-        : productionSettingsRef.current;
-    if (nextProductionSettings !== productionSettingsRef.current) {
+    const nextMemory =
+      record.creatorMemory ||
+      loadStoredCreatorMemory(activeUid, record.id) ||
+      createEmptyCreatorMemoryStore();
+    creatorMemoryRef.current = nextMemory;
+    setCreatorMemory(nextMemory);
+    setActiveCreatorMemory(nextMemory);
+    if (canPersistWorkspaceLocallyRef.current) {
+      saveStoredCreatorMemory(nextMemory, activeUid, record.id);
+    }
+
+    // 3. Partition Reference Blueprint / Style selection & Brainstorm session strictly per profile
+    const nextStyleId = record.activeStyleId || DEFAULT_STYLE_DNA.id;
+    setActiveStyleId(nextStyleId);
+    const scopedBrainstormKey = buildProfileStorageKey(
+      activeUid || 'local',
+      record.id,
+      'brainstorm_session'
+    );
+    const savedBrainstorm = getScopedJson<BrainstormSession | null>(scopedBrainstormKey, null);
+    setCurrentSession(
+      savedBrainstorm
+        ? { ...savedBrainstorm, niche: record.niche || savedBrainstorm.niche || '' }
+        : createInitialSession(record.niche || '')
+    );
+
+    // 4. Partition Instagram Pulse state strictly per (userId, activeProfileId)
+    setIgPulseState(loadInstagramPulseState(record.instagramHandle || '', activeUid, record.id));
+    setIgPulseError(null);
+
+    const gearCam = record.personalization.gearFormat.cameraBody?.trim() || '';
+    const nextProductionSettings = sanitizeProductionSettings({
+      ...productionSettingsRef.current,
+      cameraGear: gearCam,
+    });
+    if (nextProductionSettings.cameraGear !== productionSettingsRef.current.cameraGear) {
       setProductionSettings(nextProductionSettings);
     }
 
+    // 5. Build ONE canonical CreatorProfile strictly from `record` (ZERO fallback to prevProfile / Profile 1!)
     const dmSlice = extractDmPersonalizationSlice(record.personalization);
-    const prevProfile = creatorProfileRef.current;
-    const baseProfile = prevProfile
-      ? sanitizeCreatorProfilePayload({
-          ...prevProfile,
-          instagramHandle: record.instagramHandle || prevProfile.instagramHandle,
-          niche: record.niche || prevProfile.niche,
-          personalHelperName: helperClean,
-          brandIdentity: record.brandIdentity,
-          ...(record.voiceDna !== undefined ? { voiceDna: record.voiceDna } : {}),
-          ...(record.creatorMemory ? { creatorMemory: record.creatorMemory } : {}),
-          ...(record.radarProfile !== undefined ? { radarProfile: record.radarProfile } : {}),
-          brandVoiceStyle: {
-            ...prevProfile.brandVoiceStyle,
-            targetAudience:
-              record.brandIdentity.targetAudience || prevProfile.brandVoiceStyle.targetAudience,
-            coreOffer: record.brandIdentity.coreOffers || prevProfile.brandVoiceStyle.coreOffer,
-          },
-          aiContext: {
-            ...prevProfile.aiContext,
-            creatorHandle: record.instagramHandle || prevProfile.aiContext.creatorHandle,
-            nicheLabel: record.niche || prevProfile.aiContext.nicheLabel,
-            positioningStatement:
-              record.brandIdentity.positioning || prevProfile.aiContext.positioningStatement,
-            voiceDnaSummary:
-              record.brandIdentity.toneOfVoice || prevProfile.aiContext.voiceDnaSummary,
-            visualFramingGuidance:
-              record.brandIdentity.visualVibe || prevProfile.aiContext.visualFramingGuidance,
-            brandIdentity: record.brandIdentity,
-            ...(record.voiceDna !== undefined ? { voiceDna: record.voiceDna } : {}),
-            ...(record.creatorMemory ? { creatorMemory: record.creatorMemory } : {}),
-            dmPersonalization: dmSlice,
-          },
-          updatedAt: nowIso,
-        })
-      : sanitizeCreatorProfilePayload({
-          instagramHandle: record.instagramHandle,
-          niche: record.niche || record.brandIdentity.positioning || 'Creator Storytelling',
-          brandIdentity: record.brandIdentity,
-          personalHelperName: helperClean,
-          ...(record.voiceDna ? { voiceDna: record.voiceDna } : {}),
-          ...(record.creatorMemory ? { creatorMemory: record.creatorMemory } : {}),
-          ...(record.radarProfile ? { radarProfile: record.radarProfile } : {}),
-          brandVoiceStyle: {
-            toneAttributes: syncedBrand.toneAttributes || [],
-            speakingCadence: syncedBrand.speakingStyle || '',
-            targetAudience: record.brandIdentity.targetAudience || syncedBrand.targetAudience,
-            coreOffer: record.brandIdentity.coreOffers || syncedBrand.coreOffer,
-            avoidRules: syncedBrand.avoidRules || [],
-          },
-          dmPersonalization: dmSlice,
-          onboardingSkippedAt: nowIso,
-          updatedAt: nowIso,
-        });
+    const prevOnboardingCompletedAt = creatorProfileRef.current?.onboardingCompletedAt;
+    const baseProfile = sanitizeCreatorProfilePayload({
+      instagramHandle: record.instagramHandle || '',
+      niche: record.niche || '',
+      personalHelperName: helperClean,
+      brandIdentity: record.brandIdentity,
+      voiceDna: nextVoiceDna ?? undefined,
+      creatorMemory: nextMemory,
+      radarProfile: record.radarProfile ?? undefined,
+      brandVoiceStyle: {
+        toneAttributes: syncedBrand?.toneAttributes || [],
+        speakingCadence: syncedBrand?.speakingStyle || '',
+        targetAudience: record.brandIdentity.targetAudience || '',
+        coreOffer: record.brandIdentity.coreOffers || '',
+        avoidRules: syncedBrand?.avoidRules || [],
+      },
+      aiContext: {
+        creatorHandle: record.instagramHandle || '',
+        nicheLabel: record.radarProfile?.nicheLabel || record.niche || '',
+        positioningStatement: record.brandIdentity.positioning || '',
+        voiceDnaSummary: record.brandIdentity.toneOfVoice || '',
+        visualFramingGuidance: record.brandIdentity.visualVibe || '',
+        brandIdentity: record.brandIdentity,
+        voiceDna: nextVoiceDna ?? undefined,
+        creatorMemory: nextMemory,
+        dmPersonalization: dmSlice,
+      },
+      dmPersonalization: dmSlice,
+      ...(prevOnboardingCompletedAt
+        ? { onboardingCompletedAt: prevOnboardingCompletedAt }
+        : { onboardingSkippedAt: nowIso }),
+      updatedAt: nowIso,
+    });
 
     const activeIdentity = getActiveCalibrationIdentity();
     const stampedProfile = stampProfileWithIdentity(
@@ -6804,10 +7016,8 @@ export default function App() {
     creatorProfileRef.current = stampedProfile;
     setCreatorProfile(stampedProfile);
     setActiveCreatorAIContext(stampedProfile.aiContext);
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.creatorProfile, JSON.stringify(stampedProfile));
-    } catch {
-      // ignore storage quota errors
+    if (canPersistWorkspaceLocallyRef.current) {
+      saveJsonScoped(STORAGE_KEYS.creatorProfile, stampedProfile);
     }
     saveCalibrationRecordToStorage(activeIdentity, stampedProfile);
 
@@ -6815,7 +7025,8 @@ export default function App() {
       {
         creatorProfiles: nextCollection,
         productionSettings: nextProductionSettings,
-        ...(record.creatorMemory ? { creatorMemory: record.creatorMemory } : {}),
+        activeStyleId: nextStyleId,
+        creatorMemory: nextMemory,
       },
       true
     );
@@ -6824,7 +7035,7 @@ export default function App() {
       const user = googleUserRef.current;
       if (user?.uid && !isSigningOutRef.current && !revokedSessionGuardRef.current) {
         const cloudTasks: Promise<unknown>[] = [saveCreatorProfileToCloud(user.uid, stampedProfile)];
-        if (user.emailVerified) {
+        if (user.emailVerified && syncedBrand) {
           cloudTasks.push(
             saveBrandProfileToCloud(user.uid, syncedBrand).catch(() => {})
           );
@@ -6848,7 +7059,8 @@ export default function App() {
         ...updatedRecord,
         voiceDna,
         creatorMemory,
-        radarProfile: creatorProfileRef.current?.radarProfile || updatedRecord.radarProfile || null,
+        activeStyleId,
+        radarProfile: updatedRecord.radarProfile ?? creatorProfileRef.current?.radarProfile ?? null,
       })
     );
     const saved =
@@ -6859,7 +7071,25 @@ export default function App() {
   };
 
   const handleSwitchCreatorProfile = async (targetProfileId: string): Promise<void> => {
-    const nextCollection = switchActiveProfile(creatorProfilesRef.current, targetProfileId);
+    const outgoingId = creatorProfilesRef.current.activeProfileId;
+    const activeUid = currentUserIdRef.current || googleUserRef.current?.uid || undefined;
+    // Snapshot outgoing profile's live memory, voice DNA, style, and brainstorm session before switching
+    let baseCollection = creatorProfilesRef.current;
+    if (outgoingId && outgoingId !== targetProfileId) {
+      if (canPersistWorkspaceLocallyRef.current) {
+        setScopedJson(
+          buildProfileStorageKey(activeUid || 'local', outgoingId, 'brainstorm_session'),
+          currentSession
+        );
+      }
+      baseCollection = updateProfileInCollection(baseCollection, outgoingId, (rec) => ({
+        ...rec,
+        voiceDna: voiceDna ?? rec.voiceDna ?? null,
+        creatorMemory: creatorMemoryRef.current || rec.creatorMemory || createEmptyCreatorMemoryStore(),
+        activeStyleId,
+      }));
+    }
+    const nextCollection = switchActiveProfile(baseCollection, targetProfileId);
     const target = getActiveCreatorProfile(nextCollection);
     if (!target) return;
     await applyCreatorProfileRecordToWorkspace(target, nextCollection, {
@@ -6872,10 +7102,27 @@ export default function App() {
     niche?: string,
     instagramHandle?: string
   ): Promise<void> => {
+    const outgoingId = creatorProfilesRef.current.activeProfileId;
+    const activeUid = currentUserIdRef.current || googleUserRef.current?.uid || undefined;
+    let baseCollection = creatorProfilesRef.current;
+    if (outgoingId) {
+      if (canPersistWorkspaceLocallyRef.current) {
+        setScopedJson(
+          buildProfileStorageKey(activeUid || 'local', outgoingId, 'brainstorm_session'),
+          currentSession
+        );
+      }
+      baseCollection = updateProfileInCollection(baseCollection, outgoingId, (rec) => ({
+        ...rec,
+        voiceDna: voiceDna ?? rec.voiceDna ?? null,
+        creatorMemory: creatorMemoryRef.current || rec.creatorMemory || createEmptyCreatorMemoryStore(),
+        activeStyleId,
+      }));
+    }
     const { collection: nextCollection, created } = createProfileRecord(
-      creatorProfilesRef.current,
+      baseCollection,
       name,
-      { niche, instagramHandle, seedFromActiveDefaults: true }
+      { niche, instagramHandle, seedFromActiveDefaults: false }
     );
     await applyCreatorProfileRecordToWorkspace(created, nextCollection, {
       toastMessage: `Created & activated profile "${created.name}"`,
@@ -6961,11 +7208,7 @@ export default function App() {
       );
       creatorProfileRef.current = stamped;
       setCreatorProfile(stamped);
-      try {
-        window.localStorage.setItem(STORAGE_KEYS.creatorProfile, JSON.stringify(stamped));
-      } catch {
-        // ignore storage quota errors
-      }
+      saveJsonScoped(STORAGE_KEYS.creatorProfile, stamped);
       saveCalibrationRecordToStorage(activeIdentity, stamped);
       const user = googleUserRef.current;
       if (user?.uid && !isSigningOutRef.current && !revokedSessionGuardRef.current) {
@@ -8782,12 +9025,18 @@ export default function App() {
       {
         savedScripts: ScriptBlueprint[];
         activeScriptId: string;
+        calendarTasks: CalendarPlanItem[];
+        productionBoards: ProductionBoard[];
         carouselDecks: CarouselDeck[];
         activeCarouselDeckId: string;
         analyzerResult: VideoAnalysisResult | null;
         aiBoards: AiBoard[];
         aiStudioPosts: StudioPostProject[];
         creatorMemory: CreatorMemoryStore;
+        createdScriptIds: string[];
+        updatedScriptPreImages: ScriptBlueprint[];
+        createdCarouselIds: string[];
+        updatedCarouselPreImages: CarouselDeck[];
       }
     >
   >(new Map());
@@ -8797,24 +9046,20 @@ export default function App() {
   ): { undoSnapshotId?: string; undoLabel?: string } | void => {
     if (!Array.isArray(mutations) || mutations.length === 0) return;
     const undoSnapshotId = `undo-c2-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    copilotUndoSnapshotsRef.current.set(undoSnapshotId, {
-      savedScripts: JSON.parse(JSON.stringify(savedScripts)),
-      activeScriptId,
-      carouselDecks: JSON.parse(JSON.stringify(carouselDecks)),
-      activeCarouselDeckId,
-      analyzerResult: analyzerResult ? JSON.parse(JSON.stringify(analyzerResult)) : null,
-      aiBoards: JSON.parse(JSON.stringify(aiBoards)),
-      aiStudioPosts: JSON.parse(JSON.stringify(aiStudioPosts)),
-      creatorMemory: JSON.parse(JSON.stringify(creatorMemory)),
-    });
+    const preScriptsSnapshot = JSON.parse(JSON.stringify(savedScriptsRef.current)) as ScriptBlueprint[];
+    const preCalendarSnapshot = JSON.parse(JSON.stringify(calendarTasksRef.current)) as CalendarPlanItem[];
+    const preBoardsSnapshot = JSON.parse(JSON.stringify(productionBoardsRef.current)) as ProductionBoard[];
+    const preCarouselsSnapshot = JSON.parse(JSON.stringify(carouselDecksRef.current)) as CarouselDeck[];
+    const createdScriptIds: string[] = [];
+    const updatedScriptPreImages: ScriptBlueprint[] = [];
+    const createdCarouselIds: string[] = [];
+    const updatedCarouselPreImages: CarouselDeck[] = [];
 
     const nowIso = new Date().toISOString();
 
     for (const mut of mutations) {
       if (mut.kind === 'upsert_script' && mut.scriptPayload) {
         const sp = mut.scriptPayload;
-        const targetId = sp.id || `script-c2-${Date.now()}`;
-        const existing = savedScripts.find((s) => s.id === targetId);
         const timeline: ScriptBlueprint['timeline'] = (sp.beats || []).map((b, idx) => ({
           id: `beat-${idx + 1}-${Date.now()}`,
           timeSegment: b.timeRange || `${idx * 3}-${(idx + 1) * 3}s`,
@@ -8831,7 +9076,16 @@ export default function App() {
           ...(b.notesOrDeliverable ? { notesOrDeliverable: b.notesOrDeliverable } : {}),
         }));
         const firstBeat = timeline[0];
+
+        // Strict separation: ONLY update an existing script when mut.isUpdate === true AND an explicit targetId matches.
+        // create_script (isUpdate !== true) ALWAYS mints a brand-new unique scriptId so it can NEVER overwrite activeScriptId.
+        const existing =
+          mut.isUpdate === true && (mut.targetId || sp.id)
+            ? savedScriptsRef.current.find((s) => s.id === (mut.targetId || sp.id))
+            : undefined;
+
         if (existing) {
+          updatedScriptPreImages.push(buildImmutableScriptPreImage(existing));
           const updated: ScriptBlueprint = {
             ...existing,
             title: sp.title || existing.title,
@@ -8856,11 +9110,15 @@ export default function App() {
           handleUpdateScript(updated);
           handleSelectScript(updated.id);
         } else {
-          const maxDay = savedScripts.reduce((m, s) => Math.max(m, s.dayNumber || 0), 0);
+          const freshId =
+            sp.id && !savedScriptsRef.current.some((s) => s.id === sp.id)
+              ? sp.id
+              : `script-agent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const maxDay = savedScriptsRef.current.reduce((m, s) => Math.max(m, s.dayNumber || 0), 0);
           const blank = createBlankBlueprint(maxDay + 1);
           const created: ScriptBlueprint = {
             ...blank,
-            id: targetId,
+            id: freshId,
             title: sp.title || 'Voice-DNA Script Draft',
             targetLength: sp.targetLength || '30s',
             goal: sp.episodeGoal || sp.title || 'High-retention short-form episode',
@@ -8878,14 +9136,33 @@ export default function App() {
             timeline: timeline.length > 0 ? timeline : blank.timeline,
             updatedAt: nowIso,
           };
-          setSavedScripts((prev) => [created, ...prev]);
+          createdScriptIds.push(created.id);
+          const nextScripts = [created, ...savedScriptsRef.current];
+          savedScriptsRef.current = nextScripts;
+          setSavedScripts(nextScripts);
           handleSelectScript(created.id);
-          persistScriptDebounced(created);
+          if (googleUserRef.current?.emailVerified) {
+            trackCloudWrite(
+              'scripts',
+              created.id,
+              saveScriptToCloud(googleUserRef.current.uid, created),
+              'Failed to save new AI Agent script to cloud.'
+            );
+          }
+          emitEcosystemEvent('scripts:updated', {
+            source: 'ai-agent',
+            scriptId: created.id,
+          });
         }
       } else if (mut.kind === 'upsert_carousel' && mut.carouselPayload) {
         const cp = mut.carouselPayload;
         const targetId = cp.id || `carousel-c2-${Date.now()}`;
-        const existing = carouselDecks.find((d) => d.id === targetId);
+        const existing = carouselDecksRef.current.find((d) => d.id === targetId);
+        if (existing) {
+          updatedCarouselPreImages.push(JSON.parse(JSON.stringify(existing)));
+        } else {
+          createdCarouselIds.push(targetId);
+        }
         const mappedSlides = sanitizeCarouselSlides(
           (cp.slides || []).map((sl, idx) => ({
             id: `slide-c2-${idx + 1}-${Date.now()}`,
@@ -8918,6 +9195,28 @@ export default function App() {
         setActiveCarouselDeckId(styled.id);
       } else if (mut.kind === 'upsert_stories' && mut.storiesPayload) {
         const st = mut.storiesPayload;
+        const resolvedUid = syncedUid || googleUser?.uid || 'guest';
+        const resolvedProfileId = activeCreatorProfileRecord?.id || 'default';
+        const storyId = st.id || `stories-c2-${Date.now()}`;
+        const mappedStoryFrames = (st.frames || []).map((f, idx) => ({
+          frameNumber: Number(f.frameNumber) || idx + 1,
+          frameRole: String(f.frameRole || `Frame ${idx + 1}`),
+          visualCue: String(f.spokenOrVisualDirection || ''),
+          onScreenText: String(f.onScreenText || ''),
+          spokenLine: String(f.spokenOrVisualDirection || ''),
+          interactiveSticker: String(f.interactiveSticker || ''),
+        }));
+        const nextStories = upsertScopedSavedStory(resolvedUid, resolvedProfileId, {
+          id: storyId,
+          title: st.title || 'Instagram Story Sequence',
+          vibe: 'AI Agent Draft',
+          frames: mappedStoryFrames,
+          createdAt: nowIso,
+          source: 'ai-agent',
+        });
+        setSavedQuickStories(nextStories);
+        setActiveQuickStoryId(storyId);
+
         const formattedFrames = (st.frames || [])
           .map(
             (f) =>
@@ -8925,8 +9224,8 @@ export default function App() {
           )
           .join('\n\n');
         handleSaveStudioPost({
-          id: st.id || `stories-c2-${Date.now()}`,
-          brandId: activeAiBrandId || DEFAULT_OTTERCREW_BRAND_ID,
+          id: storyId,
+          brandId: activeAiBrandId || resolvedActiveBrand.id,
           boardId: activeAiBoardId,
           title: st.title || 'Instagram Story Sequence',
           postText: formattedFrames,
@@ -8960,7 +9259,7 @@ export default function App() {
         });
       } else if (mut.kind === 'pin_board_card' && mut.boardCardPayload) {
         const bp = mut.boardCardPayload;
-        const activeBrand = aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0];
+        const activeBrand = resolvedActiveBrand;
         const nodeSpec = {
           kind: (bp.cardKind || 'note') as AiBoardNode['kind'],
           title: bp.title,
@@ -9006,7 +9305,7 @@ export default function App() {
           setFilmingVisualBlueprint(normalizeVisualBlueprintResult(analyzerResult));
         } else {
           const targetScriptId =
-            (fp.sourceId && savedScripts.some((s) => s.id === fp.sourceId) ? fp.sourceId : null) ||
+            (fp.sourceId && savedScriptsRef.current.some((s) => s.id === fp.sourceId) ? fp.sourceId : null) ||
             activeScriptId;
           setFilmingVisualBlueprint(null);
           setFilmingScriptId(targetScriptId);
@@ -9016,25 +9315,146 @@ export default function App() {
       }
     }
 
+    copilotUndoSnapshotsRef.current.set(undoSnapshotId, {
+      savedScripts: preScriptsSnapshot,
+      activeScriptId,
+      calendarTasks: preCalendarSnapshot,
+      productionBoards: preBoardsSnapshot,
+      carouselDecks: preCarouselsSnapshot,
+      activeCarouselDeckId,
+      analyzerResult: analyzerResult ? JSON.parse(JSON.stringify(analyzerResult)) : null,
+      aiBoards: JSON.parse(JSON.stringify(aiBoardsRef.current)),
+      aiStudioPosts: JSON.parse(JSON.stringify(aiStudioPosts)),
+      creatorMemory: JSON.parse(JSON.stringify(creatorMemoryRef.current)),
+      createdScriptIds,
+      updatedScriptPreImages,
+      createdCarouselIds,
+      updatedCarouselPreImages,
+    });
+
     return {
       undoSnapshotId,
       undoLabel: 'Undo AI Edit',
     };
   };
 
-  const handleUndoCopilotAgentEdit = (undoSnapshotId: string) => {
+  const handleUndoCopilotAgentEdit = async (
+    undoSnapshotId: string
+  ): Promise<{ ok: boolean; error?: string }> => {
     const snap = copilotUndoSnapshotsRef.current.get(undoSnapshotId);
-    if (!snap) return;
-    setSavedScripts(snap.savedScripts);
+    if (!snap) {
+      return { ok: false, error: 'Undo snapshot is no longer available.' };
+    }
+
+    // Cancel any pending debounced saves for affected scripts so stale writes cannot overwrite rollback
+    for (const preScript of snap.updatedScriptPreImages) {
+      const t = scriptSaveTimersRef.current[preScript.id];
+      if (t) {
+        window.clearTimeout(t);
+        delete scriptSaveTimersRef.current[preScript.id];
+      }
+    }
+    for (const createdId of snap.createdScriptIds) {
+      const t = scriptSaveTimersRef.current[createdId];
+      if (t) {
+        window.clearTimeout(t);
+        delete scriptSaveTimersRef.current[createdId];
+      }
+    }
+
+    const user = googleUserRef.current;
+    if (user?.emailVerified && user.uid) {
+      try {
+        const persistOps: Promise<unknown>[] = [];
+        const rollbackTs = new Date().toISOString();
+
+        // 1. Persist restored pre-images via PUT /api/studio-sync/records/scripts/:id
+        for (const preScript of snap.updatedScriptPreImages) {
+          persistOps.push(
+            saveScriptToCloud(user.uid, {
+              ...preScript,
+              updatedAt: rollbackTs,
+            })
+          );
+        }
+        // 2. Delete newly created scripts via DELETE /api/studio-sync/records/scripts/:id
+        for (const createdId of snap.createdScriptIds) {
+          persistOps.push(deleteScriptFromCloud(user.uid, createdId));
+        }
+        // 3. Persist restored carousel pre-images & delete newly created carousels
+        for (const preDeck of snap.updatedCarouselPreImages) {
+          persistOps.push(
+            saveCarouselDeckToCloud(user.uid, {
+              ...preDeck,
+              updatedAt: rollbackTs,
+            })
+          );
+        }
+        for (const createdDeckId of snap.createdCarouselIds) {
+          persistOps.push(deleteCarouselDeckFromCloud(user.uid, createdDeckId));
+        }
+        // 4. Persist any linked Calendar tasks or Storyboards whose pre-image differed
+        const preTaskMap = new Map(snap.calendarTasks.map((t) => [t.id, t]));
+        for (const currTask of calendarTasksRef.current) {
+          const preTask = preTaskMap.get(currTask.id);
+          if (preTask && JSON.stringify(preTask) !== JSON.stringify(currTask)) {
+            persistOps.push(
+              saveCalendarTaskToCloud(user.uid, { ...preTask, updatedAt: rollbackTs })
+            );
+          }
+        }
+        const preBoardMap = new Map(snap.productionBoards.map((b) => [b.id, b]));
+        for (const currBoard of productionBoardsRef.current) {
+          const preBoard = preBoardMap.get(currBoard.id);
+          if (preBoard && JSON.stringify(preBoard) !== JSON.stringify(currBoard)) {
+            persistOps.push(
+              saveProductionBoardToCloud(user.uid, { ...preBoard, updatedAt: rollbackTs })
+            );
+          }
+        }
+
+        await Promise.all(persistOps);
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Failed to persist Undo to cloud. Your workspace was not marked undone.';
+        setCloudError(message);
+        return { ok: false, error: message };
+      }
+    }
+
+    // Reconcile all client stores synchronously after durable persistence succeeds
+    const restoredScripts = snap.savedScripts;
+    savedScriptsRef.current = restoredScripts;
+    setSavedScripts(restoredScripts);
+    flushScriptsToLocalStorage(restoredScripts);
+    activeScriptIdRef.current = snap.activeScriptId;
     setActiveScriptId(snap.activeScriptId);
+    setDocsSelectedScriptId(
+      pickSafeActiveScriptId(restoredScripts, snap.activeScriptId, { preferNonArchived: true })
+    );
+
+    calendarTasksRef.current = snap.calendarTasks;
+    setCalendarTasks(snap.calendarTasks);
+    productionBoardsRef.current = snap.productionBoards;
+    setProductionBoards(snap.productionBoards);
+    carouselDecksRef.current = snap.carouselDecks;
     setCarouselDecks(snap.carouselDecks);
     setActiveCarouselDeckId(snap.activeCarouselDeckId);
     setAnalyzerResult(snap.analyzerResult);
+    aiBoardsRef.current = snap.aiBoards;
     setAiBoards(snap.aiBoards);
     setAiStudioPosts(snap.aiStudioPosts);
     handleUpdateCreatorMemory(snap.creatorMemory);
     setFilmingVisualBlueprint(null);
     setFilmingScriptId(null);
+
+    emitEcosystemEvent('scripts:updated', { source: 'ai-agent-undo' });
+    emitEcosystemEvent('timeline:updated', { source: 'ai-agent-undo' });
+    emitEcosystemEvent('board:updated', { source: 'ai-agent-undo' });
+    showBoardImportToast('AI edit undone and synced across your workspace');
+    return { ok: true };
   };
 
   const handleNavigateCopilotAssetLink = (
@@ -9051,8 +9471,13 @@ export default function App() {
         setActiveCarouselDeckId(assetLink.id);
       }
       navigateTab('carousels', { carouselMode: 'photo-designer' });
-    } else if (assetLink.kind === 'stories' || assetLink.kind === 'board') {
-      setAiBoardSection(assetLink.kind === 'stories' ? 'studio' : 'canvas');
+    } else if (assetLink.kind === 'stories' || (assetLink.targetView as string) === 'quick-ig-stories') {
+      if (assetLink.id) {
+        setActiveQuickStoryId(assetLink.id);
+      }
+      setQuickIgStoriesOpen(true);
+    } else if (assetLink.kind === 'board') {
+      setAiBoardSection('canvas');
       navigateTab('aiboard');
     } else if (assetLink.kind === 'visual-blueprint') {
       setAnalyzerMode('video');
@@ -9131,7 +9556,10 @@ export default function App() {
           return true;
         }),
       }));
-    } else if (confirmItem.toolName === 'create_or_update_script') {
+    } else if (
+      confirmItem.toolName === 'update_script' ||
+      confirmItem.toolName === 'create_or_update_script'
+    ) {
       const payload = confirmItem.payload || {};
       handleApplyCopilotAgentMutations([
         {
@@ -9759,7 +10187,7 @@ export default function App() {
     setProductionBoards((prev) => {
       const next = prev.filter((b) => b.id !== boardId);
       if (next.length === 0) {
-        const blank = createBlankProductionBoard();
+        const blank = createBlankProductionBoard(undefined, undefined, activePersonalization.gearFormat);
         setActiveBoardId(blank.id);
         return [blank];
       }
@@ -9776,12 +10204,12 @@ export default function App() {
   };
 
   const handleCreateBlankBoard = () => {
-    const blank = createBlankProductionBoard();
+    const blank = createBlankProductionBoard(undefined, undefined, activePersonalization.gearFormat);
     handleSaveProductionBoard(blank);
   };
 
   const handleGenerateBoardFromScript = (script: ScriptBlueprint) => {
-    const created = createStoryboardFromScript(script);
+    const created = createStoryboardFromScript(script, undefined, activePersonalization.gearFormat);
     handleSaveProductionBoard(created);
   };
 
@@ -9794,7 +10222,7 @@ export default function App() {
       navigateTab('storyboard');
       return;
     }
-    const created = createStoryboardFromScript(script);
+    const created = createStoryboardFromScript(script, undefined, activePersonalization.gearFormat);
     handleSaveProductionBoard(created);
     navigateTab('storyboard');
   };
@@ -10030,7 +10458,7 @@ export default function App() {
       formatLabel: `${mappedSlides.length}-Slide Companion Deck`,
       aspectRatio: activePersonalization.visualKit.defaultAspectRatio,
       slides: sanitizeCarouselSlides(mappedSlides, mappedSlides.length || 7),
-      caption: `${payload.title}\n\nSave this post before your next shoot.`,
+      caption: `${payload.title}\n\nSave this post to revisit later.`,
       productionStage: 'scripted',
       createdAt: now,
       updatedAt: now,
@@ -10299,7 +10727,14 @@ export default function App() {
     setCarouselDecks((prev) => {
       const next = prev.filter((d) => d.id !== id);
       if (next.length === 0) {
-        const blank = createBlankCarouselDeck(7, 'Life → Filmmaking Lesson');
+        const blank = createBlankCarouselDeck(7, 'Personal Story → Practical Lesson', {
+          aspectRatio: activePersonalization.visualKit.defaultAspectRatio,
+          watermarkHandle:
+            activePersonalization.visualKit.watermarkHandle ||
+            creatorProfile?.instagramHandle ||
+            undefined,
+          defaultCta: getDefaultCtaItem(activePersonalization)?.text || undefined,
+        });
         setActiveCarouselDeckId(blank.id);
         return [blank];
       }
@@ -10632,11 +11067,7 @@ export default function App() {
     calendarTasksRef.current = nextTasks;
     setCalendarTasks(nextTasks);
     if (canPersistWorkspaceLocallyRef.current) {
-      try {
-        window.localStorage.setItem(STORAGE_KEYS.calendarTasks, JSON.stringify(nextTasks));
-      } catch {
-        // ignore storage quota errors
-      }
+      saveJsonScoped(STORAGE_KEYS.calendarTasks, nextTasks);
     }
     if (googleUser?.emailVerified) {
       trackCloudWrite(
@@ -10675,11 +11106,7 @@ export default function App() {
     calendarTasksRef.current = nextTasks;
     setCalendarTasks(nextTasks);
     if (canPersistWorkspaceLocallyRef.current) {
-      try {
-        window.localStorage.setItem(STORAGE_KEYS.calendarTasks, JSON.stringify(nextTasks));
-      } catch {
-        // ignore storage quota errors
-      }
+      saveJsonScoped(STORAGE_KEYS.calendarTasks, nextTasks);
     }
     if (googleUser?.emailVerified) {
       trackCloudWrite(
@@ -10698,11 +11125,7 @@ export default function App() {
     calendarTasksRef.current = nextTasks;
     setCalendarTasks(nextTasks);
     if (canPersistWorkspaceLocallyRef.current) {
-      try {
-        window.localStorage.setItem(STORAGE_KEYS.calendarTasks, JSON.stringify(nextTasks));
-      } catch {
-        // ignore storage quota errors
-      }
+      saveJsonScoped(STORAGE_KEYS.calendarTasks, nextTasks);
     }
     if (googleUser?.emailVerified) {
       deleteCalendarTaskFromCloud(googleUser.uid, taskId).catch((err) => {
@@ -10902,11 +11325,38 @@ export default function App() {
     const nextNotes = ideaNotesRef.current.filter((n) => n.id !== noteId);
     ideaNotesRef.current = nextNotes;
     setIdeaNotes(nextNotes);
+    if (copilotContext?.kind === 'note' && copilotContext.id === noteId) {
+      setCopilotContext(null);
+    }
+    unlinkAssetFromAgent('board_item', noteId);
+    const noteCascade = reconcileNoteDeleteCascade(noteId, calendarTasksRef.current);
+    if (noteCascade.changedCalendarTasks.length > 0) {
+      calendarTasksRef.current = noteCascade.calendarTasks;
+      setCalendarTasks(noteCascade.calendarTasks);
+      if (googleUserRef.current?.emailVerified) {
+        for (const task of noteCascade.changedCalendarTasks) {
+          trackCloudWrite(
+            'calendarTasks',
+            task.id,
+            saveCalendarTaskToCloud(googleUserRef.current.uid, task),
+            'Failed to detach deleted note from calendar task.'
+          );
+        }
+      }
+      emitEcosystemEvent('timeline:updated', {
+        source: 'note-delete',
+        itemId: noteId,
+      });
+    }
     if (googleUser?.emailVerified) {
       deleteNoteFromCloud(googleUser.uid, noteId).catch((err) => {
         setCloudError(err instanceof Error ? err.message : 'Failed to delete note from cloud.');
       });
     }
+    emitEcosystemEvent('board:updated', {
+      source: 'note-delete',
+      itemId: noteId,
+    });
   };
 
   const handleSendNoteToBrainstorm = (note: IdeaNote) => {
@@ -12449,6 +12899,7 @@ export default function App() {
     return (
       <OnboardingExperience
         initialProfile={creatorProfile}
+        activeProfileRecord={getActiveCreatorProfile(creatorProfiles)}
         isRecalibrating={onboardingForceOpen && hasResolvedOnboarding(creatorProfile)}
         isGuest={isGuestActive}
         onComplete={handleCompleteOnboarding}
@@ -12515,6 +12966,8 @@ export default function App() {
   })();
 
   const defaultNicheLabel =
+    activeCreatorProfileRecord?.radarProfile?.nicheLabel ||
+    activeCreatorProfileRecord?.niche ||
     creatorProfile?.radarProfile?.nicheLabel ||
     creatorProfile?.aiContext?.nicheLabel ||
     creatorProfile?.niche ||
@@ -12954,6 +13407,7 @@ export default function App() {
       onSignIn={() => handleGoogleSignIn(true)}
       onSignOut={handleGoogleSignOut}
       defaultNicheLabel={defaultNicheLabel}
+      activeProfileId={activeCreatorProfileRecord?.id || 'default'}
       savedScripts={savedScripts}
       referenceScripts={effectiveVaultScripts}
       styleProfiles={styleProfiles}
@@ -12977,6 +13431,7 @@ export default function App() {
       ultraEcoMode={ultraEcoMode}
       seriesModeEnabled={productionSettings.seriesModeEnabled}
       cameraGear={productionSettings.cameraGear || ''}
+      gearFormat={activePersonalization.gearFormat}
       nicheSummary={creatorProfile?.aiContext?.nicheLabel || ''}
       defaultProductionFormat={mapGearFormatToProductionFormat(
         activePersonalization.gearFormat.primaryFormat
@@ -13029,15 +13484,18 @@ export default function App() {
           totalDurationSec: 20,
           cameraGearUsed:
             productionSettings.cameraGear ||
-            '35mm f/1.8 prime · 24fps · 1/50 shutter · single side-key + negative fill',
+            activePersonalization.gearFormat.cameraBody ||
+            'Standard creator camera / phone setup',
           captionOrNotes: variation.hookText,
           items: [
             {
               id: 'hook-beat-1',
               timecode: '0:00–0:03',
               label: 'Beat 1 · Hook (0–3s)',
-              cameraFraming: 'Tight high-contrast opening frame · 35mm f/1.8',
-              actionLighting: '45° directional key light + deep negative fill',
+              cameraFraming: 'Close-up opening frame focused on the subject',
+              actionLighting:
+                activePersonalization.gearFormat.lightingStyle ||
+                'Clean natural or balanced lighting',
               visual: variation.visualDirection,
               spokenOrVoiceover: isSilent ? '' : variation.hookText,
               onScreenText: variation.onScreenText,
@@ -13048,28 +13506,28 @@ export default function App() {
               id: 'hook-beat-2',
               timecode: '0:03–0:12',
               label: 'Beat 2 · Visual Proof & Execution (3–12s)',
-              cameraFraming: 'Medium 3/4 tracking or locked tripod angle',
-              actionLighting: 'Maintain consistent shadow side toward the lens',
-              visual: `Medium-wide three-quarter angle demonstrating ${subject} in continuous motion.`,
+              cameraFraming: 'Medium locked tripod or handheld angle',
+              actionLighting: 'Keep lighting and framing consistent with beat 1',
+              visual: `Clear medium angle demonstrating ${subject} step by step.`,
               spokenOrVoiceover: isSilent
                 ? ''
-                : `Here is how the setup locks in for ${subject} step by step.`,
+                : `Here is how ${subject} works step by step.`,
               onScreenText: subject.slice(0, 36).toUpperCase(),
-              audioCue: 'Rhythmic foley transitions synced to cuts',
+              audioCue: 'Clean room audio synced to cuts',
               notes: 'Core proof sequence',
             },
             {
               id: 'hook-beat-3',
               timecode: '0:12–0:20',
               label: 'Beat 3 · Payoff & Resolution (12–20s)',
-              cameraFraming: 'Hero composition with foreground depth',
-              actionLighting: 'Sculpted practical rim + key balance',
-              visual: `Side-by-side or final hero payoff shot of ${subject}.`,
+              cameraFraming: 'Clear finished result framing',
+              actionLighting: 'Balanced final reveal lighting',
+              visual: `Side-by-side or final payoff shot of ${subject}.`,
               spokenOrVoiceover: isSilent
                 ? ''
-                : 'Compare the starting frame with the final sculpted result.',
+                : 'Compare the starting point with the final result.',
               onScreenText: 'BEFORE → AFTER',
-              audioCue: 'Resonant low sub-bass hit + room tone tail',
+              audioCue: 'Clean closing beat',
               notes: 'Final payoff & save trigger',
             },
           ],
@@ -13144,7 +13602,8 @@ export default function App() {
           totalDurationSec: Math.max(12, concept.beats.length * 5),
           cameraGearUsed:
             productionSettings.cameraGear ||
-            '35mm f/1.8 prime · 24fps · 1/50 shutter · directional key + negative fill',
+            activePersonalization.gearFormat.cameraBody ||
+            'Standard creator camera / phone setup',
           captionOrNotes: [
             concept.hook,
             senderNote ? `Sender Note: ${senderNote}` : '',
@@ -13169,9 +13628,11 @@ export default function App() {
               label: b.label || `Beat ${idx + 1}`,
               cameraFraming:
                 idx === 0
-                  ? 'Tight pattern-interrupt frame · 35mm f/1.8'
-                  : 'Intentional medium/wide angle',
-              actionLighting: 'High-contrast directional key + negative fill',
+                  ? 'Tight opening hook frame'
+                  : 'Clear medium or wide angle',
+              actionLighting:
+                activePersonalization.gearFormat.lightingStyle ||
+                'Clean natural or balanced lighting',
               visual: b.visualDirection,
               spokenOrVoiceover: isSilent ? '' : b.audioOrDialogue,
               onScreenText: b.onScreenText || '',
@@ -13239,7 +13700,6 @@ export default function App() {
   );
 
   const renderUnifiedAiAgent = (variant: 'sheet' | 'embedded') => {
-    if (!aiBoardBrands[0]) return null;
     const activeViewLabel =
       activeSection === 'content-studio'
         ? 'Repurpose'
@@ -13292,19 +13752,43 @@ export default function App() {
                                   : activeTab === 'sound'
                                     ? 'Sound Lab · Audio & SFX'
                                     : String(activeTab).toUpperCase();
+    const resolvedAgentUid = syncedUid || googleUser?.uid || 'guest';
+    const resolvedAgentProfileId = activeCreatorProfileRecord?.id || 'default';
+    const canonicalWorkspaceSnapshot = buildCanonicalWorkspaceSnapshot({
+      userId: resolvedAgentUid,
+      profileId: resolvedAgentProfileId,
+      ideaNotes,
+      savedScripts,
+      activeScriptId,
+      calendarTasks,
+      personalization: activePersonalization,
+      creatorMemory,
+    });
+    const copilotWorkspaceSnapshotData = {
+      savedScripts,
+      carouselDecks,
+      boards: aiBoards,
+      igPulseSnapshot: igPulseState?.latestSnapshot || null,
+      canonicalWorkspaceSnapshot,
+    };
     return (
       <AiBoardCopilotDrawer
+        key={`agent-${variant}-${resolvedAgentUid}-${resolvedAgentProfileId}-${workspaceSessionEpoch}`}
         variant={variant}
         isOpen={variant === 'embedded' ? true : mrCopilotOpen}
         onOpen={() => setMrCopilotOpen(true)}
         hideFloatingTrigger
-        activeBrand={aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0]}
+        activeBrand={resolvedActiveBrand}
+        activeProfileId={resolvedAgentProfileId}
         creatorProfile={creatorProfile}
         creatorMemory={creatorMemory}
         onUpdateCreatorMemory={handleUpdateCreatorMemory}
         cameraGear={productionSettings.cameraGear}
-        userId={syncedUid || googleUser?.uid || 'guest'}
+        userId={resolvedAgentUid}
         activeViewContext={copilotActiveViewContext}
+        canonicalWorkspaceSnapshot={canonicalWorkspaceSnapshot}
+        workspaceSnapshotData={copilotWorkspaceSnapshotData}
+        activePersonalization={activePersonalization}
         brands={aiBoardBrands}
         onSelectBrand={setActiveAiBrandId}
         reasoningLevel={reasoningLevel}
@@ -13511,6 +13995,9 @@ export default function App() {
                 isAiDrawerOpen={mrCopilotOpen}
                 defaultNicheLabel={defaultNicheLabel}
                 userId={syncedUid || googleUser?.uid || 'local-user'}
+                activeProfileId={activeCreatorProfileRecord?.id || 'default'}
+                activeProfileHandle={activeCreatorProfileRecord?.instagramHandle}
+                activeProfileRadar={activeCreatorProfileRecord?.radarProfile}
                 initialReelShortcode={focusedRadarReelShortcode}
                 onConsumeInitialReelShortcode={() => setFocusedRadarReelShortcode(null)}
                 initialSearchQuery={focusedRadarSearchQuery}
@@ -13606,6 +14093,9 @@ export default function App() {
                   isAiDrawerOpen={mrCopilotOpen}
                   defaultNicheLabel={defaultNicheLabel}
                   userId={syncedUid || googleUser?.uid || 'local-user'}
+                  activeProfileId={activeCreatorProfileRecord?.id || 'default'}
+                  activeProfileHandle={activeCreatorProfileRecord?.instagramHandle}
+                  activeProfileRadar={activeCreatorProfileRecord?.radarProfile}
                   onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
                   onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
                   onSendReelToBoardAgent={handleSendReelToBoardAgent}
@@ -13735,7 +14225,7 @@ export default function App() {
                   onDraftFromIdea={handleDraftScriptFromAnalyzer}
                   onSendIdeaToBrainstorm={(idea, targetSec) =>
                     handleSendTextToBrainstorm(
-                      `${idea.title} — ${idea.subtitle}\nContrarian Hook: ${idea.contrarianAngle}\nVisual Proof: ${idea.visualHookConcept}\nSecret Sauce: ${idea.secretSauceTwist}`,
+                      `${idea.title} — ${idea.subtitle}\nOpening Hook: ${idea.contrarianAngle}\nVisual Proof: ${idea.visualHookConcept}\nCore Insight: ${idea.secretSauceTwist}`,
                       targetSec
                     )
                   }
@@ -13833,7 +14323,7 @@ export default function App() {
               onDraftFromIdea={handleDraftScriptFromAnalyzer}
               onSendIdeaToBrainstorm={(idea, targetSec) =>
                 handleSendTextToBrainstorm(
-                  `${idea.title} — ${idea.subtitle}\nContrarian Hook: ${idea.contrarianAngle}\nVisual Proof: ${idea.visualHookConcept}\nSecret Sauce: ${idea.secretSauceTwist}`,
+                  `${idea.title} — ${idea.subtitle}\nOpening Hook: ${idea.contrarianAngle}\nVisual Proof: ${idea.visualHookConcept}\nCore Insight: ${idea.secretSauceTwist}`,
                   targetSec
                 )
               }
@@ -14114,6 +14604,9 @@ export default function App() {
 
             {studioScriptsMode === 'brainstorm' ? (
               <BrainstormView
+                key={`brainstorm-${activeCreatorProfileRecord?.id || 'default'}-${workspaceSessionEpoch}`}
+                userId={syncedUid || googleUser?.uid || 'local-user'}
+                activeProfileId={activeCreatorProfileRecord?.id || 'default'}
                 creatorProfile={creatorProfile}
                 activeStyle={activeStyle}
                 styleProfiles={styleProfiles}
@@ -14127,7 +14620,7 @@ export default function App() {
                 pastSessions={brainstormHistory}
                 onLoadPastSession={(s) => setCurrentSession(s)}
                 onResetSession={() =>
-                  setCurrentSession(createInitialSession(creatorProfile?.niche))
+                  setCurrentSession(createInitialSession(activeCreatorProfileRecord?.niche || ''))
                 }
                 onDraftScriptFromIdea={handleDraftScriptFromIdea}
                 onSaveNote={(payload) => handleCreateIdeaNote({ ...payload, remindAt: null })}
@@ -14245,6 +14738,8 @@ export default function App() {
                       activeBoardId={activeBoardId}
                       scripts={savedScripts}
                       ultraEcoMode={ultraEcoMode}
+                      editingSoftware={activePersonalization.gearFormat.editingSoftware}
+                      gearFormat={activePersonalization.gearFormat}
                       onSelectBoard={(id) => {
                         setActiveBoardId(id);
                         const bd = productionBoards.find((b) => b.id === id);
@@ -14425,10 +14920,10 @@ export default function App() {
         {/* ============================================================
             CONTENT STUDIO · STANDALONE DESKTOP DOCK DESTINATION
             ============================================================ */}
-        {activeSection === 'content-studio' && (aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0]) && (
+        {activeSection === 'content-studio' && (
           <div key="standalone-content-studio" className="animate-view-enter w-full">
             <AiBoardContentStudioView
-              activeBrand={aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0]}
+              activeBrand={resolvedActiveBrand}
               personalization={activePersonalization}
               isHydrating={studioSyncHydrating}
               boards={aiBoards.filter((b) => !b.deletedAt)}
@@ -14785,6 +15280,15 @@ export default function App() {
         onScheduleToday={(payload) => {
           handleCreateCalendarTask(payload);
         }}
+        savedStories={savedQuickStories}
+        initialSelectedStoryId={activeQuickStoryId}
+        onSaveGeneratedStory={(story) => {
+          const resolvedUid = syncedUid || googleUser?.uid || 'guest';
+          const resolvedProfileId = activeCreatorProfileRecord?.id || 'default';
+          const next = upsertScopedSavedStory(resolvedUid, resolvedProfileId, story);
+          setSavedQuickStories(next);
+          setActiveQuickStoryId(story.id);
+        }}
       />
 
       <FilmingModeModal
@@ -15063,10 +15567,9 @@ export default function App() {
         </OverlayPortal>
       )}
 
-      {aiBoardBrands[0] && (
         <AiSkillTrainerModal
           isOpen={skillTrainerOpen}
-          activeBrand={aiBoardBrands.find((b) => b.id === activeAiBrandId) || aiBoardBrands[0]}
+          activeBrand={resolvedActiveBrand}
           skills={aiCustomSkills}
           activeSkillId={activeAiSkillId}
           onSelectSkill={setActiveAiSkillId}
@@ -15074,7 +15577,6 @@ export default function App() {
           onDeleteSkill={handleDeleteTrainedSkill}
           onClose={() => setSkillTrainerOpen(false)}
         />
-      )}
       <BoardImportModal
         isOpen={Boolean(pendingBoardImport)}
         request={pendingBoardImport}

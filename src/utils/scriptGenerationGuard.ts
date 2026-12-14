@@ -427,7 +427,7 @@ export function buildStrictScriptRetryPrompt(
     '=== CRITICAL RETRY CORRECTION (PREVIOUS RESPONSE REJECTED) ===',
     `Previous attempt failed with ${failure.code}: ${failure.reasons.join(' | ')}`,
     'You MUST fix ALL issues and return ONE complete, valid JSON object with:',
-    `1. timeline: 5 to 7 sequential beats (NEVER 1–3 beats!) whose durations sum to ~${targetSec} seconds, mapping EVERY pitch section (Contrarian Hook Angle, Split-Screen Visual Proof, Why It\'s Original to You, Secret Sauce Twist, Next-Episode Bridge). Beat 1 Visual Hook MUST be crisp (3–5s / ~8–12 spoken words).`,
+    `1. timeline: 5 to 7 sequential beats (NEVER 1–3 beats!) whose durations sum to ~${targetSec} seconds, mapping EVERY pitch section (Opening Hook Angle, Visual Proof Concept, Why It's Original to You, Core Insight / Twist, Next-Episode Bridge). Beat 1 Opening Hook MUST be crisp (3–5s / ~8–12 spoken words).`,
     '2. textHooks: EXACTLY 6 distinct On-Screen Text Hook Alternatives covering all 6 styles: "controversial" (Controversial), "simple" (Simple), "curious" (Curious), "negative" (Negative), "positive" (Positive), and "story" (Story / Real).',
     `3. caption: A complete, paste-ready Instagram caption (hook line + bulleted takeaways + CTA + 4–6 relevant hashtags) of AT LEAST ${RECOMMENDED_SCRIPT_CAPTION_MIN_CHARS} characters.`,
     '4. studioSetup: Complete framingAndLighting and bRollNeeded.',

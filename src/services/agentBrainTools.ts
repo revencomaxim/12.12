@@ -554,6 +554,8 @@ export async function executeBrainToolCall(
       const assetType = String(args.asset_type || 'reel').trim().toLowerCase();
       const query = sanitizeSearchQuery(args.query || '');
       const matches: Array<Record<string, unknown>> = [];
+      let storeStatus: 'ok' | 'error' = 'ok';
+      let storeError: string | undefined;
 
       // Strictly query internal Supabase tables ONLY (0 external ScrapeCreators calls!)
       if (supabase) {
@@ -568,8 +570,11 @@ export async function executeBrainToolCall(
             if (query) {
               q = q.or(`title.ilike.%${query}%,creator_handle.ilike.%${query}%,shortcode.ilike.%${query}%`);
             }
-            const { data } = await q;
-            if (Array.isArray(data)) {
+            const { data, error } = await q;
+            if (error) {
+              storeStatus = 'error';
+              storeError = `Failed reading saved reels: ${error.message}`;
+            } else if (Array.isArray(data)) {
               for (const row of data as Array<Record<string, unknown>>) {
                 if (row.media_unavailable === true) continue;
                 matches.push({
@@ -593,8 +598,11 @@ export async function executeBrainToolCall(
             if (query) {
               q = q.or(`title.ilike.%${query}%,body.ilike.%${query}%`);
             }
-            const { data } = await q;
-            if (Array.isArray(data)) {
+            const { data, error } = await q;
+            if (error) {
+              storeStatus = 'error';
+              storeError = `Failed reading board items: ${error.message}`;
+            } else if (Array.isArray(data)) {
               for (const row of data) matches.push({ type: 'board_item', ...(row as object) });
             }
           } else if (assetType === 'timeline_item' && ctx.userId) {
@@ -608,36 +616,100 @@ export async function executeBrainToolCall(
               q = q.or(`title.ilike.%${query}%,tab_name.ilike.%${query}%`);
             }
             const { data, error } = await q;
-            if (!error && Array.isArray(data)) {
+            if (error) {
+              storeStatus = 'error';
+              storeError = `Failed reading timeline items: ${error.message}`;
+            } else if (Array.isArray(data)) {
               for (const row of data) matches.push({ type: 'timeline_item', ...(row as object) });
             }
           }
-        } catch {
-          // Graceful fallback to local snapshot
+        } catch (err: any) {
+          storeStatus = 'error';
+          storeError = err?.message || 'Workspace store read failed';
         }
       }
 
-      // Also check in-request workspace snapshot for scripts, templates, hooks, or local items
+      // Check canonical scoped workspace snapshot first (live Notes, Scripts + Beat 0, Pipeline, Calendar)
       const snap = ctx.workspaceSnapshotData || {};
+      const canonical = snap.canonicalWorkspaceSnapshot || null;
       const qLower = query.toLowerCase();
-      const scriptList = Array.isArray(snap.savedScripts)
-        ? snap.savedScripts
-        : Array.isArray(snap.scripts)
-          ? snap.scripts
-          : [];
-      if (assetType === 'script' && scriptList.length > 0) {
-        for (const s of scriptList) {
-          const hay = `${s.title || ''} ${s.goal || ''} ${s.spokenScript || ''}`.toLowerCase();
-          if (!qLower || hay.includes(qLower)) {
-            matches.push({
-              type: 'script',
-              id: s.id,
-              title: s.title,
-              stage: s.stage || 'scripted',
-              beatCount: Array.isArray(s.timeline) ? s.timeline.length : 0,
-            });
+
+      if (assetType === 'note' || assetType === 'notes') {
+        if (canonical?.notes?.status === 'error' || canonical?.storeHealth?.notes === 'error') {
+          storeStatus = 'error';
+          storeError = canonical?.notes?.error || canonical?.storeHealth?.errors?.notes || 'Notes store unavailable';
+        } else {
+          const noteList = Array.isArray(canonical?.notes?.items) ? canonical.notes.items : [];
+          for (const n of noteList) {
+            const hay = `${n.title || ''} ${n.excerpt || ''} ${n.category || ''}`.toLowerCase();
+            if (!qLower || hay.includes(qLower)) {
+              matches.push({
+                type: 'note',
+                id: n.id,
+                title: n.title,
+                excerpt: n.excerpt,
+                category: n.category,
+                pinned: Boolean(n.pinned),
+              });
+            }
+            if (matches.length >= 12) break;
           }
-          if (matches.length >= 8) break;
+        }
+      } else if (assetType === 'calendar' || assetType === 'task' || assetType === 'timeline_item') {
+        if (canonical?.calendar?.status === 'error' || canonical?.storeHealth?.calendar === 'error') {
+          storeStatus = 'error';
+          storeError = canonical?.calendar?.error || canonical?.storeHealth?.errors?.calendar || 'Calendar store unavailable';
+        } else {
+          const tasks = Array.isArray(canonical?.calendar?.items) ? canonical.calendar.items : [];
+          for (const t of tasks) {
+            const hay = `${t.title || ''} ${t.dateKey || ''} ${t.linkedScriptTitle || ''}`.toLowerCase();
+            if (!qLower || hay.includes(qLower)) {
+              matches.push({
+                type: 'calendar_task',
+                id: t.id,
+                title: t.title,
+                dateKey: t.dateKey,
+                scheduledTime: t.scheduledTime || null,
+                completed: Boolean(t.completed),
+                linkedScriptTitle: t.linkedScriptTitle || null,
+              });
+            }
+            if (matches.length >= 12) break;
+          }
+        }
+      } else if (assetType === 'script' || assetType === 'pipeline') {
+        if (canonical?.scripts?.status === 'error' || canonical?.storeHealth?.scripts === 'error') {
+          storeStatus = 'error';
+          storeError = canonical?.scripts?.error || canonical?.storeHealth?.errors?.scripts || 'Scripts store unavailable';
+        } else {
+          const canonicalScripts = Array.isArray(canonical?.scripts?.items) ? canonical.scripts.items : [];
+          const fallbackScripts = Array.isArray(snap.savedScripts)
+            ? snap.savedScripts
+            : Array.isArray(snap.scripts)
+              ? snap.scripts
+              : [];
+          const sourceList = canonicalScripts.length > 0 ? canonicalScripts : fallbackScripts;
+          const activeScriptId = canonical?.scripts?.activeScriptId || null;
+          for (const s of sourceList) {
+            const beat0 =
+              s.beat0Hook ||
+              (Array.isArray(s.timeline) && s.timeline[0]?.spokenScript) ||
+              (Array.isArray(s.timeline) && s.timeline[0]?.onScreenText) ||
+              '';
+            const hay = `${s.title || ''} ${s.goal || ''} ${s.pipelineStage || s.stage || ''} ${beat0}`.toLowerCase();
+            if (!qLower || hay.includes(qLower)) {
+              matches.push({
+                type: 'script',
+                id: s.id,
+                title: s.title,
+                pipelineStage: s.pipelineStage || s.stage || 'scripted',
+                beatCount: typeof s.beatCount === 'number' ? s.beatCount : Array.isArray(s.timeline) ? s.timeline.length : 0,
+                beat0Hook: String(beat0 || '').slice(0, 320),
+                isActive: Boolean(activeScriptId && s.id === activeScriptId),
+              });
+            }
+            if (matches.length >= 12) break;
+          }
         }
       } else if ((assetType === 'hook' || assetType === 'template') && Array.isArray(snap.vaultItems)) {
         for (const v of snap.vaultItems) {
@@ -654,14 +726,24 @@ export async function executeBrainToolCall(
         }
       }
 
+      if (matches.length > 0 && storeStatus === 'error') {
+        // Snapshot recovered records cleanly; preserve note if partial
+        storeStatus = 'ok';
+      }
+
       return {
-        stepLabel: `Found ${matches.length} ${assetType.replace(/_/g, ' ')} match${matches.length === 1 ? '' : 'es'}`,
+        stepLabel:
+          storeStatus === 'error'
+            ? `Could not read ${assetType.replace(/_/g, ' ')} store`
+            : `Found ${matches.length} ${assetType.replace(/_/g, ' ')} match${matches.length === 1 ? '' : 'es'}`,
         toolResponse: {
-          ok: true,
+          ok: storeStatus === 'ok',
+          storeStatus,
+          ...(storeError ? { storeError } : {}),
           asset_type: assetType,
           query,
           external_api_calls: 0,
-          matches: matches.slice(0, 8),
+          matches: matches.slice(0, 12),
         },
       };
     }

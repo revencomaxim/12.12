@@ -6,11 +6,15 @@ import { CAROUSEL_FONT_COMBINATIONS } from '../utils/carouselPhotoUtils';
 interface CreatorVisualKitPreviewProps {
   visualKit: CreatorPersonalization['visualKit'];
   profileName: string;
+  niche?: string;
+  instagramHandle?: string;
 }
 
 export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = ({
   visualKit,
   profileName,
+  niche,
+  instagramHandle,
 }) => {
   const pairing =
     CAROUSEL_FONT_COMBINATIONS.find((c) => c.id === visualKit.fontPairingId) ||
@@ -31,7 +35,19 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
         : 'aspect-[4/5] max-w-[260px]';
 
   const slideCountDots = Array.from({ length: visualKit.defaultSlideCount }, (_, i) => i);
-  const watermarkText = visualKit.watermarkHandle.trim() || '@yourhandle';
+  const rawHandle = visualKit.watermarkHandle.trim() || (instagramHandle || '').trim();
+  const watermarkText = rawHandle
+    ? rawHandle.startsWith('@')
+      ? rawHandle
+      : `@${rawHandle}`
+    : '@yourhandle';
+  const cleanNicheSegment = (niche || '')
+    .split(/[+·,&/|]/)[0]
+    ?.trim()
+    .slice(0, 26);
+  const previewHeadline = cleanNicheSegment
+    ? `Three ${cleanNicheSegment} Shifts That Save Hours`
+    : 'Three Simple Shifts That Save Hours Every Week';
 
   return (
     <div
@@ -106,7 +122,7 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
               fontFamily: pairing.accentFont,
             }}
           >
-            01 · VISUAL BREAKDOWN
+            01 · CAROUSEL COVER
           </div>
           <div
             className="text-xl leading-[1.08] text-[#F8FAFC] break-words"
@@ -118,7 +134,7 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
               fontStyle: pairing.italic ? 'italic' : 'normal',
             }}
           >
-            Three Shots That Changed My Retention
+            {previewHeadline}
           </div>
           <p
             className="text-xs leading-relaxed text-[#CBD5E1]/90"

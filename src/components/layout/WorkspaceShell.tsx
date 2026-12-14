@@ -17,6 +17,7 @@ import {
   User,
 } from 'lucide-react';
 import { LAYER_CLASS } from '../../utils/layerScale';
+import { formatHandle } from '../../utils/handleUtils';
 import { useLinkedAgentAssets } from '../../utils/ecosystemBus';
 import { useScrollRevealHeader } from '../../hooks/useScrollRevealHeader';
 import {
@@ -171,7 +172,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   );
   const currentSubTabId = activeSubTabs[activeSection];
   const sectionMeta = SECTION_TITLES[activeSection];
-  const cleanHandle = creatorHandle ? `@${creatorHandle.replace(/^@/, '')}` : null;
+  const cleanHandle = formatHandle(creatorHandle) || null;
 
   const activeDockId = useMemo(
     () =>

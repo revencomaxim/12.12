@@ -191,6 +191,14 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
     targetScrollRef.current = scrollerRef.current?.scrollLeft ?? 0;
 
     const handleNativeWheel = (event: WheelEvent) => {
+      const targetEl = event.target as HTMLElement | null;
+      if (
+        targetEl?.closest('[data-onboarding-scroll="true"], [data-testid="onboarding-experience"]') ||
+        (typeof document !== 'undefined' &&
+          Boolean(document.querySelector('[data-testid="onboarding-experience"]')))
+      ) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       if (trayRef.current && trayRef.current.contains(event.target as Node)) {

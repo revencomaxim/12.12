@@ -50,7 +50,12 @@ import type {
   ConnectorPort,
   StoryboardBeatLane,
 } from '../types/script';
-import { formatSecondsCompact, simplifyStrokePoints } from '../utils/storyboardUtils';
+import {
+  formatSecondsCompact,
+  resolveStoryboardGearDefaults,
+  simplifyStrokePoints,
+} from '../utils/storyboardUtils';
+import type { CreatorGearFormat } from '../types/creatorPersonalization';
 import { compressImageFileToDataUrl } from '../utils/storyboardExport';
 import { ObsidianSelect } from './ObsidianSelect';
 import {
@@ -126,6 +131,7 @@ interface ProductionFreeformCanvasProps {
   refsDockPanel?: React.ReactNode;
   timelineDockPanel?: React.ReactNode;
   viewDockPanel?: React.ReactNode;
+  gearFormat?: Partial<CreatorGearFormat>;
 }
 
 type CanvasMode = 'select' | 'pan' | CanvasDrawTool;
@@ -158,6 +164,7 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
   activeDockGroup = null,
   onSelectDockGroup,
   onCollapseDock,
+  gearFormat,
   boardsCount = 0,
   timelineCuesCount = 0,
   boardsDockPanel,
@@ -231,6 +238,14 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
     ro?.observe(el);
 
     const onWheel = (e: WheelEvent) => {
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl?.closest('[data-onboarding-scroll="true"], [data-testid="onboarding-experience"]') ||
+        (typeof document !== 'undefined' &&
+          Boolean(document.querySelector('[data-testid="onboarding-experience"]')))
+      ) {
+        return;
+      }
       e.preventDefault();
       setContextMenu(null);
       const rect = el.getBoundingClientRect();
@@ -592,7 +607,15 @@ export const ProductionFreeformCanvas: React.FC<ProductionFreeformCanvasProps> =
       linkedSecond: Math.round(currentSecond * 10) / 10,
       zIndex: items.reduce((m, it) => Math.max(m, it.zIndex || 1), 1) + 1,
       ...(activeBeatLane ? { lane: activeBeatLane } : {}),
-      ...(kind === 'cue-card' ? { shotSize: 'CU' as const, lensMm: '35mm' } : {}),
+      ...(kind === 'cue-card'
+        ? (() => {
+            const lensLabel = resolveStoryboardGearDefaults(gearFormat).defaultLensLabel;
+            return {
+              shotSize: 'CU' as const,
+              ...(lensLabel ? { lensMm: lensLabel } : {}),
+            };
+          })()
+        : {}),
       ...(kind === 'checklist'
         ? {
             checklistItems: [

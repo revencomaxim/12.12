@@ -71,9 +71,11 @@ import {
   type UserRadarStatusPayload,
 } from '../types/reelsFeed';
 
+import { buildProfileStorageKey } from '../utils/scopedStorage';
+import type { CreatorProfileRadarSnapshot } from '../types/creatorPersonalization';
+
 const FEED_PAGE_SIZE = 16;
 const SEARCH_PAGE_SIZE = 20;
-const SAVED_TOPICS_STORAGE_KEY = 'youtumax_radar_topics_v1';
 const WINDOW_INCREMENT_STEP = 10;
 
 function getInitialVisibleCardCount(): number {
@@ -94,6 +96,9 @@ interface ReelsResearchFeedViewProps {
   initialMode?: 'feed' | 'vault' | 'tracked';
   defaultNicheLabel?: string;
   userId?: string;
+  activeProfileId?: string;
+  activeProfileHandle?: string;
+  activeProfileRadar?: CreatorProfileRadarSnapshot | null;
   initialReelShortcode?: string | null;
   onConsumeInitialReelShortcode?: () => void;
   initialSearchQuery?: string | null;
@@ -115,10 +120,14 @@ function formatCooldownLabel(remainingMs: number): string {
   return `${hours}h`;
 }
 
-function loadSavedTopics(): SavedRadarTopic[] {
+function resolveRadarTopicsStorageKey(userId?: string, activeProfileId?: string): string {
+  return buildProfileStorageKey(userId || 'local-user', activeProfileId || 'default', 'radar_topics');
+}
+
+function loadSavedTopics(userId?: string, activeProfileId?: string): SavedRadarTopic[] {
   if (typeof window === 'undefined' || !window.localStorage) return [];
   try {
-    const raw = window.localStorage.getItem(SAVED_TOPICS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(resolveRadarTopicsStorageKey(userId, activeProfileId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -137,10 +146,17 @@ function loadSavedTopics(): SavedRadarTopic[] {
   }
 }
 
-function persistSavedTopics(topics: SavedRadarTopic[]): void {
+function persistSavedTopics(
+  topics: SavedRadarTopic[],
+  userId?: string,
+  activeProfileId?: string
+): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    window.localStorage.setItem(SAVED_TOPICS_STORAGE_KEY, JSON.stringify(topics));
+    window.localStorage.setItem(
+      resolveRadarTopicsStorageKey(userId, activeProfileId),
+      JSON.stringify(topics)
+    );
   } catch {
     // ignore storage errors
   }
@@ -201,6 +217,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   initialMode = 'feed',
   defaultNicheLabel = '',
   userId = 'local-user',
+  activeProfileId = 'default',
+  activeProfileHandle = '',
+  activeProfileRadar = null,
   initialReelShortcode = null,
   onConsumeInitialReelShortcode,
   initialSearchQuery = null,
@@ -218,8 +237,28 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   );
   const [feedPerspective, setFeedPerspective] = useState<'discover' | 'for_you'>('discover');
   const [activeNicheLabel, setActiveNicheLabel] = useState<string>('');
-  const [savedTopics, setSavedTopics] = useState<SavedRadarTopic[]>(() => loadSavedTopics());
+  const [savedTopics, setSavedTopics] = useState<SavedRadarTopic[]>(() =>
+    loadSavedTopics(userId, activeProfileId)
+  );
   const [statusStripDismissed, setStatusStripDismissed] = useState(false);
+
+  // Single canonical active-profile niche & keyword snapshot (never bleeds Profile 1 radarStatus into Profile 2)
+  const canonicalProfileNiche = (
+    activeProfileRadar?.nicheLabel ||
+    defaultNicheLabel ||
+    ''
+  ).trim();
+  const canonicalProfileHandle = (activeProfileHandle || '').replace(/^@+/, '').trim();
+  const canonicalProfileKeywords = useMemo(() => {
+    const terms: string[] = [];
+    if (canonicalProfileNiche) terms.push(canonicalProfileNiche);
+    if (Array.isArray(activeProfileRadar?.interestTags)) {
+      for (const tag of activeProfileRadar.interestTags) {
+        if (typeof tag === 'string' && tag.trim()) terms.push(tag.trim());
+      }
+    }
+    return Array.from(new Set(terms));
+  }, [canonicalProfileNiche, activeProfileRadar]);
 
   const [sessionSeed, setSessionSeed] = useState<string>(() =>
     Math.random().toString(36).slice(2, 10)
@@ -540,12 +579,31 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               },
               ...prev,
             ];
-        persistSavedTopics(nextList);
+        persistSavedTopics(nextList, userId, activeProfileId);
         return nextList;
       });
     },
-    []
+    [userId, activeProfileId]
   );
+
+  // Strictly invalidate prior profile's VideoRadar feed cache, saved topics, and active niche on (userId, activeProfileId) switch
+  const lastProfileScopeRef = useRef<string>(`${userId}:${activeProfileId}`);
+  useEffect(() => {
+    const nextScope = `${userId}:${activeProfileId}`;
+    if (lastProfileScopeRef.current === nextScope) return;
+    lastProfileScopeRef.current = nextScope;
+    inFlightFeedRef.current = null;
+    lastCompletedFeedRef.current = null;
+    const scopedTopics = loadSavedTopics(userId, activeProfileId);
+    setSavedTopics(scopedTopics);
+    setRadarStatus(null);
+    setReels([]);
+    setNicheScoutInput(canonicalProfileNiche);
+    setActiveNicheLabel((prev) =>
+      feedPerspective === 'for_you' ? canonicalProfileNiche : prev ? canonicalProfileNiche : ''
+    );
+    setSessionSeed(Math.random().toString(36).slice(2, 10));
+  }, [userId, activeProfileId, canonicalProfileNiche, feedPerspective]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -567,12 +625,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }, []);
 
   useEffect(() => {
-    const preferred = (radarStatus?.nicheLabel || defaultNicheLabel || '').trim();
+    const preferred = canonicalProfileNiche;
     if (preferred) {
       upsertSavedTopic(preferred);
-      setNicheScoutInput((prev) => (prev.trim() ? prev : preferred));
+      setNicheScoutInput(preferred);
+      if (feedPerspective === 'for_you') {
+        setActiveNicheLabel(preferred);
+      }
     }
-  }, [defaultNicheLabel, radarStatus?.nicheLabel, upsertSavedTopic]);
+  }, [canonicalProfileNiche, feedPerspective, upsertSavedTopic]);
 
   const fetchRadarStatus = useCallback(async (): Promise<UserRadarStatusPayload | null> => {
     try {
@@ -593,6 +654,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     (offsetVal: number, limitVal: number = FEED_PAGE_SIZE) => {
       const qs = new URLSearchParams();
       qs.set('tab', activeTab);
+      if (activeProfileId) {
+        qs.set('profileId', activeProfileId);
+      }
+      if (canonicalProfileHandle) {
+        qs.set('username', canonicalProfileHandle);
+      }
       if (activeTab === 'all') {
         qs.set('perspective', feedPerspective);
         if (feedPerspective === 'discover' && !activeNicheLabel.trim()) {
@@ -603,7 +670,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             new Set(
               [
                 activeNicheLabel.trim(),
-                defaultNicheLabel.trim(),
+                ...canonicalProfileKeywords,
                 ...savedTopicsRef.current.slice(0, 3).map((t) => t.label.trim()),
               ].filter(Boolean)
             )
@@ -642,9 +709,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     },
     [
       activeTab,
+      activeProfileId,
+      canonicalProfileHandle,
+      canonicalProfileKeywords,
       feedPerspective,
       activeNicheLabel,
-      defaultNicheLabel,
       selectedChannels,
       minOutlier,
       maxOutlier,
@@ -1444,14 +1513,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
       if (nextPerspective === 'for_you') {
         const personalizedNiche =
-          (radarStatus?.nicheLabel || defaultNicheLabel || savedTopics[0]?.label || '').trim();
+          (canonicalProfileNiche || savedTopics[0]?.label || '').trim();
         setSortBy('fresh_mix');
         setActiveNicheLabel(personalizedNiche);
       } else {
         setActiveNicheLabel('');
       }
     },
-    [radarStatus?.nicheLabel, defaultNicheLabel, savedTopics]
+    [canonicalProfileNiche, savedTopics]
   );
 
   const handleSortChange = useCallback(
@@ -2474,7 +2543,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   );
 
   const activeTopicDisplay =
-    activeNicheLabel.trim() || radarStatus?.nicheLabel || defaultNicheLabel || 'All Niches';
+    activeNicheLabel.trim() || canonicalProfileNiche || 'All Niches';
   const activeTopicObj = savedTopics.find(
     (t) => t.key === normalizeNicheKey(activeTopicDisplay)
   );
@@ -2995,7 +3064,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                               onClick={() => {
                                 setSavedTopics((prev) => {
                                   const next = prev.filter((t) => t.key !== topic.key);
-                                  persistSavedTopics(next);
+                                  persistSavedTopics(next, userId, activeProfileId);
                                   return next;
                                 });
                                 if (normalizeNicheKey(activeNicheLabel) === topic.key) {

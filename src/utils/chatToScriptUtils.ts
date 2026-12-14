@@ -466,11 +466,11 @@ export function parseStructuredScriptFromMarkdown(params: {
   const brandSlug = (params.brandName || 'youtumax').toLowerCase().replace(/[^a-z0-9]/g, '') || 'creator';
   const defaultCaptionPoints = parsedBeats
     .slice(0, 4)
-    .map((b, i) => `${['🎬', '💡', '🎥', '⚡'][i] || '•'} ${b.section}: ${clampText(b.spokenScript, 110)}`)
+    .map((b, i) => `${['1.', '2.', '3.', '4.'][i] || '•'} ${b.section}: ${clampText(b.spokenScript, 110)}`)
     .join('\n');
   const defaultCaption = hasExplicitZeroCta
-    ? `${resolvedTitle}\n\n${defaultCaptionPoints}\n\n#${brandSlug} #filmmaking #contentcreator`
-    : `${resolvedTitle}\n\nHere's the breakdown 👇\n\n${defaultCaptionPoints}\n\n📌 Save this for your next shoot.\n\n#${brandSlug} #contentcreator`;
+    ? `${resolvedTitle}\n\n${defaultCaptionPoints}\n\n#${brandSlug} #contentcreator`
+    : `${resolvedTitle}\n\nHere's the breakdown:\n\n${defaultCaptionPoints}\n\nSave this post to revisit later.\n\n#${brandSlug} #contentcreator`;
 
   return {
     id: `script-board-${stamp}`,

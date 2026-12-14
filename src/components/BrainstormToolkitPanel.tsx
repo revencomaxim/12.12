@@ -1080,7 +1080,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                             visualHookConcept: rescue.visualFix,
                             secretSauceTwist: rescue.tightenedPayoff,
                             whyOriginal: rescue.whyStronger,
-                            nextDayBridge: 'Save this version before your next shoot.',
+                            nextDayBridge: 'Save this version for your next post.',
                             targetSeconds: rescue.targetSeconds,
                           })
                         )
@@ -1528,7 +1528,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                               visualHookConcept: `ON-SCREEN: "${item.onScreenText}" · ${item.visualFirst3Seconds}`,
                               secretSauceTwist: `Build the 3-step payoff directly behind this ${item.archetypeLabel.toLowerCase()} opener.`,
                               whyOriginal: `AI Rubric Estimate ${rubric.overall.toFixed(1)}/10 against ${item.closestWinnerTitle}.`,
-                              nextDayBridge: 'Save this blueprint before your next shoot.',
+                              nextDayBridge: 'Save this blueprint for your next post.',
                               targetSeconds: activeStyle.targetDurationSeconds || 40,
                             })
                           )

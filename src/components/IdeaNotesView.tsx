@@ -202,6 +202,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
   const [batchTagFeedback, setBatchTagFeedback] = useState<string | null>(null);
 
   // Quick-capture inline composer state
+  const [draftTitle, setDraftTitle] = useState('');
   const [draftContent, setDraftContent] = useState('');
   const [draftCategory, setDraftCategory] = useState<IdeaNoteCategory>('film-idea');
   const [draftPriority, setDraftPriority] = useState<IdeaNotePriority>('normal');
@@ -439,14 +440,15 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
   const previewAutoTags = useMemo(() => {
     const cleanCustom = sanitizeNoteHashtags(draftCustomTags);
     if (!autoTagEnabled) return cleanCustom;
-    if (!draftContent.trim() && cleanCustom.length === 0) return [];
+    if (!draftTitle.trim() && !draftContent.trim() && cleanCustom.length === 0) return [];
     const generated = generateNoteHashtags({
+      title: draftTitle,
       content: draftContent,
       category: draftCategory,
       niche: creatorNiche,
     });
     return mergeNoteHashtags(cleanCustom, generated);
-  }, [autoTagEnabled, draftContent, draftCategory, creatorNiche, draftCustomTags]);
+  }, [autoTagEnabled, draftTitle, draftContent, draftCategory, creatorNiche, draftCustomTags]);
 
   const hashtagCounts = useMemo(() => {
     const scoped =
@@ -525,6 +527,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
   const isInlineUploading = inlineDraftImages.some((item) => item.status === 'uploading');
   const hasInlineUploadError = inlineDraftImages.some((item) => item.status === 'error');
   const canSubmitInline = canSaveQuickNote({
+    title: draftTitle,
     content: draftContent,
     uploadedImageCount: inlineUploadedImages.length,
     isUploading: isInlineUploading,
@@ -532,6 +535,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
 
   const handleQuickSave = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    const trimmedTitle = draftTitle.trim();
     const trimmed = draftContent.trim();
     if (isInlineUploading) {
       setDraftError('Uploading your photo—wait a moment before saving.');
@@ -539,6 +543,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
     }
     if (
       !canSaveQuickNote({
+        title: trimmedTitle,
         content: trimmed,
         uploadedImageCount: inlineUploadedImages.length,
         isUploading: isInlineUploading,
@@ -574,6 +579,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
     );
 
     onCreateNote({
+      ...(trimmedTitle ? { title: trimmedTitle } : {}),
       content: trimmed,
       category: draftCategory,
       priority: draftPriority,
@@ -594,6 +600,7 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
       }
     }
     setInlineDraftImages([]);
+    setDraftTitle('');
     setDraftContent('');
     setDraftCustomTime('');
     setDraftCustomTags([]);
@@ -1001,32 +1008,53 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
             </div>
           )}
 
-          <AutoResizeTextarea
-            ref={draftTextareaRef}
-            id="notes-inline-input"
-            rows={3}
-            minHeight={88}
-            maxHeight={420}
-            value={draftContent}
-            onChange={(e) => {
-              setDraftContent(e.target.value);
-              if (draftError) setDraftError(null);
-            }}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                e.preventDefault();
-                handleQuickSave();
-              }
-            }}
-            placeholder="Write a raw hook, shot idea, lighting trick, or random thought—no formatting needed..."
-            className={`w-full px-3.5 py-3 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border rounded-md leading-relaxed focus:outline-none transition-colors ${
-              dictationStatus === 'listening'
-                ? 'border-[#EF4444]/60'
-                : dictationStatus === 'transcribing'
-                  ? 'border-[#2BB3C0]/60'
-                  : 'border-[#24353F] focus:border-[#2BB3C0]'
-            }`}
-          />
+          <div className="space-y-2">
+            <input
+              id="notes-inline-title-input"
+              type="text"
+              data-testid="idea-note-title-input"
+              aria-label="Note title (optional)"
+              value={draftTitle}
+              onChange={(e) => {
+                setDraftTitle(e.target.value);
+                if (draftError) setDraftError(null);
+              }}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  handleQuickSave();
+                }
+              }}
+              placeholder="Title (optional — e.g., Spring Bouquet Care Hook)"
+              className="w-full px-3.5 py-2.5 text-base sm:text-sm font-semibold text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] focus:border-[#2BB3C0] rounded-md focus:outline-none transition-colors"
+            />
+            <AutoResizeTextarea
+              ref={draftTextareaRef}
+              id="notes-inline-input"
+              rows={3}
+              minHeight={88}
+              maxHeight={420}
+              value={draftContent}
+              onChange={(e) => {
+                setDraftContent(e.target.value);
+                if (draftError) setDraftError(null);
+              }}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  handleQuickSave();
+                }
+              }}
+              placeholder="Write a raw hook, content angle, process note, or random thought—no formatting needed..."
+              className={`w-full px-3.5 py-3 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border rounded-md leading-relaxed focus:outline-none transition-colors ${
+                dictationStatus === 'listening'
+                  ? 'border-[#EF4444]/60'
+                  : dictationStatus === 'transcribing'
+                    ? 'border-[#2BB3C0]/60'
+                    : 'border-[#24353F] focus:border-[#2BB3C0]'
+              }`}
+            />
+          </div>
 
           {inlineDraftImages.length > 0 && (
             <div
@@ -1540,7 +1568,9 @@ export const IdeaNotesView: React.FC<IdeaNotesViewProps> = ({
                       rows={1}
                       minHeight={38}
                       maxHeight={140}
+                      data-testid="idea-note-edit-title-input"
                       aria-label="Edit note title"
+                      placeholder="Note title..."
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       className="w-full px-3 py-2 text-sm font-semibold text-[#F1F5F6] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"

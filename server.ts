@@ -125,6 +125,24 @@ import {
   type VideoSearchRetryChip,
 } from './src/utils/copilotDiscoveryUtils.ts';
 import {
+  buildAntiFabricationAndGroundingPrompt,
+  buildCanonicalRouteManifestPrompt,
+  buildIntentAndLanguageDisciplinePrompt,
+  enforceTabooPolicy,
+  extractRequestedDurationSeconds,
+  filterDiscoveredReferenceVideos,
+  isDiagnosticTabooRecallPrompt,
+  reconcileClaimedRuntimeAndWordCounts,
+  sanitizeAgentOutputHygiene,
+  sanitizePayloadStringsForTaboo,
+  shouldTriggerExternalVideoSearch,
+  validateSpokenDuration,
+} from './server/aiPolicyGates.ts';
+import {
+  formatCanonicalWorkspaceSnapshotPrompt,
+  type CanonicalWorkspaceSnapshot,
+} from './src/utils/agentWorkspaceSnapshot.ts';
+import {
   formatGravityAiCutNotesMarkdown,
   getGravityPacingLabel,
   type GravityBeatCutPlanItem,
@@ -2077,6 +2095,7 @@ ${buildFactualPreservationPromptRules(rawThought)}`;
         voiceDna = sanitizeVoiceDnaProfile({
           ...parsed,
           enabled: true,
+          wpmSource: validRecordings.length > 0 ? 'measured' : 'estimated',
           sampleCount: Math.max(1, validRecordings.length),
           analyzedAt: nowIso,
           updatedAt: nowIso,
@@ -2163,6 +2182,10 @@ TASK:
    - onScreenOrSpoken: Exact casual on-screen text or unscripted talking bullet in their Voice DNA (1–2 short lines max)
    - optionalSticker: Natural 2-option poll or honest question box on at most 1–2 frames (empty string on the other frames)
 3. copilotReply: A crisp 2–4 sentence sample reply from YouTuMax AI Agent giving them a quick content tip about "${safeTopic}" written STRICTLY in their Voice DNA (honoring every single rule in their summaryRules and wordsToAvoid).
+
+STRICT FACTUAL GROUNDING RULE:
+- Stay strictly on the stated topic ("${safeTopic}") and only reference facts or steps directly implied by it.
+- NEVER shift topics, exaggerate outcomes, or fabricate personal failure anecdotes (e.g., claiming the creator "ruined every item they owned" or invented disasters they never mentioned).
 
 ${storyRules}`;
 
@@ -2264,14 +2287,42 @@ ${storyRules}`;
         : 'Standalone Mode (Series Mode is OFF): DO NOT use "Day X of Y", "Day 31", or "Tomorrow (Day X)" phrasing anywhere. For nextDayBridge, write a strong natural standalone follow/save CTA or related topic hook.';
 
       const creator = getActiveCreatorLabel();
+      const requestCtx = getRequestCreatorContext();
+      const bodyTabooRaw = (req.body as Record<string, unknown> | undefined)?.tabooWords;
+      const bodyTaboo = Array.isArray(bodyTabooRaw)
+        ? bodyTabooRaw.filter((w: unknown): w is string => typeof w === 'string' && w.trim().length > 0)
+        : [];
+      const voiceBanned = Array.isArray(requestCtx?.voiceDna?.wordsToAvoid)
+        ? requestCtx.voiceDna.wordsToAvoid
+        : [];
+      const activeProfileTaboo = Array.from(new Set([...bodyTaboo, ...voiceBanned])).slice(0, 24);
+      const memoryGear =
+        requestCtx?.creatorMemory?.activeContext
+          ?.find((item) => /^camera gear:/i.test(item.text))
+          ?.text.replace(/^camera gear:\s*/i, '')
+          .trim() || '';
+      const bodyGear =
+        typeof (req.body as Record<string, unknown> | undefined)?.cameraGear === 'string'
+          ? String((req.body as Record<string, unknown>).cameraGear).trim()
+          : '';
+      const activeGearLine = bodyGear || memoryGear;
       const effectiveNiche = (typeof niche === 'string' && niche.trim() ? niche.trim() : creator.niche);
+      const profileVoiceStyle =
+        typeof requestCtx?.profile?.brandIdentity?.toneOfVoice === 'string'
+          ? requestCtx.profile.brandIdentity.toneOfVoice.trim()
+          : '';
+      const effectiveTone =
+        profileVoiceStyle ||
+        (requestCtx?.aiContext?.voiceDnaSummary || '').trim() ||
+        styleDNA?.voiceTone ||
+        creator.voiceSummary;
       const prompt = `You are a creative director transforming ${creator.summary}'s raw thought and personal interview answers into 3 ORIGINAL, sharply differentiated short-form video pitches modeled on their Production Blueprint style.
 
-ACTIVE STYLE DNA:
-- Voice: ${styleDNA?.voiceTone || creator.voiceSummary}
-- Hook Pattern: ${styleDNA?.hookPattern || 'Split-screen pain point + unexpected root cause'}
+ACTIVE STYLE DNA & CREATOR ALIGNMENT:
+- Tone of Voice (STRICTLY MATCH THIS TONE — never force aggressive/contrarian hype unless requested): ${effectiveTone}
+- Hook Pattern: ${styleDNA?.hookPattern || 'Immediate relatable problem or surprising result with zero intro filler'}
 - Target Duration: ~${targetSec} seconds (~${minW}–${maxW} spoken words)
-- Format Rule: ${seriesRule}
+- Format Rule: ${seriesRule}${activeGearLine ? `\n- Saved Gear & Setup (only reference realistic visuals for this setup): ${activeGearLine}` : ''}${activeProfileTaboo.length > 0 ? `\n- STRICTLY FORBIDDEN TABOO WORDS (NEVER USE ANY OF THESE): ${activeProfileTaboo.join(', ')}` : ''}
 ${perfBlock}
 CREATOR RAW THOUGHT:
 "${rawThought.trim()}"
@@ -2281,7 +2332,7 @@ CREATOR'S PERSONAL INTERVIEW ANSWERS (USE THESE SPECIFIC DETAILS—DO NOT BE GEN
 ${qaBlock}
 
 TASK:
-Generate exactly 3 distinct, original video pitches (Angle 1: Myth-Busting Contrarian, Angle 2: Step-by-Step System / Pipeline, Angle 3: Hidden Workflow / Secret Sauce).
+Generate exactly 3 distinct, original video pitches (Angle 1: Direct Practical Hook, Angle 2: Step-by-Step System / Breakdown, Angle 3: Deeper Insight / High-Value Detail) — all written strictly in the creator's saved Tone of Voice (NEVER use clichéd "secret sauce" phrasing).
 Set targetLength for every pitch to "~${targetSec} seconds".
 Every pitch MUST weave in the creator's actual answers, numbers, tools, and visual proof rather than generic textbook tips.
 ${buildFactualPreservationPromptRules(`${rawThought}\n${qaBlock}`)}`;
@@ -3194,21 +3245,21 @@ SELECTED PITCH BRIEF — MAP EVERY SINGLE SECTION INTO THE 5–7 SEQUENTIAL BEAT
 - Title: ${topic.trim()}
 - Subtitle: ${subtitle || '(create a punchy 3–6 word parenthetical subtitle)'}
 - Category: ${category || 'Custom Production'}
-- Contrarian Hook Angle (MUST drive Beat 1 Visual Hook + Beat 2 Retention Hook): ${contrarianAngle || 'Derive a sharp contrarian myth-busting angle'}
-- Split-Screen Visual Proof (MUST drive Beat 1 Visual Hook + B-Roll proof cues): ${visualHookConcept || 'Design a high-contrast Top (bad/amateur) vs Bottom (pro/cinematic) split-screen'}
+- Opening Hook Angle (MUST drive Beat 1 Opening Hook + Beat 2 Retention Bridge): ${contrarianAngle || 'Derive a sharp, natural opening angle matching the creator’s Tone of Voice'}
+- Visual Proof Concept (MUST drive Beat 1 Opening Hook + visual proof cues): ${visualHookConcept || 'Design a clear Before/After or real-world visual proof shot suited to the creator’s setup'}
 - Why It's Original to You (MUST anchor Step 1 & Step 2 creator proof beats): ${whyOriginal || 'Ground the teaching beats in the creator’s personal workflow and specific proof'}
-- Secret Sauce Twist (MUST anchor Step 3 high-leverage payoff beat): ${secretSauceTwist || 'Include a specific high-leverage Step 3 secret sauce'}
-- Next-Episode Bridge (MUST drive the final Episodic CTA / Closing Bridge beat): ${nextDayBridge || (useSeriesMode ? `Tease Day ${dayNum + 1} naturally` : 'End with a punchy save/follow CTA tied to the transformation')}
+- Core Insight / Twist (MUST anchor Step 3 high-leverage payoff beat): ${secretSauceTwist || 'Include a specific high-leverage Step 3 takeaway or insight'}
+- Next-Episode Bridge (MUST drive the final Closing CTA / Bridge beat): ${nextDayBridge || (useSeriesMode ? `Tease Day ${dayNum + 1} naturally` : 'End with a clear save/follow CTA tied to the transformation')}
 - Creator's Personal Notes & Interview Answers: ${personalNotes || 'None provided'}
 
 ${buildFactualPreservationPromptRules(combinedUserBrief)}
 
 STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
-1. timeline MUST contain 5 to 7 sequential beats (prefer 6 beats matching the structure above; NEVER output 1–3 beats!) whose durations sum to ~${targetSec} seconds. Map EVERY section of the selected pitch above (Contrarian Hook Angle, Split-Screen Visual Proof, Why It's Original to You, Secret Sauce Twist, and Next-Episode Bridge) into dedicated sequential beats.
-2. Beat 1 (Visual Hook) MUST be strictly 3–5 seconds (~8–12 spoken words) so it hits fast and never drags. Total spoken words across ALL beats combined MUST land cleanly inside ${targetWordsMin}–${targetWordsMax} words (~2.5 words/sec; e.g. ~115–135 words for a ~50s Reel). NO stage directions inside spokenScript, NO quotation marks wrapping spokenScript.
+1. timeline MUST contain 5 to 7 sequential beats (prefer 6 beats matching the structure above; NEVER output 1–3 beats!) whose durations sum to ~${targetSec} seconds. Map EVERY section of the selected pitch above (Opening Hook Angle, Visual Proof Concept, Why It's Original to You, Core Insight / Twist, and Next-Episode Bridge) into dedicated sequential beats.
+2. Beat 1 (Opening Hook) MUST be strictly 3–5 seconds (~8–12 spoken words) so it hits fast and never drags. Total spoken words across ALL beats combined MUST land cleanly inside ${targetWordsMin}–${targetWordsMax} words (~2.5 words/sec; e.g. ~115–135 words for a ~50s Reel). NO stage directions inside spokenScript, NO quotation marks wrapping spokenScript.
 3. targetLength MUST be "~${targetSec} seconds" and targetDurationSeconds MUST be ${targetSec}. Set dayNumber=${dayNum} and seriesTotal=${totalDays}.
-4. On-Screen Text MUST be crisp ALL-CAPS 2–6 words (e.g., "STOP USING GIMBALS", "KILL DIGITAL SHARPNESS").
-5. Visual Cue / B-Roll MUST be immediately shootable by a solo creator (concrete angles, split-screen top/bottom labels, exact screen captures).
+4. On-Screen Text MUST be crisp ALL-CAPS 2–6 words matching the topic (short, scannable, mobile-readable).
+5. Visual Cue / B-Roll MUST be immediately shootable with the creator's real saved gear/setup (no invented cinema rigs or lenses unless the creator actually owns them).
 6. textHooks MUST contain ALL 6 distinct opening on-screen text hook alternatives (for the first 0–5 seconds of the video):
    - style "controversial" (label "Controversial")
    - style "simple" (label "Simple")
@@ -3220,7 +3271,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
 7. caption MUST be a complete, paste-ready Instagram Reels caption of AT LEAST ${RECOMMENDED_SCRIPT_CAPTION_MIN_CHARS} characters, organized vertically top-to-bottom:
    ${captionOpenerRule}
    - Add a 1-line downward lead-in with 👇 (e.g. "Here's the exact breakdown 👇") followed by a blank line.
-   - List 3–5 concise vertical takeaway bullets top-to-bottom, each on its own line starting with a matching creator emoji (e.g. "🎬 ...", "💡 ...", "🎥 ...", "⚡ ...", "🎯 ...").
+   - List 3–5 concise vertical takeaway bullets top-to-bottom, each on its own line starting with a topic-appropriate emoji (e.g. "💡 ...", "✅ ...", "⚡ ...", "🎯 ..." — NEVER use film-clapper 🎬/🎥 emojis unless the creator's niche is filmmaking).
    - Leave a blank line, then add a punchy 📌/💬 save-or-comment CTA, then a blank line and 4–6 clean relevant hashtags on the bottom line.
    ${captionCloserRule}`;
 
@@ -7304,7 +7355,8 @@ MEASURED VOICE DNA PACING: ~${voiceDnaWpm || 145} WPM
 DIRECTOR POLISH OBJECTIVES:
 1. Sharpen Beat 1 (0–3s hook) so it stops the scroll immediately without throat-clearing.
 2. Elevate execution quality strictly within format "${activeFormat}" and creator gear "${cleanGear}".
-3. Return one entry in \`timelineUpdates\` for every beatIndex (0 to ${timelineInput.length - 1}) and list the 3–6 most impactful upgrades in \`changes\` (\`target\`, \`before\`, \`after\`, \`reason\`).
+3. CRITICAL FIELD SEPARATION: Put ONLY pure spoken words to be read aloud inside \`spokenScript\` (and \`voiceover\` for voiceover_broll) — ZERO bracketed stage directions, ZERO camera/framing instructions, ZERO "VISUAL:" prefixes. Put all camera, framing, and delivery cues strictly in \`visualCue\`, \`cameraAndFraming\`, \`actionAndLighting\`, or \`audioOrCutCue\`.
+4. Return one entry in \`timelineUpdates\` for every beatIndex (0 to ${timelineInput.length - 1}) and list the 3–6 most impactful upgrades in \`changes\` (\`target\`, \`before\`, \`after\`, \`reason\`).
 
 CURRENT BLUEPRINT:
 - Title: ${String(script.title || '')}
@@ -7321,17 +7373,17 @@ ${JSON.stringify(timelineInput, null, 2)}`;
         throwOnQuotaOrAuthError: false,
         validate: (cand) => validateAgainstResponseSchema(cand, DIRECTOR_POLISH_SCRIPT_SCHEMA),
         buildFallback: () => {
-          const origHookText = (timelineInput[0]?.onScreenText || script.title || 'THE REAL SETUP').trim();
+          const origHookText = (timelineInput[0]?.onScreenText || script.title || 'KEY HOOK').trim();
           const upgradedHookText = origHookText.includes('DIRECTOR CUT:')
             ? origHookText
             : `DIRECTOR CUT: ${origHookText.toUpperCase()}`;
           const origSpoken = (timelineInput[0]?.spokenScript || '').trim();
           const upgradedSpoken = origSpoken
             .replace(/^(?:hey guys|so today|in this video|have you ever wondered)[,\s]*/i, '')
-            .trim() || 'Stop scrolling—watch the frame contrast in the first two seconds.';
+            .trim() || origSpoken || 'Here is the one shift that changes the result immediately.';
           return {
             summaryNote:
-              'Applied Director Quality Gate pass: tightened 3-second visual hook, stripped spoken filler, and aligned camera blocking.',
+              'Applied Director Quality Gate pass: tightened opening hook, trimmed spoken filler, and aligned visual cues.',
             polishedTitle: String(script.title || 'Polished Script').trim(),
             polishedSubtitle: String(script.subtitle || 'Director Quality Pass').trim(),
             polishedCaption: String(script.caption || '').trim(),
@@ -10017,10 +10069,17 @@ Return JSON with:
       const wantsLiveVideoSearch =
         !wantsInstagramStoriesBoard &&
         safeTool === 'chat' &&
-        /\b(find|search|look up|pull|discover|get|show|fetch|browse|recommend)\b/i.test(lowerMsg) &&
-        /\b(video|videos|reel|reels|instagram|tiktok|short|shorts|inspiration|reference|references|example|examples|b-roll|broll|clips|creators)\b/i.test(
-          lowerMsg
-        );
+        shouldTriggerExternalVideoSearch(message);
+
+      const boardPersonalization =
+        req.body?.activePersonalization && typeof req.body.activePersonalization === 'object'
+          ? (req.body.activePersonalization as Record<string, any>)
+          : null;
+      const boardOutputLanguage =
+        typeof boardPersonalization?.identityVoice?.contentOutputLanguage === 'string' &&
+        boardPersonalization.identityVoice.contentOutputLanguage.trim()
+          ? boardPersonalization.identityVoice.contentOutputLanguage.trim()
+          : 'English';
 
       let discoveredVideos: Array<{
         id: string;
@@ -10083,11 +10142,17 @@ Return JSON:
                   ? 'All Videos'
                   : 'All Videos';
 
-          const foundLive = await searchRealMultiPlatformVideos({
+          const foundLiveRaw = await searchRealMultiPlatformVideos({
             query: extractedQuery,
             platformHint,
-            limit: 4,
+            limit: 6,
           });
+          const foundLive = filterDiscoveredReferenceVideos(foundLiveRaw, {
+            minViews: 5_000,
+            nicheText: safeBrandName,
+            queryText: `${message} ${extractedQuery}`,
+            outputLanguage: boardOutputLanguage,
+          }).slice(0, 4);
           const nowIso = new Date().toISOString();
           discoveredVideos = foundLive.map((item, idx) => ({
             id: `chat-vid-${item.platform}-${item.videoId}-${idx + 1}`,
@@ -10231,10 +10296,38 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
               .join('\n')}`
           : '';
 
+      const boardTabooWords = Array.from(
+        new Set(
+          [
+            ...(Array.isArray(boardPersonalization?.identityVoice?.tabooWords)
+              ? boardPersonalization.identityVoice.tabooWords
+              : []),
+            ...(Array.isArray(boardVoiceDna?.wordsToAvoid) ? boardVoiceDna.wordsToAvoid : []),
+          ]
+            .map((w) => String(w || '').trim())
+            .filter(Boolean)
+        )
+      );
+      const boardWpm =
+        typeof boardPersonalization?.gearFormat?.speakingPaceWpm === 'number' &&
+        boardPersonalization.gearFormat.speakingPaceWpm > 0
+          ? boardPersonalization.gearFormat.speakingPaceWpm
+          : boardVoiceDna?.measuredWpm || 150;
+      const boardRequestedDurationSec = extractRequestedDurationSeconds(message);
+
       const volatileBoardTurnContext = [
         `FOCUS MODE: ${focusInstructions[safeFocus] || focusInstructions['poppy-balanced']}`,
         `OUTPUT FORMAT MODE: ${toolInstructions[safeTool] || toolInstructions.chat}${humanStyleRule}`,
         formatBehaviorRule,
+        buildAntiFabricationAndGroundingPrompt(),
+        buildCanonicalRouteManifestPrompt(),
+        buildIntentAndLanguageDisciplinePrompt({
+          userMessage: message,
+          outputLanguage: boardOutputLanguage,
+          tabooWords: boardTabooWords,
+          wpm: boardWpm,
+          requestedDurationSec: boardRequestedDurationSec,
+        }),
         boardVaultHooksPromptBlock,
         wantsInstagramStoriesBoard ? buildInstagramStorySequenceRules(boardVoiceDna) : '',
         discoveredVideosPromptBlock.trim(),
@@ -10278,7 +10371,58 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
         },
       } as any);
 
-      const replyText = (response.text ?? '').trim() || 'No response generated. Try refining your prompt.';
+      let replyText = (response.text ?? '').trim() || 'No response generated. Try refining your prompt.';
+      const boardGateRewrite = async (prompt: string): Promise<string> => {
+        try {
+          const rewritePromise = ai.models.generateContent({
+            model: TIER_3_UTILITY_MODEL,
+            __aiTask: 'query-extract',
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            config: { __skipCreatorContext: true },
+          } as any);
+          const timed = await Promise.race([
+            rewritePromise,
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 7000)),
+          ]);
+          return (timed && typeof (timed as any).text === 'string' ? (timed as any).text : '').trim();
+        } catch {
+          return '';
+        }
+      };
+
+      const boardTabooGate = await enforceTabooPolicy({
+        text: replyText,
+        userPrompt: message,
+        tabooWords: boardTabooWords,
+        rewriteFn: async (dirtyText, matchedTerms) =>
+          boardGateRewrite(
+            `Rewrite this response to remove all occurrences of these banned phrases (${matchedTerms.join(', ')}) naturally while preserving exact structure, meaning, and ${boardOutputLanguage} language. Output ONLY the cleaned response:\n\n${dirtyText}`
+          ),
+      });
+      replyText = boardTabooGate.text;
+
+      if (boardRequestedDurationSec) {
+        const durCheck = validateSpokenDuration(replyText, boardWpm, boardRequestedDurationSec);
+        if (durCheck.needsTrimPass) {
+          const targetWords = Math.max(8, Math.round((boardRequestedDurationSec * durCheck.metrics.wpm) / 60));
+          const trimmed = await boardGateRewrite(
+            `Tighten ONLY the spoken words in this draft so spoken length fits ~${targetWords} words (${boardRequestedDurationSec}s at ${boardWpm} WPM). Keep the exact format, ${boardOutputLanguage} language, and NEVER use any of these banned terms: ${boardTabooWords.join(', ') || 'none'}. Output ONLY the tightened draft:\n\n${replyText}`
+          );
+          if (trimmed) {
+            const rechecked = await enforceTabooPolicy({
+              text: trimmed,
+              userPrompt: message,
+              tabooWords: boardTabooWords,
+            });
+            replyText = rechecked.text;
+          }
+        }
+        replyText = reconcileClaimedRuntimeAndWordCounts(replyText, boardWpm, boardRequestedDurationSec).text;
+      } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(replyText)) {
+        replyText = reconcileClaimedRuntimeAndWordCounts(replyText, boardWpm, null).text;
+      }
+      replyText = sanitizeAgentOutputHygiene(replyText);
+
       const citations = extractWebCitationsFromGrounding(
         response.candidates?.[0]?.groundingMetadata?.groundingChunks
       );
@@ -10666,9 +10810,10 @@ ${formatMandate}
 VOICE & CONTEXT RULES:
 ${voiceBlock}
 
-STRICT ANTI-PLACEHOLDER MANDATE:
+STRICT ANTI-PLACEHOLDER & FACTUAL GROUNDING MANDATE:
 - Replace EVERY SINGLE [BRACKETED] variable with concrete, specific, zero-fluff wording grounded in "${cleanSubject}".
 - NEVER leave raw "[" or "]" brackets in hookText, onScreenText, visualDirection, or audioCue.
+- Stay strictly truthful to "${cleanSubject}": NEVER invent unrealistic timeframes (such as "60-second transformation" for a process that takes hours or days), fabricated statistics, or unrelated niche claims.
 - For each input template, produce exactly 3 variations:
   1. "Sharp Direct"
   2. "High-Tension"
@@ -10780,6 +10925,8 @@ ${normalizedSourceHooks
         liveWorkspaceState,
         creatorNervousSystemPrompt,
         referenceFormatFidelityPrompt,
+        canonicalWorkspaceSnapshot,
+        activePersonalization,
       } = req.body ?? {};
 
       const cleanMessage = typeof message === 'string' ? message.trim().slice(0, 3000) : '';
@@ -11183,17 +11330,24 @@ Generate a sharp, non-generic 4-question strategy brief tailored specifically to
         return res.json(brainstormPayload);
       }
 
-      // Live video lookup if user asks AI Agent for breakout videos / Reels / references / inspiration
+      const copilotPersonalization =
+        activePersonalization && typeof activePersonalization === 'object'
+          ? (activePersonalization as Record<string, any>)
+          : bodyCreatorProfile && typeof (bodyCreatorProfile as any).personalization === 'object'
+            ? ((bodyCreatorProfile as any).personalization as Record<string, any>)
+            : null;
+      const activeOutputLanguage =
+        typeof copilotPersonalization?.identityVoice?.contentOutputLanguage === 'string' &&
+        copilotPersonalization.identityVoice.contentOutputLanguage.trim()
+          ? copilotPersonalization.identityVoice.contentOutputLanguage.trim()
+          : 'English';
+
+      // Live video lookup ONLY when user explicitly asks to search/find external videos/references
       const wantsVideos =
         !wantsInstagramStories &&
         !normalizedApprovedBrief &&
         turnReasoning !== 'direct_script' &&
-        /\b(find|search|look|pull|discover|show|fetch|get|recommend|breakout|viral|reels?|videos?|shorts?|tiktoks?|creators?|references?|examples?)\b/i.test(
-          cleanMessage
-        ) &&
-        /\b(reel|reels|video|videos|shorts|tiktok|instagram|youtube|creator|reference|examples|fit this|idea|inspiration)\b/i.test(
-          cleanMessage
-        );
+        shouldTriggerExternalVideoSearch(cleanMessage);
       let discoveredVideos: Array<{
         id: string;
         brandId: string;
@@ -11315,9 +11469,15 @@ Return JSON:
               const rawList = await searchRealMultiPlatformVideos({
                 query: queryStr.slice(0, 80),
                 platformHint: resolvedPlatformHint,
-                limit: 6,
+                limit: 8,
               });
-              return rawList.map((v) => ({
+              const deterministicPassed = filterDiscoveredReferenceVideos(rawList, {
+                minViews: 5_000,
+                nicheText: isDiscoveryMode ? '' : effectiveCreatorNiche,
+                queryText: `${cleanMessage} ${queryStr}`,
+                outputLanguage: queryExtract?.language || activeOutputLanguage,
+              });
+              return deterministicPassed.map((v) => ({
                 ...v,
                 url: v.sourceUrl,
                 viewCount: parseCompactViewCount(v.viewsLabel),
@@ -11330,7 +11490,7 @@ Return JSON:
                 topic: activeTopic || topicSeed,
                 userRequest: cleanMessage,
                 formatHint: resolvedPlatformHint,
-                languageHint: queryExtract?.language || 'English',
+                languageHint: queryExtract?.language || activeOutputLanguage,
                 minRelevanceScore: 0,
                 minPassingCount: 0,
                 limit: candidates.length,
@@ -11342,8 +11502,15 @@ Return JSON:
             },
           });
 
+          const verifiedFinalVideos = filterDiscoveredReferenceVideos(twoStage.videos, {
+            minViews: 5_000,
+            nicheText: isDiscoveryMode ? '' : effectiveCreatorNiche,
+            queryText: `${cleanMessage} ${topicSeed}`,
+            outputLanguage: queryExtract?.language || activeOutputLanguage,
+          });
+
           const nowIso = new Date().toISOString();
-          discoveredVideos = twoStage.videos.map((item, idx) => {
+          discoveredVideos = verifiedFinalVideos.map((item, idx) => {
             const metricBadge = formatMonochromeVideoMetrics({
               viewsLabel: item.viewsLabel,
               durationLabel: item.durationLabel,
@@ -11417,7 +11584,7 @@ Return JSON:
       const executeWorkspaceActionsDecl: FunctionDeclaration = {
         name: 'execute_workspace_actions',
         description:
-          'Workspace controller for calendar scheduling, board wiring/groups, Vault saves, idea notes, studio posts, templates, brand profiles, brainstorms, skills, and tab navigation across YouTuMax. NOTE: Prefer the dedicated Pass C2 tools for scripts (create_or_update_script), carousels (generate_carousel_draft), IG Stories (generate_instagram_stories), and single board cards (pin_card_to_agent_board).',
+          'Workspace controller for calendar scheduling, board wiring/groups, Vault saves, idea notes, studio posts, templates, brand profiles, brainstorms, skills, and tab navigation across YouTuMax. NOTE: Prefer the dedicated tools for new scripts (create_script), named-script edits (update_script), carousels (generate_carousel_draft), IG Stories (generate_instagram_stories), and single board cards (pin_card_to_agent_board).',
         parameters: {
           type: Type.OBJECT,
           properties: {
@@ -11550,9 +11717,14 @@ ZERO-LATENCY SCREEN AWARENESS (\`activeViewContext\`):
 - The user's currently open screen and active asset (\`activeScript\`, \`activeVisualBlueprint\`, \`activeCarousel\`, \`selectedItem\`) are already attached in \`activeViewContext\` below.
 - When the user says "tighten scene 3", "write a 25-second script matching these cuts in my Voice DNA and send the shots to Filming Mode", "turn this script into a carousel", or "send these shots to Filming Mode", use the open asset in \`activeViewContext\` immediately on Step 0 without asking clarifying questions or wasting redundant read tool calls!
 
+SAFE WORKSPACE WRITE POLICY (CRITICAL — READ-ONLY BY DEFAULT):
+- Conversational drafting ("write a hook", "give me a 20-second hook + CTA", "brainstorm 3 angles", "do NOT create a script", or general ideation) MUST stay READ-ONLY in chat. Respond cleanly in chat ONLY — NEVER call \`create_script\` or \`update_script\`. The user has a "Save as New Draft" button if they want to save your reply.
+- ONLY call \`create_script\` when the user EXPLICITLY asks to create or save a NEW script in Script Studio. \`create_script\` ALWAYS creates a new script with a fresh ID and never modifies the currently open script.
+- ONLY call \`update_script\` when the user EXPLICITLY names an existing script AND EXPLICITLY asks to edit, modify, tighten, or rewrite that script. Never silently overwrite the currently open script!
+
 CROSS-APP AGENT TOOLS YOU CAN CALL IN PARALLEL OR SEQUENCE:
 - READ: \`get_creator_metrics_summary\`, \`list_projects_and_blueprints\`, \`get_visual_blueprint_details\`, \`get_active_script_or_board_items\`, \`search_live_web_trends\`
-- CREATE / UPDATE: \`create_or_update_script\`, \`generate_carousel_draft\`, \`generate_instagram_stories\`, \`remix_visual_blueprint\`, \`pin_card_to_agent_board\`, \`send_shots_to_filming_mode\`, \`save_creator_memory_rule\`, \`execute_workspace_actions\`
+- CREATE / UPDATE: \`create_script\`, \`update_script\`, \`generate_carousel_draft\`, \`generate_instagram_stories\`, \`remix_visual_blueprint\`, \`pin_card_to_agent_board\`, \`send_shots_to_filming_mode\`, \`save_creator_memory_rule\`, \`execute_workspace_actions\`
 - DESTRUCTIVE (rendered as an inline Confirm / Cancel card in chat): \`delete_board_card\`
 
 BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO READ):
@@ -11646,11 +11818,57 @@ BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO 
           ? referenceFormatFidelityPrompt.trim().slice(0, 2600)
           : '';
 
+      const activeTabooWords = Array.from(
+        new Set(
+          [
+            ...(Array.isArray(copilotPersonalization?.identityVoice?.tabooWords)
+              ? copilotPersonalization.identityVoice.tabooWords
+              : []),
+            ...(Array.isArray(activeVoiceDna?.wordsToAvoid) ? activeVoiceDna.wordsToAvoid : []),
+          ]
+            .map((w) => String(w || '').trim())
+            .filter(Boolean)
+        )
+      );
+      const activeWpm =
+        typeof copilotPersonalization?.gearFormat?.speakingPaceWpm === 'number' &&
+        copilotPersonalization.gearFormat.speakingPaceWpm > 0
+          ? copilotPersonalization.gearFormat.speakingPaceWpm
+          : activeVoiceDna?.measuredWpm || 150;
+      const requestedDurationSec = extractRequestedDurationSeconds(cleanMessage);
+
+      const pass4PolicyBlocks = [
+        buildAntiFabricationAndGroundingPrompt(),
+        buildCanonicalRouteManifestPrompt(),
+        buildIntentAndLanguageDisciplinePrompt({
+          userMessage: cleanMessage,
+          outputLanguage: activeOutputLanguage,
+          tabooWords: activeTabooWords,
+          wpm: activeWpm,
+          requestedDurationSec,
+        }),
+      ].join('\n\n');
+
+      const canonicalSnapshotObj =
+        !isDiscoveryMode && canonicalWorkspaceSnapshot && typeof canonicalWorkspaceSnapshot === 'object'
+          ? (canonicalWorkspaceSnapshot as CanonicalWorkspaceSnapshot)
+          : !isDiscoveryMode &&
+              workspaceSnapshotData &&
+              typeof (workspaceSnapshotData as any).canonicalWorkspaceSnapshot === 'object'
+            ? ((workspaceSnapshotData as any).canonicalWorkspaceSnapshot as CanonicalWorkspaceSnapshot)
+            : null;
+      const canonicalSnapshotPrompt = canonicalSnapshotObj
+        ? formatCanonicalWorkspaceSnapshotPrompt(canonicalSnapshotObj)
+        : '';
+
       const activeWorkspaceBlock = isDiscoveryMode
-        ? [strictThreeTierBlock, safeCopilotNervousSystem, copilotVaultHooksBlock].filter(Boolean).join('\n\n')
+        ? [strictThreeTierBlock, safeCopilotNervousSystem, pass4PolicyBlocks, copilotVaultHooksBlock]
+            .filter(Boolean)
+            .join('\n\n')
         : [
             strictThreeTierBlock,
             safeCopilotNervousSystem,
+            pass4PolicyBlocks,
             safeCopilotFormatFidelity,
             `ACTIVE BRAND: ${safeBrand}\nBRAND VOICE: ${resolvedBrandVoice}`,
             cleanCopilotGear
@@ -11674,23 +11892,20 @@ BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO 
                   )
                   .join('\n')}`
               : wantsVideos
-                ? `LIVE VIDEO SEARCH STATUS: Pass 1 + Pass 2 searches ran for ${videoPlatformLabel} and 0 verified high-relevance clips matched right now.
+                ? `LIVE VIDEO SEARCH STATUS: Searches ran for ${videoPlatformLabel} and 0 verified high-relevance clips (>=5,000 views, matching niche & language) matched right now.
 MANDATORY RESPONSE RULES:
 - Open with 1 crisp, honest line: "No verified high-relevance ${videoPlatformLabel} matched this exact filter right now."
 - NEVER invent fake URLs, @handles, or view counts.
-- STILL deliver genuine creative value under ### headings: 3 high-performing format structures, 3 concrete 0-3s hook formulas (with > "..." quote blocks), and shoot/pacing execution cues matching the topic requested.`
+- Answer ONLY what the user asked concisely (do NOT dump unrequested extra structures or filler if they asked for a single item).`
                 : '',
           ]
             .filter(Boolean)
             .join('\n\n')
         : [
-            effectiveBoardScope === 'entire_board' ? activeViewPromptBlock : '',
-            effectiveBoardScope === 'entire_board' && safeSummary
-              ? `LIVE WORKSPACE DATA SNAPSHOT (ENTIRE BOARD OPT-IN ENABLED):\n${safeSummary}`
-              : '',
-            effectiveBoardScope === 'entire_board'
-              ? `CALENDAR & UPCOMING DATES (Next Monday = ${scheduleInfo.nextMondayKey}):\n${scheduleInfo.scheduleBlock}`
-              : '',
+            canonicalSnapshotPrompt,
+            activeViewPromptBlock,
+            safeSummary ? `LIVE WORKSPACE DATA SNAPSHOT:\n${safeSummary}` : '',
+            `CALENDAR & UPCOMING DATES (Next Monday = ${scheduleInfo.nextMondayKey}):\n${scheduleInfo.scheduleBlock}`,
             `CURRENT SCREEN: ${safeView} · BOARD CONTEXT SCOPE: ${effectiveBoardScope.toUpperCase()}`,
             liveWorkspaceState && typeof liveWorkspaceState === 'object'
               ? (() => {
@@ -11719,10 +11934,8 @@ MANDATORY RESPONSE RULES:
                 })()
               : '',
             effectiveBoardScope === 'selected' && normalizedSelectedBoardCards.length > 0
-              ? `STRICT SCOPE NOTE: Only the ${normalizedSelectedBoardCards.length} explicitly selected board card(s) listed in TIER 2 are in scope. Ignore all other cards on the board.`
-              : effectiveBoardScope === 'chat_only'
-                ? 'STRICT SCOPE NOTE: Chat Only mode active — ZERO board cards are attached. Focus 100% on the user chat prompt (TIER 1).'
-                : `RECENT USER ACTIONS: ${safeRecent || 'Active in studio'}`,
+              ? `STRICT BOARD CARD SCOPE: Only the ${normalizedSelectedBoardCards.length} explicitly selected board card(s) listed in TIER 2 are in board-card scope (your canonical Notes, Script Studio, Pipeline, Calendar, and Filming Schedule snapshot above remains live and accurate).`
+              : `RECENT USER ACTIONS: ${safeRecent || 'Active in studio'}`,
             discoveredVideos.length > 0
               ? `LIVE PLAYABLE VIDEO MATCHES ALREADY FETCHED FOR YOU RIGHT NOW (include them and cite their exact titles & URLs!):\n${discoveredVideos
                   .map(
@@ -11731,7 +11944,7 @@ MANDATORY RESPONSE RULES:
                   )
                   .join('\n')}`
               : wantsVideos
-                ? `LIVE VIDEO SEARCH STATUS: Pass 1 + Pass 2 searches ran for ${videoPlatformLabel} and 0 verified high-relevance clips matched right now. Open with 1 crisp honest sentence noting no verified clips matched this filter yet (never invent URLs), then still provide 3 actionable format/hook/angle breakdowns for the user's brief.`
+                ? `LIVE VIDEO SEARCH STATUS: Searches ran for ${videoPlatformLabel} and 0 verified high-relevance clips (>=5,000 views, matching niche & language) matched right now. Open with 1 crisp honest sentence noting no verified clips matched this filter yet (never invent URLs), then answer ONLY what the user requested.`
                 : '',
           ]
             .filter(Boolean)
@@ -11769,6 +11982,16 @@ MANDATORY RESPONSE RULES:
 
       const initialCreatorMemory = sanitizeCreatorMemoryStore(creatorMemory);
 
+      const mergedWorkspaceSnapshotData =
+        !isDiscoveryMode
+          ? {
+              ...(workspaceSnapshotData && typeof workspaceSnapshotData === 'object'
+                ? (workspaceSnapshotData as Record<string, any>)
+                : {}),
+              ...(canonicalSnapshotObj ? { canonicalWorkspaceSnapshot: canonicalSnapshotObj } : {}),
+            }
+          : null;
+
       const agentOutput = await executeCrossAppCopilotTurn({
         task: copilotTask,
         contextMode: intentClassification.mode,
@@ -11776,19 +11999,13 @@ MANDATORY RESPONSE RULES:
         systemInstruction: composedCopilot.systemInstruction,
         initialContents: composedCopilot.contents,
         activeViewContext: safeActiveViewContext,
-        workspaceSnapshotData:
-          !isDiscoveryMode && workspaceSnapshotData && typeof workspaceSnapshotData === 'object'
-            ? (workspaceSnapshotData as Record<string, any>)
-            : null,
+        workspaceSnapshotData: mergedWorkspaceSnapshotData,
         creatorMemoryStore: initialCreatorMemory,
         extraDeclarations: isDiscoveryMode ? [] : [executeWorkspaceActionsDecl],
         brainToolContext: {
           userId: requestActorUid || resolvedCreatorCtx?.userUid || 'guest',
           dnaEnvelopeBlock: globalDnaEnvelope?.promptBlock,
-          workspaceSnapshotData:
-            !isDiscoveryMode && workspaceSnapshotData && typeof workspaceSnapshotData === 'object'
-              ? (workspaceSnapshotData as Record<string, any>)
-              : null,
+          workspaceSnapshotData: mergedWorkspaceSnapshotData,
         },
         onExecuteLegacyWorkspaceActions: (rawActions) =>
           normalizeCopilotWorkspaceActions(rawActions),
@@ -11891,29 +12108,101 @@ MANDATORY RESPONSE RULES:
         }
       }
 
+      // Pass 4 Deterministic Post-Generation Gates: Taboo Enforcer, Spoken WPM/Duration Math, & Output Hygiene Sanitizer
+      const copilotGateAi = getGenAIClient();
+      const copilotGateRewrite = async (prompt: string): Promise<string> => {
+        if (requestAbortController.signal.aborted) return '';
+        try {
+          const rewritePromise = copilotGateAi.models.generateContent({
+            model: TIER_3_UTILITY_MODEL,
+            __aiTask: 'query-extract',
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            config: { __skipCreatorContext: true },
+          } as any);
+          const timed = await Promise.race([
+            rewritePromise,
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 7000)),
+          ]);
+          return (timed && typeof (timed as any).text === 'string' ? (timed as any).text : '').trim();
+        } catch {
+          return '';
+        }
+      };
+
+      let gatedReplyText = agentOutput.replyText;
+      if (!agentOutput.isErrorOrFallback) {
+        const tabooGateResult = await enforceTabooPolicy({
+          text: gatedReplyText,
+          userPrompt: cleanMessage,
+          tabooWords: activeTabooWords,
+          rewriteFn: async (dirtyText, matchedTerms) =>
+            copilotGateRewrite(
+              `Rewrite this response to remove all occurrences of these banned phrases (${matchedTerms.join(', ')}) naturally while preserving exact structure, meaning, and ${activeOutputLanguage} language. Output ONLY the cleaned response:\n\n${dirtyText}`
+            ),
+        });
+        gatedReplyText = tabooGateResult.text;
+
+        if (requestedDurationSec) {
+          const durationGate = validateSpokenDuration(gatedReplyText, activeWpm, requestedDurationSec);
+          if (durationGate.needsTrimPass) {
+            const targetWords = Math.max(8, Math.round((requestedDurationSec * durationGate.metrics.wpm) / 60));
+            const trimmedReply = await copilotGateRewrite(
+              `Trim ONLY the spoken lines in this draft so total spoken length fits ~${targetWords} words (${requestedDurationSec}s at ${activeWpm} WPM). Keep the exact headings/structure and ${activeOutputLanguage} language. NEVER use any of these banned phrases: ${activeTabooWords.join(', ') || 'none'}. Output ONLY the tightened response:\n\n${gatedReplyText}`
+            );
+            if (trimmedReply) {
+              const postTrimTaboo = await enforceTabooPolicy({
+                text: trimmedReply,
+                userPrompt: cleanMessage,
+                tabooWords: activeTabooWords,
+              });
+              gatedReplyText = postTrimTaboo.text;
+            }
+          }
+          gatedReplyText = reconcileClaimedRuntimeAndWordCounts(
+            gatedReplyText,
+            activeWpm,
+            requestedDurationSec
+          ).text;
+        } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(gatedReplyText)) {
+          gatedReplyText = reconcileClaimedRuntimeAndWordCounts(gatedReplyText, activeWpm, null).text;
+        }
+
+        gatedReplyText = sanitizeAgentOutputHygiene(gatedReplyText);
+      }
+
+      const gatedMutations =
+        !isDiagnosticTabooRecallPrompt(cleanMessage) && activeTabooWords.length > 0
+          ? sanitizePayloadStringsForTaboo(agentOutput.mutations, activeTabooWords)
+          : agentOutput.mutations;
+
       const shouldAttachStructuredScript =
         !agentOutput.isErrorOrFallback &&
-        (turnReasoning === 'direct_script' || isLikelyScriptDraftReply(agentOutput.replyText));
+        (turnReasoning === 'direct_script' || isLikelyScriptDraftReply(gatedReplyText));
 
       const brainTypedScript = agentOutput.actionsExecuted.find(
         (act) => act.toolName === 'write_to_script_studio' && act.typedScript
       )?.typedScript;
 
-      const structuredScript: TypedAgentScriptPayload | undefined =
+      const rawStructuredScript: TypedAgentScriptPayload | undefined =
         brainTypedScript ||
         (shouldAttachStructuredScript
           ? extractTypedScriptFromAssistantText({
-              text: agentOutput.replyText,
+              text: gatedReplyText,
               userPrompt: cleanMessage,
               explicitFormat: normalizedApprovedBrief?.deliveryFormat,
               titleHint: normalizedApprovedBrief?.ideaSummary || undefined,
             })
           : undefined);
 
+      const structuredScript =
+        rawStructuredScript && !isDiagnosticTabooRecallPrompt(cleanMessage) && activeTabooWords.length > 0
+          ? sanitizePayloadStringsForTaboo(rawStructuredScript, activeTabooWords)
+          : rawStructuredScript;
+
       const finalPayload = {
-        reply: agentOutput.replyText,
+        reply: gatedReplyText,
         steps: agentOutput.steps,
-        mutations: agentOutput.mutations,
+        mutations: gatedMutations,
         actions_executed: agentOutput.actionsExecuted,
         pendingConfirmations: agentOutput.pendingConfirmations,
         nextMoveChips: agentOutput.nextMoveChips,
@@ -12557,15 +12846,20 @@ Return structured JSON with:
 
       const voiceDirective =
         applyVoiceDna === false
-          ? 'VOICE MODE: Neutral, crisp, high-retention creator copy. Do not inject brand-specific catchphrases.'
+          ? 'VOICE MODE: Neutral, clear, engaging creator copy. Do not inject brand-specific catchphrases.'
           : typeof brandVoiceBlock === 'string' && brandVoiceBlock.trim()
             ? brandVoiceBlock.trim().slice(0, 4200)
-            : 'Brand: Creator (Direct, cinematic, high-retention storyteller voice).';
+            : 'Brand: Creator (Clear, authentic, audience-focused voice).';
 
       const prompt = `Multiply this single creator idea/script into a cohesive multi-platform content pack.
 PRIORITY OUTPUT TARGETS: ${targetList}
 
 ${voiceDirective}
+
+STRICT FACTUAL GROUNDING RULES:
+- Stick strictly to the facts, steps, materials, ingredients, timings, and outcomes present in SOURCE CONTENT below.
+- NEVER invent extra steps, wait/cure times, statistics, gear specs, or claims not explicitly stated in SOURCE CONTENT.
+- Match the creator's actual niche, tone, and any taboo-word constraints provided above. Do not force filmmaking jargon or contrarian hype unless the source explicitly calls for it.
 
 SOURCE TITLE: ${typeof sourceTitle === 'string' ? sourceTitle.slice(0, 160) : 'Creator Idea'}
 SOURCE CONTENT:

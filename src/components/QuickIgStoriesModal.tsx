@@ -32,6 +32,7 @@ import {
   type QuickIgStoryTab,
   type QuickStoryDmInboxInput,
 } from '../utils/quickIgStoriesUtils';
+import type { PersistedQuickStorySequence } from '../utils/agentWorkspaceSnapshot';
 import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
 
 export interface QuickIgStoriesModalProps {
@@ -65,6 +66,9 @@ export interface QuickIgStoriesModalProps {
     category: 'post';
     priority: 'normal';
   }) => void;
+  savedStories?: PersistedQuickStorySequence[];
+  initialSelectedStoryId?: string | null;
+  onSaveGeneratedStory?: (story: PersistedQuickStorySequence) => void;
 }
 
 export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
@@ -85,6 +89,9 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
   activeCarouselDeckId,
   onSaveToNotes,
   onScheduleToday,
+  savedStories = [],
+  initialSelectedStoryId = null,
+  onSaveGeneratedStory,
 }) => {
   const [activeTab, setActiveTab] = useState<QuickIgStoryTab>('daily');
   const [frameCount, setFrameCount] = useState<QuickIgStoryFrameCount>(3);
@@ -175,6 +182,20 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
       activeCarouselDeckId,
     });
     setSelectedSourceId(defaultId);
+
+    if (savedStories.length > 0) {
+      const targetSaved = initialSelectedStoryId
+        ? savedStories.find((s) => s.id === initialSelectedStoryId) || savedStories[0]
+        : null;
+      if (targetSaved) {
+        setSequence({
+          id: targetSaved.id,
+          title: targetSaved.title,
+          vibe: targetSaved.vibe || 'Saved Story Sequence',
+          frames: targetSaved.frames,
+        });
+      }
+    }
   }, [
     open,
     activeSection,
@@ -183,6 +204,8 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
     activeScriptId,
     activeCarouselDeckId,
     sources,
+    savedStories,
+    initialSelectedStoryId,
   ]);
 
   // Escape closes the modal cleanly
@@ -250,6 +273,14 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
           throw new Error('No Story frames were returned. Try adjusting your angle and regenerate.');
         }
         setSequence(normalized);
+        onSaveGeneratedStory?.({
+          id: normalized.id,
+          title: normalized.title,
+          vibe: normalized.vibe,
+          frames: normalized.frames,
+          createdAt: new Date().toISOString(),
+          source: 'quick-ig-stories',
+        });
       } catch (err) {
         setErrorMessage(
           err instanceof Error ? err.message : 'Unable to generate Story sequence right now.'
@@ -669,6 +700,43 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
               className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200"
             >
               {errorMessage}
+            </div>
+          )}
+
+          {savedStories.length > 0 && (
+            <div className="pt-2 border-t border-white/[0.08] space-y-2" data-testid="quick-ig-saved-stories-bar">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Saved Story Drafts ({savedStories.length})
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {savedStories.slice(0, 8).map((item) => {
+                  const isActive = sequence?.id === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setSequence({
+                          id: item.id,
+                          title: item.title,
+                          vibe: item.vibe || 'Saved Story Sequence',
+                          frames: item.frames,
+                        });
+                        setErrorMessage(null);
+                      }}
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer max-w-[240px] truncate ${
+                        isActive
+                          ? 'bg-cyan-500/15 border-cyan-400/50 text-cyan-200'
+                          : 'bg-[#111419]/80 border-white/[0.08] text-[#CBD5E1] hover:border-white/[0.2] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      {item.title} ({item.frames.length}f)
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 

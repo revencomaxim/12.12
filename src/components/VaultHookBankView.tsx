@@ -377,8 +377,11 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
       } else {
         setAdaptFormat(defaultProductionFormat);
       }
-      if (!adaptSubject.trim() && quickPickSubjects.length > 0) {
-        setAdaptSubject(quickPickSubjects[0].subject);
+      if (!adaptSubject.trim()) {
+        const ownScriptChip = quickPickSubjects.find((c) => c.sourceType === 'script');
+        if (ownScriptChip) {
+          setAdaptSubject(ownScriptChip.subject);
+        }
       }
       setAdaptError(null);
       setAdaptedResults([]);
@@ -391,7 +394,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
     const cleanSubject =
       adaptSubject.trim() ||
       nicheSummary.trim() ||
-      'Solo cinematic filmmaking & visual storytelling';
+      'your core creator topic';
     if (adaptTargetHooks.length === 0) return;
 
     setIsAdapting(true);
@@ -1084,7 +1087,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
                       type="text"
                       value={adaptSubject}
                       onChange={(e) => setAdaptSubject(e.target.value)}
-                      placeholder="e.g., Solo cinematic gym lighting with one key light and negative fill..."
+                      placeholder="e.g., Your core topic, product, or common beginner mistake..."
                       data-testid="vault-adapt-subject-input"
                       className="mt-1.5 w-full rounded-xl border border-white/[0.10] bg-[#0B0C0E] px-3.5 py-2.5 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#D6A662]/50 focus:outline-none"
                     />

@@ -71,6 +71,7 @@ import {
 import { ScriptStudioAdaptiveEditor } from './ScriptStudioAdaptiveEditor';
 import {
   analyzeScriptPacing,
+  applyDirectorPolishTimelineUpdates,
   countSpokenWords,
   estimateDurationSeconds,
   evaluatePacing,
@@ -138,6 +139,7 @@ import {
 } from '../utils/beatTimelineUtils';
 import { BeatTimelineBar } from './BeatTimelineBar';
 import { GravityEditPromptCard } from './GravityEditPromptCard';
+import { supportsFcpxmlExport } from '../utils/gravityPromptUtils';
 import {
   segmentTextWithRhythmHighlights,
   type InjectedRhythmPhrase,
@@ -767,33 +769,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       }
 
       const incomingUpdates = Array.isArray(data.timelineUpdates) ? data.timelineUpdates : [];
-      const mergedTimeline: TimelineBeat[] = activeScript.timeline.map((beat, idx) => {
-        const match =
-          incomingUpdates.find((u) => Number(u.beatIndex) === idx) || incomingUpdates[idx];
-        if (!match) return beat;
-        return {
-          ...beat,
-          visualCue: match.visualCue?.trim() || beat.visualCue,
-          onScreenText: match.onScreenText?.trim() || beat.onScreenText,
-          spokenScript:
-            activeFormat === 'cinematic_visual' || activeFormat === 'text_over_broll'
-              ? match.spokenScript?.trim() ?? beat.spokenScript
-              : match.spokenScript?.trim() || beat.spokenScript,
-          ...(match.cameraAndFraming?.trim()
-            ? { cameraAndFraming: match.cameraAndFraming.trim() }
-            : {}),
-          ...(match.actionAndLighting?.trim()
-            ? { actionAndLighting: match.actionAndLighting.trim() }
-            : {}),
-          ...(match.audioOrCutCue?.trim()
-            ? { audioOrCutCue: match.audioOrCutCue.trim() }
-            : {}),
-          ...(match.voiceover?.trim() ? { voiceover: match.voiceover.trim() } : {}),
-          ...(match.notesOrDeliverable?.trim()
-            ? { notesOrDeliverable: match.notesOrDeliverable.trim() }
-            : {}),
-        };
-      });
+      const mergedTimeline: TimelineBeat[] = applyDirectorPolishTimelineUpdates(
+        activeScript.timeline,
+        incomingUpdates,
+        activeFormat
+      );
 
       const polishedBlueprint: ScriptBlueprint = {
         ...activeScript,
@@ -937,7 +917,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         scriptId: activeScript.id,
         summary:
           data.summary ||
-          'Injected context-matched rhythm beats synced to your DaVinci Resolve Gravity Edit Prompt.',
+          'Injected context-matched rhythm beats synced to your Edit Guide.',
         totalInjected: typeof data.totalInjected === 'number' ? data.totalInjected : Object.values(byBeatId).reduce((acc, arr) => acc + arr.length, 0),
         changedBeatCount:
           typeof data.changedBeatCount === 'number'
@@ -1691,7 +1671,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     rows={2}
                     value={quickNotes}
                     onChange={(e) => setQuickNotes(e.target.value)}
-                    placeholder="e.g., 1/48 shutter, ND filter, gym lighting..."
+                    placeholder="e.g., Your core topic, setup, or step-by-step angle..."
                     className="w-full px-2.5 py-1.5 text-base sm:text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
                   />
                 </div>
@@ -2167,7 +2147,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       type="text"
                       value={activeScript.subtitle}
                       onChange={(e) => handleFieldChange('subtitle', e.target.value)}
-                      placeholder="Punchy Subtitle (e.g., Why One LUT Looks Cheap)"
+                      placeholder="Punchy Subtitle (e.g., The #1 Mistake Beginners Make)"
                       className="w-full text-sm text-[#A2B3BC] bg-transparent border-b border-transparent hover:border-[#24353F] focus:border-[#2BB3C0] focus:outline-none pb-1"
                     />
                     {activeScript.audioDirection && (
@@ -3027,20 +3007,22 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                               </div>
 
                               <div className="px-2.5 pt-1 pb-1 text-[10px] font-mono uppercase tracking-wider text-[#6D828D]">
-                                NLE Timeline &amp; Captions
+                                Timeline &amp; Captions
                               </div>
-                              <div className="grid grid-cols-3 gap-1 px-1 pb-1">
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setDesktopExportMenuOpen(false);
-                                    void handleDownloadExport('fcpxml');
-                                  }}
-                                  className="px-2 py-1.5 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
-                                >
-                                  .fcpxml
-                                </button>
+                              <div className={supportsFcpxmlExport(editingSoftware) ? 'grid grid-cols-3 gap-1 px-1 pb-1' : 'grid grid-cols-2 gap-1 px-1 pb-1'}>
+                                {supportsFcpxmlExport(editingSoftware) && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setDesktopExportMenuOpen(false);
+                                      void handleDownloadExport('fcpxml');
+                                    }}
+                                    className="px-2 py-1.5 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
+                                  >
+                                    .fcpxml
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   role="menuitem"
@@ -3605,26 +3587,28 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         <div className="my-1.5 border-t border-[#1A2830]" />
 
                         <div className="px-2.5 pt-1 pb-1 text-[11px] font-mono uppercase tracking-wider text-[#6D828D]">
-                          NLE Timeline (Resolve / CapCut)
+                          Timeline &amp; Captions Export
                         </div>
 
-                        <button
-                          type="button"
-                          role="menuitem"
-                          data-testid="script-export-fcpxml"
-                          onClick={() => void handleDownloadExport('fcpxml')}
-                          className="w-full min-h-[42px] flex items-center gap-3 px-2.5 py-1.5 text-left rounded-md hover:bg-[#131F27] transition-colors cursor-pointer"
-                        >
-                          <Clapperboard className="w-4 h-4 text-[#2BB3C0] shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[#F1F5F6]">
-                              DaVinci / FCP Timeline (.fcpxml)
+                        {supportsFcpxmlExport(editingSoftware) && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            data-testid="script-export-fcpxml"
+                            onClick={() => void handleDownloadExport('fcpxml')}
+                            className="w-full min-h-[42px] flex items-center gap-3 px-2.5 py-1.5 text-left rounded-md hover:bg-[#131F27] transition-colors cursor-pointer"
+                          >
+                            <Clapperboard className="w-4 h-4 text-[#2BB3C0] shrink-0" />
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-[#F1F5F6]">
+                                NLE Timeline (.fcpxml)
+                              </div>
+                              <div className="text-[11px] text-[#7D939E]">
+                                Cut markers + title clips for {editingSoftware}
+                              </div>
                             </div>
-                            <div className="text-[11px] text-[#7D939E]">
-                              Cut markers + title clips
-                            </div>
-                          </div>
-                        </button>
+                          </button>
+                        )}
 
                         <button
                           type="button"
@@ -5046,7 +5030,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   onChange={(nextCaption) => handleFieldChange('caption', nextCaption)}
                   textareaRef={captionTextareaRef}
                   defaultHook={
-                    activeScript.timeline[0]?.onScreenText?.trim() || activeScript.title
+                    activeScript.title?.trim() ||
+                    activeScript.timeline[0]?.spokenScript?.trim() ||
+                    activeScript.timeline[0]?.onScreenText?.trim() ||
+                    ''
                   }
                   sourceBuildLabel="Build from Beats"
                   onBuildFromSource={() => extractPointsFromScript(activeScript)}

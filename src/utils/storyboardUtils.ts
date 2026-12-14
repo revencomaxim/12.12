@@ -12,6 +12,7 @@ import type {
   StoryboardFrame,
   TimelineCuePoint,
 } from '../types/script.ts';
+import type { CreatorGearFormat } from '../types/creatorPersonalization.ts';
 import { parseTargetSeconds } from './scriptUtils.ts';
 
 export const BOARD_PAYLOAD_SAFE_MAX_BYTES = 850_000;
@@ -45,32 +46,31 @@ export const LIGHTING_PRESETS: LightingPresetDefinition[] = [
       },
       {
         kind: 'camera',
-        label: 'A-Cam (24mm / 35mm)',
+        label: 'Main Camera',
         x: 50,
         y: 78,
         rotationDeg: 0,
         kelvin: 5600,
         intensity: 100,
         beamAngleDeg: 58,
-        lensMm: 28,
         modifier: 'Tripod 1.4m Eye-Level',
         enabled: true,
       },
       {
         kind: 'key',
-        label: 'Key Softbox',
+        label: 'Key Light / Window',
         x: 24,
         y: 62,
         rotationDeg: 48,
         kelvin: 5200,
         intensity: 80,
         beamAngleDeg: 55,
-        modifier: '60cm Softbox + Grid',
+        modifier: 'Diffused Soft Source',
         enabled: true,
       },
       {
         kind: 'practical',
-        label: 'Warm Practical Bulb',
+        label: 'Warm Accent Lamp',
         x: 22,
         y: 22,
         rotationDeg: 145,
@@ -82,14 +82,14 @@ export const LIGHTING_PRESETS: LightingPresetDefinition[] = [
       },
       {
         kind: 'rim',
-        label: 'Monitor / Rim Glow',
+        label: 'Background Rim Glow',
         x: 78,
         y: 24,
         rotationDeg: 225,
         kelvin: 6500,
         intensity: 45,
         beamAngleDeg: 65,
-        modifier: 'Resolve Monitor / Tube',
+        modifier: 'Subtle Edge Accent',
         enabled: true,
       },
       {
@@ -358,13 +358,75 @@ export function inferShotSizeFromCue(visualCue: string, section: string, beatInd
   return 'MCU';
 }
 
-export function inferCameraMoveFromCue(visualCue: string): CameraMovementKind {
+export interface StoryboardGearDefaults {
+  hasDedicatedCamera: boolean;
+  isPhoneOrStatic: boolean;
+  defaultLensLabel?: string;
+  defaultLensMm?: number;
+  defaultCameraMove: CameraMovementKind;
+  defaultCameraLabel: string;
+  defaultSetupNote: string;
+}
+
+const PHONE_GEAR_RE = /\b(iphone|android|phone|smartphone|pixel|galaxy|mobile|webcam|ipad|tablet)\b/i;
+const DEDICATED_CAMERA_RE =
+  /\b(sony|fx\d|a7|a6\d{3}|zv-?e|canon|r\d|eos|nikon|z\d|fuji|x-t|lumix|gh\d|s5|blackmagic|bmpcc|red\b|arri|cinema|mirrorless|dslr|prime\s*lens|cinema\s*lens)\b/i;
+
+export function resolveStoryboardGearDefaults(
+  gearFormat?: Partial<CreatorGearFormat> | null
+): StoryboardGearDefaults {
+  const cameraBody = (gearFormat?.cameraBody || '').trim();
+  const primaryLens = (gearFormat?.primaryLens || '').trim();
+  const secondaryLens = (gearFormat?.secondaryLens || '').trim();
+  const lightingStyle = (gearFormat?.lightingStyle || '').trim();
+  const combined = `${cameraBody} ${primaryLens} ${secondaryLens}`.trim();
+
+  const mmMatch = combined.match(/\b(\d{2,3})\s*mm\b/i);
+  const parsedMm = mmMatch ? Number(mmMatch[1]) : undefined;
+  const mentionsPhone = PHONE_GEAR_RE.test(combined);
+  const mentionsDedicatedCam = DEDICATED_CAMERA_RE.test(combined);
+  const hasDedicatedCamera = Boolean(
+    mentionsDedicatedCam || (parsedMm && !mentionsPhone)
+  );
+  const isPhoneOrStatic = !hasDedicatedCamera;
+
+  let defaultLensLabel: string | undefined;
+  if (hasDedicatedCamera) {
+    if (parsedMm) {
+      defaultLensLabel = `${parsedMm}mm`;
+    } else if (primaryLens) {
+      defaultLensLabel = primaryLens.slice(0, 20);
+    }
+  } else if (mentionsPhone) {
+    defaultLensLabel = '1x Phone';
+  }
+
+  return {
+    hasDedicatedCamera,
+    isPhoneOrStatic,
+    defaultLensLabel,
+    defaultLensMm: hasDedicatedCamera ? parsedMm : undefined,
+    defaultCameraMove: 'Static',
+    defaultCameraLabel: cameraBody || (mentionsPhone ? 'Phone Camera (Tripod)' : 'Main Camera'),
+    defaultSetupNote:
+      lightingStyle ||
+      (isPhoneOrStatic
+        ? 'Natural window or overhead room light · Locked tripod framing'
+        : 'Balanced directional key light · Clean subject separation'),
+  };
+}
+
+export function inferCameraMoveFromCue(
+  visualCue: string,
+  gearFormat?: Partial<CreatorGearFormat> | null
+): CameraMovementKind {
   const text = visualCue.toLowerCase();
+  const restrictRigMoves = Boolean(gearFormat && resolveStoryboardGearDefaults(gearFormat).isPhoneOrStatic);
   if (/\b(punch[- ]?in|push[- ]?in|zoom|dolly in)\b/.test(text)) return 'Push-In';
   if (/\b(whip|snap pan|fast cut)\b/.test(text)) return 'Whip-Pan';
   if (/\b(handheld|walk|follow)\b/.test(text)) return 'Handheld';
-  if (/\b(slide|slider|pan|track)\b/.test(text)) return 'Slide';
-  if (/\b(orbit|arc|circle)\b/.test(text)) return 'Orbit';
+  if (/\b(slide|slider|pan|track)\b/.test(text)) return restrictRigMoves ? 'Handheld' : 'Slide';
+  if (/\b(orbit|arc|circle)\b/.test(text)) return restrictRigMoves ? 'Handheld' : 'Orbit';
   return 'Static';
 }
 
@@ -463,15 +525,33 @@ export function buildLightingNodesFromScriptSetup(
 
 export function createStoryboardFromScript(
   script: ScriptBlueprint,
-  nowIso = new Date().toISOString()
+  nowIso = new Date().toISOString(),
+  gearFormat?: Partial<CreatorGearFormat> | null
 ): ProductionBoard {
   const boardId = `board-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const targetTotalSec = Math.max(12, parseTargetSeconds(script.targetLength || '~40s'));
   const beats = script.timeline.length > 0 ? script.timeline.slice(0, 12) : [];
+  const gearDefaults = resolveStoryboardGearDefaults(gearFormat);
   const lightingSetup = buildLightingNodesFromScriptSetup(
-    script.studioSetup?.framingAndLighting || '',
+    script.studioSetup?.framingAndLighting || gearFormat?.lightingStyle || '',
     boardId
   );
+
+  const resolvedNodes: LightingFixtureNode[] = lightingSetup.nodes.map((node) => {
+    if (node.kind !== 'camera') return node;
+    const nextNode: LightingFixtureNode = {
+      ...node,
+      label: gearDefaults.defaultCameraLabel,
+    };
+    if (gearFormat) {
+      if (gearDefaults.defaultLensMm) {
+        nextNode.lensMm = gearDefaults.defaultLensMm;
+      } else {
+        delete nextNode.lensMm;
+      }
+    }
+    return nextNode;
+  });
 
   const perBeatDefault = beats.length > 0 ? targetTotalSec / beats.length : 6;
   let runningCursor = 0;
@@ -498,7 +578,7 @@ export function createStoryboardFromScript(
       endSec: range.endSec,
       section: beat.section || `Beat ${idx + 1}`,
       shotType: inferShotSizeFromCue(beat.visualCue || '', beat.section || '', idx),
-      cameraMove: inferCameraMoveFromCue(beat.visualCue || ''),
+      cameraMove: inferCameraMoveFromCue(beat.visualCue || '', gearFormat),
       splitScreenMode: split.mode,
       splitLeftLabel: split.leftLabel,
       splitRightLabel: split.rightLabel,
@@ -507,7 +587,7 @@ export function createStoryboardFromScript(
       spokenScript: beat.spokenScript || '',
       lightingNote:
         idx === 0
-          ? script.studioSetup?.framingAndLighting || lightingSetup.presetName
+          ? script.studioSetup?.framingAndLighting || gearDefaults.defaultSetupNote
           : `${lightingSetup.presetName} · Match exposure`,
       bRollNote: idx === 0 ? script.studioSetup?.bRollNeeded || '' : beat.visualCue || '',
       framingMood: lightingSetup.mood,
@@ -531,6 +611,13 @@ export function createStoryboardFromScript(
     frameId: frame.id,
   }));
 
+  const cameraNodeLensMm = resolvedNodes.find((n) => n.kind === 'camera')?.lensMm;
+  const setupCardLensLabel = gearDefaults.defaultLensLabel
+    ? gearDefaults.defaultLensLabel
+    : cameraNodeLensMm
+      ? `${cameraNodeLensMm}mm`
+      : undefined;
+
   const canvasItems: CanvasBoardItem[] = [
     {
       id: `${boardId}-memo-broll`,
@@ -540,14 +627,14 @@ export function createStoryboardFromScript(
       width: 268,
       height: 218,
       title: 'B-Roll & Hook Shot List',
-      body: script.studioSetup?.bRollNeeded || frames[0]?.visualCue || 'Capture split-screen proof first.',
+      body: script.studioSetup?.bRollNeeded || frames[0]?.visualCue || 'Capture opening visual proof first.',
       accentColor: '#F28C28',
       linkedSecond: frames[0]?.startSec ?? 0,
       zIndex: 1,
       lane: 'hook',
       shotSize: frames[0]?.shotType || 'CU',
-      cameraMove: frames[0]?.cameraMove || 'Push-In',
-      lightingMood: 'Teal & Amber',
+      cameraMove: frames[0]?.cameraMove || gearDefaults.defaultCameraMove,
+      lightingMood: 'Balanced Contrast',
     },
     {
       id: `${boardId}-memo-setup`,
@@ -557,14 +644,14 @@ export function createStoryboardFromScript(
       width: 268,
       height: 218,
       title: '3-Min Solo Set Direction',
-      body: script.studioSetup?.framingAndLighting || 'Key side-left, warm practical back-left.',
+      body: script.studioSetup?.framingAndLighting || gearDefaults.defaultSetupNote,
       accentColor: '#2BB3C0',
       linkedSecond: 0,
       zIndex: 2,
       lane: 'setup',
       shotSize: frames[0]?.shotType || 'MCU',
-      lensMm: `${lightingSetup.nodes.find((n) => n.kind === 'camera')?.lensMm || 28}mm`,
-      lightingMood: 'Teal & Amber',
+      ...(setupCardLensLabel ? { lensMm: setupCardLensLabel } : {}),
+      lightingMood: 'Balanced Contrast',
     },
     {
       id: `${boardId}-memo-goal`,
@@ -627,7 +714,7 @@ export function createStoryboardFromScript(
     aspectRatio: '9:16',
     lightingPresetName: lightingSetup.presetName,
     frames,
-    lightingNodes: lightingSetup.nodes,
+    lightingNodes: resolvedNodes,
     canvasItems,
     drawings: starterConnectors,
     timelineCues,
@@ -975,11 +1062,13 @@ export function syncScriptChangesToStoryboard(
 }
 
 export function createBlankProductionBoard(
-  title = 'New Cinematic Project',
-  nowIso = new Date().toISOString()
+  title = 'New Storyboard Project',
+  nowIso = new Date().toISOString(),
+  gearFormat?: Partial<CreatorGearFormat> | null
 ): ProductionBoard {
   const boardId = `board-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const preset = LIGHTING_PRESETS[0];
+  const gearDefaults = resolveStoryboardGearDefaults(gearFormat);
   const defaultSections = [
     'Visual Hook',
     'Retention Hook',
@@ -999,14 +1088,14 @@ export function createBlankProductionBoard(
     endSec: segmentEnds[idx],
     section,
     shotType: idx === 0 ? 'CU' : idx === 3 ? 'ECU' : 'MCU',
-    cameraMove: idx === 1 ? 'Push-In' : 'Static',
-    splitScreenMode: idx === 0 ? 'raw-vs-graded' : 'none',
+    cameraMove: gearDefaults.isPhoneOrStatic ? 'Static' : idx === 1 ? 'Push-In' : 'Static',
+    splitScreenMode: idx === 0 ? 'before-after' : 'none',
     splitLeftLabel: 'BEFORE',
     splitRightLabel: 'AFTER',
-    visualCue: idx === 0 ? 'Split-screen hook interrupting the scroll' : `${section} framing`,
+    visualCue: idx === 0 ? 'Opening visual proof interrupting the scroll' : `${section} framing`,
     onScreenText: idx === 0 ? 'THE 3-SECOND HOOK' : '',
     spokenScript: '',
-    lightingNote: preset.name,
+    lightingNote: gearDefaults.defaultSetupNote,
     bRollNote: '',
     framingMood: preset.mood,
   }));
@@ -1019,10 +1108,21 @@ export function createBlankProductionBoard(
     aspectRatio: '9:16',
     lightingPresetName: preset.name,
     frames,
-    lightingNodes: preset.nodes.map((n, idx) => ({
-      ...n,
-      id: `${boardId}-node-${idx}`,
-    })),
+    lightingNodes: preset.nodes.map((n, idx) => {
+      const node: LightingFixtureNode = {
+        ...n,
+        id: `${boardId}-node-${idx}`,
+      };
+      if (node.kind === 'camera') {
+        node.label = gearDefaults.defaultCameraLabel;
+        if (gearDefaults.defaultLensMm) {
+          node.lensMm = gearDefaults.defaultLensMm;
+        } else {
+          delete node.lensMm;
+        }
+      }
+      return node;
+    }),
     canvasItems: [
       {
         id: `${boardId}-memo-1`,
@@ -1038,7 +1138,7 @@ export function createBlankProductionBoard(
         zIndex: 1,
         lane: 'hook',
         shotSize: 'CU',
-        lensMm: '35mm',
+        ...(gearDefaults.defaultLensLabel ? { lensMm: gearDefaults.defaultLensLabel } : {}),
       },
       {
         id: `${boardId}-cue-2`,
@@ -1048,14 +1148,14 @@ export function createBlankProductionBoard(
         width: 268,
         height: 214,
         title: 'Camera & Lighting Setup',
-        body: 'Key 45° softbox + warm background practical.',
+        body: gearDefaults.defaultSetupNote,
         accentColor: '#2BB3C0',
         linkedSecond: 4,
         zIndex: 2,
         lane: 'setup',
         shotSize: 'MCU',
-        lensMm: '35mm',
-        cameraMove: 'Push-In',
+        ...(gearDefaults.defaultLensLabel ? { lensMm: gearDefaults.defaultLensLabel } : {}),
+        cameraMove: gearDefaults.defaultCameraMove,
       },
     ],
     drawings: [
@@ -1130,7 +1230,7 @@ export function generateThreeMinuteSetupChecklist(
           id: `chk-${node.id}`,
           stepNumber: step++,
           label: `Lock ${node.label} at ${posDesc}`,
-          spec: `${node.lensMm || 28}mm lens · ${Math.round(node.rotationDeg)}° aim · ${node.modifier || 'Tripod'}`,
+          spec: `${node.lensMm ? `${node.lensMm}mm lens · ` : ''}${Math.round(node.rotationDeg)}° aim · ${node.modifier || 'Tripod'}`,
           estimatedSeconds: 45,
         });
       } else {

@@ -490,8 +490,8 @@ export function buildFallbackDmSynthesis(params: {
   adaptedHooks: string[];
   lightingBreakdown: InstagramDmLightingBreakdown;
 } {
-  const niche = params.nicheLabel?.trim() || 'Solo Filmmaking & Visual Storytelling';
-  const gear = params.cameraGearLabel?.trim() || 'Sony FX3 + 24-70mm f/2.8 + single bi-color tube light';
+  const niche = params.nicheLabel?.trim() || 'Short-Form Content & Storytelling';
+  const gear = params.cameraGearLabel?.trim() || 'Standard creator camera / phone setup';
   const noteContext = params.senderNote?.trim()
     ? ` (incorporating your note: "${params.senderNote.trim()}")`
     : '';
@@ -905,11 +905,11 @@ export async function synthesizeBrandTailoredReelConcepts(params: {
   // Workspace mode enriches with Creator Memory & Visual Taste DNA
   const creatorMemoryBlock = formatCreatorMemoryPrefixBlock(creatorMemory, { mode: 'workspace' });
   const nicheLabel =
-    aiContext?.nicheLabel || dbProfile?.niche || 'Cinematic Solo Filmmaking & Visual Storytelling';
+    aiContext?.nicheLabel || dbProfile?.niche || 'Short-Form Content & Storytelling';
   const cameraGearLabel =
     creatorMemory?.activeContext
       ?.find((r) => /camera gear:/i.test(r.text))
-      ?.text.replace(/^camera gear:\s*/i, '') || 'Sony FX3 + 24-70mm f/2.8 + single tube key light';
+      ?.text.replace(/^camera gear:\s*/i, '') || 'Standard creator camera / phone setup';
 
   const dmPersonalizationLines: string[] = [];
   if (dmPref?.contentOutputLanguage && dmPref.contentOutputLanguage.toLowerCase() !== 'english') {

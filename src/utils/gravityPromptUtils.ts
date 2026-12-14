@@ -61,6 +61,118 @@ Once the timeline pass is complete, provide a concise summary containing:
 2. **Zoom-In Log:** Timestamps and brief reasons for each emphasis punch-in.
 3. **Review Flags:** Any missing script lines, \`UNSCRIPTED - REVIEW\` markers, or \`TIGHT FILLER\` markers that need my human eye.`;
 
+/**
+ * Only desktop NLEs that genuinely import Final Cut Pro XML (.fcpxml) should expose .fcpxml export.
+ */
+export function supportsFcpxmlExport(editingSoftware?: string | null): boolean {
+  const normalized = (editingSoftware || '').trim().toLowerCase();
+  return (
+    normalized === 'davinci resolve' ||
+    normalized === 'final cut pro' ||
+    normalized === 'premiere pro'
+  );
+}
+
+/**
+ * Returns an NLE-tailored editing prompt template.
+ * DaVinci Resolve / Fairlight / Voice Isolation instructions are strictly gated to editingSoftware === 'DaVinci Resolve'.
+ */
+export function getDefaultGravityMasterPromptForNle(editingSoftware?: string | null): string {
+  const normalized = (editingSoftware || '').trim().toLowerCase();
+  if (normalized === 'davinci resolve') {
+    return DEFAULT_GRAVITY_MASTER_PROMPT;
+  }
+
+  const toolLabel =
+    normalized === 'capcut'
+      ? 'CapCut'
+      : normalized === 'premiere pro'
+        ? 'Adobe Premiere Pro'
+        : normalized === 'final cut pro'
+          ? 'Final Cut Pro'
+          : 'your mobile or desktop video editor';
+
+  const audioStep =
+    normalized === 'capcut'
+      ? 'Use CapCut Reduce Noise lightly (15%–25%) and normalize voice loudness so dialogue stays clear without sounding robotic.'
+      : normalized === 'premiere pro'
+        ? 'Apply a light DeNoise pass (10%–20%) and 2-frame Constant Power audio crossfades across cuts so dialogue stays clean.'
+        : normalized === 'final cut pro'
+          ? 'Apply subtle Voice Isolation (15%–25%) and short audio crossfades across cut points to eliminate clicks.'
+          : 'Trim room hum lightly with your editor noise-reduction slider (keep it subtle) and smooth abrupt cut points so dialogue stays natural.';
+
+  return `Use this structured editing guide inside ${toolLabel} to turn raw clips into a clean, tightly paced edit following the Reference Script below.
+
+SCOPE BOUNDARY: Focus first on clean cuts, natural pacing, subtle emphasis reframing, and clear spoken audio before adding music or overlays.
+
+# STEP 1: TAKE SELECTION & SCRIPT ORDER
+- Follow the exact beat order in the Reference Script below and keep the cleanest, most natural delivery of each line.
+- Trim false starts, stumbles, throat clears, and off-topic pauses while keeping strong natural phrasing intact.
+
+# STEP 2: CLEAN PACING & CUTS
+- Remove dead air gaps longer than the target pacing threshold while leaving a tiny natural breath before consonants so lines never clip.
+- Keep video and audio synced on every trim and close timeline gaps cleanly.
+
+# STEP 3: SUBTLE FRAMING & EMPHASIS
+- On key hook lines or takeaways, use a gentle 108%–115% crop/zoom shift (or cut to a closer process shot) so cuts feel intentional.
+- Alternate cleanly between base framing and closer emphasis shots instead of stacking back-to-back zooms.
+
+# STEP 4: CLEAR DIALOGUE AUDIO
+- ${audioStep}
+- Double-check that every beat's spoken line from the Reference Script is present and easy to understand on phone speakers.`;
+}
+
+export interface GravityPromptCardSection {
+  title: string;
+  items: string[];
+}
+
+function stripInlineMarkdownForDisplay(line: string): string {
+  return line
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^[-*•]\s+/, '')
+    .trim();
+}
+
+/**
+ * Parses an assembled Gravity Edit Prompt into clean structured Obsidian UI sections
+ * with zero raw `#`, `**`, backticks, or `---` Markdown clutter.
+ */
+export function parseGravityPromptSections(mergedPrompt: string): GravityPromptCardSection[] {
+  const lines = (mergedPrompt || '').replace(/\r\n/g, '\n').split('\n');
+  const sections: GravityPromptCardSection[] = [];
+  let current: GravityPromptCardSection = { title: 'Edit Overview', items: [] };
+
+  const pushCurrent = () => {
+    if (current.items.length > 0) {
+      sections.push(current);
+    }
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || /^-{3,}$/.test(trimmed)) continue;
+
+    const headingMatch = trimmed.match(/^#{1,3}\s+(.+)$/);
+    if (headingMatch) {
+      pushCurrent();
+      current = {
+        title: stripInlineMarkdownForDisplay(headingMatch[1]),
+        items: [],
+      };
+      continue;
+    }
+
+    const cleaned = stripInlineMarkdownForDisplay(trimmed);
+    if (cleaned) {
+      current.items.push(cleaned);
+    }
+  }
+  pushCurrent();
+  return sections;
+}
+
 export const GRAVITY_PACING_OPTIONS: ReadonlyArray<{
   id: GravityPacingPreset;
   label: string;
@@ -184,25 +296,38 @@ export interface AssembleGravityPromptParams {
     'title' | 'timeline' | 'productionFormat' | 'targetLength' | 'gravitySession' | 'gravityAiCutNotes'
   >;
   masterPrompt?: string;
+  editingSoftware?: string;
   sessionOverride?: GravitySessionConfig;
   effectiveTotalSeconds?: number;
   includeAiCutNotes?: boolean;
 }
 
 /**
- * Live-assembles the complete DaVinci Resolve · Gravity Edit Prompt from:
- * 1) Master Prompt Template
+ * Live-assembles the complete Edit Prompt from:
+ * 1) Master Prompt Template (NLE-gated so DaVinci/Fairlight only appears for DaVinci Resolve)
  * 2) # SESSION INPUTS
  * 3) # REFERENCE SCRIPT (verbatim, ordered beats, never truncating a single word)
  * 4) Optional # AI BEAT-BY-BEAT CUT & PUNCH-IN PLAN
  */
 export function assembleGravityEditPrompt(params: AssembleGravityPromptParams): string {
-  const { script, masterPrompt, sessionOverride, effectiveTotalSeconds, includeAiCutNotes = true } =
-    params;
+  const {
+    script,
+    masterPrompt,
+    editingSoftware,
+    sessionOverride,
+    effectiveTotalSeconds,
+    includeAiCutNotes = true,
+  } = params;
+  const isDaVinci =
+    editingSoftware === undefined
+      ? true
+      : editingSoftware.trim().toLowerCase() === 'davinci resolve';
   const activeMaster =
     typeof masterPrompt === 'string' && masterPrompt.trim().length > 0
       ? masterPrompt.trim()
-      : DEFAULT_GRAVITY_MASTER_PROMPT;
+      : editingSoftware !== undefined
+        ? getDefaultGravityMasterPromptForNle(editingSoftware)
+        : DEFAULT_GRAVITY_MASTER_PROMPT;
 
   const session: GravitySessionConfig = {
     ...(script.gravitySession || {}),
@@ -220,7 +345,10 @@ export function assembleGravityEditPrompt(params: AssembleGravityPromptParams): 
 
   const footageFileName = (session.footageFileName || '').trim();
   const timelineName =
-    (session.timelineName || '').trim() || getDefaultGravityTimelineName(script.title);
+    (session.timelineName || '').trim() ||
+    (isDaVinci
+      ? getDefaultGravityTimelineName(script.title)
+      : (script.title || '').trim() || 'Untitled Video');
   const pacingPreset: GravityPacingPreset =
     session.pacingPreset || getDefaultGravityPacingPreset(inferredSeconds);
   const resolutionPreset: GravityResolutionPreset = session.resolutionPreset || '1080p 9:16';
@@ -228,7 +356,9 @@ export function assembleGravityEditPrompt(params: AssembleGravityPromptParams): 
   const sessionInputLines: string[] = [];
   if (footageFileName) {
     sessionInputLines.push(
-      `- **Source Footage File:** Find and import "${footageFileName}" from my PC`
+      isDaVinci
+        ? `- **Source Footage File:** Find and import "${footageFileName}" from my PC`
+        : `- **Source Footage File:** "${footageFileName}"`
     );
   }
   sessionInputLines.push(`- **Timeline Name:** ${timelineName}`);

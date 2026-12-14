@@ -38,6 +38,7 @@ import type { VoiceDnaProfile } from '../utils/voiceDnaUtils';
 import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
 import type { BrandProfile } from '../types/aiBoard';
 import { normalizeBrandIdentity, type BrandIdentityProfile } from '../utils/brandDnaUtils';
+import { normalizeHandle } from '../utils/handleUtils';
 import { CAROUSEL_FONT_COMBINATIONS } from '../utils/carouselPhotoUtils';
 import {
   ACTIVE_PLATFORM_OPTIONS,
@@ -293,9 +294,11 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
       const normalizedWatermark = normalizeWatermarkHandle(
         draft.personalization.visualKit.watermarkHandle
       );
+      const normalizedIgHandle = normalizeHandle(draft.instagramHandle);
       const cleanRecord: CreatorProfileRecord = {
         ...draft,
         name: draft.name.trim() || draft.brandIdentity.brandName.trim() || 'Main Profile',
+        instagramHandle: normalizedIgHandle,
         brandIdentity: normalizeBrandIdentity(draft.brandIdentity, creatorProfile, activeBrand),
         personalization: {
           ...draft.personalization,
@@ -330,7 +333,11 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   const handleCreateNewProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!onCreateProfile || !newProfileName.trim()) return;
-    await onCreateProfile(newProfileName.trim(), newProfileNiche.trim(), newProfileHandle.trim());
+    await onCreateProfile(
+      newProfileName.trim(),
+      newProfileNiche.trim(),
+      normalizeHandle(newProfileHandle.trim())
+    );
     setNewProfileName('');
     setNewProfileNiche('');
     setNewProfileHandle('');
@@ -895,7 +902,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       brandIdentity: { ...p.brandIdentity, brandName: e.target.value },
                     }))
                   }
-                  placeholder="e.g. Revenco Film Lab"
+                  placeholder="e.g. Your Brand or Channel Name"
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
                 />
               </label>
@@ -910,7 +917,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   onChange={(e) =>
                     updateDraft((p) => ({ ...p, instagramHandle: e.target.value }))
                   }
-                  placeholder="e.g. @alex.films"
+                  placeholder="e.g. @yourhandle"
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
                 />
               </label>
@@ -929,7 +936,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       brandIdentity: { ...p.brandIdentity, targetAudience: e.target.value },
                     }))
                   }
-                  placeholder="e.g. Solo filmmakers, founders & creators scaling short-form"
+                  placeholder="e.g. People learning your topic or solving a shared problem"
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none resize-none"
                 />
               </label>
@@ -942,7 +949,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   type="text"
                   value={draft.niche}
                   onChange={(e) => updateDraft((p) => ({ ...p, niche: e.target.value }))}
-                  placeholder="e.g. Filmmaking & Visual Storytelling"
+                  placeholder="e.g. Your Primary Topic or Niche"
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
                 />
               </label>
@@ -980,7 +987,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       brandIdentity: { ...p.brandIdentity, visualVibe: e.target.value },
                     }))
                   }
-                  placeholder="e.g. Warm tungsten rim light, dark obsidian frames, crisp B-roll proof"
+                  placeholder="e.g. Bright natural daylight, clean tabletop frames, warm tones"
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none resize-none"
                 />
               </label>
@@ -999,7 +1006,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       brandIdentity: { ...p.brandIdentity, coreOffers: e.target.value },
                     }))
                   }
-                  placeholder="e.g. Creator Studio Membership, Color LUT Pack, 1:1 Advisory"
+                  placeholder="e.g. Newsletter, Digital Guide, Coaching, or Product"
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none resize-none"
                 />
               </label>
@@ -1403,7 +1410,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 type="text"
                 value={gear.cameraBody}
                 onChange={(e) => updatePersonalization('gearFormat', { cameraBody: e.target.value })}
-                placeholder="e.g. Sony FX3 or iPhone 16 Pro"
+                placeholder="e.g. Phone, webcam, or camera"
                 className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
               />
             </label>
@@ -1416,7 +1423,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 type="text"
                 value={gear.primaryLens}
                 onChange={(e) => updatePersonalization('gearFormat', { primaryLens: e.target.value })}
-                placeholder="e.g. 24mm f/1.4 GM"
+                placeholder="e.g. Built-in lens or focal length"
                 className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
               />
             </label>
@@ -1429,7 +1436,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 type="text"
                 value={gear.microphone}
                 onChange={(e) => updatePersonalization('gearFormat', { microphone: e.target.value })}
-                placeholder="e.g. DJI Mic 2 / Shure SM7B"
+                placeholder="e.g. Built-in mic, USB mic, or clip-on mic"
                 className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
               />
             </label>
@@ -1489,7 +1496,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                     }`}
                   >
-                    {nle}
+                    {nle === 'Other' ? 'Other / Mobile App' : nle}
                   </button>
                 ))}
               </div>
@@ -1501,7 +1508,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 Preferred Audio Download
               </span>
               <div className="flex items-center gap-2">
-                {(['wav', 'm4a'] as const).map((fmt) => (
+                {(['m4a', 'wav'] as const).map((fmt) => (
                   <button
                     key={fmt}
                     type="button"
@@ -1515,7 +1522,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                         : 'bg-[#07090D] border border-white/[0.08] text-[#94A3B8] hover:text-white'
                     }`}
                   >
-                    .{fmt.toUpperCase()} {fmt === 'wav' ? '(NLE)' : '(Mobile)'}
+                    .{fmt.toUpperCase()} {fmt === 'm4a' ? '(Standard)' : '(Uncompressed)'}
                   </button>
                 ))}
               </div>
@@ -1799,7 +1806,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   onChange={(e) =>
                     updatePersonalization('visualKit', { watermarkHandle: e.target.value })
                   }
-                  placeholder="e.g. @alex.films"
+                  placeholder="e.g. @yourhandle"
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-cyan-400/60 focus:outline-none"
                 />
               </label>
@@ -1829,6 +1836,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <CreatorVisualKitPreview
               visualKit={visualKit}
               profileName={draft.brandIdentity.brandName || draft.name}
+              niche={draft.niche}
+              instagramHandle={draft.instagramHandle}
             />
           </div>
         </div>

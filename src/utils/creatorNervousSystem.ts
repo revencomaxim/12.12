@@ -3,6 +3,7 @@ import type { CreatorPersonalization } from '../types/creatorPersonalization';
 import type { CreatorProfile } from './onboardingUtils';
 import type { InstagramDailyPulseState } from './instagramPulseUtils';
 import { sanitizeCreatorPositioning } from './brandDnaUtils.ts';
+import { normalizeHandle } from './handleUtils.ts';
 
 export type ReferenceVideoFormat =
   | 'talking_head'
@@ -81,6 +82,8 @@ export interface CreatorNervousSystemContext {
   primaryFormat?: string;
   defaultRuntimeSec?: number;
   weeklyPostingGoal?: number;
+  preferredFilmingDays?: string[];
+  defaultPostingTime?: string;
   coachingStyle?: string;
   activePlatforms?: string[];
 }
@@ -169,13 +172,13 @@ export function buildCreatorNervousSystemContext(
     cleanHandleCandidate(aiCtx?.creatorHandle) ||
     cleanHandleCandidate(brand?.handle) ||
     cleanHandleCandidate(pulseSnap?.username);
-  const creatorHandle = rawHandle ? (rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`) : '';
+  const creatorHandle = normalizeHandle(rawHandle);
 
   const niche =
-    cleanField(profile?.niche, 140) ||
-    cleanField(aiCtx?.nicheLabel, 140) ||
-    cleanField(profile?.radarProfile?.nicheLabel, 140) ||
-    cleanField(brand?.niche, 140) ||
+    cleanField(profile?.niche, 180) ||
+    cleanField(aiCtx?.nicheLabel, 180) ||
+    cleanField(profile?.radarProfile?.nicheLabel, 180) ||
+    cleanField(brand?.niche, 180) ||
     '';
 
   const rawBusinessSummary =
@@ -292,6 +295,10 @@ export function buildCreatorNervousSystemContext(
     p.channelsRhythm.weeklyPostingGoal > 0
       ? p.channelsRhythm.weeklyPostingGoal
       : undefined;
+  const preferredFilmingDays = Array.isArray(p?.channelsRhythm?.preferredFilmingDays)
+    ? cleanStringList(p.channelsRhythm.preferredFilmingDays, 7, 16)
+    : [];
+  const defaultPostingTime = cleanField(p?.channelsRhythm?.defaultPostingTime, 24);
   const coachingStyle = cleanField(p?.aiWorkspace?.coachingStyle, 48);
   const activePlatforms = p?.channelsRhythm?.activePlatforms?.slice(0, 5) || [];
 
@@ -321,6 +328,8 @@ export function buildCreatorNervousSystemContext(
     ...(primaryFormat ? { primaryFormat } : {}),
     ...(defaultRuntimeSec ? { defaultRuntimeSec } : {}),
     ...(weeklyPostingGoal ? { weeklyPostingGoal } : {}),
+    ...(preferredFilmingDays.length > 0 ? { preferredFilmingDays } : {}),
+    ...(defaultPostingTime ? { defaultPostingTime } : {}),
     ...(coachingStyle ? { coachingStyle } : {}),
     ...(activePlatforms.length > 0 ? { activePlatforms } : {}),
   };
@@ -441,7 +450,13 @@ export function formatNervousSystemPrompt(ctx: CreatorNervousSystemContext): str
     }
   }
   if (ctx.weeklyPostingGoal) {
-    lines.push(`- Weekly Posting Goal: ${ctx.weeklyPostingGoal} posts/week`);
+    lines.push(`- Publishing Cadence / Weekly Posting Goal (NOT filming days): ${ctx.weeklyPostingGoal} posts/week`);
+  }
+  if (ctx.preferredFilmingDays && ctx.preferredFilmingDays.length > 0) {
+    lines.push(`- Preferred Filming Days (Channels & Rhythm): ${ctx.preferredFilmingDays.join(', ')}`);
+  }
+  if (ctx.defaultPostingTime) {
+    lines.push(`- Default Posting Time: ${ctx.defaultPostingTime}`);
   }
   if (ctx.activePlatforms && ctx.activePlatforms.length > 0) {
     lines.push(`- Active Publishing Platforms: ${ctx.activePlatforms.join(', ')}`);

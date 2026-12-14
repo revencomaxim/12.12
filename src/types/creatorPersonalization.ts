@@ -106,23 +106,26 @@ export type DefaultStartPageId =
   | 'pipeline'
   | 'pulse';
 
+export interface CreatorGearFormat {
+  cameraBody: string;
+  primaryLens: string;
+  secondaryLens?: string;
+  microphone: string;
+  lightingStyle: string;
+  editingSoftware: EditingSoftwareOption;
+  defaultAudioFormat: 'wav' | 'm4a';
+  speakingPaceWpm: SpeakingPaceWpm;
+  primaryFormat: GearPrimaryFormat;
+  defaultRuntimeSec: DefaultRuntimeSec;
+}
+
 export interface CreatorPersonalization {
   identityVoice: {
     tabooWords: string[];
     savedCtas: SavedCtaItem[];
     contentOutputLanguage: string;
   };
-  gearFormat: {
-    cameraBody: string;
-    primaryLens: string;
-    microphone: string;
-    lightingStyle: string;
-    editingSoftware: EditingSoftwareOption;
-    defaultAudioFormat: 'wav' | 'm4a';
-    speakingPaceWpm: SpeakingPaceWpm;
-    primaryFormat: GearPrimaryFormat;
-    defaultRuntimeSec: DefaultRuntimeSec;
-  };
+  gearFormat: CreatorGearFormat;
   visualKit: {
     primaryAccentHex: string;
     secondaryAccentHex: string;
@@ -169,6 +172,7 @@ export interface CreatorProfileRecord {
   voiceDna: VoiceDnaProfile | null;
   creatorMemory: CreatorMemoryStore | null;
   radarProfile: CreatorProfileRadarSnapshot | null;
+  activeStyleId?: string;
   personalization: CreatorPersonalization;
   createdAt: string;
   updatedAt: string;
@@ -198,9 +202,9 @@ export const DEFAULT_CREATOR_PERSONALIZATION: CreatorPersonalization = {
     cameraBody: '',
     primaryLens: '',
     microphone: '',
-    lightingStyle: 'Dark Directional Key + Negative Fill',
-    editingSoftware: 'DaVinci Resolve',
-    defaultAudioFormat: 'wav',
+    lightingStyle: '',
+    editingSoftware: 'Other',
+    defaultAudioFormat: 'm4a',
     speakingPaceWpm: 150,
     primaryFormat: 'talking_head',
     defaultRuntimeSec: 30,

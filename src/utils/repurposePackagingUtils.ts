@@ -67,8 +67,8 @@ export const PACKAGING_PLATFORMS: PackagingPlatformMeta[] = [
     coverTitlePlaceholder: 'e.g., Stop doing this in the first 2 seconds',
     captionPlaceholder:
       'Write a punchy, conversational caption using exact search phrases viewers type into TikTok...',
-    pinnedCommentPlaceholder: 'e.g., Part 2 breaks down the exact lighting setup — want it next?',
-    hashtagsPlaceholder: '#tiktoktips #contentcreator #videomarketing',
+    pinnedCommentPlaceholder: 'e.g., Part 2 breaks down the exact step-by-step workflow — want it next?',
+    hashtagsPlaceholder: '#tiktoktips #contentcreator #howto',
   },
   {
     id: 'youtube',
@@ -77,11 +77,11 @@ export const PACKAGING_PLATFORMS: PackagingPlatformMeta[] = [
     captionLimit: 5000,
     coverTitleLimit: 100,
     coverTitleLabel: 'YT Shorts Title',
-    coverTitlePlaceholder: 'e.g., Why 90% of Shorts Die in 3 Seconds (Fix This)',
+    coverTitlePlaceholder: 'e.g., 3 Mistakes Beginners Make (And How to Fix Them)',
     captionPlaceholder:
       'Add a searchable 2–3 line description, key takeaway, and link to your next video or resource...',
-    pinnedCommentPlaceholder: 'e.g., Full breakdown + template linked here. Which step tripped you up?',
-    hashtagsPlaceholder: '#shorts #youtubeshorts #creatorstrategy',
+    pinnedCommentPlaceholder: 'e.g., Full breakdown + checklist linked here. Which step helped most?',
+    hashtagsPlaceholder: '#shorts #youtubeshorts #tips',
   },
   {
     id: 'linkedin',
@@ -90,11 +90,11 @@ export const PACKAGING_PLATFORMS: PackagingPlatformMeta[] = [
     captionLimit: 3000,
     coverTitleLimit: 120,
     coverTitleLabel: 'Opening Hook Line (Above the Fold)',
-    coverTitlePlaceholder: 'e.g., Most creators burn 6 hours on a single script. Here is the 15-minute system.',
+    coverTitlePlaceholder: 'e.g., Most beginners overcomplicate this step. Here is the simpler 3-part method.',
     captionPlaceholder:
       'Structure with crisp white space: strong opening claim, 3–5 concrete lessons, and a thoughtful question...',
-    pinnedCommentPlaceholder: 'e.g., Drop your current workflow bottleneck below — happy to share a framework.',
-    hashtagsPlaceholder: '#ContentStrategy #CreatorEconomy #PersonalBranding',
+    pinnedCommentPlaceholder: 'e.g., Drop your current bottleneck below — happy to share a tip.',
+    hashtagsPlaceholder: '#Tips #Workflow #Learning',
   },
   {
     id: 'x',
@@ -103,13 +103,29 @@ export const PACKAGING_PLATFORMS: PackagingPlatformMeta[] = [
     captionLimit: 280,
     coverTitleLimit: 100,
     coverTitleLabel: 'Thread Opener / Hook Tweet',
-    coverTitlePlaceholder: 'e.g., One idea should never die as one video. Here is how I multiply it in 4 minutes:',
+    coverTitlePlaceholder: 'e.g., One clear insight can become 5 useful posts. Here is the quick breakdown:',
     captionPlaceholder:
-      'Keep the lead post under 280 chars — crisp claim, zero fluff, clear curiosity loop...',
-    pinnedCommentPlaceholder: 'e.g., Bookmark this post so you have the checklist before your next shoot.',
-    hashtagsPlaceholder: '#creators #content',
+      'Keep the lead post under 280 chars — crisp claim, clear takeaway, clean hook...',
+    pinnedCommentPlaceholder: 'e.g., Bookmark this post so you can come back to the checklist later.',
+    hashtagsPlaceholder: '#tips #checklist',
   },
 ];
+
+export function getPlatformSpacingButtonLabel(platform: PackagingPlatformId): string {
+  switch (platform) {
+    case 'instagram':
+      return 'Format IG Line Breaks';
+    case 'linkedin':
+      return 'Format LinkedIn Spacing';
+    case 'x':
+      return 'Format X Thread Breaks';
+    case 'tiktok':
+    case 'youtube':
+      return 'Format Script Spacing';
+    default:
+      return 'Format Line Breaks';
+  }
+}
 
 export const PACKAGING_PLATFORM_MAP: Record<PackagingPlatformId, PackagingPlatformMeta> =
   PACKAGING_PLATFORMS.reduce(
@@ -665,8 +681,8 @@ export function buildStudioPostFromRepurposePack(params: {
     packs.instagram = {
       coverTitle: firstReel.hook || firstReel.title,
       caption: formatInstagramLineBreaks(`${firstReel.hook}\n\n${firstReel.body}\n\n${firstReel.cta}`),
-      pinnedComment: firstReel.cta || 'Save this for your next shoot.',
-      hashtags: '#reels #creatorworkflow #shortform',
+      pinnedComment: firstReel.cta || 'Save this post to revisit later.',
+      hashtags: '#reels #tips #howto',
     };
     packs.tiktok = {
       coverTitle: tightenHookLine(firstReel.hook || firstReel.title, 80),

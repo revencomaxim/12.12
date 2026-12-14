@@ -1040,7 +1040,9 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                   htmlFor="voice-dna-wpm-input"
                   className="block text-[10px] font-mono uppercase tracking-wider text-[#8CA0AB]"
                 >
-                  Measured Speed (WPM)
+                  {voiceDna.wpmSource === 'estimated'
+                    ? 'Target Speed (WPM)'
+                    : 'Measured Speed (WPM)'}
                 </label>
                 <div className="flex items-center gap-2 mt-1.5">
                   <input
@@ -1050,13 +1052,23 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
                     min={VOICE_DNA_MIN_WPM}
                     max={VOICE_DNA_MAX_WPM}
                     value={voiceDna.measuredWpm}
-                    onChange={(e) => updateProfileField({ measuredWpm: Number(e.target.value) })}
+                    onChange={(e) =>
+                      updateProfileField({
+                        measuredWpm: Number(e.target.value),
+                        wpmSource: 'manual',
+                      })
+                    }
                     className="w-20 px-2 py-1 text-sm font-mono font-bold text-[#F28C28] bg-[#090F13] border border-[#24353F] rounded outline-none"
                   />
                   <span className="text-[11px] font-mono text-[#7D939E]">
                     ({(voiceDna.measuredWpm / 60).toFixed(2)} w/s)
                   </span>
                 </div>
+                {voiceDna.wpmSource === 'estimated' && (
+                  <p className="mt-1.5 text-[10px] leading-snug text-[#8CA0AB]">
+                    Pace not measured (record audio for exact WPM)
+                  </p>
+                )}
               </div>
 
               <div className="sm:col-span-2 bg-[#0D1418] border border-[#1E313B] rounded-md p-3">

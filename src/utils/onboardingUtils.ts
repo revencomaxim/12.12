@@ -857,11 +857,11 @@ export const NICHE_PRESETS: readonly NichePresetMeta[] = [
       'Before vs. after transformation showing one small adjustment with a huge payoff.',
       'The 3 mistakes costing people results in your niche right now.',
       'A 40-second teardown of what top performers in your industry do differently.',
-      'Your contrarian opinion that sparks instant debate in the comments.',
+      'A distinctive perspective from your real-world experience that challenges outdated habits.',
     ],
     starterHookAngles: [
       {
-        title: 'The Contrarian Myth Buster',
+        title: 'The Myth Buster',
         hookLine: 'Most people in this space focus on the wrong 80%—here is what actually moves the needle.',
         whyItWorks: 'Interrupts scrolled assumptions and signals real practitioner expertise.',
         visualIdea: 'Split-screen comparing the common inefficient approach vs. your streamlined method.',
@@ -883,7 +883,7 @@ export const NICHE_PRESETS: readonly NichePresetMeta[] = [
       title: 'The 3-Step Framework Most People Miss',
       subtitle: 'High-Retention Authority Breakdown',
       category: 'Core Framework',
-      goal: 'Deliver a contrarian, save-worthy 40-second breakdown tailored directly to your niche and audience.',
+      goal: 'Deliver a clear, save-worthy 40-second breakdown tailored directly to your niche and audience.',
       framingAndLighting: 'Clean eye-level talking head paired with crisp on-screen visual proof and step cards.',
       bRollNeeded: 'Before/after comparison clip or screen proof supporting each of the 3 numbered steps.',
       beats: [
@@ -1018,7 +1018,7 @@ export const BOTTLENECK_OPTIONS: ReadonlyArray<{
     label: 'Idea Drought',
     shortLabel: 'Idea Drought',
     description: 'Hard to consistently find fresh, non-generic topics.',
-    retentionFocus: 'Anchor every post to one real audience friction point, contrarian angle, or teardown rather than broad generic advice.',
+    retentionFocus: 'Anchor every post to one real audience friction point, fresh practitioner angle, or teardown rather than broad generic advice.',
   },
   {
     id: 'weak-ctas',
@@ -1376,7 +1376,7 @@ export function resolveCombinedNicheSelection(input: {
     new Set(
       (Array.isArray(input.customNiches) ? input.customNiches : [])
         .filter((c): c is string => typeof c === 'string')
-        .map((c) => c.trim().replace(/\s+/g, ' ').slice(0, 60))
+        .map((c) => c.trim().replace(/\s+/g, ' ').slice(0, 180))
         .filter((c) => c.length >= 2)
     )
   ).slice(0, 5);
@@ -1441,9 +1441,9 @@ export function compileCreatorAIContext(
   const preset = getNichePresetMeta(presetId);
   const allPresetMetas = nicheSel.selectedNichePresetIds.map((id) => getNichePresetMeta(id));
   const biz = BUSINESS_TYPE_OPTIONS.find((b) => b.id === input.businessType) ?? BUSINESS_TYPE_OPTIONS[0];
-  const businessModels = normalizeStringArrayField(input.businessModels, biz.label, 6, 60);
+  const businessModels = normalizeStringArrayField(input.businessModels, biz.label, 6, 160);
   const businessModelsLabel = businessModels.join(' + ');
-  const occupationsSkills = normalizeStringArrayField(input.occupationsSkills, undefined, 8, 60);
+  const occupationsSkills = normalizeStringArrayField(input.occupationsSkills, undefined, 8, 160);
   const goal = GROWTH_OBJECTIVE_OPTIONS.find((g) => g.id === input.primaryGrowthObjective) ?? GROWTH_OBJECTIVE_OPTIONS[0];
   const bottleneck = BOTTLENECK_OPTIONS.find((b) => b.id === input.currentBottleneck) ?? BOTTLENECK_OPTIONS[0];
 
@@ -1457,15 +1457,15 @@ export function compileCreatorAIContext(
     voiceStyle.targetAudience?.trim() ||
     (isMultiNiche
       ? `Creators, learners, and buyers at the intersection of ${nicheSel.selectedNiches.join(' and ')}`
-      : preset.defaultAudience);
-  const offer = voiceStyle.coreOffer?.trim() || preset.defaultOffer;
+      : `People following and learning about ${nicheLabel}`);
+  const offer = voiceStyle.coreOffer?.trim() || '';
   const tones = normalizeStringArrayField(
     input.brandVoices && input.brandVoices.length > 0 ? input.brandVoices : voiceStyle.toneAttributes,
-    ['Direct & Zero-Fluff', 'Practical'],
+    ['Clear & Practical'],
     6,
-    60
+    120
   );
-  const cadence = voiceStyle.speakingCadence?.trim() || SPEAKING_CADENCE_OPTIONS[0].label;
+  const cadence = voiceStyle.speakingCadence?.trim() || 'Natural conversational pacing';
   const avoidList =
     voiceStyle.avoidRules && voiceStyle.avoidRules.length > 0
       ? voiceStyle.avoidRules
@@ -1501,7 +1501,7 @@ export function compileCreatorAIContext(
   const cleanOfferClause = offer.replace(/[.!?]+$/g, '').trim();
   const rawPositioningStatement =
     aiOverrides?.positioningStatement?.trim() ||
-    `${subjectLabel} blends ${nicheLabel}${occupationsSkills.length > 0 ? ` as a ${occupationsSkills.join(' / ')}` : ''} (${businessModelsLabel}), helping ${cleanAudienceClause} get clear results through ${cleanOfferClause}.`;
+    `${subjectLabel} blends ${nicheLabel}${occupationsSkills.length > 0 ? ` as a ${occupationsSkills.join(' / ')}` : ''} (${businessModelsLabel}), helping ${cleanAudienceClause} get clear results${cleanOfferClause ? ` through ${cleanOfferClause}` : ''}.`;
   const positioningStatement = sanitizeCreatorPositioning(rawPositioningStatement, {
     handle: ig.handle,
     brandName: subjectLabel,
@@ -1667,8 +1667,8 @@ export function buildGlobalCreatorContextBlock(
       targetFollowersMilestone: profile?.targetFollowersMilestone || FOLLOWER_MILESTONE_OPTIONS[0],
       weeklyCadence: profile?.weeklyCadence || WEEKLY_CADENCE_OPTIONS[1],
       brandVoiceStyle: profile?.brandVoiceStyle || {
-        toneAttributes: ['Direct & Zero-Fluff'],
-        speakingCadence: SPEAKING_CADENCE_OPTIONS[0].label,
+        toneAttributes: [],
+        speakingCadence: '',
         targetAudience: '',
         coreOffer: '',
         avoidRules: [],
@@ -1778,7 +1778,7 @@ export function buildRecommendedFirstActions(
   } else if (bottleneck === 'idea-drought') {
     actions.push({
       id: 'act-idea-sparks',
-      title: `Generate 3 contrarian ${niche} angles`,
+      title: `Generate 3 fresh ${niche} angles`,
       subtitle: 'Turn your calibrated niche brief into ready-to-shoot episode pitches.',
       ctaLabel: 'Start Brainstorm',
       targetTab: 'brainstorm',
@@ -1945,17 +1945,80 @@ export function buildNicheStarterScript(profile: CreatorProfile): ScriptBlueprin
 }
 
 /**
+ * Synthesizes Location & Framing Parameters from Creator DNA Gear & Format
+ * so Location & Framing is distinct from Visual Aesthetic / Vibe.
+ */
+export function buildGearAwareFramingSummary(gear?: {
+  cameraBody?: string;
+  primaryLens?: string;
+  microphone?: string;
+  lightingStyle?: string;
+  primaryFormat?: string;
+}): string {
+  const parts: string[] = [];
+  const camera = (gear?.cameraBody || '').trim();
+  const lens = (gear?.primaryLens || '').trim();
+  const mic = (gear?.microphone || '').trim();
+  const lighting = (gear?.lightingStyle || '').trim();
+  const format = (gear?.primaryFormat || '').trim();
+
+  if (camera || lens) {
+    parts.push(`Capture: ${[camera, lens].filter(Boolean).join(' · ')}`);
+  } else {
+    parts.push('Capture: Steady eye-level or tabletop phone/camera framing');
+  }
+
+  if (lighting) {
+    parts.push(`Lighting: ${lighting}`);
+  } else {
+    parts.push('Lighting: Even, clean natural or room lighting');
+  }
+
+  if (mic) {
+    parts.push(`Audio: ${mic}`);
+  } else {
+    parts.push('Audio: Clean, close-range voice capture');
+  }
+
+  if (format === 'vo_broll') {
+    parts.push('Framing: Overhead/close-up process shots paired with clean voiceover');
+  } else if (format === 'text_broll') {
+    parts.push('Framing: Clean visual demonstrations with high-contrast text-safe space');
+  } else if (format === 'cinematic_visual') {
+    parts.push('Framing: Intentional Wide -> Medium -> Close-Up visual coverage');
+  } else {
+    parts.push('Framing: Clear subject-centered anchor with cutaways to visual proof');
+  }
+
+  return parts.join(' · ') + '.';
+}
+
+/**
  * Generates a dynamic StyleDNA calibrated to the user's multi-select niches, skills, voices & viral winners.
  */
-export function buildPersonalizedStyleDNA(profile: CreatorProfile): StyleDNA {
+export function buildPersonalizedStyleDNA(
+  profile: CreatorProfile,
+  gearFormat?: {
+    cameraBody?: string;
+    primaryLens?: string;
+    microphone?: string;
+    lightingStyle?: string;
+    primaryFormat?: string;
+  }
+): StyleDNA {
   const ctx = profile.aiContext;
-  const nicheShort = ctx.nicheLabel.slice(0, 48) || 'Creator';
+  const nicheShort = (ctx.nicheLabel || 'Creator').trim().slice(0, 180) || 'Creator';
   const viralPacing = profile.viralVideoInsights?.pacingPatterns?.[0];
+  const visualAesthetic =
+    (profile.brandIdentity?.visualVibe || '').trim() || ctx.visualFramingGuidance;
+  const voiceDelivery =
+    (profile.brandIdentity?.toneOfVoice || '').trim() || ctx.voiceDnaSummary;
+  const framingParameters = buildGearAwareFramingSummary(gearFormat);
   return {
     id: `calibrated-dna-${profile.nichePresetId || 'custom'}`,
     name: `${nicheShort} Voice & Retention Blueprint`,
     sourceLabel: `Calibrated from ${ctx.creatorHandle} (${ctx.businessTypeLabel})`,
-    voiceTone: ctx.voiceDnaSummary,
+    voiceTone: voiceDelivery,
     pacingFormula:
       viralPacing ||
       `35–45 seconds (~95–120 spoken words). Six focused beats built around ${ctx.bottleneckLabel}: immediate contrast hook -> fast proof -> 3 crisp steps -> ${ctx.primaryGoalLabel} CTA.`,
@@ -1963,20 +2026,20 @@ export function buildPersonalizedStyleDNA(profile: CreatorProfile): StyleDNA {
       (ctx.provenHooks && ctx.provenHooks[0]) ||
       ctx.viralHookAngles?.[0]?.hookLine ||
       `Open directly on a clear ${nicheShort} contrast or misconception with zero intro filler.`,
-    visualSignature: ctx.visualFramingGuidance,
+    visualSignature: visualAesthetic,
     captionFormula: `Bold 1-line hook -> 3 concise ${nicheShort} takeaways -> ${ctx.ctaPlaybook}`,
-    defaultFraming: ctx.visualFramingGuidance,
+    defaultFraming: framingParameters,
     targetDurationSeconds: 40,
     targetWordRange: [90, 120],
     beatStructure: [
       {
         timeSegment: '0:00 – 0:04',
-        section: 'Visual Hook',
+        section: 'Opening Hook',
         purpose: `Stop the scroll with domain-native proof or tension for ${nicheShort}.`,
       },
       {
         timeSegment: '0:04 – 0:07',
-        section: 'Retention Hook',
+        section: 'Retention Bridge',
         purpose: ctx.retentionRule,
       },
       {
@@ -2271,7 +2334,7 @@ export function buildNicheBrandProfile(
       `${ctx.nicheLabel} Core Insights`,
       `Fixing ${ctx.bottleneckLabel}`,
       `${ctx.primaryGoalLabel} Playbooks`,
-      'Contrarian Niche Teardowns',
+      'Fresh Niche Teardowns',
     ],
     toneChillHype: 45,
     toneFilteredUnhinged: 32,
@@ -2303,11 +2366,11 @@ export function buildNicheBrandProfile(
     toneAttributes:
       profile.brandVoiceStyle.toneAttributes.length > 0
         ? profile.brandVoiceStyle.toneAttributes
-        : ['Direct', 'Practical', 'Clear'],
-    speakingStyle: profile.brandVoiceStyle.speakingCadence || SPEAKING_CADENCE_OPTIONS[0].label,
+        : ['Clear', 'Practical'],
+    speakingStyle: profile.brandVoiceStyle.speakingCadence || '',
     topPhrases: ctx.signaturePhrases,
-    targetAudience: profile.brandVoiceStyle.targetAudience || getNichePresetMeta(profile.nichePresetId).defaultAudience,
-    coreOffer: profile.brandVoiceStyle.coreOffer || getNichePresetMeta(profile.nichePresetId).defaultOffer,
+    targetAudience: profile.brandVoiceStyle.targetAudience || '',
+    coreOffer: profile.brandVoiceStyle.coreOffer || '',
     avoidRules: ctx.avoidList,
     sampleScripts: profile.brandVoiceStyle.writingSample
       ? [profile.brandVoiceStyle.writingSample]
@@ -2350,13 +2413,13 @@ export function sanitizeCreatorProfilePayload(raw: unknown): CreatorProfile {
     selectedNichePresetIds: rawSelectedIds,
     customNiches: rawCustomNiches,
   });
-  const niches = normalizeStringArrayField(obj.niches, nicheSel.selectedNiches, 8, 60);
+  const niches = normalizeStringArrayField(obj.niches, nicheSel.selectedNiches, 8, 180);
 
   const occupationsSkills = normalizeStringArrayField(
     obj.occupationsSkills ?? rawAiContext?.occupationsSkills,
     undefined,
     8,
-    60
+    160
   );
 
   const rawBiz = typeof obj.businessType === 'string' ? obj.businessType : '';
@@ -2369,7 +2432,7 @@ export function sanitizeCreatorProfilePayload(raw: unknown): CreatorProfile {
     obj.businessModels ?? rawAiContext?.businessModels,
     defaultBizLabel,
     6,
-    60
+    160
   );
 
   const rawGoal = typeof obj.primaryGrowthObjective === 'string' ? obj.primaryGrowthObjective : '';
@@ -2399,9 +2462,9 @@ export function sanitizeCreatorProfilePayload(raw: unknown): CreatorProfile {
 
   const normalizedVoices = normalizeStringArrayField(
     obj.brandVoices ?? rawVoice.toneAttributes ?? rawAiContext?.brandVoices,
-    ['Direct & Zero-Fluff'],
+    undefined,
     6,
-    60
+    120
   );
 
   const brandVoiceStyle: CreatorBrandVoiceStyle = {
@@ -2409,7 +2472,7 @@ export function sanitizeCreatorProfilePayload(raw: unknown): CreatorProfile {
     speakingCadence:
       typeof rawVoice.speakingCadence === 'string' && rawVoice.speakingCadence.trim()
         ? rawVoice.speakingCadence.trim().slice(0, 160)
-        : SPEAKING_CADENCE_OPTIONS[0].label,
+        : '',
     targetAudience:
       typeof rawVoice.targetAudience === 'string'
         ? rawVoice.targetAudience.trim().slice(0, 400)
@@ -2591,7 +2654,7 @@ export function sanitizeCreatorProfilePayload(raw: unknown): CreatorProfile {
     typeof rawRadar.nicheKey === 'string' &&
     rawRadar.nicheKey.trim()
       ? {
-          nicheLabel: rawRadar.nicheLabel.trim().slice(0, 120),
+          nicheLabel: rawRadar.nicheLabel.trim().slice(0, 180),
           nicheKey: rawRadar.nicheKey.trim().toLowerCase().slice(0, 80),
           voiceSummary:
             typeof rawRadar.voiceSummary === 'string'

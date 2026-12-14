@@ -100,10 +100,10 @@ export function clampCarouselSlideCount(value: number, fallback = 7): number {
 export const CAROUSEL_FRAMEWORKS: readonly CarouselFramework[] = [
   {
     id: 'life-to-lesson',
-    label: 'Life → Filmmaking Lesson',
-    tagline: 'Personal story, gym/travel milestone, or struggle turned into 3–5 practical takeaways',
+    label: 'Personal Story → Practical Lesson',
+    tagline: 'Real-life moment, milestone, or turning point turned into 3–5 practical takeaways',
     guide:
-      'Open with a candid personal moment or mindset shift (life, training, solo travel, late-night edits), then bridge naturally into concrete filmmaking/creative principles that viewers bookmark.',
+      'Open with a candid personal moment or shift from your work or daily life, then bridge naturally into concrete niche principles that viewers bookmark.',
     recommendedSlides: 7,
     slideMap: [
       '01 Cover Hook',
@@ -117,17 +117,17 @@ export const CAROUSEL_FRAMEWORKS: readonly CarouselFramework[] = [
   },
   {
     id: 'moody-bts',
-    label: 'Behind-the-Scenes & Process Breakdown',
+    label: 'Step-by-Step Mini Guide',
     tagline: 'Hero result → raw vs polished → exact steps, tools & repeatable workflow',
     guide:
-      'Lead with a finished result or proof frame that makes viewers ask how it was achieved, reveal the raw behind-the-scenes process, break down exact steps or variables, and finish with a repeatable checklist.',
+      'Lead with a finished result or proof frame that makes viewers ask how it was achieved, reveal the behind-the-scenes process, break down exact steps or variables, and finish with a repeatable checklist.',
     recommendedSlides: 8,
     slideMap: [
       '01 Result / Proof Cover Hook',
       '02 Before vs After Comparison',
       '03 Raw Behind-the-Scenes Process',
-      '04 Core Variable #1',
-      '05 Core Variable #2',
+      '04 Core Step #1',
+      '05 Core Step #2',
       '06 Tools & Setup Stack',
       '07 Step-by-Step Workflow Order',
       '08 Save This Playbook CTA',
@@ -135,13 +135,13 @@ export const CAROUSEL_FRAMEWORKS: readonly CarouselFramework[] = [
   },
   {
     id: 'contrarian-myth',
-    label: 'Contrarian Myth-Buster',
-    tagline: 'Call out one common industry mistake and lay out the exact fix slide-by-slide',
+    label: 'Common Mistake → Fix',
+    tagline: 'Call out one common mistake in your niche and lay out the exact fix slide-by-slide',
     guide:
-      'Hit a painful mistake people in your niche keep making, show clear visual or data proof of why it fails, then deliver 4 sharp fixes in punchy scannable slides.',
+      'Hit a painful mistake people in your niche keep making, show clear visual or real-world proof of why it fails, then deliver 3–4 sharp fixes in punchy scannable slides.',
     recommendedSlides: 7,
     slideMap: [
-      '01 Contrarian Cover',
+      '01 Mistake Hook Cover',
       '02 Why Most Attempts Fail',
       '03 Fix 01',
       '04 Fix 02',
@@ -199,10 +199,10 @@ export const CAROUSEL_TOPICS: readonly CarouselTopicCategory[] = [
     id: 'teaching',
     label: 'Teaching Something',
     shortLabel: 'Teaching',
-    tagline: 'Step-by-step frameworks, contrarian tutorials, checklists, and core domain lessons',
+    tagline: 'Step-by-step frameworks, mistake-to-fix tutorials, checklists, and core domain lessons',
     defaultFormat: 'contrarian-myth',
     promptHint:
-      'Teach one crystal-clear, bookmarkable skill in the creator’s niche with concrete numbers, rules, and common mistakes to avoid.',
+      'Teach one crystal-clear, bookmarkable skill in the creator’s niche with concrete steps, rules, and common mistakes to avoid.',
   },
   {
     id: 'showing',
@@ -424,7 +424,7 @@ export function createBlankCarouselDeck(
         : isCover
           ? 'Your Scroll-Stopping Cover Headline'
           : isLast
-            ? 'Save This Before Your Next Shoot'
+            ? 'Save This For Later'
             : `Key Takeaway ${String(num - 1).padStart(2, '0')}`,
       bodyCopy: isSingle
         ? 'Write 1–2 punchy lines on the frame and pair with the full story + takeaway list in your caption.'
@@ -432,17 +432,17 @@ export function createBlankCarouselDeck(
           ? 'Short 1-line teaser that makes them swipe to Slide 2.'
           : isLast
             ? ctaLine
-            : 'Write 1–2 punchy, zero-fluff sentences that deliver one clear visual or personal takeaway.',
+            : 'Write 1–2 clear, actionable sentences that deliver one practical takeaway.',
       visualDirection: isCover
-        ? `${defaultAspectRatio} high-contrast moody portrait or hero still with clean dark space for headline.`
+        ? `${defaultAspectRatio} clean hero photo or visual still with uncluttered space for headline.`
         : isLast
-          ? 'Clean dark frame grab from the final graded shot with subtle warm rim light.'
-          : 'Candid BTS photo, before/after frame grab, or camera/lighting detail still.',
+          ? 'Clean closing visual frame with high text contrast for your CTA.'
+          : 'Candid behind-the-scenes photo, before/after comparison, or clear process visual.',
       layoutCue: isSingle
         ? `${defaultAspectRatio} full-bleed hero still · bold focal headline + clean CTA line`
         : isCover
-          ? `${defaultAspectRatio} full-bleed dark still · bottom-left bold headline`
-          : `${defaultAspectRatio} darkroom frame · top tag + lower-third readable copy`,
+          ? `${defaultAspectRatio} full-bleed cover still · clear focal headline`
+          : `${defaultAspectRatio} clean slide · top tag + readable lower-third copy`,
     };
   });
 

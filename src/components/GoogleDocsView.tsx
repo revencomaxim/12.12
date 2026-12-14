@@ -77,10 +77,13 @@ export const GoogleDocsView: React.FC<GoogleDocsViewProps> = ({
     [savedScripts, referenceScripts]
   );
 
-  const selectedScript = useMemo(
-    () => allScripts.find((s) => s.id === selectedScriptId) ?? allScripts[0] ?? null,
-    [allScripts, selectedScriptId]
-  );
+  const selectedScript = useMemo(() => {
+    if (selectedScriptId) {
+      const explicit = allScripts.find((s) => s.id === selectedScriptId);
+      if (explicit) return explicit;
+    }
+    return savedScripts[0] ?? null;
+  }, [allScripts, savedScripts, selectedScriptId]);
 
   // Create New Doc state
   const [customDocTitle, setCustomDocTitle] = useState('');

@@ -1118,12 +1118,12 @@ export function convertBoardOutputToScriptBlueprint(params: {
     targetLength: '~40 seconds',
     goal: clampText(units[0] || cleanTitle, 320),
     studioSetup: {
-      framingAndLighting: 'Chest-up talking head anchor with moody directional key light.',
-      bRollNeeded: 'Screen captures, visual proof shots, and quick behind-the-scenes cutaways.',
+      framingAndLighting: 'Clean, well-lit framing tailored to your setup and environment.',
+      bRollNeeded: 'Visual proof shots, close-ups, and step-by-step cutaways.',
     },
     timeline,
     caption: clampText(
-      `${cleanTitle}\n\nSave this breakdown for your next shoot.\n\n#${brandSlug} #contentcreator`,
+      `${cleanTitle}\n\nSave this breakdown to revisit later.\n\n#${brandSlug} #contentcreator`,
       1800
     ),
     source: 'generated',
@@ -4328,8 +4328,8 @@ export function parseStructuredAiReply(rawText: string): ParsedStructuredAiReply
       continue;
     }
 
-    // Markdown Heading (`#`, `##`, `###`, `####`) OR standalone bold section title like `**Post 1 — Monday**`
-    const isMarkdownHeading = /^#{1,4}\s+.+/.test(trimmed);
+    // Markdown Heading (`#` through `######`) OR standalone bold section title like `**Post 1 — Monday**`
+    const isMarkdownHeading = /^#{1,6}\s+.+/.test(trimmed);
     const isStandaloneSectionHeader =
       !isMarkdownHeading &&
       /^(?:\*\*)?(?:Post\s+\d+|Day\s+\d+|Step\s+\d+|Slide\s+\d+|Phase\s+\d+)(?:\s*[—–\-:]\s*.+)(?:\*\*)?$/i.test(
@@ -4381,11 +4381,13 @@ export function parseStructuredAiReply(rawText: string): ParsedStructuredAiReply
 
     // Regular paragraph line (may also be a `**Title:** Value` key-value line!)
     flushBullets();
-    const { label, body } = extractKeyValueFromLine(trimmed);
+    const cleanedLine = trimmed.replace(/^#{1,6}\s*/, '');
+    if (!cleanedLine) continue;
+    const { label, body } = extractKeyValueFromLine(cleanedLine);
     if (label) {
       targetBlocks().push({ kind: 'paragraph', label, text: body });
     } else {
-      targetBlocks().push({ kind: 'paragraph', text: trimmed });
+      targetBlocks().push({ kind: 'paragraph', text: cleanedLine });
     }
   }
 
@@ -4396,6 +4398,18 @@ export function parseStructuredAiReply(rawText: string): ParsedStructuredAiReply
       language: codeLang,
       code: codeLines.join('\n'),
     });
+  }
+
+  // Pass 4 Hygiene: prevent mixed card numbering like `01, 02, BEAT 1, BEAT 2, 05, 06`.
+  // If only a subset of sections carry custom badges (e.g. BEAT 1 / BEAT 2 amidst numbered cards),
+  // clear those partial badges so every section renders consistent sequential 01, 02, 03... numbering.
+  if (sections.length > 1) {
+    const badgedCount = sections.filter((s) => Boolean(s.badge)).length;
+    if (badgedCount > 0 && badgedCount < sections.length) {
+      for (const sec of sections) {
+        delete sec.badge;
+      }
+    }
   }
 
   return { introBlocks, sections };

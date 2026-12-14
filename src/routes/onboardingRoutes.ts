@@ -434,17 +434,17 @@ export function createOnboardingRouter(deps: OnboardingRouterDeps) {
 Go FAR beyond keyword stuffing: thoughtfully synthesize HOW this creator's multiple niches, occupations/skills, brand voices, business models, goals, and past viral winners reinforce each other naturally.
 
 CREATOR MULTI-DIMENSIONAL PROFILE:
-- Instagram Handle: ${baseProfile.instagramHandle || '@creator (fresh account)'}
+- Instagram Handle: ${baseProfile.instagramHandle || '(not provided yet)'}
 - Combined Niches / Industries: ${selectedNichesList.join(' + ')} (Primary category: ${preset.label})
-- Occupations & Skill Stack: ${occupationsList.length > 0 ? occupationsList.join(' + ') : 'Creator / Practitioner'}
+- Occupations & Skill Stack: ${occupationsList.length > 0 ? occupationsList.join(' + ') : '(not specified — do NOT invent any job title or credential)'}
 - Business Models: ${businessModelsList.join(' + ')}
-- Brand Voices & Tone Blend: ${brandVoicesList.join(' + ')}
-- Speaking & Writing Cadence: ${baseProfile.brandVoiceStyle.speakingCadence}
+- Brand Voices & Tone Blend: ${brandVoicesList.length > 0 ? brandVoicesList.join(' + ') : '(not specified — stay warm, clear, and domain-authentic)'}
+- Speaking & Writing Cadence: ${baseProfile.brandVoiceStyle.speakingCadence || '(not specified — keep pacing natural to the niche)'}
 - Primary Growth Objective: ${baseProfile.aiContext.primaryGoalLabel}
 - Target Milestone: ${baseProfile.targetFollowersMilestone}
 - Weekly Publishing Cadence: ${baseProfile.weeklyCadence}
-- Target Audience: ${baseProfile.brandVoiceStyle.targetAudience || preset.defaultAudience}
-- Core Offer / Monetization: ${baseProfile.brandVoiceStyle.coreOffer || preset.defaultOffer}
+- Target Audience: ${baseProfile.brandVoiceStyle.targetAudience || '(not specified — infer gently from the niche only)'}
+- Core Offer / Monetization: ${baseProfile.brandVoiceStyle.coreOffer || '(not specified — do NOT invent agency retainers, courses, or paid offers)'}
 - Current #1 Content Bottleneck: ${baseProfile.aiContext.bottleneckLabel}
 ${
   baseProfile.brandVoiceStyle.writingSample
@@ -457,16 +457,18 @@ ${viralBlock}
 INSPECTED LINKS & SIGNALS:
 ${linksBlock}
 
-CRITICAL SYNTHESIS RULES:
-1. Write a cohesive \`strategicBlendNarrative\` (2–3 natural sentences) explaining how their unique intersection of niches, skills, and voices creates an unfair content advantage—never awkwardly listing keywords.
-2. Every word, hook angle, visual idea, and retention rule MUST be 100% native to "${selectedNichesList.join(' + ')}".
-3. ${
+CRITICAL SYNTHESIS & STRICT GROUNDING RULES:
+1. STRICT FACTUAL GROUNDING: Base EVERY sentence strictly on the user-provided niche, skills, audience, offer, tone, and constraints above. NEVER invent biographical details, job titles, or credentials (e.g., never call someone an "elementary educator", "former agency owner", or "coach" unless they explicitly entered it). NEVER fabricate unsupported statistical claims or dramatic percentages (e.g., "cutting lifespan in half", "92% fail") unless the user provided that exact stat.
+2. TONE FIDELITY: Match ONLY the user's selected brand voices. Do NOT default to "contrarian", "sharp", or aggressive debate framing unless the user explicitly selected a contrarian tone.
+3. Write a cohesive \`strategicBlendNarrative\` (2–3 natural sentences) explaining how their unique intersection of niches, skills, and voices creates a natural content edge—never awkwardly listing keywords and never fabricating unprovided offers.
+4. Every word, hook angle, visual idea, and retention rule MUST be 100% native to "${selectedNichesList.join(' + ')}".
+5. ${
           !includesFilmmaking
             ? 'STRICTLY FORBIDDEN: Never mention camera shutter speed, 24fps/60fps, DaVinci Resolve, lighting kits, or gym filmmaking because filmmaking is NOT one of the creator’s selected industries.'
             : 'Filmmaking IS part of this creator’s identity: blend practical visual craft naturally with their other selected industries and skills.'
         }
-4. If proven viral patterns are provided above, build the 3 \`viralHookAngles\` directly on top of those proven audience triggers and hooks!
-5. Zero robotic AI buzzwords ("unlock", "elevate", "game-changer", "delve", "tapestry").`;
+6. If proven viral patterns are provided above, build the 3 \`viralHookAngles\` directly on top of those proven audience triggers and hooks!
+7. Zero robotic AI buzzwords ("unlock", "elevate", "game-changer", "delve", "tapestry").`;
 
         const synthesisSchema: Record<string, unknown> = {
           type: Type.OBJECT,

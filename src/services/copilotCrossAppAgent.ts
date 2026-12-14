@@ -42,6 +42,7 @@ import {
 import type { ProductionFormat } from '../types/script.ts';
 import { ALL_PRODUCTION_FORMATS } from '../utils/productionFormatUtils.ts';
 import { searchVaultHooks, VAULT_HOOK_CATEGORIES } from '../data/vaultHookBank.ts';
+import { classifyScriptWriteIntent } from '../utils/agentWriteGuard.ts';
 
 export interface CopilotStructuredMutation {
   id: string;
@@ -229,20 +230,15 @@ export const CROSS_APP_COPILOT_TOOL_DECLARATIONS: FunctionDeclaration[] = [
 
   // CREATE / UPDATE TOOLS
   {
-    name: 'create_or_update_script',
+    name: 'create_script',
     description:
-      'Creates a new Voice-DNA beat-by-beat script in Script Studio or updates an existing script (such as tightening a specific beat/scene or writing a script matching an open Visual Blueprint’s exact cuts). Note: overwriting a finalized script (stage="shot"|"edited"|"posted") requires user confirmation first.',
+      'Creates a BRAND-NEW Voice-DNA beat-by-beat script in Script Studio ONLY when the user explicitly asks to create or save a new script. NEVER call this for conversational hook/CTA brainstorming, ideas, or when the user says not to create a script. Always creates a new script with a fresh ID and never modifies any existing script.',
     parameters: {
       type: Type.OBJECT,
       properties: {
-        scriptId: {
-          type: Type.STRING,
-          description:
-            'Existing script ID if updating an open script; omit or pass "new" to create a new script.',
-        },
         title: {
           type: Type.STRING,
-          description: 'Punchy, scroll-stopping title for the script.',
+          description: 'Punchy, scroll-stopping title for the new script.',
         },
         targetLength: {
           type: Type.STRING,
@@ -300,6 +296,82 @@ export const CROSS_APP_COPILOT_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         },
       },
       required: ['title', 'beats'],
+    },
+  },
+  {
+    name: 'update_script',
+    description:
+      'Updates an EXISTING script in Script Studio ONLY when the user explicitly names that existing script AND explicitly asks to edit, modify, tighten, or rewrite it. NEVER call this for general drafting or without an explicit user-named target script. Overwriting a finalized script (stage="shot"|"edited"|"posted") requires user confirmation first.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        targetScriptId: {
+          type: Type.STRING,
+          description: 'Exact ID of the existing script explicitly named by the user.',
+        },
+        targetScriptTitle: {
+          type: Type.STRING,
+          description: 'Exact title of the existing script explicitly named by the user.',
+        },
+        title: {
+          type: Type.STRING,
+          description: 'Updated or preserved title for the target script.',
+        },
+        targetLength: {
+          type: Type.STRING,
+          description: 'Target duration label such as "25s", "30s", "40s", or "60s".',
+        },
+        episodeGoal: {
+          type: Type.STRING,
+          description: '1-sentence core goal and viewer payoff.',
+        },
+        productionFormat: {
+          type: Type.STRING,
+          description:
+            'Execution format matching the content type: "cinematic_visual", "voiceover_broll", "talking_head", "text_over_broll", or "custom_plan".',
+        },
+        beats: {
+          type: Type.ARRAY,
+          description: 'Complete updated beat-by-beat timeline for the explicitly named target script.',
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              beatNumber: { type: Type.INTEGER, description: '1-indexed beat/scene number' },
+              timeRange: { type: Type.STRING, description: 'Timestamp range e.g. "0-3s" or "3-7s"' },
+              onScreenText: {
+                type: Type.STRING,
+                description: 'Punchy 2-6 word on-screen hook or caption text',
+              },
+              spokenLine: {
+                type: Type.STRING,
+                description: 'Spoken line or voiceover',
+              },
+              visualCue: {
+                type: Type.STRING,
+                description: 'Exact camera framing, angle, movement, and action cue',
+              },
+              cameraAndFraming: {
+                type: Type.STRING,
+                description: 'Camera framing, lens, angle, and movement',
+              },
+              actionAndLighting: {
+                type: Type.STRING,
+                description: 'Subject motion, practical lighting contrast, and mood',
+              },
+              audioOrCutCue: {
+                type: Type.STRING,
+                description: 'Sound design hit, ambient cue, music beat, or match-cut trigger',
+              },
+              voiceover: {
+                type: Type.STRING,
+                description: 'Off-camera narration line when format is voiceover_broll',
+              },
+            },
+            required: ['beatNumber', 'timeRange', 'onScreenText', 'spokenLine', 'visualCue'],
+          },
+        },
+      },
+      required: ['targetScriptId', 'title', 'beats'],
     },
   },
   {
@@ -528,6 +600,14 @@ export function describeCopilotToolStep(
       return `Searching live web trends for "${String(args.query || 'creator hooks').slice(0, 40)}"`;
     case 'search_vault_hooks':
       return `Searching 210-Hook Vault Bank${args.category ? ` (${String(args.category).slice(0, 28)})` : ''}${args.productionFormat ? ` · ${String(args.productionFormat)}` : ''}`;
+    case 'create_script': {
+      const beatCount = Array.isArray(args.beats) ? args.beats.length : 0;
+      return `Creating New Voice-DNA Script "${String(args.title || 'New Script').slice(0, 36)}"${beatCount ? ` (${beatCount} beats)` : ''}`;
+    }
+    case 'update_script': {
+      const beatCount = Array.isArray(args.beats) ? args.beats.length : 0;
+      return `Updating Script "${String(args.targetScriptTitle || args.title || 'Script').slice(0, 36)}"${beatCount ? ` (${beatCount} beats)` : ''}`;
+    }
     case 'create_or_update_script': {
       const beatCount = Array.isArray(args.beats) ? args.beats.length : 0;
       const isUpdate = Boolean(args.scriptId && args.scriptId !== 'new');
@@ -843,25 +923,48 @@ export async function executeCrossAppCopilotTurn(
 
         case 'list_projects_and_blueprints': {
           const snap = input.workspaceSnapshotData || {};
-          const scripts = Array.isArray(snap.savedScripts)
-            ? snap.savedScripts.map((s: any) => ({
+          const canonical = snap.canonicalWorkspaceSnapshot || null;
+          const canonicalScriptItems = Array.isArray(canonical?.scripts?.items) ? canonical.scripts.items : [];
+          const activeScriptId = canonical?.scripts?.activeScriptId || null;
+          const scripts = canonicalScriptItems.length > 0
+            ? canonicalScriptItems.map((s: any) => ({
                 id: s.id,
                 title: s.title,
                 targetLength: s.targetLength,
-                stage: s.stage || 'scripted',
-                beatCount: Array.isArray(s.timeline) ? s.timeline.length : 0,
+                pipelineStage: s.pipelineStage || 'scripted',
+                stage: s.pipelineStage || 'scripted',
+                beatCount: s.beatCount || 0,
+                beat0Hook: s.beat0Hook || '',
+                isActive: Boolean(activeScriptId && s.id === activeScriptId),
               }))
-            : activeView?.activeScript
-              ? [
-                  {
-                    id: activeView.activeScript.id,
-                    title: activeView.activeScript.title,
-                    targetLength: activeView.activeScript.targetLength,
-                    stage: activeView.activeScript.stage,
-                    beatCount: activeView.activeScript.beatCount,
-                  },
-                ]
-              : [];
+            : Array.isArray(snap.savedScripts)
+              ? snap.savedScripts.map((s: any) => ({
+                  id: s.id,
+                  title: s.title,
+                  targetLength: s.targetLength,
+                  pipelineStage: s.stage || s.productionStage || 'scripted',
+                  stage: s.stage || 'scripted',
+                  beatCount: Array.isArray(s.timeline) ? s.timeline.length : 0,
+                  beat0Hook: Array.isArray(s.timeline)
+                    ? String(s.timeline[0]?.spokenScript || s.timeline[0]?.onScreenText || '').slice(0, 320)
+                    : '',
+                }))
+              : activeView?.activeScript
+                ? [
+                    {
+                      id: activeView.activeScript.id,
+                      title: activeView.activeScript.title,
+                      targetLength: activeView.activeScript.targetLength,
+                      pipelineStage: activeView.activeScript.stage,
+                      stage: activeView.activeScript.stage,
+                      beatCount: activeView.activeScript.beatCount,
+                      beat0Hook:
+                        activeView.activeScript.beats?.[0]?.spokenLine ||
+                        activeView.activeScript.beats?.[0]?.onScreenText ||
+                        '',
+                    },
+                  ]
+                : [];
 
           const blueprints = activeView?.activeVisualBlueprint
             ? [
@@ -891,10 +994,21 @@ export async function executeCrossAppCopilotTurn(
                 ]
               : [];
 
+          const notes = Array.isArray(canonical?.notes?.items) ? canonical.notes.items : [];
+          const calendarTasks = Array.isArray(canonical?.calendar?.items) ? canonical.calendar.items : [];
+          const storeHealth = canonical?.storeHealth || undefined;
+          const filmingSchedule = canonical?.filmingSchedule || undefined;
+          const pipelineByStage = canonical?.pipeline?.byStage || undefined;
+
           return {
             ok: true,
-            label: `Listed ${scripts.length} scripts, ${blueprints.length} blueprints, ${carousels.length} carousels`,
+            label: `Listed ${scripts.length} scripts, ${notes.length} notes, ${calendarTasks.length} calendar tasks, ${carousels.length} carousels`,
             scripts,
+            notes,
+            calendarTasks,
+            pipelineByStage,
+            filmingSchedule,
+            storeHealth,
             visualBlueprints: blueprints,
             carousels,
           };
@@ -932,17 +1046,75 @@ export async function executeCrossAppCopilotTurn(
               boards: stripBase64FromPayload(boards),
             };
           }
-          const activeScript = activeView?.activeScript;
+          const snap = input.workspaceSnapshotData || {};
+          const savedScripts: any[] = Array.isArray(snap.savedScripts) ? snap.savedScripts : [];
+          const canonicalScripts: any[] = Array.isArray(snap.canonicalWorkspaceSnapshot?.scripts?.items)
+            ? snap.canonicalWorkspaceSnapshot.scripts.items
+            : [];
+          const requestedTarget = typeof args.targetId === 'string' ? args.targetId.trim().toLowerCase() : '';
+
+          if (requestedTarget) {
+            const matchedSaved = savedScripts.find(
+              (s) =>
+                String(s.id || '').toLowerCase() === requestedTarget ||
+                String(s.title || '').toLowerCase().includes(requestedTarget)
+            );
+            if (matchedSaved) {
+              return {
+                ok: true,
+                label: `Read Script "${matchedSaved.title}"`,
+                script: stripBase64FromPayload(matchedSaved),
+                assetLink: {
+                  kind: 'script',
+                  id: matchedSaved.id,
+                  label: `Open "${matchedSaved.title}"`,
+                  targetView: 'studio',
+                },
+              };
+            }
+            const matchedCanonical = canonicalScripts.find(
+              (s) =>
+                String(s.id || '').toLowerCase() === requestedTarget ||
+                String(s.title || '').toLowerCase().includes(requestedTarget)
+            );
+            if (matchedCanonical) {
+              return {
+                ok: true,
+                label: `Read Script "${matchedCanonical.title}"`,
+                script: stripBase64FromPayload(matchedCanonical),
+                assetLink: {
+                  kind: 'script',
+                  id: matchedCanonical.id,
+                  label: `Open "${matchedCanonical.title}"`,
+                  targetView: 'studio',
+                },
+              };
+            }
+            const availableTitles = (canonicalScripts.length > 0 ? canonicalScripts : savedScripts)
+              .map((s) => String(s.title || '').trim())
+              .filter(Boolean);
+            return {
+              ok: false,
+              error: `No saved script matching "${args.targetId}" exists in Script Studio.`,
+              availableScriptTitles: availableTitles,
+              hint:
+                availableTitles.length > 0
+                  ? `Tell the user honestly that "${args.targetId}" was not found and list the saved scripts that DO exist: ${availableTitles.join(', ')}. Never claim the library is empty or fabricate a script.`
+                  : 'Tell the user honestly that no matching script exists.',
+            };
+          }
+
+          const activeScript = activeView?.activeScript || savedScripts[0] || canonicalScripts[0] || null;
           if (!activeScript) {
             return {
               ok: false,
-              error: 'No active Script found in activeViewContext.',
-              hint: 'Call create_or_update_script to create a new script draft.',
+              error: 'No saved Script found in Script Studio.',
+              hint: 'Respond in chat or call create_script ONLY if the user explicitly asked to create a new script.',
             };
           }
           return {
             ok: true,
-            label: `Read active Script "${activeScript.title}" (${activeScript.beatCount} beats)`,
+            label: `Read Script "${activeScript.title}"`,
             script: stripBase64FromPayload(activeScript),
             assetLink: {
               kind: 'script',
@@ -1010,32 +1182,118 @@ export async function executeCrossAppCopilotTurn(
           };
         }
 
+        case 'create_script':
+        case 'update_script':
         case 'create_or_update_script': {
           const title = String(args.title || '').trim();
           const rawBeats = Array.isArray(args.beats) ? args.beats : [];
           if (!title || rawBeats.length === 0) {
             return {
               ok: false,
-              error: 'create_or_update_script requires a non-empty "title" and at least 1 item in "beats".',
+              error: `${toolName} requires a non-empty "title" and at least 1 item in "beats".`,
               hint: 'Provide "title" and a "beats" array with beatNumber, timeRange, onScreenText, spokenLine, and visualCue.',
             };
           }
 
-          const requestedScriptId =
-            typeof args.scriptId === 'string' && args.scriptId.trim() && args.scriptId !== 'new'
-              ? args.scriptId.trim()
-              : undefined;
+          // Collect known workspace scripts for strict explicit-target verification
+          const snapshotScripts: Array<{ id: string; title: string; stage?: string; beatCount?: number }> = [];
+          if (Array.isArray(input.workspaceSnapshotData?.savedScripts)) {
+            for (const s of input.workspaceSnapshotData.savedScripts as any[]) {
+              if (s && typeof s.id === 'string' && typeof s.title === 'string') {
+                snapshotScripts.push({
+                  id: s.id,
+                  title: s.title,
+                  stage: typeof s.stage === 'string' ? s.stage : s.productionStage,
+                  beatCount: Array.isArray(s.timeline) ? s.timeline.length : 0,
+                });
+              }
+            }
+          }
+          if (
+            activeView?.activeScript &&
+            !snapshotScripts.some((s) => s.id === activeView.activeScript!.id)
+          ) {
+            snapshotScripts.push({
+              id: activeView.activeScript.id,
+              title: activeView.activeScript.title,
+              stage: activeView.activeScript.stage,
+              beatCount: activeView.activeScript.beatCount,
+            });
+          }
 
-          const existingScript =
-            requestedScriptId && activeView?.activeScript?.id === requestedScriptId
-              ? activeView.activeScript
-              : null;
+          const writeIntent = classifyScriptWriteIntent(
+            input.userPromptText || '',
+            snapshotScripts
+          );
+
+          // 1. Strict READ-ONLY DEFAULT: conversational drafting / hooks / CTAs / "do NOT create a script" NEVER write to Script Studio
+          if (writeIntent.mode === 'read_only' && args.confirmedByUser !== true) {
+            return {
+              ok: false,
+              blockedReadOnly: true,
+              error: `Blocked workspace script write: ${writeIntent.reason}`,
+              hint: 'Respond directly in chat with the full hooks, CTA, or draft text ONLY. Do not create or modify any Script Studio record — the user can click "Save as New Draft" if they want to save it.',
+            };
+          }
+
+          // 2. Strict create_script vs update_script separation
+          const isExplicitUpdateTool =
+            toolName === 'update_script' ||
+            (toolName === 'create_or_update_script' &&
+              typeof args.scriptId === 'string' &&
+              args.scriptId.trim() !== '' &&
+              args.scriptId !== 'new');
+
+          let resolvedExistingTarget: { id: string; title: string; stage?: string; beatCount?: number } | null =
+            null;
+          let shouldUpdateExisting = false;
+
+          if (toolName === 'create_script') {
+            // create_script NEVER overwrites an existing script (ignores any scriptId/activeScriptId)
+            shouldUpdateExisting = false;
+          } else if (isExplicitUpdateTool) {
+            if (writeIntent.mode !== 'update_existing' && args.confirmedByUser !== true) {
+              // Guard: NEVER silently overwrite activeScriptId when user didn't explicitly name it + ask to edit it
+              if (writeIntent.mode === 'create_new') {
+                shouldUpdateExisting = false;
+              } else {
+                return {
+                  ok: false,
+                  blockedReadOnly: true,
+                  error:
+                    'Blocked script overwrite: update_script requires the user to explicitly name an existing script and ask to edit it.',
+                  hint: 'Respond in chat only, or ask which script to edit without modifying any existing script.',
+                };
+              }
+            } else {
+              const requestedId = String(args.targetScriptId || args.scriptId || '').trim();
+              const matchedByIntent = writeIntent.matchedScript
+                ? snapshotScripts.find((s) => s.id === writeIntent.matchedScript!.id) || null
+                : null;
+              const matchedById = requestedId
+                ? snapshotScripts.find((s) => s.id === requestedId) || null
+                : null;
+              // Prefer the script explicitly named in the user prompt over any guessed activeScriptId
+              resolvedExistingTarget = matchedByIntent || (args.confirmedByUser === true ? matchedById : null);
+              if (!resolvedExistingTarget) {
+                return {
+                  ok: false,
+                  blockedReadOnly: true,
+                  error:
+                    'Blocked script overwrite: target script was not explicitly named by the user.',
+                  hint: 'Respond in chat only without modifying existing scripts.',
+                };
+              }
+              shouldUpdateExisting = true;
+            }
+          }
 
           const isFinalizedStage =
-            existingScript &&
-            (existingScript.stage === 'shot' ||
-              existingScript.stage === 'edited' ||
-              existingScript.stage === 'posted');
+            shouldUpdateExisting &&
+            resolvedExistingTarget &&
+            (resolvedExistingTarget.stage === 'shot' ||
+              resolvedExistingTarget.stage === 'edited' ||
+              resolvedExistingTarget.stage === 'posted');
 
           const rawFmt = String(args.productionFormat || '').trim() as ProductionFormat;
           const resolvedFormat: ProductionFormat | undefined = ALL_PRODUCTION_FORMATS.includes(rawFmt)
@@ -1068,17 +1326,18 @@ export async function executeCrossAppCopilotTurn(
                 : '30s')
           ).slice(0, 20);
 
-          if (isFinalizedStage && args.confirmedByUser !== true) {
+          if (isFinalizedStage && resolvedExistingTarget && args.confirmedByUser !== true) {
             const confirmId = `confirm-overwrite-script-${Date.now()}`;
             pendingConfirmations.push({
               id: confirmId,
-              toolName: 'create_or_update_script',
-              title: `Overwrite Finalized Script "${existingScript.title}"?`,
-              description: `This script is marked as "${existingScript.stage.toUpperCase()}". Confirm to overwrite its ${existingScript.beatCount} beats, or Cancel to keep it untouched.`,
-              targetId: existingScript.id,
-              targetTitle: existingScript.title,
+              toolName: 'update_script',
+              title: `Overwrite Finalized Script "${resolvedExistingTarget.title}"?`,
+              description: `This script is marked as "${String(resolvedExistingTarget.stage || '').toUpperCase()}". Confirm to overwrite its ${resolvedExistingTarget.beatCount || 0} beats, or Cancel to keep it untouched.`,
+              targetId: resolvedExistingTarget.id,
+              targetTitle: resolvedExistingTarget.title,
               payload: {
-                scriptId: existingScript.id,
+                targetScriptId: resolvedExistingTarget.id,
+                scriptId: resolvedExistingTarget.id,
                 title,
                 targetLength,
                 ...(resolvedFormat ? { productionFormat: resolvedFormat } : {}),
@@ -1089,12 +1348,14 @@ export async function executeCrossAppCopilotTurn(
             return {
               ok: true,
               requiresConfirmation: true,
-              label: `Waiting for confirmation before overwriting finalized script "${existingScript.title}"`,
-              message: `Paused overwrite of finalized script "${existingScript.title}" (stage: ${existingScript.stage}). Rendered an inline Confirm / Cancel card in chat.`,
+              label: `Waiting for confirmation before overwriting finalized script "${resolvedExistingTarget.title}"`,
+              message: `Paused overwrite of finalized script "${resolvedExistingTarget.title}" (stage: ${resolvedExistingTarget.stage}). Rendered an inline Confirm / Cancel card in chat.`,
             };
           }
 
-          const finalScriptId = requestedScriptId || `script-agent-${Date.now()}`;
+          const finalScriptId = shouldUpdateExisting && resolvedExistingTarget
+            ? resolvedExistingTarget.id
+            : `script-agent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
           const scriptPayload = {
             id: finalScriptId,
             title,
@@ -1110,12 +1371,12 @@ export async function executeCrossAppCopilotTurn(
             kind: 'upsert_script',
             title,
             targetId: finalScriptId,
-            isUpdate: Boolean(requestedScriptId),
+            isUpdate: shouldUpdateExisting,
             scriptPayload,
             assetLink: {
               kind: 'script',
               id: finalScriptId,
-              label: `${requestedScriptId ? 'Updated' : 'Created'} Script: "${title}" (${normalizedBeats.length} beats)`,
+              label: `${shouldUpdateExisting ? 'Updated' : 'Created'} Script: "${title}" (${normalizedBeats.length} beats)`,
               targetView: 'studio',
             },
           };
@@ -1123,7 +1384,7 @@ export async function executeCrossAppCopilotTurn(
 
           return {
             ok: true,
-            label: `${requestedScriptId ? 'Updated' : 'Drafted'} Voice-DNA Script "${title}" (${normalizedBeats.length} beats)`,
+            label: `${shouldUpdateExisting ? 'Updated' : 'Created'} Voice-DNA Script "${title}" (${normalizedBeats.length} beats)`,
             scriptId: finalScriptId,
             title,
             beatCount: normalizedBeats.length,
@@ -1216,17 +1477,17 @@ export async function executeCrossAppCopilotTurn(
             assetLink: {
               kind: 'stories',
               id: storiesId,
-              label: `Open Story Sequence: "${title}" (${frames.length} frames)`,
-              targetView: 'aiboard',
+              label: `Open Story Sequence: "${title}" (${frames.length} frames) in Quick IG Stories`,
+              targetView: 'quick-ig-stories',
             },
           };
           mutations.push(mutation);
 
           return {
             ok: true,
-            label: `Drafted ${frames.length}-frame Instagram Story sequence "${title}"`,
-            storiesId,
+            label: `Saved ${frames.length}-frame Instagram Story sequence "${title}" to Quick IG Stories`,
             frameCount: frames.length,
+            savedLocation: 'Quick IG Stories',
             assetLink: mutation.assetLink,
           };
         }

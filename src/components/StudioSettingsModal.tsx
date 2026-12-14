@@ -1795,7 +1795,7 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
               type="text"
               value={settings.cameraGear || ''}
               onChange={(e) => updateField('cameraGear', e.target.value)}
-              placeholder="e.g., Sony FX3 + 24mm f/1.4 GM, tripod, compact RGB tube light"
+              placeholder="e.g., Phone on tripod, window light, clip-on mic"
               className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
             />
           </section>

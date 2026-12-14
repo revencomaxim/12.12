@@ -550,7 +550,7 @@ export const DailyInstagramPulsePanel: React.FC<DailyInstagramPulsePanelProps> =
                     setEmptyHandleError(null);
                   }
                 }}
-                placeholder="e.g. @alex.films or https://www.instagram.com/alex.films/"
+                placeholder="e.g. @yourhandle or https://www.instagram.com/yourhandle/"
                 className="w-full min-w-0 bg-transparent py-2 text-base sm:text-[13px] font-medium text-[#F1F5F6] placeholder:text-[#5F7785] focus:outline-none"
               />
               {igReelsGridUrl && (

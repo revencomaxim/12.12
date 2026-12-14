@@ -308,7 +308,7 @@ export function buildScriptToCarouselPayload(
       script.studioSetup?.bRollNeeded?.trim() ||
       script.timeline.map((b) => b.visualCue).filter(Boolean).slice(0, 4).join('; ') ||
       '4:5 visual frame grabs & before/after stills for this carousel',
-    saveTrigger: 'Bookmark this step-by-step checklist before your next shoot',
+    saveTrigger: 'Bookmark this step-by-step checklist to revisit later',
     formatLabel: 'Repurposed from Reel Script',
     slideCount: requestedSlides,
   };

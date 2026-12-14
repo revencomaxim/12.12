@@ -41,7 +41,7 @@ const SUPABASE_AUTH_STORAGE_KEY_PATTERN =
   /^sb-.*-auth-token|^supabase\.auth\.token$/i;
 
 const PRIVATE_USER_STORAGE_KEY_PATTERN =
-  /^(cutline_|youtumax_|mr_|sb-|supabase\.auth\.token$|ytm_google_redirect_pending)/i;
+  /^(ytm:v3:|cutline_|youtumax_|mr_|ytm_|sb-|supabase\.auth\.token$|ytm_google_redirect_pending)/i;
 
 export interface MinimalWebStorage {
   length: number;
@@ -290,12 +290,32 @@ export function parsePendingRedirect(
   }
 }
 
+export function isAuthRateLimitError(error: unknown): boolean {
+  const code = extractAuthErrorCode(error).toLowerCase();
+  const rawMessage = extractAuthErrorMessage(error).toLowerCase();
+  const status =
+    error && typeof error === 'object' && 'status' in error
+      ? Number((error as { status?: unknown }).status)
+      : NaN;
+  return (
+    status === 429 ||
+    code === 'over_email_send_rate_limit' ||
+    code === 'over_request_rate_limit' ||
+    code === 'auth/too-many-requests' ||
+    rawMessage.includes('over_email_send_rate_limit') ||
+    rawMessage.includes('email rate limit') ||
+    rawMessage.includes('too many requests') ||
+    rawMessage.includes('rate limit exceeded') ||
+    rawMessage.includes('for security purposes, you can only request this after')
+  );
+}
+
 export function formatSupabaseAuthErrorMessage(
   error: unknown,
   context: 'google' | 'email' = 'email',
   options?: { inIframe?: boolean }
 ): string {
-  const code = extractAuthErrorCode(error);
+  const code = extractAuthErrorCode(error).toLowerCase();
   const rawMessage = extractAuthErrorMessage(error);
   const lowerRaw = rawMessage.toLowerCase();
 
@@ -312,6 +332,10 @@ export function formatSupabaseAuthErrorMessage(
 
   if (isPopupClosedByUserError(error)) {
     return 'Google sign-in window was closed before completing.';
+  }
+
+  if (isAuthRateLimitError(error)) {
+    return 'Too many confirmation emails were sent recently. Wait a few minutes before trying again, or switch to Sign In if you already created an account.';
   }
 
   if (
@@ -332,11 +356,15 @@ export function formatSupabaseAuthErrorMessage(
   if (lowerRaw.includes('password should be at least') || lowerRaw.includes('weak_password')) {
     return 'Password must be at least 6 characters long.';
   }
-  if (lowerRaw.includes('unable to validate email address') || lowerRaw.includes('invalid email')) {
-    return 'Please enter a valid email address.';
-  }
-  if (lowerRaw.includes('email rate limit') || lowerRaw.includes('too many requests')) {
-    return 'Too many attempts. Wait a moment and try again.';
+  if (
+    code === 'email_address_invalid' ||
+    code === 'auth/invalid-email' ||
+    lowerRaw.includes('email_address_invalid') ||
+    lowerRaw.includes('unable to validate email address') ||
+    lowerRaw.includes('invalid email') ||
+    (lowerRaw.includes('email address') && lowerRaw.includes('is invalid'))
+  ) {
+    return 'That email address could not be accepted. Please use a valid, real email address (avoid reserved test domains like @example.com).';
   }
   if (lowerRaw.includes('provider is not enabled') || lowerRaw.includes('unsupported provider')) {
     return context === 'google'
@@ -348,7 +376,8 @@ export function formatSupabaseAuthErrorMessage(
     case 'auth/email-already-in-use':
       return 'An account with this email already exists. Switch to Sign In or reset your password.';
     case 'auth/invalid-email':
-      return 'Please enter a valid email address.';
+    case 'email_address_invalid':
+      return 'That email address could not be accepted. Please use a valid, real email address (avoid reserved test domains like @example.com).';
     case 'auth/weak-password':
       return 'Password must be at least 6 characters long.';
     case 'auth/invalid-credential':
@@ -358,7 +387,9 @@ export function formatSupabaseAuthErrorMessage(
         ? 'Google sign-in credential could not be verified. Tap "Continue with Google" again.'
         : 'Incorrect email or password. Double-check your credentials or use Forgot Password.';
     case 'auth/too-many-requests':
-      return 'Too many attempts. Wait a moment and try again.';
+    case 'over_email_send_rate_limit':
+    case 'over_request_rate_limit':
+      return 'Too many confirmation emails were sent recently. Wait a few minutes before trying again, or switch to Sign In if you already created an account.';
     case 'auth/network-request-failed':
       return 'Network error while connecting to authentication service. Check your connection and try again.';
     default:

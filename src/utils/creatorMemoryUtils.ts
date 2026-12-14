@@ -1,5 +1,6 @@
 import type { InstagramDailySnapshot, InstagramPulseAnalysis } from './instagramPulseUtils.ts';
 import type { CreatorProfile } from './onboardingUtils.ts';
+import { buildProfileStorageKey, getActiveStorageScope } from './scopedStorage.ts';
 
 export type CreatorMemoryCategory = 'provenPatterns' | 'avoidList' | 'activeContext';
 export type CreatorMemorySource =
@@ -813,10 +814,27 @@ export function decodeCreatorMemoryHeader(
   }
 }
 
-export function loadStoredCreatorMemory(): CreatorMemoryStore {
+export function getCreatorMemoryStorageKey(
+  userId?: string | null,
+  profileId?: string | null
+): string {
+  const scope = getActiveStorageScope();
+  const uid = userId !== undefined ? userId : scope.userId;
+  const pid = profileId !== undefined ? profileId : scope.profileId;
+  if (uid) {
+    return buildProfileStorageKey(uid, pid, 'creator_memory');
+  }
+  return CREATOR_MEMORY_STORAGE_KEY;
+}
+
+export function loadStoredCreatorMemory(
+  userId?: string | null,
+  profileId?: string | null
+): CreatorMemoryStore {
   try {
     if (typeof window === 'undefined') return createEmptyCreatorMemoryStore();
-    const raw = window.localStorage.getItem(CREATOR_MEMORY_STORAGE_KEY);
+    const key = getCreatorMemoryStorageKey(userId, profileId);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return createEmptyCreatorMemoryStore();
     return sanitizeCreatorMemoryStore(JSON.parse(raw));
   } catch {
@@ -824,11 +842,16 @@ export function loadStoredCreatorMemory(): CreatorMemoryStore {
   }
 }
 
-export function saveStoredCreatorMemory(memory: CreatorMemoryStore): void {
+export function saveStoredCreatorMemory(
+  memory: CreatorMemoryStore,
+  userId?: string | null,
+  profileId?: string | null
+): void {
   try {
     if (typeof window === 'undefined') return;
+    const key = getCreatorMemoryStorageKey(userId, profileId);
     const safe = sanitizeCreatorMemoryStore(memory);
-    window.localStorage.setItem(CREATOR_MEMORY_STORAGE_KEY, JSON.stringify(safe));
+    window.localStorage.setItem(key, JSON.stringify(safe));
   } catch {
     // ignore storage errors
   }

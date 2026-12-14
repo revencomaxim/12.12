@@ -45,22 +45,39 @@ export interface PersistedAgentThread {
 
 export type ThreadDateBucket = 'Today' | 'Yesterday' | 'Previous 7 Days' | 'Older';
 
-export const AGENT_THREADS_STORAGE_PREFIX = 'youtumax_agent_threads_v1:';
-export const AGENT_ACTIVE_THREAD_PREFIX = 'youtumax_agent_active_thread_v1:';
+export const AGENT_THREADS_STORAGE_PREFIX = 'ytm:v3:';
+export const AGENT_ACTIVE_THREAD_PREFIX = 'ytm:v3:';
 export const MAX_PERSISTED_THREADS_PER_USER = 40;
 export const MAX_PERSISTED_MESSAGES_PER_THREAD = 80;
 
 export function normalizeAgentUserId(rawUid?: string | null): string {
-  const clean = String(rawUid || '').trim();
+  const clean = String(rawUid || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 96);
   return clean || 'guest';
 }
 
-export function buildAgentThreadsStorageKey(userId?: string | null): string {
-  return `${AGENT_THREADS_STORAGE_PREFIX}${normalizeAgentUserId(userId)}`;
+export function normalizeAgentProfileId(rawProfileId?: string | null): string {
+  const clean = String(rawProfileId || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 96);
+  return clean || 'default';
 }
 
-export function buildAgentActiveThreadStorageKey(userId?: string | null): string {
-  return `${AGENT_ACTIVE_THREAD_PREFIX}${normalizeAgentUserId(userId)}`;
+export function buildAgentThreadsStorageKey(
+  userId?: string | null,
+  profileId?: string | null
+): string {
+  return `ytm:v3:${normalizeAgentUserId(userId)}:${normalizeAgentProfileId(profileId)}:agent_threads`;
+}
+
+export function buildAgentActiveThreadStorageKey(
+  userId?: string | null,
+  profileId?: string | null
+): string {
+  return `ytm:v3:${normalizeAgentUserId(userId)}:${normalizeAgentProfileId(profileId)}:agent_active_thread`;
 }
 
 export function buildFallbackThreadTitle(firstUserPrompt: string): string {
@@ -79,6 +96,7 @@ export function buildFallbackThreadTitle(firstUserPrompt: string): string {
 
 export function createNewAgentThread(params: {
   userId?: string | null;
+  profileId?: string | null;
   contextScope?: CopilotContextScope;
   quickMode?: CopilotQuickModeId;
   nowIso?: string;
@@ -136,12 +154,17 @@ export function sanitizeThreadForStorage(thread: PersistedAgentThread): Persiste
 
 export function loadAgentThreadsFromStorage(
   userId?: string | null,
-  storage?: Pick<Storage, 'getItem'> | null
+  storageOrProfile?: Pick<Storage, 'getItem'> | string | null,
+  storageOverride?: Pick<Storage, 'getItem'> | null
 ): PersistedAgentThread[] {
-  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const profileId = typeof storageOrProfile === 'string' ? storageOrProfile : null;
+  const store =
+    (typeof storageOrProfile === 'object' && storageOrProfile !== null
+      ? storageOrProfile
+      : storageOverride) ?? (typeof window !== 'undefined' ? window.localStorage : null);
   if (!store) return [];
   try {
-    const key = buildAgentThreadsStorageKey(userId);
+    const key = buildAgentThreadsStorageKey(userId, profileId);
     const raw = store.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
@@ -161,9 +184,14 @@ export function saveAgentThreadsToStorage(
   userId: string | null | undefined,
   threads: PersistedAgentThread[],
   activeThreadId?: string | null,
-  storage?: Pick<Storage, 'setItem'> | null
+  storageOrProfile?: Pick<Storage, 'setItem'> | string | null,
+  storageOverride?: Pick<Storage, 'setItem'> | null
 ): void {
-  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const profileId = typeof storageOrProfile === 'string' ? storageOrProfile : null;
+  const store =
+    (typeof storageOrProfile === 'object' && storageOrProfile !== null
+      ? storageOrProfile
+      : storageOverride) ?? (typeof window !== 'undefined' ? window.localStorage : null);
   if (!store) return;
   try {
     const normalizedUid = normalizeAgentUserId(userId);
@@ -171,9 +199,9 @@ export function saveAgentThreadsToStorage(
       .map((t) => sanitizeThreadForStorage({ ...t, userId: normalizedUid }))
       .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
       .slice(0, MAX_PERSISTED_THREADS_PER_USER);
-    store.setItem(buildAgentThreadsStorageKey(normalizedUid), JSON.stringify(clean));
+    store.setItem(buildAgentThreadsStorageKey(normalizedUid, profileId), JSON.stringify(clean));
     if (activeThreadId) {
-      store.setItem(buildAgentActiveThreadStorageKey(normalizedUid), activeThreadId);
+      store.setItem(buildAgentActiveThreadStorageKey(normalizedUid, profileId), activeThreadId);
     }
   } catch {
     // ignore storage quota errors
@@ -182,12 +210,17 @@ export function saveAgentThreadsToStorage(
 
 export function loadActiveAgentThreadId(
   userId?: string | null,
-  storage?: Pick<Storage, 'getItem'> | null
+  storageOrProfile?: Pick<Storage, 'getItem'> | string | null,
+  storageOverride?: Pick<Storage, 'getItem'> | null
 ): string | null {
-  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const profileId = typeof storageOrProfile === 'string' ? storageOrProfile : null;
+  const store =
+    (typeof storageOrProfile === 'object' && storageOrProfile !== null
+      ? storageOrProfile
+      : storageOverride) ?? (typeof window !== 'undefined' ? window.localStorage : null);
   if (!store) return null;
   try {
-    return store.getItem(buildAgentActiveThreadStorageKey(userId));
+    return store.getItem(buildAgentActiveThreadStorageKey(userId, profileId));
   } catch {
     return null;
   }

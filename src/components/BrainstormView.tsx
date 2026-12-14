@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ObsidianSelect } from './ObsidianSelect';
 import { aiFetch } from '../utils/aiClientUtils';
+import { formatHandle } from '../utils/handleUtils';
 import { stripMarkdownPlainText } from '../utils/markdownDisplay';
 import {
   Loader2,
@@ -55,8 +56,11 @@ import {
   isFilmmakingNiche,
 } from '../utils/onboardingUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
+import { buildProfileStorageKey } from '../utils/scopedStorage';
 
 interface BrainstormViewProps {
+  userId?: string;
+  activeProfileId?: string;
   creatorProfile?: CreatorProfile | null;
   activeStyle: StyleDNA;
   styleProfiles: StyleDNA[];
@@ -86,11 +90,14 @@ interface BrainstormViewProps {
   requestedToolTab?: { tool: BrainstormToolTab; id: number } | null;
 }
 
-const SPARKS_STORAGE_KEY = 'cutline_starter_sparks_v2';
+function resolveSparksStorageKey(userId?: string, activeProfileId?: string): string {
+  return buildProfileStorageKey(userId || 'local', activeProfileId || 'default', 'starter_sparks');
+}
 
-function loadCachedSparks(): CachedStarterSparks {
+function loadCachedSparks(userId?: string, activeProfileId?: string): CachedStarterSparks {
+  const storageKey = resolveSparksStorageKey(userId, activeProfileId);
   try {
-    const raw = window.localStorage.getItem(SPARKS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<CachedStarterSparks>;
       if (Array.isArray(parsed.sparks) && parsed.sparks.length > 0 && typeof parsed.generatedAt === 'string' && parsed.generatedAt) {
@@ -113,7 +120,7 @@ function loadCachedSparks(): CachedStarterSparks {
   }
   const initial = getInitialLocalSparks();
   try {
-    window.localStorage.setItem(SPARKS_STORAGE_KEY, JSON.stringify(initial));
+    window.localStorage.setItem(storageKey, JSON.stringify(initial));
   } catch {
     // ignore storage errors
   }
@@ -121,6 +128,8 @@ function loadCachedSparks(): CachedStarterSparks {
 }
 
 export const BrainstormView: React.FC<BrainstormViewProps> = ({
+  userId = 'local',
+  activeProfileId = 'default',
   creatorProfile = null,
   activeStyle,
   styleProfiles,
@@ -253,23 +262,23 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
         localCursor: 0,
       };
     }
-    return loadCachedSparks();
+    return loadCachedSparks(userId, activeProfileId);
   });
 
   useEffect(() => {
+    setError(null);
+    setDraftError(null);
     if (useNicheSparks && calibratedNicheSparks.length > 0) {
-      setSparksCache((prev) => {
-        if (prev.source === 'gemini') return prev;
-        return {
-          ...prev,
-          sparks: calibratedNicheSparks.slice(0, 4),
-          generatedAt: new Date().toISOString(),
-          source: 'local',
-          localCursor: 0,
-        };
+      setSparksCache({
+        sparks: calibratedNicheSparks.slice(0, 4),
+        generatedAt: new Date().toISOString(),
+        source: 'local',
+        localCursor: 0,
       });
+    } else {
+      setSparksCache(loadCachedSparks(userId, activeProfileId));
     }
-  }, [useNicheSparks, calibratedNicheSparks]);
+  }, [userId, activeProfileId, useNicheSparks, calibratedNicheSparks]);
 
   const [isRefreshingSparks, setIsRefreshingSparks] = useState(false);
   const [sparksError, setSparksError] = useState<string | null>(null);
@@ -330,12 +339,12 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
       setSparksClockMs(nowMs);
       setSparksError(null);
       try {
-        window.localStorage.setItem(SPARKS_STORAGE_KEY, JSON.stringify(nextCache));
+        window.localStorage.setItem(resolveSparksStorageKey(userId, activeProfileId), JSON.stringify(nextCache));
       } catch {
         // ignore storage quota
       }
     },
-    [useNicheSparks, calibratedNicheSparks]
+    [userId, activeProfileId, useNicheSparks, calibratedNicheSparks]
   );
 
   // Zero-token instant refresh pulled directly from your Reference Vault, auto-vaulted Bangers & Idea Notes
@@ -355,11 +364,11 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
     setSparksClockMs(nowMs);
     setSparksError(null);
     try {
-      window.localStorage.setItem(SPARKS_STORAGE_KEY, JSON.stringify(nextCache));
+      window.localStorage.setItem(resolveSparksStorageKey(userId, activeProfileId), JSON.stringify(nextCache));
     } catch {
       // ignore storage quota
     }
-  }, [useNicheSparks, rotateLocalSparks, vaultSparksPool]);
+  }, [userId, activeProfileId, useNicheSparks, rotateLocalSparks, vaultSparksPool]);
 
   // Manual Refresh ONLY -> calls Gemini for 4 brand-new AI sparks
   const handleRefreshSparksWithGemini = useCallback(async () => {
@@ -398,7 +407,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
       setSparksCache(nextCache);
       setSparksClockMs(Date.now());
       try {
-        window.localStorage.setItem(SPARKS_STORAGE_KEY, JSON.stringify(nextCache));
+        window.localStorage.setItem(resolveSparksStorageKey(userId, activeProfileId), JSON.stringify(nextCache));
       } catch {
         // ignore storage quota
       }
@@ -410,7 +419,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
       sparksRefreshingRef.current = false;
       setIsRefreshingSparks(false);
     }
-  }, [ultraEcoMode]);
+  }, [userId, activeProfileId, ultraEcoMode]);
 
   // Auto-rotate every 4 hours 100% locally from the 1,000-spark bank (0 API tokens!)
   useEffect(() => {
@@ -570,10 +579,11 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
 
   const answeredCount = session.questions.filter((q) => q.answer.trim().length > 0).length;
 
-  const activeHandleLabel = creatorProfile?.instagramHandle
-    ? `@${creatorProfile.instagramHandle}`
-    : 'Creator Studio';
-  const activeNicheLabel = creatorProfile?.niche || session.niche || 'Short-Form Growth';
+  const activeHandleLabel = formatHandle(
+    creatorProfile?.instagramHandle,
+    'Creator Studio'
+  );
+  const activeNicheLabel = (creatorProfile?.niche || session.niche || '').trim() || 'Your Niche';
   const dynamicPlaceholder =
     calibratedNicheSparks[0]
       ? `Example: ${calibratedNicheSparks[0]}`
@@ -586,8 +596,11 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
     >
       {/* Editorial Intro Header */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start border-b border-[#1A2830] pb-6 sm:pb-8">
-        <div className={`${activeTool === 'interview' ? 'lg:col-span-8' : 'lg:col-span-12'} space-y-2.5 sm:space-y-3`}>
-          <p className="text-xs font-mono text-[#7D939E]">
+        <div className={`${activeTool === 'interview' ? 'lg:col-span-8' : 'lg:col-span-12'} space-y-2.5 sm:space-y-3 min-w-0`}>
+          <p
+            className="text-xs font-mono text-[#7D939E] truncate"
+            title={`${activeHandleLabel} · ${activeNicheLabel}`}
+          >
             {activeHandleLabel} · {activeNicheLabel} · Target ~{targetSeconds}s (~{wordMin}–{wordMax} words)
             {performanceWinsCount > 0 && (
               <span className="text-[#34D399]">
@@ -1322,15 +1335,15 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
 
                     <dl className="space-y-3 text-sm border-t border-[#1A2830] pt-4">
                       <div>
-                        <dt className="text-xs font-semibold text-[#7D939E]">Contrarian Hook Angle</dt>
+                        <dt className="text-xs font-semibold text-[#7D939E]">Opening Hook Angle</dt>
                         <dd className="mt-0.5 text-[#E2EBEE] leading-relaxed">{idea.contrarianAngle}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold text-[#7D939E]">Split-Screen Visual Proof</dt>
+                        <dt className="text-xs font-semibold text-[#7D939E]">Visual Proof Concept</dt>
                         <dd className="mt-0.5 text-[#E2EBEE] leading-relaxed">{idea.visualHookConcept}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold text-[#7D939E]">Secret Sauce Twist</dt>
+                        <dt className="text-xs font-semibold text-[#7D939E]">Core Insight / Twist</dt>
                         <dd className="mt-0.5 text-[#E2EBEE] leading-relaxed">{idea.secretSauceTwist}</dd>
                       </div>
                       <div>

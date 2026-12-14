@@ -540,7 +540,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                     setHandleValidationError(null);
                   }
                 }}
-                placeholder="e.g. @alex.films or https://instagram.com/alex.films/"
+                placeholder="e.g. @yourhandle or https://instagram.com/yourhandle/"
                 className={`w-full h-11 px-4 rounded-xl bg-[#0B0D10] border text-sm text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none transition-colors ${
                   handleValidationError
                     ? 'border-rose-500/70 focus:border-rose-400'
@@ -628,7 +628,7 @@ export const DesktopChannelPulseHub: React.FC<DesktopChannelPulseHubProps> = ({
                   setHandleDraft(e.target.value);
                   if (handleValidationError && e.target.value.trim()) setHandleValidationError(null);
                 }}
-                placeholder="e.g. @alex.films"
+                placeholder="e.g. @yourhandle"
                 className={`h-9 w-56 px-3 rounded-lg bg-[#0B0D10] border text-xs text-[#F8FAFC] placeholder:text-[#71717A] focus:outline-none ${
                   handleValidationError
                     ? 'border-rose-500/70'

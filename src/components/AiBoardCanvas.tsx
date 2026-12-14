@@ -1441,8 +1441,10 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
     const targetEl = e.target as HTMLElement | null;
     if (
       targetEl?.closest(
-        '[data-testid="aiboard-folders-corner-dock"], [data-testid="aiboard-folders-wheel-tray"], .ab-toolbar, [data-wheel-isolated="true"], [data-testid="desktop-board-card-search"], [data-testid="aiboard-desktop-floating-bar"], [data-testid="ai-chat-tool-strip"]'
-      )
+        '[data-onboarding-scroll="true"], [data-testid="onboarding-experience"], [data-testid="aiboard-folders-corner-dock"], [data-testid="aiboard-folders-wheel-tray"], .ab-toolbar, [data-wheel-isolated="true"], [data-testid="desktop-board-card-search"], [data-testid="aiboard-desktop-floating-bar"], [data-testid="ai-chat-tool-strip"]'
+      ) ||
+      (typeof document !== 'undefined' &&
+        Boolean(document.querySelector('[data-testid="onboarding-experience"]')))
     ) {
       return;
     }

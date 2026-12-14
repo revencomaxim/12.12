@@ -131,11 +131,18 @@ import { DailyInstagramPulsePanel } from './DailyInstagramPulsePanel';
 import { FilmingModeModal } from './FilmingModeModal';
 import type { DissectReelPayload, ReelWorkspaceTransferPayload } from '../types/reelsFeed';
 
-const LS_CUSTOM_PROMPTS = 'cutline_ai_board_custom_prompts_v1';
-const LS_PINNED_PROMPTS = 'cutline_ai_board_pinned_prompts_v1';
-const LS_CUSTOM_TEMPLATES = 'cutline_ai_board_custom_templates_v1';
-const LS_SCOUTED_VIDEOS = 'cutline_ai_board_scouted_videos_v1';
-const LS_STUDIO_POSTS = 'cutline_mr_agent_studio_posts_v1';
+import { buildUserStorageKey, getActiveStorageScope } from '../utils/scopedStorage';
+
+function scopedBoardKey(suffix: string): string {
+  const uid = getActiveStorageScope().userId;
+  return uid ? buildUserStorageKey(uid, suffix) : `cutline_${suffix}_v1`;
+}
+
+const LS_CUSTOM_PROMPTS = () => scopedBoardKey('ai_board_custom_prompts');
+const LS_PINNED_PROMPTS = () => scopedBoardKey('ai_board_pinned_prompts');
+const LS_CUSTOM_TEMPLATES = () => scopedBoardKey('ai_board_custom_templates');
+const LS_SCOUTED_VIDEOS = () => scopedBoardKey('ai_board_scouted_videos');
+const LS_STUDIO_POSTS = () => scopedBoardKey('mr_agent_studio_posts');
 
 function safeLoadJson<T>(key: string, fallback: T): T {
   try {
@@ -534,17 +541,17 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
 
   // Persisted library + Studio Posts
   const [localCustomPrompts, setLocalCustomPrompts] = useState<SlashPromptItem[]>(() =>
-    safeLoadJson<SlashPromptItem[]>(LS_CUSTOM_PROMPTS, [])
+    safeLoadJson<SlashPromptItem[]>(LS_CUSTOM_PROMPTS(), [])
   );
   const customPrompts = externalCustomPrompts ?? localCustomPrompts;
   const setCustomPrompts = (updater: (prev: SlashPromptItem[]) => SlashPromptItem[]) => {
     setLocalCustomPrompts((prev) => updater(prev));
   };
   const [pinnedPromptIds, setPinnedPromptIds] = useState<string[]>(() =>
-    safeLoadJson<string[]>(LS_PINNED_PROMPTS, [])
+    safeLoadJson<string[]>(LS_PINNED_PROMPTS(), [])
   );
   const [localCustomTemplates, setLocalCustomTemplates] = useState<BoardTemplate[]>(() =>
-    safeLoadJson<BoardTemplate[]>(LS_CUSTOM_TEMPLATES, [])
+    safeLoadJson<BoardTemplate[]>(LS_CUSTOM_TEMPLATES(), [])
   );
   const customTemplates = externalCustomTemplates ?? localCustomTemplates;
   const saveCustomTemplate = (tpl: BoardTemplate) => {
@@ -562,12 +569,12 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
     }
   };
   const [localScoutedVideos, setLocalScoutedVideos] = useState<ReferenceVideoItem[]>(() =>
-    safeLoadJson<ReferenceVideoItem[]>(LS_SCOUTED_VIDEOS, [])
+    safeLoadJson<ReferenceVideoItem[]>(LS_SCOUTED_VIDEOS(), [])
   );
   const scoutedVideos = externalScoutedVideos ?? localScoutedVideos;
   const setScoutedVideos = externalSetScoutedVideos ?? setLocalScoutedVideos;
   const [localStudioPosts, setLocalStudioPosts] = useState<StudioPostProject[]>(() =>
-    safeLoadJson<StudioPostProject[]>(LS_STUDIO_POSTS, STARTER_STUDIO_POSTS)
+    safeLoadJson<StudioPostProject[]>(LS_STUDIO_POSTS(), [])
   );
   const studioPosts = externalStudioPosts ?? localStudioPosts;
   const saveStudioPost = (post: StudioPostProject) => {
@@ -597,7 +604,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
   useEffect(() => {
     if (externalCustomPrompts) return;
     try {
-      localStorage.setItem(LS_CUSTOM_PROMPTS, JSON.stringify(localCustomPrompts));
+      localStorage.setItem(LS_CUSTOM_PROMPTS(), JSON.stringify(localCustomPrompts));
     } catch {
       // ignore storage quota
     }
@@ -605,7 +612,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
 
   useEffect(() => {
     try {
-      localStorage.setItem(LS_PINNED_PROMPTS, JSON.stringify(pinnedPromptIds));
+      localStorage.setItem(LS_PINNED_PROMPTS(), JSON.stringify(pinnedPromptIds));
     } catch {
       // ignore storage quota
     }
@@ -614,7 +621,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
   useEffect(() => {
     if (externalCustomTemplates) return;
     try {
-      localStorage.setItem(LS_CUSTOM_TEMPLATES, JSON.stringify(localCustomTemplates));
+      localStorage.setItem(LS_CUSTOM_TEMPLATES(), JSON.stringify(localCustomTemplates));
     } catch {
       // ignore storage quota
     }
@@ -623,7 +630,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
   useEffect(() => {
     if (externalScoutedVideos) return;
     try {
-      localStorage.setItem(LS_SCOUTED_VIDEOS, JSON.stringify(localScoutedVideos.slice(0, 60)));
+      localStorage.setItem(LS_SCOUTED_VIDEOS(), JSON.stringify(localScoutedVideos.slice(0, 60)));
     } catch {
       // ignore storage quota
     }
@@ -632,7 +639,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
   useEffect(() => {
     if (externalStudioPosts) return;
     try {
-      localStorage.setItem(LS_STUDIO_POSTS, JSON.stringify(localStudioPosts.slice(0, 80)));
+      localStorage.setItem(LS_STUDIO_POSTS(), JSON.stringify(localStudioPosts.slice(0, 80)));
     } catch {
       // ignore storage quota
     }
@@ -2379,6 +2386,33 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               onRetryInspirationAnalysis={onRetryInspirationAnalysis}
               externalSearchToggleRequest={canvasSearchToggleReq}
             />
+          )}
+
+          {section === 'canvas' && !activeBoard && (
+            <div className="flex-1 flex flex-col items-center justify-center p-6">
+              <div className="max-w-md w-full rounded-2xl border border-white/[0.08] bg-[#0D1016]/88 backdrop-blur-xl p-8 text-center space-y-4 shadow-[0_24px_64px_rgba(0,0,0,0.55)]">
+                <div className="w-11 h-11 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] flex items-center justify-center mx-auto">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="font-display text-xl font-bold text-[#F1F5F6]">
+                    Start Your First AI Agent Board
+                  </h2>
+                  <p className="text-xs text-[#94A3B8] leading-relaxed">
+                    Drop Reels, notes, links, and scripts onto an open visual canvas so your AI Agent can synthesize hooks and content ideas from your sources.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="empty-ai-board-create-btn"
+                  onClick={() => handleCreateBlankBoard(selectedFolderId || undefined)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  Create Blank Board
+                </button>
+              </div>
+            </div>
           )}
 
           {section === 'videos' && activeBrand && (

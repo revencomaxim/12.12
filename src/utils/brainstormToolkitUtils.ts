@@ -372,7 +372,7 @@ export function buildLocalBangerRemixes(script: ScriptBlueprint): BangerRemixOpt
       visualHookConcept: `Cold open on an intentionally broken frame where the original rule backfires, then snap-cut to the corrected angle.`,
       twist: `Reveal the exact boundary condition where breaking your own rule creates 2x more cinematic tension.`,
       whyItWorks: `Contrarian follow-ups to your own winners trigger comment debate and prove real director taste instead of recycled tips.`,
-      nextBridge: `Save this caveat before your next shoot so you know when to break the rule on purpose.`,
+      nextBridge: `Save this caveat for later so you know when to adapt the rule on purpose.`,
     },
     {
       id: `remix-25s-${script.id}`,
@@ -680,7 +680,7 @@ export function diagnoseFlopScript(script: ScriptBlueprint): FlopDiagnosis {
     issues.push({
       category: 'Vague Payoff',
       detail: 'Ending beat lacks a clear memorable takeaway or save-worthy payoff line.',
-      fixDirection: 'End with one sharp visual payoff + a concrete reason to save before their next shoot.',
+      fixDirection: 'End with one sharp visual payoff + a concrete reason to save this post for later.',
     });
   }
 
@@ -696,7 +696,7 @@ export function diagnoseFlopScript(script: ScriptBlueprint): FlopDiagnosis {
     issues.push({
       category: 'Weak Hook',
       detail: 'Structure looks clean on paper, which usually means the premise felt too safe or predictable in the first 2 seconds.',
-      fixDirection: 'Sharpen the stakes with a sharper contrarian claim and higher visual contrast in Beat 1.',
+      fixDirection: 'Sharpen the stakes with a clearer curiosity gap and stronger visual contrast in Beat 1.',
     });
   }
 

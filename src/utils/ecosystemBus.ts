@@ -25,16 +25,33 @@ export interface LinkToastEvent {
   totalCount: number;
 }
 
-const STORAGE_KEY = 'youtumax_linked_agent_assets_v1';
+import {
+  buildProfileStorageKey,
+  getActiveStorageScope,
+  removeScopedItem,
+} from './scopedStorage';
 
-let linkedAssetsSnapshot: LinkedAgentAsset[] = loadInitialLinkedAssets();
+const LINKED_ASSETS_SCOPED_KEY = 'linked_agent_assets';
+
+function getCurrentLinkedAssetsStorageKey(
+  userIdOverride?: string | null,
+  profileIdOverride?: string | null
+): string {
+  const scope = getActiveStorageScope();
+  const uid = userIdOverride !== undefined ? userIdOverride : scope.userId;
+  const pid = profileIdOverride !== undefined ? profileIdOverride : scope.profileId;
+  return buildProfileStorageKey(uid, pid, LINKED_ASSETS_SCOPED_KEY);
+}
+
+let activeLinkedAssetsKey = getCurrentLinkedAssetsStorageKey();
+let linkedAssetsSnapshot: LinkedAgentAsset[] = loadLinkedAssetsForKey(activeLinkedAssetsKey);
 const assetListeners = new Set<() => void>();
 const toastListeners = new Set<(event: LinkToastEvent) => void>();
 
-function loadInitialLinkedAssets(): LinkedAgentAsset[] {
+function loadLinkedAssetsForKey(storageKey: string): LinkedAgentAsset[] {
   if (typeof window === 'undefined' || !window.sessionStorage) return [];
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -84,10 +101,45 @@ function loadInitialLinkedAssets(): LinkedAgentAsset[] {
 function persistLinkedAssets(next: LinkedAgentAsset[]) {
   if (typeof window === 'undefined' || !window.sessionStorage) return;
   try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.sessionStorage.setItem(activeLinkedAssetsKey, JSON.stringify(next));
   } catch {
     // Ignore storage quota issues silently
   }
+}
+
+/**
+ * Switches the linked-asset chip tray to the specified `(userId, profileId)`
+ * partition so Profile 1 and Profile 2 (or Account A and Account B) never share
+ * linked context chips.
+ */
+export function switchLinkedAssetsScope(
+  userId: string | null | undefined,
+  profileId: string | null | undefined
+): LinkedAgentAsset[] {
+  const nextKey = getCurrentLinkedAssetsStorageKey(userId, profileId);
+  activeLinkedAssetsKey = nextKey;
+  linkedAssetsSnapshot = loadLinkedAssetsForKey(nextKey);
+  emitAssetsChanged();
+  return linkedAssetsSnapshot;
+}
+
+/**
+ * Synchronously resets all module-level linked assets and live workspace
+ * snapshot state (called on sign-out and account switching).
+ */
+export function resetEcosystemBusState(): void {
+  removeScopedItem(activeLinkedAssetsKey, undefined, 'session');
+  linkedAssetsSnapshot = [];
+  liveWorkspaceStateSnapshot = {
+    activePage: 'aiboard',
+    activeReelShortcode: null,
+    selectedBoardCardIds: [],
+    activeScriptId: null,
+    activeTimelineTab: 'Upcoming',
+    recentActions: [],
+  };
+  emitAssetsChanged();
+  emitLiveStateChanged();
 }
 
 function emitAssetsChanged() {

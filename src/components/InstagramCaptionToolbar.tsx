@@ -70,6 +70,10 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
     }, 2200);
   };
 
+  const defaultSavedCta =
+    (savedCtas.find((c) => (c as { isDefault?: boolean }).isDefault) || savedCtas[0])?.text?.trim() ||
+    undefined;
+
   const handleFormat = (overrideStyle?: CaptionListStyle) => {
     const activeStyle = overrideStyle ?? listStyle;
     const fallbackPoints = onBuildFromSource ? onBuildFromSource() : undefined;
@@ -77,6 +81,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
       style: activeStyle,
       fallbackTitle: defaultHook,
       fallbackPoints,
+      fallbackCta: defaultSavedCta,
     });
     if (formatted) {
       onChange(formatted);
@@ -107,6 +112,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
       style: listStyle,
       fallbackTitle: defaultHook || 'Content Breakdown',
       fallbackPoints: points,
+      fallbackCta: defaultSavedCta,
     });
     if (formatted) {
       onChange(formatted);
@@ -323,7 +329,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
         <div
           data-testid={`${testIdPrefix}-emoji-tray`}
           className="pt-2 border-t border-[#18252C] flex flex-wrap gap-1"
-          aria-label="Quick insert filmmaking and Instagram emojis"
+          aria-label="Quick insert caption emojis"
         >
           {CAPTION_QUICK_EMOJIS.map((item) => (
             <button

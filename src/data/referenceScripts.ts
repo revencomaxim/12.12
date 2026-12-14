@@ -5,56 +5,56 @@ export const DEFAULT_STYLE_DNA: StyleDNA = {
   name: 'Creator Core Short-Form Blueprint',
   sourceLabel: 'YouTuMax Core Blueprint',
   voiceTone:
-    'Contrarian, direct, zero-fluff creator voice. Strips away generic advice with hard-won practical proof, concrete numbers, and sharp myth-busting.',
+    'Clear, direct, and grounded. Leads with practical proof, specific details, and natural conversational phrasing aligned with your Creator DNA.',
   pacingFormula:
-    '36–40 seconds total (~90–105 spoken words at ~150 WPM). Six strict timecoded beats moving rapidly from visual contrast to a 3-step pipeline reveal and punchy follow CTA.',
+    '30–45 seconds total (~80–115 spoken words at your saved pace). Six structured beats moving cleanly from opening hook to a 3-point breakdown and focused CTA.',
   hookPattern:
-    'Opens with a pain-point conditional ("If your [footage/workflow] looks like [undesired result], [unexpected root cause].") followed immediately by a 2-second punch-in retention line.',
+    'Opens directly on a relatable problem, surprising result, or specific question with zero intro filler, followed by a tight bridge into the core takeaway.',
   visualSignature:
-    'Consistent talking-head studio anchor (chest-up in chair, cool key light left, warm practical bulb back-left, NLE/monitor on back-right) paired with split-screen Top (broken/amateur) vs. Bottom (cinematic fix) hooks and tactile B-roll.',
+    'Clean, distraction-free visual storytelling aligned with your Creator DNA aesthetic, pairing clear primary framing with focused visual proof.',
   captionFormula:
-    'Punchy title hook -> 2–3 sentence contrarian setup -> numbered 3-step actionable breakdown -> Save & Follow CTA.',
+    'Clear 1-line hook -> 2-sentence context -> numbered 3-step actionable breakdown -> Save or Follow CTA.',
   defaultFraming:
-    'Chest-up framing in your chair, lapel mic clipped to center collar, cool key light on left face, warm practical bulb glowing on back-left wall, editing monitor visible back-right.',
+    'Steady eye-level or tabletop framing matched to your saved Creator DNA gear and lighting, with clear subject focus and clean audio.',
   targetDurationSeconds: 36,
-  targetWordRange: [95, 115],
+  targetWordRange: [85, 115],
   beatStructure: [
     {
       timeSegment: '0:00 – 0:04',
-      section: 'Visual Hook',
-      purpose: 'Split-screen Before/After contrast + bold 3–5 word ALL-CAPS overlay + contrarian diagnosis.',
+      section: 'Opening Hook',
+      purpose: 'Establish the core curiosity gap, result, or common mistake immediately with a crisp on-screen headline.',
     },
     {
-      timeSegment: '0:04 – 0:06',
-      section: 'Retention Hook',
-      purpose: 'Punch-in or dynamic zoom on talking head + 1 razor-sharp line raising tension or teasing the secret sauce.',
+      timeSegment: '0:04 – 0:07',
+      section: 'Retention Bridge',
+      purpose: 'Tighten the promise in one clear line so viewers know exactly what they will learn next.',
     },
     {
-      timeSegment: '0:06 – 0:15',
-      section: 'Step 1',
-      purpose: 'Show the root mistake or first foundational fix with dedicated B-roll or screen capture.',
+      timeSegment: '0:07 – 0:16',
+      section: 'Point 1',
+      purpose: 'Show the root cause or first actionable step with a clear visual demonstration or example.',
     },
     {
-      timeSegment: '0:15 – 0:24',
-      section: 'Step 2',
-      purpose: 'Demonstrate the core mechanism or exact setting with concrete values.',
+      timeSegment: '0:16 – 0:25',
+      section: 'Point 2',
+      purpose: 'Walk through the core method or specific technique with concrete, easy-to-follow detail.',
     },
     {
-      timeSegment: '0:24 – 0:33',
-      section: 'Step 3',
-      purpose: 'Deliver the "secret sauce" twist that unlocks the finished cinematic result.',
+      timeSegment: '0:25 – 0:33',
+      section: 'Point 3',
+      purpose: 'Deliver the key insight or finishing step that makes the result repeatable.',
     },
     {
       timeSegment: '0:33 – 0:36',
       section: 'Final CTA',
-      purpose: 'Fast cut back to talking head + punchline save command and follow teaser.',
+      purpose: 'Wrap cleanly with a direct save, comment, or follow prompt aligned with your Creator DNA.',
     },
   ],
   signaturePhrases: [
-    'Here is the secret sauce:',
-    'Stop [common amateur habit].',
-    'Save this for your next...',
-    'Follow for the next breakdown...',
+    'Here is what actually works:',
+    'Start with this one shift:',
+    'Save this to reference later.',
+    'Follow for the next breakdown.',
   ],
 };
 

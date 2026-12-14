@@ -233,37 +233,78 @@ export const StrategyBoardAgentPanel: React.FC<StrategyBoardAgentPanelProps> = (
         const reader = resp.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
+        let receivedFinal = false;
 
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() ?? '';
+        const readChunkWithTimeout = async () => {
+          let timerId: ReturnType<typeof setTimeout> | null = null;
+          try {
+            return await Promise.race([
+              reader.read(),
+              new Promise<never>((_, reject) => {
+                timerId = setTimeout(
+                  () => reject(new Error('AI Agent stream timed out.')),
+                  90_000
+                );
+              }),
+            ]);
+          } finally {
+            if (timerId !== null) clearTimeout(timerId);
+          }
+        };
 
-          for (const rawLine of lines) {
-            const trimmed = rawLine.trim();
-            if (!trimmed) continue;
-            try {
-              const evt = JSON.parse(trimmed) as {
-                type?: string;
-                step?: { label?: string; title?: string };
-                payload?: { reply?: string };
-                error?: string;
-              };
-              if (evt.type === 'step' && evt.step) {
-                setStatusLabel(evt.step.label || evt.step.title || 'Synthesizing...');
-              } else if (evt.type === 'final' && evt.payload) {
-                finalReply = String(evt.payload.reply || '').trim();
-              } else if (evt.type === 'error') {
-                throw new Error(evt.error || 'AI Agent failed to respond.');
-              }
-            } catch (parseErr) {
-              if (parseErr instanceof Error && /AI Agent failed/i.test(parseErr.message)) {
-                throw parseErr;
+        try {
+          streamLoop: while (true) {
+            const { value, done } = await readChunkWithTimeout();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() ?? '';
+
+            for (const rawLine of lines) {
+              const trimmed = rawLine.trim();
+              if (!trimmed) continue;
+              try {
+                const evt = JSON.parse(trimmed) as {
+                  type?: string;
+                  step?: { label?: string; title?: string };
+                  payload?: { reply?: string };
+                  error?: string;
+                };
+                if (evt.type === 'step' && evt.step) {
+                  setStatusLabel(evt.step.label || evt.step.title || 'Synthesizing...');
+                } else if (evt.type === 'final' && evt.payload) {
+                  finalReply = String(evt.payload.reply || '').trim();
+                  receivedFinal = true;
+                  void reader.cancel().catch(() => {});
+                  break streamLoop;
+                } else if (evt.type === 'error') {
+                  throw new Error(evt.error || 'AI Agent failed to respond.');
+                }
+              } catch (parseErr) {
+                if (parseErr instanceof Error && /AI Agent failed/i.test(parseErr.message)) {
+                  throw parseErr;
+                }
               }
             }
           }
+          if (!receivedFinal && buffer.trim()) {
+            try {
+              const trailing = JSON.parse(buffer.trim()) as {
+                type?: string;
+                payload?: { reply?: string };
+                reply?: string;
+              };
+              if (trailing?.type === 'final' && trailing.payload?.reply) {
+                finalReply = String(trailing.payload.reply).trim();
+              } else if (trailing?.reply) {
+                finalReply = String(trailing.reply).trim();
+              }
+            } catch {
+              // ignore trailing fragment
+            }
+          }
+        } finally {
+          void reader.cancel().catch(() => {});
         }
       } else {
         const data = (await resp.json()) as { reply?: string; error?: string };

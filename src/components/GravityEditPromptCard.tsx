@@ -22,14 +22,15 @@ import type {
 } from '../types/script';
 import { aiFetch } from '../utils/aiClientUtils';
 import {
-  DEFAULT_GRAVITY_MASTER_PROMPT,
   GRAVITY_MASTER_PROMPT_STORAGE_KEY,
   GRAVITY_PACING_OPTIONS,
   GRAVITY_RESOLUTION_OPTIONS,
   assembleGravityEditPrompt,
   computeGravityScriptSignature,
+  getDefaultGravityMasterPromptForNle,
   getDefaultGravityPacingPreset,
   getDefaultGravityTimelineName,
+  parseGravityPromptSections,
   resolveBeatDisplaySecondsForGravity,
 } from '../utils/gravityPromptUtils';
 
@@ -74,7 +75,20 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
   onUpdateScript,
   onUpdateProductionSettings,
 }) => {
-  const activeEditorLabel = (editingSoftware || '').trim() || 'DaVinci Resolve';
+  const normalizedNle = (editingSoftware || '').trim().toLowerCase();
+  const isDaVinciEditor =
+    editingSoftware === undefined || normalizedNle === 'davinci resolve';
+  const activeEditorLabel =
+    normalizedNle === 'other'
+      ? 'Mobile / General Editor'
+      : (editingSoftware || '').trim() || 'DaVinci Resolve';
+  const defaultTemplateForNle = useMemo(
+    () =>
+      getDefaultGravityMasterPromptForNle(
+        editingSoftware === undefined ? 'DaVinci Resolve' : editingSoftware
+      ),
+    [editingSoftware]
+  );
   const [isExpanded, setIsExpanded] = useState(true);
   const [copied, setCopied] = useState(false);
   const [showMasterEditor, setShowMasterEditor] = useState(false);
@@ -87,10 +101,10 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
     const fromSettings = (productionSettings.gravityMasterPrompt || '').trim();
     if (fromSettings) return productionSettings.gravityMasterPrompt!;
     if (localMasterFallback.trim()) return localMasterFallback;
-    return DEFAULT_GRAVITY_MASTER_PROMPT;
-  }, [productionSettings.gravityMasterPrompt, localMasterFallback]);
+    return defaultTemplateForNle;
+  }, [productionSettings.gravityMasterPrompt, localMasterFallback, defaultTemplateForNle]);
 
-  const isUsingCustomMaster = activeMasterPrompt.trim() !== DEFAULT_GRAVITY_MASTER_PROMPT.trim();
+  const isUsingCustomMaster = activeMasterPrompt.trim() !== defaultTemplateForNle.trim();
 
   const [masterDraft, setMasterDraft] = useState<string>(activeMasterPrompt);
   const [masterSavedNotice, setMasterSavedNotice] = useState(false);
@@ -105,7 +119,9 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
   }, [activeMasterPrompt, showMasterEditor]);
 
   const session: GravitySessionConfig = script.gravitySession || {};
-  const defaultTimelineName = getDefaultGravityTimelineName(script.title);
+  const defaultTimelineName = isDaVinciEditor
+    ? getDefaultGravityTimelineName(script.title)
+    : (script.title || '').trim() || 'Untitled Video';
   const effectiveTimelineName =
     session.timelineName !== undefined ? session.timelineName : defaultTimelineName;
   const effectivePacing: GravityPacingPreset =
@@ -127,10 +143,24 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
       assembleGravityEditPrompt({
         script,
         masterPrompt: activeMasterPrompt,
+        editingSoftware: editingSoftware === undefined ? 'DaVinci Resolve' : editingSoftware,
         effectiveTotalSeconds,
         includeAiCutNotes: true,
       }),
-    [script, activeMasterPrompt, effectiveTotalSeconds]
+    [script, activeMasterPrompt, editingSoftware, effectiveTotalSeconds]
+  );
+
+  const structuredSections = useMemo(
+    () => parseGravityPromptSections(mergedPrompt),
+    [mergedPrompt]
+  );
+
+  const plainTextForCopy = useMemo(
+    () =>
+      structuredSections
+        .map((sec) => `${sec.title.toUpperCase()}\n${sec.items.join('\n')}`)
+        .join('\n\n'),
+    [structuredSections]
   );
 
   const updateSession = (patch: Partial<GravitySessionConfig>) => {
@@ -145,15 +175,16 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
   };
 
   const handleCopyPrompt = async () => {
+    const textToCopy = isDaVinciEditor ? mergedPrompt : plainTextForCopy;
     try {
-      await navigator.clipboard.writeText(mergedPrompt);
+      await navigator.clipboard.writeText(textToCopy);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       // Fallback copy via temporary textarea if clipboard API is restricted
       try {
         const ta = document.createElement('textarea');
-        ta.value = mergedPrompt;
+        ta.value = textToCopy;
         ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
         ta.style.opacity = '0';
@@ -171,7 +202,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
 
   const handleSaveMasterPrompt = () => {
     const cleaned = masterDraft.trim();
-    const isDefault = !cleaned || cleaned === DEFAULT_GRAVITY_MASTER_PROMPT.trim();
+    const isDefault = !cleaned || cleaned === defaultTemplateForNle.trim();
     const nextStoredValue = isDefault ? '' : cleaned;
 
     saveFallbackMasterPrompt(nextStoredValue);
@@ -191,7 +222,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
   };
 
   const handleResetMasterPrompt = () => {
-    setMasterDraft(DEFAULT_GRAVITY_MASTER_PROMPT);
+    setMasterDraft(defaultTemplateForNle);
     saveFallbackMasterPrompt('');
     setLocalMasterFallback('');
     if (onUpdateProductionSettings) {
@@ -298,7 +329,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F6] tracking-tight">
-                {activeEditorLabel} · Gravity Edit Prompt
+                {activeEditorLabel} · {isDaVinciEditor ? 'Gravity Edit Prompt' : 'Edit Guide'}
               </h2>
               {isExpanded ? (
                 <ChevronUp className="w-4 h-4 text-[#8CA0AB] shrink-0" aria-hidden="true" />
@@ -402,7 +433,9 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                 htmlFor="gravity-footage-filename"
                 className="block text-xs font-medium text-[#A2B3BC]"
               >
-                Footage File Name (on PC · Optional)
+                {isDaVinciEditor
+                  ? 'Footage File Name (on PC · Optional)'
+                  : 'Source Clip / Project File (Optional)'}
               </label>
               <input
                 id="gravity-footage-filename"
@@ -410,7 +443,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                 type="text"
                 value={session.footageFileName || ''}
                 onChange={(e) => updateSession({ footageFileName: e.target.value })}
-                placeholder="e.g. C0042.MP4 or youtube_hook_raw"
+                placeholder="e.g. clip_01.mp4 or raw_take_1"
                 className="w-full px-3 py-2 text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
               />
             </div>
@@ -560,7 +593,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
               </div>
 
               <label htmlFor="gravity-master-template-textarea" className="sr-only">
-                Master DaVinci Resolve prompt template
+                Master {activeEditorLabel} prompt template
               </label>
               <textarea
                 id="gravity-master-template-textarea"
@@ -575,7 +608,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
 
           {masterSavedNotice && (
             <div className="text-xs text-[#34D399] font-medium">
-              Master DaVinci Resolve template saved.
+              Master {activeEditorLabel} template saved.
             </div>
           )}
 
@@ -588,15 +621,17 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
             </div>
           )}
 
-          {/* Real-Time Auto-Merged Output Preview */}
-          <div className="space-y-2">
+          {/* Real-Time Auto-Merged Output Preview (Clean Structured Obsidian Cards) */}
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8CA0AB]">
               <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
-                <span className="text-[#D7E2E7] font-medium">Live Merged Prompt Preview</span>
+                <span className="text-[#D7E2E7] font-medium">
+                  {isDaVinciEditor ? 'Live Merged Edit Plan' : 'Live Editing Guide'}
+                </span>
                 <span aria-hidden="true">·</span>
-                <span>{isUsingCustomMaster ? 'Custom Master' : 'Default Master'}</span>
+                <span>{isUsingCustomMaster ? 'Custom Template' : `${activeEditorLabel} Template`}</span>
                 <span aria-hidden="true">·</span>
-                <span>{mergedPrompt.length.toLocaleString()} chars</span>
+                <span>{structuredSections.length} sections</span>
               </div>
               {aiCutNotes?.markdown && (
                 <button
@@ -610,12 +645,35 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
               )}
             </div>
 
-            <pre
+            <div
               data-testid="gravity-merged-prompt-preview"
-              className="w-full max-h-[420px] overflow-y-auto p-3.5 rounded-md bg-[#060A0D] border border-[#1A2830] font-mono text-xs leading-relaxed text-[#D7E2E7] whitespace-pre-wrap break-words select-all"
+              className="w-full max-h-[440px] overflow-y-auto space-y-2.5 pr-1"
             >
-              {mergedPrompt}
-            </pre>
+              {structuredSections.map((section, sIdx) => (
+                <div
+                  key={`${section.title}-${sIdx}`}
+                  className="rounded-xl bg-[#060A0D] border border-[#1A2830] p-3.5 space-y-1.5"
+                >
+                  <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#2BB3C0]">
+                    {section.title}
+                  </div>
+                  <div className="space-y-1.5 text-xs leading-relaxed text-[#D7E2E7]">
+                    {section.items.map((line, lIdx) => (
+                      <p
+                        key={lIdx}
+                        className={
+                          line.startsWith('[Beat ')
+                            ? 'font-mono text-[11px] font-semibold text-[#F28C28] pt-1.5 first:pt-0'
+                            : 'text-[#D7E2E7]'
+                        }
+                      >
+                        {line}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

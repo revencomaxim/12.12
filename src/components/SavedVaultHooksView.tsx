@@ -10,6 +10,7 @@ import {
 import type { AuthUser as User } from '../types/auth';
 import { ReelsResearchFeedView } from './ReelsResearchFeedView';
 import { VaultHookBankView, type QuickPickSubjectChip } from './VaultHookBankView';
+import type { CreatorPersonalization } from '../types/creatorPersonalization';
 import { ReferenceVaultView } from './ReferenceVaultView';
 import {
   InstagramDmInboxView,
@@ -47,6 +48,7 @@ interface SavedVaultHooksViewProps {
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   defaultNicheLabel?: string;
+  activeProfileId?: string;
   savedScripts: ScriptBlueprint[];
   referenceScripts: ScriptBlueprint[];
   styleProfiles: StyleDNA[];
@@ -70,6 +72,7 @@ interface SavedVaultHooksViewProps {
   ultraEcoMode: boolean;
   seriesModeEnabled: boolean;
   cameraGear?: string;
+  gearFormat?: CreatorPersonalization['gearFormat'];
   nicheSummary?: string;
   defaultProductionFormat?: any;
   contentOutputLanguage?: string;
@@ -150,6 +153,7 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
   onSignIn,
   onSignOut,
   defaultNicheLabel = '',
+  activeProfileId = 'default',
   savedScripts,
   referenceScripts,
   styleProfiles,
@@ -171,6 +175,7 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
   ultraEcoMode,
   seriesModeEnabled,
   cameraGear = '',
+  gearFormat,
   nicheSummary = '',
   defaultProductionFormat = 'cinematic_visual',
   contentOutputLanguage = '',
@@ -256,6 +261,7 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
             initialMode="vault"
             isAiDrawerOpen={isAiDrawerOpen}
             userId={user?.uid || 'local-user'}
+            activeProfileId={activeProfileId}
             defaultNicheLabel={defaultNicheLabel}
             onDissectReelIntoScript={onDissectReelIntoScript}
             onSendReelToVideoAnalyzer={onSendReelToVideoAnalyzer}
@@ -288,6 +294,8 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
 
       {activeTab === 'blueprints' && (
         <ReferenceVaultView
+          key={`ref-vault-${activeProfileId}`}
+          activeProfileId={activeProfileId}
           referenceScripts={referenceScripts}
           savedScripts={savedScripts}
           styleProfiles={styleProfiles}
@@ -302,6 +310,7 @@ export const SavedVaultHooksView: React.FC<SavedVaultHooksViewProps> = ({
           ultraEcoMode={ultraEcoMode}
           examplePackLoaded={examplePackLoaded}
           onLoadExamplePack={onLoadExamplePack}
+          gearFormat={gearFormat}
         />
       )}
 

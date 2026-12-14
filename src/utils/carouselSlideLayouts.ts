@@ -358,17 +358,17 @@ function buildLayoutLayers(
 
     case 'layout-step-by-step': {
       const title =
-        preserveCopy && existingHeadline ? existingHeadline : '3 Steps to *Moody* Lighting';
+        preserveCopy && existingHeadline ? existingHeadline : '3 Steps to *Better* Results';
       const [step1, step2, step3] = preserveCopy
         ? splitCopyIntoItems(existingBody, [
-            'Kill overhead ceiling lights to remove flat shadows.',
-            'Place one soft key light 45° off-camera.',
-            'Add a warm practical bulb behind your subject.',
+            'Start with one clear goal before you begin.',
+            'Follow the core sequence step by step.',
+            'Review the finished result and save your notes.',
           ])
         : [
-            'Kill overhead ceiling lights to remove flat shadows.',
-            'Place one soft key light 45° off-camera.',
-            'Add a warm practical bulb behind your subject.',
+            'Start with one clear goal before you begin.',
+            'Follow the core sequence step by step.',
+            'Review the finished result and save your notes.',
           ];
       return [
         toTextLayer(slideNumber, {
@@ -811,11 +811,11 @@ function buildLayoutLayers(
       const headline =
         preserveCopy && existingHeadline
           ? existingHeadline
-          : 'Want the Full *Lighting* Breakdown?';
+          : 'Want the Full *Step-by-Step* Guide?';
       const body =
         preserveCopy && existingBody
           ? existingBody.slice(0, 140)
-          : 'Bookmark this carousel so you can pull up the checklist before your next shoot.';
+          : 'Save this carousel so you can pull up the checklist whenever you need it.';
       return [
         toTextLayer(slideNumber, {
           idSuffix: 'headline',

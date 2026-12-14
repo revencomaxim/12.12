@@ -1,6 +1,11 @@
+import { buildProfileStorageKey, getActiveStorageScope } from './scopedStorage.ts';
+
+export type VoiceDnaWpmSource = 'measured' | 'estimated' | 'manual';
+
 export interface VoiceDnaProfile {
   enabled: boolean;
   measuredWpm: number;
+  wpmSource?: VoiceDnaWpmSource;
   pacingAndRhythm: string;
   toneAndEnergy: string;
   signaturePhrases: string[];
@@ -149,9 +154,15 @@ export function sanitizeVoiceDnaProfile(raw: unknown): VoiceDnaProfile | null {
   if (!hasSubstantiveData) return null;
 
   const nowIso = new Date().toISOString();
+  const rawWpmSource = obj.wpmSource;
+  const wpmSource: VoiceDnaWpmSource | undefined =
+    rawWpmSource === 'measured' || rawWpmSource === 'estimated' || rawWpmSource === 'manual'
+      ? rawWpmSource
+      : undefined;
   return {
     enabled: obj.enabled !== false,
     measuredWpm: clampVoiceDnaWpm(obj.measuredWpm, VOICE_DNA_DEFAULT_WPM),
+    ...(wpmSource ? { wpmSource } : {}),
     pacingAndRhythm:
       pacingAndRhythm ||
       'Conversational spoken pace with natural short-to-medium sentences and brief pauses between points.',
@@ -196,7 +207,9 @@ export function buildVoiceDnaPrompt(voiceDna: VoiceDnaProfile | null | undefined
   const lines: string[] = [
     '=== CREATOR SPOKEN VOICE DNA (MANDATORY STYLE MATCH — ZERO ROBOTIC AI COPY) ===',
     `Apply this creator's REAL spoken cadence, word choice, and energy to every response, script, hook, story frame, brainstorm, and carousel copy.`,
-    `- Natural Speaking Speed: ~${wpm} WPM (${(wpm / 60).toFixed(2)} words/sec) — match their real spoken rhythm and sentence breath length.`,
+    safe.wpmSource === 'estimated'
+      ? `- Target Speaking Pace: ~${wpm} WPM (text-estimated — match natural conversational rhythm and sentence breath length).`
+      : `- Natural Speaking Speed: ~${wpm} WPM (${(wpm / 60).toFixed(2)} words/sec) — match their real spoken rhythm and sentence breath length.`,
     `- Pacing & Rhythm: ${safe.pacingAndRhythm}`,
     `- Tone & Energy: ${safe.toneAndEnergy}`,
   ];
@@ -335,6 +348,7 @@ export function encodeVoiceDnaHeader(voiceDna: VoiceDnaProfile | null | undefine
     const compact = {
       enabled: true,
       measuredWpm: safe.measuredWpm,
+      ...(safe.wpmSource ? { wpmSource: safe.wpmSource } : {}),
       pacingAndRhythm: safe.pacingAndRhythm.slice(0, 260),
       toneAndEnergy: safe.toneAndEnergy.slice(0, 180),
       signaturePhrases: safe.signaturePhrases.slice(0, 8),
@@ -370,10 +384,27 @@ export function decodeVoiceDnaHeader(rawHeader: string | null | undefined): Voic
   }
 }
 
-export function loadStoredVoiceDna(): VoiceDnaProfile | null {
+export function getVoiceDnaStorageKey(
+  userId?: string | null,
+  profileId?: string | null
+): string {
+  const scope = getActiveStorageScope();
+  const uid = userId !== undefined ? userId : scope.userId;
+  const pid = profileId !== undefined ? profileId : scope.profileId;
+  if (uid) {
+    return buildProfileStorageKey(uid, pid, 'voice_dna');
+  }
+  return VOICE_DNA_STORAGE_KEY;
+}
+
+export function loadStoredVoiceDna(
+  userId?: string | null,
+  profileId?: string | null
+): VoiceDnaProfile | null {
   try {
     if (typeof window === 'undefined') return null;
-    const raw = window.localStorage.getItem(VOICE_DNA_STORAGE_KEY);
+    const key = getVoiceDnaStorageKey(userId, profileId);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     return sanitizeVoiceDnaProfile(JSON.parse(raw));
   } catch {
@@ -381,14 +412,19 @@ export function loadStoredVoiceDna(): VoiceDnaProfile | null {
   }
 }
 
-export function saveStoredVoiceDna(voiceDna: VoiceDnaProfile | null): void {
+export function saveStoredVoiceDna(
+  voiceDna: VoiceDnaProfile | null,
+  userId?: string | null,
+  profileId?: string | null
+): void {
   try {
     if (typeof window === 'undefined') return;
+    const key = getVoiceDnaStorageKey(userId, profileId);
     if (!voiceDna) {
-      window.localStorage.removeItem(VOICE_DNA_STORAGE_KEY);
+      window.localStorage.removeItem(key);
       return;
     }
-    window.localStorage.setItem(VOICE_DNA_STORAGE_KEY, JSON.stringify(voiceDna));
+    window.localStorage.setItem(key, JSON.stringify(voiceDna));
   } catch {
     // ignore storage errors
   }
@@ -411,14 +447,14 @@ export function buildLocalVoiceDnaFallbackFromText(
   const avgWordsPerSentence =
     sentences.length > 0 ? Math.round(words.length / sentences.length) : 11;
 
-  const estimatedWpm =
-    durationSec && durationSec >= 8 && words.length >= 10
-      ? clampVoiceDnaWpm((words.length / durationSec) * 60)
-      : avgWordsPerSentence <= 9
-        ? 156
-        : avgWordsPerSentence >= 16
-          ? 134
-          : 146;
+  const hasTimedAudio = Boolean(durationSec && durationSec >= 8 && words.length >= 10);
+  const estimatedWpm = hasTimedAudio
+    ? clampVoiceDnaWpm((words.length / durationSec!) * 60)
+    : avgWordsPerSentence <= 9
+      ? 156
+      : avgWordsPerSentence >= 16
+        ? 134
+        : 146;
 
   const connectorCandidates = [
     'honestly',
@@ -444,6 +480,7 @@ export function buildLocalVoiceDnaFallbackFromText(
   return sanitizeVoiceDnaProfile({
     enabled: true,
     measuredWpm: estimatedWpm,
+    wpmSource: hasTimedAudio ? 'measured' : 'estimated',
     pacingAndRhythm: shortSentenceStyle
       ? `Crisp, direct spoken rhythm averaging ~${avgWordsPerSentence} words per thought with punchy pauses and short fragments.`
       : `Conversational flowing rhythm averaging ~${avgWordsPerSentence} words per thought, linking ideas naturally before landing a point.`,
@@ -463,7 +500,9 @@ export function buildLocalVoiceDnaFallbackFromText(
       'Skip formal intros and jump straight into the real point.',
       'Never use corporate hype, guru phrasing, or forced exclamation marks.',
       'Sound like you are explaining something to one smart friend, not presenting on stage.',
-      `Target ~${estimatedWpm} WPM spoken pacing so lines are effortless to say in one breath.`,
+      hasTimedAudio
+        ? `Target ~${estimatedWpm} WPM spoken pacing so lines are effortless to say in one breath.`
+        : 'Pace not measured from audio — record a quick voice clip for exact WPM or set your preferred pace manually.',
     ],
     sampleCount: 1,
     analyzedAt: nowIso,

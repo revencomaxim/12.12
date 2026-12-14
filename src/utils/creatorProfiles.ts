@@ -30,8 +30,14 @@ import {
   type BrandIdentityProfile,
 } from './brandDnaUtils.ts';
 import { CAROUSEL_FONT_COMBINATIONS } from './carouselPhotoUtils.ts';
-import { sanitizeCreatorMemoryStore, type CreatorMemoryStore } from './creatorMemoryUtils.ts';
+import {
+  createEmptyCreatorMemoryStore,
+  sanitizeCreatorMemoryStore,
+  type CreatorMemoryStore,
+} from './creatorMemoryUtils.ts';
 import { sanitizeVoiceDnaProfile, type VoiceDnaProfile } from './voiceDnaUtils.ts';
+import { buildUserStorageKey, getActiveStorageScope } from './scopedStorage.ts';
+import { normalizeHandle } from './handleUtils.ts';
 
 export const CREATOR_PROFILES_STORAGE_KEY = 'youtumax_creator_profiles_v1';
 export const ACTIVE_PROFILE_ID_STORAGE_KEY = 'youtumax_active_profile_id_v1';
@@ -208,8 +214,7 @@ function normalizeContentMix(
 }
 
 export function normalizeWatermarkHandle(raw: unknown): string {
-  const clean = clampStr(raw, 60).replace(/^@+/, '');
-  return clean ? `@${clean}` : '';
+  return typeof raw === 'string' ? normalizeHandle(raw) : '';
 }
 
 export function hydratePersonalization(
@@ -458,13 +463,10 @@ export function hydrateCreatorProfileRecord(
     clampStr(seedProfile?.aiContext?.creatorHandle, 80) ||
     clampStr(legacyHints?.activeBrand?.handle, 80);
 
-  const cleanHandle = rawHandle
-    ? rawHandle.replace(/^@+/, '').toLowerCase() === 'creator'
-      ? ''
-      : rawHandle.startsWith('@')
-        ? rawHandle
-        : `@${rawHandle}`
-    : '';
+  const cleanHandle =
+    rawHandle && rawHandle.replace(/^@+/, '').toLowerCase() !== 'creator'
+      ? normalizeHandle(rawHandle)
+      : '';
 
   const fallbackName =
     brandIdentity.brandName && brandIdentity.brandName !== 'Creator Studio'
@@ -474,24 +476,28 @@ export function hydrateCreatorProfileRecord(
   const name = clampStr(obj.name, 80) || fallbackName;
   const id = clampStr(obj.id, 80) || `profile-${fallbackIndex}-${Date.now()}`;
   const niche =
-    clampStr(obj.niche, 180) ||
-    clampStr(seedProfile?.radarProfile?.nicheLabel, 180) ||
-    clampStr(seedProfile?.aiContext?.nicheLabel, 180) ||
-    clampStr(seedProfile?.niche, 180) ||
-    'Creator Storytelling';
+    typeof obj.niche === 'string'
+      ? clampStr(obj.niche, 180)
+      : clampStr(seedProfile?.radarProfile?.nicheLabel, 180) ||
+        clampStr(seedProfile?.aiContext?.nicheLabel, 180) ||
+        clampStr(seedProfile?.niche, 180) ||
+        '';
 
-  const voiceDna = sanitizeVoiceDnaProfile(obj.voiceDna ?? seedProfile?.voiceDna) ?? null;
-  const rawMemory = obj.creatorMemory ?? seedProfile?.creatorMemory;
+  const voiceDna =
+    obj.voiceDna !== undefined
+      ? (sanitizeVoiceDnaProfile(obj.voiceDna) ?? null)
+      : (sanitizeVoiceDnaProfile(seedProfile?.voiceDna) ?? null);
+  const rawMemory = obj.creatorMemory !== undefined ? obj.creatorMemory : seedProfile?.creatorMemory;
   const creatorMemory = rawMemory ? sanitizeCreatorMemoryStore(rawMemory) : null;
 
-  const rawRadar = obj.radarProfile ?? seedProfile?.radarProfile;
+  const rawRadar = obj.radarProfile !== undefined ? obj.radarProfile : seedProfile?.radarProfile;
   const radarProfile =
     rawRadar &&
     typeof rawRadar === 'object' &&
     typeof (rawRadar as { nicheLabel?: unknown }).nicheLabel === 'string' &&
     typeof (rawRadar as { nicheKey?: unknown }).nicheKey === 'string'
       ? {
-          nicheLabel: clampStr((rawRadar as { nicheLabel: string }).nicheLabel, 120),
+          nicheLabel: clampStr((rawRadar as { nicheLabel: string }).nicheLabel, 180),
           nicheKey: clampStr((rawRadar as { nicheKey: string }).nicheKey, 80).toLowerCase(),
           voiceSummary: clampStr((rawRadar as { voiceSummary?: string }).voiceSummary, 400),
           interestTags: Array.isArray((rawRadar as { interestTags?: unknown }).interestTags)
@@ -517,6 +523,8 @@ export function hydrateCreatorProfileRecord(
     handle: cleanHandle,
   });
 
+  const activeStyleId = clampStr(obj.activeStyleId, 80) || undefined;
+
   return {
     id,
     name,
@@ -527,6 +535,7 @@ export function hydrateCreatorProfileRecord(
     voiceDna,
     creatorMemory,
     radarProfile,
+    ...(activeStyleId ? { activeStyleId } : {}),
     personalization,
     createdAt: clampStr(obj.createdAt, 64) || nowIso,
     updatedAt: clampStr(obj.updatedAt, 64) || nowIso,
@@ -607,18 +616,14 @@ export function createProfileRecord(
   const cleanName = clampStr(name, 80) || `Profile ${collection.profiles.length + 1}`;
   const uniqueId = `profile-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const active = getActiveCreatorProfile(collection);
-  const cleanHandle = options?.instagramHandle
-    ? options.instagramHandle.startsWith('@')
-      ? options.instagramHandle
-      : `@${options.instagramHandle}`
-    : '';
+  const cleanHandle = normalizeHandle(options?.instagramHandle || '');
 
   const created = hydrateCreatorProfileRecord(
     {
       id: uniqueId,
       name: cleanName,
       instagramHandle: cleanHandle,
-      niche: clampStr(options?.niche, 180) || active?.niche || 'Creator Storytelling',
+      niche: clampStr(options?.niche, 180) || '',
       brandIdentity: {
         brandName: cleanName,
         positioning: '',
@@ -628,6 +633,9 @@ export function createProfileRecord(
         toneOfVoice: '',
       },
       personalHelperName: 'AI Helper',
+      voiceDna: null,
+      creatorMemory: createEmptyCreatorMemoryStore(),
+      radarProfile: null,
       personalization: options?.seedFromActiveDefaults && active
         ? {
             ...DEFAULT_CREATOR_PERSONALIZATION,
@@ -767,15 +775,34 @@ export function updateProfileInCollection(
   };
 }
 
+export function getProfileCollectionStorageKeys(userId?: string | null): {
+  collectionKey: string;
+  activeIdKey: string;
+} {
+  const uid = userId !== undefined ? userId : getActiveStorageScope().userId;
+  if (uid) {
+    return {
+      collectionKey: buildUserStorageKey(uid, 'creator_profiles'),
+      activeIdKey: buildUserStorageKey(uid, 'active_profile_id'),
+    };
+  }
+  return {
+    collectionKey: CREATOR_PROFILES_STORAGE_KEY,
+    activeIdKey: ACTIVE_PROFILE_ID_STORAGE_KEY,
+  };
+}
+
 export function loadProfileCollectionFromStorage(
   legacyHints?: Parameters<typeof hydrateCreatorProfileRecord>[2],
-  storage?: Pick<Storage, 'getItem'> | null
+  storage?: Pick<Storage, 'getItem'> | null,
+  userId?: string | null
 ): CreatorProfileCollection {
   const target = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+  const { collectionKey, activeIdKey } = getProfileCollectionStorageKeys(userId);
   let parsed: unknown = null;
   if (target) {
     try {
-      const raw = target.getItem(CREATOR_PROFILES_STORAGE_KEY);
+      const raw = target.getItem(collectionKey);
       if (raw) parsed = JSON.parse(raw);
     } catch {
       parsed = null;
@@ -784,7 +811,7 @@ export function loadProfileCollectionFromStorage(
   const collection = hydrateProfileCollection(parsed, legacyHints);
   if (target) {
     try {
-      const savedActive = target.getItem(ACTIVE_PROFILE_ID_STORAGE_KEY);
+      const savedActive = target.getItem(activeIdKey);
       if (savedActive && collection.profiles.some((p) => p.id === savedActive)) {
         return { ...collection, activeProfileId: savedActive };
       }
@@ -797,13 +824,15 @@ export function loadProfileCollectionFromStorage(
 
 export function saveProfileCollectionToStorage(
   collection: CreatorProfileCollection,
-  storage?: Pick<Storage, 'setItem'> | null
+  storage?: Pick<Storage, 'setItem'> | null,
+  userId?: string | null
 ): void {
   const target = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
   if (!target) return;
+  const { collectionKey, activeIdKey } = getProfileCollectionStorageKeys(userId);
   try {
-    target.setItem(CREATOR_PROFILES_STORAGE_KEY, JSON.stringify(collection));
-    target.setItem(ACTIVE_PROFILE_ID_STORAGE_KEY, collection.activeProfileId);
+    target.setItem(collectionKey, JSON.stringify(collection));
+    target.setItem(activeIdKey, collection.activeProfileId);
   } catch {
     // ignore storage quota errors
   }

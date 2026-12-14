@@ -154,6 +154,7 @@ import {
   type PersistedAgentMessage,
   type PersistedAgentThread,
 } from '../utils/copilotThreadUtils';
+import { extractDraftableScriptFromReply } from '../utils/agentWriteGuard';
 import type { AgentScriptFormat } from '../types/script';
 import {
   AGENT_SCRIPT_FORMAT_LABELS,
@@ -180,6 +181,8 @@ import {
   type InspirationAnalysisResult,
   type MissingBusinessField,
 } from '../utils/creatorNervousSystem';
+import type { CanonicalWorkspaceSnapshot } from '../utils/agentWorkspaceSnapshot';
+import type { CreatorPersonalization } from '../types/creatorPersonalization';
 
 interface CopilotMessage {
   id: string;
@@ -222,6 +225,7 @@ interface AiBoardCopilotDrawerProps {
   onUpdateCreatorMemory?: (next: CreatorMemoryStore) => void;
   cameraGear?: string;
   userId?: string;
+  activeProfileId?: string;
   activeViewContext?: CopilotActiveViewContext | null;
   brands?: BrandProfile[];
   onSelectBrand?: (brandId: string) => void;
@@ -261,7 +265,9 @@ interface AiBoardCopilotDrawerProps {
   onApplyAgentMutations?: (
     mutations: CopilotStructuredMutation[]
   ) => { undoSnapshotId?: string; undoLabel?: string } | void;
-  onUndoAgentEdit?: (undoSnapshotId: string) => void;
+  onUndoAgentEdit?: (
+    undoSnapshotId: string
+  ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string } | void;
   onNavigateAssetLink?: (link: CopilotStructuredMutation['assetLink']) => void;
   onOpenActionReceipt?: (receipt: AgentActionReceiptItem) => void;
   onConfirmPendingDestructiveAction?: (confirmItem: CopilotPendingConfirmation) => void;
@@ -294,6 +300,9 @@ interface AiBoardCopilotDrawerProps {
   referenceFormatFidelityPrompt?: string;
   missingBusinessFields?: MissingBusinessField[];
   onSaveChatDetailsToCreatorDna?: (detailsText: string) => void;
+  canonicalWorkspaceSnapshot?: CanonicalWorkspaceSnapshot | null;
+  workspaceSnapshotData?: Record<string, any> | null;
+  activePersonalization?: CreatorPersonalization | null;
 }
 
 const FOCUS_OPTIONS: Array<{ id: ChatFocusPreset; label: string }> = [
@@ -314,6 +323,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   onUpdateCreatorMemory,
   cameraGear = '',
   userId = 'guest',
+  activeProfileId = 'default',
   activeViewContext = null,
   brands = [],
   onSelectBrand,
@@ -362,27 +372,30 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   referenceFormatFidelityPrompt = '',
   missingBusinessFields = [],
   onSaveChatDetailsToCreatorDna,
+  canonicalWorkspaceSnapshot = null,
+  workspaceSnapshotData = null,
+  activePersonalization = null,
 }) => {
   const [threads, setThreads] = useState<PersistedAgentThread[]>(() => {
-    const loaded = loadAgentThreadsFromStorage(userId);
+    const loaded = loadAgentThreadsFromStorage(userId, activeProfileId);
     if (loaded.length > 0) return loaded;
     return [createNewAgentThread({ userId, contextScope: 'auto' })];
   });
   const [threadId, setThreadId] = useState<string>(() => {
-    const loaded = loadAgentThreadsFromStorage(userId);
-    const savedActive = loadActiveAgentThreadId(userId);
+    const loaded = loadAgentThreadsFromStorage(userId, activeProfileId);
+    const savedActive = loadActiveAgentThreadId(userId, activeProfileId);
     if (savedActive && loaded.some((t) => t.id === savedActive)) return savedActive;
     return loaded[0]?.id || `agent-thread-${Date.now()}`;
   });
   const [messages, setMessages] = useState<CopilotMessage[]>(() => {
-    const loaded = loadAgentThreadsFromStorage(userId);
-    const savedActive = loadActiveAgentThreadId(userId);
+    const loaded = loadAgentThreadsFromStorage(userId, activeProfileId);
+    const savedActive = loadActiveAgentThreadId(userId, activeProfileId);
     const match = loaded.find((t) => t.id === savedActive) || loaded[0];
     return match ? (match.messages as CopilotMessage[]) : [];
   });
   const [rollingSummary, setRollingSummary] = useState<string>(() => {
-    const loaded = loadAgentThreadsFromStorage(userId);
-    const savedActive = loadActiveAgentThreadId(userId);
+    const loaded = loadAgentThreadsFromStorage(userId, activeProfileId);
+    const savedActive = loadActiveAgentThreadId(userId, activeProfileId);
     const match = loaded.find((t) => t.id === savedActive) || loaded[0];
     return match?.rollingSummary || '';
   });
@@ -391,8 +404,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   const [focusPreset, setFocusPreset] = useState<ChatFocusPreset>('poppy-balanced');
   const [quickMode, setQuickMode] = useState<CopilotQuickModeId>('general');
   const [contextScope, setContextScope] = useState<CopilotContextScope>(() => {
-    const loaded = loadAgentThreadsFromStorage(userId);
-    const savedActive = loadActiveAgentThreadId(userId);
+    const loaded = loadAgentThreadsFromStorage(userId, activeProfileId);
+    const savedActive = loadActiveAgentThreadId(userId, activeProfileId);
     const match = loaded.find((t) => t.id === savedActive) || loaded[0];
     return match?.contextScope || 'auto';
   });
@@ -405,6 +418,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   >({});
   const [openFormatDropdownMsgId, setOpenFormatDropdownMsgId] = useState<string | null>(null);
   const [savedDnaMsgIds, setSavedDnaMsgIds] = useState<Record<string, boolean>>({});
+  const [savedDraftMsgIds, setSavedDraftMsgIds] = useState<Record<string, boolean>>({});
+  const [undoingMsgId, setUndoingMsgId] = useState<string | null>(null);
+  const [undoErrorByMsgId, setUndoErrorByMsgId] = useState<Record<string, string>>({});
   const consumedStarterIdRef = useRef<string | null>(null);
   const prevSelectedBoardCountRef = useRef<number>(selectedBoardCards.length);
 
@@ -441,7 +457,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
 
     setThreads((prev) => {
       const next = [freshThread, ...prev].slice(0, 40);
-      saveAgentThreadsToStorage(userId, next, freshThread.id);
+      saveAgentThreadsToStorage(userId, next, freshThread.id, activeProfileId);
       return next;
     });
     setThreadId(freshThread.id);
@@ -459,7 +475,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     requestAnimationFrame(() => {
       scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
     });
-  }, [pendingAssistantStarter, reasoningLevel, userId, onConsumePendingAssistantStarter]);
+  }, [pendingAssistantStarter, reasoningLevel, userId, activeProfileId, onConsumePendingAssistantStarter]);
 
   useEffect(() => {
     const prevCount = prevSelectedBoardCountRef.current;
@@ -494,8 +510,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [freshTabs, setFreshTabs] = useState<CopilotIdeaTabSnapshot[]>([]);
   const [activeTabId, setActiveTabId] = useState<'contextual' | 'chat' | string>(() => {
-    const loaded = loadAgentThreadsFromStorage(userId);
-    const savedActive = loadActiveAgentThreadId(userId);
+    const loaded = loadAgentThreadsFromStorage(userId, activeProfileId);
+    const savedActive = loadActiveAgentThreadId(userId, activeProfileId);
     const match = loaded.find((t) => t.id === savedActive) || loaded[0];
     return match && match.messages.length > 0 ? 'chat' : 'contextual';
   });
@@ -519,7 +535,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   const recognitionRef = useRef<{ stop?: () => void } | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const activeStreamMsgIdRef = useRef<string | null>(null);
-  const hydratedUserIdRef = useRef<string>(userId);
+  const hydratedScopeRef = useRef<string>(`${userId}:${activeProfileId}`);
   const isSheetMode = variant === 'sheet';
 
   useOverlay('ai-board-copilot-drawer', 'drawer', isSheetMode && isOpen);
@@ -533,20 +549,28 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
       setHistoryOpen(false);
       setMemoryOpen(false);
     } else if (isSheetMode) {
-      // Refresh latest threads from storage when opening sheet so Studio <-> Sheet stay in sync
-      const loaded = loadAgentThreadsFromStorage(userId);
+      // Refresh latest threads from scoped storage when opening sheet so Studio <-> Sheet stay in sync
+      const loaded = loadAgentThreadsFromStorage(userId, activeProfileId);
       if (loaded.length > 0) {
-        const savedActive = loadActiveAgentThreadId(userId);
+        const savedActive = loadActiveAgentThreadId(userId, activeProfileId);
         const target = loaded.find((t) => t.id === savedActive) || loaded[0];
         setThreads(loaded);
         setThreadId(target.id);
         setMessages((target.messages as CopilotMessage[]) || []);
         setRollingSummary(target.rollingSummary || '');
         setContextScope(target.contextScope || 'auto');
-        setActiveTabId('chat');
+        setActiveTabId(target.messages.length > 0 ? 'chat' : 'contextual');
+      } else {
+        const fresh = createNewAgentThread({ userId, contextScope: 'auto' });
+        setThreads([fresh]);
+        setThreadId(fresh.id);
+        setMessages([]);
+        setRollingSummary('');
+        setContextScope('auto');
+        setActiveTabId('contextual');
       }
     }
-  }, [isOpen, isSheetMode, userId]);
+  }, [isOpen, isSheetMode, userId, activeProfileId]);
 
   // True iOS Safari background scroll lock while global sheet is open
   useEffect(() => {
@@ -630,14 +654,15 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     onClose,
   ]);
 
-  // Switch stored threads cleanly whenever active Firebase/guest userId changes
+  // Switch stored threads cleanly whenever active (userId, activeProfileId) scope changes
   useEffect(() => {
-    if (hydratedUserIdRef.current === userId) return;
-    hydratedUserIdRef.current = userId;
-    const loaded = loadAgentThreadsFromStorage(userId);
+    const scopeKey = `${userId}:${activeProfileId}`;
+    if (hydratedScopeRef.current === scopeKey) return;
+    hydratedScopeRef.current = scopeKey;
+    const loaded = loadAgentThreadsFromStorage(userId, activeProfileId);
     const nextThreads =
       loaded.length > 0 ? loaded : [createNewAgentThread({ userId, contextScope: 'auto' })];
-    const savedActive = loadActiveAgentThreadId(userId);
+    const savedActive = loadActiveAgentThreadId(userId, activeProfileId);
     const target = nextThreads.find((t) => t.id === savedActive) || nextThreads[0];
     setThreads(nextThreads);
     setThreadId(target.id);
@@ -645,10 +670,14 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     setRollingSummary(target.rollingSummary || '');
     setContextScope(target.contextScope || 'auto');
     setActiveTabId(target.messages.length > 0 ? 'chat' : 'contextual');
+    setApprovedBrief(null);
+    setErrorMsg(null);
+    setUndoErrorByMsgId({});
+    setSavedDraftMsgIds({});
     setHistoryOpen(false);
-  }, [userId]);
+  }, [userId, activeProfileId]);
 
-  // Persist active thread updates to userId-scoped localStorage whenever messages/scope/summary change
+  // Persist active thread updates to (userId, activeProfileId)-scoped localStorage
   useEffect(() => {
     const nonStreamingMsgs: PersistedAgentMessage[] = messages
       .filter((m) => !m.isStreaming)
@@ -693,10 +722,10 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         idx >= 0
           ? prev.map((t, i) => (i === idx ? updatedThread : t))
           : [updatedThread, ...prev];
-      saveAgentThreadsToStorage(userId, nextList, threadId);
+      saveAgentThreadsToStorage(userId, nextList, threadId, activeProfileId);
       return nextList;
     });
-  }, [messages, rollingSummary, contextScope, quickMode, threadId, userId]);
+  }, [messages, rollingSummary, contextScope, quickMode, threadId, userId, activeProfileId]);
 
   const activeSkill = useMemo(
     () => customSkills.find((s) => s.id === activeSkillId) || null,
@@ -1542,11 +1571,19 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         resolvedTurnIntent.mode === 'workspace' &&
         onUpdateCreatorMemory
       ) {
-        onUpdateCreatorMemory(sanitizeCreatorMemoryStore(data.updatedCreatorMemory));
+        try {
+          onUpdateCreatorMemory(sanitizeCreatorMemoryStore(data.updatedCreatorMemory));
+        } catch (cbErr) {
+          console.warn('[copilot] onUpdateCreatorMemory failed:', cbErr);
+        }
       }
 
       if (Array.isArray(data.actions) && data.actions.length > 0 && onExecuteWorkspaceActions) {
-        onExecuteWorkspaceActions(data.actions);
+        try {
+          onExecuteWorkspaceActions(data.actions);
+        } catch (cbErr) {
+          console.warn('[copilot] onExecuteWorkspaceActions failed:', cbErr);
+        }
       }
 
       let undoInfo: { undoSnapshotId?: string; undoLabel?: string } | void = undefined;
@@ -1555,11 +1592,19 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         data.mutations.length > 0 &&
         onApplyAgentMutations
       ) {
-        undoInfo = onApplyAgentMutations(data.mutations);
+        try {
+          undoInfo = onApplyAgentMutations(data.mutations);
+        } catch (cbErr) {
+          console.warn('[copilot] onApplyAgentMutations failed:', cbErr);
+        }
       }
 
       if (Array.isArray(data.actions_executed) && data.actions_executed.length > 0) {
-        emitActionsExecutedEvents(data.actions_executed);
+        try {
+          emitActionsExecutedEvents(data.actions_executed);
+        } catch (cbErr) {
+          console.warn('[copilot] emitActionsExecutedEvents failed:', cbErr);
+        }
       }
 
       const cleanReply = typeof data.reply === 'string' ? data.reply.trim() : '';
@@ -1638,7 +1683,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     ? { ...t, title: titled.title.trim(), autoTitled: true }
                     : t
                 );
-                saveAgentThreadsToStorage(userId, updated, threadId);
+                saveAgentThreadsToStorage(userId, updated, threadId, activeProfileId);
                 return updated;
               });
             }
@@ -1647,6 +1692,15 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             // Keep deterministic fallback title silently
           });
       }
+
+      // Immediately unlock composer once final payload is committed so trailing keep-alive chunks never lock the UI
+      if (abortControllerRef.current === abortController) {
+        abortControllerRef.current = null;
+      }
+      if (activeStreamMsgIdRef.current === streamAssistantId) {
+        activeStreamMsgIdRef.current = null;
+      }
+      setIsSending(false);
 
       requestAnimationFrame(() => {
         scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -1714,21 +1768,24 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           cameraGear: resolvedTurnIntent.mode === 'workspace' ? cameraGear || '' : '',
           activeView: activeViewLabel,
           activeViewContext:
-            effectiveBoardScope === 'entire_board' && resolvedTurnIntent.mode === 'workspace'
-              ? activeViewContext || undefined
-              : undefined,
+            resolvedTurnIntent.mode === 'workspace' ? activeViewContext || undefined : undefined,
           selectedContext:
             effectiveBoardScope === 'selected' && resolvedTurnIntent.mode === 'workspace'
               ? effectiveSelectedContext
               : undefined,
           recentActions:
-            effectiveBoardScope === 'entire_board' && resolvedTurnIntent.mode === 'workspace'
-              ? recentActions.slice(-8)
-              : [],
+            resolvedTurnIntent.mode === 'workspace' ? recentActions.slice(-8) : [],
           workspaceSummary:
-            effectiveBoardScope === 'entire_board' && resolvedTurnIntent.mode === 'workspace'
-              ? enrichedWorkspaceSummary
-              : '',
+            resolvedTurnIntent.mode === 'workspace' ? enrichedWorkspaceSummary : '',
+          canonicalWorkspaceSnapshot:
+            resolvedTurnIntent.mode === 'workspace'
+              ? canonicalWorkspaceSnapshot || undefined
+              : undefined,
+          workspaceSnapshotData:
+            resolvedTurnIntent.mode === 'workspace'
+              ? workspaceSnapshotData || undefined
+              : undefined,
+          activePersonalization: activePersonalization || undefined,
           creatorProfile: creatorProfile || undefined,
           creatorMemory:
             resolvedTurnIntent.mode === 'workspace' ? creatorMemory || undefined : undefined,
@@ -1748,67 +1805,99 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         let buffer = '';
         let receivedFinal = false;
 
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() ?? '';
-
-          for (const rawLine of lines) {
-            const line = rawLine.trim();
-            if (!line) continue;
-            let eventObj: any;
-            try {
-              eventObj = JSON.parse(line);
-            } catch {
-              continue;
-            }
-            if (eventObj?.type === 'step' && eventObj.step) {
-              const incomingStep = eventObj.step as CopilotAgentStepEvent;
-              setMessages((prev) =>
-                prev.map((m) => {
-                  if (m.id !== streamAssistantId) return m;
-                  const existing = (m.steps || []).filter(
-                    (s) => s.id !== 'step-0-local-blueprint' && s.id !== 'step-0-local-script'
-                  );
-                  const idx = existing.findIndex((s) => s.id === incomingStep.id);
-                  const nextSteps =
-                    idx >= 0
-                      ? existing.map((s, i) => (i === idx ? incomingStep : s))
-                      : [...existing, incomingStep];
-                  return {
-                    ...m,
-                    steps: nextSteps,
-                  };
-                })
-              );
-              requestAnimationFrame(() => {
-                scrollRef.current?.scrollTo({
-                  top: scrollRef.current.scrollHeight,
-                  behavior: 'smooth',
-                });
-              });
-            } else if (eventObj?.type === 'final' && eventObj.payload) {
-              receivedFinal = true;
-              finalizeWithPayload(eventObj.payload);
-            } else if (eventObj?.type === 'error') {
-              throw new Error(eventObj.error || 'YouTuMax AI Agent request failed.');
-            }
-          }
-        }
-
-        if (!receivedFinal && buffer.trim()) {
+        const readChunkWithTimeout = async () => {
+          let timerId: ReturnType<typeof setTimeout> | null = null;
           try {
-            const trailing = JSON.parse(buffer.trim());
-            if (trailing?.type === 'final' && trailing.payload) {
-              finalizeWithPayload(trailing.payload);
-            } else if (trailing?.reply) {
-              finalizeWithPayload(trailing);
-            }
-          } catch {
-            // ignore trailing fragment
+            return await Promise.race([
+              reader.read(),
+              new Promise<never>((_, reject) => {
+                timerId = setTimeout(
+                  () => reject(new Error('AI Agent response timed out while streaming.')),
+                  90_000
+                );
+              }),
+            ]);
+          } finally {
+            if (timerId !== null) clearTimeout(timerId);
           }
+        };
+
+        try {
+          streamLoop: while (true) {
+            const { value, done } = await readChunkWithTimeout();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() ?? '';
+
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line) continue;
+              let eventObj: any;
+              try {
+                eventObj = JSON.parse(line);
+              } catch {
+                continue;
+              }
+              if (eventObj?.type === 'step' && eventObj.step) {
+                const incomingStep = eventObj.step as CopilotAgentStepEvent;
+                setMessages((prev) =>
+                  prev.map((m) => {
+                    if (m.id !== streamAssistantId) return m;
+                    const existing = (m.steps || []).filter(
+                      (s) => s.id !== 'step-0-local-blueprint' && s.id !== 'step-0-local-script'
+                    );
+                    const idx = existing.findIndex((s) => s.id === incomingStep.id);
+                    const nextSteps =
+                      idx >= 0
+                        ? existing.map((s, i) => (i === idx ? incomingStep : s))
+                        : [...existing, incomingStep];
+                    return {
+                      ...m,
+                      steps: nextSteps,
+                    };
+                  })
+                );
+                requestAnimationFrame(() => {
+                  scrollRef.current?.scrollTo({
+                    top: scrollRef.current.scrollHeight,
+                    behavior: 'smooth',
+                  });
+                });
+              } else if (eventObj?.type === 'final' && eventObj.payload) {
+                receivedFinal = true;
+                finalizeWithPayload(eventObj.payload);
+                void reader.cancel().catch(() => {});
+                break streamLoop;
+              } else if (eventObj?.type === 'error') {
+                throw new Error(eventObj.error || 'YouTuMax AI Agent request failed.');
+              }
+            }
+          }
+
+          if (!receivedFinal && buffer.trim()) {
+            try {
+              const trailing = JSON.parse(buffer.trim());
+              if (trailing?.type === 'final' && trailing.payload) {
+                receivedFinal = true;
+                finalizeWithPayload(trailing.payload);
+              } else if (trailing?.reply) {
+                receivedFinal = true;
+                finalizeWithPayload(trailing);
+              }
+            } catch {
+              // ignore trailing fragment
+            }
+          }
+
+          if (!receivedFinal) {
+            finalizeWithPayload({
+              reply: 'Completed without a final reply payload. Please try again.',
+              isErrorOrFallback: true,
+            });
+          }
+        } finally {
+          void reader.cancel().catch(() => {});
         }
       } else {
         const data = (await resp.json()) as {
@@ -1995,7 +2084,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
               const fresh = createNewAgentThread({ userId, contextScope: 'auto' });
               setThreads((prev) => {
                 const next = [fresh, ...prev];
-                saveAgentThreadsToStorage(userId, next, fresh.id);
+                saveAgentThreadsToStorage(userId, next, fresh.id, activeProfileId);
                 return next;
               });
               setThreadId(fresh.id);
@@ -2321,7 +2410,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                       const updated = prev.map((x) =>
                                         x.id === t.id ? { ...x, title: nextTitle, autoTitled: true } : x
                                       );
-                                      saveAgentThreadsToStorage(userId, updated, threadId);
+                                      saveAgentThreadsToStorage(userId, updated, threadId, activeProfileId);
                                       return updated;
                                     });
                                     setRenamingThreadId(null);
@@ -2340,7 +2429,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                     const updated = prev.map((x) =>
                                       x.id === t.id ? { ...x, title: nextTitle, autoTitled: true } : x
                                     );
-                                    saveAgentThreadsToStorage(userId, updated, threadId);
+                                    saveAgentThreadsToStorage(userId, updated, threadId, activeProfileId);
                                     return updated;
                                   });
                                   setRenamingThreadId(null);
@@ -2361,7 +2450,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                   setContextScope(t.contextScope || 'auto');
                                   setActiveTabId(t.messages.length > 0 ? 'chat' : 'contextual');
                                   setHistoryOpen(false);
-                                  saveAgentThreadsToStorage(userId, threads, t.id);
+                                  saveAgentThreadsToStorage(userId, threads, t.id, activeProfileId);
                                 }}
                                 className="flex-1 min-w-0 text-left cursor-pointer"
                               >
@@ -2403,9 +2492,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                       setActiveTabId(
                                         fallback.messages.length > 0 ? 'chat' : 'contextual'
                                       );
-                                      saveAgentThreadsToStorage(userId, nextList, fallback.id);
+                                      saveAgentThreadsToStorage(userId, nextList, fallback.id, activeProfileId);
                                     } else {
-                                      saveAgentThreadsToStorage(userId, nextList, threadId);
+                                      saveAgentThreadsToStorage(userId, nextList, threadId, activeProfileId);
                                     }
                                   }}
                                   className="p-1 rounded text-zinc-500 hover:text-red-400 cursor-pointer"
@@ -2707,7 +2796,10 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                   <>
                     Ready in{' '}
                     <span className="font-medium text-zinc-200">
-                      {creatorProfile?.aiContext?.nicheLabel || activeViewLabel}
+                      {creatorProfile?.radarProfile?.nicheLabel ||
+                        creatorProfile?.aiContext?.nicheLabel ||
+                        creatorProfile?.niche ||
+                        activeViewLabel}
                     </span>
                   </>
                 )}
@@ -2963,28 +3055,74 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                             <button
                               type="button"
                               data-testid="copilot-undo-ai-edit-btn"
-                              disabled={Boolean(msg.undone)}
-                              onClick={() => {
-                                onUndoAgentEdit(msg.undoSnapshotId!);
-                                setMessages((prev) =>
-                                  prev.map((m) =>
-                                    m.id === msg.id ? { ...m, undone: true } : m
-                                  )
-                                );
+                              disabled={Boolean(msg.undone) || undoingMsgId === msg.id}
+                              onClick={async () => {
+                                if (msg.undone || undoingMsgId === msg.id) return;
+                                setUndoingMsgId(msg.id);
+                                setUndoErrorByMsgId((prev) => {
+                                  if (!prev[msg.id]) return prev;
+                                  const next = { ...prev };
+                                  delete next[msg.id];
+                                  return next;
+                                });
+                                try {
+                                  const result = await Promise.resolve(
+                                    onUndoAgentEdit(msg.undoSnapshotId!)
+                                  );
+                                  if (result && result.ok === false) {
+                                    setUndoErrorByMsgId((prev) => ({
+                                      ...prev,
+                                      [msg.id]:
+                                        result.error ||
+                                        'Could not undo changes in cloud storage. Please retry.',
+                                    }));
+                                  } else {
+                                    setMessages((prev) =>
+                                      prev.map((m) =>
+                                        m.id === msg.id ? { ...m, undone: true } : m
+                                      )
+                                    );
+                                  }
+                                } catch (err) {
+                                  setUndoErrorByMsgId((prev) => ({
+                                    ...prev,
+                                    [msg.id]:
+                                      err instanceof Error
+                                        ? err.message
+                                        : 'Undo rollback failed. Please retry.',
+                                  }));
+                                } finally {
+                                  setUndoingMsgId((curr) => (curr === msg.id ? null : curr));
+                                }
                               }}
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-medium cursor-pointer transition-colors shrink-0 ${
                                 msg.undone
                                   ? 'border-white/[0.06] text-zinc-500 cursor-default'
-                                  : 'border-white/[0.12] bg-white/[0.04] text-zinc-300 hover:text-white hover:border-white/[0.22]'
+                                  : undoingMsgId === msg.id
+                                    ? 'border-[#D6A662]/40 bg-[#D6A662]/10 text-[#D6A662] cursor-wait'
+                                    : 'border-white/[0.12] bg-white/[0.04] text-zinc-300 hover:text-white hover:border-white/[0.22]'
                               }`}
                             >
                               <Undo2 className="w-2.5 h-2.5" />
                               <span>
-                                {msg.undone ? 'Undone' : msg.undoLabel || 'Undo'}
+                                {msg.undone
+                                  ? 'Undone'
+                                  : undoingMsgId === msg.id
+                                    ? 'Undoing...'
+                                    : msg.undoLabel || 'Undo'}
                               </span>
                             </button>
                           )}
                         </div>
+                        {undoErrorByMsgId[msg.id] && (
+                          <div
+                            role="alert"
+                            data-testid="copilot-undo-error-banner"
+                            className="px-2.5 py-1.5 rounded-md border border-red-500/35 bg-red-500/10 text-[11px] text-red-200"
+                          >
+                            {undoErrorByMsgId[msg.id]}
+                          </div>
+                        )}
                         <div className="flex flex-wrap gap-1.5 min-w-0">
                           {msg.mutations.map((mut) => (
                             <button
@@ -3002,6 +3140,58 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                         </div>
                       </div>
                     )}
+
+                    {/* Explicit "Save as New Draft" button for read-only conversational hook/script replies */}
+                    {msg.role === 'assistant' &&
+                      !msg.isStreaming &&
+                      !msg.isErrorOrFallback &&
+                      !msg.brainstormBrief &&
+                      onCreateScriptFromCopilot &&
+                      !(msg.mutations || []).some((m) => m.kind === 'upsert_script') &&
+                      (() => {
+                        const draftable = extractDraftableScriptFromReply(msg.text);
+                        if (!draftable) return null;
+                        const alreadySaved = Boolean(savedDraftMsgIds[msg.id]);
+                        return (
+                          <div className="mt-2.5 pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2">
+                            <span className="text-[10.5px] text-zinc-400">
+                              Chat-only draft — nothing saved to Script Studio yet
+                            </span>
+                            <button
+                              type="button"
+                              data-testid="ai-agent-save-new-draft-btn"
+                              disabled={alreadySaved}
+                              onClick={() => {
+                                const typed = extractTypedScriptFromAssistantText({
+                                  text: draftable.content,
+                                  titleHint: draftable.title,
+                                });
+                                setSavedDraftMsgIds((prev) => ({ ...prev, [msg.id]: true }));
+                                void Promise.resolve(
+                                  onCreateScriptFromCopilot(draftable.title, draftable.content, {
+                                    typedScript: typed,
+                                    productionFormat: mapAgentFormatToProductionFormat(typed.format),
+                                  })
+                                );
+                              }}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                                alreadySaved
+                                  ? 'border border-emerald-500/35 bg-emerald-500/12 text-emerald-300 cursor-default'
+                                  : 'bg-[#E89D3C] hover:bg-[#F2AA4C] text-[#0B0E11]'
+                              }`}
+                            >
+                              {alreadySaved ? (
+                                <>
+                                  <Check className="w-3 h-3" />
+                                  <span>Saved as New Draft</span>
+                                </>
+                              ) : (
+                                <span>Save as New Draft</span>
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })()}
 
                     {/* Inline Confirm / Cancel Card for Destructive Actions */}
                     {msg.pendingConfirmations && msg.pendingConfirmations.length > 0 && (

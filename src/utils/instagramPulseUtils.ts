@@ -1,6 +1,7 @@
 import type { AiBoardNode, BrandProfile, ReferenceVideoItem } from '../types/aiBoard.ts';
 import type { CalendarPlanCategory, IdeaNotePriority } from '../types/script.ts';
 import { resolveAccurateInstagramPostTimestamp } from './instagramEnrichmentPipeline.ts';
+import { buildProfileStorageKey, getActiveStorageScope } from './scopedStorage.ts';
 
 export type InstagramViewSource =
   | 'brightdata_api'
@@ -1134,9 +1135,27 @@ export function applyBulkVerifiedViews(
   };
 }
 
-export function loadInstagramPulseState(defaultHandle = ''): InstagramDailyPulseState {
+export function getInstagramPulseStorageKey(
+  userId?: string | null,
+  profileId?: string | null
+): string {
+  const scope = getActiveStorageScope();
+  const uid = userId !== undefined ? userId : scope.userId;
+  const pid = profileId !== undefined ? profileId : scope.profileId;
+  if (uid) {
+    return buildProfileStorageKey(uid, pid, 'ig_daily_pulse');
+  }
+  return LS_INSTAGRAM_DAILY_PULSE;
+}
+
+export function loadInstagramPulseState(
+  defaultHandle = '',
+  userId?: string | null,
+  profileId?: string | null
+): InstagramDailyPulseState {
   try {
-    const raw = localStorage.getItem(LS_INSTAGRAM_DAILY_PULSE);
+    const key = getInstagramPulseStorageKey(userId, profileId);
+    const raw = localStorage.getItem(key);
     if (!raw) return createDefaultInstagramPulseState(defaultHandle);
     const parsed = JSON.parse(raw) as Partial<InstagramDailyPulseState>;
     const normalizedStoredHandle =
@@ -1169,15 +1188,20 @@ export function loadInstagramPulseState(defaultHandle = ''): InstagramDailyPulse
   }
 }
 
-export function saveInstagramPulseState(state: InstagramDailyPulseState): void {
+export function saveInstagramPulseState(
+  state: InstagramDailyPulseState,
+  userId?: string | null,
+  profileId?: string | null
+): void {
   try {
+    const key = getInstagramPulseStorageKey(userId, profileId);
     const trimmed: InstagramDailyPulseState = {
       ...state,
       history: (state.history || []).slice(0, 30),
       scheduledReminderIds: (state.scheduledReminderIds || []).slice(-120),
       droppedSuggestionIds: (state.droppedSuggestionIds || []).slice(-120),
     };
-    localStorage.setItem(LS_INSTAGRAM_DAILY_PULSE, JSON.stringify(trimmed));
+    localStorage.setItem(key, JSON.stringify(trimmed));
   } catch {
     // ignore quota errors
   }
