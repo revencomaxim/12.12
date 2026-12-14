@@ -5,7 +5,7 @@ import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
 import type { CarouselDeck } from '../utils/carouselUtils';
 import { CarouselHookVariant } from '../utils/carouselFeaturesUtils';
-import { aiFetch } from '../utils/aiClientUtils';
+import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import { parseJsonResponse } from '../utils/scriptUtils';
 
 interface CarouselHookVariantsModalProps {
@@ -52,6 +52,7 @@ export const CarouselHookVariantsModal: React.FC<CarouselHookVariantsModalProps>
           slideSummary,
           styleDNA: activeStyle,
           ecoMode: ultraEcoMode,
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
       const data = await parseJsonResponse<{

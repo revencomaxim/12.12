@@ -154,6 +154,10 @@ export function setActiveProfileRoutingContext(params: {
   }
 }
 
+export function getActiveRoutingProfileId(): string {
+  return activeRoutingProfileId;
+}
+
 export function setAiAuthTokenProvider(provider: AuthTokenProvider | null): void {
   authTokenProvider = provider;
 }

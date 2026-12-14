@@ -151,6 +151,7 @@ import {
 import {
   aiFetch,
   clearRateLimitNotice,
+  getActiveRoutingProfileId,
   loadStoredReasoningLevel,
   persistReasoningLevel,
   resolveCloudReasoningLevel,
@@ -10459,6 +10460,7 @@ export default function App() {
           ...payload,
           styleDNA: activeStyle,
           ecoMode: ultraEcoMode,
+          profileId: activeCreatorProfileRecord?.id || undefined,
         }),
       });
       const data = await parseJsonResponse<{
@@ -11930,6 +11932,7 @@ export default function App() {
           ecoMode: ultraEcoMode,
           highDetail: analyzerHighDetail,
           forceRefresh: Boolean(options?.forceRefresh),
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
       const data = await parseJsonResponse<{
@@ -12089,6 +12092,7 @@ export default function App() {
           videoDurationSeconds: actualDurationSec > 0 ? actualDurationSec : undefined,
           detectedCutTimestamps: cutScan.detectedCutTimestamps,
           forceRefresh: Boolean(options?.forceRefresh),
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
       const initData = await parseJsonResponse<{

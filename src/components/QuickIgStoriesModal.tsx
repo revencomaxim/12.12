@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { CarouselDeck } from '../utils/carouselUtils';
 import type { IdeaNote, ScriptBlueprint, StyleDNA } from '../types/script';
-import { aiFetch } from '../utils/aiClientUtils';
+import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import type { CreatorNervousSystemContext } from '../utils/creatorNervousSystem';
 import { stripMarkdownPlainText } from '../utils/markdownDisplay';
 import {
@@ -259,7 +259,10 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
         const res = await aiFetch('/api/brainstorm/toolkit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+          body: JSON.stringify({
+            ...body,
+            profileId: getActiveRoutingProfileId() || undefined,
+          }),
         });
         const data = (await res.json().catch(() => null)) as {
           sequences?: unknown;

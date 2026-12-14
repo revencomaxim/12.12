@@ -94,7 +94,10 @@ export const createPool = () => {
       database: process.env.SQL_DB_NAME,
       max: 10,
       connectionTimeoutMillis: 15000,
-      allowExitOnIdle: true,
+      idleTimeoutMillis: 20000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10000,
+      allowExitOnIdle: false,
     });
 
     global._postgresPool.on('error', (err) => {
@@ -119,6 +122,68 @@ try {
 }
 const pool = createPool();
 export { db };
+
+export function isTransientPgConnectionError(err: unknown): boolean {
+  const visited = new Set<unknown>();
+  let current: unknown = err;
+  while (current && typeof current === 'object' && !visited.has(current)) {
+    visited.add(current);
+    const obj = current as { message?: unknown; code?: unknown; cause?: unknown };
+    const code = typeof obj.code === 'string' ? obj.code.trim().toUpperCase() : '';
+    const msg = typeof obj.message === 'string' ? obj.message.toLowerCase() : '';
+    if (
+      code === 'ECONNRESET' ||
+      code === 'EPIPE' ||
+      code === 'ETIMEDOUT' ||
+      code === 'ECONNREFUSED' ||
+      code === '57P01' ||
+      code === '57P02' ||
+      code === '57P03' ||
+      code === '08000' ||
+      code === '08003' ||
+      code === '08006'
+    ) {
+      return true;
+    }
+    if (
+      msg.includes('connection terminated unexpectedly') ||
+      msg.includes('connection terminated') ||
+      msg.includes('econnreset') ||
+      msg.includes('connection reset') ||
+      msg.includes('socket hang up') ||
+      msg.includes('terminating connection due to administrator command') ||
+      msg.includes('the database system is starting up')
+    ) {
+      return true;
+    }
+    current = obj.cause;
+  }
+  return false;
+}
+
+export async function withTransientDbRetry<T>(
+  operation: () => Promise<T>,
+  label = 'db_query',
+  maxRetries = 2
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await operation();
+    } catch (err) {
+      lastError = err;
+      if (!isTransientPgConnectionError(err) || attempt >= maxRetries) {
+        throw err;
+      }
+      const delayMs = attempt === 0 ? 250 : 750;
+      console.warn(
+        `[db] Transient connection error in ${label} (attempt ${attempt + 1}/${maxRetries + 1}); retrying in ${delayMs}ms...`
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  throw lastError;
+}
 
 export async function closeDatabasePool(): Promise<void> {
   if (!global._postgresPool) return;

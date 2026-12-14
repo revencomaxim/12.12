@@ -29,7 +29,7 @@ import type {
   VideoAnalysisResult,
   VisualBlueprintScene,
 } from '../types/script';
-import { aiFetch } from '../utils/aiClientUtils';
+import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import {
   SETUP_GROUP_META,
   VISUAL_BLUEPRINT_SETUP_GROUPS,
@@ -324,6 +324,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
           concept: cleanConcept,
           analysis: normalized,
           cameraGear: creatorCameraGear || '',
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
       const data = (await res.json()) as {

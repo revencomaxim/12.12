@@ -15,6 +15,7 @@ import {
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Trash2,
   Zap,
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
@@ -47,6 +48,58 @@ type ItemFilter = 'all' | 'completed' | 'cached' | 'skipped' | 'excluded';
 function cleanText(val: string | null | undefined, fallback = '—'): string {
   const cleaned = stripMarkdownPlainText(val || '');
   return cleaned || fallback;
+}
+
+function isMeaningfulSubtitleText(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const cleaned = stripMarkdownPlainText(raw).replace(/\s+/g, ' ').trim();
+  if (!cleaned) return false;
+  if (cleaned.toUpperCase() === 'NONE') return false;
+  if (/^unverified\b/i.test(cleaned)) return false;
+  return true;
+}
+
+export function getAiLearningItemSubtitle(item: NicheLearningItemRow): string {
+  const mech = item.mechanics_json;
+  const directTitle = (item as unknown as { skeleton_title?: string | null }).skeleton_title;
+
+  const candidates: unknown[] = [
+    directTitle,
+    mech?.skeleton_title,
+    mech?.hook_breakdown?.spoken_line_pattern,
+    mech?.hook_breakdown?.on_screen_text_pattern,
+    mech?.why_it_worked,
+  ];
+
+  for (const candidate of candidates) {
+    if (isMeaningfulSubtitleText(candidate)) {
+      return cleanText(candidate);
+    }
+  }
+
+  if (item.skip_reason && isMeaningfulSubtitleText(item.skip_reason)) {
+    return `Skipped: ${cleanText(item.skip_reason)}`;
+  }
+
+  if (item.status === 'completed' || mech) {
+    const subtype = item.format_subtype || mech?.format_subtype;
+    if (isMeaningfulSubtitleText(subtype)) {
+      return formatSubtypeLabel(subtype);
+    }
+    return 'Analyzed Viral Pattern';
+  }
+
+  if (isMeaningfulSubtitleText(item.raw_caption)) {
+    return cleanText(item.raw_caption);
+  }
+
+  return 'Queued for dissection';
+}
+
+function getJobErrorText(job: NicheLearningJobRow | null | undefined): string | null {
+  if (!job) return null;
+  const extended = job as NicheLearningJobRow & { last_error?: string | null };
+  return extended.last_error || extended.error_message || null;
 }
 
 function getJobStatusStyle(status: NicheLearningJobRow['status']): {
@@ -228,7 +281,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
 
   const handleJobControl = async (
     jobId: string,
-    action: 'pause' | 'resume' | 're_synthesize'
+    action: 'pause' | 'resume' | 're_synthesize' | 'run_now' | 'delete'
   ) => {
     setActionBusyId(`job:${jobId}:${action}`);
     setErrorBanner(null);
@@ -245,6 +298,12 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
       if (!resp.ok || !data?.ok) {
         setErrorBanner(data?.error || `Action "${action}" failed.`);
       } else {
+        if (action === 'delete' && selectedJobIdRef.current === jobId) {
+          setSelectedJobId(null);
+          setSelectedJob(null);
+          setJobItems([]);
+          setJobPlaybook(null);
+        }
         await fetchJobs(true);
       }
     } catch (err) {
@@ -290,10 +349,17 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
     setTriggering(true);
     setTriggerNotice(null);
     setErrorBanner(null);
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      controller.abort();
+    }, 20_000);
+
     try {
       const resp = await aiFetch('/api/admin/niche-learning/trigger', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           profileId: activeProfileId,
           nicheLabel: cleanNiche,
@@ -301,22 +367,39 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
         }),
       });
       const data = await resp.json().catch(() => ({}));
+      if (data?.job?.id) {
+        setSelectedJobId(data.job.id);
+      }
       if (!resp.ok || !data?.ok) {
         setErrorBanner(data?.error || data?.reason || 'Could not start niche learning job.');
       } else {
-        setTriggerNotice(
-          data.deduplicated
-            ? `Active job already running for "${cleanNiche}".`
-            : `Started job for "${cleanNiche}" (${data.cachedHits || 0} cached · ${data.queuedCandidates || 0} queued).`
-        );
-        if (data.job?.id) {
-          setSelectedJobId(data.job.id);
+        const returnedError =
+          data.job?.last_error || data.job?.error_message || data.reason || null;
+        if (data.job?.status === 'failed') {
+          setTriggerNotice(null);
+          setErrorBanner(
+            cleanText(returnedError, 'Could not discover verifiable candidates for this niche.')
+          );
+        } else {
+          setTriggerNotice(
+            data.deduplicated
+              ? `Active job already running for "${cleanNiche}".`
+              : data.cachedHits || data.queuedCandidates
+                ? `Started job for "${cleanNiche}" (${data.cachedHits || 0} cached · ${data.queuedCandidates || 0} queued).`
+                : `Started job for "${cleanNiche}" — discovering candidate videos...`
+          );
         }
         await fetchJobs(true);
       }
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : 'Failed to start job.');
+      if (err instanceof Error && err.name === 'AbortError') {
+        setErrorBanner('Start request timed out after 20s — refreshing job status...');
+        void fetchJobs(true);
+      } else {
+        setErrorBanner(err instanceof Error ? err.message : 'Failed to start job.');
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setTriggering(false);
     }
   };
@@ -550,6 +633,14 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                         </span>
                       )}
                     </div>
+                    {getJobErrorText(job) && (
+                      <div
+                        data-testid={`learning-job-error-${job.id}`}
+                        className="text-[11px] text-red-300 truncate"
+                      >
+                        Error: {cleanText(getJobErrorText(job))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Inline Controls */}
@@ -558,15 +649,27 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                     onClick={(e) => e.stopPropagation()}
                   >
                     {(job.status === 'running' || job.status === 'queued') && (
-                      <button
-                        type="button"
-                        disabled={actionBusyId === `job:${job.id}:pause`}
-                        onClick={() => void handleJobControl(job.id, 'pause')}
-                        className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-[11px] text-[#E2E8F0] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                      >
-                        <Pause className="w-3 h-3" />
-                        <span>Pause</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          data-testid={`learning-job-run-now-${job.id}`}
+                          disabled={actionBusyId === `job:${job.id}:run_now`}
+                          onClick={() => void handleJobControl(job.id, 'run_now')}
+                          className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[11px] text-amber-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        >
+                          <Zap className="w-3 h-3" />
+                          <span>Run Now</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionBusyId === `job:${job.id}:pause`}
+                          onClick={() => void handleJobControl(job.id, 'pause')}
+                          className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-[11px] text-[#E2E8F0] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        >
+                          <Pause className="w-3 h-3" />
+                          <span>Pause</span>
+                        </button>
+                      </>
                     )}
                     {(job.status === 'paused' || job.status === 'failed') && (
                       <button
@@ -588,6 +691,20 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                       <Sparkles className="w-3 h-3 text-amber-400" />
                       <span>Re-Synthesize</span>
                     </button>
+                    {(job.status === 'failed' ||
+                      job.status === 'paused' ||
+                      job.status === 'completed') && (
+                      <button
+                        type="button"
+                        data-testid={`learning-job-delete-${job.id}`}
+                        disabled={actionBusyId === `job:${job.id}:delete`}
+                        onClick={() => void handleJobControl(job.id, 'delete')}
+                        className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-400/30 text-[11px] text-red-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Delete</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -649,6 +766,16 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
               </div>
             )}
           </div>
+
+          {getJobErrorText(selectedJob) && (
+            <div
+              data-testid="learning-lab-inspector-error"
+              className="mx-4 mt-3 rounded-xl bg-red-500/10 border border-red-400/35 px-3.5 py-2.5 text-xs text-red-200 flex items-start gap-2"
+            >
+              <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <span>{cleanText(getJobErrorText(selectedJob))}</span>
+            </div>
+          )}
 
           {loadingDetail ? (
             <div className="p-8 text-center text-xs text-[#94A3B8]">Loading job inspection data...</div>
@@ -733,11 +860,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                             </div>
 
                             <div className="text-xs text-[#94A3B8] truncate">
-                              {mech?.skeleton_title
-                                ? cleanText(mech.skeleton_title)
-                                : item.skip_reason
-                                  ? `Skipped: ${cleanText(item.skip_reason)}`
-                                  : cleanText(item.raw_caption, 'Queued for dissection')}
+                              {getAiLearningItemSubtitle(item)}
                             </div>
                           </div>
 
@@ -979,7 +1102,11 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                       {jobPlaybook.videos_analyzed} videos analyzed · {jobPlaybook.personal_winners_count} personal winners
                     </span>
                     <span className="font-mono text-[11px]">
-                      Synthesized {new Date(jobPlaybook.synthesized_at).toLocaleString()}
+                      {(jobPlaybook.synthesized_at || jobPlaybook.updated_at)
+                        ? `Synthesized ${new Date(
+                            jobPlaybook.synthesized_at || jobPlaybook.updated_at
+                          ).toLocaleString()}`
+                        : 'Synthesized'}
                     </span>
                   </div>
 

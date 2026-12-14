@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { aiFetch } from '../utils/aiClientUtils';
+import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import {
   ChevronLeft,
   ChevronRight,
@@ -452,6 +452,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
           styleDNA: activeStyle,
           referenceBlueprint: activeBlueprint ?? undefined,
           ecoMode: ultraEcoMode,
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
       const data = await parseJsonResponse<{ ideas?: CarouselIdea[]; error?: string }>(res);
@@ -500,6 +501,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
           styleDNA: activeStyle,
           referenceBlueprint: activeBlueprint ?? undefined,
           ecoMode: ultraEcoMode,
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
       const data = await parseJsonResponse<{

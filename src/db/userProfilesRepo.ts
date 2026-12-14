@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
-import { db, isCloudSqlConfigured } from './index.ts';
+import { db, isCloudSqlConfigured, withTransientDbRetry } from './index.ts';
 import { userProfiles, users } from './schema.ts';
 import { verifySupabaseToken } from '../lib/supabaseAdmin.ts';
 import {
@@ -98,16 +98,20 @@ export async function getUserProfile(userUid: string): Promise<CreatorProfile | 
   }
 
   try {
-    const rows = await db
-      .select({
-        profile: userProfiles,
-        userEmail: users.email,
-        userDisplayName: users.displayName,
-      })
-      .from(userProfiles)
-      .leftJoin(users, eq(userProfiles.userUid, users.uid))
-      .where(eq(userProfiles.userUid, userUid))
-      .limit(1);
+    const rows = await withTransientDbRetry(
+      () =>
+        db
+          .select({
+            profile: userProfiles,
+            userEmail: users.email,
+            userDisplayName: users.displayName,
+          })
+          .from(userProfiles)
+          .leftJoin(users, eq(userProfiles.userUid, users.uid))
+          .where(eq(userProfiles.userUid, userUid))
+          .limit(1),
+      'getUserProfile'
+    );
 
     const profile = rows[0]
       ? rowToCreatorProfile(rows[0].profile, {
@@ -144,61 +148,65 @@ export async function upsertUserProfile(
   const tourCompletedAt = parseTimestamp(sanitized.tourCompletedAt);
 
   try {
-    await db
-      .insert(userProfiles)
-      .values({
-        userUid,
-        instagramHandle: sanitized.instagramHandle,
-        instagramUrl: sanitized.instagramUrl,
-        niche: sanitized.niche,
-        nichePresetId: sanitized.nichePresetId,
-        niches: sanitized.niches || [],
-        occupationsSkills: sanitized.occupationsSkills || [],
-        businessType: sanitized.businessType,
-        businessModels: sanitized.businessModels || [],
-        brandVoices: sanitized.brandVoices || sanitized.brandVoiceStyle.toneAttributes || [],
-        primaryGrowthObjective: sanitized.primaryGrowthObjective,
-        targetFollowersMilestone: sanitized.targetFollowersMilestone,
-        weeklyCadence: sanitized.weeklyCadence,
-        brandVoiceStyle: sanitized.brandVoiceStyle as unknown as Record<string, unknown>,
-        currentBottleneck: sanitized.currentBottleneck,
-        analyzedLinks: sanitized.analyzedLinks as unknown as Array<Record<string, unknown>>,
-        viralVideos: (sanitized.viralVideos || []) as unknown as Array<Record<string, unknown>>,
-        viralVideoInsights: (sanitized.viralVideoInsights || {}) as unknown as Record<string, unknown>,
-        aiContext: sanitized.aiContext as unknown as Record<string, unknown>,
-        onboardingCompletedAt,
-        onboardingSkippedAt,
-        tourCompletedAt,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: userProfiles.userUid,
-        set: {
-          instagramHandle: sanitized.instagramHandle,
-          instagramUrl: sanitized.instagramUrl,
-          niche: sanitized.niche,
-          nichePresetId: sanitized.nichePresetId,
-          niches: sanitized.niches || [],
-          occupationsSkills: sanitized.occupationsSkills || [],
-          businessType: sanitized.businessType,
-          businessModels: sanitized.businessModels || [],
-          brandVoices: sanitized.brandVoices || sanitized.brandVoiceStyle.toneAttributes || [],
-          primaryGrowthObjective: sanitized.primaryGrowthObjective,
-          targetFollowersMilestone: sanitized.targetFollowersMilestone,
-          weeklyCadence: sanitized.weeklyCadence,
-          brandVoiceStyle: sanitized.brandVoiceStyle as unknown as Record<string, unknown>,
-          currentBottleneck: sanitized.currentBottleneck,
-          analyzedLinks: sanitized.analyzedLinks as unknown as Array<Record<string, unknown>>,
-          viralVideos: (sanitized.viralVideos || []) as unknown as Array<Record<string, unknown>>,
-          viralVideoInsights: (sanitized.viralVideoInsights || {}) as unknown as Record<string, unknown>,
-          aiContext: sanitized.aiContext as unknown as Record<string, unknown>,
-          onboardingCompletedAt,
-          onboardingSkippedAt,
-          tourCompletedAt,
-          updatedAt: now,
-        },
-      });
+    await withTransientDbRetry(
+      () =>
+        db
+          .insert(userProfiles)
+          .values({
+            userUid,
+            instagramHandle: sanitized.instagramHandle,
+            instagramUrl: sanitized.instagramUrl,
+            niche: sanitized.niche,
+            nichePresetId: sanitized.nichePresetId,
+            niches: sanitized.niches || [],
+            occupationsSkills: sanitized.occupationsSkills || [],
+            businessType: sanitized.businessType,
+            businessModels: sanitized.businessModels || [],
+            brandVoices: sanitized.brandVoices || sanitized.brandVoiceStyle.toneAttributes || [],
+            primaryGrowthObjective: sanitized.primaryGrowthObjective,
+            targetFollowersMilestone: sanitized.targetFollowersMilestone,
+            weeklyCadence: sanitized.weeklyCadence,
+            brandVoiceStyle: sanitized.brandVoiceStyle as unknown as Record<string, unknown>,
+            currentBottleneck: sanitized.currentBottleneck,
+            analyzedLinks: sanitized.analyzedLinks as unknown as Array<Record<string, unknown>>,
+            viralVideos: (sanitized.viralVideos || []) as unknown as Array<Record<string, unknown>>,
+            viralVideoInsights: (sanitized.viralVideoInsights || {}) as unknown as Record<string, unknown>,
+            aiContext: sanitized.aiContext as unknown as Record<string, unknown>,
+            onboardingCompletedAt,
+            onboardingSkippedAt,
+            tourCompletedAt,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .onConflictDoUpdate({
+            target: userProfiles.userUid,
+            set: {
+              instagramHandle: sanitized.instagramHandle,
+              instagramUrl: sanitized.instagramUrl,
+              niche: sanitized.niche,
+              nichePresetId: sanitized.nichePresetId,
+              niches: sanitized.niches || [],
+              occupationsSkills: sanitized.occupationsSkills || [],
+              businessType: sanitized.businessType,
+              businessModels: sanitized.businessModels || [],
+              brandVoices: sanitized.brandVoices || sanitized.brandVoiceStyle.toneAttributes || [],
+              primaryGrowthObjective: sanitized.primaryGrowthObjective,
+              targetFollowersMilestone: sanitized.targetFollowersMilestone,
+              weeklyCadence: sanitized.weeklyCadence,
+              brandVoiceStyle: sanitized.brandVoiceStyle as unknown as Record<string, unknown>,
+              currentBottleneck: sanitized.currentBottleneck,
+              analyzedLinks: sanitized.analyzedLinks as unknown as Array<Record<string, unknown>>,
+              viralVideos: (sanitized.viralVideos || []) as unknown as Array<Record<string, unknown>>,
+              viralVideoInsights: (sanitized.viralVideoInsights || {}) as unknown as Record<string, unknown>,
+              aiContext: sanitized.aiContext as unknown as Record<string, unknown>,
+              onboardingCompletedAt,
+              onboardingSkippedAt,
+              tourCompletedAt,
+              updatedAt: now,
+            },
+          }),
+      'upsertUserProfile'
+    );
 
     const saved: CreatorProfile = {
       ...sanitized,

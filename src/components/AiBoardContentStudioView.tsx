@@ -38,7 +38,7 @@ import {
 } from '../types/aiBoard';
 import { CalendarPlanItem, IdeaNote, ScriptBlueprint, StyleDNA } from '../types/script';
 import { CarouselDeck } from '../utils/carouselUtils';
-import { aiFetch } from '../utils/aiClientUtils';
+import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import { toLocalDateKey } from '../utils/plannerUtils';
 import type { CreatorPersonalization } from '../types/creatorPersonalization';
 import { getDefaultCtaItem } from '../utils/creatorProfiles';
@@ -383,6 +383,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
           applyVoiceDna,
           selectedTargets,
           ecoMode: ultraEcoMode,
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
       const data = await resp.json().catch(() => ({}));

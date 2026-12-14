@@ -5,9 +5,12 @@ import type { AuthUser as User } from '../types/auth';
 import {
   Activity,
   Bot,
+  Brain,
   Calendar,
   Camera,
   Check,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Copy,
   Edit3,
@@ -30,6 +33,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import { aiFetch } from '../utils/aiClientUtils';
 import { VoiceDnaSettingsTab } from './VoiceDnaSettingsTab';
 import { CreatorVisualKitPreview } from './CreatorVisualKitPreview';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -70,6 +74,7 @@ import {
 import {
   DEFAULT_VIRAL_PATTERN_MODE,
   VIRAL_PATTERN_MODE_OPTIONS,
+  type UserNichePlaybookRow,
   type ViralPatternMode,
 } from '../types/nicheLearning';
 import {
@@ -221,6 +226,83 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
     setIsDirty(false);
     setSaveError(null);
   }, [resolvedRecord.id, resolvedRecord.updatedAt]);
+
+  // Read-only Learned Niche Playbook loader (strictly isolated from draft / form dirty state)
+  type PlaybookCardStatus = 'active' | 'learning' | 'empty';
+  type PlaybookSectionKey = 'formats' | 'hooks' | 'retention' | 'cta' | 'anti';
+  interface ActiveLearningJobSummary {
+    status: string;
+    nicheLabel: string;
+    completedVideos: number;
+    targetVideos: number;
+    updatedAt: string | null;
+  }
+  const [learnedPlaybookStatus, setLearnedPlaybookStatus] = useState<PlaybookCardStatus>('empty');
+  const [learnedPlaybook, setLearnedPlaybook] = useState<UserNichePlaybookRow | null>(null);
+  const [learnedActiveJob, setLearnedActiveJob] = useState<ActiveLearningJobSummary | null>(null);
+  const [isLoadingPlaybook, setIsLoadingPlaybook] = useState(false);
+  const [playbookReloadTick, setPlaybookReloadTick] = useState(0);
+  const [playbookCollapsed, setPlaybookCollapsed] = useState(true);
+  const [activePlaybookTab, setActivePlaybookTab] = useState<PlaybookSectionKey>('formats');
+
+  const activePlaybookProfileId = resolvedRecord.id;
+  const isSignedInForPlaybook = Boolean(user?.uid && !isGuestSession);
+
+  useEffect(() => {
+    setLearnedPlaybook(null);
+    setLearnedActiveJob(null);
+    setLearnedPlaybookStatus('empty');
+
+    if (!isSignedInForPlaybook || !activePlaybookProfileId) {
+      setIsLoadingPlaybook(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsLoadingPlaybook(true);
+
+    void (async () => {
+      try {
+        const resp = await aiFetch(
+          `/api/creator-brain/playbook?profileId=${encodeURIComponent(activePlaybookProfileId)}`,
+          { signal: controller.signal }
+        );
+        if (controller.signal.aborted) return;
+        if (!resp.ok) {
+          setLearnedPlaybook(null);
+          setLearnedActiveJob(null);
+          setLearnedPlaybookStatus('empty');
+          return;
+        }
+        const data = (await resp.json()) as {
+          ok?: boolean;
+          status?: PlaybookCardStatus;
+          playbook?: UserNichePlaybookRow | null;
+          activeJob?: ActiveLearningJobSummary | null;
+        };
+        if (controller.signal.aborted) return;
+        const nextStatus: PlaybookCardStatus =
+          data.status === 'active' || data.status === 'learning' ? data.status : 'empty';
+        setLearnedPlaybookStatus(nextStatus);
+        setLearnedPlaybook(data.playbook ?? null);
+        setLearnedActiveJob(data.activeJob ?? null);
+      } catch {
+        if (!controller.signal.aborted) {
+          setLearnedPlaybook(null);
+          setLearnedActiveJob(null);
+          setLearnedPlaybookStatus('empty');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingPlaybook(false);
+        }
+      }
+    })();
+
+    return () => {
+      controller.abort();
+    };
+  }, [activePlaybookProfileId, isSignedInForPlaybook, user?.uid, playbookReloadTick]);
 
   // Multi-profile modals/inline drawers
   const [newProfileModalOpen, setNewProfileModalOpen] = useState(false);
@@ -2244,6 +2326,266 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     (o) => o.value === (aiWs.viralPatternMode || DEFAULT_VIRAL_PATTERN_MODE)
                   ) || VIRAL_PATTERN_MODE_OPTIONS[0]
                 ).description}
+              </div>
+            </div>
+
+            {/* Learned Niche Playbook (Read-Only, Desktop Only) */}
+            <div
+              className="hidden md:block pt-3 border-t border-white/[0.06]"
+              data-testid="learned-niche-playbook-card"
+            >
+              <div className="rounded-2xl bg-[#07090D] border border-white/[0.08] p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-7 h-7 rounded-xl bg-amber-500/10 border border-amber-400/25 flex items-center justify-center shrink-0">
+                      <Brain className="w-3.5 h-3.5 text-amber-400" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-[#F8FAFC]">
+                          Learned Niche Playbook
+                        </span>
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+                          Read-Only
+                        </span>
+                      </div>
+                      {learnedPlaybookStatus === 'active' && learnedPlaybook && (
+                        <p className="text-[11px] text-[#94A3B8] truncate">
+                          {learnedPlaybook.niche_label || 'Active Niche'} ·{' '}
+                          {Number(learnedPlaybook.videos_analyzed || 0)} analyzed videos
+                          {Number(learnedPlaybook.personal_winners_count || 0) > 0
+                            ? ` · ${learnedPlaybook.personal_winners_count} personal winners`
+                            : ''}
+                          {learnedPlaybook.updated_at
+                            ? ` · Updated ${new Date(learnedPlaybook.updated_at).toLocaleDateString()}`
+                            : ''}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {learnedPlaybookStatus === 'active' && learnedPlaybook && (
+                      <button
+                        type="button"
+                        data-testid="toggle-playbook-details-btn"
+                        onClick={() => setPlaybookCollapsed((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#11161F] border border-white/[0.08] text-[11px] font-medium text-[#CBD5E1] hover:border-white/20 cursor-pointer transition-colors"
+                      >
+                        <span>{playbookCollapsed ? 'Inspect Patterns' : 'Collapse'}</span>
+                        {playbookCollapsed ? (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Refresh learned niche playbook"
+                      data-testid="refresh-learned-playbook-btn"
+                      disabled={!isSignedInForPlaybook || isLoadingPlaybook}
+                      onClick={() => setPlaybookReloadTick((n) => n + 1)}
+                      className="p-1.5 rounded-xl bg-[#11161F] border border-white/[0.08] text-[#94A3B8] hover:text-white hover:border-white/20 disabled:opacity-40 cursor-pointer transition-colors"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${isLoadingPlaybook ? 'animate-spin text-amber-400' : ''}`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {learnedPlaybookStatus === 'learning' && (
+                  <div className="flex items-center gap-2.5 rounded-xl bg-[#0D1117] border border-amber-500/20 px-3 py-2 text-xs text-amber-200">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400 shrink-0" />
+                    <span>
+                      Learning your niche patterns in the background (
+                      {learnedActiveJob?.completedVideos ?? 0} /{' '}
+                      {learnedActiveJob?.targetVideos ?? 30} videos
+                      {learnedActiveJob?.nicheLabel
+                        ? ` · ${learnedActiveJob.nicheLabel}`
+                        : ''}
+                      ).
+                    </span>
+                  </div>
+                )}
+
+                {learnedPlaybookStatus === 'empty' && !isLoadingPlaybook && (
+                  <p className="text-xs text-[#64748B]">
+                    No 30-video niche playbook built for this profile yet. Once an analysis job finishes, winning formats, hooks, and pacing rules appear here automatically.
+                  </p>
+                )}
+
+                {isLoadingPlaybook && learnedPlaybookStatus === 'empty' && (
+                  <p className="text-xs text-[#64748B]">
+                    Checking learned playbook for active profile...
+                  </p>
+                )}
+
+                {learnedPlaybookStatus === 'active' &&
+                  learnedPlaybook &&
+                  !playbookCollapsed && (
+                    <div className="pt-2 border-t border-white/[0.06] space-y-3">
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            { id: 'formats', label: 'Top Formats' },
+                            { id: 'hooks', label: 'Winning Hooks' },
+                            { id: 'retention', label: 'Retention Rules' },
+                            { id: 'cta', label: 'CTA Playbook' },
+                            { id: 'anti', label: 'Anti-Patterns' },
+                          ] as const
+                        ).map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setActivePlaybookTab(tab.id)}
+                            className={`px-3 py-1 rounded-xl text-[11px] font-medium border cursor-pointer transition-colors ${
+                              activePlaybookTab === tab.id
+                                ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
+                                : 'bg-[#0D1117] border-white/[0.08] text-[#94A3B8] hover:text-white'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {activePlaybookTab === 'formats' && (
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                          {(learnedPlaybook.top_formats || []).length === 0 ? (
+                            <p className="text-xs text-[#64748B]">No format breakdown stored yet.</p>
+                          ) : (
+                            (learnedPlaybook.top_formats || []).slice(0, 6).map((fmt, idx) => (
+                              <div
+                                key={`${fmt.format_subtype}-${idx}`}
+                                className="rounded-xl bg-[#0D1117] border border-white/[0.06] p-3 space-y-1"
+                              >
+                                <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#F8FAFC]">
+                                  <span>{fmt.format_subtype}</span>
+                                  {fmt.share_label && (
+                                    <span className="text-[11px] font-mono text-amber-400">
+                                      {fmt.share_label}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-[#94A3B8] leading-relaxed">
+                                  {fmt.why_it_wins}
+                                </p>
+                                {fmt.best_when && (
+                                  <p className="text-[11px] text-[#64748B]">
+                                    Best when: {fmt.best_when}
+                                  </p>
+                                )}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+
+                      {activePlaybookTab === 'hooks' && (
+                        <div className="space-y-2">
+                          {(learnedPlaybook.winning_hook_patterns || []).length === 0 ? (
+                            <p className="text-xs text-[#64748B]">No hook patterns stored yet.</p>
+                          ) : (
+                            (learnedPlaybook.winning_hook_patterns || [])
+                              .slice(0, 6)
+                              .map((hk, idx) => (
+                                <div
+                                  key={`${hk.hook_type}-${idx}`}
+                                  className="rounded-xl bg-[#0D1117] border border-white/[0.06] p-3 space-y-1"
+                                >
+                                  <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400">
+                                    {hk.hook_type}
+                                  </div>
+                                  <p className="text-xs text-[#F8FAFC]">{hk.spoken_template}</p>
+                                  {(hk.on_screen_text_template || hk.visual_interrupt) && (
+                                    <p className="text-[11px] text-[#94A3B8]">
+                                      {hk.on_screen_text_template
+                                        ? `On-screen: ${hk.on_screen_text_template}`
+                                        : ''}
+                                      {hk.on_screen_text_template && hk.visual_interrupt
+                                        ? ' · '
+                                        : ''}
+                                      {hk.visual_interrupt
+                                        ? `Visual: ${hk.visual_interrupt}`
+                                        : ''}
+                                    </p>
+                                  )}
+                                </div>
+                              ))
+                          )}
+                        </div>
+                      )}
+
+                      {activePlaybookTab === 'retention' && (
+                        <div className="space-y-2.5">
+                          {learnedPlaybook.spoken_delivery_profile && (
+                            <div className="rounded-xl bg-[#0D1117] border border-white/[0.06] p-3 text-[11px] text-[#CBD5E1] flex flex-wrap gap-x-4 gap-y-1">
+                              {learnedPlaybook.spoken_delivery_profile.target_wpm_range && (
+                                <span>
+                                  Pace: {learnedPlaybook.spoken_delivery_profile.target_wpm_range}
+                                </span>
+                              )}
+                              {learnedPlaybook.spoken_delivery_profile.sentence_rhythm && (
+                                <span>
+                                  Rhythm: {learnedPlaybook.spoken_delivery_profile.sentence_rhythm}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <ul className="space-y-1.5 text-xs text-[#CBD5E1]">
+                            {(learnedPlaybook.retention_rules || []).slice(0, 8).map((rule, idx) => (
+                              <li
+                                key={`ret-${idx}`}
+                                className="rounded-xl bg-[#0D1117] border border-white/[0.06] px-3 py-2"
+                              >
+                                {rule}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {activePlaybookTab === 'cta' && (
+                        <div className="space-y-2">
+                          {(learnedPlaybook.cta_playbook || []).length === 0 ? (
+                            <p className="text-xs text-[#64748B]">No CTA patterns stored yet.</p>
+                          ) : (
+                            (learnedPlaybook.cta_playbook || []).slice(0, 6).map((cta, idx) => (
+                              <div
+                                key={`${cta.cta_type}-${idx}`}
+                                className="rounded-xl bg-[#0D1117] border border-white/[0.06] p-3 space-y-1"
+                              >
+                                <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-300">
+                                  {cta.cta_type}
+                                  {cta.timing ? ` · ${cta.timing}` : ''}
+                                </div>
+                                <p className="text-xs text-[#F8FAFC]">{cta.pattern}</p>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+
+                      {activePlaybookTab === 'anti' && (
+                        <ul className="space-y-1.5 text-xs text-[#CBD5E1]">
+                          {(learnedPlaybook.anti_patterns || []).length === 0 ? (
+                            <li className="text-[#64748B]">No anti-patterns stored yet.</li>
+                          ) : (
+                            (learnedPlaybook.anti_patterns || []).slice(0, 8).map((item, idx) => (
+                              <li
+                                key={`anti-${idx}`}
+                                className="rounded-xl bg-[#0D1117] border border-rose-500/15 px-3 py-2 text-rose-100/90"
+                              >
+                                {item}
+                              </li>
+                            ))
+                          )}
+                        </ul>
+                      )}
+                    </div>
+                  )}
               </div>
             </div>
 

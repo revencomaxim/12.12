@@ -34,7 +34,7 @@ import {
 } from '../data/vaultHookBank';
 import { PRODUCTION_FORMAT_META } from '../utils/productionFormatUtils';
 import type { ProductionFormat } from '../types/script';
-import { aiFetch } from '../utils/aiClientUtils';
+import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
 import {
@@ -421,6 +421,7 @@ export const VaultHookBankView: React.FC<VaultHookBankViewProps> = ({
           nicheSummary: useVoiceDna ? nicheSummary : '',
           contentOutputLanguage: useVoiceDna ? contentOutputLanguage : '',
           tabooWords: useVoiceDna ? tabooWords : [],
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
 

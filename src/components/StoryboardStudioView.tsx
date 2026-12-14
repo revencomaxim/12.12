@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ObsidianSelect } from './ObsidianSelect';
-import { aiFetch } from '../utils/aiClientUtils';
+import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import {
   Check,
   Clapperboard,
@@ -354,6 +354,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
           title: activeBoard.title,
           subtitle: activeBoard.subtitle,
           ecoMode: ultraEcoMode,
+          profileId: getActiveRoutingProfileId() || undefined,
           items: activeBoard.canvasItems.map((it) => ({
             id: it.id,
             kind: it.kind,

@@ -21,7 +21,7 @@ import {
   buildReelContextRecordFromPost,
   cleanCaptionHookLine,
 } from '../utils/reelOutlierUtils';
-import { aiFetch } from '../utils/aiClientUtils';
+import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import {
   calculateVideoChunkCount,
   formatFileSizeLabel,
@@ -215,6 +215,7 @@ export const ReelContextAttachModal: React.FC<ReelContextAttachModalProps> = ({
           ecoMode: ultraEcoMode,
           videoHash,
           highDetail: false,
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
       const initData = (await initRes.json().catch(() => ({}))) as {

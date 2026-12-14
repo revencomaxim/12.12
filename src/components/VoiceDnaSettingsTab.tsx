@@ -21,7 +21,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { aiFetch } from '../utils/aiClientUtils';
+import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import { ObsidianSelect } from './ObsidianSelect';
 import {
   MAX_CREATOR_MEMORY_RULES,
@@ -537,6 +537,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
         body: JSON.stringify({
           recordings: encodedRecordings,
           fallbackTranscript: fallbackTranscript.trim() || undefined,
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
       const data = (await res.json()) as {
@@ -621,6 +622,7 @@ export const VoiceDnaSettingsTab: React.FC<VoiceDnaSettingsTabProps> = ({
           voiceDna,
           topic: previewTopic.trim() || undefined,
           niche: creatorNiche || undefined,
+          profileId: getActiveRoutingProfileId() || undefined,
         }),
       });
       const data = (await res.json()) as { preview?: VoiceDnaPreviewResult; error?: string };
