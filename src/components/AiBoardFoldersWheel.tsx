@@ -32,6 +32,7 @@ export interface AiBoardFoldersWheelProps {
   onRenameFolder?: (folderId: string, nextName: string) => void;
   onDeleteFolder?: (folderId: string) => void;
   isBoardFullscreen?: boolean;
+  embeddedInBottomBar?: boolean;
 }
 
 const CARD_WIDTH_PX = 168;
@@ -50,6 +51,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
   onRenameFolder,
   onDeleteFolder,
   isBoardFullscreen = false,
+  embeddedInBottomBar = false,
 }) => {
   const [open, setOpen] = useState(false);
   const [creatingFolder, setCreatingFolder] = useState(false);
@@ -290,16 +292,22 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
       ref={rootRef}
       data-testid="aiboard-folders-corner-dock"
       onPointerDown={(e) => e.stopPropagation()}
-      className="hidden md:flex flex-col items-start absolute bottom-5 left-5 z-30 select-none"
+      className={
+        embeddedInBottomBar
+          ? 'hidden md:flex relative flex-col items-start pointer-events-auto shrink-0 select-none'
+          : 'hidden md:flex flex-col items-start absolute bottom-5 left-5 z-30 select-none'
+      }
     >
       {/* Expanded Rotational / Horizontal Mouse-Wheel Folder Tray */}
       {open && (
         <div
           ref={trayRef}
           data-testid="aiboard-folders-wheel-tray"
-          className={`mb-3 w-[min(640px,calc(100vw-116px))] rounded-2xl border p-3 flex flex-col gap-2.5 animate-in fade-in slide-in-from-bottom-2 duration-150 ${
-            isBoardFullscreen ? '' : 'md:ml-[68px]'
-          } ${glassSurface}`}
+          className={`${
+            embeddedInBottomBar
+              ? 'absolute bottom-[calc(100%+12px)] left-0 z-40 w-[min(620px,calc(100vw-164px))]'
+              : `mb-3 w-[min(640px,calc(100vw-116px))] ${isBoardFullscreen ? '' : 'md:ml-[68px]'}`
+          } rounded-2xl border p-3 flex flex-col gap-2.5 animate-in fade-in slide-in-from-bottom-2 duration-150 ${glassSurface}`}
         >
           {/* Tray Header */}
           <div className="flex items-center justify-between gap-2 px-0.5">
@@ -662,7 +670,7 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
           aria-label="Open board folders"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className={`h-11 px-3 rounded-2xl border inline-flex items-center gap-2 cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+          className={`h-10 xl:h-11 px-2.5 xl:px-3 rounded-2xl border inline-flex items-center gap-1.5 xl:gap-2 cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 whitespace-nowrap shrink-0 ${
             open
               ? isLightTheme
                 ? 'bg-[#F59E0B] border-[#F59E0B] text-white shadow-[0_10px_28px_rgba(245,158,11,0.32)]'
@@ -671,11 +679,11 @@ export const AiBoardFoldersWheel: React.FC<AiBoardFoldersWheelProps> = ({
           }`}
         >
           {open ? (
-            <FolderOpen className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-110" />
+            <FolderOpen className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 transition-transform duration-150 group-hover:scale-110" />
           ) : (
-            <Folder className="w-4 h-4 shrink-0 text-[#F59E0B] transition-transform duration-150 group-hover:scale-110" />
+            <Folder className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 text-[#F59E0B] transition-transform duration-150 group-hover:scale-110" />
           )}
-          <span className="text-xs font-semibold max-w-[96px] truncate whitespace-nowrap">
+          <span className="text-[11px] xl:text-xs font-semibold max-w-[76px] xl:max-w-[96px] truncate whitespace-nowrap">
             {activeFolderObj ? activeFolderObj.name : 'Folders'}
           </span>
           <span className="text-[11px] font-mono tabular-nums opacity-65">

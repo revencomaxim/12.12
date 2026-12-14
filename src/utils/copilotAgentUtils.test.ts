@@ -199,11 +199,14 @@ test('executeToolWithSelfCorrection catches tool errors and returns structured s
 });
 
 test('Proactive Next-Move Action Chips generate 2-3 specific chips for Blueprints, Scripts, and Pulse outliers', () => {
-  const bpChips = buildBlueprintNextMoveChips(MOCK_BLUEPRINT_WITH_BASE64);
-  assert.equal(bpChips.length, 3);
-  assert.equal(bpChips[0].label, 'Remix to My Concept');
-  assert.equal(bpChips[1].label, 'Write Beat-Timed Script in Voice DNA');
-  assert.equal(bpChips[2].label, 'Export Resolve Markers + Open Filming Mode');
+  const resolveChips = buildBlueprintNextMoveChips(MOCK_BLUEPRINT_WITH_BASE64, 'DaVinci Resolve');
+  assert.equal(resolveChips.length, 3);
+  assert.equal(resolveChips[0].label, 'Remix to My Concept');
+  assert.equal(resolveChips[1].label, 'Write Beat-Timed Script in Voice DNA');
+  assert.equal(resolveChips[2].label, 'Export Resolve Markers + Open Filming Mode');
+
+  const capCutChips = buildBlueprintNextMoveChips(MOCK_BLUEPRINT_WITH_BASE64, 'CapCut');
+  assert.equal(capCutChips[2].label, 'Open Filming Mode');
 
   const nowIso = new Date().toISOString();
   const mockScript: ScriptBlueprint = {

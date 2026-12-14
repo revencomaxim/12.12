@@ -30,6 +30,8 @@ import {
   saveFirstVideoChecklist,
   type FirstVideoChecklistState,
 } from './utils/firstVideoChecklist';
+import { getLinkAnalysisStageLabel } from './utils/videoAnalyzerLinkUtils';
+import { buildStagedScriptDraftFromReel } from './utils/reelToScriptDraft';
 import {
   DEFAULT_SUB_TABS,
   hasBlockedUrlSyncParams,
@@ -154,6 +156,7 @@ import {
   resolveCloudReasoningLevel,
   setActiveCreatorAIContext,
   setActiveCreatorMemory,
+  setActiveProfileRoutingContext,
   setActiveVoiceDna,
   setAiAuthTokenProvider,
   subscribeRateLimitEvents,
@@ -1773,6 +1776,14 @@ export default function App() {
     return pickSafeActiveScriptId(savedScripts, storedId, { preferNonArchived: true });
   });
 
+  // Pass 5: Auto-check FIRST VIDEO checklist "3. Draft First Script" (3/3) immediately whenever >= 1 active script exists
+  useEffect(() => {
+    const hasActiveScript = savedScripts.some((s) => !s.archived);
+    if (hasActiveScript && !firstVideoChecklist.draftedScript) {
+      updateFirstVideoChecklist({ draftedScript: true });
+    }
+  }, [savedScripts, firstVideoChecklist.draftedScript, updateFirstVideoChecklist]);
+
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
     saveJsonScoped(STORAGE_KEYS.activeScriptId, activeScriptId);
@@ -2414,6 +2425,65 @@ export default function App() {
       aiBoardBrands[0] ||
       buildVirtualBrandFromProfile(activeCreatorProfileRecord, creatorProfile),
     [aiBoardBrands, activeAiBrandId, activeCreatorProfileRecord, creatorProfile]
+  );
+
+  useEffect(() => {
+    setActiveProfileRoutingContext({
+      profileId: activeCreatorProfileRecord?.id || 'profile-primary',
+      viralPatternMode: activePersonalization.aiWorkspace.viralPatternMode || 'respect_debate',
+    });
+  }, [activeCreatorProfileRecord?.id, activePersonalization.aiWorkspace.viralPatternMode]);
+
+  const enqueueBackgroundNicheLearning = useCallback(
+    (record: CreatorProfileRecord | null | undefined, profileOverride?: CreatorProfile | null) => {
+      if (!record) return;
+      const niche = String(
+        record.niche || profileOverride?.niche || profileOverride?.aiContext?.nicheLabel || ''
+      ).trim();
+      if (!niche) return;
+      const p = record.personalization;
+      const gearParts = [
+        p?.gearFormat?.cameraBody,
+        p?.gearFormat?.primaryLens,
+        p?.gearFormat?.microphone,
+        p?.gearFormat?.lightingStyle,
+      ]
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        .join(' · ');
+
+      void aiFetch('/api/niche-learning/enqueue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profileId: record.id,
+          creatorDna: {
+            niche,
+            targetAudience:
+              record.brandIdentity?.targetAudience ||
+              profileOverride?.brandVoiceStyle?.targetAudience ||
+              '',
+            coreOffer:
+              record.brandIdentity?.coreOffers ||
+              profileOverride?.brandVoiceStyle?.coreOffer ||
+              '',
+            toneOfVoice:
+              record.brandIdentity?.toneOfVoice ||
+              profileOverride?.brandIdentity?.toneOfVoice ||
+              '',
+            brandVoices: profileOverride?.brandVoices || [],
+            cameraGear: gearParts,
+            editingSoftware: p?.gearFormat?.editingSoftware || '',
+            speakingPaceWpm: p?.gearFormat?.speakingPaceWpm || 150,
+            tabooWords: p?.identityVoice?.tabooWords || [],
+            contentOutputLanguage: p?.identityVoice?.contentOutputLanguage || 'English',
+            provenWinners: record.provenWinners || profileOverride?.provenWinners || [],
+          },
+        }),
+      }).catch(() => {
+        // Non-blocking background job trigger — never interrupts primary save UX
+      });
+    },
+    []
   );
 
   useEffect(() => {
@@ -5995,9 +6065,10 @@ export default function App() {
     setDnaBridgeNiche(resolvedBridgeNiche);
     handleSelectWorkspaceSubTab('discover', 'videoradar');
 
-    // 6. Decoupled background VideoRadar warm-up AFTER navigation — never blocks or overwrites manual DNA
+    // 6. Decoupled background VideoRadar warm-up + 30-video Niche Auto-Learner AFTER navigation — never blocks or overwrites manual DNA
     window.setTimeout(() => {
       void runRadarProfileAnalysisAndBootstrap(cleanProfile).catch(() => {});
+      enqueueBackgroundNicheLearning(hydrated.profileRecord, cleanProfile);
     }, 120);
   };
 
@@ -7052,6 +7123,9 @@ export default function App() {
   const handleSaveActiveProfileRecord = async (
     updatedRecord: CreatorProfileRecord
   ): Promise<void> => {
+    const previousRecord = creatorProfilesRef.current.profiles.find(
+      (p) => p.id === updatedRecord.id
+    );
     const nextCollection = updateProfileInCollection(
       creatorProfilesRef.current,
       updatedRecord.id,
@@ -7068,6 +7142,13 @@ export default function App() {
     await applyCreatorProfileRecordToWorkspace(saved, nextCollection, {
       toastMessage: `Saved "${saved.name}" across AI Agent, Scripts, Carousels & Inbox`,
     });
+
+    // Fire-and-forget 30-video Niche Auto-Learner when primaryNiche changed materially
+    const prevNiche = String(previousRecord?.niche || '').trim().toLowerCase();
+    const nextNiche = String(saved.niche || '').trim().toLowerCase();
+    if (nextNiche && nextNiche !== prevNiche) {
+      enqueueBackgroundNicheLearning(saved, creatorProfileRef.current);
+    }
   };
 
   const handleSwitchCreatorProfile = async (targetProfileId: string): Promise<void> => {
@@ -7127,6 +7208,10 @@ export default function App() {
     await applyCreatorProfileRecordToWorkspace(created, nextCollection, {
       toastMessage: `Created & activated profile "${created.name}"`,
     });
+
+    if (created.niche && created.niche.trim()) {
+      enqueueBackgroundNicheLearning(created, creatorProfileRef.current);
+    }
   };
 
   const handleDuplicateCreatorProfile = async (sourceProfileId: string): Promise<void> => {
@@ -9616,44 +9701,23 @@ export default function App() {
 
   const handleDissectGlobalReelIntoScript = ({
     reel,
-    videoUrl,
     transcript,
     breakdown,
   }: DissectReelPayload) => {
-    const resolvedBreakdown = breakdown || normalizeReelAiBreakdown(reel.ai_breakdown);
-    const breakdownSection = resolvedBreakdown
-      ? [
-          `\nSAVED AI VIDEO BREAKDOWN:`,
-          `- Hook Mechanics: ${resolvedBreakdown.hookMechanics}`,
-          `- Pacing & Retention Beats: ${resolvedBreakdown.pacingAndRetentionBeats.join(' | ')}`,
-          `- Visual, Lighting & Editing Style: ${resolvedBreakdown.visualLightingEditingStyle}`,
-          `- Story Structure: ${resolvedBreakdown.storyStructure}`,
-          `- Why It Outperformed: ${resolvedBreakdown.whyItOutperformed}`,
-          `- Reusable Takeaway: ${resolvedBreakdown.reusableTakeaway}`,
-        ].join('\n')
-      : '';
-
-    const promptLines = [
-      `Dissect this winning Instagram Reel into a fresh, original short-form script adapted to my voice and niche:`,
-      `- Title: "${reel.title}"`,
-      `- Creator: @${reel.creator_handle}`,
-      `- Instagram Permalink: ${reel.permalink}`,
-      videoUrl ? `- Permanent HD Video Stream (R2): ${videoUrl}` : '',
-      `- Performance: ${formatOutlierMultiplier(reel.outlier_score)} outlier · ${formatCompactMetric(reel.views)} views · ${formatEngagementPercent(reel.engagement_rate)} engagement (${formatCompactMetric(reel.likes)} likes, ${formatCompactMetric(reel.comments)} comments)`,
-      reel.caption ? `\nCAPTION:\n${reel.caption.trim().slice(0, 1400)}` : '',
-      transcript ? `\nSPOKEN TRANSCRIPT:\n${transcript.trim().slice(0, 2200)}` : '',
-      breakdownSection,
-      `\nBreak down why the opening hook, pacing, and structural payoff outperformed the channel median, then write a complete beat-by-beat script I can film next.`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    handleTriggerNextMoveChip({
-      id: `dissect-reel-${reel.shortcode}-${Date.now()}`,
-      label: `Dissect "${reel.title}"`,
-      prompt: promptLines,
-      actionKind: 'dissect-winner-script',
+    const stagedDraft = buildStagedScriptDraftFromReel({
+      reel,
+      transcript,
+      breakdown,
+      existingCount: savedScripts.filter((s) => !s.archived).length,
     });
+    setSavedScripts((prev) => [stagedDraft, ...prev]);
+    setActiveScriptId(stagedDraft.id);
+    updateFirstVideoChecklist({ pinnedReel: true, draftedScript: true });
+    clearMinimizedVideoDetails();
+    setPlayingJumpReel(null);
+    setStudioViewMode('editor');
+    handleSelectWorkspaceSubTab('studio', 'scripts');
+    showPipelineToast(stagedDraft.title, 'script');
   };
 
   const handleSendReelToVideoAnalyzer = ({
@@ -9807,108 +9871,114 @@ export default function App() {
     navigateTab('analyzer');
   };
 
+  const inFlightBoardReelAddsRef = useRef<Set<string>>(new Set());
+
   const handleAddReelToBoard = useCallback(
     async (reel: GlobalReelItem, options?: { skipCanvasInsert?: boolean }) => {
-      const boardUserId = syncedUid || googleUserRef.current?.uid || 'local-user';
-      const targetBoardObj =
-        aiBoards.find((b) => b.id === activeAiBoardId && !b.deletedAt) ||
-        aiBoards.find((b) => !b.deletedAt) ||
-        aiBoards[0];
-      const targetBoardId = targetBoardObj?.id || activeAiBoardId || 'default-board';
-      const safePermalink = getSafeInstagramPermalink(reel.permalink, reel.shortcode);
-      const safeVideoUrl =
-        getSafeR2MediaUrl(reel.video_r2_url) ||
-        `/api/reels/${encodeURIComponent(reel.shortcode)}/stream`;
-      const safeThumbUrl =
-        getSafeR2MediaUrl(reel.thumb_r2_url) ||
-        `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`;
-      const resolvedBreakdown = normalizeReelAiBreakdown(reel.ai_breakdown);
-
-      if (targetBoardObj && !options?.skipCanvasInsert) {
-        const summaryLines = [
-          `CREATOR: @${reel.creator_handle}`,
-          `PERFORMANCE: ${formatCompactMetric(reel.views)} views · ${formatOutlierMultiplier(reel.outlier_score)} outlier · ${formatEngagementPercent(reel.engagement_rate)} engagement`,
-          `PERMALINK: ${safePermalink}`,
-          resolvedBreakdown ? `HOOK: ${resolvedBreakdown.hookMechanics}` : '',
-          resolvedBreakdown ? `TAKEAWAY: ${resolvedBreakdown.reusableTakeaway}` : '',
-          reel.caption ? `CAPTION:\n${reel.caption.trim().slice(0, 600)}` : '',
-        ]
-          .filter(Boolean)
-          .join('\n\n');
-        let importedNodeId = '';
-        handleUpdateAiBoard(targetBoardObj.id, (prev) => {
-          const placed = placeImportedNodeIntoExistingBoard(prev, {
-            kind: 'link',
-            title: `@${reel.creator_handle}: ${reel.title || 'Viral Reel'}`,
-            content: summaryLines,
-            platform: 'instagram',
-            sourceUrl: safePermalink,
-            highlights: [
-              `@${reel.creator_handle} · ${formatCompactMetric(reel.views)} views`,
-              resolvedBreakdown?.hookMechanics || '',
-            ].filter(Boolean),
-            width: 350,
-            height: 260,
-            accentColor: '#E89D3C',
-            edgeLabel: 'VideoRadar Reel',
-          });
-          importedNodeId = placed.importedNodeId;
-          return placed.board;
-        });
-        if (importedNodeId) {
-          setBoardFocusNodeRequest({ nodeId: importedNodeId, id: Date.now() });
-        }
+      const dedupeKey = String(reel.shortcode || '');
+      if (dedupeKey && inFlightBoardReelAddsRef.current.has(dedupeKey)) {
+        return;
       }
+      if (dedupeKey) {
+        inFlightBoardReelAddsRef.current.add(dedupeKey);
+      }
+      try {
+        const boardUserId = syncedUid || googleUserRef.current?.uid || 'local-user';
+        const targetBoardObj =
+          aiBoards.find((b) => b.id === activeAiBoardId && !b.deletedAt) ||
+          aiBoards.find((b) => !b.deletedAt) ||
+          aiBoards[0];
+        const targetBoardId = targetBoardObj?.id || activeAiBoardId || 'default-board';
+        const safePermalink = getSafeInstagramPermalink(reel.permalink, reel.shortcode);
+        const safeVideoUrl =
+          getSafeR2MediaUrl(reel.video_r2_url) ||
+          `/api/reels/${encodeURIComponent(reel.shortcode)}/stream`;
+        const safeThumbUrl =
+          getSafeR2MediaUrl(reel.thumb_r2_url) ||
+          `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`;
+        const resolvedBreakdown = normalizeReelAiBreakdown(reel.ai_breakdown);
 
-      const { items: existing } = await fetchStrategyBoardItems(boardUserId, targetBoardId);
-      const pos = computeNextCardDropPosition(existing);
+        if (targetBoardObj && !options?.skipCanvasInsert) {
+          const summaryLines = [
+            `CREATOR: @${reel.creator_handle}`,
+            `PERFORMANCE: ${formatCompactMetric(reel.views)} views · ${formatOutlierMultiplier(reel.outlier_score)} outlier · ${formatEngagementPercent(reel.engagement_rate)} engagement`,
+            `PERMALINK: ${safePermalink}`,
+            resolvedBreakdown ? `HOOK: ${resolvedBreakdown.hookMechanics}` : '',
+            resolvedBreakdown ? `TAKEAWAY: ${resolvedBreakdown.reusableTakeaway}` : '',
+            reel.caption ? `CAPTION:\n${reel.caption.trim().slice(0, 600)}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n\n');
+          let importedNodeId = '';
+          handleUpdateAiBoard(targetBoardObj.id, (prev) => {
+            const placed = placeImportedNodeIntoExistingBoard(prev, {
+              kind: 'link',
+              title: `@${reel.creator_handle}: ${reel.title || 'Viral Reel'}`,
+              content: summaryLines,
+              platform: 'instagram',
+              sourceUrl: safePermalink,
+              highlights: [
+                `@${reel.creator_handle} · ${formatCompactMetric(reel.views)} views`,
+                resolvedBreakdown?.hookMechanics || '',
+              ].filter(Boolean),
+              width: 350,
+              height: 260,
+              accentColor: '#E89D3C',
+              edgeLabel: 'VideoRadar Reel',
+            });
+            importedNodeId = placed.importedNodeId;
+            return placed.board;
+          });
+          if (importedNodeId) {
+            setBoardFocusNodeRequest({ nodeId: importedNodeId, id: Date.now() });
+          }
+        }
 
-      await createStrategyBoardItem(boardUserId, {
-        board_id: targetBoardId,
-        item_type: 'reel',
-        ref_id: reel.shortcode,
-        title: reel.title || `@${reel.creator_handle} Reel`,
-        body: (reel.caption || '').trim().slice(0, 400),
-        payload: {
-          creator_handle: reel.creator_handle,
-          shortcode: reel.shortcode,
-          permalink: safePermalink,
-          thumb_url: safeThumbUrl,
-          video_url: safeVideoUrl,
-          views: reel.views,
-          likes: reel.likes,
-          comments: reel.comments,
-          engagement_rate: reel.engagement_rate,
-          outlier_score: reel.outlier_score,
-        },
-        pos_x: pos.pos_x,
-        pos_y: pos.pos_y,
-        is_selected: true,
-      });
+        const { items: existing } = await fetchStrategyBoardItems(boardUserId, targetBoardId);
+        const pos = computeNextCardDropPosition(existing);
 
-      if (resolvedBreakdown) {
         await createStrategyBoardItem(boardUserId, {
           board_id: targetBoardId,
-          item_type: 'breakdown',
+          item_type: 'reel',
           ref_id: reel.shortcode,
-          title: `${reel.title || `@${reel.creator_handle}`} · Breakdown`,
-          body: resolvedBreakdown.whyItOutperformed || resolvedBreakdown.storyStructure || '',
+          title: reel.title || `@${reel.creator_handle} Reel`,
+          body: (reel.caption || resolvedBreakdown?.whyItOutperformed || '').trim().slice(0, 400),
           payload: {
-            source_shortcode: reel.shortcode,
-            hook_formula: resolvedBreakdown.hookMechanics,
-            beats: resolvedBreakdown.pacingAndRetentionBeats.slice(0, 4).map((b, idx) => ({
-              timecode: `BEAT ${idx + 1}`,
-              cue: b,
-            })),
-            contrast_mechanism: resolvedBreakdown.visualLightingEditingStyle,
+            creator_handle: reel.creator_handle,
+            shortcode: reel.shortcode,
+            permalink: safePermalink,
+            thumb_url: safeThumbUrl,
+            video_url: safeVideoUrl,
+            views: reel.views,
+            likes: reel.likes,
+            comments: reel.comments,
+            engagement_rate: reel.engagement_rate,
+            outlier_score: reel.outlier_score,
+            ...(resolvedBreakdown
+              ? {
+                  breakdown: {
+                    hook_formula: resolvedBreakdown.hookMechanics,
+                    why_it_outperformed: resolvedBreakdown.whyItOutperformed,
+                    beats: resolvedBreakdown.pacingAndRetentionBeats.slice(0, 4).map((b, idx) => ({
+                      timecode: `BEAT ${idx + 1}`,
+                      cue: b,
+                    })),
+                    contrast_mechanism: resolvedBreakdown.visualLightingEditingStyle,
+                  },
+                }
+              : {}),
           },
-          pos_x: pos.pos_x + 310,
+          pos_x: pos.pos_x,
           pos_y: pos.pos_y,
           is_selected: true,
         });
-      }
 
-      showBoardImportToast(`Added @${reel.creator_handle} Reel to AI Agent Board`);
+        showBoardImportToast(`Added @${reel.creator_handle} Reel to AI Agent Board`);
+      } finally {
+        if (dedupeKey) {
+          inFlightBoardReelAddsRef.current.delete(dedupeKey);
+        }
+      }
     },
     [syncedUid, activeAiBoardId, aiBoards, showBoardImportToast]
   );
@@ -11845,7 +11915,7 @@ export default function App() {
       jobId: 'link-initializing',
       fileName: cleaned,
       status: 'uploading_to_ai',
-      stageLabel: 'Enriching link via Bright Data Instagram Scraper & fetching Reel metadata...',
+      stageLabel: getLinkAnalysisStageLabel(cleaned),
       progressPercent: 22,
     });
 
@@ -13109,15 +13179,20 @@ export default function App() {
     </>
   );
 
-  // 1-Click Connective Tissue: Discover / Vault / Tracked Channels -> 03 Studio (AI Agent)
+  // 1-Click Connective Tissue: Discover / Vault / Tracked Channels -> 03 Studio -> Script Studio (real staged draft)
   const handleAdaptReelInStudio = (reel: GlobalReelItem) => {
-    const cleanTitle = (reel.title || `@${reel.creator_handle} Reel`).trim();
+    const stagedDraft = buildStagedScriptDraftFromReel({
+      reel,
+      transcript: reel.transcript,
+      breakdown: normalizeReelAiBreakdown(reel.ai_breakdown),
+      existingCount: savedScripts.filter((s) => !s.archived).length,
+    });
     const subtitle = `@${reel.creator_handle} · ${formatCompactMetric(reel.views)} views`;
     linkAssetToAgent(
       {
         id: reel.shortcode,
         type: 'reel',
-        title: cleanTitle,
+        title: stagedDraft.title,
         subtitle,
         shortcode: reel.shortcode,
         thumbnail_url: `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`,
@@ -13132,31 +13207,14 @@ export default function App() {
       },
       { silent: true }
     );
-    handleSelectCopilotContext({
-      kind: 'video',
-      title: cleanTitle,
-      subtitle,
-      snippet: [
-        `Creator: @${reel.creator_handle}`,
-        reel.caption ? `Caption: ${reel.caption.slice(0, 600)}` : '',
-        reel.transcript ? `Transcript: ${reel.transcript.slice(0, 1200)}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    });
-    updateFirstVideoChecklist({ pinnedReel: true });
+    setSavedScripts((prev) => [stagedDraft, ...prev]);
+    setActiveScriptId(stagedDraft.id);
+    updateFirstVideoChecklist({ pinnedReel: true, draftedScript: true });
     clearMinimizedVideoDetails();
     setPlayingJumpReel(null);
-    setMrCopilotOpen(false);
-    allowNextStudioAgentOpenRef.current = true;
-    setStudioDesktopAgentOpen(true);
-    setAiBoardSection('canvas');
-    setBoardMobileTabRequest({ tab: 'chat', id: Date.now() });
-    handleSelectWorkspaceSubTab('studio', 'ai-agent');
-    setPendingAdaptRequest({
-      requestId: `adapt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      reel,
-    });
+    setStudioViewMode('editor');
+    handleSelectWorkspaceSubTab('studio', 'scripts');
+    showPipelineToast(stagedDraft.title, 'script');
   };
 
   const handleAdaptSoundInStudio = (track: GlobalAudioTrackRow) => {
@@ -14261,6 +14319,7 @@ export default function App() {
                     setFilmingVisualBlueprint(normalizeVisualBlueprintResult(analysis));
                   }}
                   creatorCameraGear={productionSettings.cameraGear}
+                  editingSoftware={activePersonalization.gearFormat.editingSoftware}
                   onTriggerBlueprintNextMoveChip={handleTriggerNextMoveChip}
                 />
               </div>
@@ -14359,6 +14418,7 @@ export default function App() {
                 setFilmingVisualBlueprint(normalizeVisualBlueprintResult(analysis));
               }}
               creatorCameraGear={productionSettings.cameraGear}
+              editingSoftware={activePersonalization.gearFormat.editingSoftware}
               onTriggerBlueprintNextMoveChip={handleTriggerNextMoveChip}
             />
           </div>
@@ -14670,18 +14730,22 @@ export default function App() {
                       data-testid="desktop-storyboard-script-bar"
                       className="hidden md:flex items-center justify-between gap-3 max-w-6xl w-full mx-auto px-4 sm:px-6 py-2.5 shrink-0"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.1em] text-amber-400 shrink-0">
-                          <Clapperboard className="w-3.5 h-3.5" />
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-[0.1em] text-amber-400 whitespace-nowrap shrink-0">
+                          <Clapperboard className="w-3.5 h-3.5 shrink-0" />
                           <span>Script Source</span>
                         </span>
                         {nonArchivedScripts.length > 0 ? (
                           <>
-                            <div className="w-64 sm:w-80 min-w-0">
+                            <div
+                              className="min-w-[200px] flex-1 max-w-[340px] xl:max-w-[460px]"
+                              title={pickedScript?.title || 'Select script for storyboard'}
+                            >
                               <ObsidianSelect
                                 size="sm"
                                 ariaLabel="Select script for storyboard"
                                 data-testid="storyboard-script-picker"
+                                title={pickedScript?.title || 'Select script for storyboard'}
                                 value={effectivePickerId}
                                 onChange={(nextId) => {
                                   setStoryboardPickerScriptId(nextId);
@@ -14701,7 +14765,7 @@ export default function App() {
                                 type="button"
                                 data-testid="storyboard-load-script-btn"
                                 onClick={() => handleOpenStoryboardForScript(pickedScript)}
-                                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                               >
                                 <span>Open Script Board</span>
                               </button>
@@ -15235,6 +15299,8 @@ export default function App() {
               status={systemStatus}
               onRefresh={() => void refreshSystemHealth()}
               onSyncScrapeCreatorsKeys={syncScrapeCreatorsKeys}
+              activeProfileId={activeCreatorProfileRecord?.id || 'profile-primary'}
+              defaultNiche={activeCreatorProfileRecord?.niche || defaultNicheLabel}
             />
           </div>
         )}
@@ -15607,7 +15673,7 @@ export default function App() {
           data-testid="board-import-toast"
           role="status"
           aria-live="polite"
-          className={`fixed top-16 right-5 ${LAYER_CLASS.TOAST_TOOLTIP} flex items-center gap-2 px-3.5 py-2 rounded-[8px] border border-[#222B35] bg-[#13181E]/95 text-[#F3F5F7] text-xs font-medium shadow-2xl backdrop-blur-md`}
+          className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] md:bottom-5 right-5 z-[85] max-w-sm flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-[#222B35] bg-[#13181E]/95 text-[#F3F5F7] text-xs font-medium shadow-[0_16px_48px_rgba(0,0,0,0.72)] backdrop-blur-md"
         >
           <span className="w-1.5 h-1.5 rounded-full bg-[#E89D3C] shrink-0" />
           <span>{boardImportToast}</span>

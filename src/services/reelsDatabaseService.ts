@@ -7985,65 +7985,16 @@ async function queryMatchingReadyReelsInDb(
 }
 
 async function autoLinkTopNicheCreatorsIfZeroTracked(
-  supabase: SupabaseClient,
-  userId: string,
-  nicheKey: string,
-  interestTags: readonly string[],
-  matchedReels: readonly GlobalReelRow[],
-  deps?: ReelsServiceDependencies
+  _supabase: SupabaseClient,
+  _userId: string,
+  _nicheKey: string,
+  _interestTags: readonly string[],
+  _matchedReels: readonly GlobalReelRow[],
+  _deps?: ReelsServiceDependencies
 ): Promise<number> {
-  if (!userId) return 0;
-  const existingTracked = await listUserTrackedHandles(userId, deps);
-  if (existingTracked.length > 0) return 0;
-
-  const matchTagSet = new Set(buildExpandedRadarMatchTags(nicheKey, interestTags));
-  const { data: creatorsRaw } = await supabase
-    .from('global_creators')
-    .select('*')
-    .order('median_views', { ascending: false, nullsFirst: false })
-    .limit(200);
-
-  const allCreators = (creatorsRaw || []) as GlobalCreatorRow[];
-  const taggedCreators = allCreators.filter((c) => {
-    const tags = Array.isArray(c.niche_tags)
-      ? c.niche_tags.map((t) => String(t || '').trim().toLowerCase())
-      : [];
-    return tags.some((t) => matchTagSet.has(t));
-  });
-
-  const handlesToLink: string[] = [];
-  const seen = new Set<string>();
-  const addHandle = (raw: string | null | undefined) => {
-    const h = normalizeInstagramHandle(raw);
-    if (!h || h === 'unknown' || seen.has(h)) return;
-    seen.add(h);
-    handlesToLink.push(h);
-  };
-
-  for (const c of taggedCreators) {
-    addHandle(c.handle);
-    if (handlesToLink.length >= BOOTSTRAP_AUTO_LINK_CREATORS_MAX) break;
-  }
-
-  if (handlesToLink.length < BOOTSTRAP_AUTO_LINK_CREATORS_MAX) {
-    for (const r of matchedReels) {
-      addHandle(r.creator_handle);
-      if (handlesToLink.length >= BOOTSTRAP_AUTO_LINK_CREATORS_MAX) break;
-    }
-  }
-
-  let linked = 0;
-  for (const handle of handlesToLink) {
-    const { error } = await supabase.from('user_tracked_channels').upsert(
-      {
-        user_id: userId,
-        creator_handle: handle,
-      },
-      { onConflict: 'user_id,creator_handle' }
-    );
-    if (!error) linked += 1;
-  }
-  return linked;
+  // Pass 5 strict rule: Fresh accounts MUST start with 0 auto-tracked creators.
+  // Creators are tracked strictly when the user explicitly clicks Track.
+  return 0;
 }
 
 async function preCacheTopOutlierVideos(

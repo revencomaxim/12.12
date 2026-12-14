@@ -119,6 +119,7 @@ import {
   type WorkspaceSearchMatch,
   type WorkspaceSearchTypeFilter,
 } from '../utils/rootNetworkUtils';
+import { mergeCleanBoardMentionAssets } from '../utils/aiBoardNodeActions';
 import { StructuredAiMessage } from './StructuredAiMessage';
 import {
   ActiveProjectCopilotContext,
@@ -803,26 +804,10 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     };
   }, [showMentionPopup, activeAtTrigger?.query, atTypeFilter]);
 
-  const fallbackLocalAssetsFromCatalog = useMemo<WorkspaceSearchMatch[]>(() => {
-    if (localSearchAssets.length > 0) return localSearchAssets;
-    return workspaceMentionCatalog.map((item) => {
-      const mappedType: WorkspaceSearchMatch['type'] =
-        item.category === 'scripts'
-          ? 'script'
-          : item.category === 'vault'
-            ? 'hook'
-            : item.category === 'notes'
-              ? 'timeline'
-              : 'board_item';
-      return {
-        id: item.id,
-        type: mappedType,
-        title: item.label,
-        subtitle: item.subTypeLabel || item.preview,
-        payload: { content: item.contextText || item.preview },
-      };
-    });
-  }, [localSearchAssets, workspaceMentionCatalog]);
+  const fallbackLocalAssetsFromCatalog = useMemo<WorkspaceSearchMatch[]>(
+    () => mergeCleanBoardMentionAssets(localSearchAssets, workspaceMentionCatalog),
+    [localSearchAssets, workspaceMentionCatalog]
+  );
 
   const mergedAtMatches = useMemo(
     () =>

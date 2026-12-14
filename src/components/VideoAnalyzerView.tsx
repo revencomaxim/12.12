@@ -68,6 +68,7 @@ import {
   normalizeVisualBlueprintResult,
 } from '../utils/visualBlueprintUtils';
 import type { NextMoveActionChip } from '../utils/copilotAgentUtils';
+import type { EditingSoftwareOption } from '../types/creatorPersonalization';
 import {
   buildNleProjectFromVideoAnalysis,
   generateEdl,
@@ -152,6 +153,7 @@ interface VideoAnalyzerViewProps {
     analysis: VideoAnalysisResult
   ) => void;
   creatorCameraGear?: string;
+  editingSoftware?: EditingSoftwareOption;
 }
 
 export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
@@ -201,6 +203,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
   onSendBlueprintToFilmingMode,
   onTriggerBlueprintNextMoveChip,
   creatorCameraGear = '',
+  editingSoftware,
 }) => {
   const [internalMode, setInternalMode] = useState<'video' | 'script-learning'>('video');
   const analyzerMode = controlledMode ?? internalMode;
@@ -713,6 +716,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                 >
                   <Clapperboard className="w-3.5 h-3.5" />
                   <span>Visual Blueprint</span>
+                  {' '}
                   <span className="font-mono text-[10px] opacity-80">
                     {normalizedAnalysis.scenes?.length ?? normalizedAnalysis.shotByShot.length}
                   </span>
@@ -816,25 +820,27 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
                       <Download className="w-3.5 h-3.5 text-[#F59E0B]" />
                       <span>Export EDL (Premiere/Resolve)</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const project = buildNleProjectFromVideoAnalysis(normalizedAnalysis, 30);
-                        const slug = normalizedAnalysis.fileName
-                          .replace(/\.[^.]+$/, '')
-                          .replace(/[^a-z0-9]+/gi, '_');
-                        triggerTextFileDownload(
-                          `${slug || 'blueprint'}_ResolveMarkers.csv`,
-                          generateResolveCsvMarkers(project),
-                          'text/csv;charset=utf-8'
-                        );
-                        setHeaderMoreOpen(false);
-                      }}
-                      className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5 text-zinc-400" />
-                      <span>Export Resolve CSV Markers</span>
-                    </button>
+                    {editingSoftware === 'DaVinci Resolve' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const project = buildNleProjectFromVideoAnalysis(normalizedAnalysis, 30);
+                          const slug = normalizedAnalysis.fileName
+                            .replace(/\.[^.]+$/, '')
+                            .replace(/[^a-z0-9]+/gi, '_');
+                          triggerTextFileDownload(
+                            `${slug || 'blueprint'}_ResolveMarkers.csv`,
+                            generateResolveCsvMarkers(project),
+                            'text/csv;charset=utf-8'
+                          );
+                          setHeaderMoreOpen(false);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs text-zinc-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>Export Resolve CSV Markers</span>
+                      </button>
+                    )}
                     {(selectedFile || linkMetadata?.canonicalUrl) && (
                       <button
                         type="button"
@@ -1021,6 +1027,7 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
             frameProgress={frameProgress}
             frameExtractionError={frameExtractionError}
             creatorCameraGear={creatorCameraGear}
+            editingSoftware={editingSoftware}
             onAttachVideoForFrames={handleAttachVideoForFrames}
             onPlaySceneCut={handlePlaySceneCut}
             onStopSceneCut={handleStopSceneCut}
@@ -1056,35 +1063,52 @@ export const VideoAnalyzerView: React.FC<VideoAnalyzerViewProps> = ({
             {/* Inline Error or Running Progress Banner */}
             {!dismissedNotice && (error || isRunning) && (
               <div
-                className={`rounded-xl border px-4 py-3 flex items-center justify-between gap-3 text-xs ${
+                data-testid={error ? 'analyzer-extraction-error-card' : 'analyzer-running-banner'}
+                className={`rounded-2xl border px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
                   error
-                    ? 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+                    ? 'border-rose-500/35 bg-[#161014]/95 text-rose-100 shadow-lg'
                     : 'border-[#F59E0B]/40 bg-[#F59E0B]/10 text-amber-200'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                   {isRunning && jobState ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin text-[#F59E0B] shrink-0" />
-                      <span className="truncate font-medium">
+                      <span className="font-medium">
                         {jobState.stageLabel} ({jobState.progressPercent}%)
                       </span>
                     </>
                   ) : (
-                    <span role="alert" className="truncate">
-                      {error}
-                    </span>
+                    <>
+                      <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5 sm:mt-0" />
+                      <span role="alert" className="leading-relaxed text-rose-100">
+                        {error}
+                      </span>
+                    </>
                   )}
                 </div>
                 {!isRunning && (
-                  <button
-                    type="button"
-                    aria-label="Dismiss analyzer notice"
-                    onClick={() => setDismissedNotice(true)}
-                    className="text-zinc-400 hover:text-white shrink-0 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                    {error && (
+                      <button
+                        type="button"
+                        data-testid="analyzer-error-upload-mp4-btn"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#fbbf24] text-[#070B0E] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload MP4 / MOV</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Dismiss analyzer notice"
+                      onClick={() => setDismissedNotice(true)}
+                      className="p-1 text-zinc-400 hover:text-white shrink-0 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
                 )}
               </div>
             )}

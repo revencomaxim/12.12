@@ -1172,10 +1172,13 @@ export function createReelsFeedRouter() {
       `[ReelMedia] fail id=${params.id} shortcode=${scLabel} reason=${params.reason} detail=${safeDetail}`
     );
     res.setHeader('X-Stream-Reason', params.reason);
+    const errorMessage = params.error || 'Stream unavailable for this Reel.';
     return res.status(params.status).json({
-      error: params.error || 'Stream unavailable',
-      code: 'STREAM_UNAVAILABLE',
+      ok: false,
       reason: params.reason,
+      message: errorMessage,
+      error: errorMessage,
+      code: 'STREAM_UNAVAILABLE',
     });
   };
 
@@ -1487,13 +1490,29 @@ export function createReelsFeedRouter() {
         });
       }
       const classified = classifyScrapeCreatorsLookupFailure(err);
-      const effectiveStatus = classified.statusCode === 402 ? 503 : classified.statusCode;
+      const effectiveStatus =
+        classified.statusCode === 402
+          ? 503
+          : classified.statusCode >= 500 &&
+              (classified.reason === 'SC_NO_VIDEO_URL' ||
+                classified.reason === 'NOT_A_VIDEO_POST' ||
+                classified.reason === 'DB_REEL_NOT_FOUND')
+            ? classified.reason === 'DB_REEL_NOT_FOUND'
+              ? 404
+              : 422
+            : classified.statusCode >= 500
+              ? 422
+              : classified.statusCode;
       return sendReelMediaFailure(res, {
         id: rawIdentifier,
         shortcode: resolvedShortcode,
         status: effectiveStatus,
         reason: classified.reason,
         detail: classified.detail,
+        error:
+          effectiveStatus === 404
+            ? 'Reel not found.'
+            : 'Video stream is currently unavailable for this Reel.',
       });
     }
   });
@@ -1689,7 +1708,29 @@ export function createReelsFeedRouter() {
         return res.json(result);
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
-        return res.status(status).json({ error, code });
+        const rawMsg = err instanceof Error ? err.message : String(err || '');
+        const isNotFound = status === 404 || /not found|404|does not exist/i.test(rawMsg);
+        const isUnplayableOrNoSpeech =
+          status === 422 ||
+          /no transcript|transcript.*unavailable|not a video|private|expired|unable to extract|audio|422|410/i.test(
+            rawMsg
+          );
+        const safeStatus = isNotFound ? 404 : isUnplayableOrNoSpeech || status >= 500 ? 422 : status;
+        const reason = isNotFound
+          ? 'REEL_NOT_FOUND'
+          : isUnplayableOrNoSpeech
+            ? 'TRANSCRIPT_UNAVAILABLE'
+            : code || 'TRANSCRIPT_UNAVAILABLE';
+        const message = isNotFound
+          ? 'Reel not found.'
+          : 'No spoken transcript could be extracted for this Reel right now.';
+        return res.status(safeStatus).json({
+          ok: false,
+          reason,
+          message,
+          error: error || message,
+          code: reason,
+        });
       }
     }
   );

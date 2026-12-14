@@ -276,7 +276,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const modalContent = (
     <div
-      className="animate-carousel-fade fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+      data-testid="ytm-auth-modal-backdrop"
+      className="fixed inset-0 z-[100] isolate flex items-center justify-center overflow-y-auto bg-[#05070B]/92 p-4 backdrop-blur-xl"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ytm-auth-modal-title"
@@ -286,7 +287,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         }
       }}
     >
-      <div className="animate-tour-card relative w-full max-w-[420px] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111419] p-6 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.92)] sm:p-7">
+      <div className="animate-tour-card relative z-[101] my-auto w-full max-w-[420px] overflow-hidden rounded-2xl border border-white/[0.1] bg-[#111419] p-6 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.96)] sm:p-7">
         {/* Subtle top Tungsten Amber ambient hairline */}
         <div
           aria-hidden="true"

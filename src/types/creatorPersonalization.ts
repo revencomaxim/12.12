@@ -1,6 +1,11 @@
 import type { BrandIdentityProfile } from '../utils/brandDnaUtils.ts';
 import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils.ts';
+import type { PersonalWinnerRecord } from '../utils/personalWinnersUtils.ts';
 import type { VoiceDnaProfile } from '../utils/voiceDnaUtils.ts';
+import {
+  DEFAULT_VIRAL_PATTERN_MODE,
+  type ViralPatternMode,
+} from './nicheLearning.ts';
 
 export type SavedCtaType = 'dm_keyword' | 'link' | 'newsletter' | 'follow' | 'custom';
 
@@ -149,6 +154,7 @@ export interface CreatorPersonalization {
     dmAutopilotMode: DmAutopilotMode;
     dmPreferredFormats: GearPrimaryFormat[];
     coachingStyle: CoachingStyle;
+    viralPatternMode?: ViralPatternMode;
     autoReferencePulseWinners: boolean;
     defaultStartPage: DefaultStartPageId;
   };
@@ -172,6 +178,7 @@ export interface CreatorProfileRecord {
   voiceDna: VoiceDnaProfile | null;
   creatorMemory: CreatorMemoryStore | null;
   radarProfile: CreatorProfileRadarSnapshot | null;
+  provenWinners?: PersonalWinnerRecord[];
   activeStyleId?: string;
   personalization: CreatorPersonalization;
   createdAt: string;
@@ -232,6 +239,7 @@ export const DEFAULT_CREATOR_PERSONALIZATION: CreatorPersonalization = {
     dmAutopilotMode: 'default',
     dmPreferredFormats: ['talking_head', 'cinematic_visual'],
     coachingStyle: 'direct_director',
+    viralPatternMode: DEFAULT_VIRAL_PATTERN_MODE,
     autoReferencePulseWinners: true,
     defaultStartPage: 'discover',
   },

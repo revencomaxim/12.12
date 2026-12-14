@@ -626,7 +626,8 @@ export function buildToolSelfCorrectionHint(toolName: string, errorMessage: stri
  * Generates 2–3 hyper-specific Next-Move Action Chips for Visual Blueprints (0 extra API calls).
  */
 export function buildBlueprintNextMoveChips(
-  analysis: VideoAnalysisResult | null | undefined
+  analysis: VideoAnalysisResult | null | undefined,
+  editingSoftware?: string | null
 ): NextMoveActionChip[] {
   if (!analysis || !Array.isArray(analysis.scenes) || analysis.scenes.length === 0) {
     return [];
@@ -636,6 +637,9 @@ export function buildBlueprintNextMoveChips(
     Number(analysis.blueprintSummary?.totalDurationSec) ||
     Number(analysis.scenes[sceneCount - 1]?.endSec) ||
     25;
+  const isResolveUser =
+    typeof editingSoftware === 'string' &&
+    editingSoftware.trim().toLowerCase() === 'davinci resolve';
 
   return [
     {
@@ -653,8 +657,10 @@ export function buildBlueprintNextMoveChips(
     },
     {
       id: 'chip-bp-markers-filming',
-      label: 'Export Resolve Markers + Open Filming Mode',
-      description: 'Download .EDL cut markers and load shots into Filming Mode',
+      label: isResolveUser ? 'Export Resolve Markers + Open Filming Mode' : 'Open Filming Mode',
+      description: isResolveUser
+        ? 'Download .EDL cut markers and load shots into Filming Mode'
+        : 'Load this scene breakdown directly into Filming Mode',
       actionKind: 'export-markers-filming',
     },
   ];

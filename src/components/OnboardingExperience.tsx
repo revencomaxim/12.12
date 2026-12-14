@@ -24,8 +24,15 @@ import {
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { useLanguage } from '../i18n/LanguageContext';
-import { ObsidianSelect } from './ObsidianSelect';
 import { normalizeHandle } from '../utils/handleUtils';
+import { OnboardingWinnerStudio } from './OnboardingWinnerStudio';
+import {
+  normalizePersonalWinnersList,
+  personalWinnerToViralSubmission,
+  synthesizeViralInsightsFromWinners,
+  viralSubmissionToPersonalWinner,
+  type PersonalWinnerRecord,
+} from '../utils/personalWinnersUtils';
 import type { CreatorProfileRecord } from '../types/creatorPersonalization';
 import {
   BOTTLENECK_OPTIONS,
@@ -85,15 +92,6 @@ const SYNTHESIS_STAGES = [
   'Synthesizing combined niches, skills & business models',
   'Extracting viral winner hooks, pacing & audience triggers',
   'Generating your Brand Growth Brief & 3 native Hook Angles',
-] as const;
-
-const VIRAL_FORMAT_OPTIONS = [
-  'Talking Head Explainer',
-  'Split-Screen / Comparison',
-  'Storytelling / Case Study',
-  'Screen Recording / Demo',
-  'Carousel / Visual Breakdown',
-  'On-Location / Demonstration',
 ] as const;
 
 export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
@@ -239,25 +237,35 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     initialProfile?.brandVoiceStyle?.writingSample || ''
   );
 
-  // Step 6: Viral & Top-Performing Videos
+  // Step 6: Viral & Top-Performing Videos (canonical PersonalWinnerRecord[] + legacy fallback)
+  const initialProvenWinners = useMemo<PersonalWinnerRecord[]>(() => {
+    const existingCanonical = normalizePersonalWinnersList(
+      initialProfile?.provenWinners ?? activeProfileRecord?.provenWinners ?? [],
+      4
+    );
+    if (existingCanonical.length > 0) return existingCanonical;
+    if (initialProfile?.viralVideos && initialProfile.viralVideos.length > 0) {
+      return initialProfile.viralVideos
+        .slice(0, 4)
+        .map((v, idx) => viralSubmissionToPersonalWinner(v, idx + 1));
+    }
+    return [];
+  }, [initialProfile, activeProfileRecord]);
+
   const [hasViralVideos, setHasViralVideos] = useState<boolean>(
-    Boolean(initialProfile?.hasViralVideos || (initialProfile?.viralVideos?.length ?? 0) > 0)
+    Boolean(
+      initialProfile?.hasViralVideos ||
+        initialProvenWinners.length > 0 ||
+        (initialProfile?.viralVideos?.length ?? 0) > 0
+    )
   );
-  const [viralVideos, setViralVideos] = useState<ViralVideoSubmission[]>(
-    initialProfile?.viralVideos && initialProfile.viralVideos.length > 0
-      ? initialProfile.viralVideos
-      : []
-  );
-  const [viralTitleDraft, setViralTitleDraft] = useState<string>('');
-  const [viralUrlDraft, setViralUrlDraft] = useState<string>('');
-  const [viralViewsDraft, setViralViewsDraft] = useState<string>('');
-  const [viralFormatDraft, setViralFormatDraft] = useState<string>(VIRAL_FORMAT_OPTIONS[0]);
-  const [viralNotesDraft, setViralNotesDraft] = useState<string>('');
+  const [provenWinners, setProvenWinners] = useState<PersonalWinnerRecord[]>(initialProvenWinners);
   const [viralInsights, setViralInsights] = useState<ViralVideoInsights | null>(
-    initialProfile?.viralVideoInsights || null
+    initialProfile?.viralVideoInsights ||
+      (initialProvenWinners.length > 0
+        ? synthesizeViralInsightsFromWinners(initialProvenWinners)
+        : null)
   );
-  const [isAnalyzingViral, setIsAnalyzingViral] = useState<boolean>(false);
-  const [viralAnalyzeError, setViralAnalyzeError] = useState<string>('');
 
   // Step 7: Current Bottleneck
   const [currentBottleneck, setCurrentBottleneck] = useState<BottleneckId>(
@@ -418,87 +426,12 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     setCustomVoiceDraft('');
   };
 
-  const addViralVideoEntry = (): ViralVideoSubmission[] => {
-    const title = viralTitleDraft.trim().slice(0, 140);
-    const notes = viralNotesDraft.trim().slice(0, 1500);
-    const url = normalizeExternalUrl(viralUrlDraft);
-    if (!title && !notes && !url) {
-      setViralAnalyzeError('Add at least a video title, link, or notes on what worked.');
-      return viralVideos;
-    }
-    setViralAnalyzeError('');
-    const nextEntry: ViralVideoSubmission = {
-      id: `viral-${Date.now().toString(36)}`,
-      title: title || (url ? `Top Post (${new URL(url).hostname})` : `Top-Performing Post #${viralVideos.length + 1}`),
-      ...(url ? { url } : {}),
-      scriptOrNotes: notes,
-      ...(viralViewsDraft.trim() ? { viewsLabel: viralViewsDraft.trim().slice(0, 40) } : {}),
-      ...(viralFormatDraft ? { format: viralFormatDraft } : {}),
-      ...(notes ? { engagementNotes: notes.slice(0, 200) } : {}),
-    };
-    const nextList = [...viralVideos, nextEntry].slice(0, 4);
-    setViralVideos(nextList);
-    setViralTitleDraft('');
-    setViralUrlDraft('');
-    setViralViewsDraft('');
-    setViralNotesDraft('');
-    setViralInsights(null);
-    return nextList;
-  };
-
-  const removeViralVideoEntry = (id: string) => {
-    setViralVideos((prev) => prev.filter((v) => v.id !== id));
-    setViralInsights(null);
-  };
-
-  const handleAnalyzeViralWinners = async () => {
-    let list = viralVideos;
-    if (viralTitleDraft.trim() || viralNotesDraft.trim() || viralUrlDraft.trim()) {
-      list = addViralVideoEntry();
-    }
-    if (list.length === 0) {
-      setViralAnalyzeError('Add at least one top-performing video first so AI can extract your winning patterns.');
-      return;
-    }
-    setViralAnalyzeError('');
-    setIsAnalyzingViral(true);
-    try {
-      const res = await aiFetch(
-        '/api/onboarding/analyze-viral',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            viralVideos: list,
-            niche: resolvedNicheLabel,
-            occupationsSkills: selectedOccupations,
-          }),
-        },
-        { disableAutoRetry: true }
-      );
-      const data = (await res.json()) as {
-        viralVideoInsights?: ViralVideoInsights | null;
-        error?: string;
-      };
-      if (!res.ok || !data.viralVideoInsights) {
-        throw new Error(data.error || 'Could not analyze top videos.');
-      }
-      setViralInsights(data.viralVideoInsights);
-    } catch (err) {
-      setViralAnalyzeError(
-        err instanceof Error ? err.message : 'Unable to analyze right now—we will still synthesize these in the final step.'
-      );
-    } finally {
-      setIsAnalyzingViral(false);
-    }
-  };
-
   const buildDraftPayload = (overrides?: {
     customIndustries?: string[];
     occupations?: string[];
     businessModels?: string[];
     brandVoices?: string[];
-    viralVideos?: ViralVideoSubmission[];
+    provenWinners?: PersonalWinnerRecord[];
   }) => {
     const extraLinks = [...referenceLinks];
     const pendingLink = normalizeExternalUrl(newLinkDraft);
@@ -510,13 +443,24 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     const effectiveOccupations = overrides?.occupations ?? selectedOccupations;
     const effectiveModels = overrides?.businessModels ?? selectedBusinessModels;
     const effectiveVoices = overrides?.brandVoices ?? brandVoices;
-    const effectiveViralVideos = hasViralVideos ? (overrides?.viralVideos ?? viralVideos) : [];
+    const effectiveProvenWinners = hasViralVideos
+      ? (overrides?.provenWinners ?? provenWinners)
+      : [];
+    const effectiveViralVideos: ViralVideoSubmission[] = effectiveProvenWinners
+      .slice(0, 4)
+      .map((w) => personalWinnerToViralSubmission(w));
 
     const resolved = resolveCombinedNicheSelection({
       selectedNichePresetIds: selectedPresetIds,
       customNiches: effectiveCustom,
     });
     const resolvedGoal: GrowthObjectiveId = primaryGrowthObjective || 'followers-subscribers';
+    const effectiveViralInsights = hasViralVideos
+      ? viralInsights ||
+        (effectiveProvenWinners.length > 0
+          ? synthesizeViralInsightsFromWinners(effectiveProvenWinners, resolved.combinedLabel)
+          : null)
+      : null;
 
     return {
       instagramHandle: normalizedIg.handle,
@@ -543,9 +487,10 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
       },
       currentBottleneck,
       referenceLinks: extraLinks,
-      hasViralVideos: hasViralVideos && effectiveViralVideos.length > 0,
+      hasViralVideos: hasViralVideos && effectiveProvenWinners.length > 0,
       viralVideos: effectiveViralVideos,
-      viralVideoInsights: hasViralVideos ? viralInsights : null,
+      provenWinners: effectiveProvenWinners,
+      viralVideoInsights: effectiveViralInsights,
     };
   };
 
@@ -686,11 +631,6 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     }
     if (stepIndex === 4 && customVoiceDraft.trim().length >= 2) {
       addCustomVoice();
-    }
-    if (stepIndex === 5 && hasViralVideos) {
-      if (viralTitleDraft.trim() || viralNotesDraft.trim() || viralUrlDraft.trim()) {
-        addViralVideoEntry();
-      }
     }
 
     if (stepIndex < activeStepLabels.length - 1) {
@@ -1889,7 +1829,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                           type="button"
                           data-testid="viral-yes-btn"
                           onClick={() => setHasViralVideos(true)}
-                          className={`text-left p-4 rounded-xl border transition-colors ${
+                          className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                             hasViralVideos
                               ? 'bg-[#161F25] border-[#F28C28] text-white'
                               : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
@@ -1903,7 +1843,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                             {hasViralVideos && <Check className="w-4 h-4 text-[#F28C28]" />}
                           </div>
                           <p className="text-xs text-[#8DA2AF]">
-                            Submit 1–4 top posts (links, titles, scripts, or notes) to extract your repeatable viral DNA.
+                            Auto-scan your Instagram Reels, paste a video link, upload a clip, or add notes manually.
                           </p>
                         </button>
 
@@ -1912,9 +1852,8 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                           data-testid="viral-no-btn"
                           onClick={() => {
                             setHasViralVideos(false);
-                            setViralAnalyzeError('');
                           }}
-                          className={`text-left p-4 rounded-xl border transition-colors ${
+                          className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                             !hasViralVideos
                               ? 'bg-[#161F25] border-[#2DD4BF] text-white'
                               : 'bg-[#0D1418] border-[#1C2A32] text-[#C5D4DD] hover:border-[#2E424F]'
@@ -1934,180 +1873,27 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
                       </div>
 
                       {hasViralVideos && (
-                        <div className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-5 space-y-4">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div className="space-y-1">
-                              <label className="block text-[11px] font-medium text-[#C5D4DD]">
-                                Video title or core hook
-                              </label>
-                              <input
-                                type="text"
-                                data-testid="viral-title-input"
-                                value={viralTitleDraft}
-                                onChange={(e) => setViralTitleDraft(e.target.value)}
-                                placeholder='e.g. "The 1 small shift that changed my results in week 2"'
-                                className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
-                              />
-                            </div>
-                            <div className="space-y-1">
-                              <label className="block text-[11px] font-medium text-[#C5D4DD]">
-                                Link (optional — IG, TikTok, YouTube)
-                              </label>
-                              <input
-                                type="text"
-                                value={viralUrlDraft}
-                                onChange={(e) => setViralUrlDraft(e.target.value)}
-                                placeholder="https://instagram.com/reel/..."
-                                className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
-                              />
-                            </div>
-                            <div className="space-y-1">
-                              <label className="block text-[11px] font-medium text-[#C5D4DD]">
-                                Verified views / engagement (optional)
-                              </label>
-                              <input
-                                type="text"
-                                value={viralViewsDraft}
-                                onChange={(e) => setViralViewsDraft(e.target.value)}
-                                placeholder="e.g. 180K views · 6.2K saves · 410 comments"
-                                className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none"
-                              />
-                            </div>
-                            <div className="space-y-1">
-                              <label className="block text-[11px] font-medium text-[#C5D4DD]">
-                                Format
-                              </label>
-                              <ObsidianSelect
-                                size="sm"
-                                ariaLabel="Format"
-                                value={viralFormatDraft}
-                                onChange={setViralFormatDraft}
-                                options={VIRAL_FORMAT_OPTIONS.map((fmt) => ({
-                                  value: fmt,
-                                  label: fmt,
-                                }))}
-                              />
-                            </div>
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="block text-[11px] font-medium text-[#C5D4DD]">
-                              Script, transcript, or notes on why it worked
-                            </label>
-                            <textarea
-                              rows={3}
-                              data-testid="viral-notes-input"
-                              value={viralNotesDraft}
-                              onChange={(e) => setViralNotesDraft(e.target.value)}
-                              placeholder="Paste the opening lines, script, or explain why viewers saved/commented/shared..."
-                              className="w-full bg-[#080D11] border border-[#24343E] focus:border-[#F28C28] rounded-lg px-3 py-2 text-xs text-white placeholder-[#556975] outline-none resize-none"
-                            />
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <button
-                              type="button"
-                              data-testid="viral-add-entry-btn"
-                              onClick={() => addViralVideoEntry()}
-                              disabled={viralVideos.length >= 4}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#16222A] hover:bg-[#1E2E38] border border-[#263844] text-xs font-medium text-[#E6EEF2] disabled:opacity-40 transition-colors"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              Add Top Video ({viralVideos.length}/4)
-                            </button>
-
-                            <button
-                              type="button"
-                              data-testid="viral-analyze-ai-btn"
-                              onClick={handleAnalyzeViralWinners}
-                              disabled={isAnalyzingViral}
-                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#F28C28]/15 hover:bg-[#F28C28]/25 border border-[#F28C28]/50 text-xs font-semibold text-[#FFD3A8] disabled:opacity-50 transition-colors"
-                            >
-                              {isAnalyzingViral ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Sparkles className="w-3.5 h-3.5" />
-                              )}
-                              {isAnalyzingViral ? 'Analyzing Winners...' : 'Extract Viral Patterns with AI'}
-                            </button>
-                          </div>
-
-                          {viralAnalyzeError && (
-                            <p className="text-xs text-amber-300">{viralAnalyzeError}</p>
-                          )}
-
-                          {viralVideos.length > 0 && (
-                            <div className="space-y-2 pt-2 border-t border-[#18242C]">
-                              <p className="text-[11px] font-mono uppercase tracking-wider text-[#7D919E]">
-                                Added Winners ({viralVideos.length})
-                              </p>
-                              {viralVideos.map((v) => (
-                                <div
-                                  key={v.id}
-                                  className="flex items-start justify-between gap-3 rounded-lg bg-[#090F13] border border-[#1B2831] px-3 py-2.5 text-xs"
-                                >
-                                  <div className="min-w-0 space-y-0.5">
-                                    <div className="font-semibold text-white truncate">{v.title}</div>
-                                    <div className="text-[11px] text-[#8DA2AF] flex flex-wrap gap-2">
-                                      {v.viewsLabel && <span className="text-[#F28C28]">{v.viewsLabel}</span>}
-                                      {v.format && <span>· {v.format}</span>}
-                                    </div>
-                                    {v.scriptOrNotes && (
-                                      <p className="text-[11px] text-[#7D919E] line-clamp-2">
-                                        {v.scriptOrNotes}
-                                      </p>
-                                    )}
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => removeViralVideoEntry(v.id)}
-                                    aria-label={`Remove ${v.title}`}
-                                    className="text-[#7D919E] hover:text-rose-400 p-1 shrink-0"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {viralInsights && (
-                            <div
-                              data-testid="viral-insights-preview"
-                              className="rounded-xl bg-[#091318] border border-[#2DD4BF]/35 p-4 space-y-2.5"
-                            >
-                              <div className="flex items-center gap-2 text-xs font-semibold text-[#2DD4BF]">
-                                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                                Extracted Proven Viral DNA (saved into your AI profile)
-                              </div>
-                              <p className="text-xs text-[#D6E3EB] leading-relaxed">
-                                {viralInsights.summary}
-                              </p>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-[11px]">
-                                {viralInsights.provenHooks.length > 0 && (
-                                  <div className="bg-[#0D171D] rounded-lg p-2.5 border border-[#1A2B35]">
-                                    <div className="font-mono uppercase text-[#F28C28] mb-1">Proven Hooks</div>
-                                    <ul className="space-y-1 text-[#C5D4DD]">
-                                      {viralInsights.provenHooks.slice(0, 3).map((h, i) => (
-                                        <li key={i}>• {h}</li>
-                                      ))}
-                                    </ul>
-                                  </div>
-                                )}
-                                {viralInsights.audienceTriggers.length > 0 && (
-                                  <div className="bg-[#0D171D] rounded-lg p-2.5 border border-[#1A2B35]">
-                                    <div className="font-mono uppercase text-[#2DD4BF] mb-1">Audience Triggers</div>
-                                    <ul className="space-y-1 text-[#C5D4DD]">
-                                      {viralInsights.audienceTriggers.slice(0, 3).map((t, i) => (
-                                        <li key={i}>• {t}</li>
-                                      ))}
-                                    </ul>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </div>
+                        <OnboardingWinnerStudio
+                          initialHandle={normalizedIg.handle || instagramInput || savedHandle}
+                          creatorDna={{
+                            niche: resolvedNicheLabel,
+                            targetAudience: targetAudience.trim(),
+                            coreOffer: coreOffer.trim(),
+                            brandVoices,
+                            tabooWords:
+                              activeProfileRecord?.personalization?.identityVoice?.tabooWords || [],
+                            contentOutputLanguage:
+                              activeProfileRecord?.personalization?.identityVoice
+                                ?.contentOutputLanguage || 'English',
+                          }}
+                          winners={provenWinners}
+                          onChangeWinners={(nextWinners, nextInsights) => {
+                            setProvenWinners(nextWinners);
+                            setViralInsights(nextInsights);
+                          }}
+                          viralInsights={viralInsights}
+                          occupationsSkills={selectedOccupations}
+                        />
                       )}
                     </div>
                   )}
@@ -2309,15 +2095,26 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
             </div>
 
             {/* Viral Winner DNA Summary if provided */}
-            {synthesizedProfile.viralVideoInsights && (
+            {(synthesizedProfile.viralVideoInsights ||
+              (synthesizedProfile.provenWinners && synthesizedProfile.provenWinners.length > 0)) && (
               <div className="bg-[#0D1418] border border-[#F28C28]/30 rounded-xl p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#F28C28]">
-                  <Flame className="w-3.5 h-3.5" />
-                  Proven Viral Video DNA Active Across Your Workspace
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#F28C28]">
+                    <Flame className="w-3.5 h-3.5" />
+                    Proven Viral Video DNA Active Across Your Workspace
+                  </div>
+                  {synthesizedProfile.provenWinners && synthesizedProfile.provenWinners.length > 0 && (
+                    <span className="text-[11px] font-mono text-[#FFD3A8]">
+                      {synthesizedProfile.provenWinners.length} analyzed winner
+                      {synthesizedProfile.provenWinners.length > 1 ? 's' : ''} saved
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-[#D6E3EB] leading-relaxed">
-                  {synthesizedProfile.viralVideoInsights.repeatableFormula ||
-                    synthesizedProfile.viralVideoInsights.summary}
+                  {synthesizedProfile.viralVideoInsights?.repeatableFormula ||
+                    synthesizedProfile.viralVideoInsights?.summary ||
+                    synthesizedProfile.provenWinners?.[0]?.repeatableFormula ||
+                    synthesizedProfile.provenWinners?.[0]?.whyItWorked}
                 </p>
               </div>
             )}

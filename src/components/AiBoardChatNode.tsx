@@ -96,6 +96,10 @@ import {
   type TypedAgentScriptPayload,
 } from '../utils/agentScriptPipelineUtils';
 import { buildFormatFidelitySystemPrompt } from '../utils/creatorNervousSystem';
+import {
+  deriveBoardCardTitleFromReply,
+  extractStrategyNodesFromAssistantReply,
+} from '../utils/aiBoardNodeActions';
 
 interface AiBoardChatNodeProps {
   board: AiBoard;
@@ -1266,7 +1270,7 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
               connectedContext: resolvedContext.contextPromptBlock,
             });
             return (
-              <div className="w-36 shrink-0">
+              <div className="min-w-[176px] w-auto shrink-0 whitespace-nowrap">
                 <ObsidianSelect
                   size="sm"
                   ariaLabel="Production Format"
@@ -1948,9 +1952,22 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
+                      data-testid={`board-msg-add-card-${msg.id}`}
+                      onClick={() => {
+                        const msgIndex = messages.findIndex((m) => m.id === msg.id);
+                        const precedingUserMsg =
+                          msgIndex > 0
+                            ? [...messages.slice(0, msgIndex)]
+                                .reverse()
+                                .find((m) => m.role === 'user')
+                            : undefined;
+                        const descriptiveTitle = deriveBoardCardTitleFromReply(
+                          msg.text,
+                          precedingUserMsg?.text,
+                          board.title || 'Strategy Note'
+                        );
                         onSpawnOutputCard({
-                          title: `${selectedBrand?.name || 'My Workspace'} Draft`,
+                          title: descriptiveTitle,
                           content: msg.text,
                           outputFormat:
                             msg.toolMode === 'carousel'
@@ -1962,13 +1979,31 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                                   : 'short-script',
                           imageDataUrl: msg.imageDataUrl,
                           nearNode: node,
-                        })
-                      }
+                        });
+                      }}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-[var(--ab-surface-elevated)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="w-3 h-3" />
                       Card
                     </button>
+                    {(() => {
+                      const extractedMindmap = extractStrategyNodesFromAssistantReply(
+                        msg.text,
+                        board.title || 'Strategy Map'
+                      );
+                      if (!extractedMindmap) return null;
+                      return (
+                        <button
+                          type="button"
+                          data-testid={`board-msg-add-nodes-${msg.id}`}
+                          onClick={() => onSpawnMindmap(extractedMindmap, node)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F59E0B]/12 border border-[#F59E0B]/35 text-[#FBBF24] hover:bg-[#F59E0B]/20 cursor-pointer whitespace-nowrap font-medium"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Add Generated Nodes to Board ({extractedMindmap.branches.length})</span>
+                        </button>
+                      );
+                    })()}
                     {!isMetaConfirmationMessage(msg.text) && (
                       <button
                         type="button"

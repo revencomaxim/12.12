@@ -71,10 +71,23 @@ export function sanitizePayloadObject(raw: unknown): Record<string, unknown> {
   return raw as Record<string, unknown>;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function normalizeBoardItemUuid(rawId: unknown): string {
+  if (typeof rawId === 'string' && UUID_REGEX.test(rawId.trim())) {
+    return rawId.trim().toLowerCase();
+  }
+  return crypto.randomUUID();
+}
+
 function classifySupabaseBoardError(err: { message?: string; code?: string } | null): {
   status: number;
   error: string;
   code: string;
+  isUnprovisioned?: boolean;
+  isDuplicate?: boolean;
+  isInvalidSyntax?: boolean;
 } {
   const msg = String(err?.message || 'Database request failed.');
   const pgCode = String(err?.code || '');
@@ -87,6 +100,23 @@ function classifySupabaseBoardError(err: { message?: string; code?: string } | n
       status: 503,
       error: 'Strategy Board table is not provisioned in Supabase yet.',
       code: 'BOARD_TABLE_UNPROVISIONED',
+      isUnprovisioned: true,
+    };
+  }
+  if (pgCode === '23505' || /duplicate key/i.test(msg)) {
+    return {
+      status: 409,
+      error: 'Board item already exists.',
+      code: 'BOARD_ITEM_DUPLICATE',
+      isDuplicate: true,
+    };
+  }
+  if (pgCode === '22P02' || /invalid input syntax/i.test(msg)) {
+    return {
+      status: 400,
+      error: 'Invalid board item identifier or field format.',
+      code: 'BOARD_INVALID_INPUT',
+      isInvalidSyntax: true,
     };
   }
   return {
@@ -202,10 +232,7 @@ export function createBoardItemsRouter(deps?: BoardItemsRouterDependencies) {
       const posX = sanitizeFiniteCoord(raw.pos_x ?? raw.posX, 40);
       const posY = sanitizeFiniteCoord(raw.pos_y ?? raw.posY, 40);
       const isSelected = Boolean(raw.is_selected ?? raw.isSelected ?? false);
-      const id =
-        typeof raw.id === 'string' && /^[A-Za-z0-9:_-]{4,120}$/.test(raw.id.trim())
-          ? raw.id.trim()
-          : crypto.randomUUID();
+      const id = normalizeBoardItemUuid(raw.id);
       const timestamp = nowIso();
 
       const insertRow: StrategyBoardItemRow = {
@@ -232,10 +259,29 @@ export function createBoardItemsRouter(deps?: BoardItemsRouterDependencies) {
 
       if (error) {
         const mapped = classifySupabaseBoardError(error);
+        if (mapped.isDuplicate) {
+          // Idempotent success: return existing or latest row on duplicate click
+          const { data: existingRow } = await supabase
+            .from('strategy_board_items')
+            .select('*')
+            .eq('id', id)
+            .eq('user_id', userId)
+            .maybeSingle();
+          return res.status(200).json({ item: existingRow || insertRow, deduped: true });
+        }
+        if (mapped.isUnprovisioned || mapped.status >= 500) {
+          // Graceful non-500 fallback when strategy_board_items table or FK/schema lags behind client sync
+          console.warn(`[BoardItems] Non-fatal Supabase insert fallback (${mapped.code}): ${mapped.error}`);
+          return res.status(201).json({
+            item: insertRow,
+            storage: 'local-fallback',
+            warning: mapped.code,
+          });
+        }
         return res.status(mapped.status).json({ error: mapped.error, code: mapped.code });
       }
 
-      return res.status(201).json({ item: data || insertRow });
+      return res.status(201).json({ item: data || insertRow, storage: 'supabase' });
     } catch (err) {
       return res.status(500).json({
         error: err instanceof Error ? err.message : 'Could not create board item.',

@@ -20,6 +20,11 @@ import {
   sanitizeTabooWords,
 } from './creatorProfiles.ts';
 import { isPlaceholderSocialHandle, normalizeHandle, stripLeadingAt } from './handleUtils.ts';
+import {
+  normalizePersonalWinnersList,
+  personalWinnerToViralSubmission,
+  synthesizeViralInsightsFromWinners,
+} from './personalWinnersUtils.ts';
 import type { CreatorProfile } from './onboardingUtils.ts';
 
 const DEFAULT_BRAND_NAMES = new Set([
@@ -372,6 +377,37 @@ export function hydrateCreatorDnaFromOnboarding(
             }
           : null;
 
+  // 5b. Canonical Personal Winners (scoped strictly per active profile; explicit onboarding choice overrides)
+  const resolvedProvenWinners =
+    onboardingProfile.hasViralVideos === false
+      ? []
+      : onboardingProfile.provenWinners !== undefined
+        ? normalizePersonalWinnersList(
+            onboardingProfile.provenWinners,
+            8,
+            hydratedPersonalization.identityVoice?.tabooWords
+          )
+        : normalizePersonalWinnersList(
+            existingRecord?.provenWinners ?? existingCreatorProfile?.provenWinners ?? [],
+            8,
+            hydratedPersonalization.identityVoice?.tabooWords
+          );
+  const resolvedViralVideos =
+    onboardingProfile.hasViralVideos === false
+      ? []
+      : onboardingProfile.viralVideos && onboardingProfile.viralVideos.length > 0
+        ? onboardingProfile.viralVideos
+        : resolvedProvenWinners.length > 0
+          ? resolvedProvenWinners.slice(0, 5).map((w) => personalWinnerToViralSubmission(w))
+          : existingCreatorProfile?.viralVideos || [];
+  const resolvedViralInsights =
+    onboardingProfile.hasViralVideos === false
+      ? null
+      : onboardingProfile.viralVideoInsights ||
+        (resolvedProvenWinners.length > 0
+          ? synthesizeViralInsightsFromWinners(resolvedProvenWinners, finalNiche || 'your niche')
+          : existingCreatorProfile?.viralVideoInsights || null);
+
   // 6. Build canonical hydrated CreatorProfile (used by onboarding, brainstorm, radar, AI prompts)
   const hydratedCreatorProfile: CreatorProfile = {
     ...onboardingProfile,
@@ -382,6 +418,13 @@ export function hydrateCreatorDnaFromOnboarding(
     niche: finalNiche,
     brandIdentity: hydratedBrandIdentity,
     radarProfile: mergedRadar || undefined,
+    hasViralVideos:
+      onboardingProfile.hasViralVideos === false
+        ? false
+        : Boolean(resolvedProvenWinners.length > 0 || resolvedViralVideos.length > 0),
+    viralVideos: resolvedViralVideos,
+    ...(resolvedProvenWinners.length > 0 ? { provenWinners: resolvedProvenWinners } : { provenWinners: [] }),
+    viralVideoInsights: resolvedViralInsights,
     personalHelperName:
       onboardingProfile.personalHelperName ||
       existingRecord?.personalHelperName ||
@@ -408,6 +451,7 @@ export function hydrateCreatorDnaFromOnboarding(
       voiceDna: hydratedCreatorProfile.voiceDna ?? existingRecord?.voiceDna ?? null,
       creatorMemory: hydratedCreatorProfile.creatorMemory ?? existingRecord?.creatorMemory ?? null,
       radarProfile: mergedRadar,
+      provenWinners: resolvedProvenWinners,
       personalization: hydratedPersonalization,
       createdAt: existingRecord?.createdAt || nowIso,
       updatedAt: nowIso,
@@ -423,6 +467,7 @@ export function hydrateCreatorDnaFromOnboarding(
   hydratedRecord.brandIdentity = hydratedBrandIdentity;
   hydratedRecord.personalization = hydratedPersonalization;
   hydratedRecord.radarProfile = mergedRadar;
+  hydratedRecord.provenWinners = resolvedProvenWinners;
   hydratedRecord.updatedAt = nowIso;
 
   const updatedProfiles = baseCollection.profiles.some((p) => p.id === hydratedRecord.id)

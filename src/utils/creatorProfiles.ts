@@ -38,6 +38,11 @@ import {
 import { sanitizeVoiceDnaProfile, type VoiceDnaProfile } from './voiceDnaUtils.ts';
 import { buildUserStorageKey, getActiveStorageScope } from './scopedStorage.ts';
 import { normalizeHandle } from './handleUtils.ts';
+import {
+  normalizePersonalWinnersList,
+  type PersonalWinnerRecord,
+} from './personalWinnersUtils.ts';
+import { normalizeViralPatternMode } from '../types/nicheLearning.ts';
 
 export const CREATOR_PROFILES_STORAGE_KEY = 'youtumax_creator_profiles_v1';
 export const ACTIVE_PROFILE_ID_STORAGE_KEY = 'youtumax_active_profile_id_v1';
@@ -390,6 +395,7 @@ export function hydratePersonalization(
           ? rawDmFormats
           : [...DEFAULT_CREATOR_PERSONALIZATION.aiWorkspace.dmPreferredFormats],
       coachingStyle,
+      viralPatternMode: normalizeViralPatternMode(aiWs.viralPatternMode),
       autoReferencePulseWinners:
         typeof aiWs.autoReferencePulseWinners === 'boolean'
           ? aiWs.autoReferencePulseWinners
@@ -426,6 +432,7 @@ export function hydrateCreatorProfileRecord(
         voiceDnaSummary?: string;
         nicheLabel?: string;
       };
+      provenWinners?: PersonalWinnerRecord[];
     } | null;
     activeBrand?: Partial<BrandProfile> | null;
     cameraGear?: string;
@@ -524,6 +531,13 @@ export function hydrateCreatorProfileRecord(
   });
 
   const activeStyleId = clampStr(obj.activeStyleId, 80) || undefined;
+  const rawProvenWinners =
+    obj.provenWinners !== undefined ? obj.provenWinners : seedProfile?.provenWinners;
+  const provenWinners = normalizePersonalWinnersList(
+    rawProvenWinners,
+    8,
+    personalization.identityVoice?.tabooWords
+  );
 
   return {
     id,
@@ -535,6 +549,7 @@ export function hydrateCreatorProfileRecord(
     voiceDna,
     creatorMemory,
     radarProfile,
+    ...(provenWinners.length > 0 ? { provenWinners } : {}),
     ...(activeStyleId ? { activeStyleId } : {}),
     personalization,
     createdAt: clampStr(obj.createdAt, 64) || nowIso,

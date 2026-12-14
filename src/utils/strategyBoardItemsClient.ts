@@ -120,6 +120,24 @@ export async function fetchStrategyBoardItems(
   };
 }
 
+function generateBoardItemUuid(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // fallback below
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+const BOARD_UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function createStrategyBoardItem(
   userId: string,
   input: CreateStrategyBoardItemInput
@@ -127,8 +145,9 @@ export async function createStrategyBoardItem(
   const nowIso = new Date().toISOString();
   const localItem: StrategyBoardItem = {
     id:
-      input.id ||
-      `board-item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      input.id && BOARD_UUID_REGEX.test(input.id.trim())
+        ? input.id.trim().toLowerCase()
+        : generateBoardItemUuid(),
     user_id: userId,
     board_id: input.board_id,
     item_type: input.item_type,

@@ -1569,26 +1569,25 @@ export function createInstagramBotRouter(options?: InstagramBotRouterOptions): e
   );
 
   /**
-   * GET /api/instagram/inbox
+   * GET /api/instagram/inbox and GET /api/instagram/dm-inbox (alias)
    */
-  router.get(
-    '/api/instagram/inbox',
-    requireVerifiedUserOrGuest,
-    async (req: AuthRequest, res: Response) => {
-      const userId = req.verifiedActor!.id;
-      const rawFilter = typeof req.query.filter === 'string' ? req.query.filter.trim() : 'all';
-      const filter =
-        rawFilter === 'ready' || rawFilter === 'processing' || rawFilter === 'archived'
-          ? rawFilter
-          : 'all';
+  const handleGetInstagramInbox = async (req: AuthRequest, res: Response) => {
+    const userId = req.verifiedActor!.id;
+    const rawFilter = typeof req.query.filter === 'string' ? req.query.filter.trim() : 'all';
+    const filter =
+      rawFilter === 'ready' || rawFilter === 'processing' || rawFilter === 'archived'
+        ? rawFilter
+        : 'all';
 
-      const items = await listInstagramDmInboxItems(userId, { filter });
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-      return res.json({
-        items,
-      });
-    }
-  );
+    const items = await listInstagramDmInboxItems(userId, { filter });
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    return res.json({
+      items,
+    });
+  };
+
+  router.get('/api/instagram/inbox', requireVerifiedUserOrGuest, handleGetInstagramInbox);
+  router.get('/api/instagram/dm-inbox', requireVerifiedUserOrGuest, handleGetInstagramInbox);
 
   /**
    * POST /api/instagram/taste-dna/refresh

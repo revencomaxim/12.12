@@ -165,7 +165,14 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
       const syncedDeck = populateDeckSlideDesignsFromCopy(activeDeck, {
         overwriteExistingText: true,
       });
-      onSaveDeck(syncedDeck);
+      const finalDeck = visualKit
+        ? applyVisualKitToCarouselDeck(syncedDeck, visualKit, {
+            applyFontCombination: true,
+            defaultCta,
+            overwriteAspectRatio: false,
+          })
+        : syncedDeck;
+      onSaveDeck(finalDeck);
     }
     if (onChangeWorkspaceMode) {
       onChangeWorkspaceMode(nextMode);
@@ -187,7 +194,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
         .replace(/^https?:\/\/(?:www\.)?instagram\.com\//i, '')
         .replace(/[/?#].*$/, '')
         .replace(/^@+/, '')
-        .replace(/\s+/g, '')
+        .replace(/[^a-zA-Z0-9._]/g, '')
         .trim();
       if (!cleaned || cleaned.toLowerCase() === 'yourhandle' || cleaned.toLowerCase() === 'creator') {
         return '';
@@ -198,12 +205,16 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
       normalize(visualKit?.watermarkHandle) ||
       normalize(creatorProfile?.instagramHandle) ||
       normalize(creatorProfile?.aiContext?.creatorHandle) ||
-      '@yourhandle'
+      normalize(creatorProfile?.calibratedByName) ||
+      normalize(activeStyle?.name) ||
+      ''
     );
   }, [
     visualKit?.watermarkHandle,
     creatorProfile?.instagramHandle,
     creatorProfile?.aiContext?.creatorHandle,
+    creatorProfile?.calibratedByName,
+    activeStyle?.name,
   ]);
 
   const [deckFilterMode, setDeckFilterMode] = useState<'all' | 'favorites'>('all');
@@ -232,8 +243,43 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
   const [sparkOffset, setSparkOffset] = useState(0);
   const [ideas, setIdeas] = useState<CarouselIdea[]>([]);
   const [isGeneratingIdeas, setIsGeneratingIdeas] = useState(false);
+  const [ideasProgressStage, setIdeasProgressStage] = useState('Mapping swipe arc & hooks…');
   const [buildingIdeaId, setBuildingIdeaId] = useState<string | null>(null);
   const [buildingIdeaTarget, setBuildingIdeaTarget] = useState<'planner' | 'photo'>('planner');
+  const [buildProgressStage, setBuildProgressStage] = useState('Structuring slide arc…');
+
+  // Crisp staged progress copy during 20-26s /api/carousels/ideas & /api/carousels/generate runs
+  useEffect(() => {
+    if (!isGeneratingIdeas) return;
+    const stages = [
+      'Mapping swipe arc & hooks…',
+      'Shaping 3 high-save angles…',
+      'Finalizing cover hooks & save triggers…',
+    ];
+    let idx = 0;
+    setIdeasProgressStage(stages[0]);
+    const timer = window.setInterval(() => {
+      idx = Math.min(stages.length - 1, idx + 1);
+      setIdeasProgressStage(stages[idx]);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [isGeneratingIdeas]);
+
+  useEffect(() => {
+    if (!buildingIdeaId) return;
+    const stages = [
+      `Structuring ${slideCount}-slide swipe arc…`,
+      'Writing slide copy & layout cues…',
+      'Syncing slides with your Visual Kit…',
+    ];
+    let idx = 0;
+    setBuildProgressStage(stages[0]);
+    const timer = window.setInterval(() => {
+      idx = Math.min(stages.length - 1, idx + 1);
+      setBuildProgressStage(stages[idx]);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [buildingIdeaId, slideCount]);
   const [ideaComboId, setIdeaComboId] = useState<string>('brand-signature');
   const [transferNotice, setTransferNotice] = useState<string | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
@@ -439,7 +485,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
     setBuildingIdeaId(idea.id);
     setBuildingIdeaTarget(targetMode);
     try {
-      const targetSlides = idea.slideCount || slideCount;
+      const targetSlides = Math.max(1, Math.min(15, Math.round(Number(slideCount || idea.slideCount || 7))));
       const res = await aiFetch('/api/carousels/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -490,7 +536,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
       });
       const styledDeck = visualKit
         ? applyVisualKitToCarouselDeck(populatedDeck, visualKit, {
-            applyFontCombination: useBrandSignature,
+            applyFontCombination: useBrandSignature || !ideaComboId,
             defaultCta,
           })
         : populatedDeck;
@@ -518,10 +564,17 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
     const synced = populateDeckSlideDesignsFromCopy(activeDeck, {
       overwriteExistingText: true,
     });
-    onSaveDeck(synced);
+    const finalDeck = visualKit
+      ? applyVisualKitToCarouselDeck(synced, visualKit, {
+          applyFontCombination: true,
+          defaultCta,
+          overwriteAspectRatio: false,
+        })
+      : synced;
+    onSaveDeck(finalDeck);
     setActiveSlideIndex(0);
     setTransferNotice(
-      `Synced script copy from "${synced.title}" onto all ${synced.slides.length} Photo Manager slide overlays.`
+      `Synced script copy & Visual Kit from "${finalDeck.title}" onto all ${finalDeck.slides.length} Photo Manager slides.`
     );
     setWorkspaceMode('photo-designer');
   };
@@ -1668,7 +1721,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
               {isGeneratingIdeas ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Generating 3 Carousel Concepts...
+                  <span>{ideasProgressStage}</span>
                 </>
               ) : (
                 <>
@@ -1742,12 +1795,12 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                           {isBuilding && buildingIdeaTarget === 'planner' ? (
                             <>
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              Building {idea.slideCount}-Slide Deck...
+                              <span className="truncate">{buildProgressStage}</span>
                             </>
                           ) : (
                             <>
                               <Layers className="w-3.5 h-3.5" />
-                              Build Full Slide Deck
+                              Build {slideCount}-Slide Deck
                             </>
                           )}
                         </button>
@@ -1761,7 +1814,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                           {isBuilding && buildingIdeaTarget === 'photo' ? (
                             <>
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              Loading Photo Manager...
+                              <span className="truncate">{buildProgressStage}</span>
                             </>
                           ) : (
                             <>

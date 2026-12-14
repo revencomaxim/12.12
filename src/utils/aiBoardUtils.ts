@@ -954,6 +954,8 @@ export function instantiateBoardFromTemplate(params: {
 }
 
 export const BOARD_TOP_CHROME_CLEARANCE_PX = 124;
+export const BOARD_LEFT_DOCK_CLEARANCE_PX = 148;
+export const BOARD_BOTTOM_DOCK_CLEARANCE_PX = 108;
 
 export const DEFAULT_BOARD_VIEWPORT = { x: 40, y: 104, zoom: 0.84 } as const;
 
@@ -970,6 +972,26 @@ export function ensureBoardTopClearanceViewport(
     return { x: viewport.x, y: 104, zoom };
   }
   return { x: viewport.x, y: viewport.y, zoom };
+}
+
+/**
+ * Ensures untouched default board viewports on desktop (>= 768px, non-fullscreen)
+ * start past the dual left floating dock (x=16..126px) so Inspiration & Outliers
+ * and 10 Hooks chips are never overlapped by the left dock.
+ */
+export function ensureBoardDesktopSafeViewport(
+  viewport?: { x: number; y: number; zoom: number } | null,
+  options?: { isDesktop?: boolean; isBoardFullscreen?: boolean }
+): { x: number; y: number; zoom: number } {
+  const base = ensureBoardTopClearanceViewport(viewport);
+  const isDesktop = options?.isDesktop ?? false;
+  const isBoardFullscreen = options?.isBoardFullscreen ?? false;
+  if (isDesktop && !isBoardFullscreen) {
+    if ((base.x === 40 || base.x === 56) && base.y === 104) {
+      return { x: 128, y: base.y, zoom: base.zoom };
+    }
+  }
+  return base;
 }
 
 export function hasExceededDragThreshold(
@@ -992,7 +1014,7 @@ export function computeBoardFitViewport(
     ...board.nodes.map((n) => ({ x: n.x, y: n.y, w: n.width, h: n.height })),
   ];
   if (boxes.length === 0 || canvasWidth <= 0 || canvasHeight <= 0) {
-    return { ...DEFAULT_BOARD_VIEWPORT, zoom: 1 };
+    return { ...DEFAULT_BOARD_VIEWPORT, x: 128, zoom: 1 };
   }
 
   let minX = Infinity;
@@ -1007,20 +1029,21 @@ export function computeBoardFitViewport(
     maxY = Math.max(maxY, b.y + b.h);
   }
 
-  const padLeft = 82;
-  const padRight = 88;
+  const padLeft = canvasWidth >= 768 ? BOARD_LEFT_DOCK_CLEARANCE_PX : 40;
+  const padRight = 56;
   const padTop = BOARD_TOP_CHROME_CLEARANCE_PX;
-  const padBottom = 92;
+  const padBottom = BOARD_BOTTOM_DOCK_CLEARANCE_PX;
   const availW = Math.max(240, canvasWidth - padLeft - padRight);
   const availH = Math.max(200, canvasHeight - padTop - padBottom);
   const contentW = Math.max(200, maxX - minX);
   const contentH = Math.max(200, maxY - minY);
   const scaleX = availW / contentW;
   const scaleY = availH / contentH;
-  const zoom = Math.max(0.35, Math.min(1.12, Number(Math.min(scaleX, scaleY).toFixed(2))));
+  const rawScale = Math.min(scaleX, scaleY);
+  const zoom = Math.max(0.35, Math.min(1.12, Math.floor(rawScale * 100) / 100));
 
-  const x = Math.round(padLeft + (availW - contentW * zoom) / 2 - minX * zoom);
-  const y = Math.round(padTop + (availH - contentH * zoom) / 2 - minY * zoom);
+  const x = Math.round(padLeft + Math.max(0, (availW - contentW * zoom) / 2) - minX * zoom);
+  const y = Math.round(padTop + Math.max(0, (availH - contentH * zoom) / 2) - minY * zoom);
 
   return { x, y, zoom };
 }

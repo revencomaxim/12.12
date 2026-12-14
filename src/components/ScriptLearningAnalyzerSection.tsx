@@ -726,7 +726,7 @@ export const ScriptLearningAnalyzerSection: React.FC<ScriptLearningAnalyzerSecti
               maxLength={600}
               value={creatorNotes}
               onChange={(e) => setCreatorNotes(e.target.value)}
-              placeholder="e.g. People rewatched the lighting flip 3x and asked for exact Kelvin settings in comments"
+              placeholder="e.g. Viewers rewatched the opening reveal and asked for the exact steps"
               className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#090F13] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
             />
           </div>

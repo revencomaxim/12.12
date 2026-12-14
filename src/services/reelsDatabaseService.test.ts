@@ -1076,7 +1076,8 @@ describe('Automated Onboarding -> DB-First VideoRadar Seeding -> Strict Zero-API
     assert.equal(res.count, 18);
     assert.equal(res.creditsUsed, 0);
     assert.equal(externalCalls, 0);
-    assert.equal(res.linkedCreatorsCount, 5);
+    assert.equal(res.linkedCreatorsCount, 0);
+    assert.equal(mock.trackedChannels.size, 0);
     assert.equal(mock.radarProfiles.get('user-fresh-1')?.radar_status, 'ready');
     assert.equal(mock.radarProfiles.get('user-fresh-1')?.radar_seeded_count, 18);
 

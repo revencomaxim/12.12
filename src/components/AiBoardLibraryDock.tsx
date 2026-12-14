@@ -67,6 +67,7 @@ export interface AiBoardLibraryDockProps {
   onLaunchTemplate: (tpl: BoardTemplate) => void;
   onSaveCurrentBoardAsTemplate: () => void;
   onDeleteCustomTemplate: (id: string) => void;
+  embeddedInBottomBar?: boolean;
 }
 
 const LIBRARY_TABS: Array<{
@@ -83,6 +84,7 @@ const LIBRARY_TABS: Array<{
 export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
   themeMode,
   compact = false,
+  embeddedInBottomBar = false,
   boards,
   activeBoardId,
   folders,
@@ -358,7 +360,11 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
     <div
       ref={rootRef}
       data-testid="aiboard-library-dock"
-      className="hidden md:flex flex-col items-end absolute bottom-5 right-5 z-30 pointer-events-none"
+      className={
+        embeddedInBottomBar
+          ? 'hidden md:flex relative flex-col items-end pointer-events-none shrink-0'
+          : 'hidden md:flex flex-col items-end absolute bottom-5 right-5 z-30 pointer-events-none'
+      }
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* Slide-Up Floating Glass Library Popover Drawer */}
@@ -368,7 +374,9 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
           role="dialog"
           aria-label={`Board Library — ${openTab}`}
           onWheel={(e) => e.stopPropagation()}
-          className={`pointer-events-auto mb-3 w-[370px] max-w-[calc(100vw-40px)] max-h-[62vh] flex flex-col rounded-2xl border overflow-hidden ${popoverSurface}`}
+          className={`${
+            embeddedInBottomBar ? 'absolute bottom-[calc(100%+12px)] right-0 z-40' : 'mb-3'
+          } pointer-events-auto w-[370px] max-w-[calc(100vw-40px)] max-h-[62vh] flex flex-col rounded-2xl border overflow-hidden ${popoverSurface}`}
         >
           {/* Popover Header */}
           <div
@@ -994,7 +1002,7 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
         role="tablist"
         aria-label="Board Library"
         data-testid="aiboard-library-pill"
-        className={`pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-2xl border ${pillSurface}`}
+        className={`pointer-events-auto inline-flex items-center gap-0.5 xl:gap-1 p-1 xl:p-1.5 rounded-2xl border ${pillSurface}`}
       >
         {LIBRARY_TABS.map(({ id, label, Icon }) => {
           const isActive = openTab === id;
@@ -1009,8 +1017,8 @@ export const AiBoardLibraryDock: React.FC<AiBoardLibraryDockProps> = ({
                 aria-label={label}
                 data-testid={`aiboard-library-tab-${id}`}
                 onClick={() => setOpenTab((cur) => (cur === id ? null : id))}
-                className={`h-9 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  showLabel ? 'px-2.5' : 'w-9 px-0'
+                className={`h-8 xl:h-9 rounded-xl inline-flex items-center justify-center gap-1 xl:gap-1.5 text-[11px] xl:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  showLabel ? 'px-2 xl:px-2.5' : 'w-8 xl:w-9 px-0'
                 } ${
                   isActive
                     ? isLightTheme

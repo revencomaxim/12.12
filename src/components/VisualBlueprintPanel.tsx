@@ -48,6 +48,12 @@ import {
   generateResolveCsvMarkers,
   triggerTextFileDownload,
 } from '../utils/nleExportUtils';
+import {
+  formatCanonicalDurationLabel,
+  normalizeFixActionsDisplay,
+  resolveCanonicalVideoDurationSec,
+} from '../utils/videoAnalyzerLinkUtils';
+import type { EditingSoftwareOption } from '../types/creatorPersonalization';
 
 interface VisualBlueprintPanelProps {
   analysis: VideoAnalysisResult;
@@ -75,6 +81,7 @@ interface VisualBlueprintPanelProps {
   frameProgress: { completed: number; total: number } | null;
   frameExtractionError: string | null;
   creatorCameraGear?: string;
+  editingSoftware?: EditingSoftwareOption;
   onAttachVideoForFrames: (file: File) => void;
   onPlaySceneCut: (scene: VisualBlueprintScene) => void;
   onStopSceneCut: () => void;
@@ -163,6 +170,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
   frameProgress,
   frameExtractionError,
   creatorCameraGear,
+  editingSoftware,
   onAttachVideoForFrames,
   onPlaySceneCut,
   onStopSceneCut,
@@ -181,9 +189,33 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
   const scenes = normalized.scenes ?? [];
   const summary = normalized.blueprintSummary!;
   const critique = normalized.critique!;
-  const nextMoveChips = useMemo(
-    () => buildBlueprintNextMoveChips(normalized),
+  const canonicalDurationSec = useMemo(
+    () => resolveCanonicalVideoDurationSec(normalized),
     [normalized]
+  );
+  const canonicalDurationLabel = useMemo(
+    () => formatCanonicalDurationLabel(canonicalDurationSec),
+    [canonicalDurationSec]
+  );
+  const fixActionsDisplay = useMemo(
+    () => normalizeFixActionsDisplay(critique.top3FixActions),
+    [critique.top3FixActions]
+  );
+  const extractedFramesCount = useMemo(() => {
+    if (typeof normalized.extractedFrameCount === 'number') {
+      return Math.max(0, Math.round(normalized.extractedFrameCount));
+    }
+    const thumbCount = scenes.filter((sc) => Boolean(sc.thumbnailDataUrl)).length;
+    if (thumbCount > 0) return thumbCount;
+    return normalized.analysisMode === 'transcript-only' ? 0 : scenes.length;
+  }, [normalized.analysisMode, normalized.extractedFrameCount, scenes]);
+  const isTranscriptOnly =
+    normalized.analysisMode === 'transcript-only' || extractedFramesCount === 0;
+  const hasTranscriptFlag =
+    typeof normalized.hasTranscript === 'boolean' ? normalized.hasTranscript : true;
+  const nextMoveChips = useMemo(
+    () => buildBlueprintNextMoveChips(normalized, editingSoftware),
+    [normalized, editingSoftware]
   );
 
   const [remixConcept, setRemixConcept] = useState(analysis.remixedConcept || '');
@@ -426,6 +458,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
           >
             <Clapperboard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Visual Blueprint</span>
+            {' '}
             <span
               className={`px-1.5 py-0.25 text-[10px] font-mono tabular-nums rounded ${
                 activeTab === 'blueprint'
@@ -508,6 +541,31 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
 
       {activeTab === 'blueprint' ? (
         <div className="max-w-[1440px] mx-auto px-3 sm:px-5 pt-4 pb-28 space-y-4">
+          {/* Transparent Extraction Provenance Strip */}
+          <div
+            data-testid="blueprint-provenance-strip"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0B0F15] px-3.5 py-2 text-[11px]"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-300 font-mono">
+              <span>Frames extracted: {extractedFramesCount}</span>
+              <span className="text-zinc-600">·</span>
+              <span>Transcript: {hasTranscriptFlag ? 'Yes' : 'No'}</span>
+              <span className="text-zinc-600">·</span>
+              <span>Duration: {canonicalDurationLabel}</span>
+              <span className="text-zinc-600">·</span>
+              <span>Source: {normalized.cached ? 'Cached Result' : 'Live Analysis'}</span>
+            </div>
+            {isTranscriptOnly && (
+              <span
+                data-testid="blueprint-partial-transcript-badge"
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-[#F59E0B]/40 bg-[#F59E0B]/12 text-[#FBBF24] font-semibold text-[11px]"
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>Partial / Transcript-Only Analysis</span>
+              </span>
+            )}
+          </div>
+
           {/* Compact 2-Column Top Workspace: Left = Video Player + Controls, Right = Metrics + Timeline + Collapsible Look/Audio + Actions */}
           <div
             data-testid="blueprint-top-workspace"
@@ -649,7 +707,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                 <div className="space-y-1">
                   {selectedFileName && (
                     <p className="text-[11px] font-mono text-[#7C95A3] truncate">
-                      {selectedFileName} · {summary.totalDurationSec}s
+                      {selectedFileName} · {canonicalDurationLabel}
                     </p>
                   )}
                   {frameExtractionError && (
@@ -709,7 +767,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
               <div className="rounded-xl border border-white/[0.08] bg-[#090C11] p-2.5 space-y-2 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <span className="font-mono text-[#9BB0BC] tabular-nums">
-                    Cut Timeline · 0:00 → {formatTimestampMMSS(summary.totalDurationSec)}
+                    Cut Timeline · 0:00 → {formatTimestampMMSS(canonicalDurationSec)}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     {activeSetupGroups.map((group) => (
@@ -874,16 +932,18 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                     <Download className="w-3 h-3 text-[#2BB3C0]" />
                     <span>EDL</span>
                   </button>
-                  <button
-                    type="button"
-                    data-testid="blueprint-export-csv-btn"
-                    onClick={handleExportCsv}
-                    title="Export DaVinci Resolve Timeline Markers CSV"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#24353F] bg-[#0B1318] hover:bg-[#13222B] text-[11px] font-mono text-[#C5D4DC] hover:text-white cursor-pointer whitespace-nowrap"
-                  >
-                    <Download className="w-3 h-3 text-[#F28C28]" />
-                    <span>CSV</span>
-                  </button>
+                  {editingSoftware === 'DaVinci Resolve' && (
+                    <button
+                      type="button"
+                      data-testid="blueprint-export-csv-btn"
+                      onClick={handleExportCsv}
+                      title="Export DaVinci Resolve Timeline Markers CSV"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-[#24353F] bg-[#0B1318] hover:bg-[#13222B] text-[11px] font-mono text-[#C5D4DC] hover:text-white cursor-pointer whitespace-nowrap"
+                    >
+                      <Download className="w-3 h-3 text-[#F28C28]" />
+                      <span>CSV</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1096,7 +1156,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                               {title}
                             </h3>
                             <span className="text-[11px] font-mono tabular-nums text-[#7C95A3]">
-                              {sc.durationSec.toFixed(1)}s
+                              {' '}· {sc.durationSec.toFixed(1)}s
                             </span>
                           </div>
 
@@ -1105,12 +1165,15 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                             <span className="px-2 py-0.5 rounded bg-[#101C24] border border-[#1E313D] text-[#D7E4EA] font-medium">
                               {sc.shotSize}
                             </span>
+                            {' '}
                             <span className="px-2 py-0.5 rounded bg-[#101C24] border border-[#1E313D] text-[#B7CBD4]">
                               {sc.cameraAngle}
                             </span>
+                            {' '}
                             <span className="px-2 py-0.5 rounded bg-[#101C24] border border-[#1E313D] text-[#B7CBD4]">
                               {sc.cameraMovement}
                             </span>
+                            {' '}
                             <span
                               style={{
                                 borderColor: meta.border,
@@ -1148,14 +1211,14 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
                       <div className="space-y-1 text-xs">
                         <p className="text-[#E6EFF2] leading-snug break-words">
                           <span className="font-mono text-[10px] uppercase tracking-wider text-[#7DE3ED] mr-1.5">
-                            Action
-                          </span>
+                            Action:
+                          </span>{' '}
                           {actionLine}
                         </p>
                         <p className="text-[#B5C8D1] leading-snug break-words">
                           <span className="font-mono text-[10px] uppercase tracking-wider text-[#F7B267] mr-1.5">
-                            Cut / Audio
-                          </span>
+                            Cut / Audio:
+                          </span>{' '}
                           {cutAudioLine}
                         </p>
                       </div>
@@ -1348,7 +1411,7 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
         >
           <div className="rounded-xl border border-[#1B2B34] bg-[#090F13] p-4 space-y-1.5">
             <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-              Overall Performance Diagnosis · {normalized.fileName} ({normalized.estimatedDuration})
+              Overall Performance Diagnosis · {normalized.fileName} ({canonicalDurationLabel})
             </div>
             <p className="text-sm font-semibold text-[#F1F5F6] leading-relaxed">
               {normalized.overallScoreWhyItWorked}
@@ -1394,16 +1457,22 @@ export const VisualBlueprintPanel: React.FC<VisualBlueprintPanelProps> = ({
             <div className="rounded-xl border border-[#203846] bg-[#09151C] p-3.5 space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#7DE3ED]">
                 <Target className="w-4 h-4" />
-                <span>Top 3 Fix Actions</span>
+                <span>{fixActionsDisplay.headingLabel}</span>
               </div>
-              <ol className="space-y-1.5 text-xs text-[#DCE9EE]">
-                {critique.top3FixActions.map((item, i) => (
-                  <li key={i} className="leading-snug">
-                    <span className="font-mono text-[#2BB3C0] mr-1">0{i + 1}.</span>
-                    {item}
-                  </li>
-                ))}
-              </ol>
+              {fixActionsDisplay.items.length > 0 ? (
+                <ol className="space-y-1.5 text-xs text-[#DCE9EE]">
+                  {fixActionsDisplay.items.map((item, i) => (
+                    <li key={i} className="leading-snug">
+                      <span className="font-mono text-[#2BB3C0] mr-1">0{i + 1}.</span>{' '}
+                      {item}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-xs text-[#9EB2BC]">
+                  No critical fix actions flagged for this clip.
+                </p>
+              )}
             </div>
           </div>
 

@@ -205,12 +205,12 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 max-w-[1720px] mx-auto">
+          <div className="grid grid-cols-1 xl:grid-cols-2 min-[1800px]:grid-cols-3 gap-4 max-w-[1720px] mx-auto">
             {frames.map((frame, idx) => (
               <article
                 key={frame.id}
                 data-testid={`shot-sequence-card-${idx}`}
-                className="flex flex-col sm:flex-row gap-3.5 p-3.5 bg-[#0B1217] border border-[#1E2E37] hover:border-[#2BB3C0]/55 rounded-lg transition-colors"
+                className="flex flex-col sm:flex-row gap-3.5 p-3.5 bg-[#0B1217] border border-[#1E2E37] hover:border-[#2BB3C0]/55 rounded-lg transition-colors min-w-0"
               >
                 {/* Live 9:16 Framing Preview */}
                 <div className="w-[132px] sm:w-[144px] mx-auto sm:mx-0 shrink-0 flex flex-col gap-2">
@@ -276,10 +276,10 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                     </div>
                   </div>
 
-                  {/* Timing + Shot Size + Camera Move */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    <div className="min-w-0">
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 truncate">
+                  {/* Timing + Shot Size + Camera Move (2x2 on md-xl / 961px; proportional 4-col on xl+ / 1440px so Push-In & timing never clip) */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 xl:grid-cols-[minmax(82px,0.85fr)_minmax(82px,0.85fr)_minmax(96px,0.95fr)_minmax(118px,1.25fr)] gap-1.5 md:gap-2.5">
+                    <div className="min-w-0 xl:min-w-[82px]">
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
                         Start (s)
                       </label>
                       <input
@@ -294,8 +294,8 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs font-mono tabular-nums text-[#2BB3C0] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                       />
                     </div>
-                    <div className="min-w-0">
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 truncate">
+                    <div className="min-w-0 xl:min-w-[82px]">
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
                         End (s)
                       </label>
                       <input
@@ -310,8 +310,8 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         className="min-w-0 w-full min-h-[38px] sm:min-h-0 px-2 py-1 text-base sm:text-xs font-mono tabular-nums text-[#2BB3C0] bg-[#070B0E] border border-[#24353F] rounded focus:outline-none focus:border-[#2BB3C0]"
                       />
                     </div>
-                    <div className="min-w-0">
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 truncate">
+                    <div className="min-w-0 xl:min-w-[96px]">
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
                         Shot
                       </label>
                       <ObsidianSelect
@@ -325,8 +325,8 @@ export const StoryboardSequenceGrid: React.FC<StoryboardSequenceGridProps> = ({
                         className="font-mono"
                       />
                     </div>
-                    <div className="min-w-0">
-                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 truncate">
+                    <div className="min-w-0 xl:min-w-[118px]">
+                      <label className="block text-[10px] font-mono text-[#7D939E] mb-0.5 whitespace-nowrap">
                         Move
                       </label>
                       <ObsidianSelect

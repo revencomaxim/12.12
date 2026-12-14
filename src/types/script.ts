@@ -435,6 +435,10 @@ export interface VideoAnalysisResult {
   mediaResolution?: string;
   cached?: boolean;
   aiCalls?: number;
+  analysisMode?: 'full-video' | 'transcript-only';
+  extractedFrameCount?: number;
+  hasTranscript?: boolean;
+  sourcePlatform?: 'instagram' | 'tiktok' | 'youtube' | 'upload' | 'other';
 }
 
 export type VideoJobStatus =

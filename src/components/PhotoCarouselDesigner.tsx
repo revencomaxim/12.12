@@ -1563,6 +1563,9 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
   };
 
   const handleAddTextLayer = () => {
+    const visualKitCombo = visualKit?.fontPairingId
+      ? CAROUSEL_FONT_COMBINATIONS.find((c) => c.id === visualKit.fontPairingId)
+      : undefined;
     const newLayer: CarouselTextLayer = {
       id: `layer-custom-${Date.now()}`,
       role: 'custom',
@@ -1570,8 +1573,8 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
       x: 50,
       y: 26,
       maxWidth: 78,
-      fontFamily: activeLayer?.fontFamily || 'Montserrat',
-      accentFontFamily: activeLayer?.accentFontFamily || 'Caveat',
+      fontFamily: activeLayer?.fontFamily || visualKitCombo?.bodyFont || 'Montserrat',
+      accentFontFamily: activeLayer?.accentFontFamily || visualKitCombo?.accentFont || 'Montserrat',
       fontSize: 42,
       fontWeight: 600,
       lineHeight: 1.2,
@@ -1580,7 +1583,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
       textTransform: 'none',
       italic: false,
       color: activeLayer?.color || '#FFFFFF',
-      accentColor: activeLayer?.accentColor || '#F4A261',
+      accentColor: activeLayer?.accentColor || visualKit?.primaryAccentHex || '#F59E0B',
       shadowStrength: 0.6,
       backdrop: 'none',
       backdropColor: '#0B1116',
@@ -2856,6 +2859,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
               <input
                 type="text"
                 aria-label="Carousel deck title"
+                title={deck.title || 'Untitled Carousel'}
                 value={deck.title}
                 autoFocus={isEditingDeckTitle}
                 onBlur={() => setIsEditingDeckTitle(false)}
@@ -2868,13 +2872,17 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
                   onSaveDeck({ ...deck, title: e.target.value, updatedAt: new Date().toISOString() })
                 }
                 placeholder="Untitled Carousel..."
-                className="px-2 py-1 text-xs font-medium text-[#F8FAFC] bg-[#0B0D10]/70 border border-white/[0.10] rounded-lg w-32 lg:w-40 focus:outline-none focus:border-[#F59E0B]/60"
+                className="px-2 py-1 text-xs font-medium text-[#F8FAFC] bg-[#0B0D10]/70 border border-white/[0.10] rounded-lg min-w-[200px] md:max-w-[260px] xl:max-w-[340px] focus:outline-none focus:border-[#F59E0B]/60 truncate"
               />
             ) : (
-              <div className="w-36 lg:w-44 min-w-0">
+              <div
+                className="min-w-[200px] md:max-w-[260px] xl:max-w-[340px]"
+                title={deck.title || 'Untitled Carousel'}
+              >
                 <ObsidianSelect
                   size="sm"
                   ariaLabel="Switch saved carousel deck"
+                  title={deck.title || 'Untitled Carousel'}
                   value={deck.id}
                   onChange={(nextId) => {
                     onSelectDeck(nextId);
@@ -3436,38 +3444,78 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
       {(() => {
         const previewCanvasInner = (
           <>
-            {/* Floating Status / Error Toast Pill (never compresses the live preview image) */}
+            {/* Mobile (< 768px) Top Status / Error Pill — strictly preserved */}
             {(aiError || aiStatus || exportToast) && (
               <div
-                className={`absolute ${
+                className={`md:hidden absolute ${
                   isPreviewExpanded ? 'top-3' : 'top-1.5'
-                } left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-3 py-1 rounded-full bg-[#0A141B]/95 md:bg-[#0D1016]/90 border ${
-                  aiError ? 'border-[#F87171]/60' : 'border-[#2BB3C0]/45 md:border-[#F59E0B]/35'
+                } left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-3 py-1 rounded-full bg-[#0A141B]/95 border ${
+                  aiError ? 'border-[#F87171]/60' : 'border-[#2BB3C0]/45'
                 } shadow-lg flex items-center gap-2 text-[11px] backdrop-blur-xl`}
               >
-            {aiError ? (
-              <p role="alert" className="text-[#FCA5A5] truncate">
-                {aiError}
-              </p>
-            ) : (
-              <p role="status" className="text-[#7DE3ED] md:text-[#FDE68A] truncate">
-                {exportToast || aiStatus}
-              </p>
+                {aiError ? (
+                  <p role="alert" className="text-[#FCA5A5] truncate">
+                    {aiError}
+                  </p>
+                ) : (
+                  <p role="status" className="text-[#7DE3ED] truncate">
+                    {exportToast || aiStatus}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  aria-label="Dismiss notice"
+                  onClick={() => {
+                    setAiError(null);
+                    setAiStatus(null);
+                    setExportToast(null);
+                  }}
+                  className="text-[#7D939E] hover:text-[#F1F5F6] shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             )}
-            <button
-              type="button"
-              aria-label="Dismiss notice"
-              onClick={() => {
-                setAiError(null);
-                setAiStatus(null);
-                setExportToast(null);
-              }}
-              className="text-[#7D939E] hover:text-[#F1F5F6] shrink-0 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
+
+            {/* Desktop (>= 768px) Snapshot / Status Toast — portaled to bottom-right safe zone so Slide 1 @handle is never covered */}
+            {(aiError || aiStatus || exportToast) &&
+              typeof document !== 'undefined' &&
+              createPortal(
+                <div
+                  data-testid="carousel-desktop-status-toast"
+                  className={`hidden md:flex fixed bottom-5 right-5 z-[85] max-w-md px-3.5 py-2 rounded-xl bg-[#0D1016]/95 border ${
+                    aiError ? 'border-[#F87171]/60' : 'border-[#F59E0B]/40'
+                  } shadow-[0_16px_48px_rgba(0,0,0,0.72)] items-center gap-2.5 text-xs backdrop-blur-xl`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      aiError ? 'bg-[#F87171]' : 'bg-[#F59E0B]'
+                    }`}
+                  />
+                  {aiError ? (
+                    <p role="alert" className="text-[#FCA5A5] truncate">
+                      {aiError}
+                    </p>
+                  ) : (
+                    <p role="status" className="text-[#FDE68A] truncate">
+                      {exportToast || aiStatus}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Dismiss notice"
+                    onClick={() => {
+                      setAiError(null);
+                      setAiStatus(null);
+                      setExportToast(null);
+                    }}
+                    className="text-[#7D939E] hover:text-[#F1F5F6] shrink-0 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>,
+                document.body
+              )}
 
         {/* Previous Slide Button */}
         {deck.slides.length > 1 && (

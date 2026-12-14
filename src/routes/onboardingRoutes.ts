@@ -18,6 +18,10 @@ import {
   type ViralVideoInsights,
   type ViralVideoSubmission,
 } from '../utils/onboardingUtils.ts';
+import {
+  normalizePersonalWinnersList,
+  synthesizeViralInsightsFromWinners,
+} from '../utils/personalWinnersUtils.ts';
 import type { SafeThinkingTier } from '../utils/aiCostOptimization.ts';
 import {
   DEFAULT_MAX_HTML_BYTES,
@@ -340,14 +344,22 @@ export function createOnboardingRouter(deps: OnboardingRouterDeps) {
       });
 
       // Run viral video extraction pass if user submitted top videos and hasn't already analyzed them
-      let resolvedViralInsights: ViralVideoInsights | null = baseProfile.viralVideoInsights || null;
+      const submittedProvenWinners = normalizePersonalWinnersList(
+        body.provenWinners ?? baseProfile.provenWinners,
+        8
+      );
+      let resolvedViralInsights: ViralVideoInsights | null =
+        baseProfile.viralVideoInsights ||
+        (submittedProvenWinners.length > 0
+          ? synthesizeViralInsightsFromWinners(submittedProvenWinners, baseProfile.niche)
+          : null);
       const submittedViralVideos = baseProfile.viralVideos || [];
       const alreadyHasAiInsights = Boolean(
         body.viralVideoInsights &&
           typeof body.viralVideoInsights === 'object' &&
           (body.viralVideoInsights as Record<string, unknown>).summary
       );
-      if (submittedViralVideos.length > 0 && !alreadyHasAiInsights) {
+      if (submittedViralVideos.length > 0 && !alreadyHasAiInsights && submittedProvenWinners.length === 0) {
         const viralRes = await analyzeViralWinnersWithAI(
           deps,
           submittedViralVideos,
@@ -418,17 +430,46 @@ export function createOnboardingRouter(deps: OnboardingRouterDeps) {
           baseProfile.selectedNichePresetIds || [baseProfile.nichePresetId]
         );
 
-        const viralBlock = resolvedViralInsights
-          ? [
-              'PROVEN PAST VIRAL / TOP-PERFORMING VIDEO PATTERNS:',
-              `- Summary: ${resolvedViralInsights.summary}`,
-              `- Proven Hooks: ${resolvedViralInsights.provenHooks.join(' | ')}`,
-              `- Pacing Patterns: ${resolvedViralInsights.pacingPatterns.join(' | ')}`,
-              `- Winning Topics: ${resolvedViralInsights.winningTopics.join(' | ')}`,
-              `- Audience Triggers: ${resolvedViralInsights.audienceTriggers.join(' | ')}`,
-              `- Repeatable Formula: ${resolvedViralInsights.repeatableFormula}`,
-            ].join('\n')
-          : '(Creator has not submitted past viral videos yet — design fresh breakout angles from scratch.)';
+        const provenWinnersDetailBlock =
+          submittedProvenWinners.length > 0
+            ? [
+                'ANALYZED PERSONAL WINNERS (DIRECT EVIDENCE FROM CREATOR TOP PERFORMERS):',
+                ...submittedProvenWinners.slice(0, 4).map((w, idx) =>
+                  [
+                    `${idx + 1}. "${w.title}" [${w.platform} · ${w.formatSubtype} · ${w.analysisSource}]`,
+                    w.views !== null ? `Views: ${w.views.toLocaleString()}` : '',
+                    w.outlierScore !== null ? `Outlier: ${w.outlierScore}x` : '',
+                    w.hookBreakdown.spokenLinePattern
+                      ? `Hook Pattern: ${w.hookBreakdown.spokenLinePattern}`
+                      : '',
+                    w.whyItWorked ? `Why It Worked: ${w.whyItWorked}` : '',
+                    w.repeatableFormula ? `Repeatable Formula: ${w.repeatableFormula}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' | ')
+                ),
+              ].join('\n')
+            : '';
+
+        const viralBlock =
+          resolvedViralInsights || provenWinnersDetailBlock
+            ? [
+                provenWinnersDetailBlock,
+                resolvedViralInsights
+                  ? [
+                      'PROVEN PAST VIRAL / TOP-PERFORMING VIDEO PATTERNS:',
+                      `- Summary: ${resolvedViralInsights.summary}`,
+                      `- Proven Hooks: ${resolvedViralInsights.provenHooks.join(' | ')}`,
+                      `- Pacing Patterns: ${resolvedViralInsights.pacingPatterns.join(' | ')}`,
+                      `- Winning Topics: ${resolvedViralInsights.winningTopics.join(' | ')}`,
+                      `- Audience Triggers: ${resolvedViralInsights.audienceTriggers.join(' | ')}`,
+                      `- Repeatable Formula: ${resolvedViralInsights.repeatableFormula}`,
+                    ].join('\n')
+                  : '',
+              ]
+                .filter(Boolean)
+                .join('\n\n')
+            : '(Creator has not submitted past viral videos yet — design fresh breakout angles from scratch.)';
 
         const synthesisPrompt = `You are a Principal Brand & Content Strategist synthesizing a deep, nuanced Creator Operating Profile.
 Go FAR beyond keyword stuffing: thoughtfully synthesize HOW this creator's multiple niches, occupations/skills, brand voices, business models, goals, and past viral winners reinforce each other naturally.
@@ -563,8 +604,13 @@ CRITICAL SYNTHESIS & STRICT GROUNDING RULES:
         ...baseProfile,
         analyzedLinks: inspectedLinks,
         viralVideos: submittedViralVideos,
+        provenWinners: submittedProvenWinners,
         viralVideoInsights: resolvedViralInsights,
-        hasViralVideos: Boolean(baseProfile.hasViralVideos || submittedViralVideos.length > 0),
+        hasViralVideos: Boolean(
+          baseProfile.hasViralVideos ||
+            submittedProvenWinners.length > 0 ||
+            submittedViralVideos.length > 0
+        ),
         aiContext: synthesizedContext,
         updatedAt: new Date().toISOString(),
       };

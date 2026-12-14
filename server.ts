@@ -22,6 +22,14 @@ import {
 } from './src/routes/studioSyncRoutes.ts';
 import { createGuestAuthRouter } from './src/routes/guestAuthRoutes.ts';
 import { createOnboardingRouter } from './src/routes/onboardingRoutes.ts';
+import { createOnboardingWinnersRouter } from './server/onboardingWinners.ts';
+import {
+  createAdminNicheLearningRouter,
+  createUserNicheLearningRouter,
+  startNicheLearnerWorker,
+  stopNicheLearnerWorker,
+} from './server/nicheLearner.ts';
+import { resolveViralPatternPromptForRequest } from './server/viralPatternRetriever.ts';
 import { createMediaProxyRouter } from './src/routes/mediaProxyRoutes.ts';
 import { createInstagramBotRouter, type RawBodyRequest } from './src/routes/instagramBotRoutes.ts';
 import { createReelsFeedRouter } from './src/routes/reelsFeedRoutes.ts';
@@ -37,6 +45,12 @@ import {
 import { buildDnaEnvelope } from './src/services/dnaEnvelopeService.ts';
 import type { LinkedAgentAsset, LinkedAssetType } from './src/utils/ecosystemBus.ts';
 import { shouldIsolateBoardContextForLinkedAssets } from './src/utils/rootNetworkUtils.ts';
+import {
+  detectVideoPlatformFromUrl,
+  evaluateLinkExtractionReadiness,
+  extractYouTubeVideoId,
+  hasGenuineSpokenTranscript,
+} from './src/utils/videoAnalyzerLinkUtils.ts';
 import {
   cacheAuthoritativeInstagramViews,
   createInstagramEnrichmentRouter,
@@ -1061,9 +1075,13 @@ function isRateLimitedAiRoute(req: express.Request): boolean {
     '/api/instagram/pairing-code',
     '/api/instagram/link',
     '/api/instagram/inbox',
+    '/api/instagram/dm-inbox',
     '/api/admin/instagram/',
     '/api/reels/',
     '/api/board/items',
+    '/api/onboarding/instagram-top-reels',
+    '/api/admin/niche-learning',
+    '/api/niche-learning',
   ];
   return !bypassPrefixes.some((prefix) => p.startsWith(prefix));
 }
@@ -1094,17 +1112,23 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
   if (p === '/api/webhooks/instagram' || p.startsWith('/api/webhooks/instagram/')) return true; // strictly gated by Meta hub.verify_token, X-Hub-Signature-256 HMAC, or signed_request
   if (
     p.startsWith('/api/admin/instagram/') ||
+    p.startsWith('/api/admin/niche-learning') ||
     p === '/api/instagram/dm/webhook-diagnostics' ||
     p === '/api/instagram/dm/sync-env'
   ) {
     return true; // strictly gated by requireVerifiedAdmin inside router
+  }
+  if (p.startsWith('/api/niche-learning')) {
+    return true; // strictly gated by requireVerifiedUserOrGuest inside router
   }
   if (
     p === '/api/instagram/status' ||
     p === '/api/instagram/pairing-code' ||
     p === '/api/instagram/link' ||
     p === '/api/instagram/inbox' ||
-    p.startsWith('/api/instagram/inbox/')
+    p.startsWith('/api/instagram/inbox/') ||
+    p === '/api/instagram/dm-inbox' ||
+    p.startsWith('/api/instagram/dm-inbox/')
   ) {
     return true; // strictly gated by requireVerifiedUserOrGuest inside router
   }
@@ -1649,7 +1673,7 @@ async function createServer() {
   // Cloud SQL PostgreSQL Cross-Device Sync & Media Storage API
   app.use('/api/studio-sync', createStudioSyncRouter());
 
-  // Onboarding AI Synthesis & SSRF-Safe Link Inspection API
+  // Onboarding AI Synthesis, Automated Winner Analysis & SSRF-Safe Link Inspection API
   app.use(
     '/api/onboarding',
     createOnboardingRouter({
@@ -1658,6 +1682,9 @@ async function createServer() {
       toSdkThinkingLevel,
     })
   );
+  app.use('/api/onboarding', createOnboardingWinnersRouter());
+  app.use('/api/niche-learning', createUserNicheLearningRouter());
+  app.use('/api/admin/niche-learning', createAdminNicheLearningRouter());
 
   // Two-Step Apify Residential Proxy Instagram View Enrichment API
   app.use(createInstagramEnrichmentRouter());
@@ -2316,6 +2343,30 @@ ${storyRules}`;
         (requestCtx?.aiContext?.voiceDnaSummary || '').trim() ||
         styleDNA?.voiceTone ||
         creator.voiceSummary;
+      const brainstormActorUid = String(
+        (req as unknown as { verifiedActor?: { id?: string }; user?: { uid?: string } }).verifiedActor?.id ||
+          (req as unknown as { user?: { uid?: string } }).user?.uid ||
+          requestCtx?.userUid ||
+          ''
+      ).trim();
+      const brainstormBodyObj = (req.body || {}) as Record<string, unknown>;
+      const brainstormViralPattern = await resolveViralPatternPromptForRequest({
+        userId: brainstormActorUid,
+        profileId:
+          (typeof brainstormBodyObj.activeProfileId === 'string' && brainstormBodyObj.activeProfileId) ||
+          req.header('x-active-profile-id') ||
+          undefined,
+        viralPatternMode:
+          (typeof brainstormBodyObj.viralPatternMode === 'string' && brainstormBodyObj.viralPatternMode) ||
+          req.header('x-viral-pattern-mode') ||
+          undefined,
+        contentOutputLanguage:
+          typeof brainstormBodyObj.contentOutputLanguage === 'string'
+            ? brainstormBodyObj.contentOutputLanguage
+            : 'English',
+        tabooWords: activeProfileTaboo,
+        surface: 'brainstorm',
+      }).catch(() => ({ promptBlock: '' }));
       const prompt = `You are a creative director transforming ${creator.summary}'s raw thought and personal interview answers into 3 ORIGINAL, sharply differentiated short-form video pitches modeled on their Production Blueprint style.
 
 ACTIVE STYLE DNA & CREATOR ALIGNMENT:
@@ -2323,7 +2374,7 @@ ACTIVE STYLE DNA & CREATOR ALIGNMENT:
 - Hook Pattern: ${styleDNA?.hookPattern || 'Immediate relatable problem or surprising result with zero intro filler'}
 - Target Duration: ~${targetSec} seconds (~${minW}–${maxW} spoken words)
 - Format Rule: ${seriesRule}${activeGearLine ? `\n- Saved Gear & Setup (only reference realistic visuals for this setup): ${activeGearLine}` : ''}${activeProfileTaboo.length > 0 ? `\n- STRICTLY FORBIDDEN TABOO WORDS (NEVER USE ANY OF THESE): ${activeProfileTaboo.join(', ')}` : ''}
-${perfBlock}
+${perfBlock}${brainstormViralPattern.promptBlock ? `\n${brainstormViralPattern.promptBlock}\n` : ''}
 CREATOR RAW THOUGHT:
 "${rawThought.trim()}"
 Niche / Industries: ${effectiveNiche}
@@ -2422,10 +2473,37 @@ ${buildFactualPreservationPromptRules(`${rawThought}\n${qaBlock}`)}`;
 
       const creator = getActiveCreatorLabel();
       const voiceTone = styleDNA?.voiceTone || creator.voiceSummary;
-      const perfBlock =
+      const toolkitActorUid = String(
+        (req as unknown as { verifiedActor?: { id?: string }; user?: { uid?: string } }).verifiedActor?.id ||
+          (req as unknown as { user?: { uid?: string } }).user?.uid ||
+          getRequestCreatorContext()?.userUid ||
+          ''
+      ).trim();
+      const toolkitBodyObj = (req.body || {}) as Record<string, unknown>;
+      const toolkitViralPattern = await resolveViralPatternPromptForRequest({
+        userId: toolkitActorUid,
+        profileId:
+          (typeof toolkitBodyObj.activeProfileId === 'string' && toolkitBodyObj.activeProfileId) ||
+          req.header('x-active-profile-id') ||
+          undefined,
+        viralPatternMode:
+          (typeof toolkitBodyObj.viralPatternMode === 'string' && toolkitBodyObj.viralPatternMode) ||
+          req.header('x-viral-pattern-mode') ||
+          undefined,
+        contentOutputLanguage:
+          typeof toolkitBodyObj.contentOutputLanguage === 'string'
+            ? toolkitBodyObj.contentOutputLanguage
+            : 'English',
+        surface: 'brainstorm',
+      }).catch(() => ({ promptBlock: '' }));
+      const perfBlock = [
         typeof performanceContext === 'string' && performanceContext.trim()
           ? `\nPROVEN AUDIENCE PERFORMANCE MEMORY:\n${compactPromptWhitespace(performanceContext).slice(0, 950)}\n`
-          : '';
+          : '',
+        toolkitViralPattern.promptBlock ? `\n${toolkitViralPattern.promptBlock}\n` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
 
       if (mode === 'banger-remix') {
         const script = payload?.script;
@@ -2871,6 +2949,7 @@ ${angleInput ? `STORY ANGLE: ${angleInput}\n` : ''}${storyPurpose ? `STORY PURPO
 ${buildInstagramStorySequenceRules(activeVoiceDna)}
 
 PLAIN TEXT REQUIREMENT: Return clean plain text in EVERY field—NEVER use Markdown syntax (#, ###, **, *, backticks).
+GROUNDING RULE: Keep every frame grounded strictly in the creator's actual topic, niche, or attached script. NEVER default to generic marketing jargon like "3-step acquisition loop" or "acquisition funnels" unless the user explicitly asked for marketing funnels.
 Return JSON with \`sequences\`: ${requestedSequenceCount === 1 ? `1 sequence containing exactly ${requestedFrameCount || 3} sequential frames (Frame 1..${requestedFrameCount || 3})` : '3 distinct Story sequences (e.g., Sequence 1: Raw BTS / Real-Time Process, Sequence 2: Honest Hot Take / Poll, Sequence 3: Quick Relatable Proof / Q&A)'}. Each frame must have frameNumber, frameType (Frame Role such as Hook Frame, BTS Clip, Proof Frame, Soft CTA), visualOrClip (specific shot/visual cue), onScreenOrSpoken (punchy tap-through on-screen text), and optionalSticker (interactive sticker suggestion like "Poll: Yes / No", "Question Box: ...", or "DM Keyword / Link trigger", or empty string if none).`;
 
         const parsedStories = await generateStructuredJson({
@@ -3222,6 +3301,26 @@ Each hook needs: spokenHook (8–14 words max, zero fluff), onScreenText (2–5 
         .filter(Boolean)
         .join('\n');
 
+      const scriptGenBodyObj = (req.body || {}) as Record<string, unknown>;
+      const scriptGenViralPattern = await resolveViralPatternPromptForRequest({
+        userId: scriptGenActorUid,
+        profileId:
+          (typeof scriptGenBodyObj.activeProfileId === 'string' && scriptGenBodyObj.activeProfileId) ||
+          req.header('x-active-profile-id') ||
+          undefined,
+        viralPatternMode:
+          (typeof scriptGenBodyObj.viralPatternMode === 'string' && scriptGenBodyObj.viralPatternMode) ||
+          req.header('x-viral-pattern-mode') ||
+          undefined,
+        formatHint: typeof styleDNA?.name === 'string' ? styleDNA.name : undefined,
+        contentOutputLanguage:
+          typeof contentOutputLanguage === 'string' && contentOutputLanguage.trim()
+            ? contentOutputLanguage.trim()
+            : 'English',
+        tabooWords: tabooList,
+        surface: 'script_studio',
+      }).catch(() => ({ promptBlock: '' }));
+
       const prompt = `You are an elite short-form video scriptwriter writing a complete 5–7 beat (target: 6 beats) Instagram Reel Production Blueprint for ${activeCreator.summary}.
 
 ${scriptGenDnaEnvelope?.promptBlock ? `${scriptGenDnaEnvelope.promptBlock}\n\n` : ''}STYLE DNA TO MATCH FAITHFULLY (${styleDNA?.name || `${activeCreator.niche} Blueprint`}):
@@ -3238,7 +3337,7 @@ ${seriesPromptBlock}${profileDirectivesBlock ? `\n${profileDirectivesBlock}` : '
 SEQUENTIAL 6-BEAT TIMELINE STRUCTURE (SCALED TO ${targetSec} SECONDS):
 ${beatGuide}
 
-${referenceSummary ? `STYLE EXEMPLARS FROM USER'S VAULT:\n${referenceSummary}\n` : ''}${perfBlock}
+${referenceSummary ? `STYLE EXEMPLARS FROM USER'S VAULT:\n${referenceSummary}\n` : ''}${perfBlock}${scriptGenViralPattern.promptBlock ? `\n${scriptGenViralPattern.promptBlock}\n` : ''}
 
 SELECTED PITCH BRIEF — MAP EVERY SINGLE SECTION INTO THE 5–7 SEQUENTIAL BEATS:
 - Target Length: ~${targetSec} seconds (set targetDurationSeconds=${targetSec} and targetLength="~${targetSec} seconds")
@@ -3672,6 +3771,24 @@ ${trimmedContext ? `\nRECENT CONVERSATION CONTEXT (honors any latest tweaks, run
       const scriptReviseDnaEnvelope = await buildDnaEnvelope(scriptReviseActorUid, {
         fallbackCreatorProfile: getRequestCreatorContext()?.profile ?? null,
       }).catch(() => null);
+      const scriptReviseBodyObj = (req.body || {}) as Record<string, unknown>;
+      const scriptReviseViralPattern = await resolveViralPatternPromptForRequest({
+        userId: scriptReviseActorUid,
+        profileId:
+          (typeof scriptReviseBodyObj.activeProfileId === 'string' && scriptReviseBodyObj.activeProfileId) ||
+          req.header('x-active-profile-id') ||
+          undefined,
+        viralPatternMode:
+          (typeof scriptReviseBodyObj.viralPatternMode === 'string' && scriptReviseBodyObj.viralPatternMode) ||
+          req.header('x-viral-pattern-mode') ||
+          undefined,
+        formatHint: existingFormat,
+        contentOutputLanguage:
+          typeof scriptReviseBodyObj.contentOutputLanguage === 'string'
+            ? scriptReviseBodyObj.contentOutputLanguage
+            : 'English',
+        surface: 'script_studio',
+      }).catch(() => ({ promptBlock: '' }));
       const prompt = `You are revising and redoing an existing short-form production blueprint for ${activeCreator.summary} based on the creator's exact adjustment requests.
 
 ${scriptReviseDnaEnvelope?.promptBlock ? `${scriptReviseDnaEnvelope.promptBlock}\n\n` : ''}${formatRule}
@@ -3687,7 +3804,7 @@ NEW TARGET RUNTIME & PACING:
 STYLE DNA:
 - Voice & Tone: ${styleDNA?.voiceTone || 'Direct, contrarian, practical, zero-fluff creator authority'}
 - Visual Signature: ${styleDNA?.visualSignature || 'Clear framing + high-contrast visual hook + niche-native proof visuals'}
-${perfBlock}
+${perfBlock}${scriptReviseViralPattern.promptBlock ? `\n${scriptReviseViralPattern.promptBlock}\n` : ''}
 EXISTING BLUEPRINT TO REDO:
 - Title: ${String(existingScript.title || '').slice(0, 180)}
 - Subtitle: ${String(existingScript.subtitle || '').slice(0, 200)}
@@ -5901,6 +6018,9 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
 
       const finalResult: Record<string, unknown> = {
         ...normalized,
+        analysisMode: 'full-video',
+        extractedFrameCount: Math.max((normalized.scenes || []).length, 1),
+        hasTranscript: true,
         routingProfile: safeVideoRes.routingProfile,
         modelUsed: safeVideoRes.modelUsed,
         ...(safeVideoRes.usedFallback
@@ -6364,12 +6484,11 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
       } catch {
         return res.status(400).json({ error: 'Invalid URL format.' });
       }
-      const host = parsedUrl.hostname.toLowerCase();
-      const isInstagram = host === 'instagram.com' || host.endsWith('.instagram.com');
-      const isTikTok = host === 'tiktok.com' || host.endsWith('.tiktok.com');
-      const isYouTube =
-        host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be';
-      if (!isInstagram && !isTikTok && !isYouTube) {
+      const platform = detectVideoPlatformFromUrl(rawUrl);
+      const isInstagram = platform === 'instagram';
+      const isTikTok = platform === 'tiktok';
+      const isYouTube = platform === 'youtube';
+      if (platform === 'other') {
         return res.status(400).json({
           error: 'Only public Instagram Reel/Post, TikTok, or YouTube links are supported.',
         });
@@ -6383,6 +6502,7 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
       let creatorHandle = '';
       let title = '';
       let caption = '';
+      let extractedTranscript = '';
       let durationLabel = '';
       let views: number | null = null;
       let viewsUpdatedAt: string | null = null;
@@ -6392,7 +6512,6 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
       let videoPreviewUrl = '';
       let thumbnailUrl = '';
       let rawThumbnailUrl = '';
-      const platform = isInstagram ? 'instagram' : isTikTok ? 'tiktok' : 'youtube';
 
       if (isInstagram) {
         const extracted = extractInstagramShortcode(rawUrl);
@@ -6470,14 +6589,104 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
           rawThumbnailUrl = ttMeta.rawThumbnailUrl;
         }
       } else if (isYouTube) {
+        const ytVideoId = extractYouTubeVideoId(rawUrl);
         const ytResolved = await resolvePublicVideoUrlAndPoster(rawUrl).catch(() => ({
           resolvedUrl: rawUrl,
           thumbnailUrl: undefined,
         }));
-        canonicalUrl = ytResolved.resolvedUrl || rawUrl;
-        thumbnailUrl = ytResolved.thumbnailUrl || '';
-        rawThumbnailUrl = ytResolved.thumbnailUrl || '';
-        title = `YouTube Reference (${parsedUrl.searchParams.get('v') || parsedUrl.pathname.replace(/^\//, '')})`;
+        canonicalUrl = ytVideoId
+          ? `https://www.youtube.com/watch?v=${ytVideoId}`
+          : ytResolved.resolvedUrl || rawUrl;
+        thumbnailUrl = ytResolved.thumbnailUrl || (ytVideoId ? `https://i.ytimg.com/vi/${ytVideoId}/hqdefault.jpg` : '');
+        rawThumbnailUrl = thumbnailUrl;
+
+        // Fetch public YouTube oEmbed for accurate title & channel name
+        try {
+          const oembedResp = await fetch(
+            `https://www.youtube.com/oembed?url=${encodeURIComponent(canonicalUrl)}&format=json`,
+            { signal: AbortSignal.timeout(6000) }
+          );
+          if (oembedResp.ok) {
+            const oembedData = (await oembedResp.json()) as {
+              title?: string;
+              author_name?: string;
+              thumbnail_url?: string;
+            };
+            if (oembedData.title) title = String(oembedData.title).trim();
+            if (oembedData.author_name) creatorHandle = String(oembedData.author_name).trim();
+            if (!thumbnailUrl && oembedData.thumbnail_url) {
+              thumbnailUrl = String(oembedData.thumbnail_url).trim();
+              rawThumbnailUrl = thumbnailUrl;
+            }
+          }
+        } catch {
+          // continue without oEmbed
+        }
+
+        // Attempt SSRF-safe public YouTube captions extraction (strictly allowlisted YouTube hosts)
+        if (ytVideoId) {
+          try {
+            const watchResp = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(ytVideoId)}`, {
+              headers: {
+                'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
+                'Accept-Language': 'en-US,en;q=0.9',
+              },
+              signal: AbortSignal.timeout(8000),
+            });
+            if (watchResp.ok) {
+              const watchHtml = await watchResp.text();
+              const tracksMatch = watchHtml.match(/"captionTracks"\s*:\s*(\[\{[\s\S]*?\}\])/);
+              if (tracksMatch?.[1]) {
+                const parsedTracks = JSON.parse(tracksMatch[1]) as Array<{
+                  baseUrl?: string;
+                  languageCode?: string;
+                }>;
+                const preferredTrack =
+                  parsedTracks.find((t) => String(t.languageCode || '').toLowerCase().startsWith('en')) ||
+                  parsedTracks[0];
+                const rawCaptionUrl = String(preferredTrack?.baseUrl || '').trim();
+                if (rawCaptionUrl) {
+                  const parsedCapUrl = new URL(rawCaptionUrl);
+                  const capHost = parsedCapUrl.hostname.toLowerCase();
+                  if (
+                    parsedCapUrl.protocol === 'https:' &&
+                    (capHost === 'youtube.com' ||
+                      capHost.endsWith('.youtube.com') ||
+                      capHost.endsWith('.googlevideo.com'))
+                  ) {
+                    const capResp = await fetch(parsedCapUrl.toString(), {
+                      signal: AbortSignal.timeout(6000),
+                    });
+                    if (capResp.ok) {
+                      const capXml = await capResp.text();
+                      const lines = Array.from(capXml.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/gi))
+                        .map((m) =>
+                          String(m[1] || '')
+                            .replace(/&amp;/g, '&')
+                            .replace(/&lt;/g, '<')
+                            .replace(/&gt;/g, '>')
+                            .replace(/&#39;/g, "'")
+                            .replace(/&quot;/g, '"')
+                            .replace(/<[^>]+>/g, ' ')
+                            .replace(/\s+/g, ' ')
+                            .trim()
+                        )
+                        .filter(Boolean);
+                      extractedTranscript = lines.join(' ').slice(0, 6000);
+                    }
+                  }
+                }
+              }
+            }
+          } catch {
+            // public captions unavailable; handled cleanly by anti-fabrication gate below
+          }
+        }
+
+        if (!title) {
+          title = `YouTube Reference (${ytVideoId || parsedUrl.pathname.replace(/^\//, '')})`;
+        }
       }
 
       const linkMetadata = {
@@ -6564,7 +6773,34 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
         }
       }
 
-      // Fallback when direct MP4 stream is not publicly downloadable: analyze extracted caption, real views/stats, and cover frame via services/aiRouter
+      // ANTI-FABRICATION GATE:
+      // No downloadable video frames were extracted (`extractedFrameCount === 0`).
+      // Refuse to call the LLM or fabricate synthetic scenes/cuts/lighting unless a genuine spoken transcript/substantive caption exists.
+      const hasTranscript = hasGenuineSpokenTranscript({
+        transcript: extractedTranscript,
+        caption,
+        title,
+      });
+      const readiness = evaluateLinkExtractionReadiness({
+        platform,
+        extractedFrameCount: 0,
+        hasTranscript,
+      });
+      if (!readiness.ok) {
+        return res.status(422).json({
+          ok: false,
+          code: readiness.code,
+          reason: readiness.code,
+          platform: readiness.platform,
+          extractedFrameCount: 0,
+          hasTranscript: false,
+          error: readiness.error,
+          message: readiness.error,
+          metadata: linkMetadata,
+        });
+      }
+
+      // Transcript-only partial analysis path (verified spoken transcript or substantive caption available, 0 extracted video frames)
       const activeCreator = getActiveCreatorLabel();
       const parts: Array<Record<string, unknown>> = [];
 
@@ -6597,7 +6833,11 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
         fallbackCreatorProfile: getRequestCreatorContext()?.profile ?? null,
       }).catch(() => null);
 
-      const metaPrompt = `You are a master cinematographer and viral short-form editor dissecting a public reference video link into a crisp, zero-fluff Visual Blueprint (visual_blueprint_v2) for ${activeCreator.summary}.
+      const transcriptBlock = extractedTranscript || caption;
+      const metaPrompt = `You are a master short-form editor producing a PARTIAL / TRANSCRIPT-ONLY breakdown (visual_blueprint_v2) for ${activeCreator.summary}.
+CRITICAL INTEGRITY CONSTRAINT: Zero video frames were extracted from the source video stream (only the spoken transcript/caption and cover thumbnail are available).
+- Do NOT fabricate camera angles, Kelvin lighting specs, lens focal lengths, or visual cut timings that cannot be verified from the transcript.
+- Label visual fields honestly (e.g. "Transcript-only (upload MP4 for frame audit)") and focus your breakdown on spoken hook structure, retention beats, narrative pacing, and script adaptation.
 
 ${analyzerDnaEnvelope?.promptBlock ? `${analyzerDnaEnvelope.promptBlock}\n\n` : ''}REFERENCE VIDEO METADATA:
 - Platform: ${platform}
@@ -6608,13 +6848,13 @@ ${analyzerDnaEnvelope?.promptBlock ? `${analyzerDnaEnvelope.promptBlock}\n\n` : 
 - Duration: ${durationLabel || 'unknown'}
 ${views !== null ? `- Real Verified Views: ${views.toLocaleString()}` : '- Views: unavailable (do NOT invent a view count)'}
 - Likes: ${likeCount.toLocaleString()} | Comments: ${commentCount.toLocaleString()}
-- Caption / Transcript Context: ${caption || 'No caption exposed publicly.'}
+- Extracted Spoken Transcript / Caption: ${transcriptBlock}
 - Target Duration for Adapted Videos: ~${targetSec} seconds
-- Creator Focus Notes: ${safeNotes || `Reverse-engineer why this format works and construct a concise cut-by-cut Visual Blueprint + 3 original videos for ${activeCreator.summary}.`}
+- Creator Focus Notes: ${safeNotes || `Reverse-engineer why this hook and spoken structure works and outline a transcript-grounded remake plan + 3 original videos for ${activeCreator.summary}.`}
 
 STRICT ANTI-FLUFF SCHEMA RULES:
-- \`blueprintSummary\`: totalDurationSec, totalCuts, averageShotLengthSec, hookCutsFirst3Sec, pacingStyle, \`visualStyle\` (<=12 words), \`audioPace\` (<=12 words).
-- \`scenes[]\`: chronological scenes with \`sceneNumber\`, \`sceneTitle\` (2–4 words), \`startSec\`, \`endSec\`, \`durationSec\`, \`keyframeSec\`, \`shotSize\`, \`cameraAngle\`, \`lensAndDepth\`, \`cameraMovement\`, \`whatHappens\` (<=10 words, action only), \`lightingAndColor\` (<=8 words), \`cutAndAudio\` (<=8 words), \`onScreenText\` (exact quoted overlay text or null), \`soloTip\` (1 short practical sentence), \`setupGroup\` (one of "Tripod / Locked", "Handheld / Gimbal", "Slider / Smooth Move", "Detail / Macro B-Roll", "POV / Top-Down").
+- \`blueprintSummary\`: totalDurationSec, totalCuts, averageShotLengthSec, hookCutsFirst3Sec, pacingStyle, \`visualStyle\` (<=12 words, note transcript-only), \`audioPace\` (<=12 words).
+- \`scenes[]\`: chronological spoken beats with \`sceneNumber\`, \`sceneTitle\` (2–4 words), \`startSec\`, \`endSec\`, \`durationSec\`, \`keyframeSec\`, \`shotSize\`, \`cameraAngle\`, \`lensAndDepth\`, \`cameraMovement\`, \`whatHappens\` (<=10 words, spoken beat action), \`lightingAndColor\` ("Transcript-only — upload MP4"), \`cutAndAudio\` (<=8 words), \`onScreenText\` (exact quoted phrase or null), \`soloTip\` (1 short practical sentence), \`setupGroup\` (one of "Tripod / Locked", "Handheld / Gimbal", "Slider / Smooth Move", "Detail / Macro B-Roll", "POV / Top-Down").
 - \`critique\` (whatsWorking[], whatsNotWorking[], top3FixActions[]), \`summary\`, \`estimatedDuration\`, \`overallScoreWhyItWorked\`, \`hookDeconstruction\`, \`pacingAndEditing\`, \`brandAdaptationChecklist\` (4–5 items), and 3 original \`adaptedIdeas\` (targetLength "~${targetSec} seconds").`;
 
       parts.push({ text: metaPrompt });
@@ -6721,6 +6961,22 @@ STRICT ANTI-FLUFF SCHEMA RULES:
         }),
       });
 
+      if (safeUrlVideoRes.usedFallback) {
+        return res.status(422).json({
+          ok: false,
+          code: 'NO_MEDIA_EXTRACTED',
+          reason: 'NO_MEDIA_EXTRACTED',
+          platform,
+          extractedFrameCount: 0,
+          hasTranscript: true,
+          error:
+            'We extracted the transcript but could not build a reliable breakdown right now. Upload the .mp4 or .mov file directly or try again.',
+          message:
+            'We extracted the transcript but could not build a reliable breakdown right now. Upload the .mp4 or .mov file directly or try again.',
+          metadata: linkMetadata,
+        });
+      }
+
       const normalized = normalizeVisualBlueprintResult({
         ...safeUrlVideoRes.data,
         id: `vid-link-${Date.now()}`,
@@ -6728,6 +6984,10 @@ STRICT ANTI-FLUFF SCHEMA RULES:
         analyzedAt: new Date().toISOString(),
         cached: false,
         aiCalls: 1,
+        analysisMode: 'transcript-only',
+        extractedFrameCount: 0,
+        hasTranscript: true,
+        sourcePlatform: platform,
         mediaResolution:
           isHighDetail || activeRoutingProfile === 'vertex_power'
             ? 'MEDIA_RESOLUTION_HIGH'
@@ -6736,28 +6996,23 @@ STRICT ANTI-FLUFF SCHEMA RULES:
 
       const completedAnalysis: Record<string, unknown> = {
         ...normalized,
+        analysisMode: 'transcript-only',
+        extractedFrameCount: 0,
+        hasTranscript: true,
+        sourcePlatform: platform,
         routingProfile: safeUrlVideoRes.routingProfile,
         modelUsed: safeUrlVideoRes.modelUsed,
-        ...(safeUrlVideoRes.usedFallback
-          ? {
-              _structuredFallback: true,
-              _failureReason: safeUrlVideoRes.failureReason,
-              _retryable: true,
-            }
-          : {}),
       };
 
-      if (!safeUrlVideoRes.usedFallback) {
-        await setPersistentAiCache({
-          cacheKey: urlCacheKey,
-          taskType: 'video-analyze-url',
-          modelUsed: safeUrlVideoRes.modelUsed,
-          promptVersion: VISUAL_BLUEPRINT_PROMPT_VERSION,
-          voiceDnaVersion,
-          value: completedAnalysis,
-          ttlMs: 7 * 24 * 60 * 60 * 1000,
-        });
-      }
+      await setPersistentAiCache({
+        cacheKey: urlCacheKey,
+        taskType: 'video-analyze-url',
+        modelUsed: safeUrlVideoRes.modelUsed,
+        promptVersion: VISUAL_BLUEPRINT_PROMPT_VERSION,
+        voiceDnaVersion,
+        value: completedAnalysis,
+        ttlMs: 7 * 24 * 60 * 60 * 1000,
+      });
 
       return res.json({
         mode: 'completed',
@@ -7125,7 +7380,43 @@ ${structureRules}
           required: ['title', 'subtitle', 'caption', 'slides'],
         },
       });
-      return res.json(enforceBriefFactsAndAntiFabrication(parsed, combinedCarouselBrief));
+      const sanitizedDeck = enforceBriefFactsAndAntiFabrication(parsed, combinedCarouselBrief) as Record<
+        string,
+        unknown
+      >;
+      const rawSlides = Array.isArray(sanitizedDeck?.slides)
+        ? (sanitizedDeck.slides as Array<Record<string, unknown>>)
+        : [];
+      const exactSlides: Array<Record<string, unknown>> = rawSlides
+        .slice(0, slidesTarget)
+        .map((s, idx) => ({
+          ...s,
+          slideNumber: idx + 1,
+        }));
+      while (exactSlides.length < slidesTarget) {
+        const num = exactSlides.length + 1;
+        const isLast = num === slidesTarget;
+        exactSlides.push({
+          slideNumber: num,
+          role: num === 1 ? 'Cover Hook' : isLast ? 'Save CTA' : `Step ${num - 1}`,
+          headline:
+            num === 1
+              ? String(title).trim().slice(0, 64)
+              : isLast
+                ? 'Save this for your next post'
+                : `Key shift #${num - 1}`,
+          bodyCopy: isLast
+            ? 'Bookmark this breakdown and share it with a creator building alongside you.'
+            : 'Apply this step cleanly before moving to the next slide.',
+          visualDirection: 'Clean 4:5 dark-room frame with strong visual contrast.',
+          layoutCue: '4:5 full-bleed still · crisp bottom-left hierarchy',
+        });
+      }
+      return res.json({
+        ...sanitizedDeck,
+        slideCount: slidesTarget,
+        slides: exactSlides,
+      });
     } catch (err) {
       const { status, message } = formatErrorMessage(err);
       return res.status(status).json({ error: message });
@@ -10315,6 +10606,30 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
           : boardVoiceDna?.measuredWpm || 150;
       const boardRequestedDurationSec = extractRequestedDurationSeconds(message);
 
+      const boardActorUid = String(
+        (req as unknown as { verifiedActor?: { id?: string }; user?: { uid?: string } }).verifiedActor?.id ||
+          (req as unknown as { user?: { uid?: string } }).user?.uid ||
+          getRequestCreatorContext()?.userUid ||
+          ''
+      ).trim();
+      const boardReqBody = (req.body || {}) as Record<string, unknown>;
+      const boardViralPattern = await resolveViralPatternPromptForRequest({
+        userId: boardActorUid,
+        profileId:
+          (typeof boardReqBody.activeProfileId === 'string' && boardReqBody.activeProfileId) ||
+          req.header('x-active-profile-id') ||
+          undefined,
+        viralPatternMode:
+          boardPersonalization?.aiWorkspace?.viralPatternMode ||
+          (typeof boardReqBody.viralPatternMode === 'string' && boardReqBody.viralPatternMode) ||
+          req.header('x-viral-pattern-mode') ||
+          undefined,
+        formatHint: detectedBoardFormat,
+        contentOutputLanguage: boardOutputLanguage,
+        tabooWords: boardTabooWords,
+        surface: 'board_chat',
+      }).catch(() => ({ promptBlock: '' }));
+
       const volatileBoardTurnContext = [
         `FOCUS MODE: ${focusInstructions[safeFocus] || focusInstructions['poppy-balanced']}`,
         `OUTPUT FORMAT MODE: ${toolInstructions[safeTool] || toolInstructions.chat}${humanStyleRule}`,
@@ -10328,6 +10643,7 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
           wpm: boardWpm,
           requestedDurationSec: boardRequestedDurationSec,
         }),
+        boardViralPattern.promptBlock,
         boardVaultHooksPromptBlock,
         wantsInstagramStoriesBoard ? buildInstagramStorySequenceRules(boardVoiceDna) : '',
         discoveredVideosPromptBlock.trim(),
@@ -11861,6 +12177,31 @@ BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO 
         ? formatCanonicalWorkspaceSnapshotPrompt(canonicalSnapshotObj)
         : '';
 
+      const copilotActorUid = String(
+        (req as unknown as { verifiedActor?: { id?: string }; user?: { uid?: string } }).verifiedActor?.id ||
+          (req as unknown as { user?: { uid?: string } }).user?.uid ||
+          getRequestCreatorContext()?.userUid ||
+          ''
+      ).trim();
+      const copilotReqBody = (req.body || {}) as Record<string, unknown>;
+      const copilotViralPattern = !isDiscoveryMode
+        ? await resolveViralPatternPromptForRequest({
+            userId: copilotActorUid,
+            profileId:
+              (typeof copilotReqBody.activeProfileId === 'string' && copilotReqBody.activeProfileId) ||
+              req.header('x-active-profile-id') ||
+              undefined,
+            viralPatternMode:
+              copilotPersonalization?.aiWorkspace?.viralPatternMode ||
+              (typeof copilotReqBody.viralPatternMode === 'string' && copilotReqBody.viralPatternMode) ||
+              req.header('x-viral-pattern-mode') ||
+              undefined,
+            contentOutputLanguage: activeOutputLanguage,
+            tabooWords: activeTabooWords,
+            surface: 'global_agent',
+          }).catch(() => ({ promptBlock: '' }))
+        : { promptBlock: '' };
+
       const activeWorkspaceBlock = isDiscoveryMode
         ? [strictThreeTierBlock, safeCopilotNervousSystem, pass4PolicyBlocks, copilotVaultHooksBlock]
             .filter(Boolean)
@@ -11870,6 +12211,7 @@ BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO 
             safeCopilotNervousSystem,
             pass4PolicyBlocks,
             safeCopilotFormatFidelity,
+            copilotViralPattern.promptBlock,
             `ACTIVE BRAND: ${safeBrand}\nBRAND VOICE: ${resolvedBrandVoice}`,
             cleanCopilotGear
               ? `CREATOR CAMERA GEAR (STRICT — ONLY reference this gear; NEVER invent unowned cameras like Sony A7 IV or Canon R5): ${cleanCopilotGear}`
@@ -17914,6 +18256,8 @@ You are the creator's hands-free real-time Co-Director inside YouTuMax Studio. S
     console.log(
       `YouTuMax server listening on http://localhost:${PORT} (${PRIMARY_MODEL} · provider=${getActiveServerAiProvider()})`
     );
+    // Boot single-loop paced 30-video Niche Auto-Learner worker + startup recovery
+    startNicheLearnerWorker();
   });
 
   // Graceful Cloud Run shutdown handler (SIGTERM / SIGINT within 10s grace window)
@@ -17921,6 +18265,7 @@ You are the creator's hands-free real-time Co-Director inside YouTuMax Studio. S
   const shutdown = async (signal: string) => {
     if (isShuttingDown) return;
     isShuttingDown = true;
+    stopNicheLearnerWorker();
     console.log(`[server] Received ${signal} — draining connections and cleaning up resources...`);
 
     const forceExitTimer = setTimeout(() => {

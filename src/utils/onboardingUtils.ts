@@ -10,6 +10,12 @@ import {
   type BrandIdentityProfile,
 } from './brandDnaUtils.ts';
 import type { DmPersonalizationSlice } from '../types/creatorPersonalization.ts';
+import {
+  normalizePersonalWinnersList,
+  personalWinnerToViralSubmission,
+  synthesizeViralInsightsFromWinners,
+  type PersonalWinnerRecord,
+} from './personalWinnersUtils.ts';
 
 export type CreatorNichePresetId =
   | 'fitness'
@@ -156,6 +162,7 @@ export interface CreatorProfile {
   analyzedLinks: CreatorAnalyzedLink[];
   hasViralVideos?: boolean;
   viralVideos?: ViralVideoSubmission[];
+  provenWinners?: PersonalWinnerRecord[];
   viralVideoInsights?: ViralVideoInsights | null;
   aiContext: CompiledAIContext;
   brandIdentity?: BrandIdentityProfile | null;
@@ -2517,11 +2524,22 @@ export function sanitizeCreatorProfilePayload(raw: unknown): CreatorProfile {
         .filter((l) => Boolean(l.url))
     : [];
 
-  const viralVideos = normalizeViralVideos(obj.viralVideos);
+  const provenWinners = normalizePersonalWinnersList(obj.provenWinners, 8);
+  const rawViralVideos = normalizeViralVideos(obj.viralVideos);
+  const viralVideos =
+    rawViralVideos.length > 0
+      ? rawViralVideos
+      : provenWinners.slice(0, 5).map((w) => personalWinnerToViralSubmission(w));
   const viralVideoInsights =
     normalizeViralVideoInsights(obj.viralVideoInsights) ||
-    (viralVideos.length > 0 ? compileDeterministicViralInsights(viralVideos, nicheSel.combinedLabel) : null);
-  const hasViralVideos = Boolean(obj.hasViralVideos || viralVideos.length > 0);
+    (provenWinners.length > 0
+      ? synthesizeViralInsightsFromWinners(provenWinners, nicheSel.combinedLabel)
+      : viralVideos.length > 0
+        ? compileDeterministicViralInsights(viralVideos, nicheSel.combinedLabel)
+        : null);
+  const hasViralVideos = Boolean(
+    obj.hasViralVideos || provenWinners.length > 0 || viralVideos.length > 0
+  );
 
   const aiContext = compileCreatorAIContext(
     {
@@ -2708,6 +2726,7 @@ export function sanitizeCreatorProfilePayload(raw: unknown): CreatorProfile {
     analyzedLinks,
     hasViralVideos,
     viralVideos,
+    ...(provenWinners.length > 0 ? { provenWinners } : {}),
     viralVideoInsights,
     aiContext: aiContextWithVoiceDna,
     ...(resolvedBrandIdentity ? { brandIdentity: resolvedBrandIdentity } : {}),

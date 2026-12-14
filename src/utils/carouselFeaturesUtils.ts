@@ -724,7 +724,8 @@ export function applyVisualKitToCarouselDeck(
         : 0.72;
   const combo =
     options.applyFontCombination !== false
-      ? CAROUSEL_FONT_COMBINATIONS.find((c) => c.id === visualKit.fontPairingId)
+      ? CAROUSEL_FONT_COMBINATIONS.find((c) => c.id === visualKit.fontPairingId) ||
+        CAROUSEL_FONT_COMBINATIONS[0]
       : undefined;
   const total = deck.slides.length || 1;
   const cleanHandle = (visualKit.watermarkHandle || '').trim();
@@ -751,10 +752,19 @@ export function applyVisualKitToCarouselDeck(
       },
       textLayers: nextDesign.textLayers.map((layer) => ({
         ...layer,
+        ...(combo
+          ? {
+              fontFamily: layer.role === 'headline' ? combo.headlineFont : combo.bodyFont,
+              accentFontFamily: combo.accentFont,
+            }
+          : {}),
         accentColor:
           layer.role === 'headline'
             ? visualKit.primaryAccentHex
             : visualKit.secondaryAccentHex,
+        ...(layer.role === 'body' && nextDesign.textLayers.length > 1
+          ? { effectColor: visualKit.secondaryAccentHex }
+          : {}),
       })),
     };
 

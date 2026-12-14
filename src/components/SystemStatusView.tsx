@@ -16,6 +16,7 @@ import type {
   ScrapeCreatorsSyncResult,
   SystemHealthSnapshot,
 } from '../hooks/useSystemHealth';
+import { AdminAiLearningLab } from './AdminAiLearningLab';
 
 interface SystemStatusViewProps {
   health: SystemHealthSnapshot | null;
@@ -25,6 +26,8 @@ interface SystemStatusViewProps {
   status: OverallSystemStatus;
   onRefresh: () => void;
   onSyncScrapeCreatorsKeys?: () => Promise<ScrapeCreatorsSyncResult> | void;
+  activeProfileId?: string;
+  defaultNiche?: string;
 }
 
 function formatCompactKeyLabel(rawLabel: string): string {
@@ -80,6 +83,8 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
   status,
   onRefresh,
   onSyncScrapeCreatorsKeys,
+  activeProfileId,
+  defaultNiche,
 }) => {
   const [syncNotice, setSyncNotice] = useState<{
     tone: 'success' | 'warn' | 'error';
@@ -400,6 +405,11 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
           {health.r2PublicBaseUrl ? ` · CDN: ${health.r2PublicBaseUrl}` : ''}
         </div>
       )}
+
+      <AdminAiLearningLab
+        activeProfileId={activeProfileId}
+        defaultNiche={defaultNiche}
+      />
     </main>
   );
 };

@@ -68,6 +68,11 @@ import {
   type WeekdayCode,
 } from '../types/creatorPersonalization';
 import {
+  DEFAULT_VIRAL_PATTERN_MODE,
+  VIRAL_PATTERN_MODE_OPTIONS,
+  type ViralPatternMode,
+} from '../types/nicheLearning';
+import {
   hydrateCreatorProfileRecord,
   normalizeWatermarkHandle,
   sanitizeTabooWords,
@@ -2209,6 +2214,36 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     { value: 'pipeline', label: '04 Pipeline' },
                   ]}
                 />
+              </div>
+            </div>
+
+            {/* Viral Pattern Mode (Respect & Debate Style Lock) */}
+            <div className="pt-3 border-t border-white/[0.06] grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+              <div className="space-y-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Viral Pattern Mode (30-Video Playbook &amp; Style Lock)
+                </span>
+                <ObsidianSelect
+                  ariaLabel="Viral Pattern Mode"
+                  data-testid="viral-pattern-mode-select"
+                  value={aiWs.viralPatternMode || DEFAULT_VIRAL_PATTERN_MODE}
+                  onChange={(nextVal) =>
+                    updatePersonalization('aiWorkspace', {
+                      viralPatternMode: nextVal as ViralPatternMode,
+                    })
+                  }
+                  options={VIRAL_PATTERN_MODE_OPTIONS.map((opt) => ({
+                    value: opt.value,
+                    label: opt.label,
+                  }))}
+                />
+              </div>
+              <div className="rounded-2xl bg-[#07090D] border border-white/[0.08] px-3.5 py-2.5 text-xs text-[#94A3B8] leading-relaxed lg:mt-6">
+                {(
+                  VIRAL_PATTERN_MODE_OPTIONS.find(
+                    (o) => o.value === (aiWs.viralPatternMode || DEFAULT_VIRAL_PATTERN_MODE)
+                  ) || VIRAL_PATTERN_MODE_OPTIONS[0]
+                ).description}
               </div>
             </div>
 

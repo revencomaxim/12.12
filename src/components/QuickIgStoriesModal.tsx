@@ -149,7 +149,8 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
   useEffect(() => {
     if (!open || !userId) return;
     let cancelled = false;
-    fetch(`/api/instagram/dm-inbox?userId=${encodeURIComponent(userId)}&filter=ready`)
+    const controller = new AbortController();
+    aiFetch('/api/instagram/dm-inbox?filter=ready', { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { items?: QuickStoryDmInboxInput[] } | null) => {
         if (!cancelled && Array.isArray(data?.items)) {
@@ -161,6 +162,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [open, userId]);
 
@@ -375,16 +377,24 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2
                     id="quick-ig-stories-title"
-                    className="text-base font-semibold tracking-tight text-[#F8FAFC]"
+                    className="text-base font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap shrink-0"
                   >
                     Quick IG Stories
                   </h2>
                   {creatorDna.brandName && (
-                    <span className="text-[11px] font-mono text-[#94A3B8] truncate max-w-[220px]">
+                    <span
+                      title={creatorDna.brandName}
+                      className="text-[11px] font-mono text-[#94A3B8] truncate max-w-[170px]"
+                    >
                       {creatorDna.brandName}
-                      {creatorDna.contentOutputLanguage
-                        ? ` · ${creatorDna.contentOutputLanguage}`
-                        : ''}
+                    </span>
+                  )}
+                  {creatorDna.contentOutputLanguage && (
+                    <span
+                      data-testid="quick-ig-stories-language-badge"
+                      className="shrink-0 whitespace-nowrap min-w-fit px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-[11px] font-mono text-[#E2E8F0]"
+                    >
+                      {creatorDna.contentOutputLanguage}
                     </span>
                   )}
                 </div>
@@ -399,17 +409,17 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   onClose();
                   onOpenInBrainstorm();
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#A1A1AA] hover:text-[#F59E0B] hover:bg-white/[0.05] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#A1A1AA] hover:text-[#F59E0B] hover:bg-white/[0.05] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <span>Open in Brainstorm</span>
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 data-testid="quick-ig-stories-close"
                 onClick={onClose}
                 aria-label="Close Quick IG Stories"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.08] transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -421,7 +431,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
             <div
               role="tablist"
               aria-label="Quick IG Stories modes"
-              className="inline-flex items-center gap-1 p-1 rounded-full bg-[#111419]/90 border border-white/[0.08]"
+              className="inline-flex items-center gap-1 p-1 rounded-full bg-[#111419]/90 border border-white/[0.08] max-w-full"
             >
               <button
                 type="button"
@@ -429,10 +439,17 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 aria-selected={activeTab === 'daily'}
                 data-testid="quick-ig-stories-tab-daily"
                 onClick={() => {
-                  setActiveTab('daily');
-                  setErrorMessage(null);
+                  if (activeTab !== 'daily') {
+                    setActiveTab('daily');
+                    setSequence(null);
+                    setErrorMessage(null);
+                    setCopiedFrameNum(null);
+                    setCopiedAll(false);
+                    setSavedToNotesFeedback(false);
+                    setScheduledTodayFeedback(false);
+                  }
                 }}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   activeTab === 'daily'
                     ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold shadow-sm'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.05]'
@@ -446,10 +463,17 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 aria-selected={activeTab === 'repurpose'}
                 data-testid="quick-ig-stories-tab-repurpose"
                 onClick={() => {
-                  setActiveTab('repurpose');
-                  setErrorMessage(null);
+                  if (activeTab !== 'repurpose') {
+                    setActiveTab('repurpose');
+                    setSequence(null);
+                    setErrorMessage(null);
+                    setCopiedFrameNum(null);
+                    setCopiedAll(false);
+                    setSavedToNotesFeedback(false);
+                    setScheduledTodayFeedback(false);
+                  }
                 }}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   activeTab === 'repurpose'
                     ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold shadow-sm'
                     : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.05]'
@@ -615,7 +639,12 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     {selectedSource.groupLabel}
                   </span>
                   <span className="line-clamp-2 text-[#CBD5E1]">
-                    {stripMarkdownPlainText(selectedSource.content).slice(0, 220)}
+                    {selectedSource.content
+                      .split(/\r?\n+/)
+                      .map((line) => stripMarkdownPlainText(line))
+                      .filter(Boolean)
+                      .join(' · ')
+                      .slice(0, 220)}
                   </span>
                 </div>
               ) : null}

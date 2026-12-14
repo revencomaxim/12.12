@@ -33,6 +33,8 @@ let singletonPrewarmVideo: HTMLVideoElement | null = null;
 let activePrewarmShortcode: string | null = null;
 let hoverDebounceTimer: number | null = null;
 let pendingHoverShortcode: string | null = null;
+let passiveWarmGeneration = 0;
+let activePassiveWarmCleanup: (() => void) | null = null;
 
 /**
  * Strictly gates ALL hover pre-warming and passive metadata warming to desktop fine-pointer devices.
@@ -173,12 +175,22 @@ function warmUrlInSingletonVideo(shortcode: string, url: string, preloadMode: 'a
  * Releases the single reusable off-screen pre-warm `<video>` element so the hardware
  * decoder is immediately freed whenever an inline player starts or VideoRadar unmounts.
  */
-export function releasePrewarmedVideoElement(): void {
+export function cancelAllPrewarms(): void {
+  passiveWarmGeneration += 1;
   if (hoverDebounceTimer !== null && typeof window !== 'undefined') {
     window.clearTimeout(hoverDebounceTimer);
     hoverDebounceTimer = null;
   }
   pendingHoverShortcode = null;
+  if (activePassiveWarmCleanup) {
+    const cleanup = activePassiveWarmCleanup;
+    activePassiveWarmCleanup = null;
+    cleanup();
+  }
+}
+
+export function releasePrewarmedVideoElement(): void {
+  cancelAllPrewarms();
   activePrewarmShortcode = null;
   if (singletonPrewarmVideo) {
     releaseMediaElement(singletonPrewarmVideo);
@@ -426,8 +438,18 @@ export function warmTopVisibleR2Reels(reels: readonly PrewarmableReelLike[]): st
 
   if (targets.length === 0) return [];
 
+  // Cancel any prior passive metadata preload batch before starting a new one
+  passiveWarmGeneration += 1;
+  const myGeneration = passiveWarmGeneration;
+  if (activePassiveWarmCleanup) {
+    const prevCleanup = activePassiveWarmCleanup;
+    activePassiveWarmCleanup = null;
+    prevCleanup();
+  }
+
   void (async () => {
     for (const target of targets) {
+      if (passiveWarmGeneration !== myGeneration) break;
       await new Promise<void>((resolve) => {
         const tempVideo = document.createElement('video');
         tempVideo.muted = true;
@@ -440,11 +462,15 @@ export function warmTopVisibleR2Reels(reels: readonly PrewarmableReelLike[]): st
           if (finished) return;
           finished = true;
           window.clearTimeout(timer);
+          if (activePassiveWarmCleanup === done) {
+            activePassiveWarmCleanup = null;
+          }
           tempVideo.onloadedmetadata = null;
           tempVideo.onerror = null;
           releaseMediaElement(tempVideo);
           resolve();
         };
+        activePassiveWarmCleanup = done;
         const timer = window.setTimeout(done, 2_500);
         tempVideo.onloadedmetadata = done;
         tempVideo.onerror = done;

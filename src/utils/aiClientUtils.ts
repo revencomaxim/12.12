@@ -26,6 +26,8 @@ export const BYOK_GEMINI_KEY_STORAGE_KEY = 'youtumax_byok_gemini_key_v1';
 export const BYOK_GEMINI_KEY_HEADER = 'X-User-Gemini-Key';
 export const DEEP_REASONING_STORAGE_KEY = 'youtumax_deep_reasoning_v1';
 export const DEEP_REASONING_HEADER = 'X-AI-Deep-Reasoning';
+export const ACTIVE_PROFILE_ID_HEADER = 'X-Active-Profile-Id';
+export const VIRAL_PATTERN_MODE_HEADER = 'X-Viral-Pattern-Mode';
 export const USER_FRIENDLY_QUOTA_NOTICE =
   'High traffic right now—please try again in 20 seconds or add your own free Gemini key in Settings';
 
@@ -45,6 +47,8 @@ let activeDeepReasoning = false;
 let activeCreatorAIContext: CompiledAIContext | null = null;
 let activeVoiceDnaProfile: VoiceDnaProfile | null = null;
 let activeCreatorMemoryStore: CreatorMemoryStore | null = null;
+let activeRoutingProfileId = '';
+let activeRoutingViralPatternMode = 'respect_debate';
 let authTokenProvider: AuthTokenProvider | null = null;
 let currentRateLimitNotice: RateLimitNotice | null = null;
 const rateLimitListeners = new Set<RateLimitListener>();
@@ -136,6 +140,18 @@ export function getActiveCreatorMemory(): CreatorMemoryStore | null {
 
 export function getActiveVoiceDna(): VoiceDnaProfile | null {
   return activeVoiceDnaProfile;
+}
+
+export function setActiveProfileRoutingContext(params: {
+  profileId?: string | null;
+  viralPatternMode?: string | null;
+}): void {
+  if (typeof params.profileId === 'string') {
+    activeRoutingProfileId = params.profileId.trim().slice(0, 120);
+  }
+  if (typeof params.viralPatternMode === 'string' && params.viralPatternMode.trim()) {
+    activeRoutingViralPatternMode = params.viralPatternMode.trim();
+  }
 }
 
 export function setAiAuthTokenProvider(provider: AuthTokenProvider | null): void {
@@ -273,6 +289,8 @@ export function isAiApiEndpoint(url: string, method = 'GET'): boolean {
     '/api/google/',
     '/api/docs/',
     '/api/reels/universal-search',
+    '/api/admin/niche-learning',
+    '/api/niche-learning',
   ];
   if (nonAiPrefixes.some((prefix) => pathname.startsWith(prefix))) {
     return false;
@@ -473,6 +491,12 @@ export async function aiFetch(
     if (encodedMemory) {
       headers.set(CREATOR_MEMORY_HEADER, encodedMemory);
     }
+  }
+  if (!headers.has(ACTIVE_PROFILE_ID_HEADER) && activeRoutingProfileId) {
+    headers.set(ACTIVE_PROFILE_ID_HEADER, activeRoutingProfileId);
+  }
+  if (!headers.has(VIRAL_PATTERN_MODE_HEADER) && activeRoutingViralPatternMode) {
+    headers.set(VIRAL_PATTERN_MODE_HEADER, activeRoutingViralPatternMode);
   }
   if (!headers.has('Authorization') && authTokenProvider) {
     try {

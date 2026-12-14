@@ -25,9 +25,11 @@ import { aiFetch } from '../utils/aiClientUtils';
 import { ObsidianSelect } from './ObsidianSelect';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
 import {
+  cancelAllPrewarms,
   releasePrewarmedVideoElement,
   warmTopVisibleR2Reels,
 } from '../utils/videoPrewarmer';
+import { sanitizeForYouNicheSubtitle } from '../utils/reelToScriptDraft';
 import { lockWorkspaceBackgroundScroll } from '../utils/videoDetailsSheetUtils';
 import { OverlayPortal } from './OverlayPortal';
 import { ReelNativePlayerModal } from './ReelNativePlayerModal';
@@ -1364,62 +1366,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     selectedChannels,
   ]);
 
-  // 0-credit local Universal Search preview as user types (hidden once search is submitted)
-  useEffect(() => {
-    const trimmed = universalQuery.trim();
-    if (
-      trimmed.length < 2 ||
-      (activeMode === 'search' &&
-        activeSearchQuery &&
-        activeSearchQuery.trim().toLowerCase() === trimmed.toLowerCase())
-    ) {
-      setLocalPreview(null);
-      return;
-    }
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      void aiFetch('/api/reels/universal-search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          query: trimmed,
-          scope: universalScope,
-          min_views: parseNumericMinViews(minViews),
-          mode: 'local',
-          live: false,
-          localOnly: true,
-          previewOnly: true,
-          limit: SEARCH_PAGE_SIZE,
-        }),
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (cancelled || !data) return;
-          setLocalPreview({
-            query: trimmed,
-            cachedCount:
-              typeof data.total_matching === 'number'
-                ? data.total_matching
-                : typeof data.cached_count === 'number'
-                  ? data.cached_count
-                  : typeof data.cachedCount === 'number'
-                    ? data.cachedCount
-                    : Array.isArray(data.reels)
-                      ? data.reels.length
-                      : 0,
-          });
-        })
-        .catch(() => {
-          // Non-fatal preview
-        });
-    }, 280);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [universalQuery, universalScope, minViews, activeMode, activeSearchQuery]);
-
   const resetSearchWaterfallState = useCallback(
     (queryStr: string, scopeToUse: UniversalSearchScope) => {
       const parsed = detectUniversalSearchIntent(queryStr, scopeToUse);
@@ -1434,6 +1380,41 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     },
     []
   );
+
+  // Debounced live Universal Search (~260ms): cancels prior in-flight requests and renders live Reels directly in the Discover grid
+  useEffect(() => {
+    const trimmed = universalQuery.trim();
+    if (trimmed.length < 2) {
+      setLocalPreview(null);
+      return;
+    }
+    if (
+      activeMode === 'search' &&
+      activeSearchQuery &&
+      activeSearchQuery.trim().toLowerCase() === trimmed.toLowerCase()
+    ) {
+      setLocalPreview(null);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      searchOriginRef.current = 'universal';
+      setNewShortcodes({});
+      resetSearchWaterfallState(trimmed, universalScope);
+      pendingSearchFetchOptsRef.current = {
+        forceLive: true,
+        allowAutoLive: true,
+        livePage: 1,
+      };
+      setActiveTab('all');
+      setActiveMode('search');
+      setActiveSearchQuery(trimmed);
+    }, 260);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [universalQuery, universalScope, activeMode, activeSearchQuery, resetSearchWaterfallState]);
 
   const submitUniversalSearch = useCallback(
     (
@@ -1479,6 +1460,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   );
 
   const handleExitSearchMode = useCallback(() => {
+    searchAbortControllerRef.current?.abort();
+    searchRequestIdRef.current += 1;
+    cancelAllPrewarms();
     searchOriginRef.current = 'universal';
     pendingSearchFetchOptsRef.current = null;
     setActiveMode('feed');
@@ -1684,7 +1668,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const isSearchActive = activeMode === 'search' && Boolean(activeSearchQuery?.trim());
 
   const filteredReels = useMemo(() => {
-    if (isSearchActive) {
+    // In search mode (or while live search is debouncing), never client-filter 16 loaded cards into a false empty state
+    if (isSearchActive || universalQuery.trim().length >= 2) {
       return [...reels];
     }
     return filterReelsBySearchInput({
@@ -1704,10 +1689,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   useEffect(() => {
     if (isLoadingInitial || visibleReels.length === 0) return;
     warmTopVisibleR2Reels(visibleReels);
+    return () => {
+      cancelAllPrewarms();
+    };
   }, [isLoadingInitial, visibleReels]);
 
   useEffect(() => {
     return () => {
+      cancelAllPrewarms();
       releasePrewarmedVideoElement();
     };
   }, []);
@@ -2641,9 +2630,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 })}
               </div>
 
-              {feedPerspective === 'for_you' && activeNicheLabel.trim() && activeMode === 'feed' && (
-                <span className="font-mono text-[11px] text-[#8D99A6] truncate max-w-[240px] sm:max-w-[340px]">
-                  {activeNicheLabel}
+              {feedPerspective === 'for_you' && activeMode === 'feed' && (
+                <span
+                  data-testid="videoradar-for-you-niche-label"
+                  className="font-mono text-[11px] text-[#8D99A6] truncate max-w-[260px] sm:max-w-[380px]"
+                >
+                  {sanitizeForYouNicheSubtitle(activeNicheLabel)}
                 </span>
               )}
             </div>

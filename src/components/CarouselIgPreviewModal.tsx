@@ -53,7 +53,8 @@ export const CarouselIgPreviewModal: React.FC<CarouselIgPreviewModalProps> = ({
   initialSlideIndex = 0,
   creatorHandle,
 }) => {
-  const displayHandle = (creatorHandle || 'yourhandle').replace(/^@/, '').trim() || 'yourhandle';
+  const displayHandle =
+    (creatorHandle || '').replace(/^@/, '').trim() || 'creator';
   const [previewMode, setPreviewMode] = useState<'feed-swipe' | 'profile-grid'>('feed-swipe');
   const [gridCropMode, setGridCropMode] = useState<'3:4' | '1:1'>('3:4');
   const [slideIdx, setSlideIdx] = useState(initialSlideIndex);

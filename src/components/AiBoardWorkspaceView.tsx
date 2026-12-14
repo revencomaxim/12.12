@@ -1885,7 +1885,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           {toastMsg && (
             <div
               role="status"
-              className={`pointer-events-none fixed bottom-16 right-4 ${LAYER_CLASS.TOAST_TOOLTIP} px-3.5 py-1.5 rounded-full border border-[var(--ab-accent)] shadow-lg text-xs font-medium whitespace-nowrap`}
+              className="pointer-events-none fixed bottom-20 right-5 z-[85] px-3.5 py-1.5 rounded-full border border-[var(--ab-accent)] shadow-lg text-xs font-medium whitespace-nowrap"
               style={{ backgroundColor: 'var(--ab-surface)', color: 'var(--ab-accent)' }}
             >
               {toastMsg}
@@ -1895,14 +1895,14 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             data-tour="strategy-board-stage"
             className="relative flex-1 min-w-0 min-h-0 flex overflow-hidden"
           >
-          {/* Desktop Top-Left Board Identity & Utility Pill (Safe-Zone: clears Brand Pill, Top-Center & Top-Right) */}
+          {/* Desktop Top-Left Board Identity & Utility Pill (Safe-Zone: clears Left Dock, Brand Pill, Top-Center & Top-Right on one clean row) */}
           <div
             data-testid="aiboard-desktop-floating-bar"
             onPointerDown={(e) => e.stopPropagation()}
-            className={`hidden md:flex items-center gap-1 p-1 rounded-2xl absolute z-30 ${
+            className={`hidden md:flex flex-nowrap items-center gap-1 p-1 rounded-2xl absolute z-30 shrink-0 whitespace-nowrap ${
               isBoardFullscreen
                 ? 'top-3 left-5 max-w-[275px]'
-                : 'md:top-[62px] md:left-5 md:max-w-[248px] xl:top-3 xl:left-[164px] xl:max-w-[275px]'
+                : 'md:top-[62px] md:left-[140px] md:max-w-[248px] xl:top-3 xl:left-[164px] xl:max-w-[275px]'
             } ${glassPillClasses}`}
           >
             {section !== 'canvas' && (
@@ -2235,79 +2235,6 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
             </div>
           </div>
 
-          {/* Desktop Bottom-Left Corner Folders Launcher + Mouse-Wheel Rotational Carousel */}
-          {section === 'canvas' && (
-            <AiBoardFoldersWheel
-              folders={folders}
-              boards={activeBoards}
-              activeBoardId={activeBoard?.id}
-              selectedFolderId={selectedFolderId}
-              themeMode={themeMode}
-              isBoardFullscreen={isBoardFullscreen}
-              onSelectFolder={setSelectedFolderId}
-              onSelectBoard={(boardId) => {
-                onSelectBoard(boardId);
-                setSection('canvas');
-              }}
-              onCreateBoard={(folderId) => handleCreateBlankBoard(folderId)}
-              onCreateFolder={onCreateFolder}
-              onRenameFolder={onRenameFolder}
-              onDeleteFolder={onDeleteFolder}
-            />
-          )}
-
-          {/* Desktop Bottom-Right Option A Floating Glass Library Pill (Boards | Prompts | Vault | Templates) */}
-          {section === 'canvas' && (
-            <AiBoardLibraryDock
-              themeMode={themeMode}
-              compact={desktopAgentOpen}
-              boards={boards}
-              activeBoardId={activeBoard?.id}
-              folders={folders}
-              selectedFolderId={selectedFolderId}
-              customPrompts={customPrompts}
-              vaultItems={vaultItems}
-              ideaNotes={ideaNotes}
-              scripts={scripts}
-              customTemplates={customTemplates}
-              onSelectBoard={(boardId) => {
-                onSelectBoard(boardId);
-                setSection('canvas');
-              }}
-              onCreateBoard={(folderId) => handleCreateBlankBoard(folderId)}
-              onLaunchFiveStepSystem={handleLaunchFiveStepSystem}
-              onRenameBoard={(boardId, nextTitle) => {
-                onUpdateBoard(boardId, (prev) => ({
-                  ...prev,
-                  title: nextTitle,
-                  updatedAt: new Date().toISOString(),
-                }));
-              }}
-              onMoveBoardToFolder={(boardId, folderId) => {
-                onUpdateBoard(boardId, (prev) => ({
-                  ...prev,
-                  folderId,
-                  updatedAt: new Date().toISOString(),
-                }));
-              }}
-              onTogglePinBoard={handleTogglePinBoard}
-              onToggleArchiveBoard={handleToggleArchiveBoard}
-              onSoftDeleteBoard={handleSoftDeleteBoard}
-              onRestoreBoard={handleRestoreBoard}
-              onDeleteBoardPermanently={onDeleteBoard}
-              onAddPromptAsNode={handleAddPromptAsCanvasNode}
-              onRunPromptInAgent={handleRunPromptInChat}
-              onSaveCustomPrompt={handleSaveCustomPromptUnified}
-              onDeleteCustomPrompt={handleDeleteCustomPromptUnified}
-              onDropVaultItemToCanvas={handleDropVaultItemOnBoard}
-              onDropQuickNoteToCanvas={handleDropQuickNoteToBoard}
-              onDropScriptToCanvas={handleDropScriptToBoard}
-              onLaunchTemplate={handleLaunchTemplate}
-              onSaveCurrentBoardAsTemplate={handleSaveBoardAsTemplate}
-              onDeleteCustomTemplate={deleteCustomTemplate}
-            />
-          )}
-
           {section === 'canvas' && activeBoard && activeBrand && (
             <AiBoardCanvas
               board={activeBoard}
@@ -2385,6 +2312,77 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               }}
               onRetryInspirationAnalysis={onRetryInspirationAnalysis}
               externalSearchToggleRequest={canvasSearchToggleReq}
+              bottomLeftSlot={
+                <AiBoardFoldersWheel
+                  embeddedInBottomBar
+                  folders={folders}
+                  boards={activeBoards}
+                  activeBoardId={activeBoard?.id}
+                  selectedFolderId={selectedFolderId}
+                  themeMode={themeMode}
+                  isBoardFullscreen={isBoardFullscreen}
+                  onSelectFolder={setSelectedFolderId}
+                  onSelectBoard={(boardId) => {
+                    onSelectBoard(boardId);
+                    setSection('canvas');
+                  }}
+                  onCreateBoard={(folderId) => handleCreateBlankBoard(folderId)}
+                  onCreateFolder={onCreateFolder}
+                  onRenameFolder={onRenameFolder}
+                  onDeleteFolder={onDeleteFolder}
+                />
+              }
+              bottomRightSlot={
+                <AiBoardLibraryDock
+                  embeddedInBottomBar
+                  themeMode={themeMode}
+                  compact={desktopAgentOpen}
+                  boards={boards}
+                  activeBoardId={activeBoard?.id}
+                  folders={folders}
+                  selectedFolderId={selectedFolderId}
+                  customPrompts={customPrompts}
+                  vaultItems={vaultItems}
+                  ideaNotes={ideaNotes}
+                  scripts={scripts}
+                  customTemplates={customTemplates}
+                  onSelectBoard={(boardId) => {
+                    onSelectBoard(boardId);
+                    setSection('canvas');
+                  }}
+                  onCreateBoard={(folderId) => handleCreateBlankBoard(folderId)}
+                  onLaunchFiveStepSystem={handleLaunchFiveStepSystem}
+                  onRenameBoard={(boardId, nextTitle) => {
+                    onUpdateBoard(boardId, (prev) => ({
+                      ...prev,
+                      title: nextTitle,
+                      updatedAt: new Date().toISOString(),
+                    }));
+                  }}
+                  onMoveBoardToFolder={(boardId, folderId) => {
+                    onUpdateBoard(boardId, (prev) => ({
+                      ...prev,
+                      folderId,
+                      updatedAt: new Date().toISOString(),
+                    }));
+                  }}
+                  onTogglePinBoard={handleTogglePinBoard}
+                  onToggleArchiveBoard={handleToggleArchiveBoard}
+                  onSoftDeleteBoard={handleSoftDeleteBoard}
+                  onRestoreBoard={handleRestoreBoard}
+                  onDeleteBoardPermanently={onDeleteBoard}
+                  onAddPromptAsNode={handleAddPromptAsCanvasNode}
+                  onRunPromptInAgent={handleRunPromptInChat}
+                  onSaveCustomPrompt={handleSaveCustomPromptUnified}
+                  onDeleteCustomPrompt={handleDeleteCustomPromptUnified}
+                  onDropVaultItemToCanvas={handleDropVaultItemOnBoard}
+                  onDropQuickNoteToCanvas={handleDropQuickNoteToBoard}
+                  onDropScriptToCanvas={handleDropScriptToBoard}
+                  onLaunchTemplate={handleLaunchTemplate}
+                  onSaveCurrentBoardAsTemplate={handleSaveBoardAsTemplate}
+                  onDeleteCustomTemplate={deleteCustomTemplate}
+                />
+              }
             />
           )}
 

@@ -522,10 +522,10 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
       {!focusMode && (
         <header
           data-testid="storyboard-studio-header"
-          className="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 sm:px-4 py-2 bg-[#090F13] border-b border-[#1A2830]"
+          className="shrink-0 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 px-3 sm:px-4 py-2 bg-[#090F13] border-b border-[#1A2830]"
         >
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <span className="hidden md:inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-[#2BB3C0] whitespace-nowrap shrink-0">
+          <div className="flex flex-wrap md:flex-nowrap items-center gap-2 min-w-0 flex-1">
+            <span className="hidden lg:inline-block font-mono text-[10px] uppercase tracking-[0.14em] text-[#2BB3C0] whitespace-nowrap shrink-0">
               Storyboard
             </span>
             {activeBoard ? (
@@ -533,12 +533,13 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                 <input
                   type="text"
                   aria-label="Production board title"
+                  title={activeBoard.title}
                   value={activeBoard.title}
                   onChange={(e) => commitBoardUpdate({ title: e.target.value })}
-                  className="min-w-[120px] w-[160px] sm:w-[190px] xl:w-[220px] font-display text-sm sm:text-base font-bold text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-[#24353F] focus:border-[#2BB3C0] focus:outline-none truncate"
+                  className="min-w-[100px] w-[160px] sm:w-[190px] md:w-auto md:flex-1 md:max-w-[260px] xl:max-w-[340px] font-display text-sm sm:text-base font-bold text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-[#24353F] focus:border-[#2BB3C0] focus:outline-none truncate"
                 />
                 {boards.length > 1 && (
-                  <div className="hidden lg:block w-[164px] shrink-0">
+                  <div className="hidden xl:block w-[164px] shrink-0">
                     <ObsidianSelect
                       ariaLabel="Switch production board"
                       data-testid="header-board-switcher"
@@ -599,10 +600,11 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenLinkedScript(activeBoard.linkedScriptId!)}
-                    className="hidden xl:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono text-[#2BB3C0] bg-[#0D161C] border border-[#2BB3C0]/35 hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap shrink-0"
+                    title="Open linked script in Script Studio"
+                    className="hidden md:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-mono text-[#2BB3C0] bg-[#0D161C] border border-[#2BB3C0]/35 hover:border-[#2BB3C0] rounded cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <FileText className="w-3 h-3" aria-hidden="true" />
-                    Linked Script
+                    <FileText className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Linked Script</span>
                   </button>
                 )}
               </>
@@ -614,7 +616,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
           </div>
 
           {activeBoard && (
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap md:flex-nowrap items-center gap-1.5 shrink-0">
               {studioSubView === 'canvas' && (
                 <button
                   type="button"

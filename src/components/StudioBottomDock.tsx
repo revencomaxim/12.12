@@ -67,7 +67,7 @@ export function StudioBottomDock<TId extends string>({
       data-dock-variant={variant}
       className={
         isContainedFloating
-          ? `shrink-0 flex flex-col bg-[#080E12] border-t border-[#1D2B34] shadow-[0_-12px_32px_rgba(0,0,0,0.45)] z-20 md:bg-transparent md:border-t-0 md:shadow-none md:items-center md:px-4 md:pt-1 md:pb-4 md:z-30 ${className}`
+          ? `shrink-0 w-full max-w-full flex flex-col bg-[#080E12] border-t border-[#1D2B34] shadow-[0_-12px_32px_rgba(0,0,0,0.45)] z-20 md:bg-transparent md:border-t-0 md:shadow-none md:items-center md:px-2 xl:px-4 md:pt-1 md:pb-4 md:z-30 ${className}`
           : isFloatingPill
             ? `shrink-0 flex flex-col bg-[#080E12] border-t border-[#1D2B34] shadow-[0_-12px_32px_rgba(0,0,0,0.45)] z-20 md:fixed md:bottom-4 md:left-1/2 md:-translate-x-1/2 md:z-30 md:bg-transparent md:border-t-0 md:shadow-none md:items-center md:pointer-events-none md:max-w-[min(92vw,960px)] ${className}`
             : `shrink-0 flex flex-col bg-[#080E12] border-t border-[#1D2B34] shadow-[0_-12px_32px_rgba(0,0,0,0.45)] z-20 ${className}`
@@ -163,7 +163,7 @@ export function StudioBottomDock<TId extends string>({
         aria-label="Studio tool compartments"
         className={
           isFloatingPill
-            ? 'flex items-stretch overflow-x-auto no-scrollbar lg:justify-center px-1 sm:px-3 bg-[#070C10] md:pointer-events-auto md:inline-flex md:items-center md:justify-start md:gap-1 md:max-w-full md:px-2 md:py-1.5 md:rounded-2xl md:bg-[#0D1016]/90 md:backdrop-blur-xl md:border md:border-white/[0.09] md:shadow-[0_16px_48px_rgba(0,0,0,0.65)]'
+            ? 'flex items-stretch overflow-x-auto no-scrollbar lg:justify-center px-1 sm:px-3 bg-[#070C10] md:pointer-events-auto md:inline-flex md:items-center md:justify-start md:gap-0.5 xl:gap-1 md:max-w-full md:px-1.5 xl:px-2 md:py-1.5 md:rounded-2xl md:bg-[#0D1016]/90 md:backdrop-blur-xl md:border md:border-white/[0.09] md:shadow-[0_16px_48px_rgba(0,0,0,0.65)]'
             : 'flex items-stretch overflow-x-auto no-scrollbar lg:justify-center px-1 sm:px-3 bg-[#070C10]'
         }
       >
@@ -185,7 +185,7 @@ export function StudioBottomDock<TId extends string>({
               title={`${item.label} — ${item.subtitle}`}
               className={
                 isFloatingPill
-                  ? `relative flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1.5 min-w-[58px] sm:min-w-[74px] md:min-w-0 min-h-[48px] sm:min-h-[54px] md:min-h-[38px] px-2 sm:px-2.5 md:px-3 py-1.5 sm:py-2 md:py-1.5 border-t-2 md:border-t md:border md:rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  ? `relative flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1 xl:gap-1.5 min-w-[58px] sm:min-w-[74px] md:min-w-0 min-h-[48px] sm:min-h-[54px] md:min-h-[36px] px-2 sm:px-2.5 md:px-2 lg:px-2.5 xl:px-3.5 py-1.5 sm:py-2 md:py-1.5 border-t-2 md:border-t md:border md:rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isActive
                         ? `${activeColor} md:bg-[#F59E0B]/16 md:border-[#F59E0B]/40 md:text-[#F59E0B] md:shadow-[0_0_14px_rgba(245,158,11,0.16)]`
                         : 'border-t-transparent md:border-transparent text-[#8CA0AC] md:text-[#A1A1AA] hover:text-[#E2EBEE] md:hover:text-[#F8FAFC] hover:bg-[#0E171D] md:hover:bg-white/[0.06] md:hover:border-white/[0.08]'
@@ -212,7 +212,7 @@ export function StudioBottomDock<TId extends string>({
                   />
                 )}
               </span>
-              <span className="text-[10px] sm:text-[11px] md:text-xs font-medium tracking-[0.02em] leading-none whitespace-nowrap shrink-0">
+              <span className="text-[10px] sm:text-[11px] md:text-[11px] xl:text-xs font-medium tracking-[0.02em] leading-none whitespace-nowrap shrink-0">
                 {item.label}
               </span>
               {item.badge !== undefined && item.badge !== null && item.badge !== '' && (

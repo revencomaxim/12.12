@@ -85,6 +85,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
   );
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTargetState | null>(null);
+  const [hoveredDockId, setHoveredDockId] = useState<FloatingDockItemId | null>(null);
 
   const handleDragStart = useCallback(
     (e: React.DragEvent<HTMLButtonElement>, group: DockPillGroup, id: FloatingDockItemId) => {
@@ -219,8 +220,17 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
           data-testid={`floating-dock-${id}`}
           aria-label={item.label}
           aria-current={isActive ? 'page' : undefined}
-          onClick={() => onSelectDockItem(id)}
-          onDragStart={(e) => handleDragStart(e, group, id)}
+          onMouseEnter={() => setHoveredDockId(id)}
+          onMouseLeave={() => setHoveredDockId((cur) => (cur === id ? null : cur))}
+          onClick={(e) => {
+            setHoveredDockId(null);
+            e.currentTarget.blur();
+            onSelectDockItem(id);
+          }}
+          onDragStart={(e) => {
+            setHoveredDockId(null);
+            handleDragStart(e, group, id);
+          }}
           onDragEnd={handleDragEnd}
           className={`relative w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
             isDraggingThis
@@ -244,15 +254,15 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
           )}
         </button>
 
-        {/* Right-Side Hover Label Pill — primary tooltips clear secondary dock cleanly (left >= 135px) */}
-        {!isDraggingAny && (
+        {/* Right-Side Hover Label Pill — active pointer hover only, immediately dismissed on click/leave */}
+        {!isDraggingAny && hoveredDockId === id && (
           <div
             role="tooltip"
             className={`pointer-events-none absolute ${
               group === 'primary'
                 ? 'left-[calc(100%+78px)]'
                 : 'left-[calc(100%+14px)]'
-            } top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs font-medium text-[#F8FAFC] shadow-2xl whitespace-nowrap opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-within:opacity-100 group-focus-within:translate-x-0 transition-all duration-150`}
+            } top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs font-medium text-[#F8FAFC] shadow-2xl whitespace-nowrap transition-opacity duration-100`}
           >
             {item.label}
             {id === 'pipeline' && dueReminderCount > 0 && (

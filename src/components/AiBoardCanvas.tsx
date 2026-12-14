@@ -113,6 +113,7 @@ import {
   buildMindmapNodesAndEdges,
   computeAutoCardHeight,
   computeBoardFitViewport,
+  ensureBoardDesktopSafeViewport,
   ensureBoardTopClearanceViewport,
   hasExceededDragThreshold,
   computeCanvasRenderEdges,
@@ -228,6 +229,8 @@ interface AiBoardCanvasProps {
   onFocusEmbeddedAgent?: () => void;
   onRetryInspirationAnalysis?: () => void;
   externalSearchToggleRequest?: number;
+  bottomLeftSlot?: React.ReactNode;
+  bottomRightSlot?: React.ReactNode;
 }
 
 type InteractionMode = 'select' | 'pan';
@@ -498,6 +501,8 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
   onFocusEmbeddedAgent,
   onRetryInspirationAnalysis,
   externalSearchToggleRequest = 0,
+  bottomLeftSlot,
+  bottomRightSlot,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1144,27 +1149,39 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
     initialGroupIds: string[];
   } | null>(null);
 
-  const viewport = ensureBoardTopClearanceViewport(board.viewport);
+  const isDesktopCanvas =
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
+  const viewport = ensureBoardDesktopSafeViewport(board.viewport, {
+    isDesktop: isDesktopCanvas,
+    isBoardFullscreen,
+  });
   const chatNodes = useMemo(() => board.nodes.filter((n) => n.kind === 'chat'), [board.nodes]);
   const sourceNodes = useMemo(() => board.nodes.filter((n) => n.kind !== 'chat'), [board.nodes]);
 
-  // Migrate untouched legacy default board viewports (y <= 36) once per board switch
-  // so top canvas nodes never render clipped behind the top-center header / AI Helper chrome.
+  // Migrate untouched legacy default board viewports once per board switch
+  // so top & left canvas nodes never render clipped behind top chrome or left floating dock.
   const migratedBoardViewportRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const vp = board.viewport;
     if (!vp) return;
     if (migratedBoardViewportRef.current.has(board.id)) return;
-    if ((vp.x === 40 || vp.x === 56) && vp.y <= 36) {
+    const isDesktopNow = typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
+    const needsTopFix = (vp.x === 40 || vp.x === 56) && vp.y <= 36;
+    const needsLeftDockFix =
+      isDesktopNow && !isBoardFullscreen && (vp.x === 40 || vp.x === 56) && vp.y === 104;
+    if (needsTopFix || needsLeftDockFix) {
       migratedBoardViewportRef.current.add(board.id);
       onChangeBoardRef.current((prev) => ({
         ...prev,
-        viewport: ensureBoardTopClearanceViewport(prev.viewport),
+        viewport: ensureBoardDesktopSafeViewport(prev.viewport, {
+          isDesktop: isDesktopNow,
+          isBoardFullscreen,
+        }),
       }));
     } else {
       migratedBoardViewportRef.current.add(board.id);
     }
-  }, [board.id, board.viewport]);
+  }, [board.id, board.viewport, isBoardFullscreen]);
 
   useEffect(() => {
     if (pendingPrompt) setMobileTab('chat');
@@ -3568,7 +3585,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
             className={`ab-toolbar hidden md:flex flex-col absolute ${
               isBoardFullscreen
                 ? 'top-[62px] left-5'
-                : 'md:top-[114px] md:left-5 xl:top-[62px] xl:left-[164px]'
+                : 'md:top-[110px] md:left-[140px] xl:top-[62px] xl:left-[164px]'
             } z-40 w-72 rounded-2xl border overflow-hidden ${canvasGlassClass}`}
           >
             <div className="flex items-center gap-2 px-3 py-2 border-b border-white/[0.08]">
@@ -5927,15 +5944,24 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 </div>
               </div>
 
-              {/* Desktop Centered Bottom Floating Glass Toolbox Pill (>= 768px) */}
+              {/* Unified Desktop Bottom Control Bar (>= 768px): Folders | Centered Toolbox | Board Library — zero collision at 961px & 1440px */}
               <div
-                ref={desktopToolbarWrapperRef}
-                data-testid="canvas-tool-strip"
-                data-tools-size={toolsSize}
-                onPointerDown={(e) => e.stopPropagation()}
-                onWheel={(e) => e.stopPropagation()}
-                className={`ab-toolbar hidden md:flex items-center gap-1 absolute bottom-5 left-1/2 -translate-x-1/2 z-30 rounded-2xl border px-2 py-1.5 select-none ${canvasGlassClass}`}
+                data-testid="aiboard-unified-bottom-bar"
+                className={`hidden md:flex items-end justify-between gap-1.5 xl:gap-3 pointer-events-none absolute inset-x-0 bottom-3.5 xl:bottom-5 z-30 pr-3 xl:pr-5 ${
+                  isBoardFullscreen ? 'pl-3 xl:pl-5' : 'pl-[136px] xl:pl-[140px]'
+                }`}
               >
+                <div className="flex items-end shrink-0">{bottomLeftSlot}</div>
+
+                {/* Desktop Centered Bottom Floating Glass Toolbox Pill (>= 768px) */}
+                <div
+                  ref={desktopToolbarWrapperRef}
+                  data-testid="canvas-tool-strip"
+                  data-tools-size={toolsSize}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onWheel={(e) => e.stopPropagation()}
+                  className={`ab-toolbar pointer-events-auto flex items-center gap-0.5 xl:gap-1 rounded-2xl border px-1.5 xl:px-2 py-1 xl:py-1.5 select-none shrink-0 ${canvasGlassClass}`}
+                >
                 {primaryDesktopTools.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -5947,7 +5973,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                           aria-pressed={item.active}
                           data-testid={item.testId}
                           onClick={item.onClick}
-                          className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+                          className={`w-[26px] h-7 xl:w-8 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
                             item.active
                               ? activeToolClass
                               : item.accent
@@ -5957,11 +5983,11 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                                 : idleToolClass
                           }`}
                         >
-                          <Icon className="w-4 h-4 shrink-0 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
+                          <Icon className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
                         </button>
                         <div
                           role="tooltip"
-                          className={`pointer-events-none absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 z-50 px-2.5 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-150 ${
+                          className={`pointer-events-none absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 z-50 px-2.5 py-1 rounded-lg border text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 ${
                             isLightTheme
                               ? 'bg-white/95 border-slate-900/12 text-slate-900 shadow-lg'
                               : 'bg-[#0B0D10]/95 border-white/[0.12] text-[#F8FAFC] shadow-2xl'
@@ -5976,7 +6002,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                         </div>
                       </div>
                       {item.dividerAfter && (
-                        <div className={`w-px h-5 mx-0.5 shrink-0 ${dividerColor}`} aria-hidden="true" />
+                        <div className={`w-px h-4 xl:h-5 mx-0.5 shrink-0 ${dividerColor}`} aria-hidden="true" />
                       )}
                     </React.Fragment>
                   );
@@ -5990,11 +6016,11 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     aria-label="More board tools"
                     aria-expanded={moreToolsOpen}
                     onClick={() => setMoreToolsOpen((o) => !o)}
-                    className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+                    className={`w-[26px] h-7 xl:w-8 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
                       moreToolsOpen ? activeToolClass : idleToolClass
                     }`}
                   >
-                    <Plus className="w-4 h-4 shrink-0 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
+                    <Plus className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
                   </button>
                   {!moreToolsOpen && (
                     <div
@@ -6133,7 +6159,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 </div>
 
                 {/* Hairline Divider + Compact Undo / Redo */}
-                <div className={`w-px h-5 mx-0.5 shrink-0 ${dividerColor}`} aria-hidden="true" />
+                <div className={`w-px h-4 xl:h-5 mx-0.5 shrink-0 ${dividerColor}`} aria-hidden="true" />
                 <div className="relative group shrink-0">
                   <button
                     type="button"
@@ -6141,7 +6167,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     disabled={undoStack.length === 0}
                     aria-label="Undo"
                     onClick={handleUndo}
-                    className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default transition-colors ${idleToolClass}`}
+                    className={`w-[26px] h-7 xl:w-8 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default transition-colors ${idleToolClass}`}
                   >
                     <Undo2 className="w-3.5 h-3.5 transition-transform duration-150 group-hover:scale-110" />
                   </button>
@@ -6163,7 +6189,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     disabled={redoStack.length === 0}
                     aria-label="Redo"
                     onClick={handleRedo}
-                    className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default transition-colors ${idleToolClass}`}
+                    className={`w-[26px] h-7 xl:w-8 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default transition-colors ${idleToolClass}`}
                   >
                     <Redo2 className="w-3.5 h-3.5 transition-transform duration-150 group-hover:scale-110" />
                   </button>
@@ -6180,14 +6206,14 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 </div>
 
                 {/* Hairline Divider + Compact Zoom - / % / + / Fit */}
-                <div className={`w-px h-5 mx-0.5 shrink-0 ${dividerColor}`} aria-hidden="true" />
-                <div className="flex items-center gap-0.5 font-mono text-[11px] tabular-nums shrink-0">
+                <div className={`w-px h-4 xl:h-5 mx-0.5 shrink-0 ${dividerColor}`} aria-hidden="true" />
+                <div className="flex items-center gap-0.5 font-mono text-[10px] xl:text-[11px] tabular-nums shrink-0">
                   <div className="relative group">
                     <button
                       type="button"
                       aria-label="Zoom out"
                       onClick={() => handleZoomBy(-0.12)}
-                      className={`w-7 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${idleToolClass}`}
+                      className={`w-6 h-7 xl:w-7 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${idleToolClass}`}
                     >
                       <ZoomOut className="w-3.5 h-3.5 transition-transform duration-150 group-hover:scale-110" />
                     </button>
@@ -6207,7 +6233,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     aria-label="Fit board to view"
                     title="Reset & Fit View (1)"
                     onClick={() => handleFitViewport()}
-                    className={`px-1.5 h-8 min-w-[40px] rounded-xl border text-center cursor-pointer transition-colors ${idleToolClass}`}
+                    className={`px-1 xl:px-1.5 h-7 xl:h-8 min-w-[34px] xl:min-w-[40px] rounded-xl border text-center cursor-pointer transition-colors ${idleToolClass}`}
                   >
                     {Math.round(viewport.zoom * 100)}%
                   </button>
@@ -6216,7 +6242,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       type="button"
                       aria-label="Zoom in"
                       onClick={() => handleZoomBy(0.12)}
-                      className={`w-7 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${idleToolClass}`}
+                      className={`w-6 h-7 xl:w-7 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${idleToolClass}`}
                     >
                       <ZoomIn className="w-3.5 h-3.5 transition-transform duration-150 group-hover:scale-110" />
                     </button>
@@ -6236,7 +6262,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                       type="button"
                       aria-label="Fit board to view"
                       onClick={() => handleFitViewport()}
-                      className={`w-8 h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${idleToolClass}`}
+                      className={`w-[26px] h-7 xl:w-8 xl:h-8 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${idleToolClass}`}
                     >
                       <Maximize2 className="w-3.5 h-3.5 transition-transform duration-150 group-hover:scale-110" />
                     </button>
@@ -6252,6 +6278,9 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     </div>
                   </div>
                 </div>
+                </div>
+
+                <div className="flex items-end justify-end shrink-0">{bottomRightSlot}</div>
               </div>
             </>
           );

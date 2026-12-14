@@ -546,15 +546,15 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               )}
             </div>
 
-            {/* Top-right Action Buttons */}
-            <div className="flex md:flex-wrap items-center justify-end gap-1 shrink-0 md:max-w-[122px] min-[1560px]:max-w-none pointer-events-auto">
+            {/* Top-right Action Buttons (mobile keeps all 4; desktop keeps compact Vault + LinkToAgent here so + Board & Hide never collide) */}
+            <div className="flex items-center justify-end gap-1 shrink-0 pointer-events-auto">
               <button
                 type="button"
-                data-testid={`videoradar-skip-btn-${reel.shortcode}`}
+                data-testid={`videoradar-skip-btn-mobile-${reel.shortcode}`}
                 onClick={(e) => onSkipReel(e, reel)}
                 aria-label={`Hide and skip ${reel.title}`}
                 title="Hide / Skip"
-                className="inline-flex md:hidden md:group-hover:inline-flex md:group-focus-within:inline-flex items-center justify-center w-7 h-7 rounded-[6px] border bg-[#0B0E11]/85 border-[#222B35] text-[#8D99A6] hover:text-[#E04F4F] hover:border-[#E04F4F]/60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity duration-[120ms] cursor-pointer shrink-0"
+                className="inline-flex md:hidden items-center justify-center w-7 h-7 rounded-[6px] border bg-[#0B0E11]/85 border-[#222B35] text-[#8D99A6] hover:text-[#E04F4F] hover:border-[#E04F4F]/60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity duration-[120ms] cursor-pointer shrink-0"
               >
                 <EyeOff className="w-3.5 h-3.5" />
               </button>
@@ -578,7 +578,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               <button
                 type="button"
                 onClick={(e) => onQuickAddToBoard(e, reel)}
-                className={`inline-flex items-center px-2 md:px-1.5 h-7 rounded-[6px] border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
+                className={`inline-flex md:hidden items-center px-2 h-7 rounded-[6px] border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
                   isAddedToBoard
                     ? 'bg-[#123138] border-[#38B27A] text-[#38B27A]'
                     : 'bg-[#0B0E11]/85 border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
@@ -644,6 +644,34 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 {formatOutlierMultiplier(reel.outlier_score)}
               </span>
             </div>
+          </div>
+
+          {/* Desktop Non-Overlapping Quick Actions Row: + Board | Hide and skip */}
+          <div className="hidden md:flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-white/[0.06]">
+            <button
+              type="button"
+              data-testid={`videoradar-add-board-btn-${reel.shortcode}`}
+              onClick={(e) => onQuickAddToBoard(e, reel)}
+              className={`inline-flex items-center justify-center px-2.5 h-7 rounded-md border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
+                isAddedToBoard
+                  ? 'bg-[#123138] border-[#38B27A] text-[#38B27A]'
+                  : 'bg-[#0B0E11] border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
+              }`}
+            >
+              {isAddedToBoard ? '✓ Board' : '+ Board'}
+            </button>
+
+            <button
+              type="button"
+              data-testid={`videoradar-skip-btn-${reel.shortcode}`}
+              onClick={(e) => onSkipReel(e, reel)}
+              aria-label={`Hide and skip ${reel.title}`}
+              title="Hide and skip"
+              className="inline-flex items-center gap-1.5 px-2 h-7 rounded-md border border-white/[0.08] bg-[#0B0E11] text-[11px] font-medium text-[#8D99A6] hover:text-[#E04F4F] hover:border-[#E04F4F]/50 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0"
+            >
+              <EyeOff className="w-3 h-3 shrink-0" />
+              <span>Hide</span>
+            </button>
           </div>
 
           {/* 3-Button Card Footer: Save | Adapt in Studio | Details */}
