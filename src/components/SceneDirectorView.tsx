@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { aiFetch } from '../utils/aiClientUtils';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
@@ -44,7 +44,9 @@ import {
   resolveFullscreenShortcutAction,
   resolveWorkspaceFullscreenClasses,
 } from '../utils/viewportUtils';
-import { GymMonochrome3DMap } from './GymMonochrome3DMap';
+const GymMonochrome3DMap = React.lazy(() =>
+  import('./GymMonochrome3DMap').then((mod) => ({ default: mod.GymMonochrome3DMap }))
+);
 import { StudioBottomDock, StudioDockItem } from './StudioBottomDock';
 import { SceneDirectorDockPanels } from './SceneDirectorDockPanels';
 import { OnSetChecklistModal } from './OnSetChecklistModal';
@@ -606,21 +608,29 @@ export const SceneDirectorView: React.FC<SceneDirectorViewProps> = ({
           </div>
         )}
 
-        <GymMonochrome3DMap
-          fillContainer
-          location={activeLocation}
-          shots={activePlan?.shots || []}
-          selectedZoneId={selectedZoneId}
-          selectedShotId={selectedShot?.id || null}
-          onSelectZone={setSelectedZoneId}
-          onSelectShot={(shotId) => {
-            setSelectedShotId(shotId);
-            const found = activePlan?.shots.find((s) => s.id === shotId);
-            if (found) setSelectedZoneId(found.zoneId);
-          }}
-          onToggleShotFilmed={handleToggleShotFilmed}
-          onAddShotInZone={handleAddShotInZone}
-        />
+        <Suspense
+          fallback={
+            <div className="w-full h-full min-h-[360px] flex items-center justify-center bg-[#090F13] text-xs font-mono text-[#7D939E]">
+              Loading 3D studio map...
+            </div>
+          }
+        >
+          <GymMonochrome3DMap
+            fillContainer
+            location={activeLocation}
+            shots={activePlan?.shots || []}
+            selectedZoneId={selectedZoneId}
+            selectedShotId={selectedShot?.id || null}
+            onSelectZone={setSelectedZoneId}
+            onSelectShot={(shotId) => {
+              setSelectedShotId(shotId);
+              const found = activePlan?.shots.find((s) => s.id === shotId);
+              if (found) setSelectedZoneId(found.zoneId);
+            }}
+            onToggleShotFilmed={handleToggleShotFilmed}
+            onAddShotInZone={handleAddShotInZone}
+          />
+        </Suspense>
       </div>
 
       {/* CapCut-Style Bottom Categorized Tool Dock */}
