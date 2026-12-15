@@ -588,7 +588,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     [userId, activeProfileId]
   );
 
-  // Strictly invalidate prior profile's VideoRadar feed cache, saved topics, and active niche on (userId, activeProfileId) switch
+  const [trainedShortcodes, setTrainedShortcodes] = useState<Record<string, boolean>>({});
+  const [trainingShortcodes, setTrainingShortcodes] = useState<Record<string, boolean>>({});
+
+  // Strictly invalidate prior profile's VideoRadar feed cache, saved topics, trained state, and active niche on (userId, activeProfileId) switch
   const lastProfileScopeRef = useRef<string>(`${userId}:${activeProfileId}`);
   useEffect(() => {
     const nextScope = `${userId}:${activeProfileId}`;
@@ -598,6 +601,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     lastCompletedFeedRef.current = null;
     const scopedTopics = loadSavedTopics(userId, activeProfileId);
     setSavedTopics(scopedTopics);
+    setTrainedShortcodes({});
+    setTrainingShortcodes({});
     setRadarStatus(null);
     setReels([]);
     setNicheScoutInput(canonicalProfileNiche);
@@ -606,6 +611,38 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     );
     setSessionSeed(Math.random().toString(36).slice(2, 10));
   }, [userId, activeProfileId, canonicalProfileNiche, feedPerspective]);
+
+  // Hydrate personal-trained Reel shortcodes for the active (userId, activeProfileId)
+  useEffect(() => {
+    if (!userId || userId === 'local-user') {
+      setTrainedShortcodes({});
+      return;
+    }
+    let cancelled = false;
+    const loadTrained = async () => {
+      try {
+        const res = await aiFetch(
+          `/api/creator-brain/trained-shortcodes?profileId=${encodeURIComponent(activeProfileId || 'default')}`
+        );
+        if (!res.ok || cancelled) return;
+        const data = await res.json().catch(() => ({}));
+        if (cancelled || !Array.isArray(data.shortcodes)) return;
+        const nextMap: Record<string, boolean> = {};
+        for (const code of data.shortcodes) {
+          if (typeof code === 'string' && code.trim()) {
+            nextMap[code.trim()] = true;
+          }
+        }
+        setTrainedShortcodes(nextMap);
+      } catch {
+        // Non-fatal: Train Brain remains clickable
+      }
+    };
+    void loadTrained();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, activeProfileId]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -2471,6 +2508,65 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     [activeTab, flushImpressions, handleReelUpdated, queueImpression, showToast]
   );
 
+  const handleTrainBrainFromReel = useCallback(
+    async (reel: GlobalReelItem, e?: React.MouseEvent) => {
+      if (e) e.stopPropagation();
+      const code = String(reel.shortcode || '').trim();
+      if (!code) return;
+
+      setTrainingShortcodes((prev) => ({ ...prev, [code]: true }));
+      try {
+        const res = await aiFetch('/api/creator-brain/train-from-reel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profileId: activeProfileId || 'default',
+            shortcode: code,
+            url: reel.permalink || `https://www.instagram.com/reel/${code}/`,
+            platform: 'instagram',
+            caption: reel.caption || reel.title || '',
+            transcript: reel.transcript || '',
+            views: typeof reel.views === 'number' ? reel.views : undefined,
+            likes: typeof reel.likes === 'number' ? reel.likes : undefined,
+            comments: typeof reel.comments === 'number' ? reel.comments : undefined,
+            creatorHandle: reel.creator_handle || '',
+            thumbnailUrl: reel.thumb_r2_url || reel.thumb_proxy_url || '',
+            primaryNiche: canonicalProfileNiche || activeNicheLabel || '',
+            pillarNiche:
+              (Array.isArray(reel.niche_tags) && reel.niche_tags[0]) ||
+              canonicalProfileNiche ||
+              '',
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Could not train Creator Brain from this Reel.');
+        }
+        setTrainedShortcodes((prev) => ({ ...prev, [code]: true }));
+        const countNote =
+          typeof data.personalWinnersCount === 'number' && data.personalWinnersCount > 0
+            ? ` (${data.personalWinnersCount} trained)`
+            : '';
+        showToast(
+          data.alreadyTrained
+            ? `Refreshed in your Creator Brain${countNote} — active across all AI tools.`
+            : `Trained in your Creator Brain${countNote} — active across all AI tools.`
+        );
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Could not train Creator Brain from this Reel.'
+        );
+      } finally {
+        setTrainingShortcodes((prev) => {
+          const next = { ...prev };
+          delete next[code];
+          return next;
+        });
+      }
+    },
+    [activeNicheLabel, activeProfileId, canonicalProfileNiche, showToast]
+  );
+
   const handleSkipReel = useCallback(
     async (e: React.MouseEvent, reel: GlobalReelItem) => {
       e.stopPropagation();
@@ -3621,6 +3717,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     onAdaptInStudio={handleAdaptCardInStudio}
                     onQuickToggleTrackCreator={handleQuickToggleTrackCreator}
                     onThumbFailed={handleThumbFailed}
+                    isTrainedInBrain={Boolean(trainedShortcodes[reel.shortcode])}
+                    isTrainingBrain={Boolean(trainingShortcodes[reel.shortcode])}
+                    onTrainBrain={(e, targetReel) => void handleTrainBrainFromReel(targetReel, e)}
                   />
                 );
               })}
@@ -3730,6 +3829,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             : undefined
         }
         userId={userId}
+        isTrainedInBrain={Boolean(activeReel && trainedShortcodes[activeReel.shortcode])}
+        isTrainingBrain={Boolean(activeReel && trainingShortcodes[activeReel.shortcode])}
+        onTrainBrain={(targetReel) => handleTrainBrainFromReel(targetReel)}
       />
 
       {/* New Topic / Scout Niche Modal */}

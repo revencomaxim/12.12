@@ -238,6 +238,9 @@ export interface BrainstormSession {
   targetDurationSeconds?: number;
   seriesDay?: number;
   seriesTotal?: number;
+  videoFormat?: string;
+  editingStyle?: string;
+  contentArchetype?: string;
   questions: InterviewQuestion[];
   ideas: BrainstormIdea[];
   updatedAt: string;

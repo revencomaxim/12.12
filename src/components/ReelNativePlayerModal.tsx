@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Bookmark,
   BookmarkCheck,
+  Brain,
   Check,
   ChevronDown,
   Copy,
@@ -79,6 +80,9 @@ interface ReelNativePlayerModalProps {
   initialTab?: VideoDetailsModalTab;
   initialScrollTop?: number;
   initialCachedAnalysis?: ReelAiBreakdown | null;
+  isTrainedInBrain?: boolean;
+  isTrainingBrain?: boolean;
+  onTrainBrain?: (reel: GlobalReelItem) => Promise<void> | void;
 }
 
 type ModalRightTab = VideoDetailsModalTab;
@@ -141,6 +145,9 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
   initialTab = 'breakdown',
   initialScrollTop = 0,
   initialCachedAnalysis = null,
+  isTrainedInBrain = false,
+  isTrainingBrain = false,
+  onTrainBrain,
 }) => {
   const [activeReel, setActiveReel] = useState<GlobalReelItem | null>(reel);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
@@ -1195,7 +1202,38 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
             </div>
           </div>
 
-          <div className="hidden sm:flex items-center gap-1 shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+            {onTrainBrain && activeReel && (
+              <button
+                type="button"
+                data-testid="modal-train-brain-desktop-btn"
+                disabled={isTrainingBrain}
+                onClick={() => void onTrainBrain(activeReel)}
+                title={
+                  isTrainedInBrain
+                    ? 'Active in your personal Creator Brain — click to refresh'
+                    : 'Dissect and save this Reel into your personal Creator Brain'
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 min-h-[34px] rounded-[6px] border font-mono text-[11px] font-medium transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-60 ${
+                  isTrainedInBrain
+                    ? 'bg-[#123138] border-[#38B27A]/60 text-[#38B27A] hover:border-[#38B27A]'
+                    : 'bg-[#0B0E11] border-[#222B35] text-[#D4D9DF] hover:border-[#E89D3C] hover:text-[#F3F5F7]'
+                }`}
+              >
+                {isTrainingBrain ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C] shrink-0" />
+                ) : (
+                  <Brain className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>
+                  {isTrainingBrain
+                    ? 'Training...'
+                    : isTrainedInBrain
+                      ? 'Trained ✓'
+                      : 'Train Brain'}
+                </span>
+              </button>
+            )}
             <a
               href={safePermalink}
               target="_blank"

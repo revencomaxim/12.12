@@ -62,6 +62,14 @@ import {
   toggleDockGroup,
   type StoryboardDockGroupId,
 } from '../utils/studioDockUtils';
+import {
+  DEFAULT_VIDEO_TAXONOMY_UI_STATE,
+  type VideoTaxonomyUiState,
+} from '../constants/videoTaxonomy';
+import {
+  VideoTaxonomySelectorBar,
+  toTaxonomyRequestPayload,
+} from './VideoTaxonomySelectorBar';
 
 interface StoryboardStudioViewProps {
   boards: ProductionBoard[];
@@ -125,6 +133,9 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [isOrganizingAi, setIsOrganizingAi] = useState(false);
   const [aiOrganizeSummary, setAiOrganizeSummary] = useState<string | null>(null);
+  const [taxonomyState, setTaxonomyState] = useState<VideoTaxonomyUiState>(
+    DEFAULT_VIDEO_TAXONOMY_UI_STATE
+  );
   const [boardTheme, setBoardTheme] = useState<StoryboardBoardTheme>(() => {
     try {
       return window.localStorage.getItem('storyboard-board-theme') === 'white' ? 'white' : 'dark';
@@ -355,6 +366,7 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
           subtitle: activeBoard.subtitle,
           ecoMode: ultraEcoMode,
           profileId: getActiveRoutingProfileId() || undefined,
+          ...toTaxonomyRequestPayload(taxonomyState),
           items: activeBoard.canvasItems.map((it) => ({
             id: it.id,
             kind: it.kind,
@@ -699,6 +711,17 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
             </div>
           )}
         </header>
+      )}
+
+      {/* Desktop Format / Editing Style / Content Archetype Strip */}
+      {!focusMode && activeBoard && (
+        <VideoTaxonomySelectorBar
+          compact
+          lightMode={isWhite}
+          testIdPrefix="storyboard-taxonomy"
+          value={taxonomyState}
+          onChange={setTaxonomyState}
+        />
       )}
 
       {/* Fullscreen Calm Focus Mode Top Anchor Bar (Optimized for Desktop + iPhone Portrait/Landscape) */}

@@ -26,16 +26,66 @@ import { createOnboardingWinnersRouter } from './server/onboardingWinners.ts';
 import {
   createAdminNicheLearningRouter,
   createUserNicheLearningRouter,
+  getTrainedShortcodesForProfile,
   startNicheLearnerWorker,
   stopNicheLearnerWorker,
+  trainBrainFromReel,
 } from './server/nicheLearner.ts';
-import { resolveViralPatternPromptForRequest } from './server/viralPatternRetriever.ts';
 import {
+  applyBrainPolicy,
   applyBrainPolicyToJson,
   buildBrainContext,
   compileBrainPromptBlock,
+  invalidateBrainCache,
   type CreatorBrainContext,
 } from './server/creatorBrain.ts';
+import {
+  normalizeContentArchetype,
+  normalizeEditingStyle,
+  normalizeVideoFormat,
+  type VideoTaxonomySelection,
+} from './server/videoTaxonomy.ts';
+import {
+  buildStoryStudioFilterRulesPrompt,
+  formatStickerSpecToLegacyString,
+  NATIVE_IG_STICKERS,
+  normalizeAndValidateSingleFrame,
+  normalizeAndValidateStorySequence,
+  resolveStoryStudioConfig,
+  STORY_SEQUENCE_GOALS,
+  type UpgradedStoryFrame,
+} from './server/storyStudio.ts';
+import {
+  BRAIN_PREFERENCE_CATEGORIES,
+  buildConversationalPreferenceDetectionPrompt,
+  detectDurablePreferenceProposals,
+  extractAndStripPreferenceProposalBlock,
+  isAffirmativePreferenceConfirmation,
+  mutateServerProfileBrainPreferences,
+  sanitizeAndDedupeProposals,
+  type BrainPreferenceCategory,
+  type BrainPreferenceProposal,
+  type ProfileBrainPreferencesSnapshot,
+} from './server/brainPreferences.ts';
+
+function extractTaxonomySelectionFromBody(body: unknown): VideoTaxonomySelection | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  const rec = body as Record<string, unknown>;
+  const formatId = normalizeVideoFormat(rec.videoFormat ?? rec.formatId) || undefined;
+  const styleId = normalizeEditingStyle(rec.editingStyle ?? rec.styleId) || undefined;
+  const archetypeId = normalizeContentArchetype(rec.contentArchetype ?? rec.archetypeId) || undefined;
+  if (!formatId && !styleId && !archetypeId) return undefined;
+  return {
+    ...(formatId ? { formatId } : {}),
+    ...(styleId ? { styleId } : {}),
+    ...(archetypeId ? { archetypeId } : {}),
+  };
+}
+
+function serializeTaxonomyForCacheKey(selection?: VideoTaxonomySelection): string {
+  if (!selection) return '';
+  return `${selection.formatId || 'auto'}:${selection.styleId || 'auto'}:${selection.archetypeId || 'auto'}`;
+}
 import { createMediaProxyRouter } from './src/routes/mediaProxyRoutes.ts';
 import { createInstagramBotRouter, type RawBodyRequest } from './src/routes/instagramBotRoutes.ts';
 import { createReelsFeedRouter } from './src/routes/reelsFeedRoutes.ts';
@@ -1331,6 +1381,8 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
     p === '/api/instagram/proxy/test' ||
     p === '/api/ai' ||
     p === '/api/creator-brain/playbook' ||
+    p === '/api/creator-brain/train-from-reel' ||
+    p === '/api/creator-brain/trained-shortcodes' ||
     p === '/api/agent/api-test' ||
     p === '/api/agent/mcp-config' ||
     p === '/api/agent/api-keys' ||
@@ -1763,6 +1815,7 @@ async function createServer() {
                 creatorMemory: sanitized,
               },
             });
+            invalidateBrainCache(resolvedCtx.userUid);
           }
         } catch {
           // Non-fatal: client also saves locally and via studioSync
@@ -1813,6 +1866,7 @@ async function createServer() {
                 creatorMemory: merged.memory,
               },
             });
+            invalidateBrainCache(resolvedCtx.userUid);
           }
         } catch {
           // Non-fatal: client also persists locally and via studioSync
@@ -1875,6 +1929,10 @@ async function createServer() {
       }
       const rawProfileId = typeof req.query.profileId === 'string' ? req.query.profileId : 'default';
       const profileId = rawProfileId.trim().slice(0, 120) || 'default';
+      const wantsRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+      if (wantsRefresh) {
+        invalidateBrainCache(userId, profileId);
+      }
 
       const sb = getSupabaseAuthAdminClient();
       if (!sb) {
@@ -1884,18 +1942,41 @@ async function createServer() {
           status: 'empty',
           playbook: null,
           activeJob: null,
+          personalWinnersCount: 0,
         });
       }
 
-      const [playbookRes, jobRes] = await Promise.all([
-        sb
+      const fetchPlaybookRow = async () => {
+        const extendedRes = await sb
           .from('user_niche_playbooks')
           .select(
-            'id, profile_id, niche_label, videos_analyzed, personal_winners_count, top_formats, winning_hook_patterns, retention_rules, visual_and_text_rules, spoken_delivery_profile, personalized_script_structure, cta_playbook, anti_patterns, synthesized_at, updated_at'
+            'id, profile_id, niche_label, secondary_niches, niche_allocation_mode, pillar_breakdowns, videos_analyzed, personal_winners_count, top_formats, winning_hook_patterns, retention_rules, visual_and_text_rules, spoken_delivery_profile, personalized_script_structure, cta_playbook, anti_patterns, synthesized_at, updated_at'
           )
           .eq('user_id', userId)
           .eq('profile_id', profileId)
-          .maybeSingle(),
+          .maybeSingle();
+
+        if (!extendedRes.error) return extendedRes;
+        const msg = String(extendedRes.error.message || '');
+        if (
+          extendedRes.error.code === '42703' ||
+          extendedRes.error.code === 'PGRST204' ||
+          /does not exist|schema cache|unknown column/i.test(msg)
+        ) {
+          return sb
+            .from('user_niche_playbooks')
+            .select(
+              'id, profile_id, niche_label, videos_analyzed, personal_winners_count, top_formats, winning_hook_patterns, retention_rules, visual_and_text_rules, spoken_delivery_profile, personalized_script_structure, cta_playbook, anti_patterns, synthesized_at, updated_at'
+            )
+            .eq('user_id', userId)
+            .eq('profile_id', profileId)
+            .maybeSingle();
+        }
+        return extendedRes;
+      };
+
+      const [playbookRes, jobRes, personalCountRes] = await Promise.all([
+        fetchPlaybookRow(),
         sb
           .from('niche_learning_jobs')
           .select('status, niche_label, completed_videos, target_videos, updated_at')
@@ -1904,12 +1985,35 @@ async function createServer() {
           .order('updated_at', { ascending: false })
           .limit(1)
           .maybeSingle(),
+        sb
+          .from('viral_patterns')
+          .select('id', { count: 'exact', head: true })
+          .eq('scope', 'personal')
+          .eq('user_id', userId)
+          .eq('profile_id', profileId)
+          .eq('is_active', true)
+          .then(
+            (r) => r,
+            () => ({ count: 0, error: null })
+          ),
       ]);
+
+      const livePersonalWinnersCount =
+        !personalCountRes?.error && typeof personalCountRes?.count === 'number'
+          ? Math.max(0, personalCountRes.count)
+          : 0;
 
       const playbookRow =
         !playbookRes.error && playbookRes.data && typeof playbookRes.data === 'object'
-          ? (playbookRes.data as Record<string, unknown>)
+          ? { ...(playbookRes.data as Record<string, unknown>) }
           : null;
+
+      if (playbookRow) {
+        playbookRow.personal_winners_count = Math.max(
+          Number(playbookRow.personal_winners_count || 0),
+          livePersonalWinnersCount
+        );
+      }
 
       const latestJob =
         !jobRes.error && jobRes.data && typeof jobRes.data === 'object'
@@ -1941,6 +2045,7 @@ async function createServer() {
         status,
         playbook: playbookRow,
         activeJob,
+        personalWinnersCount: livePersonalWinnersCount,
       });
     } catch (err) {
       console.warn(
@@ -1950,6 +2055,250 @@ async function createServer() {
       return res
         .status(500)
         .json({ ok: false, error: 'Could not load learned niche playbook right now.' });
+    }
+  });
+
+  // List active personal-trained shortcodes for the signed-in user's profile
+  app.get('/api/creator-brain/trained-shortcodes', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = String(
+        req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+      ).trim();
+      if (!userId) {
+        return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+      }
+      const rawProfileId = typeof req.query.profileId === 'string' ? req.query.profileId : 'default';
+      const profileId = rawProfileId.trim().slice(0, 120) || 'default';
+      const shortcodes = await getTrainedShortcodesForProfile(userId, profileId);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({ ok: true, shortcodes });
+    } catch (err) {
+      console.warn(
+        '[creator-brain/trained-shortcodes] Error:',
+        err instanceof Error ? err.message : err
+      );
+      return res.status(500).json({ ok: false, error: 'Could not load trained reels.' });
+    }
+  });
+
+  // Train personal Creator Brain (`viral_patterns`, scope = 'personal') from a VideoRadar or Vault Reel
+  app.post('/api/creator-brain/train-from-reel', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = String(
+        req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+      ).trim();
+      if (!userId) {
+        return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+      }
+      const body = (req.body && typeof req.body === 'object'
+        ? req.body
+        : {}) as Record<string, unknown>;
+      const profileId =
+        typeof body.profileId === 'string' && body.profileId.trim()
+          ? body.profileId.trim().slice(0, 120)
+          : 'default';
+
+      const shortcode = typeof body.shortcode === 'string' ? body.shortcode.trim().slice(0, 80) : '';
+      const url = typeof body.url === 'string' ? body.url.trim().slice(0, 600) : '';
+      const vaultReelId = typeof body.vaultReelId === 'string' ? body.vaultReelId.trim().slice(0, 120) : '';
+      const globalReelId = typeof body.globalReelId === 'string' ? body.globalReelId.trim().slice(0, 120) : '';
+
+      if (!shortcode && !url && !vaultReelId && !globalReelId) {
+        return res.status(400).json({
+          ok: false,
+          error: 'A Reel shortcode, url, vaultReelId, or globalReelId is required.',
+        });
+      }
+
+      const result = await trainBrainFromReel({
+        userId,
+        profileId,
+        shortcode: shortcode || null,
+        url: url || null,
+        platform: typeof body.platform === 'string' ? body.platform.slice(0, 32) : 'instagram',
+        caption: typeof body.caption === 'string' ? body.caption.slice(0, 5000) : null,
+        transcript: typeof body.transcript === 'string' ? body.transcript.slice(0, 8000) : null,
+        views: typeof body.views === 'number' && Number.isFinite(body.views) ? body.views : null,
+        likes: typeof body.likes === 'number' && Number.isFinite(body.likes) ? body.likes : null,
+        comments: typeof body.comments === 'number' && Number.isFinite(body.comments) ? body.comments : null,
+        durationSec:
+          typeof body.durationSec === 'number' && Number.isFinite(body.durationSec)
+            ? body.durationSec
+            : null,
+        creatorHandle:
+          typeof body.creatorHandle === 'string' ? body.creatorHandle.slice(0, 120) : null,
+        thumbnailUrl:
+          typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.slice(0, 1200) : null,
+        pillarNiche:
+          typeof body.pillarNiche === 'string' ? body.pillarNiche.slice(0, 120) : null,
+        primaryNiche:
+          typeof body.primaryNiche === 'string' ? body.primaryNiche.slice(0, 120) : null,
+        vaultReelId: vaultReelId || null,
+        globalReelId: globalReelId || null,
+      });
+
+      if (!result.ok) {
+        return res.status(400).json({
+          ok: false,
+          error: result.error || 'Could not train Creator Brain from this Reel.',
+        });
+      }
+
+      return res.json(result);
+    } catch (err) {
+      console.warn(
+        '[creator-brain/train-from-reel] Error:',
+        err instanceof Error ? err.message : err
+      );
+      return res
+        .status(500)
+        .json({ ok: false, error: 'Could not train Creator Brain from this Reel right now.' });
+    }
+  });
+
+  // Set 4: Conversational Creator Brain Learning — Explicit Confirm-to-Save & 1-Click Remove
+  app.post('/api/creator-brain/preferences/commit', async (req: AuthRequest, res) => {
+    try {
+      const actor = req.verifiedActor;
+      if (!actor) {
+        return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+      }
+      // Strictly derive userId from verified session (NEVER trust client-supplied userId)
+      const verifiedUserId =
+        actor.kind === 'supabase'
+          ? String(actor.uid || actor.id || req.user?.uid || '').trim()
+          : '';
+      const body = (req.body && typeof req.body === 'object'
+        ? req.body
+        : {}) as Record<string, unknown>;
+      const profileId =
+        typeof body.profileId === 'string' && body.profileId.trim()
+          ? body.profileId.trim().slice(0, 96)
+          : resolveBrainRequestIdentity(req).profileId || 'profile-primary';
+
+      const rawProposals = Array.isArray(body.proposals) ? body.proposals : [];
+      if (rawProposals.length === 0) {
+        return res.status(400).json({
+          ok: false,
+          error: 'At least one preference proposal is required.',
+        });
+      }
+      if (rawProposals.length > 5) {
+        return res.status(400).json({
+          ok: false,
+          error: 'At most 5 preference proposals can be committed at once.',
+        });
+      }
+
+      const normalizedProposals = sanitizeAndDedupeProposals(rawProposals, null, 5);
+      if (normalizedProposals.length === 0) {
+        return res.status(400).json({
+          ok: false,
+          error: 'No valid preference proposals were provided.',
+        });
+      }
+
+      const clientBaseline =
+        body.clientBaseline && typeof body.clientBaseline === 'object'
+          ? (body.clientBaseline as Partial<ProfileBrainPreferencesSnapshot>)
+          : undefined;
+
+      const result = await mutateServerProfileBrainPreferences({
+        userId: verifiedUserId,
+        profileId,
+        mode: 'commit',
+        proposals: normalizedProposals,
+        clientBaseline,
+      });
+
+      if (verifiedUserId) {
+        invalidateBrainCache(verifiedUserId, profileId);
+      }
+
+      return res.json({
+        ok: true,
+        persistedToDb: result.persistedToDb,
+        savedCount: result.savedCount,
+        appliedProposals: result.appliedProposals,
+        updatedPreferences: result.updatedPreferences,
+      });
+    } catch (err) {
+      console.warn(
+        '[creator-brain/preferences/commit] Error:',
+        err instanceof Error ? err.message : err
+      );
+      return res.status(500).json({
+        ok: false,
+        error: 'Could not save preferences to Creator Brain right now.',
+      });
+    }
+  });
+
+  app.post('/api/creator-brain/preferences/remove', async (req: AuthRequest, res) => {
+    try {
+      const actor = req.verifiedActor;
+      if (!actor) {
+        return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+      }
+      const verifiedUserId =
+        actor.kind === 'supabase'
+          ? String(actor.uid || actor.id || req.user?.uid || '').trim()
+          : '';
+      const body = (req.body && typeof req.body === 'object'
+        ? req.body
+        : {}) as Record<string, unknown>;
+      const profileId =
+        typeof body.profileId === 'string' && body.profileId.trim()
+          ? body.profileId.trim().slice(0, 96)
+          : resolveBrainRequestIdentity(req).profileId || 'profile-primary';
+
+      const rawCategory = String(body.category || '').trim().toLowerCase();
+      if (!BRAIN_PREFERENCE_CATEGORIES.includes(rawCategory as BrainPreferenceCategory)) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Invalid preference category.',
+        });
+      }
+      const value = typeof body.value === 'string' ? body.value.trim().slice(0, 160) : '';
+      if (!value) {
+        return res.status(400).json({
+          ok: false,
+          error: 'A non-empty preference value is required.',
+        });
+      }
+
+      const clientBaseline =
+        body.clientBaseline && typeof body.clientBaseline === 'object'
+          ? (body.clientBaseline as Partial<ProfileBrainPreferencesSnapshot>)
+          : undefined;
+
+      const result = await mutateServerProfileBrainPreferences({
+        userId: verifiedUserId,
+        profileId,
+        mode: 'remove',
+        removeCategory: rawCategory as BrainPreferenceCategory,
+        removeValue: value,
+        clientBaseline,
+      });
+
+      if (verifiedUserId) {
+        invalidateBrainCache(verifiedUserId, profileId);
+      }
+
+      return res.json({
+        ok: true,
+        persistedToDb: result.persistedToDb,
+        updatedPreferences: result.updatedPreferences,
+      });
+    } catch (err) {
+      console.warn(
+        '[creator-brain/preferences/remove] Error:',
+        err instanceof Error ? err.message : err
+      );
+      return res.status(500).json({
+        ok: false,
+        error: 'Could not remove preference from Creator Brain right now.',
+      });
     }
   });
 
@@ -2056,18 +2405,34 @@ async function createServer() {
         typeof niche === 'string' && niche.trim()
           ? niche.trim()
           : creator.niche;
+      const sparksIdentity = resolveBrainRequestIdentity(req);
+      const sparksTaxonomy = extractTaxonomySelectionFromBody(req.body);
+      const sparksBrainCtx = await buildBrainContext({
+        userId: sparksIdentity.userId,
+        profileId: sparksIdentity.profileId,
+        taskType: 'brainstorm',
+        creatorDna: buildBrainDnaInputFromRequest(req, {
+          ...(safeNiche ? { primaryNiche: safeNiche } : {}),
+        }),
+        ...(sparksTaxonomy ? { taxonomySelection: sparksTaxonomy } : {}),
+      });
+      const sparksBrainBlock = compileBrainPromptBlock(sparksBrainCtx);
       const useFilmmakingAngles = creator.includesFilmmaking || isFilmmakingNiche(safeNiche);
+      const sparksTaxonomyKey = serializeTaxonomyForCacheKey(sparksTaxonomy);
       const cacheKey = buildCompactCacheKey([
         creator.cacheKeyPart,
+        sparksBrainCtx.profileId,
+        sparksBrainCtx.dna.viralPatternMode,
         safeNiche,
         styleDNA?.name || 'default',
         targetSec,
+        ...(sparksTaxonomyKey ? [sparksTaxonomyKey] : []),
       ]);
 
       const voiceDna = getRequestVoiceDna();
       const voiceDnaVersion = voiceDna?.enabled
-        ? `vdna:on:${voiceDna.version || 1}:${voiceDna.measuredWpm || 132}`
-        : 'vdna:off';
+        ? `vdna:on:${voiceDna.version || 1}:${voiceDna.measuredWpm || sparksBrainCtx.dna.wpm || 132}`
+        : `vdna:off:${sparksBrainCtx.dna.wpm}`;
 
       const prevList = Array.isArray(previousSparks)
         ? previousSparks.filter((s): s is string => typeof s === 'string' && s.trim().length > 0).slice(0, 8)
@@ -2088,9 +2453,11 @@ async function createServer() {
 3. High-contrast visual comparison (mistake vs. fixed approach) native to ${safeNiche}
 4. Practical high-save framework or real-world story hook for ${safeNiche}`;
 
-      const prompt = `Brainstorm 4 fresh, scroll-stopping Instagram Reel starter sparks for ${creator.summary} (~${targetSec}s).
+      const prompt = `${sparksBrainBlock}
+
+Brainstorm 4 fresh, scroll-stopping Instagram Reel starter sparks for ${creator.summary} (~${targetSec}s).
 Niche / Industries: ${safeNiche}
-Voice: ${styleDNA?.voiceTone || creator.voiceSummary}
+Voice: ${styleDNA?.voiceTone || sparksBrainCtx.dna.toneOfVoice || creator.voiceSummary}
 Hook: ${styleDNA?.hookPattern || 'Pain-point conditional + contrarian root cause'}${avoidBlock}
 
 1 spark per angle:
@@ -2102,11 +2469,15 @@ Each spark: 1 crisp sentence (10-20 words), concrete details native to ${safeNic
         taskType: 'sparks',
         normalizedInput: {
           creatorKey: creator.cacheKeyPart,
+          profileId: sparksBrainCtx.profileId,
+          viralPatternMode: sparksBrainCtx.dna.viralPatternMode,
+          outputLanguage: sparksBrainCtx.dna.contentOutputLanguage,
           niche: safeNiche,
           styleName: styleDNA?.name || 'default',
           targetSec,
+          ...(sparksTaxonomyKey ? { taxonomy: sparksTaxonomyKey } : {}),
         },
-        promptVersion: 'v2',
+        promptVersion: 'v3-brain',
         voiceDnaVersion,
         ttlMs: 24 * 60 * 60 * 1000,
         forceRefresh: Boolean(forceRefresh),
@@ -2148,9 +2519,14 @@ Each spark: 1 crisp sentence (10-20 words), concrete details native to ${safeNic
           modelUsed: cachedRun.modelUsed,
         });
       }
-      sparksResponseCache.set(cacheKey, cachedRun.data, SPARKS_CACHE_TTL_MS);
+      const policySparks = applyBrainPolicyToJson(
+        { sparks: cachedRun.data },
+        sparksBrainCtx,
+        { stripMarkdownHeadings: true }
+      ).data.sparks;
+      sparksResponseCache.set(cacheKey, policySparks, SPARKS_CACHE_TTL_MS);
       return res.json({
-        sparks: cachedRun.data,
+        sparks: policySparks,
         generatedAt: cachedRun.createdAtIso,
         cached: cachedRun.cached,
         aiCalls: cachedRun.cached ? 0 : 1,
@@ -2192,11 +2568,26 @@ Each spark: 1 crisp sentence (10-20 words), concrete details native to ${safeNic
 
       const creator = getActiveCreatorLabel();
       const effectiveNiche = (typeof niche === 'string' && niche.trim() ? niche.trim() : creator.niche);
-      const prompt = `You are a sharp short-form content director and script strategist helping ${creator.summary} turn a raw thought into an original, non-generic ~${targetSec}-second Reel in their signature style.
+      const questionsIdentity = resolveBrainRequestIdentity(req);
+      const questionsTaxonomy = extractTaxonomySelectionFromBody(req.body);
+      const questionsBrainCtx = await buildBrainContext({
+        userId: questionsIdentity.userId,
+        profileId: questionsIdentity.profileId,
+        taskType: 'brainstorm',
+        creatorDna: buildBrainDnaInputFromRequest(req, {
+          ...(effectiveNiche ? { primaryNiche: effectiveNiche } : {}),
+        }),
+        goalHint: rawThought.trim().slice(0, 120),
+        ...(questionsTaxonomy ? { taxonomySelection: questionsTaxonomy } : {}),
+      });
+      const questionsBrainBlock = compileBrainPromptBlock(questionsBrainCtx);
+      const prompt = `${questionsBrainBlock}
+
+You are a sharp short-form content director and script strategist helping ${creator.summary} turn a raw thought into an original, non-generic ~${targetSec}-second Reel in their signature style.
 
 ACTIVE BLUEPRINT STYLE DNA:
 - Name: ${styleDNA?.name || `${effectiveNiche} Blueprint`}
-- Voice & Tone: ${styleDNA?.voiceTone || creator.voiceSummary}
+- Voice & Tone: ${styleDNA?.voiceTone || questionsBrainCtx.dna.toneOfVoice || creator.voiceSummary}
 - Hook Pattern: ${styleDNA?.hookPattern || 'Pain-point conditional + contrarian root cause'}
 - Visual Signature: ${styleDNA?.visualSignature || 'Split-screen before/after + domain-native visual proof + crisp presenter delivery'}
 
@@ -2218,8 +2609,19 @@ Keep every question concise, direct, and conversational. Provide a concrete exam
 ${buildFactualPreservationPromptRules(rawThought)}`;
 
       const hasPreviousQA = Array.isArray(previousQA) && previousQA.length > 0;
+      const questionsTaxonomyKey = serializeTaxonomyForCacheKey(questionsTaxonomy);
       const questionsCacheKey = !hasPreviousQA
-        ? buildCompactCacheKey([creator.cacheKeyPart, rawThought, effectiveNiche, styleDNA?.name, targetSec, perfBlock])
+        ? buildCompactCacheKey([
+            creator.cacheKeyPart,
+            questionsBrainCtx.profileId,
+            questionsBrainCtx.dna.viralPatternMode,
+            rawThought,
+            effectiveNiche,
+            styleDNA?.name,
+            targetSec,
+            perfBlock,
+            ...(questionsTaxonomyKey ? [questionsTaxonomyKey] : []),
+          ])
         : null;
 
       if (questionsCacheKey) {
@@ -2254,10 +2656,14 @@ ${buildFactualPreservationPromptRules(rawThought)}`;
           required: ['questions'],
         },
       });
+      const policyQuestions = applyBrainPolicyToJson(parsed, questionsBrainCtx, {
+        skipKeys: ['id', 'category'],
+        stripMarkdownHeadings: true,
+      }).data;
       if (questionsCacheKey) {
-        questionsResponseCache.set(questionsCacheKey, parsed, SHORT_CACHE_TTL_MS);
+        questionsResponseCache.set(questionsCacheKey, policyQuestions, SHORT_CACHE_TTL_MS);
       }
-      return res.json(parsed);
+      return res.json(policyQuestions);
     } catch (err) {
       const { status, message } = formatErrorMessage(err);
       return res.status(status).json({ error: message });
@@ -2451,6 +2857,7 @@ ${buildFactualPreservationPromptRules(rawThought)}`;
                 voiceDna,
               },
             });
+            invalidateBrainCache(resolvedCtx.userUid, brainIdentity.profileId);
           }
         } catch {
           // Non-fatal: client also saves via profile sync & localStorage
@@ -2607,8 +3014,6 @@ ${storyRules}`;
 
       const useSeriesMode = seriesModeEnabled === true;
       const targetSec = Math.max(15, Math.min(300, Number(targetDurationSeconds) || styleDNA?.targetDurationSeconds || 40));
-      const voiceDnaWpm = getEffectiveVoiceDnaWpm();
-      const [minW, maxW] = getWordBudgetForSeconds(targetSec, voiceDnaWpm);
       const perfBlock =
         typeof performanceContext === 'string' && performanceContext.trim()
           ? `\nCREATOR AUDIENCE PERFORMANCE MEMORY (replicate proven winning mechanics & AI-learned rules, avoid flop traps):\n${compactPromptWhitespace(performanceContext).slice(0, 1150)}\n`
@@ -2631,66 +3036,48 @@ ${storyRules}`;
 
       const creator = getActiveCreatorLabel();
       const requestCtx = getRequestCreatorContext();
-      const bodyTabooRaw = (req.body as Record<string, unknown> | undefined)?.tabooWords;
-      const bodyTaboo = Array.isArray(bodyTabooRaw)
-        ? bodyTabooRaw.filter((w: unknown): w is string => typeof w === 'string' && w.trim().length > 0)
-        : [];
-      const voiceBanned = Array.isArray(requestCtx?.voiceDna?.wordsToAvoid)
-        ? requestCtx.voiceDna.wordsToAvoid
-        : [];
-      const activeProfileTaboo = Array.from(new Set([...bodyTaboo, ...voiceBanned])).slice(0, 24);
-      const memoryGear =
-        requestCtx?.creatorMemory?.activeContext
-          ?.find((item) => /^camera gear:/i.test(item.text))
-          ?.text.replace(/^camera gear:\s*/i, '')
-          .trim() || '';
       const bodyGear =
         typeof (req.body as Record<string, unknown> | undefined)?.cameraGear === 'string'
           ? String((req.body as Record<string, unknown>).cameraGear).trim()
           : '';
-      const activeGearLine = bodyGear || memoryGear;
       const effectiveNiche = (typeof niche === 'string' && niche.trim() ? niche.trim() : creator.niche);
+      const brainstormIdentity = resolveBrainRequestIdentity(req);
+      const brainstormTaxonomy = extractTaxonomySelectionFromBody(req.body);
+      const brainstormBrainCtx = await buildBrainContext({
+        userId: brainstormIdentity.userId,
+        profileId: brainstormIdentity.profileId,
+        taskType: 'brainstorm',
+        creatorDna: buildBrainDnaInputFromRequest(req, {
+          ...(effectiveNiche ? { primaryNiche: effectiveNiche } : {}),
+          ...(bodyGear ? { gearFormat: bodyGear } : {}),
+        }),
+        goalHint: rawThought.trim().slice(0, 120),
+        ...(brainstormTaxonomy ? { taxonomySelection: brainstormTaxonomy } : {}),
+      });
+      const brainstormBrainBlock = compileBrainPromptBlock(brainstormBrainCtx);
+      const voiceDnaWpm = brainstormBrainCtx.dna.wpm || getEffectiveVoiceDnaWpm();
+      const [minW, maxW] = getWordBudgetForSeconds(targetSec, voiceDnaWpm);
       const profileVoiceStyle =
         typeof requestCtx?.profile?.brandIdentity?.toneOfVoice === 'string'
           ? requestCtx.profile.brandIdentity.toneOfVoice.trim()
           : '';
       const effectiveTone =
         profileVoiceStyle ||
+        brainstormBrainCtx.dna.toneOfVoice ||
         (requestCtx?.aiContext?.voiceDnaSummary || '').trim() ||
         styleDNA?.voiceTone ||
         creator.voiceSummary;
-      const brainstormActorUid = String(
-        (req as unknown as { verifiedActor?: { id?: string }; user?: { uid?: string } }).verifiedActor?.id ||
-          (req as unknown as { user?: { uid?: string } }).user?.uid ||
-          requestCtx?.userUid ||
-          ''
-      ).trim();
-      const brainstormBodyObj = (req.body || {}) as Record<string, unknown>;
-      const brainstormViralPattern = await resolveViralPatternPromptForRequest({
-        userId: brainstormActorUid,
-        profileId:
-          (typeof brainstormBodyObj.activeProfileId === 'string' && brainstormBodyObj.activeProfileId) ||
-          req.header('x-active-profile-id') ||
-          undefined,
-        viralPatternMode:
-          (typeof brainstormBodyObj.viralPatternMode === 'string' && brainstormBodyObj.viralPatternMode) ||
-          req.header('x-viral-pattern-mode') ||
-          undefined,
-        contentOutputLanguage:
-          typeof brainstormBodyObj.contentOutputLanguage === 'string'
-            ? brainstormBodyObj.contentOutputLanguage
-            : 'English',
-        tabooWords: activeProfileTaboo,
-        surface: 'brainstorm',
-      }).catch(() => ({ promptBlock: '' }));
-      const prompt = `You are a creative director transforming ${creator.summary}'s raw thought and personal interview answers into 3 ORIGINAL, sharply differentiated short-form video pitches modeled on their Production Blueprint style.
+
+      const prompt = `${brainstormBrainBlock}
+
+You are a creative director transforming ${creator.summary}'s raw thought and personal interview answers into 3 ORIGINAL, sharply differentiated short-form video pitches modeled on their Production Blueprint style.
 
 ACTIVE STYLE DNA & CREATOR ALIGNMENT:
 - Tone of Voice (STRICTLY MATCH THIS TONE — never force aggressive/contrarian hype unless requested): ${effectiveTone}
 - Hook Pattern: ${styleDNA?.hookPattern || 'Immediate relatable problem or surprising result with zero intro filler'}
 - Target Duration: ~${targetSec} seconds (~${minW}–${maxW} spoken words)
-- Format Rule: ${seriesRule}${activeGearLine ? `\n- Saved Gear & Setup (only reference realistic visuals for this setup): ${activeGearLine}` : ''}${activeProfileTaboo.length > 0 ? `\n- STRICTLY FORBIDDEN TABOO WORDS (NEVER USE ANY OF THESE): ${activeProfileTaboo.join(', ')}` : ''}
-${perfBlock}${brainstormViralPattern.promptBlock ? `\n${brainstormViralPattern.promptBlock}\n` : ''}
+- Format Rule: ${seriesRule}
+${perfBlock}
 CREATOR RAW THOUGHT:
 "${rawThought.trim()}"
 Niche / Industries: ${effectiveNiche}
@@ -2704,8 +3091,11 @@ Set targetLength for every pitch to "~${targetSec} seconds".
 Every pitch MUST weave in the creator's actual answers, numbers, tools, and visual proof rather than generic textbook tips.
 ${buildFactualPreservationPromptRules(`${rawThought}\n${qaBlock}`)}`;
 
+      const brainstormTaxonomyKey = serializeTaxonomyForCacheKey(brainstormTaxonomy);
       const ideasCacheKey = buildCompactCacheKey([
         creator.cacheKeyPart,
+        brainstormBrainCtx.profileId,
+        brainstormBrainCtx.dna.viralPatternMode,
         rawThought,
         effectiveNiche,
         styleDNA?.id || styleDNA?.name || 'default',
@@ -2714,6 +3104,7 @@ ${buildFactualPreservationPromptRules(`${rawThought}\n${qaBlock}`)}`;
         perfBlock,
         useSeriesMode ? 'series' : 'standalone',
         Boolean(ecoMode) ? 'eco' : 'std',
+        ...(brainstormTaxonomyKey ? [brainstormTaxonomyKey] : []),
       ]);
       const cachedIdeas = ideasResponseCache.get(ideasCacheKey);
       if (cachedIdeas) {
@@ -2763,8 +3154,12 @@ ${buildFactualPreservationPromptRules(`${rawThought}\n${qaBlock}`)}`;
         parsed,
         `${rawThought}\n${qaBlock}`
       );
-      ideasResponseCache.set(ideasCacheKey, sanitizedIdeas, SHORT_CACHE_TTL_MS);
-      return res.json(sanitizedIdeas);
+      const policyIdeas = applyBrainPolicyToJson(sanitizedIdeas, brainstormBrainCtx, {
+        skipKeys: ['id', 'targetLength'],
+        stripMarkdownHeadings: true,
+      }).data;
+      ideasResponseCache.set(ideasCacheKey, policyIdeas, SHORT_CACHE_TTL_MS);
+      return res.json(policyIdeas);
     } catch (err) {
       const { status, message } = formatErrorMessage(err);
       return res.status(status).json({ error: message });
@@ -2788,41 +3183,50 @@ ${buildFactualPreservationPromptRules(`${rawThought}\n${qaBlock}`)}`;
       }
 
       const creator = getActiveCreatorLabel();
-      const voiceTone = styleDNA?.voiceTone || creator.voiceSummary;
-      const toolkitActorUid = String(
-        (req as unknown as { verifiedActor?: { id?: string }; user?: { uid?: string } }).verifiedActor?.id ||
-          (req as unknown as { user?: { uid?: string } }).user?.uid ||
-          getRequestCreatorContext()?.userUid ||
-          ''
-      ).trim();
-      const toolkitBodyObj = (req.body || {}) as Record<string, unknown>;
-      const toolkitViralPattern =
+      const toolkitIdentity = resolveBrainRequestIdentity(req);
+      const toolkitTaxonomy = extractTaxonomySelectionFromBody(req.body);
+      const toolkitBrainCtx =
         mode === 'ig-stories'
-          ? { promptBlock: '' }
-          : await resolveViralPatternPromptForRequest({
-              userId: toolkitActorUid,
-              profileId:
-                (typeof toolkitBodyObj.activeProfileId === 'string' && toolkitBodyObj.activeProfileId) ||
-                req.header('x-active-profile-id') ||
-                undefined,
-              viralPatternMode:
-                (typeof toolkitBodyObj.viralPatternMode === 'string' && toolkitBodyObj.viralPatternMode) ||
-                req.header('x-viral-pattern-mode') ||
-                undefined,
-              contentOutputLanguage:
-                typeof toolkitBodyObj.contentOutputLanguage === 'string'
-                  ? toolkitBodyObj.contentOutputLanguage
-                  : 'English',
-              surface: 'brainstorm',
-            }).catch(() => ({ promptBlock: '' }));
+          ? null
+          : await buildBrainContext({
+              userId: toolkitIdentity.userId,
+              profileId: toolkitIdentity.profileId,
+              taskType: 'brainstorm',
+              creatorDna: buildBrainDnaInputFromRequest(req),
+              ...(toolkitTaxonomy ? { taxonomySelection: toolkitTaxonomy } : {}),
+            });
+      const voiceTone = styleDNA?.voiceTone || toolkitBrainCtx?.dna.toneOfVoice || creator.voiceSummary;
+      const toolkitBrainBlock = toolkitBrainCtx
+        ? compileBrainPromptBlock(toolkitBrainCtx)
+        : '';
       const perfBlock = [
         typeof performanceContext === 'string' && performanceContext.trim()
           ? `\nPROVEN AUDIENCE PERFORMANCE MEMORY:\n${compactPromptWhitespace(performanceContext).slice(0, 950)}\n`
           : '',
-        toolkitViralPattern.promptBlock ? `\n${toolkitViralPattern.promptBlock}\n` : '',
+        toolkitBrainBlock ? `\n${toolkitBrainBlock}\n` : '',
       ]
         .filter(Boolean)
         .join('\n');
+
+      const toolkitProtectedKeys = [
+        'id',
+        'angleType',
+        'hookShapeLabel',
+        'archetypeId',
+        'zoneId',
+        'targetSeconds',
+        'floor',
+        'dayIndex',
+        'cached',
+        'aiCalls',
+      ];
+      const applyToolkitPolicy = <T extends Record<string, unknown>>(data: T): T =>
+        toolkitBrainCtx
+          ? applyBrainPolicyToJson(data, toolkitBrainCtx, {
+              skipKeys: toolkitProtectedKeys,
+              stripMarkdownHeadings: true,
+            }).data
+          : data;
 
       if (mode === 'banger-remix') {
         const script = payload?.script;
@@ -2895,7 +3299,7 @@ Return concise, shoot-ready, non-generic angles.`;
             required: ['remixes'],
           },
         });
-        return res.json(parsed);
+        return res.json(applyToolkitPolicy(parsed as Record<string, unknown>));
       }
 
       if (mode === 'location-story') {
@@ -3041,7 +3445,7 @@ For each pair provide:
               };
             })
           : [];
-        return res.json({ pairs: cleanPairs });
+        return res.json(applyToolkitPolicy({ pairs: cleanPairs }));
       }
 
       if (mode === 'flop-rescue') {
@@ -3127,7 +3531,7 @@ Return:
             required: ['summary', 'issues', 'rescues'],
           },
         });
-        return res.json(parsed);
+        return res.json(applyToolkitPolicy(parsed as Record<string, unknown>));
       }
 
       if (mode === 'note-cluster') {
@@ -3200,28 +3604,35 @@ For each clustered mini-series, output exactly 3 episodes (dayIndex 1, 2, 3) wit
             required: ['series'],
           },
         });
-        return res.json(parsed);
+        return res.json(applyToolkitPolicy(parsed as Record<string, unknown>));
       }
 
       if (mode === 'ig-stories') {
-        const topicInput = String(payload?.topic || '').trim();
-        const scriptContext = String(payload?.scriptContext || '').trim();
+        const mergedInput: Record<string, unknown> = {
+          ...(req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {}),
+          ...(payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : {}),
+        };
+        const topicInput = String(
+          mergedInput.sourceTopic || mergedInput.prompt || mergedInput.topic || ''
+        ).trim();
+        const scriptContext = String(mergedInput.scriptContext || '').trim();
         const creatorDnaCtx =
-          payload?.creatorDnaContext && typeof payload.creatorDnaContext === 'object'
-            ? (payload.creatorDnaContext as Record<string, unknown>)
+          mergedInput.creatorDnaContext && typeof mergedInput.creatorDnaContext === 'object'
+            ? (mergedInput.creatorDnaContext as Record<string, unknown>)
             : null;
         if (!topicInput && !scriptContext && !creatorDnaCtx) {
           return res.status(400).json({ error: 'Enter a topic or pick a script to generate Instagram Story sequences.' });
         }
 
-        const requestedFrameCount =
-          payload?.frameCount === 5 ? 5 : payload?.frameCount === 3 ? 3 : null;
+        const storyConfig = resolveStoryStudioConfig(mergedInput);
         const requestedSequenceCount =
-          payload?.sequenceCount === 1 ? 1 : 3;
-        const angleInput = typeof payload?.angle === 'string' ? payload.angle.trim() : '';
+          mergedInput.sequenceCount === 1 || mergedInput.goal || mergedInput.visualMix || mergedInput.ctaMode
+            ? 1
+            : 3;
+        const angleInput = typeof mergedInput.angle === 'string' ? mergedInput.angle.trim() : '';
         const storyPurpose =
-          typeof payload?.storyPurpose === 'string' ? payload.storyPurpose.trim() : '';
-        const variationSeed = payload?.variationSeed ? String(payload.variationSeed) : '';
+          typeof mergedInput.storyPurpose === 'string' ? mergedInput.storyPurpose.trim() : '';
+        const variationSeed = mergedInput.variationSeed ? String(mergedInput.variationSeed) : '';
 
         const dnaLines: string[] = [];
         if (creatorDnaCtx) {
@@ -3239,13 +3650,14 @@ For each clustered mini-series, output exactly 3 episodes (dayIndex 1, 2, 3) wit
             ? creatorDnaCtx.savedCtas.map((c) => String(c || '').trim()).filter(Boolean)
             : [];
           if (brandName) dnaLines.push(`- Brand / Creator: ${brandName}`);
-          if (niche) dnaLines.push(`- Niche: ${niche}`);
+          if (niche) dnaLines.push(`- Primary Niche: ${niche}`);
+          if (storyConfig.pillarNiche) dnaLines.push(`- Active Pillar Focus: ${storyConfig.pillarNiche}`);
           if (toneOfVoice) dnaLines.push(`- Tone of Voice: ${toneOfVoice}`);
           if (visualVibe) dnaLines.push(`- Visual Vibe: ${visualVibe}`);
           if (gearFormat) dnaLines.push(`- Gear / Shot Style: ${gearFormat}`);
           if (offer) dnaLines.push(`- Core Offer: ${offer}`);
-          if (outputLang) dnaLines.push(`- Output Language: Write ALL on-screen text, stickers, and titles in ${outputLang}.`);
-          if (savedCtas.length > 0) dnaLines.push(`- Saved Creator CTAs (weave naturally when Soft CTA / DM Conversion applies): ${savedCtas.join(' | ')}`);
+          if (outputLang) dnaLines.push(`- Output Language: Write ALL on-screen text, spoken scripts, stickers, and titles in ${outputLang}.`);
+          if (savedCtas.length > 0) dnaLines.push(`- Saved Creator CTAs (weave naturally when offer/CTA mode applies): ${savedCtas.join(' | ')}`);
           if (tabooWords.length > 0) dnaLines.push(`- STRICT TABOO WORDS (NEVER USE): ${tabooWords.join(', ')}`);
         }
         const creatorDnaBlock =
@@ -3253,6 +3665,10 @@ For each clustered mini-series, output exactly 3 episodes (dayIndex 1, 2, 3) wit
 
         const { userId: storyBrainUserId, profileId: storyBrainProfileId } =
           resolveBrainRequestIdentity(req);
+        const combinedTopicHint = [storyConfig.pillarNiche, topicInput, angleInput, storyPurpose]
+          .filter(Boolean)
+          .join(' — ')
+          .slice(0, 320);
         const storyBrainContext = await buildBrainContext({
           userId: storyBrainUserId,
           profileId: storyBrainProfileId,
@@ -3265,31 +3681,57 @@ For each clustered mini-series, output exactly 3 episodes (dayIndex 1, 2, 3) wit
                 ? { toneOfVoice: styleDNA.voiceTone.trim() }
                 : {}),
           }),
-          goalHint: storyPurpose || angleInput || undefined,
+          topicHint: combinedTopicHint || undefined,
+          goalHint: storyConfig.goal || storyPurpose || angleInput || undefined,
         });
         const storyBrainPromptBlock = compileBrainPromptBlock(storyBrainContext);
 
         const activeVoiceDna = getRequestVoiceDna();
-        const frameRuleText = requestedFrameCount
-          ? `EXACTLY ${requestedFrameCount} tap-through frames`
-          : '3 to 5 tap-through frames';
+        const storyFilterRules = buildStoryStudioFilterRulesPrompt(
+          storyConfig,
+          storyBrainContext.dna.wpm
+        );
         const sequenceRuleText =
           requestedSequenceCount === 1
-            ? `Generate 1 cohesive, raw, low-friction Instagram Story sequence (${frameRuleText})`
-            : `Generate 3 distinct, raw, low-friction Instagram Story sequences (each ${frameRuleText})`;
+            ? `Generate 1 cohesive, native Instagram Story sequence with EXACTLY ${storyConfig.frameCount} sequential frames`
+            : `Generate 3 distinct, native Instagram Story sequences (each with EXACTLY ${storyConfig.frameCount} sequential frames)`;
 
         const storyPrompt = `${storyBrainPromptBlock}
 
-You are a creator story-sequence strategist for ${creator.summary}.
-${sequenceRuleText} based on the topic, angle, or source context below.
+You are an Instagram Story Studio director for ${creator.summary}.
+${sequenceRuleText} based on the topic, filters, and source context below.
 
-TOPIC / ANGLE: ${topicInput || angleInput || '(derived from context below)'}
+TOPIC / SPARK: ${topicInput || angleInput || '(derived from context below)'}
 ${angleInput ? `STORY ANGLE: ${angleInput}\n` : ''}${storyPurpose ? `STORY PURPOSE: ${storyPurpose}\n` : ''}${variationSeed ? `FRESH VARIATION SEED: ${variationSeed} — provide a fresh, original angle distinct from generic defaults.\n` : ''}${scriptContext ? `ATTACHED CONTEXT:\n${scriptContext.slice(0, 2200)}\n` : ''}${creatorDnaBlock}${perfBlock}
+${storyFilterRules}
 ${buildInstagramStorySequenceRules(activeVoiceDna)}
 
 PLAIN TEXT REQUIREMENT: Return clean plain text in EVERY field—NEVER use Markdown syntax (#, ###, **, *, backticks).
-GROUNDING RULE: Keep every frame grounded strictly in the creator's actual topic, niche, or attached script. NEVER default to generic marketing jargon like "3-step acquisition loop" or "acquisition funnels" unless the user explicitly asked for marketing funnels.
-Return JSON with \`sequences\`: ${requestedSequenceCount === 1 ? `1 sequence containing exactly ${requestedFrameCount || 3} sequential frames (Frame 1..${requestedFrameCount || 3})` : '3 distinct Story sequences (e.g., Sequence 1: Raw BTS / Real-Time Process, Sequence 2: Honest Hot Take / Poll, Sequence 3: Quick Relatable Proof / Q&A)'}. Each frame must have frameNumber, frameType (Frame Role such as Hook Frame, BTS Clip, Proof Frame, Soft CTA), visualOrClip (specific shot/visual cue), onScreenOrSpoken (punchy tap-through on-screen text), and optionalSticker (interactive sticker suggestion like "Poll: Yes / No", "Question Box: ...", or "DM Keyword / Link trigger", or empty string if none).`;
+GROUNDING RULE: Keep every frame grounded strictly in the creator's actual topic, pillar, Creator DNA, or attached script. NEVER invent unverified stats, client transformations, or unowned camera equipment.
+Return JSON with \`sequences\` containing ${requestedSequenceCount === 1 ? '1 sequence' : '3 distinct sequences'}. Each sequence MUST include:
+- id, sequenceTitle, vibe, postingCadenceNote (1 short practical timing/spacing tip)
+- frames: array of EXACTLY ${storyConfig.frameCount} frames (frameNumber 1..${storyConfig.frameCount}), each with:
+  - frameNumber (1..${storyConfig.frameCount})
+  - role (e.g. "Hook", "Context", "Proof", "Interaction", "Payoff / CTA")
+  - visualType ("talking_head" | "broll_text" | "static_photo")
+  - visualDirection (concrete, filmable shot/photo instruction strictly bounded by Creator DNA gear)
+  - spokenScript (natural spoken words ONLY if visualType === "talking_head"; empty string "" otherwise)
+  - onScreenText (max 1–2 punchy, high-contrast scannable lines)
+  - stickerSpec (either null OR { type (one of: ${NATIVE_IG_STICKERS.join(', ')}), promptText, options (2–4 short choices ONLY for poll/quiz), placementNote })
+  - retentionNote (1 short sentence explaining why this frame prevents tap-outs)
+  - estimatedSeconds (integer 5..15)`;
+
+        const stickerSpecSchema = {
+          type: Type.OBJECT,
+          nullable: true,
+          properties: {
+            type: { type: Type.STRING },
+            promptText: { type: Type.STRING },
+            options: { type: Type.ARRAY, items: { type: Type.STRING } },
+            placementNote: { type: Type.STRING },
+          },
+          required: ['type', 'promptText', 'placementNote'],
+        };
 
         const parsedStories = await generateStructuredJson({
           prompt: storyPrompt,
@@ -3304,35 +3746,87 @@ Return JSON with \`sequences\`: ${requestedSequenceCount === 1 ? `1 sequence con
                   type: Type.OBJECT,
                   properties: {
                     id: { type: Type.STRING },
-                    title: { type: Type.STRING },
+                    sequenceTitle: { type: Type.STRING },
                     vibe: { type: Type.STRING },
+                    postingCadenceNote: { type: Type.STRING },
                     frames: {
                       type: Type.ARRAY,
                       items: {
                         type: Type.OBJECT,
                         properties: {
                           frameNumber: { type: Type.INTEGER },
-                          frameType: { type: Type.STRING },
-                          visualOrClip: { type: Type.STRING },
-                          onScreenOrSpoken: { type: Type.STRING },
-                          optionalSticker: { type: Type.STRING },
+                          role: { type: Type.STRING },
+                          visualType: { type: Type.STRING },
+                          visualDirection: { type: Type.STRING },
+                          spokenScript: { type: Type.STRING, nullable: true },
+                          onScreenText: { type: Type.STRING },
+                          stickerSpec: stickerSpecSchema,
+                          retentionNote: { type: Type.STRING },
+                          estimatedSeconds: { type: Type.INTEGER },
                         },
-                        required: ['frameNumber', 'frameType', 'visualOrClip', 'onScreenOrSpoken'],
+                        required: [
+                          'frameNumber',
+                          'role',
+                          'visualType',
+                          'visualDirection',
+                          'onScreenText',
+                          'retentionNote',
+                          'estimatedSeconds',
+                        ],
                       },
                     },
                   },
-                  required: ['id', 'title', 'vibe', 'frames'],
+                  required: ['id', 'sequenceTitle', 'vibe', 'postingCadenceNote', 'frames'],
                 },
               },
             },
             required: ['sequences'],
           },
         });
+
         const policyStories = applyBrainPolicyToJson(parsedStories, storyBrainContext, {
-          skipKeys: ['frameNumber', 'frameType', 'stickerType'],
+          skipKeys: [
+            'id',
+            'frameNumber',
+            'frameType',
+            'role',
+            'visualType',
+            'stickerType',
+            'type',
+            'goal',
+            'visualMix',
+            'tone',
+            'ctaMode',
+            'estimatedSeconds',
+            'frameCount',
+          ],
           stripMarkdownHeadings: true,
         });
-        return res.json(policyStories.data);
+
+        const rawList = Array.isArray((policyStories.data as { sequences?: unknown[] })?.sequences)
+          ? ((policyStories.data as { sequences: unknown[] }).sequences)
+          : [];
+        const validatedSequences = rawList
+          .slice(0, requestedSequenceCount)
+          .map((seq, idx) => normalizeAndValidateStorySequence(seq, storyConfig, idx));
+
+        const primarySequence = validatedSequences[0] || null;
+        return res.json({
+          ...(primarySequence
+            ? {
+                sequenceTitle: primarySequence.sequenceTitle,
+                goal: primarySequence.goal,
+                frameCount: primarySequence.frameCount,
+                visualMix: primarySequence.visualMix,
+                tone: primarySequence.tone,
+                ctaMode: primarySequence.ctaMode,
+                ...(primarySequence.pillarNiche ? { pillarNiche: primarySequence.pillarNiche } : {}),
+                postingCadenceNote: primarySequence.postingCadenceNote,
+                frames: primarySequence.frames,
+              }
+            : {}),
+          sequences: validatedSequences,
+        });
       }
 
       // mode === 'hook-battle'
@@ -3369,10 +3863,13 @@ Each hook needs: spokenHook (8–14 words max, zero fluff), onScreenText (2–5 
         taskType: 'hook-battle',
         normalizedInput: {
           creatorKey: activeCreator.cacheKeyPart,
+          profileId: toolkitBrainCtx?.profileId || 'default',
+          viralPatternMode: toolkitBrainCtx?.dna.viralPatternMode || 'respect_and_debate',
+          outputLanguage: toolkitBrainCtx?.dna.contentOutputLanguage || 'English',
           topic: topic.slice(0, 400),
           winnersSummary,
         },
-        promptVersion: 'v2',
+        promptVersion: 'v3-brain',
         voiceDnaVersion,
         ttlMs: 24 * 60 * 60 * 1000,
         forceRefresh,
@@ -3422,11 +3919,242 @@ Each hook needs: spokenHook (8–14 words max, zero fluff), onScreenText (2–5 
         });
       }
 
+      const policyHookBattle = applyToolkitPolicy(
+        cachedHooks.data as Record<string, unknown>
+      );
       return res.json({
-        ...cachedHooks.data,
+        ...policyHookBattle,
         cached: cachedHooks.cached,
         aiCalls: cachedHooks.cached ? 0 : 1,
       });
+    } catch (err) {
+      const { status, message } = formatErrorMessage(err);
+      return res.status(status).json({ error: message });
+    }
+  });
+
+  // 2c. Story Studio Single-Frame Regeneration (preserves surrounding frames + sticker choreography)
+  app.post('/api/ai/ig-stories/regenerate-frame', async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const existingFrames = Array.isArray(body.existingFrames) ? body.existingFrames : [];
+      const rawIndex = Number(body.frameIndex);
+      if (
+        !Number.isInteger(rawIndex) ||
+        rawIndex < 0 ||
+        rawIndex >= existingFrames.length ||
+        existingFrames.length === 0
+      ) {
+        return res.status(400).json({ error: 'Valid frameIndex and existingFrames array are required.' });
+      }
+      const frameIndex = rawIndex;
+      const sequenceConfigRaw =
+        body.sequenceConfig && typeof body.sequenceConfig === 'object'
+          ? (body.sequenceConfig as Record<string, unknown>)
+          : {};
+      const storyConfig = resolveStoryStudioConfig({
+        ...sequenceConfigRaw,
+        frameCount: existingFrames.length === 3 || existingFrames.length === 5 || existingFrames.length === 7
+          ? existingFrames.length
+          : sequenceConfigRaw.frameCount,
+      });
+
+      const frameInstruction =
+        typeof body.frameInstruction === 'string'
+          ? body.frameInstruction.trim().slice(0, 300)
+          : '';
+      const topicInput = String(
+        sequenceConfigRaw.topic || sequenceConfigRaw.sourceTopic || body.topic || ''
+      ).trim().slice(0, 300);
+      const creatorDnaCtx =
+        body.creatorDnaContext && typeof body.creatorDnaContext === 'object'
+          ? (body.creatorDnaContext as Record<string, unknown>)
+          : null;
+      const styleDNA =
+        body.styleDNA && typeof body.styleDNA === 'object'
+          ? (body.styleDNA as Record<string, unknown>)
+          : null;
+      const ecoMode = Boolean(body.ecoMode);
+
+      const { userId, profileId } = resolveBrainRequestIdentity(req);
+      const combinedTopicHint = [storyConfig.pillarNiche, topicInput, frameInstruction]
+        .filter(Boolean)
+        .join(' — ')
+        .slice(0, 320);
+      const storyBrainContext = await buildBrainContext({
+        userId,
+        profileId,
+        taskType: 'ig_stories',
+        creatorDna: buildBrainDnaInputFromRequest(req, {
+          ...(creatorDnaCtx || {}),
+          ...(typeof creatorDnaCtx?.toneOfVoice === 'string' && creatorDnaCtx.toneOfVoice.trim()
+            ? {}
+            : typeof styleDNA?.voiceTone === 'string' && styleDNA.voiceTone.trim()
+              ? { toneOfVoice: styleDNA.voiceTone.trim() }
+              : {}),
+        }),
+        topicHint: combinedTopicHint || undefined,
+        goalHint: storyConfig.goal,
+      });
+      const storyBrainPromptBlock = compileBrainPromptBlock(storyBrainContext);
+      const storyFilterRules = buildStoryStudioFilterRulesPrompt(
+        storyConfig,
+        storyBrainContext.dna.wpm
+      );
+
+      const summarizeFrame = (f: unknown, idx: number): string => {
+        if (!f || typeof f !== 'object') return '(none)';
+        const rec = f as Record<string, unknown>;
+        const role = String(rec.role || rec.frameRole || rec.frameType || `Frame ${idx + 1}`);
+        const vType = String(rec.visualType || 'mixed');
+        const visual = String(rec.visualDirection || rec.visualCue || rec.visualOrClip || '').slice(0, 180);
+        const text = String(rec.onScreenText || rec.onScreenOrSpoken || '').slice(0, 180);
+        const spoken = String(rec.spokenScript || '').slice(0, 180);
+        const stickerObj =
+          rec.stickerSpec && typeof rec.stickerSpec === 'object'
+            ? (rec.stickerSpec as Record<string, unknown>)
+            : null;
+        const stickerStr = stickerObj
+          ? `${String(stickerObj.type || '')}: ${String(stickerObj.promptText || '')}`
+          : String(rec.interactiveSticker || rec.optionalSticker || 'none');
+        return `Frame ${idx + 1} (${role} · ${vType}) | Visual: ${visual} | On-Screen: ${text}${spoken ? ` | Spoken: ${spoken}` : ''} | Sticker: ${stickerStr}`;
+      };
+
+      const prevFrameSummary =
+        frameIndex > 0 ? summarizeFrame(existingFrames[frameIndex - 1], frameIndex - 1) : '(none — this is Frame 1 / Hook)';
+      const currentFrameSummary = summarizeFrame(existingFrames[frameIndex], frameIndex);
+      const nextFrameSummary =
+        frameIndex < existingFrames.length - 1
+          ? summarizeFrame(existingFrames[frameIndex + 1], frameIndex + 1)
+          : '(none — this is the final Payoff / CTA frame)';
+
+      const stickersOnOtherFrames: string[] = [];
+      existingFrames.forEach((f, idx) => {
+        if (idx === frameIndex || !f || typeof f !== 'object') return;
+        const rec = f as Record<string, unknown>;
+        if (rec.stickerSpec && typeof rec.stickerSpec === 'object') {
+          const st = rec.stickerSpec as Record<string, unknown>;
+          if (st.type) {
+            stickersOnOtherFrames.push(
+              `Frame ${idx + 1}: ${String(st.type)} ("${String(st.promptText || '').slice(0, 80)}")`
+            );
+          }
+        } else if (typeof rec.interactiveSticker === 'string' && rec.interactiveSticker.trim()) {
+          stickersOnOtherFrames.push(`Frame ${idx + 1}: ${rec.interactiveSticker.trim().slice(0, 80)}`);
+        }
+      });
+
+      const activeVoiceDna = getRequestVoiceDna();
+      const creator = getActiveCreatorLabel();
+      const regenPrompt = `${storyBrainPromptBlock}
+
+You are an Instagram Story Studio director for ${creator.summary}.
+Regenerate ONLY Frame ${frameIndex + 1} of ${existingFrames.length} while keeping tight narrative continuity with the surrounding frames.
+
+SEQUENCE TOPIC: ${topicInput || '(derived from surrounding frames)'}
+${storyFilterRules}
+${buildInstagramStorySequenceRules(activeVoiceDna)}
+
+SURROUNDING CONTINUITY:
+- PREVIOUS FRAME: ${prevFrameSummary}
+- CURRENT FRAME BEING REPLACED: ${currentFrameSummary}
+- NEXT FRAME: ${nextFrameSummary}
+- STICKERS ALREADY USED ON OTHER FRAMES (${stickersOnOtherFrames.length} total): ${
+        stickersOnOtherFrames.length > 0 ? stickersOnOtherFrames.join('; ') : 'None yet'
+      }
+${frameInstruction ? `\nCREATOR TWEAK INSTRUCTION FOR THIS FRAME (HIGHEST PRIORITY): "${frameInstruction}"\n` : '\nGive a fresh, sharper alternative for this single frame without breaking continuity.\n'}
+STICKER CONTINUITY RULE: Keep total stickers across the whole sequence restrained (1–3 max). Do NOT duplicate a sticker type/prompt already used on another frame unless the creator explicitly asked for one. Allowed stickerSpec.type values ONLY: ${NATIVE_IG_STICKERS.join(', ')}.
+PLAIN TEXT REQUIREMENT: Return clean plain text in EVERY field—NEVER use Markdown syntax (#, ###, **, *, backticks).
+Return JSON with \`frame\` containing: frameNumber (${frameIndex + 1}), role, visualType ("talking_head" | "broll_text" | "static_photo"), visualDirection, spokenScript (only if visualType === "talking_head", else ""), onScreenText, stickerSpec (null OR { type, promptText, options (2-4 for poll/quiz), placementNote }), retentionNote, estimatedSeconds (5..15).`;
+
+      const parsedRegen = await generateStructuredJson({
+        prompt: regenPrompt,
+        task: 'ideas',
+        ecoMode,
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            frame: {
+              type: Type.OBJECT,
+              properties: {
+                frameNumber: { type: Type.INTEGER },
+                role: { type: Type.STRING },
+                visualType: { type: Type.STRING },
+                visualDirection: { type: Type.STRING },
+                spokenScript: { type: Type.STRING, nullable: true },
+                onScreenText: { type: Type.STRING },
+                stickerSpec: {
+                  type: Type.OBJECT,
+                  nullable: true,
+                  properties: {
+                    type: { type: Type.STRING },
+                    promptText: { type: Type.STRING },
+                    options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    placementNote: { type: Type.STRING },
+                  },
+                  required: ['type', 'promptText', 'placementNote'],
+                },
+                retentionNote: { type: Type.STRING },
+                estimatedSeconds: { type: Type.INTEGER },
+              },
+              required: [
+                'frameNumber',
+                'role',
+                'visualType',
+                'visualDirection',
+                'onScreenText',
+                'retentionNote',
+                'estimatedSeconds',
+              ],
+            },
+          },
+          required: ['frame'],
+        },
+      });
+
+      const policyFrame = applyBrainPolicyToJson(parsedRegen, storyBrainContext, {
+        skipKeys: [
+          'frameNumber',
+          'frameType',
+          'role',
+          'visualType',
+          'stickerType',
+          'type',
+          'estimatedSeconds',
+        ],
+        stripMarkdownHeadings: true,
+      });
+
+      // Allow explicit single-frame visualType override when user asked in frameInstruction (e.g., "make it B-roll instead of talking head")
+      const effectiveConfig = { ...storyConfig };
+      if (/\bb-?roll\b/i.test(frameInstruction)) {
+        effectiveConfig.visualMix = 'broll_text';
+      } else if (/\bstatic\s*photo|still\s*photo\b/i.test(frameInstruction)) {
+        effectiveConfig.visualMix = 'static_photo';
+      } else if (/\btalking\s*head\b/i.test(frameInstruction) && storyConfig.visualMix !== 'static_photo') {
+        effectiveConfig.visualMix = 'talking_head';
+      }
+
+      const rawFrameObj = (policyFrame.data as { frame?: unknown })?.frame ?? policyFrame.data;
+      const currentRec =
+        existingFrames[frameIndex] && typeof existingFrames[frameIndex] === 'object'
+          ? (existingFrames[frameIndex] as Record<string, unknown>)
+          : {};
+      const fallbackRole =
+        typeof currentRec.role === 'string'
+          ? currentRec.role
+          : typeof currentRec.frameRole === 'string'
+            ? currentRec.frameRole
+            : undefined;
+
+      const validatedFrame: UpgradedStoryFrame = normalizeAndValidateSingleFrame(
+        rawFrameObj,
+        frameIndex,
+        effectiveConfig,
+        fallbackRole
+      );
+
+      return res.json({ frame: validatedFrame });
     } catch (err) {
       const { status, message } = formatErrorMessage(err);
       return res.status(status).json({ error: message });
@@ -3572,7 +4300,23 @@ Each hook needs: spokenHook (8–14 words max, zero fluff), onScreenText (2–5 
         typeof speakingPaceWpm === 'number' && Number.isFinite(speakingPaceWpm) && speakingPaceWpm >= 100 && speakingPaceWpm <= 220
           ? Math.round(speakingPaceWpm)
           : null;
-      const voiceDnaWpm = explicitWpm ?? getEffectiveVoiceDnaWpm();
+      const scriptGenIdentity = resolveBrainRequestIdentity(req);
+      const scriptGenTaxonomy = extractTaxonomySelectionFromBody(req.body);
+      const scriptGenBrainCtx = await buildBrainContext({
+        userId: scriptGenIdentity.userId,
+        profileId: scriptGenIdentity.profileId,
+        taskType: 'script_studio',
+        creatorDna: buildBrainDnaInputFromRequest(req, {
+          ...(typeof gearSummary === 'string' && gearSummary.trim() ? { gearFormat: gearSummary.trim() } : {}),
+          ...(typeof editingSoftware === 'string' && editingSoftware.trim() ? { nle: editingSoftware.trim() } : {}),
+          ...(explicitWpm ? { wpm: explicitWpm } : {}),
+        }),
+        formatHint: typeof styleDNA?.name === 'string' ? styleDNA.name : undefined,
+        goalHint: topic.trim().slice(0, 120),
+        ...(scriptGenTaxonomy ? { taxonomySelection: scriptGenTaxonomy } : {}),
+      });
+      const scriptGenBrainBlock = compileBrainPromptBlock(scriptGenBrainCtx);
+      const voiceDnaWpm = explicitWpm ?? scriptGenBrainCtx.dna.wpm ?? getEffectiveVoiceDnaWpm();
       const [targetWordsMin, targetWordsMax] = getWordBudgetForSeconds(targetSec, voiceDnaWpm);
       const dayNum = Number(dayNumber) || 1;
       const totalDays = Number(seriesTotal) || 30;
@@ -3612,75 +4356,30 @@ Each hook needs: spokenHook (8–14 words max, zero fluff), onScreenText (2–5 
         .join('\n');
 
       const activeCreator = getActiveCreatorLabel();
-      const scriptGenActorUid = String(
-        (req as unknown as { verifiedActor?: { id?: string }; user?: { uid?: string } }).verifiedActor?.id ||
-          (req as unknown as { user?: { uid?: string } }).user?.uid ||
-          getRequestCreatorContext()?.userUid ||
-          ''
-      ).trim();
-      const scriptGenDnaEnvelope = await buildDnaEnvelope(scriptGenActorUid, {
-        fallbackCreatorProfile: getRequestCreatorContext()?.profile ?? null,
-      }).catch(() => null);
-      const tabooList = Array.isArray(tabooWords)
-        ? tabooWords.filter((w): w is string => typeof w === 'string' && w.trim().length > 0).slice(0, 20)
-        : [];
-      const profileDirectivesBlock = [
-        typeof contentOutputLanguage === 'string' && contentOutputLanguage.trim()
-          ? `- Output Language: Write ALL spoken script lines, titles, on-screen text, hooks, and caption strictly in ${contentOutputLanguage.trim().slice(0, 48)}.`
-          : '',
-        tabooList.length > 0
-          ? `- Taboo Words (NEVER include these words anywhere): ${tabooList.join(', ')}`
-          : '',
-        typeof gearSummary === 'string' && gearSummary.trim()
-          ? `- Real Creator Gear Kit (reference only real gear when relevant): ${gearSummary.trim().slice(0, 220)}`
-          : '',
-        typeof editingSoftware === 'string' && editingSoftware.trim()
-          ? `- Primary Editor: ${editingSoftware.trim().slice(0, 48)}`
-          : '',
+      const ctaDirectiveLine =
         typeof defaultCta === 'string' && defaultCta.trim()
-          ? `- Preferred Closing CTA: "${defaultCta.trim().slice(0, 180)}"`
-          : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      const scriptGenBodyObj = (req.body || {}) as Record<string, unknown>;
-      const scriptGenViralPattern = await resolveViralPatternPromptForRequest({
-        userId: scriptGenActorUid,
-        profileId:
-          (typeof scriptGenBodyObj.activeProfileId === 'string' && scriptGenBodyObj.activeProfileId) ||
-          req.header('x-active-profile-id') ||
-          undefined,
-        viralPatternMode:
-          (typeof scriptGenBodyObj.viralPatternMode === 'string' && scriptGenBodyObj.viralPatternMode) ||
-          req.header('x-viral-pattern-mode') ||
-          undefined,
-        formatHint: typeof styleDNA?.name === 'string' ? styleDNA.name : undefined,
-        contentOutputLanguage:
-          typeof contentOutputLanguage === 'string' && contentOutputLanguage.trim()
-            ? contentOutputLanguage.trim()
-            : 'English',
-        tabooWords: tabooList,
-        surface: 'script_studio',
-      }).catch(() => ({ promptBlock: '' }));
+          ? `\n- Preferred Closing CTA: "${defaultCta.trim().slice(0, 180)}"`
+          : '';
 
       const prompt = `You are an elite short-form video scriptwriter writing a complete 5–7 beat (target: 6 beats) Instagram Reel Production Blueprint for ${activeCreator.summary}.
 
-${scriptGenDnaEnvelope?.promptBlock ? `${scriptGenDnaEnvelope.promptBlock}\n\n` : ''}STYLE DNA TO MATCH FAITHFULLY (${styleDNA?.name || `${activeCreator.niche} Blueprint`}):
-- Voice & Tone: ${styleDNA?.voiceTone || 'Direct, contrarian, practical, zero-fluff creator authority'}
+${scriptGenBrainBlock}
+
+STYLE DNA TO MATCH FAITHFULLY (${styleDNA?.name || `${activeCreator.niche} Blueprint`}):
+- Voice & Tone: ${styleDNA?.voiceTone || scriptGenBrainCtx.dna.toneOfVoice || 'Direct, contrarian, practical, zero-fluff creator authority'}
 - Hook Pattern: ${styleDNA?.hookPattern ? `${styleDNA.hookPattern}${useSeriesMode ? '' : ' (standalone — no Day X of Y numbering)'}` : useSeriesMode ? 'Pain-point conditional + unexpected root cause + Day X of 30' : 'Pain-point conditional + unexpected root cause (standalone — no Day X of Y numbering)'}
-- Visual Signature: ${styleDNA?.visualSignature || 'Clear talking-head anchor + high-contrast visual hook + niche-native proof overlays'}
+- Visual Signature: ${styleDNA?.visualSignature || scriptGenBrainCtx.dna.visualVibe || 'Clear talking-head anchor + high-contrast visual hook + niche-native proof overlays'}
 - Default Framing: ${styleDNA?.defaultFraming || 'Clean chest-up framing paired with clear niche-native visuals, diagrams, or demonstrations.'}
 - Cut Rhythm & Pacing Formula: ${styleDNA?.pacingFormula || `Tight ~${targetSec}s cadence with visual pattern interrupts every 4–7s.`}
 - Caption Style: ${styleDNA?.captionFormula || 'Punchy opener + concise breakdown + clean CTA.'}${Array.isArray(styleDNA?.signaturePhrases) && styleDNA.signaturePhrases.length > 0 ? `\n- Signature Spoken Anchors: ${styleDNA.signaturePhrases.slice(0, 4).join(' | ')}` : ''}
 - Target Spoken Pacing: ~${targetSec} seconds at ${voiceDnaWpm ? `the creator's measured pace (~${voiceDnaWpm} WPM / ${(voiceDnaWpm / 60).toFixed(2)} words/sec)` : 'realistic ~150 WPM spoken delivery (~2.5 words/sec; hard maximum 180 WPM / 3.0 words/sec)'}, targeting ${targetWordsMin}–${targetWordsMax} total spoken words across ALL beats combined!
 - Beat 1 (Visual Hook) Pacing Lock: STRICTLY 3–5 seconds (~8–12 spoken words max) so the opening hook hits immediately and NEVER drags!
-${seriesPromptBlock}${profileDirectivesBlock ? `\n${profileDirectivesBlock}` : ''}
+${seriesPromptBlock}${ctaDirectiveLine}
 
 SEQUENTIAL 6-BEAT TIMELINE STRUCTURE (SCALED TO ${targetSec} SECONDS):
 ${beatGuide}
 
-${referenceSummary ? `STYLE EXEMPLARS FROM USER'S VAULT:\n${referenceSummary}\n` : ''}${perfBlock}${scriptGenViralPattern.promptBlock ? `\n${scriptGenViralPattern.promptBlock}\n` : ''}
+${referenceSummary ? `STYLE EXEMPLARS FROM USER'S VAULT:\n${referenceSummary}\n` : ''}${perfBlock}
 
 SELECTED PITCH BRIEF — MAP EVERY SINGLE SECTION INTO THE 5–7 SEQUENTIAL BEATS:
 - Target Length: ~${targetSec} seconds (set targetDurationSeconds=${targetSec} and targetLength="~${targetSec} seconds")
@@ -3812,7 +4511,21 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
       factChecked.dayNumber = Number(factChecked.dayNumber) || dayNum;
       factChecked.seriesTotal = Number(factChecked.seriesTotal) || totalDays;
 
-      return res.json(trackRoutedModelUsed(factChecked, attemptResult.modelUsed));
+      const policyFactChecked = applyBrainPolicyToJson(factChecked, scriptGenBrainCtx, {
+        skipKeys: [
+          'id',
+          'timeSegment',
+          'style',
+          'label',
+          'productionFormat',
+          'targetDurationSeconds',
+          'dayNumber',
+          'seriesTotal',
+        ],
+        stripMarkdownHeadings: true,
+      }).data;
+
+      return res.json(trackRoutedModelUsed(policyFactChecked, attemptResult.modelUsed));
     } catch (err) {
       const { status, message, code } = formatErrorMessage(err);
       return res.status(status).json({ error: message, code, retryable: true });
@@ -3866,6 +4579,20 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
       const totalDays = Math.max(1, Math.min(365, Number(seriesTotal) || 30));
       const activeCreator = getActiveCreatorLabel();
       const brandLabel = typeof brandName === 'string' && brandName.trim() ? brandName.trim() : activeCreator.niche;
+      const fromChatIdentity = resolveBrainRequestIdentity(req);
+      const fromChatTaxonomy = extractTaxonomySelectionFromBody(req.body);
+      const fromChatBrainCtx = await buildBrainContext({
+        userId: fromChatIdentity.userId,
+        profileId: fromChatIdentity.profileId,
+        taskType: 'script_studio',
+        creatorDna: buildBrainDnaInputFromRequest(req, {
+          ...(cleanGear ? { gearFormat: cleanGear } : {}),
+        }),
+        formatHint: effectiveFormat,
+        goalHint: (typeof titleHint === 'string' && titleHint.trim() ? titleHint.trim() : trimmedSource).slice(0, 120),
+        ...(fromChatTaxonomy ? { taxonomySelection: fromChatTaxonomy } : {}),
+      });
+      const fromChatBrainBlock = compileBrainPromptBlock(fromChatBrainCtx);
 
       const combinedBrief = [titleHint, trimmedSource, trimmedContext]
         .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
@@ -3893,11 +4620,14 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
    - Set productionFormat = "talking_head".
    - Populate visualCue, ALL-CAPS onScreenText, and speakable spokenScript.`;
 
-      const gearConstraint = cleanGear
-        ? `CAMERA GEAR CONSTRAINT (STRICT): ONLY reference the creator's saved Camera Gear: "${cleanGear}". NEVER invent unowned cameras (such as Sony A7 IV, Canon R5, RED, or FX3) unless explicitly written in the source draft.`
+      const effectiveFromChatGear = cleanGear || fromChatBrainCtx.dna.gearFormat;
+      const gearConstraint = effectiveFromChatGear
+        ? `CAMERA GEAR CONSTRAINT (STRICT): ONLY reference the creator's saved Camera Gear: "${effectiveFromChatGear}". NEVER invent unowned cameras (such as Sony A7 IV, Canon R5, RED, or FX3) unless explicitly written in the source draft.`
         : 'CAMERA GEAR CONSTRAINT: Keep camera framing & lighting practical and solo-shootable without inventing specific unowned camera models.';
 
       const prompt = `You are YouTuMax's Senior Script Producer. A creator just sent content from chat and wants you to INTELLIGENTLY ANALYZE what was written and convert it into a clean, shoot-ready Production Studio Blueprint for ${activeCreator.summary}.
+
+${fromChatBrainBlock}
 
 ${formatPromptDirective}
 ${gearConstraint}
@@ -3988,7 +4718,7 @@ ${trimmedContext ? `\nRECENT CONVERSATION CONTEXT (honors any latest tweaks, run
           );
 
         if (effectiveFormat === 'talking_head' || effectiveFormat === 'voiceover_broll') {
-          const voiceDnaWpm = getEffectiveVoiceDnaWpm();
+          const voiceDnaWpm = fromChatBrainCtx.dna.wpm || getEffectiveVoiceDnaWpm();
           const calibrated = calibrateScriptTimelineTimestamps(cleanedTimeline, voiceDnaWpm);
           factChecked.timeline = calibrated.timeline;
           factChecked.targetLength = calibrated.targetLength;
@@ -4004,7 +4734,21 @@ ${trimmedContext ? `\nRECENT CONVERSATION CONTEXT (honors any latest tweaks, run
         factChecked.subtitle = factChecked.subtitle.replace(/\*\*/g, '').trim();
       }
 
-      return res.json(factChecked);
+      const policyFromChat = applyBrainPolicyToJson(factChecked, fromChatBrainCtx, {
+        skipKeys: [
+          'id',
+          'timeSegment',
+          'style',
+          'label',
+          'productionFormat',
+          'targetDurationSeconds',
+          'dayNumber',
+          'seriesTotal',
+        ],
+        stripMarkdownHeadings: true,
+      }).data;
+
+      return res.json(policyFromChat);
     } catch (err) {
       const { status, message } = formatErrorMessage(err);
       return res.status(status).json({ error: message });
@@ -4043,7 +4787,25 @@ ${trimmedContext ? `\nRECENT CONVERSATION CONTEXT (honors any latest tweaks, run
         15,
         Math.min(300, Number(targetDurationSeconds) || styleDNA?.targetDurationSeconds || 40)
       );
-      const voiceDnaWpm = getEffectiveVoiceDnaWpm();
+      const userChanges =
+        typeof adjustmentInstructions === 'string' && adjustmentInstructions.trim()
+          ? adjustmentInstructions.trim().slice(0, 1200)
+          : `Re-pace and sharpen this script cleanly for ~${targetSec} seconds while strengthening the hook and visual proof.`;
+      const reviseIdentity = resolveBrainRequestIdentity(req);
+      const reviseTaxonomy = extractTaxonomySelectionFromBody(req.body);
+      const reviseBrainCtx = await buildBrainContext({
+        userId: reviseIdentity.userId,
+        profileId: reviseIdentity.profileId,
+        taskType: 'script_studio',
+        creatorDna: buildBrainDnaInputFromRequest(req, {
+          ...(cleanGear ? { gearFormat: cleanGear } : {}),
+        }),
+        formatHint: existingFormat,
+        goalHint: String(existingScript.title || userChanges).slice(0, 120),
+        ...(reviseTaxonomy ? { taxonomySelection: reviseTaxonomy } : {}),
+      });
+      const reviseBrainBlock = compileBrainPromptBlock(reviseBrainCtx);
+      const voiceDnaWpm = reviseBrainCtx.dna.wpm || getEffectiveVoiceDnaWpm();
       const [targetWordsMin, targetWordsMax] = getWordBudgetForSeconds(targetSec, voiceDnaWpm);
       const dayNum = Math.max(1, Math.min(365, Number(existingScript.dayNumber) || 1));
       const totalDays = Math.max(1, Math.min(365, Number(existingScript.seriesTotal) || 30));
@@ -4077,11 +4839,6 @@ ${trimmedContext ? `\nRECENT CONVERSATION CONTEXT (honors any latest tweaks, run
           ? `CREATOR PERFORMANCE MEMORY & AI-LEARNED RULES (apply strictly inside the timeline format):\n${compactPromptWhitespace(performanceContext).slice(0, 1150)}\n`
           : '';
 
-      const userChanges =
-        typeof adjustmentInstructions === 'string' && adjustmentInstructions.trim()
-          ? adjustmentInstructions.trim().slice(0, 1200)
-          : `Re-pace and sharpen this script cleanly for ~${targetSec} seconds while strengthening the hook and visual proof.`;
-
       const seriesRule = useSeriesMode
         ? `Series Mode is ON (Day ${dayNum} of ${totalDays}): keep natural "Day ${dayNum} of ${totalDays}" continuity and a Day ${dayNum + 1} teaser.`
         : `Series Mode is OFF (Standalone Video): REMOVE any "Day X of Y", "Day X/30", or "Tomorrow (Day X)" phrasing from the title, spoken script, on-screen text, and caption! Make it a crisp standalone video.`;
@@ -4105,37 +4862,11 @@ ${trimmedContext ? `\nRECENT CONVERSATION CONTEXT (honors any latest tweaks, run
               : `PRODUCTION FORMAT: "${existingFormat}".`;
 
       const activeCreator = getActiveCreatorLabel();
-      const scriptReviseActorUid = String(
-        (req as unknown as { verifiedActor?: { id?: string }; user?: { uid?: string } }).verifiedActor?.id ||
-          (req as unknown as { user?: { uid?: string } }).user?.uid ||
-          getRequestCreatorContext()?.userUid ||
-          ''
-      ).trim();
-      const scriptReviseDnaEnvelope = await buildDnaEnvelope(scriptReviseActorUid, {
-        fallbackCreatorProfile: getRequestCreatorContext()?.profile ?? null,
-      }).catch(() => null);
-      const scriptReviseBodyObj = (req.body || {}) as Record<string, unknown>;
-      const scriptReviseViralPattern = await resolveViralPatternPromptForRequest({
-        userId: scriptReviseActorUid,
-        profileId:
-          (typeof scriptReviseBodyObj.activeProfileId === 'string' && scriptReviseBodyObj.activeProfileId) ||
-          req.header('x-active-profile-id') ||
-          undefined,
-        viralPatternMode:
-          (typeof scriptReviseBodyObj.viralPatternMode === 'string' && scriptReviseBodyObj.viralPatternMode) ||
-          req.header('x-viral-pattern-mode') ||
-          undefined,
-        formatHint: existingFormat,
-        contentOutputLanguage:
-          typeof scriptReviseBodyObj.contentOutputLanguage === 'string'
-            ? scriptReviseBodyObj.contentOutputLanguage
-            : 'English',
-        surface: 'script_studio',
-      }).catch(() => ({ promptBlock: '' }));
       const prompt = `You are revising and redoing an existing short-form production blueprint for ${activeCreator.summary} based on the creator's exact adjustment requests.
 
-${scriptReviseDnaEnvelope?.promptBlock ? `${scriptReviseDnaEnvelope.promptBlock}\n\n` : ''}${formatRule}
-${cleanGear ? `CAMERA GEAR CONSTRAINT (STRICT): ONLY reference saved Camera Gear: "${cleanGear}". NEVER invent unowned cameras (e.g. Sony A7 IV).` : ''}
+${reviseBrainBlock}
+
+${formatRule}
 
 CREATOR'S REQUESTED ADJUSTMENTS (PRIORITY #1 — APPLY EVERY CHANGE):
 "${userChanges}"
@@ -4145,9 +4876,9 @@ NEW TARGET RUNTIME & PACING:
 - ${seriesRule}
 
 STYLE DNA:
-- Voice & Tone: ${styleDNA?.voiceTone || 'Direct, contrarian, practical, zero-fluff creator authority'}
-- Visual Signature: ${styleDNA?.visualSignature || 'Clear framing + high-contrast visual hook + niche-native proof visuals'}
-${perfBlock}${scriptReviseViralPattern.promptBlock ? `\n${scriptReviseViralPattern.promptBlock}\n` : ''}
+- Voice & Tone: ${styleDNA?.voiceTone || reviseBrainCtx.dna.toneOfVoice || 'Direct, contrarian, practical, zero-fluff creator authority'}
+- Visual Signature: ${styleDNA?.visualSignature || reviseBrainCtx.dna.visualVibe || 'Clear framing + high-contrast visual hook + niche-native proof visuals'}
+${perfBlock}
 EXISTING BLUEPRINT TO REDO:
 - Title: ${String(existingScript.title || '').slice(0, 180)}
 - Subtitle: ${String(existingScript.subtitle || '').slice(0, 200)}
@@ -4182,7 +4913,20 @@ STRICT OUTPUT REQUIREMENTS:
         factChecked.timeline = calibrated.timeline;
         factChecked.targetLength = calibrated.targetLength;
       }
-      return res.json(factChecked);
+      const policyRevised = applyBrainPolicyToJson(factChecked, reviseBrainCtx, {
+        skipKeys: [
+          'id',
+          'timeSegment',
+          'style',
+          'label',
+          'productionFormat',
+          'targetDurationSeconds',
+          'dayNumber',
+          'seriesTotal',
+        ],
+        stripMarkdownHeadings: true,
+      }).data;
+      return res.json(policyRevised);
     } catch (err) {
       const { status, message } = formatErrorMessage(err);
       return res.status(status).json({ error: message });
@@ -4201,8 +4945,22 @@ STRICT OUTPUT REQUIREMENTS:
           ? `\nREAL AUDIENCE PERFORMANCE MEMORY (apply proven hook formulas & AI-learned rules, avoid flop patterns):\n${compactPromptWhitespace(performanceContext).slice(0, 1150)}\n`
           : '';
 
+      const hooksIdentity = resolveBrainRequestIdentity(req);
+      const hooksTaxonomy = extractTaxonomySelectionFromBody(req.body);
+      const hooksBrainCtx = await buildBrainContext({
+        userId: hooksIdentity.userId,
+        profileId: hooksIdentity.profileId,
+        taskType: 'script_studio',
+        creatorDna: buildBrainDnaInputFromRequest(req),
+        goalHint: title.trim().slice(0, 120),
+        ...(hooksTaxonomy ? { taxonomySelection: hooksTaxonomy } : {}),
+      });
+      const hooksBrainBlock = compileBrainPromptBlock(hooksBrainCtx);
+
       const activeCreator = getActiveCreatorLabel();
       const prompt = `You are a viral short-form video hook specialist for ${activeCreator.summary}.
+
+${hooksBrainBlock}
 
 SCRIPT CONTEXT:
 - Title: ${title.trim().slice(0, 180)}
@@ -4248,7 +5006,11 @@ RULES:
           required: ['textHooks'],
         },
       });
-      return res.json(parsed);
+      const policyTextHooks = applyBrainPolicyToJson(parsed, hooksBrainCtx, {
+        skipKeys: ['id', 'style', 'label'],
+        stripMarkdownHeadings: true,
+      }).data;
+      return res.json(policyTextHooks);
     } catch (err) {
       const { status, message } = formatErrorMessage(err);
       return res.status(status).json({ error: message });
@@ -4277,9 +5039,24 @@ RULES:
         typeof cameraGear === 'string' && cameraGear.trim()
           ? cameraGear.trim().slice(0, 220)
           : '';
+      const beatIdentity = resolveBrainRequestIdentity(req);
+      const beatTaxonomy = extractTaxonomySelectionFromBody(req.body);
+      const beatBrainCtx = await buildBrainContext({
+        userId: beatIdentity.userId,
+        profileId: beatIdentity.profileId,
+        taskType: 'script_studio',
+        creatorDna: buildBrainDnaInputFromRequest(req, {
+          ...(cleanGear ? { gearFormat: cleanGear } : {}),
+        }),
+        formatHint: effectiveFormat,
+        goalHint: String(instruction).trim().slice(0, 120),
+        ...(beatTaxonomy ? { taxonomySelection: beatTaxonomy } : {}),
+      });
+      const beatBrainBlock = compileBrainPromptBlock(beatBrainCtx);
 
-      const prompt = `Rewrite ONLY the target beat of this short-form production blueprint (FORMAT: ${effectiveFormat}) while maintaining seamless flow with the rest of the timeline and matching the creator's craft (${styleDNA?.voiceTone || 'contrarian, direct, zero-fluff'}).
-${cleanGear ? `CAMERA GEAR CONSTRAINT (STRICT): ONLY reference saved Camera Gear: "${cleanGear}". NEVER invent unowned cameras.` : ''}
+      const prompt = `Rewrite ONLY the target beat of this short-form production blueprint (FORMAT: ${effectiveFormat}) while maintaining seamless flow with the rest of the timeline and matching the creator's craft (${styleDNA?.voiceTone || beatBrainCtx.dna.toneOfVoice || 'contrarian, direct, zero-fluff'}).
+
+${beatBrainBlock}
 
 FORMAT RULES FOR "${effectiveFormat}":
 ${
@@ -4335,7 +5112,11 @@ CREATOR REWRITE INSTRUCTION:
           required: ['visualCue', 'onScreenText', 'spokenScript'],
         },
       });
-      return res.json(parsed);
+      const policyBeat = applyBrainPolicyToJson(parsed, beatBrainCtx, {
+        skipKeys: ['id', 'timeSegment'],
+        stripMarkdownHeadings: true,
+      }).data;
+      return res.json(policyBeat);
     } catch (err) {
       const { status, message } = formatErrorMessage(err);
       return res.status(status).json({ error: message });
@@ -7649,6 +8430,7 @@ ${JSON.stringify(strippedBlueprint)}`;
             : {}),
         }),
         formatHint: typeof formatLabel === 'string' ? formatLabel : undefined,
+        topicHint: (cleanTopic || cleanCategory || '').slice(0, 140) || undefined,
       });
       const carouselBrainBlock = compileBrainPromptBlock(carouselBrainContext);
 
@@ -9123,12 +9905,14 @@ RULES FOR EACH VARIANT:
         .join('\n');
 
       const sbPlanIdentity = resolveBrainRequestIdentity(req);
+      const sbPlanTaxonomy = extractTaxonomySelectionFromBody(req.body);
       const sbPlanBrainCtx = await buildBrainContext({
         userId: sbPlanIdentity.userId,
         profileId: sbPlanIdentity.profileId,
         taskType: 'storyboard',
         creatorDna: buildBrainDnaInputFromRequest(req),
         goalHint: String(title || 'Storyboard Plan').slice(0, 140),
+        ...(sbPlanTaxonomy ? { taxonomySelection: sbPlanTaxonomy } : {}),
       });
       const compiledSbPlanBrain = compileBrainPromptBlock(sbPlanBrainCtx);
 
@@ -9299,12 +10083,14 @@ RULES:
       };
 
       const sbArtIdentity = resolveBrainRequestIdentity(req);
+      const sbArtTaxonomy = extractTaxonomySelectionFromBody(req.body);
       const sbArtBrainCtx = await buildBrainContext({
         userId: sbArtIdentity.userId,
         profileId: sbArtIdentity.profileId,
         taskType: 'storyboard',
         creatorDna: buildBrainDnaInputFromRequest(req),
         goalHint: `${String(projectTitle || '')} ${String(section || '')}`.trim().slice(0, 120),
+        ...(sbArtTaxonomy ? { taxonomySelection: sbArtTaxonomy } : {}),
       });
       const compiledSbArtBrain = compileBrainPromptBlock(sbArtBrainCtx);
 
@@ -9394,12 +10180,14 @@ Return valid 6-digit hex colors (#RRGGBB), compositionType (one of: wide, close-
         .join('\n');
 
       const sbOrgIdentity = resolveBrainRequestIdentity(req);
+      const sbOrgTaxonomy = extractTaxonomySelectionFromBody(req.body);
       const sbOrgBrainCtx = await buildBrainContext({
         userId: sbOrgIdentity.userId,
         profileId: sbOrgIdentity.profileId,
         taskType: 'storyboard',
         creatorDna: buildBrainDnaInputFromRequest(req),
         goalHint: String(title || 'Storyboard Organize').slice(0, 140),
+        ...(sbOrgTaxonomy ? { taxonomySelection: sbOrgTaxonomy } : {}),
       });
       const compiledSbOrgBrain = compileBrainPromptBlock(sbOrgBrainCtx);
 
@@ -10408,6 +11196,7 @@ Return strictly valid JSON with:
         creatorMemory,
         creatorNervousSystemPrompt,
         referenceFormatFidelityPrompt,
+        pendingPreferenceProposals,
       } = req.body ?? {};
 
       if (!message || typeof message !== 'string' || !message.trim()) {
@@ -11198,63 +11987,99 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
               .join('\n')}`
           : '';
 
-      const boardTabooWords = Array.from(
-        new Set(
-          [
-            ...(Array.isArray(boardPersonalization?.identityVoice?.tabooWords)
-              ? boardPersonalization.identityVoice.tabooWords
-              : []),
-            ...(Array.isArray(boardVoiceDna?.wordsToAvoid) ? boardVoiceDna.wordsToAvoid : []),
-          ]
-            .map((w) => String(w || '').trim())
-            .filter(Boolean)
-        )
-      );
-      const boardWpm =
-        typeof boardPersonalization?.gearFormat?.speakingPaceWpm === 'number' &&
-        boardPersonalization.gearFormat.speakingPaceWpm > 0
-          ? boardPersonalization.gearFormat.speakingPaceWpm
-          : boardVoiceDna?.measuredWpm || 150;
       const boardRequestedDurationSec = extractRequestedDurationSeconds(message);
+      const boardIdentity = resolveBrainRequestIdentity(req);
+      let boardCommittedPreferences: BrainPreferenceProposal[] = [];
+      let boardUpdatedPreferences: ProfileBrainPreferencesSnapshot | undefined;
+      if (isAffirmativePreferenceConfirmation(message, pendingPreferenceProposals)) {
+        try {
+          const commitRes = await mutateServerProfileBrainPreferences({
+            userId: boardIdentity.userId,
+            profileId: boardIdentity.profileId,
+            mode: 'commit',
+            proposals: pendingPreferenceProposals,
+            clientBaseline: {
+              tabooWords: Array.isArray(boardPersonalization?.identityVoice?.tabooWords)
+                ? boardPersonalization.identityVoice.tabooWords
+                : undefined,
+              dislikedFormats: Array.isArray(boardPersonalization?.aiWorkspace?.dislikedFormats)
+                ? boardPersonalization.aiWorkspace.dislikedFormats
+                : undefined,
+              dislikedStyles: Array.isArray(boardPersonalization?.aiWorkspace?.dislikedStyles)
+                ? boardPersonalization.aiWorkspace.dislikedStyles
+                : undefined,
+              dislikedArchetypes: Array.isArray(boardPersonalization?.aiWorkspace?.dislikedArchetypes)
+                ? boardPersonalization.aiWorkspace.dislikedArchetypes
+                : undefined,
+              creatorMemory,
+            },
+          });
+          if (boardIdentity.userId) {
+            invalidateBrainCache(boardIdentity.userId, boardIdentity.profileId);
+          }
+          if (commitRes.appliedProposals.length > 0) {
+            boardCommittedPreferences = commitRes.appliedProposals;
+            boardUpdatedPreferences = commitRes.updatedPreferences;
+          }
+        } catch (prefErr) {
+          console.warn('[board/chat] Affirmative preference commit skipped:', prefErr);
+        }
+      }
 
-      const boardActorUid = String(
-        (req as unknown as { verifiedActor?: { id?: string }; user?: { uid?: string } }).verifiedActor?.id ||
-          (req as unknown as { user?: { uid?: string } }).user?.uid ||
-          getRequestCreatorContext()?.userUid ||
-          ''
-      ).trim();
-      const boardReqBody = (req.body || {}) as Record<string, unknown>;
-      const boardViralPattern = await resolveViralPatternPromptForRequest({
-        userId: boardActorUid,
-        profileId:
-          (typeof boardReqBody.activeProfileId === 'string' && boardReqBody.activeProfileId) ||
-          req.header('x-active-profile-id') ||
-          undefined,
-        viralPatternMode:
-          boardPersonalization?.aiWorkspace?.viralPatternMode ||
-          (typeof boardReqBody.viralPatternMode === 'string' && boardReqBody.viralPatternMode) ||
-          req.header('x-viral-pattern-mode') ||
-          undefined,
+      const boardBrainCtx = await buildBrainContext({
+        userId: boardIdentity.userId,
+        profileId: boardIdentity.profileId,
+        taskType: 'agent_board',
+        creatorDna: buildBrainDnaInputFromRequest(req, {
+          ...parseBrandVoiceBlockForBrain(safeBrandBlock),
+          ...(boardPersonalization ? { personalization: boardPersonalization } : {}),
+          ...(cleanBoardGear ? { gearFormat: cleanBoardGear } : {}),
+          ...(boardUpdatedPreferences?.creatorMemory
+            ? { creatorMemory: boardUpdatedPreferences.creatorMemory }
+            : creatorMemory
+              ? { creatorMemory }
+              : {}),
+          ...(boardUpdatedPreferences
+            ? {
+                tabooWords: boardUpdatedPreferences.tabooWords,
+                dislikedFormats: boardUpdatedPreferences.dislikedFormats,
+                dislikedStyles: boardUpdatedPreferences.dislikedStyles,
+                dislikedArchetypes: boardUpdatedPreferences.dislikedArchetypes,
+              }
+            : {}),
+          ...(boardOutputLanguage ? { contentOutputLanguage: boardOutputLanguage } : {}),
+        }),
         formatHint: detectedBoardFormat,
-        contentOutputLanguage: boardOutputLanguage,
-        tabooWords: boardTabooWords,
-        surface: 'board_chat',
-      }).catch(() => ({ promptBlock: '' }));
+        goalHint: message.trim().slice(0, 120),
+      });
+      const boardBrainBlock = compileBrainPromptBlock(boardBrainCtx, {
+        skipWorkspaceContext: true,
+      });
+      const boardTabooWords = boardBrainCtx.dna.tabooWords;
+      const boardWpm = boardBrainCtx.dna.wpm || 150;
+      const boardEffectiveOutputLanguage =
+        boardBrainCtx.dna.contentOutputLanguage || boardOutputLanguage;
+
+      const boardPreferenceDetectionPrompt = buildConversationalPreferenceDetectionPrompt({
+        mode: 'agent_board',
+        profileName: safeBrandName,
+        existing: boardBrainCtx.dna,
+        committedJustNow: boardCommittedPreferences,
+      });
 
       const volatileBoardTurnContext = [
         `FOCUS MODE: ${focusInstructions[safeFocus] || focusInstructions['poppy-balanced']}`,
         `OUTPUT FORMAT MODE: ${toolInstructions[safeTool] || toolInstructions.chat}${humanStyleRule}`,
         formatBehaviorRule,
-        buildAntiFabricationAndGroundingPrompt(),
-        buildCanonicalRouteManifestPrompt(),
         buildIntentAndLanguageDisciplinePrompt({
           userMessage: message,
-          outputLanguage: boardOutputLanguage,
+          outputLanguage: boardEffectiveOutputLanguage,
           tabooWords: boardTabooWords,
           wpm: boardWpm,
           requestedDurationSec: boardRequestedDurationSec,
         }),
-        boardViralPattern.promptBlock,
+        boardBrainBlock,
+        boardPreferenceDetectionPrompt,
         boardVaultHooksPromptBlock,
         wantsInstagramStoriesBoard ? buildInstagramStorySequenceRules(boardVoiceDna) : '',
         discoveredVideosPromptBlock.trim(),
@@ -11298,7 +12123,25 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
         },
       } as any);
 
-      let replyText = (response.text ?? '').trim() || 'No response generated. Try refining your prompt.';
+      const rawBoardReply =
+        (response.text ?? '').trim() || 'No response generated. Try refining your prompt.';
+      const boardExtractedPrefs = extractAndStripPreferenceProposalBlock(
+        rawBoardReply,
+        boardBrainCtx.dna
+      );
+      let replyText = boardExtractedPrefs.cleanText || rawBoardReply;
+      const boardProposedPreferences: BrainPreferenceProposal[] =
+        boardCommittedPreferences.length > 0
+          ? []
+          : sanitizeAndDedupeProposals(
+              [
+                ...boardExtractedPrefs.proposals,
+                ...detectDurablePreferenceProposals(message, boardBrainCtx.dna),
+              ],
+              boardBrainCtx.dna,
+              3
+            );
+
       const boardGateRewrite = async (prompt: string): Promise<string> => {
         try {
           const rewritePromise = ai.models.generateContent({
@@ -11317,38 +12160,40 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
         }
       };
 
-      const boardTabooGate = await enforceTabooPolicy({
-        text: replyText,
-        userPrompt: message,
-        tabooWords: boardTabooWords,
-        rewriteFn: async (dirtyText, matchedTerms) =>
-          boardGateRewrite(
-            `Rewrite this response to remove all occurrences of these banned phrases (${matchedTerms.join(', ')}) naturally while preserving exact structure, meaning, and ${boardOutputLanguage} language. Output ONLY the cleaned response:\n\n${dirtyText}`
-          ),
-      });
-      replyText = boardTabooGate.text;
+      const boardIsTabooRecall = isDiagnosticTabooRecallPrompt(message);
+      if (!boardIsTabooRecall && boardTabooWords.length > 0) {
+        const preTabooPolicy = applyBrainPolicy(replyText, boardBrainCtx, {
+          allowTabooRecall: false,
+        });
+        if (preTabooPolicy.tabooHits.length > 0) {
+          const rewritten = await boardGateRewrite(
+            `Rewrite this response to remove all occurrences of these banned phrases (${preTabooPolicy.tabooHits.join(', ')}) naturally while preserving exact structure, meaning, and ${boardEffectiveOutputLanguage} language. Output ONLY the cleaned response:\n\n${replyText}`
+          );
+          if (rewritten) {
+            replyText = rewritten;
+          }
+        }
+      }
 
       if (boardRequestedDurationSec) {
         const durCheck = validateSpokenDuration(replyText, boardWpm, boardRequestedDurationSec);
         if (durCheck.needsTrimPass) {
           const targetWords = Math.max(8, Math.round((boardRequestedDurationSec * durCheck.metrics.wpm) / 60));
           const trimmed = await boardGateRewrite(
-            `Tighten ONLY the spoken words in this draft so spoken length fits ~${targetWords} words (${boardRequestedDurationSec}s at ${boardWpm} WPM). Keep the exact format, ${boardOutputLanguage} language, and NEVER use any of these banned terms: ${boardTabooWords.join(', ') || 'none'}. Output ONLY the tightened draft:\n\n${replyText}`
+            `Tighten ONLY the spoken words in this draft so spoken length fits ~${targetWords} words (${boardRequestedDurationSec}s at ${boardWpm} WPM). Keep the exact format, ${boardEffectiveOutputLanguage} language, and NEVER use any of these banned terms: ${boardTabooWords.join(', ') || 'none'}. Output ONLY the tightened draft:\n\n${replyText}`
           );
           if (trimmed) {
-            const rechecked = await enforceTabooPolicy({
-              text: trimmed,
-              userPrompt: message,
-              tabooWords: boardTabooWords,
-            });
-            replyText = rechecked.text;
+            replyText = trimmed;
           }
         }
         replyText = reconcileClaimedRuntimeAndWordCounts(replyText, boardWpm, boardRequestedDurationSec).text;
       } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(replyText)) {
         replyText = reconcileClaimedRuntimeAndWordCounts(replyText, boardWpm, null).text;
       }
-      replyText = sanitizeAgentOutputHygiene(replyText);
+      replyText = applyBrainPolicy(replyText, boardBrainCtx, {
+        allowTabooRecall: boardIsTabooRecall,
+        targetSeconds: boardRequestedDurationSec ?? undefined,
+      }).text;
 
       const citations = extractWebCitationsFromGrounding(
         response.candidates?.[0]?.groundingMetadata?.groundingChunks
@@ -11359,6 +12204,13 @@ MANDATORY MULTI-WIRE SYNTHESIS & VISUAL ORGANIZATION RULES:
         citations,
         rollingSummary: summaryResult.rollingSummary,
         estimatedTokens: baseTokens + Math.ceil(replyText.length / 4),
+        ...(boardProposedPreferences.length > 0
+          ? { proposedPreferences: boardProposedPreferences }
+          : {}),
+        ...(boardCommittedPreferences.length > 0
+          ? { committedPreferences: boardCommittedPreferences }
+          : {}),
+        ...(boardUpdatedPreferences ? { updatedPreferences: boardUpdatedPreferences } : {}),
       });
     } catch (err) {
       const { status, message, retryAfterSeconds, code } = formatErrorMessage(err);
@@ -12059,33 +12911,121 @@ ${normalizedSourceHooks
         creatorProfile && typeof creatorProfile === 'object'
           ? sanitizeCreatorProfilePayload(creatorProfile as Record<string, unknown>)
           : null;
-      const globalDnaEnvelope = await buildDnaEnvelope(
-        requestActorUid || resolvedCreatorCtx?.userUid || null,
-        {
-          fallbackCreatorProfile: resolvedCreatorCtx?.profile ?? bodyCreatorProfile,
-          fallbackBrandDna:
-            brandDnaProfile && typeof brandDnaProfile === 'object'
-              ? (brandDnaProfile as Record<string, unknown>)
-              : null,
+      const copilotPersonalization =
+        activePersonalization && typeof activePersonalization === 'object'
+          ? (activePersonalization as Record<string, any>)
+          : bodyCreatorProfile && typeof (bodyCreatorProfile as any).personalization === 'object'
+            ? ((bodyCreatorProfile as any).personalization as Record<string, any>)
+            : null;
+      const cleanCopilotGear =
+        typeof cameraGear === 'string' && cameraGear.trim()
+          ? cameraGear.trim().slice(0, 220)
+          : '';
+      const detectedTargetScriptFormat: AgentScriptFormat =
+        normalizedApprovedBrief?.deliveryFormat ||
+        detectStrictAgentScriptFormat({
+          userPrompt: cleanMessage,
+        });
+      const copilotIdentity = resolveBrainRequestIdentity(req);
+      const pendingCopilotPreferenceProposals = Array.isArray(
+        (req.body as Record<string, unknown> | undefined)?.pendingPreferenceProposals
+      )
+        ? ((req.body as Record<string, unknown>).pendingPreferenceProposals as unknown[])
+        : [];
+      let copilotCommittedPreferences: BrainPreferenceProposal[] = [];
+      let copilotUpdatedPreferences: ProfileBrainPreferencesSnapshot | undefined;
+      if (
+        !isDiscoveryMode &&
+        isAffirmativePreferenceConfirmation(cleanMessage, pendingCopilotPreferenceProposals)
+      ) {
+        try {
+          const commitRes = await mutateServerProfileBrainPreferences({
+            userId: copilotIdentity.userId,
+            profileId: copilotIdentity.profileId,
+            mode: 'commit',
+            proposals: pendingCopilotPreferenceProposals,
+            clientBaseline: {
+              tabooWords: Array.isArray(copilotPersonalization?.identityVoice?.tabooWords)
+                ? copilotPersonalization.identityVoice.tabooWords
+                : undefined,
+              dislikedFormats: Array.isArray(copilotPersonalization?.aiWorkspace?.dislikedFormats)
+                ? copilotPersonalization.aiWorkspace.dislikedFormats
+                : undefined,
+              dislikedStyles: Array.isArray(copilotPersonalization?.aiWorkspace?.dislikedStyles)
+                ? copilotPersonalization.aiWorkspace.dislikedStyles
+                : undefined,
+              dislikedArchetypes: Array.isArray(
+                copilotPersonalization?.aiWorkspace?.dislikedArchetypes
+              )
+                ? copilotPersonalization.aiWorkspace.dislikedArchetypes
+                : undefined,
+              creatorMemory,
+            },
+          });
+          if (copilotIdentity.userId) {
+            invalidateBrainCache(copilotIdentity.userId, copilotIdentity.profileId);
+          }
+          if (commitRes.appliedProposals.length > 0) {
+            copilotCommittedPreferences = commitRes.appliedProposals;
+            copilotUpdatedPreferences = commitRes.updatedPreferences;
+          }
+        } catch (prefErr) {
+          console.warn('[copilot/chat] Affirmative preference commit skipped:', prefErr);
         }
-      ).catch(() => null);
+      }
+
+      const copilotBrainCtx = !isDiscoveryMode
+        ? await buildBrainContext({
+            userId: copilotIdentity.userId,
+            profileId: copilotIdentity.profileId,
+            taskType: 'global_agent',
+            creatorDna: buildBrainDnaInputFromRequest(req, {
+              ...((bodyCreatorProfile as unknown as Record<string, unknown>) || {}),
+              ...(brandDnaProfile && typeof brandDnaProfile === 'object'
+                ? (brandDnaProfile as Record<string, unknown>)
+                : {}),
+              ...(copilotPersonalization ? { personalization: copilotPersonalization } : {}),
+              ...(cleanCopilotGear ? { gearFormat: cleanCopilotGear } : {}),
+              ...(copilotUpdatedPreferences?.creatorMemory
+                ? { creatorMemory: copilotUpdatedPreferences.creatorMemory }
+                : creatorMemory
+                  ? { creatorMemory }
+                  : {}),
+              ...(copilotUpdatedPreferences
+                ? {
+                    tabooWords: copilotUpdatedPreferences.tabooWords,
+                    dislikedFormats: copilotUpdatedPreferences.dislikedFormats,
+                    dislikedStyles: copilotUpdatedPreferences.dislikedStyles,
+                    dislikedArchetypes: copilotUpdatedPreferences.dislikedArchetypes,
+                  }
+                : {}),
+              ...(typeof brandVoice === 'string' && brandVoice.trim()
+                ? { toneOfVoice: brandVoice.trim() }
+                : {}),
+            }),
+            formatHint: detectedTargetScriptFormat,
+            goalHint: cleanMessage.slice(0, 120),
+          })
+        : null;
+      const copilotBrainBlock = copilotBrainCtx
+        ? compileBrainPromptBlock(copilotBrainCtx, { skipWorkspaceContext: true })
+        : '';
       const baseCreatorContextBlock =
         resolvedCreatorCtx?.contextBlock ||
         (bodyCreatorProfile
           ? buildGlobalCreatorContextBlock(bodyCreatorProfile.aiContext, bodyCreatorProfile)
           : '');
-      const effectiveCreatorContextBlock = [
-        globalDnaEnvelope?.promptBlock || '',
-        baseCreatorContextBlock,
-      ]
-        .filter(Boolean)
-        .join('\n\n');
+      const effectiveCreatorContextBlock = isDiscoveryMode
+        ? ''
+        : copilotBrainBlock || baseCreatorContextBlock;
       const effectiveCreatorNiche =
+        copilotBrainCtx?.dna.primaryNiche ||
         resolvedCreatorCtx?.aiContext?.nicheLabel ||
         bodyCreatorProfile?.aiContext?.nicheLabel ||
         bodyCreatorProfile?.niche ||
         '';
       const effectiveCreatorVoice =
+        copilotBrainCtx?.dna.toneOfVoice ||
         resolvedCreatorCtx?.aiContext?.voiceDnaSummary ||
         bodyCreatorProfile?.aiContext?.voiceDnaSummary ||
         '';
@@ -12098,7 +13038,8 @@ ${normalizedSourceHooks
       const safeBrand =
         typeof brandName === 'string' && brandName.trim()
           ? brandName.trim().slice(0, 60)
-          : resolvedCreatorCtx?.aiContext?.creatorHandle ||
+          : copilotBrainCtx?.dna.brandName ||
+            resolvedCreatorCtx?.aiContext?.creatorHandle ||
             bodyCreatorProfile?.instagramHandle ||
             'Creator Studio';
       const safeView =
@@ -12303,17 +13244,12 @@ Generate a sharp, non-generic 4-question strategy brief tailored specifically to
         return res.json(brainstormPayload);
       }
 
-      const copilotPersonalization =
-        activePersonalization && typeof activePersonalization === 'object'
-          ? (activePersonalization as Record<string, any>)
-          : bodyCreatorProfile && typeof (bodyCreatorProfile as any).personalization === 'object'
-            ? ((bodyCreatorProfile as any).personalization as Record<string, any>)
-            : null;
       const activeOutputLanguage =
-        typeof copilotPersonalization?.identityVoice?.contentOutputLanguage === 'string' &&
+        copilotBrainCtx?.dna.contentOutputLanguage ||
+        (typeof copilotPersonalization?.identityVoice?.contentOutputLanguage === 'string' &&
         copilotPersonalization.identityVoice.contentOutputLanguage.trim()
           ? copilotPersonalization.identityVoice.contentOutputLanguage.trim()
-          : 'English';
+          : 'English');
 
       // Live video lookup ONLY when user explicitly asks to search/find external videos/references
       const wantsVideos =
@@ -12714,57 +13650,18 @@ BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO 
           ? brandVoice.slice(0, 800)
           : effectiveCreatorVoice || 'Direct, practical, high-retention creator storytelling.';
 
-      const safeActiveViewContext: CopilotActiveViewContext | null =
-        !isDiscoveryMode && activeViewContext && typeof activeViewContext === 'object'
-          ? stripBase64FromPayload(activeViewContext as CopilotActiveViewContext)
-          : null;
-
-      const activeViewPromptBlock = isDiscoveryMode
-        ? ''
-        : formatActiveViewContextPromptBlock(safeActiveViewContext);
-
-      const cleanCopilotGear =
-        typeof cameraGear === 'string' && cameraGear.trim()
-          ? cameraGear.trim().slice(0, 220)
-          : '';
-
-      const wantsCopilotVaultHooks =
-        /\b(10\s*hooks|hooks?|opening\s*lines?|pattern\s*interrupts?|remix)\b/i.test(cleanMessage);
-      const matchedCopilotVaultHooks = wantsCopilotVaultHooks
-        ? searchVaultHooks({
-            query: cleanMessage,
-            limit: 8,
-          })
-        : [];
-      const copilotVaultHooksBlock =
-        matchedCopilotVaultHooks.length > 0
-          ? `VAULT HOOK BANK (210-HOOK STRUCTURAL ARCHETYPES — ${
-              isDiscoveryMode
-                ? 'DISCOVERY MODE: Adapt all [BRACKETED] placeholders purely to the requested topic without forcing personal creator niche bias'
-                : 'WORKSPACE MODE: Adapt all [BRACKETED] placeholders to the user’s subject, saved Voice DNA, and productionFormat'
-            }; NEVER leave raw [BRACKET] placeholders in your response):\n${matchedCopilotVaultHooks
-              .map((h, i) => `${i + 1}. [${h.category} · ${h.psychologyTag}] ${h.template}`)
-              .join('\n')}`
-          : '';
-
       const strictThreeTierBlock = [
         buildStrictThreeTierContextPrompt({
           scope: effectiveBoardScope,
           selectedCards: normalizedSelectedBoardCards,
           allBoardCards: normalizedAllBoardCards,
-          brandDnaBlock: effectiveCreatorContextBlock,
+          brandDnaBlock: '',
           approvedBrief: normalizedApprovedBrief,
         }),
         hydratedLinkedResult.block,
       ]
         .filter(Boolean)
         .join('\n\n');
-
-      const detectedTargetScriptFormat: AgentScriptFormat =
-        normalizedApprovedBrief?.deliveryFormat ||
-        detectStrictAgentScriptFormat({
-          userPrompt: cleanMessage,
-        });
 
       const formatFidelityRules =
         turnReasoning === 'direct_script'
@@ -12791,7 +13688,7 @@ BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO 
           ? referenceFormatFidelityPrompt.trim().slice(0, 2600)
           : '';
 
-      const activeTabooWords = Array.from(
+      const fallbackTabooWords = Array.from(
         new Set(
           [
             ...(Array.isArray(copilotPersonalization?.identityVoice?.tabooWords)
@@ -12803,24 +13700,36 @@ BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO 
             .filter(Boolean)
         )
       );
+      const activeTabooWords = copilotBrainCtx
+        ? copilotBrainCtx.dna.tabooWords
+        : fallbackTabooWords;
       const activeWpm =
-        typeof copilotPersonalization?.gearFormat?.speakingPaceWpm === 'number' &&
+        copilotBrainCtx?.dna.wpm ||
+        (typeof copilotPersonalization?.gearFormat?.speakingPaceWpm === 'number' &&
         copilotPersonalization.gearFormat.speakingPaceWpm > 0
           ? copilotPersonalization.gearFormat.speakingPaceWpm
-          : activeVoiceDna?.measuredWpm || 150;
+          : activeVoiceDna?.measuredWpm || 150);
       const requestedDurationSec = extractRequestedDurationSeconds(cleanMessage);
 
-      const pass4PolicyBlocks = [
-        buildAntiFabricationAndGroundingPrompt(),
-        buildCanonicalRouteManifestPrompt(),
-        buildIntentAndLanguageDisciplinePrompt({
-          userMessage: cleanMessage,
-          outputLanguage: activeOutputLanguage,
-          tabooWords: activeTabooWords,
-          wpm: activeWpm,
-          requestedDurationSec,
-        }),
-      ].join('\n\n');
+      const pass4PolicyBlocks = isDiscoveryMode
+        ? [
+            buildAntiFabricationAndGroundingPrompt(),
+            buildCanonicalRouteManifestPrompt(),
+            buildIntentAndLanguageDisciplinePrompt({
+              userMessage: cleanMessage,
+              outputLanguage: activeOutputLanguage,
+              tabooWords: activeTabooWords,
+              wpm: activeWpm,
+              requestedDurationSec,
+            }),
+          ].join('\n\n')
+        : buildIntentAndLanguageDisciplinePrompt({
+            userMessage: cleanMessage,
+            outputLanguage: activeOutputLanguage,
+            tabooWords: activeTabooWords,
+            wpm: activeWpm,
+            requestedDurationSec,
+          });
 
       const canonicalSnapshotObj =
         !isDiscoveryMode && canonicalWorkspaceSnapshot && typeof canonicalWorkspaceSnapshot === 'object'
@@ -12834,30 +13743,39 @@ BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO 
         ? formatCanonicalWorkspaceSnapshotPrompt(canonicalSnapshotObj)
         : '';
 
-      const copilotActorUid = String(
-        (req as unknown as { verifiedActor?: { id?: string }; user?: { uid?: string } }).verifiedActor?.id ||
-          (req as unknown as { user?: { uid?: string } }).user?.uid ||
-          getRequestCreatorContext()?.userUid ||
-          ''
-      ).trim();
-      const copilotReqBody = (req.body || {}) as Record<string, unknown>;
-      const copilotViralPattern = !isDiscoveryMode
-        ? await resolveViralPatternPromptForRequest({
-            userId: copilotActorUid,
-            profileId:
-              (typeof copilotReqBody.activeProfileId === 'string' && copilotReqBody.activeProfileId) ||
-              req.header('x-active-profile-id') ||
-              undefined,
-            viralPatternMode:
-              copilotPersonalization?.aiWorkspace?.viralPatternMode ||
-              (typeof copilotReqBody.viralPatternMode === 'string' && copilotReqBody.viralPatternMode) ||
-              req.header('x-viral-pattern-mode') ||
-              undefined,
-            contentOutputLanguage: activeOutputLanguage,
-            tabooWords: activeTabooWords,
-            surface: 'global_agent',
-          }).catch(() => ({ promptBlock: '' }))
-        : { promptBlock: '' };
+      const effectiveCopilotGear = cleanCopilotGear || copilotBrainCtx?.dna.gearFormat || '';
+      const safeActiveViewContext: CopilotActiveViewContext | null =
+        !isDiscoveryMode && activeViewContext && typeof activeViewContext === 'object'
+          ? (activeViewContext as CopilotActiveViewContext)
+          : null;
+      const activeViewPromptBlock = safeActiveViewContext
+        ? formatActiveViewContextPromptBlock(safeActiveViewContext)
+        : '';
+      const wantsCopilotVaultHooks =
+        /\b(hooks?|opening\s*lines?|pattern\s*interrupts?|scroll[- ]?stop|remix)\b/i.test(cleanMessage);
+      const matchedCopilotVaultHooks = wantsCopilotVaultHooks
+        ? searchVaultHooks({
+            query: `${cleanMessage} ${effectiveCreatorNiche}`,
+            productionFormat: detectProductionFormat({ userPrompt: cleanMessage }),
+            limit: 8,
+          })
+        : [];
+      const copilotVaultHooksBlock =
+        matchedCopilotVaultHooks.length > 0
+          ? `VAULT HOOK BANK (210-HOOK STRUCTURAL ARCHETYPES — ADAPT THESE TO THE CREATOR'S SUBJECT, PRODUCTION FORMAT & VOICE DNA; NEVER LEAVE RAW [BRACKET] PLACEHOLDERS IN YOUR OUTPUT):\n${matchedCopilotVaultHooks
+              .map((h, i) => `${i + 1}. [${h.category} · ${h.psychologyTag}] ${h.template}`)
+              .join('\n')}`
+          : '';
+
+      const copilotPreferenceDetectionPrompt =
+        !isDiscoveryMode && copilotBrainCtx
+          ? buildConversationalPreferenceDetectionPrompt({
+              mode: 'global_agent',
+              profileName: safeBrand,
+              existing: copilotBrainCtx.dna,
+              committedJustNow: copilotCommittedPreferences,
+            })
+          : '';
 
       const activeWorkspaceBlock = isDiscoveryMode
         ? [strictThreeTierBlock, safeCopilotNervousSystem, pass4PolicyBlocks, copilotVaultHooksBlock]
@@ -12865,13 +13783,14 @@ BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO 
             .join('\n\n')
         : [
             strictThreeTierBlock,
+            copilotBrainBlock,
+            copilotPreferenceDetectionPrompt,
             safeCopilotNervousSystem,
             pass4PolicyBlocks,
             safeCopilotFormatFidelity,
-            copilotViralPattern.promptBlock,
             `ACTIVE BRAND: ${safeBrand}\nBRAND VOICE: ${resolvedBrandVoice}`,
-            cleanCopilotGear
-              ? `CREATOR CAMERA GEAR (STRICT — ONLY reference this gear; NEVER invent unowned cameras like Sony A7 IV or Canon R5): ${cleanCopilotGear}`
+            effectiveCopilotGear
+              ? `CREATOR CAMERA GEAR (STRICT — ONLY reference this gear; NEVER invent unowned cameras like Sony A7 IV or Canon R5): ${effectiveCopilotGear}`
               : '',
             safeCopilotSkillBlock,
             copilotVaultHooksBlock,
@@ -12960,7 +13879,7 @@ MANDATORY RESPONSE RULES:
 
       const composedCopilot = composePrefixCachedChatPrompt({
         staticSystemInstruction: staticCopilotInstruction,
-        creatorProfileBlock: isDiscoveryMode ? '' : effectiveCreatorContextBlock,
+        creatorProfileBlock: '',
         voiceDnaBlock: !isDiscoveryMode && activeVoiceDna?.enabled ? buildVoiceDnaPrompt(activeVoiceDna) : '',
         activeProjectContextBlock: activeWorkspaceBlock,
         rollingSummary: summaryResult.rollingSummary,
@@ -13003,7 +13922,7 @@ MANDATORY RESPONSE RULES:
         extraDeclarations: isDiscoveryMode ? [] : [executeWorkspaceActionsDecl],
         brainToolContext: {
           userId: requestActorUid || resolvedCreatorCtx?.userUid || 'guest',
-          dnaEnvelopeBlock: globalDnaEnvelope?.promptBlock,
+          dnaEnvelopeBlock: copilotBrainBlock || undefined,
           workspaceSnapshotData: mergedWorkspaceSnapshotData,
         },
         onExecuteLegacyWorkspaceActions: (rawActions) =>
@@ -13037,77 +13956,18 @@ MANDATORY RESPONSE RULES:
                 creatorMemory: updatedStore,
               },
             });
+            invalidateBrainCache(verifiedUid, copilotIdentity.profileId);
           } catch (persistErr) {
             console.warn('[copilot] Failed to persist updated creator_memory:', persistErr);
           }
         },
       });
 
-      // Silent Cross-Session Memory auto-extraction strictly in Workspace Mode (NEVER in Discovery Mode)
-      let syncedCreatorMemory = agentOutput.updatedCreatorMemory;
-      if (!isDiscoveryMode && cleanMessage.length >= 12) {
-        const autoSignals: CreatorMemorySignalInput[] = [];
-        const gearMatch = cleanMessage.match(
-          /\b(?:my|our)\s+(?:camera|gear|rig|setup)\s+(?:is|are|=|:)\s+([^.!?\n]{3,90})/i
-        );
-        if (gearMatch?.[1]) {
-          autoSignals.push({
-            text: `Camera Gear: ${gearMatch[1].trim()}`,
-            category: 'activeContext',
-            memoryGroup: 'workflow_gear',
-            source: 'user',
-            pinned: true,
-            priority: 95,
-          });
-        }
-        const explicitPrefMatch = cleanMessage.match(
-          /\b(?:remember\s+(?:that\s+)?|always\s+(?:use|shoot|frame|keep|write|make)\s+|never\s+(?:use|say|add|include|invent)\s+)([^.!?\n]{6,110})/i
-        );
-        if (explicitPrefMatch?.[0]) {
-          const fullDirective = explicitPrefMatch[0].replace(/^remember\s+(?:that\s+)?/i, '').trim();
-          if (fullDirective.length >= 8) {
-            const isAvoid = /^never\b/i.test(fullDirective);
-            autoSignals.push({
-              text: fullDirective.charAt(0).toUpperCase() + fullDirective.slice(1),
-              category: isAvoid ? 'avoidList' : 'provenPatterns',
-              source: 'user',
-              priority: 85,
-            });
-          }
-        }
-        if (autoSignals.length > 0) {
-          const baseStore = syncedCreatorMemory || initialCreatorMemory;
-          const merged = await mergeCreatorMemory({
-            currentMemory: baseStore,
-            newSignals: autoSignals,
-            skipAiMerge: true,
-          });
-          syncedCreatorMemory = merged.memory;
-          const verifiedActor = (req as { verifiedActor?: { kind: string; uid?: string; id?: string } }).verifiedActor;
-          const verifiedUid =
-            verifiedActor?.kind === 'supabase' && (verifiedActor.uid || verifiedActor.id)
-              ? verifiedActor.uid || verifiedActor.id || null
-              : getRequestCreatorContext()?.userUid || null;
-          if (verifiedUid && isCloudSqlConfigured()) {
-            try {
-              const existingProfile = await getUserProfile(verifiedUid);
-              if (existingProfile) {
-                await upsertUserProfile(verifiedUid, {
-                  ...existingProfile,
-                  aiContext: {
-                    ...existingProfile.aiContext,
-                    creatorMemory: merged.memory,
-                  },
-                });
-              }
-            } catch {
-              // non-fatal cloud sync
-            }
-          }
-        }
-      }
+      // Zero Silent Writes: durable preferences/rules are NEVER silently persisted without confirmation.
+      const syncedCreatorMemory =
+        copilotUpdatedPreferences?.creatorMemory || agentOutput.updatedCreatorMemory;
 
-      // Pass 4 Deterministic Post-Generation Gates: Taboo Enforcer, Spoken WPM/Duration Math, & Output Hygiene Sanitizer
+      // Pass 4 Deterministic Post-Generation Gates via Creator Brain (with Discovery-Mode fallback)
       const copilotGateAi = getGenAIClient();
       const copilotGateRewrite = async (prompt: string): Promise<string> => {
         if (requestAbortController.signal.aborted) return '';
@@ -13128,49 +13988,108 @@ MANDATORY RESPONSE RULES:
         }
       };
 
-      let gatedReplyText = agentOutput.replyText;
-      if (!agentOutput.isErrorOrFallback) {
-        const tabooGateResult = await enforceTabooPolicy({
-          text: gatedReplyText,
-          userPrompt: cleanMessage,
-          tabooWords: activeTabooWords,
-          rewriteFn: async (dirtyText, matchedTerms) =>
-            copilotGateRewrite(
-              `Rewrite this response to remove all occurrences of these banned phrases (${matchedTerms.join(', ')}) naturally while preserving exact structure, meaning, and ${activeOutputLanguage} language. Output ONLY the cleaned response:\n\n${dirtyText}`
-            ),
-        });
-        gatedReplyText = tabooGateResult.text;
-
-        if (requestedDurationSec) {
-          const durationGate = validateSpokenDuration(gatedReplyText, activeWpm, requestedDurationSec);
-          if (durationGate.needsTrimPass) {
-            const targetWords = Math.max(8, Math.round((requestedDurationSec * durationGate.metrics.wpm) / 60));
-            const trimmedReply = await copilotGateRewrite(
-              `Trim ONLY the spoken lines in this draft so total spoken length fits ~${targetWords} words (${requestedDurationSec}s at ${activeWpm} WPM). Keep the exact headings/structure and ${activeOutputLanguage} language. NEVER use any of these banned phrases: ${activeTabooWords.join(', ') || 'none'}. Output ONLY the tightened response:\n\n${gatedReplyText}`
+      const copilotIsTabooRecall = isDiagnosticTabooRecallPrompt(cleanMessage);
+      const copilotExtractedPrefs = extractAndStripPreferenceProposalBlock(
+        agentOutput.replyText,
+        copilotBrainCtx?.dna
+      );
+      let gatedReplyText = copilotExtractedPrefs.cleanText || agentOutput.replyText;
+      const copilotProposedPreferences: BrainPreferenceProposal[] =
+        isDiscoveryMode || copilotCommittedPreferences.length > 0
+          ? []
+          : sanitizeAndDedupeProposals(
+              [
+                ...(agentOutput.proposedPreferences || []),
+                ...copilotExtractedPrefs.proposals,
+                ...detectDurablePreferenceProposals(cleanMessage, copilotBrainCtx?.dna),
+              ],
+              copilotBrainCtx?.dna,
+              3
             );
-            if (trimmedReply) {
-              const postTrimTaboo = await enforceTabooPolicy({
-                text: trimmedReply,
-                userPrompt: cleanMessage,
-                tabooWords: activeTabooWords,
-              });
-              gatedReplyText = postTrimTaboo.text;
+      if (!agentOutput.isErrorOrFallback) {
+        if (copilotBrainCtx) {
+          if (!copilotIsTabooRecall && activeTabooWords.length > 0) {
+            const preTaboo = applyBrainPolicy(gatedReplyText, copilotBrainCtx, {
+              allowTabooRecall: false,
+            });
+            if (preTaboo.tabooHits.length > 0) {
+              const rewritten = await copilotGateRewrite(
+                `Rewrite this response to remove all occurrences of these banned phrases (${preTaboo.tabooHits.join(', ')}) naturally while preserving exact structure, meaning, and ${activeOutputLanguage} language. Output ONLY the cleaned response:\n\n${gatedReplyText}`
+              );
+              if (rewritten) {
+                gatedReplyText = rewritten;
+              }
             }
           }
-          gatedReplyText = reconcileClaimedRuntimeAndWordCounts(
-            gatedReplyText,
-            activeWpm,
-            requestedDurationSec
-          ).text;
-        } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(gatedReplyText)) {
-          gatedReplyText = reconcileClaimedRuntimeAndWordCounts(gatedReplyText, activeWpm, null).text;
-        }
 
-        gatedReplyText = sanitizeAgentOutputHygiene(gatedReplyText);
+          if (requestedDurationSec) {
+            const durationGate = validateSpokenDuration(gatedReplyText, activeWpm, requestedDurationSec);
+            if (durationGate.needsTrimPass) {
+              const targetWords = Math.max(8, Math.round((requestedDurationSec * durationGate.metrics.wpm) / 60));
+              const trimmedReply = await copilotGateRewrite(
+                `Trim ONLY the spoken lines in this draft so total spoken length fits ~${targetWords} words (${requestedDurationSec}s at ${activeWpm} WPM). Keep the exact headings/structure and ${activeOutputLanguage} language. NEVER use any of these banned phrases: ${activeTabooWords.join(', ') || 'none'}. Output ONLY the tightened response:\n\n${gatedReplyText}`
+              );
+              if (trimmedReply) {
+                gatedReplyText = trimmedReply;
+              }
+            }
+            gatedReplyText = reconcileClaimedRuntimeAndWordCounts(
+              gatedReplyText,
+              activeWpm,
+              requestedDurationSec
+            ).text;
+          } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(gatedReplyText)) {
+            gatedReplyText = reconcileClaimedRuntimeAndWordCounts(gatedReplyText, activeWpm, null).text;
+          }
+
+          gatedReplyText = applyBrainPolicy(gatedReplyText, copilotBrainCtx, {
+            allowTabooRecall: copilotIsTabooRecall,
+            targetSeconds: requestedDurationSec ?? undefined,
+          }).text;
+        } else {
+          // Pure Discovery Mode remains completely isolated from Workspace Creator Brain
+          const tabooGateResult = await enforceTabooPolicy({
+            text: gatedReplyText,
+            userPrompt: cleanMessage,
+            tabooWords: activeTabooWords,
+            rewriteFn: async (dirtyText, matchedTerms) =>
+              copilotGateRewrite(
+                `Rewrite this response to remove all occurrences of these banned phrases (${matchedTerms.join(', ')}) naturally while preserving exact structure, meaning, and ${activeOutputLanguage} language. Output ONLY the cleaned response:\n\n${dirtyText}`
+              ),
+          });
+          gatedReplyText = tabooGateResult.text;
+
+          if (requestedDurationSec) {
+            const durationGate = validateSpokenDuration(gatedReplyText, activeWpm, requestedDurationSec);
+            if (durationGate.needsTrimPass) {
+              const targetWords = Math.max(8, Math.round((requestedDurationSec * durationGate.metrics.wpm) / 60));
+              const trimmedReply = await copilotGateRewrite(
+                `Trim ONLY the spoken lines in this draft so total spoken length fits ~${targetWords} words (${requestedDurationSec}s at ${activeWpm} WPM). Keep the exact headings/structure and ${activeOutputLanguage} language. NEVER use any of these banned phrases: ${activeTabooWords.join(', ') || 'none'}. Output ONLY the tightened response:\n\n${gatedReplyText}`
+              );
+              if (trimmedReply) {
+                const postTrimTaboo = await enforceTabooPolicy({
+                  text: trimmedReply,
+                  userPrompt: cleanMessage,
+                  tabooWords: activeTabooWords,
+                });
+                gatedReplyText = postTrimTaboo.text;
+              }
+            }
+            gatedReplyText = reconcileClaimedRuntimeAndWordCounts(
+              gatedReplyText,
+              activeWpm,
+              requestedDurationSec
+            ).text;
+          } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(gatedReplyText)) {
+            gatedReplyText = reconcileClaimedRuntimeAndWordCounts(gatedReplyText, activeWpm, null).text;
+          }
+
+          gatedReplyText = sanitizeAgentOutputHygiene(gatedReplyText);
+        }
       }
 
       const gatedMutations =
-        !isDiagnosticTabooRecallPrompt(cleanMessage) && activeTabooWords.length > 0
+        !copilotIsTabooRecall && activeTabooWords.length > 0
           ? sanitizePayloadStringsForTaboo(agentOutput.mutations, activeTabooWords)
           : agentOutput.mutations;
 
@@ -13193,10 +14112,29 @@ MANDATORY RESPONSE RULES:
             })
           : undefined);
 
-      const structuredScript =
-        rawStructuredScript && !isDiagnosticTabooRecallPrompt(cleanMessage) && activeTabooWords.length > 0
-          ? sanitizePayloadStringsForTaboo(rawStructuredScript, activeTabooWords)
-          : rawStructuredScript;
+      const structuredScript = rawStructuredScript
+        ? copilotBrainCtx
+          ? applyBrainPolicyToJson(rawStructuredScript, copilotBrainCtx, {
+              allowTabooRecall: copilotIsTabooRecall,
+              skipKeys: [
+                'id',
+                'timeSegment',
+                'style',
+                'label',
+                'productionFormat',
+                'targetDurationSeconds',
+                'dayNumber',
+                'seriesTotal',
+                'format',
+                'section',
+                'timestamp',
+              ],
+              stripMarkdownHeadings: true,
+            }).data
+          : !copilotIsTabooRecall && activeTabooWords.length > 0
+            ? sanitizePayloadStringsForTaboo(rawStructuredScript, activeTabooWords)
+            : rawStructuredScript
+        : undefined;
 
       const finalPayload = {
         reply: gatedReplyText,
@@ -13216,6 +14154,15 @@ MANDATORY RESPONSE RULES:
         ...(structuredScript ? { structuredScript } : {}),
         ...(syncedCreatorMemory
           ? { updatedCreatorMemory: syncedCreatorMemory }
+          : {}),
+        ...(copilotProposedPreferences.length > 0
+          ? { proposedPreferences: copilotProposedPreferences }
+          : {}),
+        ...(copilotCommittedPreferences.length > 0
+          ? { committedPreferences: copilotCommittedPreferences }
+          : {}),
+        ...(copilotUpdatedPreferences
+          ? { updatedPreferences: copilotUpdatedPreferences }
           : {}),
         citations: agentOutput.citations,
         discoveredVideos,

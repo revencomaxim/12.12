@@ -174,6 +174,7 @@ import {
   formatCreatorMemoryPrefixBlock,
   loadStoredCreatorMemory,
   mergeCreatorMemoryDeterministic,
+  sanitizeCreatorMemoryStore,
   saveStoredCreatorMemory,
   syncSettingsIntoCreatorMemory,
   type CreatorMemoryStore,
@@ -541,6 +542,7 @@ import type { CarouselPhotoCloudRecord } from './types/script';
 import { AiBoardWorkspaceView } from './components/AiBoardWorkspaceView';
 import { AiBoardContentStudioView } from './components/AiBoardContentStudioView';
 import { AiBoardCopilotDrawer } from './components/AiBoardCopilotDrawer';
+import type { UpdatedBrainPreferencesPayload } from './constants/brainPreferences';
 import { AiSkillTrainerModal } from './components/AiSkillTrainerModal';
 import {
   BoardImportModal,
@@ -2457,8 +2459,12 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           profileId: record.id,
+          secondaryNiches: Array.isArray(record.secondaryNiches) ? record.secondaryNiches.slice(0, 3) : [],
+          nicheAllocationMode: record.nicheAllocationMode === 'balanced' ? 'balanced' : 'weighted',
           creatorDna: {
             niche,
+            secondaryNiches: Array.isArray(record.secondaryNiches) ? record.secondaryNiches.slice(0, 3) : [],
+            nicheAllocationMode: record.nicheAllocationMode === 'balanced' ? 'balanced' : 'weighted',
             targetAudience:
               record.brandIdentity?.targetAudience ||
               profileOverride?.brandVoiceStyle?.targetAudience ||
@@ -5181,6 +5187,9 @@ export default function App() {
     personalNotes: string;
     category: string;
     seriesTotal?: number;
+    videoFormat?: string;
+    editingStyle?: string;
+    contentArchetype?: string;
   }) => {
     setDraftingIdeaId(params.idea.id);
     try {
@@ -5228,6 +5237,15 @@ export default function App() {
             .join(' · '),
           editingSoftware: activePersonalization.gearFormat.editingSoftware,
           defaultCta: getDefaultCtaItem(activePersonalization)?.text || undefined,
+          ...(params.videoFormat && params.videoFormat !== 'auto'
+            ? { videoFormat: params.videoFormat }
+            : {}),
+          ...(params.editingStyle && params.editingStyle !== 'auto'
+            ? { editingStyle: params.editingStyle }
+            : {}),
+          ...(params.contentArchetype && params.contentArchetype !== 'auto'
+            ? { contentArchetype: params.contentArchetype }
+            : {}),
         }),
       });
       const data = await parseJsonResponse<Record<string, unknown>>(res);
@@ -5336,6 +5354,9 @@ export default function App() {
       personalNotes: `Raw creator thought: ${session.rawThought}\n${qaNotes}`,
       category: session.niche.split(',')[0]?.trim() || 'Custom Production',
       seriesTotal: session.seriesTotal,
+      videoFormat: session.videoFormat,
+      editingStyle: session.editingStyle,
+      contentArchetype: session.contentArchetype,
     });
   };
 
@@ -5365,6 +5386,9 @@ export default function App() {
     seriesTotal: number;
     targetDurationSeconds: number;
     styleId?: string;
+    videoFormat?: string;
+    editingStyle?: string;
+    contentArchetype?: string;
   }) => {
     setIsGeneratingQuick(true);
     try {
@@ -5401,6 +5425,15 @@ export default function App() {
             .join(' · '),
           editingSoftware: activePersonalization.gearFormat.editingSoftware,
           defaultCta: getDefaultCtaItem(activePersonalization)?.text || undefined,
+          ...(payload.videoFormat && payload.videoFormat !== 'auto'
+            ? { videoFormat: payload.videoFormat }
+            : {}),
+          ...(payload.editingStyle && payload.editingStyle !== 'auto'
+            ? { editingStyle: payload.editingStyle }
+            : {}),
+          ...(payload.contentArchetype && payload.contentArchetype !== 'auto'
+            ? { contentArchetype: payload.contentArchetype }
+            : {}),
         }),
       });
       const data = await parseJsonResponse<Record<string, unknown>>(res);
@@ -7144,11 +7177,81 @@ export default function App() {
       toastMessage: `Saved "${saved.name}" across AI Agent, Scripts, Carousels & Inbox`,
     });
 
-    // Fire-and-forget 30-video Niche Auto-Learner when primaryNiche changed materially
+    // Fire-and-forget 30-video Niche Auto-Learner when primary niche, secondary niches, or split mode changed
     const prevNiche = String(previousRecord?.niche || '').trim().toLowerCase();
     const nextNiche = String(saved.niche || '').trim().toLowerCase();
-    if (nextNiche && nextNiche !== prevNiche) {
+    const prevSecondaryKey = (previousRecord?.secondaryNiches || [])
+      .map((s) => s.trim().toLowerCase())
+      .join('|');
+    const nextSecondaryKey = (saved.secondaryNiches || [])
+      .map((s) => s.trim().toLowerCase())
+      .join('|');
+    const prevMode = previousRecord?.nicheAllocationMode === 'balanced' ? 'balanced' : 'weighted';
+    const nextMode = saved.nicheAllocationMode === 'balanced' ? 'balanced' : 'weighted';
+    if (
+      nextNiche &&
+      (nextNiche !== prevNiche ||
+        nextSecondaryKey !== prevSecondaryKey ||
+        nextMode !== prevMode)
+    ) {
       enqueueBackgroundNicheLearning(saved, creatorProfileRef.current);
+    }
+  };
+
+  // Set 4: Sync confirmed / removed conversational Creator Brain preferences into the exact target profile
+  const handleApplyBrainPreferencesUpdate = (
+    targetProfileId: string,
+    updated: UpdatedBrainPreferencesPayload
+  ): void => {
+    const cleanTargetId =
+      targetProfileId && targetProfileId !== 'default'
+        ? targetProfileId
+        : creatorProfilesRef.current.activeProfileId;
+    const nowIso = new Date().toISOString();
+
+    const nextCollection = updateProfileInCollection(
+      creatorProfilesRef.current,
+      cleanTargetId,
+      (rec) => {
+        const nextCreatorMemory = updated.creatorMemory
+          ? sanitizeCreatorMemoryStore(updated.creatorMemory)
+          : rec.creatorMemory;
+        return {
+          ...rec,
+          dislikedFormats: [...updated.dislikedFormats],
+          dislikedStyles: [...updated.dislikedStyles],
+          dislikedArchetypes: [...updated.dislikedArchetypes],
+          creatorMemory: nextCreatorMemory,
+          personalization: {
+            ...rec.personalization,
+            identityVoice: {
+              ...rec.personalization.identityVoice,
+              tabooWords: [...updated.tabooWords],
+            },
+            aiWorkspace: {
+              ...rec.personalization.aiWorkspace,
+              dislikedFormats: [...updated.dislikedFormats],
+              dislikedStyles: [...updated.dislikedStyles],
+              dislikedArchetypes: [...updated.dislikedArchetypes],
+            },
+          },
+          updatedAt: nowIso,
+        };
+      }
+    );
+
+    const updatedRec =
+      nextCollection.profiles.find((p) => p.id === cleanTargetId) ||
+      getActiveCreatorProfile(nextCollection);
+
+    if (
+      updatedRec &&
+      updatedRec.id === creatorProfilesRef.current.activeProfileId
+    ) {
+      void applyCreatorProfileRecordToWorkspace(updatedRec, nextCollection);
+    } else {
+      setCreatorProfiles(nextCollection);
+      creatorProfilesRef.current = nextCollection;
     }
   };
 
@@ -10693,6 +10796,9 @@ export default function App() {
     targetDurationSeconds: number;
     mode: 'replace' | 'copy';
     styleId?: string;
+    videoFormat?: string;
+    editingStyle?: string;
+    contentArchetype?: string;
   }) => {
     setIsRevisingScript(true);
     try {
@@ -10713,6 +10819,15 @@ export default function App() {
           styleDNA: selectedStyle,
           performanceContext: performanceInsights.promptDigest || undefined,
           ecoMode: ultraEcoMode,
+          ...(params.videoFormat && params.videoFormat !== 'auto'
+            ? { videoFormat: params.videoFormat }
+            : {}),
+          ...(params.editingStyle && params.editingStyle !== 'auto'
+            ? { editingStyle: params.editingStyle }
+            : {}),
+          ...(params.contentArchetype && params.contentArchetype !== 'auto'
+            ? { contentArchetype: params.contentArchetype }
+            : {}),
         }),
       });
       const data = await parseJsonResponse<{
@@ -13842,6 +13957,13 @@ export default function App() {
         hideFloatingTrigger
         activeBrand={resolvedActiveBrand}
         activeProfileId={resolvedAgentProfileId}
+        activeProfileName={
+          activeCreatorProfileRecord?.name ||
+          creatorProfile?.brandIdentity?.brandName ||
+          resolvedActiveBrand?.name ||
+          'Creator Studio'
+        }
+        onApplyBrainPreferencesUpdate={handleApplyBrainPreferencesUpdate}
         creatorProfile={creatorProfile}
         creatorMemory={creatorMemory}
         onUpdateCreatorMemory={handleUpdateCreatorMemory}
@@ -14508,6 +14630,15 @@ export default function App() {
               brainstormSessions={brainstormHistory}
               ideaNotes={ideaNotes}
               calendarTasks={calendarTasks}
+              activeProfileId={activeCreatorProfileRecord?.id || 'profile-primary'}
+              activeProfileName={
+                activeCreatorProfileRecord?.name ||
+                creatorProfile?.brandIdentity?.brandName ||
+                'Creator Studio'
+              }
+              activePersonalization={activePersonalization}
+              creatorMemory={creatorMemory}
+              onApplyBrainPreferencesUpdate={handleApplyBrainPreferencesUpdate}
               onChangeThemeMode={setAiBoardTheme}
               onSelectBrand={setActiveAiBrandId}
               onSaveBrand={handleSaveAiBrand}
@@ -15253,6 +15384,7 @@ export default function App() {
               profileCollection={creatorProfiles}
               activeProfileRecord={activeCreatorProfileRecord}
               onSaveProfileRecord={handleSaveActiveProfileRecord}
+              onApplyBrainPreferencesUpdate={handleApplyBrainPreferencesUpdate}
               onSwitchProfile={handleSwitchCreatorProfile}
               onCreateProfile={handleCreateCreatorProfile}
               onDuplicateProfile={handleDuplicateCreatorProfile}
@@ -15333,6 +15465,8 @@ export default function App() {
           setBrainstormToolRequest({ tool: 'ig-stories', id: Date.now() });
         }}
         creatorDna={creatorNervousSystemCtx}
+        primaryNiche={activeCreatorProfileRecord?.niche || creatorNervousSystemCtx.niche || ''}
+        secondaryNiches={activeCreatorProfileRecord?.secondaryNiches || []}
         activeStyle={activeStyle}
         ultraEcoMode={ultraEcoMode}
         scripts={savedScripts}

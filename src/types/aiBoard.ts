@@ -220,6 +220,21 @@ export interface AiBoardChatMessage {
   presentationSlides?: Array<{ title: string; bullets: string[]; speakerNote?: string }>;
   discoveredVideos?: ReferenceVideoItem[];
   citations?: WebCitation[];
+  proposedPreferences?: Array<{
+    id: string;
+    category: 'taboo_word' | 'disliked_format' | 'disliked_style' | 'disliked_archetype' | 'memory_rule';
+    value: string;
+    displayLabel: string;
+    reason?: string;
+  }>;
+  committedPreferences?: Array<{
+    id: string;
+    category: 'taboo_word' | 'disliked_format' | 'disliked_style' | 'disliked_archetype' | 'memory_rule';
+    value: string;
+    displayLabel: string;
+    reason?: string;
+  }>;
+  preferenceCardState?: 'pending' | 'saved' | 'dismissed' | 'undone';
   rating?: number; // 1..5
   createdAt: string;
 }

@@ -5,6 +5,14 @@ import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
 import { ObsidianSelect } from './ObsidianSelect';
 import {
+  DEFAULT_VIDEO_TAXONOMY_UI_STATE,
+  type VideoTaxonomyUiState,
+} from '../constants/videoTaxonomy';
+import {
+  VideoTaxonomySelectorBar,
+  toTaxonomyRequestPayload,
+} from './VideoTaxonomySelectorBar';
+import {
   Copy,
   Check,
   Trash2,
@@ -194,6 +202,9 @@ interface ScriptStudioViewProps {
     seriesTotal: number;
     targetDurationSeconds: number;
     styleId?: string;
+    videoFormat?: string;
+    editingStyle?: string;
+    contentArchetype?: string;
   }) => Promise<void>;
   onOpenGoogleDocsExport: (scriptId: string) => void;
   activeStyle: StyleDNA;
@@ -213,6 +224,9 @@ interface ScriptStudioViewProps {
     targetDurationSeconds: number;
     mode: 'replace' | 'copy';
     styleId?: string;
+    videoFormat?: string;
+    editingStyle?: string;
+    contentArchetype?: string;
   }) => Promise<void>;
   isRevisingScript?: boolean;
   performanceContext?: string;
@@ -440,6 +454,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const [quickDay, setQuickDay] = useState(nextSuggestedDay);
   const [quickTargetSeconds, setQuickTargetSeconds] = useState<number>(40);
   const [quickError, setQuickError] = useState<string | null>(null);
+  const [taxonomyState, setTaxonomyState] = useState<VideoTaxonomyUiState>(
+    DEFAULT_VIDEO_TAXONOMY_UI_STATE
+  );
 
   // Per-beat AI Rewrite state
   const [rewritingBeatId, setRewritingBeatId] = useState<string | null>(null);
@@ -712,6 +729,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         targetDurationSeconds: redoTargetSeconds,
         mode,
         styleId: redoStyleId,
+        ...toTaxonomyRequestPayload(taxonomyState),
       });
       if (previousSnapshot) {
         setUndoRedoSnapshot(previousSnapshot);
@@ -1028,6 +1046,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           currentHook: firstBeat?.onScreenText || '',
           performanceContext: performanceContext || undefined,
           ecoMode: ultraEcoMode,
+          ...toTaxonomyRequestPayload(taxonomyState),
         }),
       });
       const data = await res.json();
@@ -1246,6 +1265,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           cameraGear: productionSettings.cameraGear || '',
           styleDNA: activeStyle,
           ecoMode: ultraEcoMode,
+          ...toTaxonomyRequestPayload(taxonomyState),
         }),
       });
       const data = await res.json();
@@ -1304,6 +1324,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         seriesTotal: 30,
         targetDurationSeconds: quickTargetSeconds,
         styleId: quickStyleId,
+        ...toTaxonomyRequestPayload(taxonomyState),
       });
       setQuickTopic('');
       setQuickNotes('');
@@ -3720,6 +3741,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     </div>
                   );
                 })()}
+
+                {/* Desktop Format / Editing Style / Content Archetype Selector Row */}
+                <VideoTaxonomySelectorBar
+                  testIdPrefix="script-studio-taxonomy"
+                  value={taxonomyState}
+                  onChange={setTaxonomyState}
+                />
               </div>
 
               {/* 2nd-Pass Director Polish Review & Undo Panel */}

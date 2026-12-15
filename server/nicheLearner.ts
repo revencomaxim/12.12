@@ -1,12 +1,26 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Router, type Response } from 'express';
-import { Type } from '@google/genai';
+import { Type, createPartFromUri } from '@google/genai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   buildProxiedInstagramThumbnailUrl,
   extractDurationMapFromScrapeCreatorsPayload,
 } from './onboardingWinners.ts';
 import { sanitizeTabooWordsDeterministic } from './aiPolicyGates.ts';
+import {
+  buildCleanUpstreamVideoHeaders,
+  buildScrapeCreatorsPostPath,
+  extractCanonicalInstagramShortcode,
+  isExplicitPhotoOnlyPostPayload,
+  isInstagramCdnUrlExpired,
+  isValidDirectR2VideoUrl,
+  isValidUpstreamVideoResponse,
+  sanitizeReelMediaLogDetail,
+  unescapeInstagramMediaUrl,
+} from './reelMediaResolver.ts';
 import { getSupabaseAuthAdminClient } from '../src/lib/supabaseAdmin.ts';
 import {
   requireVerifiedAdmin,
@@ -15,16 +29,22 @@ import {
 } from '../src/middleware/auth.ts';
 import {
   executeRoutedGenerateContent,
+  getGenAIClient,
   safeStructuredCall,
+  type AiProviderMode,
   type AiRouterTask,
 } from '../src/services/aiRouter.ts';
 import {
   buildCanonicalReelPermalink,
   callScrapeCreatorsJson,
+  extractBestMp4VideoUrl,
   extractExactInstagramShortcode,
+  getEphemeralMediaUrls,
   parseScrapeCreatorsPopularSearchPayload,
+  parseScrapeCreatorsPostPayload,
   parseScrapeCreatorsProfileSearchDetails,
   parseScrapeCreatorsUserReelsPayload,
+  resolveReelStreamSource,
   runUniversalReelSearch,
   type GlobalReelRow,
   type ParsedScrapeCreatorsReel,
@@ -39,14 +59,39 @@ import {
 import { hasGenuineSpokenTranscript } from '../src/utils/videoAnalyzerLinkUtils.ts';
 import {
   buildNicheSearchQueriesAndTags,
+  computeNicheQuotas,
+  DEFAULT_NICHE_ALLOCATION_MODE,
+  MAX_SECONDARY_NICHES,
+  normalizeNicheAllocationMode,
+  sanitizeSecondaryNiches,
   selectDiverseCachedPatterns,
   validateDissectedPattern,
   type DissectedViralPatternMechanics,
+  type NicheAllocationMode,
   type NicheLearningItemRow,
   type NicheLearningJobRow,
+  type NichePillarBreakdown,
+  type NichePillarQuota,
   type UserNichePlaybookRow,
   type ViralPatternRow,
 } from '../src/types/nicheLearning.ts';
+import { invalidateBrainCache } from './creatorBrain.ts';
+import {
+  VIDEO_CONTENT_ARCHETYPE_IDS,
+  VIDEO_DELIVERY_FORMAT_IDS,
+  VIDEO_EDITING_STYLE_IDS,
+  normalizeContentArchetype,
+  normalizeEditingStyle,
+  normalizeVideoFormat,
+} from './videoTaxonomy.ts';
+
+export {
+  computeNicheQuotas,
+  normalizeNicheAllocationMode,
+  sanitizeSecondaryNiches,
+  DEFAULT_NICHE_ALLOCATION_MODE,
+  MAX_SECONDARY_NICHES,
+};
 
 export const DEFAULT_NICHE_LEARNER_TARGET_VIDEOS = 30;
 export const DEFAULT_NICHE_LEARNER_MAX_CACHE_HITS = 15;
@@ -66,6 +111,8 @@ export const MIN_VIEWS = (() => {
 
 export interface NicheLearnerCreatorDnaSnapshot {
   niche: string;
+  secondaryNiches?: string[];
+  nicheAllocationMode?: NicheAllocationMode;
   targetAudience?: string;
   coreOffer?: string;
   brandVoices?: string[];
@@ -86,6 +133,8 @@ export interface EnqueueNicheLearningOptions {
   supabaseClient?: SupabaseClient | null;
   /** Optional test helper: await discovery + first-tick setup inline before returning. */
   waitForDiscovery?: boolean;
+  /** Optional test helper: inject deterministic per-pillar discovery results. */
+  discoverPillarFn?: PillarDiscoveryFn;
 }
 
 export interface EnqueueNicheLearningResult {
@@ -112,7 +161,20 @@ export interface DissectedCandidateInput {
   creatorMedianViews: number;
   outlierScore: number | null;
   durationSec: number | null;
+  pillarNiche?: string;
 }
+
+export type PillarDiscoveryFn = (params: {
+  pillar: NichePillarQuota;
+  searchQueries: string[];
+  nicheTags: string[];
+  excludeShortcodes: Set<string>;
+  desiredCount: number;
+  isSpillover?: boolean;
+}) => Promise<{
+  candidates: DissectedCandidateInput[];
+  lastError: string | null;
+}>;
 
 /**
  * Shared admin-only middleware for all `/api/admin/niche-learning/*` endpoints.
@@ -162,6 +224,10 @@ interface DurationBucketScheme {
 }
 
 const DURATION_BUCKET_SCHEMES: readonly DurationBucketScheme[] = [
+  {
+    id: 'standard_15_35_60_plus',
+    map: (s) => (s < 15 ? 'under_15s' : s <= 35 ? '15_35s' : s <= 60 ? '35_60s' : '60s_plus'),
+  },
   {
     id: 'default_15_35_60',
     map: (s) => (s < 15 ? 'under_15s' : s <= 35 ? '15s_35s' : s <= 60 ? '35s_60s' : 'over_60s'),
@@ -243,6 +309,14 @@ const DURATION_BUCKET_SCHEMES: readonly DurationBucketScheme[] = [
     map: (s) => (s < 20 ? 'under_20s' : s <= 45 ? '20s_45s' : '45s_plus'),
   },
   {
+    id: 'under15_15_35_35_60_over60_nos',
+    map: (s) => (s < 15 ? 'under_15s' : s <= 35 ? '15_35s' : s <= 60 ? '35_60s' : 'over_60s'),
+  },
+  {
+    id: 'hyphen_0_15_35_60_plus',
+    map: (s) => (s < 15 ? '0-15s' : s <= 35 ? '15-35s' : s <= 60 ? '35-60s' : '60s+'),
+  },
+  {
     id: 'null_bucket',
     map: () => null,
   },
@@ -252,12 +326,19 @@ let activeDurationBucketSchemeId: string = DURATION_BUCKET_SCHEMES[0].id;
 let activeMissingDurationBucketValue: string | null = 'unknown';
 let durationBucketAllowsNull = true;
 const resolvedAnalysisSourceByIntent = new Map<string, string>();
+const OPTIONAL_VIRAL_PATTERN_TAXONOMY_COLUMNS = [
+  'editing_style',
+  'content_archetype',
+  'media_fallback_reason',
+] as const;
+const omittedOptionalViralPatternColumns = new Set<string>();
 
 export function resetDurationBucketSchemeCacheForTests(): void {
   activeDurationBucketSchemeId = DURATION_BUCKET_SCHEMES[0].id;
   activeMissingDurationBucketValue = 'unknown';
   durationBucketAllowsNull = true;
   resolvedAnalysisSourceByIntent.clear();
+  omittedOptionalViralPatternColumns.clear();
 }
 
 export function computeDurationBucket(durationSec: number | null | undefined): string | null {
@@ -274,7 +355,7 @@ export function computeDurationBucket(durationSec: number | null | undefined): s
 }
 
 export function isDurationBucketNullError(
-  err: { message?: string; code?: string } | null | undefined
+  err: { message?: string | null; code?: string | null } | null | undefined
 ): boolean {
   if (!err) return false;
   const msg = String(err.message || '');
@@ -285,7 +366,7 @@ export function isDurationBucketNullError(
 }
 
 export function isDurationBucketConstraintError(
-  err: { message?: string; code?: string } | null | undefined
+  err: { message?: string | null; code?: string | null } | null | undefined
 ): boolean {
   if (!err) return false;
   const msg = String(err.message || '');
@@ -297,7 +378,7 @@ export function isDurationBucketConstraintError(
 }
 
 export function isAnalysisSourceConstraintError(
-  err: { message?: string; code?: string } | null | undefined
+  err: { message?: string | null; code?: string | null } | null | undefined
 ): boolean {
   if (!err) return false;
   const msg = String(err.message || '');
@@ -358,7 +439,34 @@ function buildAnalysisSourceCandidates(desiredSource: string | null | undefined)
   const cached = resolvedAnalysisSourceByIntent.get(clean);
 
   let fallbacks: string[];
-  if (clean === 'transcript_and_caption') {
+  if (clean === 'video_multimodal') {
+    fallbacks = [
+      'video_multimodal',
+      'frames_and_transcript',
+      'video_and_transcript',
+      'gemini_video',
+      'video_and_captions',
+      'transcript_and_caption',
+      'transcript_only',
+      'ai_dissection',
+      'manual',
+      'niche_learner',
+      'auto',
+    ];
+  } else if (clean === 'transcript_plus_thumbnail') {
+    fallbacks = [
+      'transcript_plus_thumbnail',
+      'frames_and_transcript',
+      'transcript_and_caption',
+      'transcript_only',
+      'metrics_and_caption',
+      'caption_only',
+      'ai_dissection',
+      'manual',
+      'niche_learner',
+      'auto',
+    ];
+  } else if (clean === 'transcript_and_caption') {
     fallbacks = [
       'transcript_and_caption',
       'transcript_only',
@@ -370,6 +478,11 @@ function buildAnalysisSourceCandidates(desiredSource: string | null | undefined)
       'manual',
       'niche_learner',
       'unknown',
+      'video_and_captions',
+      'audio_transcript',
+      'gemini_video',
+      'ai_dissection',
+      'auto',
     ];
   } else if (clean === 'caption_only') {
     fallbacks = [
@@ -380,6 +493,10 @@ function buildAnalysisSourceCandidates(desiredSource: string | null | undefined)
       'manual',
       'niche_learner',
       'unknown',
+      'caption_and_metrics',
+      'captions_only',
+      'ai_dissection',
+      'auto',
     ];
   } else {
     fallbacks = [
@@ -391,14 +508,76 @@ function buildAnalysisSourceCandidates(desiredSource: string | null | undefined)
       'caption_only',
       'niche_learner',
       'unknown',
+      'caption_and_metrics',
+      'ai_dissection',
+      'auto',
     ];
   }
 
   return Array.from(new Set([cached, ...fallbacks].filter((v): v is string => Boolean(v))));
 }
 
+interface PostgresErrorLike {
+  code?: string | null;
+  message?: string | null;
+  details?: string | null;
+  hint?: string | null;
+}
+
+function formatPostgresErrorDetails(err: PostgresErrorLike | null | undefined): string {
+  if (!err) return 'Unknown database error';
+  const parts = [
+    err.code ? `code=${err.code}` : '',
+    err.message ? err.message : '',
+    err.details ? `details=${err.details}` : '',
+    err.hint ? `hint=${err.hint}` : '',
+  ].filter(Boolean);
+  return parts.join(' | ') || 'Unknown database error';
+}
+
+function isUniqueViolationError(err: PostgresErrorLike | null | undefined): boolean {
+  if (!err) return false;
+  if (String(err.code || '') === '23505') return true;
+  return /duplicate key|unique constraint/i.test(String(err.message || ''));
+}
+
+function extractMissingOptionalViralPatternColumns(
+  err: PostgresErrorLike | null | undefined
+): string[] {
+  if (!err) return [];
+  const msg = String(err.message || '');
+  const code = String(err.code || '');
+  const isMissingColError =
+    code === 'PGRST204' ||
+    code === '42703' ||
+    /schema cache|does not exist|unknown column|unexpected column/i.test(msg);
+  if (!isMissingColError) return [];
+  const missing: string[] = [];
+  for (const col of OPTIONAL_VIRAL_PATTERN_TAXONOMY_COLUMNS) {
+    if (new RegExp(`\\b${col}\\b`, 'i').test(msg)) {
+      missing.push(col);
+    }
+  }
+  return missing;
+}
+
+function finalizeViralPatternWritePayload(
+  basePayload: Record<string, unknown>,
+  resolved: { durationBucket: string | null; analysisSource: string }
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    ...basePayload,
+    duration_bucket: resolved.durationBucket,
+    analysis_source: resolved.analysisSource,
+  };
+  for (const col of omittedOptionalViralPatternColumns) {
+    delete out[col];
+  }
+  return out;
+}
+
 async function writeViralPatternWithSchemaFallback<
-  T extends { error?: { message?: string; code?: string } | null },
+  T extends { error?: PostgresErrorLike | null },
 >(
   params: {
     durationSec: number | null | undefined;
@@ -417,7 +596,11 @@ async function writeViralPatternWithSchemaFallback<
   let bucketIdx = 0;
   let sourceIdx = 0;
   let lastResult: T | null = null;
-  const maxIterations = bucketCandidates.length + sourceCandidates.length + 2;
+  const maxIterations =
+    bucketCandidates.length +
+    sourceCandidates.length +
+    OPTIONAL_VIRAL_PATTERN_TAXONOMY_COLUMNS.length +
+    3;
 
   for (let step = 0; step < maxIterations; step++) {
     const bucketEntry = bucketCandidates[Math.min(bucketIdx, bucketCandidates.length - 1)];
@@ -456,6 +639,23 @@ async function writeViralPatternWithSchemaFallback<
         resolvedBucket: bucketEntry.value,
         resolvedAnalysisSource: sourceCandidate,
       };
+    }
+
+    const missingOptionalCols = extractMissingOptionalViralPatternColumns(res.error);
+    if (missingOptionalCols.length > 0) {
+      let addedNew = false;
+      for (const col of missingOptionalCols) {
+        if (!omittedOptionalViralPatternColumns.has(col)) {
+          omittedOptionalViralPatternColumns.add(col);
+          addedNew = true;
+        }
+      }
+      if (addedNew) {
+        console.log(
+          `[nicheLearner] Adapted viral_patterns optional columns (omitting missing: ${missingOptionalCols.join(', ')})`
+        );
+        continue;
+      }
     }
 
     if (isDurationBucketConstraintError(res.error)) {
@@ -526,43 +726,103 @@ function pickFirstGroundedText(candidates: Array<unknown>, fallback: string): st
   return fallback;
 }
 
-function isMissingSkeletonTitleColumnError(
-  err: { message?: string | null; code?: string | null } | null | undefined
-): boolean {
-  if (!err) return false;
+const OPTIONAL_NICHE_ITEM_COLUMNS = [
+  'skeleton_title',
+  'pillar_niche',
+  'media_fallback_reason',
+] as const;
+const OPTIONAL_NICHE_JOB_COLUMNS = [
+  'secondary_niches',
+  'niche_allocation_mode',
+  'niche_quotas',
+] as const;
+const OPTIONAL_PLAYBOOK_COLUMNS = [
+  'secondary_niches',
+  'niche_allocation_mode',
+  'pillar_breakdowns',
+] as const;
+
+function extractMissingOptionalColumns(
+  err: { message?: string | null; code?: string | null } | null | undefined,
+  optionalColumns: readonly string[]
+): string[] {
+  if (!err) return [];
   const msg = String(err.message || '');
-  return (
-    /skeleton_title/i.test(msg) &&
-    (/schema cache|PGRST204|does not exist|unknown column/i.test(msg) || err.code === 'PGRST204')
-  );
+  const isMissingColError =
+    err.code === 'PGRST204' ||
+    err.code === '42703' ||
+    /schema cache|PGRST204|does not exist|unknown column|could not find the/i.test(msg);
+  if (!isMissingColError) return [];
+  const missing: string[] = [];
+  for (const col of optionalColumns) {
+    if (new RegExp(`\\b${col}\\b`, 'i').test(msg)) {
+      missing.push(col);
+    }
+  }
+  return missing;
 }
 
-function stripSkeletonTitleFromPayload<
+function stripColumnsFromPayload<
   T extends Record<string, unknown> | Array<Record<string, unknown>>,
->(payload: T): T {
+>(payload: T, columnsToStrip: readonly string[]): T {
+  if (columnsToStrip.length === 0) return payload;
+  const stripSet = new Set(columnsToStrip);
   if (Array.isArray(payload)) {
     return payload.map((row) => {
       if (!row || typeof row !== 'object') return row;
-      const { skeleton_title: _omitted, ...rest } = row;
-      return rest;
+      const next: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(row)) {
+        if (!stripSet.has(k)) next[k] = v;
+      }
+      return next;
     }) as T;
   }
   if (payload && typeof payload === 'object') {
-    const { skeleton_title: _omitted, ...rest } = payload;
-    return rest as T;
+    const next: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(payload)) {
+      if (!stripSet.has(k)) next[k] = v;
+    }
+    return next as T;
   }
   return payload;
+}
+
+async function runOptionalColumnWriteWithFallback<
+  T extends Record<string, unknown> | Array<Record<string, unknown>>,
+  R extends { error: { message?: string | null; code?: string | null } | null },
+>(
+  payload: T,
+  optionalColumns: readonly string[],
+  executor: (resolvedPayload: T) => Promise<R>
+): Promise<R> {
+  let currentPayload = payload;
+  const stripped = new Set<string>();
+  const maxAttempts = optionalColumns.length + 1;
+  let lastResult: R | null = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const res = await executor(currentPayload);
+    lastResult = res;
+    if (!res.error) return res;
+
+    const missingCols = extractMissingOptionalColumns(res.error, optionalColumns).filter(
+      (c) => !stripped.has(c)
+    );
+    if (missingCols.length === 0) {
+      return res;
+    }
+    for (const c of missingCols) stripped.add(c);
+    currentPayload = stripColumnsFromPayload(currentPayload, missingCols);
+  }
+
+  return lastResult as R;
 }
 
 async function runNicheItemWriteWithSkeletonFallback<
   T extends Record<string, unknown> | Array<Record<string, unknown>>,
   R extends { error: { message?: string | null; code?: string | null } | null },
 >(payload: T, executor: (resolvedPayload: T) => Promise<R>): Promise<R> {
-  const first = await executor(payload);
-  if (!first.error || !isMissingSkeletonTitleColumnError(first.error)) {
-    return first;
-  }
-  return executor(stripSkeletonTitleFromPayload(payload));
+  return runOptionalColumnWriteWithFallback(payload, OPTIONAL_NICHE_ITEM_COLUMNS, executor);
 }
 
 function ensureGroundedDissectionMechanics(
@@ -673,9 +933,18 @@ function extractMechanicsFromItemRow(
     'Analyzed Viral Pattern'
   );
 
+  const canonicalFormatCategory =
+    normalizeVideoFormat(r.format_category) ||
+    normalizeVideoFormat(r.format_subtype) ||
+    'talking_head';
+  const normalizedEditingStyle = normalizeEditingStyle(r.editing_style);
+  const normalizedContentArchetype = normalizeContentArchetype(r.content_archetype);
+
   return {
-    format_category: String(r.format_category || 'short_form_video'),
-    format_subtype: String(r.format_subtype || 'talking_head'),
+    format_category: canonicalFormatCategory,
+    format_subtype: String(r.format_subtype || canonicalFormatCategory || 'talking_head'),
+    editing_style: normalizedEditingStyle,
+    content_archetype: normalizedContentArchetype,
     trend_or_style_tags: trendTags,
     goal: String(r.goal || 'retention_and_saves'),
     hook_type: String(r.hook_type || trendTags[0] || r.format_subtype || 'hook'),
@@ -726,8 +995,32 @@ function normalizeJobForClient(
   if (!row || typeof row !== 'object') return null;
   const r = row as Record<string, unknown>;
   const realError = (r.last_error ?? r.error_message ?? null) as string | null;
+  const snap =
+    r.creator_dna_snapshot && typeof r.creator_dna_snapshot === 'object'
+      ? (r.creator_dna_snapshot as Record<string, unknown>)
+      : {};
+  const nicheLabel = String(r.niche_label || snap.niche || '').trim();
+  const secondaryNiches = sanitizeSecondaryNiches(
+    Array.isArray(r.secondary_niches) ? r.secondary_niches : snap.secondaryNiches,
+    nicheLabel
+  );
+  const allocationMode = normalizeNicheAllocationMode(
+    r.niche_allocation_mode ?? snap.nicheAllocationMode
+  );
+  const targetVideos = Number(r.target_videos) || DEFAULT_NICHE_LEARNER_TARGET_VIDEOS;
+  const nicheQuotas =
+    Array.isArray(r.niche_quotas) && r.niche_quotas.length > 0
+      ? (r.niche_quotas as NichePillarQuota[])
+      : Array.isArray(snap.nicheQuotas) && snap.nicheQuotas.length > 0
+        ? (snap.nicheQuotas as NichePillarQuota[])
+        : nicheLabel
+          ? computeNicheQuotas(nicheLabel, secondaryNiches, allocationMode, targetVideos)
+          : [];
   return {
     ...(r as unknown as NicheLearningJobRow),
+    secondary_niches: secondaryNiches,
+    niche_allocation_mode: allocationMode,
+    niche_quotas: nicheQuotas,
     last_error: realError,
     error_message: realError,
   };
@@ -739,6 +1032,12 @@ function normalizeItemForClient(row: Record<string, unknown> | NicheLearningItem
   const rawThumb = typeof r.thumbnail_url === 'string' ? r.thumbnail_url : null;
   return {
     ...(r as unknown as NicheLearningItemRow),
+    pillar_niche:
+      typeof r.pillar_niche === 'string' && r.pillar_niche.trim()
+        ? r.pillar_niche.trim()
+        : typeof r.niche_tag === 'string' && r.niche_tag.trim()
+          ? r.niche_tag.trim()
+          : null,
     source_platform: platform,
     thumbnail_url: buildProxiedInstagramThumbnailUrl(rawThumb) || rawThumb,
     mechanics_json: extractMechanicsFromItemRow(r),
@@ -752,8 +1051,17 @@ function normalizePlaybookForClient(
   if (!row || typeof row !== 'object') return null;
   const r = row as Record<string, unknown>;
   const ts = String(r.synthesized_at || r.updated_at || '');
+  const nicheLabel = String(r.niche_label || '').trim();
+  const secondaryNiches = sanitizeSecondaryNiches(r.secondary_niches, nicheLabel);
+  const allocationMode = normalizeNicheAllocationMode(r.niche_allocation_mode);
+  const pillarBreakdowns = Array.isArray(r.pillar_breakdowns)
+    ? (r.pillar_breakdowns as NichePillarBreakdown[])
+    : [];
   return {
     ...(r as unknown as UserNichePlaybookRow),
+    secondary_niches: secondaryNiches,
+    niche_allocation_mode: allocationMode,
+    pillar_breakdowns: pillarBreakdowns,
     synthesized_at: ts,
     updated_at: String(r.updated_at || ts),
   };
@@ -764,31 +1072,41 @@ function normalizePlaybookForClient(
  * so newly queued jobs never sit idle for 65 seconds waiting on the interval timer.
  */
 let workerTickQueuedJobId: string | null | undefined = undefined;
+let workerTickQueuedItemId: string | null | undefined = undefined;
 
 export function triggerImmediateNicheLearnerTick(
   supabaseClient?: SupabaseClient | null,
-  preferredJobId?: string
+  preferredJobId?: string,
+  preferredItemId?: string
 ): void {
   if (workerTickInFlight) {
     workerTickQueuedJobId = preferredJobId ?? workerTickQueuedJobId ?? null;
+    workerTickQueuedItemId = preferredItemId ?? workerTickQueuedItemId ?? null;
     return;
   }
   setImmediate(() => {
     if (workerTickInFlight) {
       workerTickQueuedJobId = preferredJobId ?? workerTickQueuedJobId ?? null;
+      workerTickQueuedItemId = preferredItemId ?? workerTickQueuedItemId ?? null;
       return;
     }
     workerTickInFlight = true;
-    void runSingleNicheLearnerTick({ supabaseClient, preferredJobId })
+    void runSingleNicheLearnerTick({ supabaseClient, preferredJobId, preferredItemId })
       .catch((err) => {
         console.warn('[nicheLearner] Immediate worker tick error:', err);
       })
       .finally(() => {
         workerTickInFlight = false;
-        if (workerTickQueuedJobId !== undefined) {
-          const nextQueued = workerTickQueuedJobId;
+        if (workerTickQueuedJobId !== undefined || workerTickQueuedItemId !== undefined) {
+          const nextQueuedJob = workerTickQueuedJobId;
+          const nextQueuedItem = workerTickQueuedItemId;
           workerTickQueuedJobId = undefined;
-          triggerImmediateNicheLearnerTick(supabaseClient, nextQueued || undefined);
+          workerTickQueuedItemId = undefined;
+          triggerImmediateNicheLearnerTick(
+            supabaseClient,
+            nextQueuedJob || undefined,
+            nextQueuedItem || undefined
+          );
         }
       });
   });
@@ -872,9 +1190,11 @@ function buildPersonalWinnerPatternPayload(params: {
     duration_sec: winner.durationSec,
     duration_bucket: computeDurationBucket(winner.durationSec),
     analysis_source: winner.analysisSource || 'manual',
-    format_category: 'short_form_video',
+    format_category: normalizeVideoFormat(winner.formatSubtype) || 'talking_head',
     format_subtype: winner.formatSubtype || 'talking_head',
-    trend_or_style_tags: ['personal_winner', winner.formatSubtype || 'talking_head'],
+    editing_style: null,
+    content_archetype: null,
+    trend_or_style_tags: ['personal_winner', (winner.formatSubtype || 'talking_head').toLowerCase()],
     goal: 'proven_creator_winner',
     hook_type: 'proven_personal_hook',
     skeleton_title: winner.title.slice(0, 160),
@@ -950,8 +1270,51 @@ export async function syncPersonalWinnersToViralPatterns(params: {
       winner: clean,
     });
     const desiredSource = String(row.analysis_source || 'manual');
+    const shortcode = String(row.source_shortcode || '').trim();
+
+    const { data: existing, error: lookupErr } = await supabase
+      .from('viral_patterns')
+      .select('id')
+      .eq('scope', 'personal')
+      .eq('user_id', params.userId)
+      .eq('profile_id', params.profileId)
+      .eq('source_shortcode', shortcode)
+      .maybeSingle();
+
+    if (lookupErr) {
+      console.error(
+        '[nicheLearner] personal winner lookup failed:',
+        formatPostgresErrorDetails(lookupErr),
+        { userId: params.userId, profileId: params.profileId, shortcode }
+      );
+      continue;
+    }
+
+    if (existing?.id) {
+      const { result: updRes } = await writeViralPatternWithSchemaFallback(
+        { durationSec: clean.durationSec, analysisSource: desiredSource },
+        async ({ durationBucket, analysisSource }) =>
+          supabase
+            .from('viral_patterns')
+            .update(finalizeViralPatternWritePayload(row, { durationBucket, analysisSource }))
+            .eq('id', existing.id)
+            .select('id')
+            .single()
+      );
+      if (!updRes.error) {
+        synced += 1;
+      } else {
+        console.error(
+          '[nicheLearner] personal winner update failed:',
+          formatPostgresErrorDetails(updRes.error),
+          { id: existing.id, shortcode }
+        );
+      }
+      continue;
+    }
+
     const {
-      result: upsertRes,
+      result: insRes,
       resolvedBucket,
       resolvedAnalysisSource,
     } = await writeViralPatternWithSchemaFallback(
@@ -959,61 +1322,60 @@ export async function syncPersonalWinnersToViralPatterns(params: {
       async ({ durationBucket, analysisSource }) =>
         supabase
           .from('viral_patterns')
-          .upsert(
-            { ...row, duration_bucket: durationBucket, analysis_source: analysisSource },
-            {
-              onConflict: 'scope,user_id,profile_id,source_shortcode',
-            }
-          )
+          .insert(finalizeViralPatternWritePayload(row, { durationBucket, analysisSource }))
+          .select('id')
+          .single()
     );
-    const error = upsertRes.error;
-    const rowWithResolvedSchema = {
-      ...row,
-      duration_bucket: resolvedBucket,
-      analysis_source: resolvedAnalysisSource,
-    };
-    if (!error) {
+
+    if (!insRes.error) {
       synced += 1;
-    } else {
-      console.warn('[nicheLearner] personal winner upsert failed, trying fallback:', error.message);
-      const { data: existing } = await supabase
+    } else if (isUniqueViolationError(insRes.error)) {
+      const { data: racedRow } = await supabase
         .from('viral_patterns')
         .select('id')
         .eq('scope', 'personal')
         .eq('user_id', params.userId)
         .eq('profile_id', params.profileId)
-        .eq('source_shortcode', row.source_shortcode as string)
+        .eq('source_shortcode', shortcode)
         .maybeSingle();
-      if (existing?.id) {
-        const { result: updRes } = await writeViralPatternWithSchemaFallback(
+      if (racedRow?.id) {
+        const { result: racedUpdRes } = await writeViralPatternWithSchemaFallback(
           { durationSec: clean.durationSec, analysisSource: resolvedAnalysisSource },
           async ({ durationBucket, analysisSource }) =>
             supabase
               .from('viral_patterns')
-              .update({
-                ...rowWithResolvedSchema,
-                duration_bucket: durationBucket,
-                analysis_source: analysisSource,
-              })
-              .eq('id', existing.id)
+              .update(
+                finalizeViralPatternWritePayload(row, {
+                  durationBucket: durationBucket ?? resolvedBucket,
+                  analysisSource,
+                })
+              )
+              .eq('id', racedRow.id)
+              .select('id')
+              .single()
         );
-        if (!updRes.error) synced += 1;
-        else console.warn('[nicheLearner] personal winner update failed:', updRes.error.message);
+        if (!racedUpdRes.error) {
+          synced += 1;
+        } else {
+          console.error(
+            '[nicheLearner] personal winner 23505 race update failed:',
+            formatPostgresErrorDetails(racedUpdRes.error),
+            { id: racedRow.id, shortcode }
+          );
+        }
       } else {
-        const { result: insRes } = await writeViralPatternWithSchemaFallback(
-          { durationSec: clean.durationSec, analysisSource: resolvedAnalysisSource },
-          async ({ durationBucket, analysisSource }) =>
-            supabase
-              .from('viral_patterns')
-              .insert({
-                ...rowWithResolvedSchema,
-                duration_bucket: durationBucket,
-                analysis_source: analysisSource,
-              })
+        console.error(
+          '[nicheLearner] personal winner 23505 lookup returned null:',
+          formatPostgresErrorDetails(insRes.error),
+          { shortcode }
         );
-        if (!insRes.error) synced += 1;
-        else console.warn('[nicheLearner] personal winner insert failed:', insRes.error.message);
       }
+    } else {
+      console.error(
+        '[nicheLearner] personal winner insert failed:',
+        formatPostgresErrorDetails(insRes.error),
+        { shortcode }
+      );
     }
   }
   return synced;
@@ -1606,42 +1968,53 @@ async function insertDiscoveredCandidatesForJob(params: {
     return { insertedCount: 0, insertedItems: [], insertError: null };
   }
 
-  const queuedRows = uniqueCandidates.map((cand) => ({
-    job_id: params.jobId,
-    user_id: params.userId,
-    profile_id: params.profileId,
-    pattern_id: null,
-    platform: 'instagram',
-    source_shortcode: cand.shortcode,
-    source_url: cand.url,
-    creator_handle: cand.creatorHandle || null,
-    niche_tag: params.nicheLabel,
-    thumbnail_url: cand.thumbnailUrl,
-    views: cand.views,
-    likes: cand.likes,
-    comments: cand.comments,
-    creator_median_views: cand.creatorMedianViews || 0,
-    outlier_score: cand.outlierScore,
-    duration_sec: cand.durationSec,
-    status: 'queued',
-    from_cache: false,
-    analysis_source: null,
-    skip_reason: null,
-    raw_transcript: cand.transcript || null,
-    raw_caption: cand.caption || null,
-    quality_score: null,
-    format_subtype: null,
-    analyzed_at: null,
-    created_at: params.nowIso,
-  }));
+  const queuedRows = uniqueCandidates.map((cand) => {
+    const resolvedPillar =
+      typeof cand.pillarNiche === 'string' && cand.pillarNiche.trim()
+        ? cand.pillarNiche.trim()
+        : params.nicheLabel;
+    return {
+      job_id: params.jobId,
+      user_id: params.userId,
+      profile_id: params.profileId,
+      pattern_id: null,
+      platform: 'instagram',
+      source_shortcode: cand.shortcode,
+      source_url: cand.url,
+      creator_handle: cand.creatorHandle || null,
+      niche_tag: resolvedPillar,
+      pillar_niche: resolvedPillar,
+      thumbnail_url: cand.thumbnailUrl,
+      views: cand.views,
+      likes: cand.likes,
+      comments: cand.comments,
+      creator_median_views: cand.creatorMedianViews || 0,
+      outlier_score: cand.outlierScore,
+      duration_sec: cand.durationSec,
+      status: 'queued',
+      from_cache: false,
+      analysis_source: null,
+      skip_reason: null,
+      raw_transcript: cand.transcript || null,
+      raw_caption: cand.caption || null,
+      quality_score: null,
+      format_subtype: null,
+      analyzed_at: null,
+      created_at: params.nowIso,
+    };
+  });
 
-  const { data: insertedRows, error: queueErr } = await params.supabase
-    .from('niche_learning_items')
-    .upsert(queuedRows, {
-      onConflict: 'job_id,source_shortcode',
-      ignoreDuplicates: true,
-    })
-    .select('*');
+  const { data: insertedRows, error: queueErr } = await runNicheItemWriteWithSkeletonFallback(
+    queuedRows,
+    async (resolvedPayload) =>
+      params.supabase
+        .from('niche_learning_items')
+        .upsert(resolvedPayload, {
+          onConflict: 'job_id,source_shortcode',
+          ignoreDuplicates: true,
+        })
+        .select('*')
+  );
 
   if (queueErr) {
     console.error('[nicheLearner] niche_learning_items queue insert FAILED:', queueErr.message);
@@ -1721,10 +2094,14 @@ export async function runDiscoveryAndFirstTick(
     normalizedLabel: string;
     nicheTags: string[];
     searchQueries: string[];
+    secondaryNiches?: string[];
+    nicheAllocationMode?: NicheAllocationMode;
+    nicheQuotas?: NichePillarQuota[];
     targetVideos: number;
     forceRefresh: boolean;
     creatorDna: NicheLearnerCreatorDnaSnapshot;
     supabaseClient?: SupabaseClient | null;
+    discoverPillarFn?: PillarDiscoveryFn;
   }
 ): Promise<RunDiscoveryAndFirstTickResult> {
   const supabase = getServiceSupabase(params.supabaseClient);
@@ -1742,6 +2119,23 @@ export async function runDiscoveryAndFirstTick(
   let cachedHits = 0;
   let queuedCandidates = 0;
   let personalWinnersSynced = 0;
+
+  const secondaryNiches = sanitizeSecondaryNiches(
+    params.secondaryNiches ?? params.creatorDna.secondaryNiches,
+    params.normalizedLabel
+  );
+  const allocationMode = normalizeNicheAllocationMode(
+    params.nicheAllocationMode ?? params.creatorDna.nicheAllocationMode
+  );
+  const pillarQuotas: NichePillarQuota[] =
+    Array.isArray(params.nicheQuotas) && params.nicheQuotas.length > 0
+      ? params.nicheQuotas
+      : computeNicheQuotas(
+          params.normalizedLabel,
+          secondaryNiches,
+          allocationMode,
+          params.targetVideos
+        );
 
   const updateJobStep = async (patch: Record<string, unknown>) => {
     try {
@@ -1814,54 +2208,95 @@ export async function runDiscoveryAndFirstTick(
 
     const nowIso = new Date().toISOString();
     const usedShortcodes = new Set<string>();
-    let lastDbOrDiscoveryError: string | null = null;
+    const usedShortcodeKeys = new Set<string>();
+    const markShortcodeUsed = (code: string) => {
+      const trimmed = String(code || '').trim();
+      if (!trimmed) return;
+      usedShortcodes.add(trimmed);
+      usedShortcodeKeys.add(trimmed.toLowerCase());
+    };
+    const isShortcodeUsed = (code: string): boolean => {
+      const norm = String(code || '').trim().toLowerCase();
+      return !norm || usedShortcodeKeys.has(norm);
+    };
 
-    // 2. Global 60-day Cache Check
+    let lastDbOrDiscoveryError: string | null = null;
+    const cachedPerPillar = new Map<string, number>();
+
+    // 2. Per-Pillar Global 60-day Cache Check (deduplicated across all pillars, views >= MIN_VIEWS)
     if (!params.forceRefresh) {
       await updateJobStep({
         status: 'running',
-        current_step: 'Checking 60-day cache...',
+        current_step:
+          pillarQuotas.length > 1
+            ? `Checking 60-day cache across ${pillarQuotas.length} niches...`
+            : 'Checking 60-day cache...',
       });
 
       const cutoffIso = new Date(
         Date.now() - DEFAULT_NICHE_LEARNER_FRESHNESS_DAYS * 24 * 60 * 60 * 1000
       ).toISOString();
+      const maxCacheTotal = Math.min(DEFAULT_NICHE_LEARNER_MAX_CACHE_HITS, params.targetVideos);
+      const cachedItemsPayload: Record<string, unknown>[] = [];
 
-      const { data: cachedPatterns, error: cacheQueryErr } = await supabase
-        .from('viral_patterns')
-        .select('*')
-        .eq('scope', 'global')
-        .eq('is_active', true)
-        .gte('quality_score', 7)
-        .gte('views', MIN_VIEWS)
-        .gte('analyzed_at', cutoffIso)
-        .overlaps('niche_tags', params.nicheTags)
-        .order('quality_score', { ascending: false })
-        .order('outlier_score', { ascending: false })
-        .limit(60);
+      for (const pillar of pillarQuotas) {
+        const remainingCacheBudget = maxCacheTotal - cachedItemsPayload.length;
+        if (remainingCacheBudget <= 0) break;
 
-      if (cacheQueryErr) {
-        console.warn('[nicheLearner] Global cache query warning:', cacheQueryErr.message);
-      }
+        const pillarMeta = buildNicheSearchQueriesAndTags(pillar.niche);
+        const pillarCacheCap =
+          pillarQuotas.length === 1
+            ? remainingCacheBudget
+            : Math.min(
+                remainingCacheBudget,
+                pillar.quota,
+                Math.max(
+                  1,
+                  Math.ceil((pillar.quota / Math.max(1, params.targetVideos)) * maxCacheTotal)
+                )
+              );
 
-      const qualifyingCached = ((cachedPatterns || []) as ViralPatternRow[]).filter(
-        (p) => Number(p.views || 0) >= MIN_VIEWS
-      );
-      const diverseCached = selectDiverseCachedPatterns(
-        qualifyingCached,
-        Math.min(DEFAULT_NICHE_LEARNER_MAX_CACHE_HITS, params.targetVideos),
-        DEFAULT_NICHE_LEARNER_MAX_PER_SUBTYPE
-      );
+        const { data: cachedPatterns, error: cacheQueryErr } = await supabase
+          .from('viral_patterns')
+          .select('*')
+          .eq('scope', 'global')
+          .eq('is_active', true)
+          .gte('quality_score', 7)
+          .gte('views', MIN_VIEWS)
+          .gte('analyzed_at', cutoffIso)
+          .overlaps('niche_tags', pillarMeta.nicheTags)
+          .order('quality_score', { ascending: false })
+          .order('outlier_score', { ascending: false })
+          .limit(60);
 
-      if (diverseCached.length > 0) {
-        const dedupedCachedMap = new Map<string, Record<string, unknown>>();
+        if (cacheQueryErr) {
+          console.warn(
+            `[nicheLearner] Global cache query warning (${pillar.niche}):`,
+            cacheQueryErr.message
+          );
+          continue;
+        }
+
+        const qualifyingCached = ((cachedPatterns || []) as ViralPatternRow[]).filter(
+          (p) =>
+            Number(p.views || 0) >= MIN_VIEWS &&
+            Boolean(p.source_shortcode) &&
+            !isShortcodeUsed(p.source_shortcode || '')
+        );
+        const diverseCached = selectDiverseCachedPatterns(
+          qualifyingCached,
+          pillarCacheCap,
+          DEFAULT_NICHE_LEARNER_MAX_PER_SUBTYPE
+        );
+
+        let pillarCachedCount = 0;
         for (const p of diverseCached) {
           const rawP = p as unknown as Record<string, unknown>;
           const trimmedCode = String(p.source_shortcode || '').trim();
-          const normKey = trimmedCode.toLowerCase();
-          if (!trimmedCode || dedupedCachedMap.has(normKey)) continue;
-          usedShortcodes.add(trimmedCode);
-          dedupedCachedMap.set(normKey, {
+          if (isShortcodeUsed(trimmedCode)) continue;
+          markShortcodeUsed(trimmedCode);
+          pillarCachedCount += 1;
+          cachedItemsPayload.push({
             job_id: jobId,
             user_id: params.userId,
             profile_id: params.profileId,
@@ -1870,7 +2305,8 @@ export async function runDiscoveryAndFirstTick(
             source_shortcode: trimmedCode,
             source_url: p.source_url,
             creator_handle: p.creator_handle,
-            niche_tag: params.normalizedLabel,
+            niche_tag: pillar.niche,
+            pillar_niche: pillar.niche,
             thumbnail_url: buildProxiedInstagramThumbnailUrl(p.thumbnail_url) || p.thumbnail_url,
             views: p.views,
             likes: p.likes,
@@ -1889,78 +2325,242 @@ export async function runDiscoveryAndFirstTick(
             created_at: nowIso,
           });
         }
-        const cachedItemsPayload = Array.from(dedupedCachedMap.values());
+        cachedPerPillar.set(pillar.niche, pillarCachedCount);
+      }
 
-        if (cachedItemsPayload.length > 0) {
-          const { error: cacheItemsErr } = await runNicheItemWriteWithSkeletonFallback(
-            cachedItemsPayload,
-            async (resolvedPayload) =>
-              supabase
-                .from('niche_learning_items')
-                .upsert(resolvedPayload, {
-                  onConflict: 'job_id,source_shortcode',
-                  ignoreDuplicates: true,
-                })
+      if (cachedItemsPayload.length > 0) {
+        const { error: cacheItemsErr } = await runNicheItemWriteWithSkeletonFallback(
+          cachedItemsPayload,
+          async (resolvedPayload) =>
+            supabase
+              .from('niche_learning_items')
+              .upsert(resolvedPayload, {
+                onConflict: 'job_id,source_shortcode',
+                ignoreDuplicates: true,
+              })
+        );
+        if (!cacheItemsErr) {
+          cachedHits = cachedItemsPayload.length;
+        } else {
+          console.error(
+            '[nicheLearner] Failed to insert cached niche_learning_items:',
+            cacheItemsErr.message
           );
-          if (!cacheItemsErr) {
-            cachedHits = cachedItemsPayload.length;
-          } else {
-            console.error('[nicheLearner] Failed to insert cached niche_learning_items:', cacheItemsErr.message);
-            lastDbOrDiscoveryError = `Cached items insert failed: ${cacheItemsErr.message}`;
-          }
+          lastDbOrDiscoveryError = `Cached items insert failed: ${cacheItemsErr.message}`;
         }
       }
     }
 
-    // 3. Net-New Candidate Discovery with per-query 15s cap + progress steps
-    const remainingNeeded = Math.max(0, params.targetVideos - cachedHits);
-    const desiredBuffer =
-      remainingNeeded > 0 ? Math.max(35, Math.min(50, remainingNeeded + 20)) : 0;
+    // 3. Per-Pillar Net-New Candidate Discovery + Automatic Spillover Guard
+    const remainingTotalNeeded = Math.max(0, params.targetVideos - cachedHits);
+    const queuedList: DissectedCandidateInput[] = [];
+    const reserveByPillar = new Map<string, DissectedCandidateInput[]>();
+    const exhaustedPillars = new Set<string>();
+    const pillarDiscoveryErrors: string[] = [];
 
-    if (desiredBuffer > 0) {
-      await updateJobStep({
-        status: 'running',
-        completed_videos: cachedHits,
-        cached_hits: cachedHits,
-        current_step:
-          cachedHits > 0
-            ? `Searching niche reels (${cachedHits} cached hits found)...`
-            : 'Searching niche reels (1/3)...',
-      });
+    const runDiscoveryForPillar = async (
+      pillar: NichePillarQuota,
+      desiredCount: number,
+      isSpillover = false
+    ): Promise<{ candidates: DissectedCandidateInput[]; lastError: string | null }> => {
+      const pillarMeta =
+        pillar.isPrimary && pillarQuotas.length === 1
+          ? {
+              normalizedLabel: params.normalizedLabel,
+              nicheTags: params.nicheTags,
+              searchQueries: params.searchQueries,
+            }
+          : buildNicheSearchQueriesAndTags(pillar.niche);
 
-      const discovery = await discoverNetNewCandidatesForNiche({
-        searchQueries: params.searchQueries,
-        nicheTags: params.nicheTags,
-        nicheLabel: params.normalizedLabel,
+      if (params.discoverPillarFn) {
+        return params.discoverPillarFn({
+          pillar,
+          searchQueries: pillarMeta.searchQueries,
+          nicheTags: pillarMeta.nicheTags,
+          excludeShortcodes: usedShortcodes,
+          desiredCount,
+          isSpillover,
+        });
+      }
+
+      const disc = await discoverNetNewCandidatesForNiche({
+        searchQueries: pillarMeta.searchQueries,
+        nicheTags: pillarMeta.nicheTags,
+        nicheLabel: pillar.niche,
         excludeShortcodes: usedShortcodes,
-        desiredCount: desiredBuffer,
+        desiredCount,
         supabaseClient: supabase,
         onProgress: async (stepMessage) => {
           await updateJobStep({
             status: 'running',
             completed_videos: cachedHits,
             cached_hits: cachedHits,
-            current_step: stepMessage,
+            current_step:
+              pillarQuotas.length > 1
+                ? `[${pillar.niche}] ${stepMessage}`
+                : stepMessage,
           });
         },
       });
+      return { candidates: disc.candidates, lastError: disc.lastError };
+    };
 
-      if (discovery.candidates.length > 0) {
+    if (remainingTotalNeeded > 0) {
+      await updateJobStep({
+        status: 'running',
+        completed_videos: cachedHits,
+        cached_hits: cachedHits,
+        current_step:
+          pillarQuotas.length > 1
+            ? `Searching ${pillarQuotas.length} niches (${cachedHits} cached hits found)...`
+            : cachedHits > 0
+              ? `Searching niche reels (${cachedHits} cached hits found)...`
+              : 'Searching niche reels (1/3)...',
+      });
+
+      let totalShortfall = 0;
+
+      for (const pillar of pillarQuotas) {
+        const alreadyCached = cachedPerPillar.get(pillar.niche) || 0;
+        const neededForPillar = Math.max(0, pillar.quota - alreadyCached);
+        if (neededForPillar <= 0) continue;
+
+        const desiredFetch =
+          pillarQuotas.length === 1
+            ? Math.max(35, Math.min(50, neededForPillar + 20))
+            : Math.max(neededForPillar + 8, Math.min(32, neededForPillar * 2));
+
+        const discovery = await runDiscoveryForPillar(pillar, desiredFetch, false);
+        if (discovery.lastError) {
+          pillarDiscoveryErrors.push(`${pillar.niche}: ${discovery.lastError}`);
+        }
+
+        // Strict >= MIN_VIEWS + cross-pillar deduplication + outlier/views sort
+        const freshCandidates: DissectedCandidateInput[] = [];
+        const localSeen = new Set<string>();
+        for (const cand of discovery.candidates) {
+          if (Number(cand.views || 0) < MIN_VIEWS) continue;
+          const trimmed = String(cand.shortcode || '').trim();
+          const key = trimmed.toLowerCase();
+          if (!trimmed || isShortcodeUsed(trimmed) || localSeen.has(key)) continue;
+          localSeen.add(key);
+          freshCandidates.push({
+            ...cand,
+            shortcode: trimmed,
+            pillarNiche: pillar.niche,
+          });
+        }
+        freshCandidates.sort((a, b) => {
+          const aOut = a.outlierScore ?? 0;
+          const bOut = b.outlierScore ?? 0;
+          if (bOut !== aOut) return bOut - aOut;
+          return (b.views ?? 0) - (a.views ?? 0);
+        });
+
+        const queueCapForPillar =
+          pillarQuotas.length === 1
+            ? Math.max(neededForPillar + 20, 35)
+            : neededForPillar + Math.min(4, Math.ceil(neededForPillar * 0.35));
+        const selected = freshCandidates.slice(0, queueCapForPillar);
+        const reserve = freshCandidates.slice(queueCapForPillar);
+
+        for (const c of selected) {
+          markShortcodeUsed(c.shortcode);
+          queuedList.push(c);
+        }
+        if (reserve.length > 0) {
+          reserveByPillar.set(pillar.niche, reserve);
+        }
+
+        if (selected.length < neededForPillar) {
+          exhaustedPillars.add(pillar.niche);
+          totalShortfall += neededForPillar - selected.length;
+        }
+      }
+
+      // Automatic Spillover Guard: reallocate dry secondary/pillar slots to Primary first, then any active non-exhausted pillar
+      if (totalShortfall > 0 && pillarQuotas.length > 1) {
+        const spilloverOrder = [
+          ...pillarQuotas.filter((p) => p.isPrimary),
+          ...pillarQuotas.filter((p) => !p.isPrimary),
+        ];
+
+        for (const recipient of spilloverOrder) {
+          if (totalShortfall <= 0) break;
+          if (exhaustedPillars.has(recipient.niche)) continue;
+
+          // 1) Drain existing reserve candidates first (zero extra network calls)
+          const reserve = reserveByPillar.get(recipient.niche) || [];
+          let addedFromReserve = 0;
+          const remainingReserve: DissectedCandidateInput[] = [];
+          for (const cand of reserve) {
+            if (isShortcodeUsed(cand.shortcode)) continue;
+            if (addedFromReserve < totalShortfall) {
+              markShortcodeUsed(cand.shortcode);
+              queuedList.push({ ...cand, pillarNiche: recipient.niche });
+              addedFromReserve += 1;
+            } else {
+              remainingReserve.push(cand);
+            }
+          }
+          reserveByPillar.set(recipient.niche, remainingReserve);
+          totalShortfall = Math.max(0, totalShortfall - addedFromReserve);
+
+          if (totalShortfall <= 0) break;
+
+          // 2) Run one spillover discovery pass for this active pillar to backfill remaining slots
+          await updateJobStep({
+            status: 'running',
+            completed_videos: cachedHits,
+            cached_hits: cachedHits,
+            current_step: `Spillover: backfilling ${totalShortfall} slots into ${recipient.niche}...`,
+          });
+
+          const spilloverFetch = await runDiscoveryForPillar(
+            recipient,
+            Math.max(totalShortfall + 6, 12),
+            true
+          );
+          let addedFromFetch = 0;
+          const spilloverLimit = totalShortfall + 3;
+          for (const cand of spilloverFetch.candidates) {
+            if (addedFromFetch >= spilloverLimit) break;
+            if (Number(cand.views || 0) < MIN_VIEWS) continue;
+            const trimmed = String(cand.shortcode || '').trim();
+            if (!trimmed || isShortcodeUsed(trimmed)) continue;
+            markShortcodeUsed(trimmed);
+            queuedList.push({
+              ...cand,
+              shortcode: trimmed,
+              pillarNiche: recipient.niche,
+            });
+            addedFromFetch += 1;
+          }
+
+          if (addedFromFetch === 0) {
+            exhaustedPillars.add(recipient.niche);
+          } else {
+            totalShortfall = Math.max(0, totalShortfall - addedFromFetch);
+          }
+        }
+      }
+
+      if (queuedList.length > 0) {
         const insertResult = await insertDiscoveredCandidatesForJob({
           supabase,
           jobId,
           userId: params.userId,
           profileId: params.profileId,
           nicheLabel: params.normalizedLabel,
-          candidates: discovery.candidates,
+          candidates: queuedList,
           nowIso: new Date().toISOString(),
         });
         queuedCandidates = insertResult.insertedCount;
         if (insertResult.insertError) {
           lastDbOrDiscoveryError = insertResult.insertError;
         }
-      } else if (discovery.lastError) {
-        lastDbOrDiscoveryError = discovery.lastError;
+      } else if (pillarDiscoveryErrors.length > 0) {
+        lastDbOrDiscoveryError = pillarDiscoveryErrors.join(' | ').slice(0, 500);
       }
     }
 
@@ -2094,11 +2694,31 @@ export async function enqueueNicheLearningJob(
     };
   }
 
-  const { normalizedLabel, nicheTags, searchQueries } = buildNicheSearchQueriesAndTags(rawNiche);
+  const primaryMeta = buildNicheSearchQueriesAndTags(rawNiche);
+  const normalizedLabel = primaryMeta.normalizedLabel;
+  const secondaryNiches = sanitizeSecondaryNiches(creatorDna?.secondaryNiches, normalizedLabel);
+  const nicheAllocationMode = normalizeNicheAllocationMode(creatorDna?.nicheAllocationMode);
   const targetVideos = Math.max(
     5,
     Math.min(50, Math.round(options.targetVideos || DEFAULT_NICHE_LEARNER_TARGET_VIDEOS))
   );
+  const nicheQuotas = computeNicheQuotas(
+    normalizedLabel,
+    secondaryNiches,
+    nicheAllocationMode,
+    targetVideos
+  );
+
+  // Merge tags and search queries across Primary + Secondary niches (Primary first)
+  const mergedTagsSet = new Set<string>(primaryMeta.nicheTags);
+  const mergedQueriesSet = new Set<string>(primaryMeta.searchQueries);
+  for (const sec of secondaryNiches) {
+    const secMeta = buildNicheSearchQueriesAndTags(sec);
+    for (const t of secMeta.nicheTags) mergedTagsSet.add(t);
+    for (const q of secMeta.searchQueries) mergedQueriesSet.add(q);
+  }
+  const nicheTags = Array.from(mergedTagsSet).slice(0, 24);
+  const searchQueries = Array.from(mergedQueriesSet).slice(0, 16);
 
   if (!supabase) {
     return {
@@ -2124,12 +2744,35 @@ export async function enqueueNicheLearningJob(
     .in('status', ['queued', 'running']);
 
   const existingActive = Array.isArray(activeJobs) ? (activeJobs as NicheLearningJobRow[]) : [];
-  const targetCompareKey = normalizeNicheCompareKey(normalizedLabel);
+  const buildConfigSignature = (
+    primary: string,
+    secondaries: unknown,
+    mode: unknown
+  ): string => {
+    const cleanPrimary = normalizeNicheCompareKey(primary);
+    const cleanSec = sanitizeSecondaryNiches(secondaries, primary)
+      .map((s) => normalizeNicheCompareKey(s))
+      .sort()
+      .join('|');
+    const cleanMode = normalizeNicheAllocationMode(mode);
+    return `${cleanPrimary}::${cleanSec}::${cleanMode}`;
+  };
+  const targetConfigSignature = buildConfigSignature(
+    normalizedLabel,
+    secondaryNiches,
+    nicheAllocationMode
+  );
 
   if (!shouldForceNewJob) {
-    const exactMatch = existingActive.find(
-      (j) => normalizeNicheCompareKey(j.niche_label) === targetCompareKey
-    );
+    const exactMatch = existingActive.find((j) => {
+      const norm = normalizeJobForClient(j);
+      const jobSig = buildConfigSignature(
+        norm?.niche_label || j.niche_label,
+        norm?.secondary_niches,
+        norm?.niche_allocation_mode
+      );
+      return jobSig === targetConfigSignature;
+    });
     if (exactMatch) {
       return {
         ok: true,
@@ -2153,13 +2796,16 @@ export async function enqueueNicheLearningJob(
         ? 'Paused (force-refresh job triggered)'
         : isManualAdminTrigger
           ? `Paused (new admin job triggered for ${normalizedLabel})`
-          : `Paused (niche updated to ${normalizedLabel})`,
+          : `Paused (niche setup updated to ${normalizedLabel})`,
     });
   }
 
   const nowIso = new Date().toISOString();
   const safeDnaSnapshot: Record<string, unknown> = {
     niche: normalizedLabel,
+    secondaryNiches,
+    nicheAllocationMode,
+    nicheQuotas,
     targetAudience: String(creatorDna.targetAudience || '').slice(0, 300),
     coreOffer: String(creatorDna.coreOffer || '').slice(0, 300),
     brandVoices: Array.isArray(creatorDna.brandVoices) ? creatorDna.brandVoices.slice(0, 6) : [],
@@ -2172,11 +2818,14 @@ export async function enqueueNicheLearningJob(
     contentOutputLanguage: String(creatorDna.contentOutputLanguage || 'English').slice(0, 48),
   };
 
-  const insertPayload = {
+  const insertPayload: Record<string, unknown> = {
     user_id: cleanUserId,
     profile_id: cleanProfileId,
     user_email: options.userEmail || null,
     niche_label: normalizedLabel,
+    secondary_niches: secondaryNiches,
+    niche_allocation_mode: nicheAllocationMode,
+    niche_quotas: nicheQuotas,
     niche_tags: nicheTags,
     search_queries: searchQueries,
     status: 'running',
@@ -2184,7 +2833,10 @@ export async function enqueueNicheLearningJob(
     completed_videos: 0,
     cached_hits: 0,
     skipped_videos: 0,
-    current_step: 'Discovering candidate videos...',
+    current_step:
+      secondaryNiches.length > 0
+        ? `Discovering candidate videos across ${1 + secondaryNiches.length} niches...`
+        : 'Discovering candidate videos...',
     last_error: null,
     creator_dna_snapshot: safeDnaSnapshot,
     force_refresh: Boolean(options.forceRefresh),
@@ -2194,13 +2846,21 @@ export async function enqueueNicheLearningJob(
     updated_at: nowIso,
   };
 
-  // Synchronous job insert ONLY — returns in < 1s; if `idx_niche_jobs_one_active_per_profile` fires under race,
-  // pause existing active jobs and retry the insert once.
-  let { data: createdJobRow, error: jobInsertErr } = await supabase
-    .from('niche_learning_jobs')
-    .insert(insertPayload)
-    .select('*')
-    .single();
+  // Synchronous job insert ONLY — returns in < 1s; handles PGRST204 optional columns and
+  // `idx_niche_jobs_one_active_per_profile` race retry.
+  const insertJobOnce = () =>
+    runOptionalColumnWriteWithFallback(
+      insertPayload,
+      OPTIONAL_NICHE_JOB_COLUMNS,
+      async (resolvedPayload) =>
+        supabase
+          .from('niche_learning_jobs')
+          .insert(resolvedPayload)
+          .select('*')
+          .single()
+    );
+
+  let { data: createdJobRow, error: jobInsertErr } = await insertJobOnce();
 
   if (jobInsertErr && isUniqueActiveJobConstraintError(jobInsertErr)) {
     await pauseActiveJobsForProfile({
@@ -2209,11 +2869,7 @@ export async function enqueueNicheLearningJob(
       profileId: cleanProfileId,
       reasonStep: `Paused (replaced by new job for ${normalizedLabel})`,
     });
-    const retryRes = await supabase
-      .from('niche_learning_jobs')
-      .insert(insertPayload)
-      .select('*')
-      .single();
+    const retryRes = await insertJobOnce();
     createdJobRow = retryRes.data;
     jobInsertErr = retryRes.error;
   }
@@ -2239,10 +2895,18 @@ export async function enqueueNicheLearningJob(
     normalizedLabel,
     nicheTags,
     searchQueries,
+    secondaryNiches,
+    nicheAllocationMode,
+    nicheQuotas,
     targetVideos,
     forceRefresh: Boolean(options.forceRefresh),
-    creatorDna,
+    creatorDna: {
+      ...creatorDna,
+      secondaryNiches,
+      nicheAllocationMode,
+    },
     supabaseClient: supabase,
+    discoverPillarFn: options.discoverPillarFn,
   });
 
   if (options.waitForDiscovery) {
@@ -2277,6 +2941,8 @@ const DISSECTION_RESPONSE_SCHEMA: Record<string, unknown> = {
   properties: {
     format_category: { type: Type.STRING },
     format_subtype: { type: Type.STRING },
+    editing_style: { type: Type.STRING },
+    content_archetype: { type: Type.STRING },
     trend_or_style_tags: { type: Type.ARRAY, items: { type: Type.STRING } },
     goal: { type: Type.STRING },
     hook_type: { type: Type.STRING },
@@ -2355,10 +3021,14 @@ const DISSECTION_RESPONSE_SCHEMA: Record<string, unknown> = {
     why_it_worked: { type: Type.STRING },
     how_to_adapt_to_any_niche: { type: Type.STRING },
     quality_score: { type: Type.INTEGER },
+    observed_duration_sec: { type: Type.INTEGER },
+    observed_transcript: { type: Type.STRING },
   },
   required: [
     'format_category',
     'format_subtype',
+    'editing_style',
+    'content_archetype',
     'trend_or_style_tags',
     'goal',
     'hook_type',
@@ -2604,39 +3274,1004 @@ function formatDiagnosticPreview(rawText: string, maxLen = 140): string {
   return rawText.replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
-export interface LlmDissectionDetailedResult {
-  mechanics: DissectedViralPatternMechanics | null;
-  skipReason?: string;
+export type NicheDissectionAnalysisSource =
+  | 'video_multimodal'
+  | 'transcript_plus_thumbnail'
+  | 'transcript_and_caption'
+  | 'caption_only';
+
+export const MULTIMODAL_VIDEO_DOWNLOAD_TIMEOUT_MS = 20_000;
+export const MULTIMODAL_THUMBNAIL_DOWNLOAD_TIMEOUT_MS = 10_000;
+export const MAX_MULTIMODAL_INLINE_VIDEO_BYTES = 14 * 1024 * 1024; // 14 MB inline base64 threshold
+export const MAX_MULTIMODAL_VIDEO_BYTES = 25 * 1024 * 1024; // 25 MB hard cap (Files API upper bound)
+export const MAX_MULTIMODAL_THUMBNAIL_BYTES = 4 * 1024 * 1024; // 4 MB thumbnail cap
+export const FILES_API_POLL_TIMEOUT_MS = 25_000;
+export const FILES_API_POLL_INTERVAL_MS = 1_500;
+
+export interface ResolvedReelDissectionMedia {
+  analysisSource: NicheDissectionAnalysisSource;
+  videoBuffer: Buffer | null;
+  videoMimeType: string;
+  thumbnailBuffer: Buffer | null;
+  thumbnailMimeType: string;
+  resolvedVideoUrl: string | null;
+  resolvedThumbnailUrl: string | null;
+  resolvedDurationSec: number | null;
+  mediaFallbackReason: string | null;
 }
 
-export async function runLlmDissectionDetailedForItem(params: {
+export interface GeminiFilesApiLike {
+  files: {
+    upload: (args: {
+      file: string;
+      config?: { mimeType?: string; displayName?: string };
+    }) => Promise<{ name?: string; uri?: string; mimeType?: string; state?: string }>;
+    get: (args: { name: string }) => Promise<{ name?: string; uri?: string; mimeType?: string; state?: string }>;
+    delete: (args: { name: string }) => Promise<unknown>;
+  };
+}
+
+export interface DownloadBoundedBufferResult {
+  ok: boolean;
+  buffer: Buffer | null;
+  mimeType: string;
+  statusCode: number | null;
+  reason: string | null;
+}
+
+/**
+ * Unwraps `/api/media/image-proxy?url=...` or `/api/board/image-proxy?url=...` into its
+ * underlying `https://` URL so server-side Node fetch can download thumbnails directly.
+ */
+export function unwrapProxiedImageUrl(rawUrl: string | null | undefined): string {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (
+    trimmed.startsWith('/api/media/image-proxy?') ||
+    trimmed.startsWith('/api/board/image-proxy?')
+  ) {
+    try {
+      const parsed = new URL(trimmed, 'https://youtumax.local');
+      const inner = parsed.searchParams.get('url');
+      return inner ? unescapeInstagramMediaUrl(inner) : '';
+    } catch {
+      return '';
+    }
+  }
+  return unescapeInstagramMediaUrl(trimmed);
+}
+
+/**
+ * Validates that a remote media URL uses HTTPS (or HTTP only when explicitly enabled in tests)
+ * and rejects loopback / private-network / link-local hosts for SSRF defense-in-depth.
+ */
+export function isSafeRemoteMediaUrl(
+  rawUrl: string | null | undefined,
+  allowHttpForTests = false
+): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    const protocolOk =
+      parsed.protocol === 'https:' || (allowHttpForTests && parsed.protocol === 'http:');
+    if (!protocolOk) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (!host) return false;
+    if (
+      host === 'localhost' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      /^127\./.test(host) ||
+      /^10\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Verifies the leading bytes of a downloaded video payload to guarantee it is actual MP4/MOV/WebM
+ * media and strictly reject HTML Instagram login pages or JSON error responses masquerading as
+ * `application/octet-stream`.
+ */
+export function hasValidVideoBinarySignature(buffer: Buffer): { valid: boolean; reason?: string } {
+  if (!buffer || buffer.byteLength < 12) {
+    return { valid: false, reason: 'mp4_empty_body' };
+  }
+
+  const headAscii = buffer.subarray(0, Math.min(64, buffer.byteLength)).toString('utf8').trimStart().toLowerCase();
+  if (
+    headAscii.startsWith('<!doctype') ||
+    headAscii.startsWith('<html') ||
+    headAscii.startsWith('<head') ||
+    headAscii.startsWith('<body') ||
+    headAscii.startsWith('<?xml')
+  ) {
+    return { valid: false, reason: 'mp4_html_redirect' };
+  }
+  if (headAscii.startsWith('{') || headAscii.startsWith('[')) {
+    return { valid: false, reason: 'mp4_json_error' };
+  }
+
+  // ISO-BMFF MP4 / MOV top-level box signatures at offset 4..8 (`ftyp`, `moov`, `mdat`, `free`, `wide`, `skip`, `pnot`)
+  const boxType = buffer.subarray(4, 8).toString('ascii');
+  if (
+    boxType === 'ftyp' ||
+    boxType === 'moov' ||
+    boxType === 'mdat' ||
+    boxType === 'free' ||
+    boxType === 'wide' ||
+    boxType === 'skip' ||
+    boxType === 'pnot'
+  ) {
+    return { valid: true };
+  }
+
+  // WebM / Matroska EBML header (0x1A 0x45 0xDF 0xA3)
+  if (
+    buffer[0] === 0x1a &&
+    buffer[1] === 0x45 &&
+    buffer[2] === 0xdf &&
+    buffer[3] === 0xa3
+  ) {
+    return { valid: true };
+  }
+
+  // Ogg container (`OggS`)
+  if (buffer.subarray(0, 4).toString('ascii') === 'OggS') {
+    return { valid: true };
+  }
+
+  return { valid: false, reason: 'mp4_invalid_signature' };
+}
+
+function hasValidImageBinarySignature(buffer: Buffer): boolean {
+  if (!buffer || buffer.byteLength < 12) return false;
+  const headAscii = buffer.subarray(0, Math.min(48, buffer.byteLength)).toString('utf8').trimStart().toLowerCase();
+  if (
+    headAscii.startsWith('<!doctype') ||
+    headAscii.startsWith('<html') ||
+    headAscii.startsWith('<?xml') ||
+    headAscii.startsWith('{')
+  ) {
+    return false;
+  }
+  // JPEG (FF D8 FF)
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return true;
+  // PNG (89 50 4E 47)
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return true;
+  // WebP (`RIFF....WEBP`)
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return true;
+  }
+  // GIF (`GIF8`)
+  if (buffer.subarray(0, 4).toString('ascii') === 'GIF8') return true;
+  return false;
+}
+
+async function readResponseBufferBounded(
+  resp: globalThis.Response,
+  maxBytes: number,
+  signal: AbortSignal
+): Promise<{ ok: true; buffer: Buffer } | { ok: false; reason: 'over_cap' | 'aborted' }> {
+  if (resp.body && typeof resp.body.getReader === 'function') {
+    const reader = resp.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        if (signal.aborted) {
+          await reader.cancel().catch(() => {});
+          return { ok: false, reason: 'aborted' };
+        }
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength > 0) {
+          totalBytes += value.byteLength;
+          if (totalBytes > maxBytes) {
+            await reader.cancel().catch(() => {});
+            return { ok: false, reason: 'over_cap' };
+          }
+          chunks.push(value);
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return { ok: true, buffer: Buffer.concat(chunks, totalBytes) };
+  }
+
+  const ab = await resp.arrayBuffer();
+  if (ab.byteLength > maxBytes) {
+    return { ok: false, reason: 'over_cap' };
+  }
+  return { ok: true, buffer: Buffer.from(ab) };
+}
+
+/**
+ * Downloads a playable MP4 video buffer with strict safety bounds:
+ * - 20s HTTP timeout via AbortController
+ * - 25 MB hard cap (enforced on Content-Length AND streamed chunks)
+ * - Validates Content-Type AND binary magic bytes (rejects HTML Instagram login redirects)
+ */
+export async function downloadBoundedVideoBuffer(
+  rawUrl: string,
+  options?: {
+    timeoutMs?: number;
+    maxBytes?: number;
+    fetchImpl?: typeof fetch;
+    allowHttpForTests?: boolean;
+  }
+): Promise<DownloadBoundedBufferResult> {
+  const cleanUrl = unescapeInstagramMediaUrl(rawUrl);
+  if (!isSafeRemoteMediaUrl(cleanUrl, Boolean(options?.allowHttpForTests))) {
+    return { ok: false, buffer: null, mimeType: 'video/mp4', statusCode: null, reason: 'mp4_invalid_url' };
+  }
+
+  const timeoutMs = options?.timeoutMs ?? MULTIMODAL_VIDEO_DOWNLOAD_TIMEOUT_MS;
+  const maxBytes = options?.maxBytes ?? MAX_MULTIMODAL_VIDEO_BYTES;
+  const fetchFn = options?.fetchImpl || fetch;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (typeof timer.unref === 'function') timer.unref();
+
+  try {
+    const resp = await fetchFn(cleanUrl, {
+      method: 'GET',
+      headers: buildCleanUpstreamVideoHeaders(),
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+
+    if (!resp.ok && resp.status !== 206) {
+      const reason =
+        resp.status === 403 || resp.status === 410
+          ? `mp4_expired_${resp.status}`
+          : `mp4_http_${resp.status}`;
+      return { ok: false, buffer: null, mimeType: 'video/mp4', statusCode: resp.status, reason };
+    }
+
+    const rawCt = (resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (rawCt.includes('text/html') || rawCt.includes('application/xhtml')) {
+      return { ok: false, buffer: null, mimeType: 'video/mp4', statusCode: resp.status, reason: 'mp4_html_redirect' };
+    }
+    if (!isValidUpstreamVideoResponse(resp)) {
+      return {
+        ok: false,
+        buffer: null,
+        mimeType: 'video/mp4',
+        statusCode: resp.status,
+        reason: rawCt ? `mp4_bad_content_type_${rawCt.replace(/[^a-z0-9/_-]/g, '').slice(0, 32)}` : 'mp4_bad_content_type',
+      };
+    }
+
+    const contentLengthHeader = resp.headers.get('content-length');
+    if (contentLengthHeader) {
+      const declaredBytes = Number(contentLengthHeader);
+      if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) {
+        await resp.body?.cancel?.().catch(() => {});
+        return {
+          ok: false,
+          buffer: null,
+          mimeType: 'video/mp4',
+          statusCode: resp.status,
+          reason: 'mp4_over_25mb',
+        };
+      }
+    }
+
+    const readRes = await readResponseBufferBounded(resp, maxBytes, controller.signal);
+    if (!readRes.ok) {
+      return {
+        ok: false,
+        buffer: null,
+        mimeType: 'video/mp4',
+        statusCode: resp.status,
+        reason: readRes.reason === 'over_cap' ? 'mp4_over_25mb' : 'mp4_timeout',
+      };
+    }
+
+    const sig = hasValidVideoBinarySignature(readRes.buffer);
+    if (!sig.valid) {
+      return {
+        ok: false,
+        buffer: null,
+        mimeType: 'video/mp4',
+        statusCode: resp.status,
+        reason: sig.reason || 'mp4_invalid_signature',
+      };
+    }
+
+    const resolvedMime =
+      rawCt.startsWith('video/') && rawCt !== 'video/*' ? rawCt : 'video/mp4';
+
+    return {
+      ok: true,
+      buffer: readRes.buffer,
+      mimeType: resolvedMime,
+      statusCode: resp.status,
+      reason: null,
+    };
+  } catch (err) {
+    const isAbort =
+      controller.signal.aborted ||
+      (err instanceof Error && (err.name === 'AbortError' || /timeout|abort/i.test(err.message)));
+    return {
+      ok: false,
+      buffer: null,
+      mimeType: 'video/mp4',
+      statusCode: null,
+      reason: isAbort ? 'mp4_timeout' : 'mp4_network_error',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Downloads a Reel thumbnail image (<= 4 MB, 10s timeout) for Tier 2 fallback analysis.
+ */
+export async function downloadBoundedThumbnailBuffer(
+  rawUrl: string,
+  options?: {
+    timeoutMs?: number;
+    maxBytes?: number;
+    fetchImpl?: typeof fetch;
+    allowHttpForTests?: boolean;
+  }
+): Promise<DownloadBoundedBufferResult> {
+  const cleanUrl = unwrapProxiedImageUrl(rawUrl);
+  if (!isSafeRemoteMediaUrl(cleanUrl, Boolean(options?.allowHttpForTests))) {
+    return { ok: false, buffer: null, mimeType: 'image/jpeg', statusCode: null, reason: 'thumb_invalid_url' };
+  }
+
+  const timeoutMs = options?.timeoutMs ?? MULTIMODAL_THUMBNAIL_DOWNLOAD_TIMEOUT_MS;
+  const maxBytes = options?.maxBytes ?? MAX_MULTIMODAL_THUMBNAIL_BYTES;
+  const fetchFn = options?.fetchImpl || fetch;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (typeof timer.unref === 'function') timer.unref();
+
+  try {
+    const resp = await fetchFn(cleanUrl, {
+      method: 'GET',
+      headers: buildCleanUpstreamVideoHeaders(),
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+
+    if (!resp.ok) {
+      return {
+        ok: false,
+        buffer: null,
+        mimeType: 'image/jpeg',
+        statusCode: resp.status,
+        reason: `thumb_http_${resp.status}`,
+      };
+    }
+
+    const rawCt = (resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!rawCt.startsWith('image/') && rawCt !== 'application/octet-stream') {
+      return {
+        ok: false,
+        buffer: null,
+        mimeType: 'image/jpeg',
+        statusCode: resp.status,
+        reason: rawCt.includes('html') ? 'thumb_html_redirect' : 'thumb_bad_content_type',
+      };
+    }
+
+    const contentLengthHeader = resp.headers.get('content-length');
+    if (contentLengthHeader) {
+      const declaredBytes = Number(contentLengthHeader);
+      if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) {
+        await resp.body?.cancel?.().catch(() => {});
+        return {
+          ok: false,
+          buffer: null,
+          mimeType: 'image/jpeg',
+          statusCode: resp.status,
+          reason: 'thumb_over_4mb',
+        };
+      }
+    }
+
+    const readRes = await readResponseBufferBounded(resp, maxBytes, controller.signal);
+    if (!readRes.ok) {
+      return {
+        ok: false,
+        buffer: null,
+        mimeType: 'image/jpeg',
+        statusCode: resp.status,
+        reason: readRes.reason === 'over_cap' ? 'thumb_over_4mb' : 'thumb_timeout',
+      };
+    }
+
+    if (!hasValidImageBinarySignature(readRes.buffer)) {
+      return {
+        ok: false,
+        buffer: null,
+        mimeType: 'image/jpeg',
+        statusCode: resp.status,
+        reason: 'thumb_invalid_signature',
+      };
+    }
+
+    const mimeType =
+      rawCt === 'image/webp' || rawCt === 'image/png' || rawCt === 'image/jpeg'
+        ? rawCt
+        : readRes.buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+          ? 'image/webp'
+          : readRes.buffer[0] === 0x89 && readRes.buffer[1] === 0x50
+            ? 'image/png'
+            : 'image/jpeg';
+
+    return {
+      ok: true,
+      buffer: readRes.buffer,
+      mimeType,
+      statusCode: resp.status,
+      reason: null,
+    };
+  } catch (err) {
+    const isAbort =
+      controller.signal.aborted ||
+      (err instanceof Error && (err.name === 'AbortError' || /timeout|abort/i.test(err.message)));
+    return {
+      ok: false,
+      buffer: null,
+      mimeType: 'image/jpeg',
+      statusCode: null,
+      reason: isAbort ? 'thumb_timeout' : 'thumb_network_error',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractDurationFromUnknownRecord(record: unknown): number | null {
+  if (!record || typeof record !== 'object') return null;
+  const r = record as Record<string, unknown>;
+  for (const candidate of [r.duration_sec, r.video_duration, r.duration, r.durationSec]) {
+    const parsed = toNullablePositiveInt(candidate);
+    if (parsed !== null && parsed <= 1800) return parsed;
+  }
+  return null;
+}
+
+/**
+ * Deterministic 3-tier media acquisition waterfall for Reel dissection:
+ * - Tier 1 (`video_multimodal`): Resolve playable MP4 (R2 / global_reels / ephemeral cache /
+ *   ScrapeCreators via `resolveReelStreamSource`) and download bounded bytes (<= 25 MB, 20s timeout,
+ *   rejecting HTML login redirects).
+ * - Tier 2 (`transcript_plus_thumbnail`): Fallback to Reel thumbnail image (<= 4 MB) + transcript/caption.
+ * - Tier 3 (`transcript_and_caption` / `caption_only`): Last resort when media is unreachable, with
+ *   a concise `mediaFallbackReason` diagnostic logged for Admin Dev Mode.
+ */
+export async function resolveReelMediaForDissection(params: {
+  shortcode?: string | null;
+  sourceUrl?: string | null;
+  thumbnailUrl?: string | null;
+  videoUrlHint?: string | null;
+  durationSec?: number | null;
+  hasTranscript: boolean;
+  supabaseClient?: SupabaseClient | null;
+  fetchImpl?: typeof fetch;
+  resolveStreamSourceFn?: typeof resolveReelStreamSource;
+  allowHttpForTests?: boolean;
+}): Promise<ResolvedReelDissectionMedia> {
+  const canonicalShortcode =
+    extractCanonicalInstagramShortcode(params.shortcode) ||
+    extractCanonicalInstagramShortcode(params.sourceUrl) ||
+    extractExactInstagramShortcode(params.shortcode) ||
+    extractExactInstagramShortcode(params.sourceUrl) ||
+    '';
+
+  let resolvedDurationSec = toNullablePositiveInt(params.durationSec);
+  const videoCandidates: string[] = [];
+  const thumbCandidates: string[] = [];
+
+  const pushVideoCandidate = (raw: string | null | undefined) => {
+    const clean = unescapeInstagramMediaUrl(raw);
+    if (clean && /^https?:\/\//i.test(clean) && !videoCandidates.includes(clean)) {
+      videoCandidates.push(clean);
+    }
+  };
+  const pushThumbCandidate = (raw: string | null | undefined) => {
+    const clean = unwrapProxiedImageUrl(raw);
+    if (clean && /^https?:\/\//i.test(clean) && !thumbCandidates.includes(clean)) {
+      thumbCandidates.push(clean);
+    }
+  };
+
+  pushVideoCandidate(params.videoUrlHint);
+  pushThumbCandidate(params.thumbnailUrl);
+
+  // 1. Check ephemeral media cache and `global_reels` for existing R2 MP4, thumbnail, and duration
+  if (canonicalShortcode) {
+    const ephemeral = getEphemeralMediaUrls(canonicalShortcode);
+    if (ephemeral.videoUrl && !isInstagramCdnUrlExpired(ephemeral.videoUrl)) {
+      pushVideoCandidate(ephemeral.videoUrl);
+    }
+    pushThumbCandidate(ephemeral.thumbUrl);
+
+    if (params.supabaseClient) {
+      try {
+        const { data: globalRow } = await params.supabaseClient
+          .from('global_reels')
+          .select('*')
+          .eq('shortcode', canonicalShortcode)
+          .maybeSingle();
+        if (globalRow && typeof globalRow === 'object') {
+          const gr = globalRow as Record<string, unknown>;
+          if (typeof gr.video_r2_url === 'string' && isValidDirectR2VideoUrl(gr.video_r2_url)) {
+            // Prioritize permanent R2 MP4 ahead of ephemeral IG CDN URLs
+            videoCandidates.unshift(gr.video_r2_url.trim());
+          }
+          pushThumbCandidate(typeof gr.thumb_r2_url === 'string' ? gr.thumb_r2_url : null);
+          pushThumbCandidate(typeof gr.r2_thumbnail_url === 'string' ? gr.r2_thumbnail_url : null);
+          pushThumbCandidate(typeof gr.thumbnail_url === 'string' ? gr.thumbnail_url : null);
+          if (resolvedDurationSec === null) {
+            resolvedDurationSec = extractDurationFromUnknownRecord(gr);
+          }
+        }
+      } catch {
+        // Optional enrichment failure never blocks Tier 1 resolution
+      }
+    }
+  }
+
+  let lastVideoFailureReason: string | null = null;
+  let triedFreshStreamResolve = false;
+
+  const tryDownloadCandidates = async (urls: readonly string[]): Promise<{
+    buffer: Buffer;
+    mimeType: string;
+    url: string;
+  } | null> => {
+    for (const candidateUrl of urls) {
+      const dl = await downloadBoundedVideoBuffer(candidateUrl, {
+        timeoutMs: MULTIMODAL_VIDEO_DOWNLOAD_TIMEOUT_MS,
+        maxBytes: MAX_MULTIMODAL_VIDEO_BYTES,
+        fetchImpl: params.fetchImpl,
+        allowHttpForTests: params.allowHttpForTests,
+      });
+      if (dl.ok && dl.buffer) {
+        return { buffer: dl.buffer, mimeType: dl.mimeType, url: candidateUrl };
+      }
+      if (dl.reason) {
+        lastVideoFailureReason = dl.reason;
+      }
+      // If the video itself exceeded 25 MB, don't waste another upstream lookup
+      if (dl.reason === 'mp4_over_25mb') {
+        return null;
+      }
+    }
+    return null;
+  };
+
+  // Attempt existing candidate MP4 URLs first (e.g. R2 or fresh hint)
+  const initialHit = await tryDownloadCandidates(videoCandidates);
+  if (initialHit) {
+    return {
+      analysisSource: 'video_multimodal',
+      videoBuffer: initialHit.buffer,
+      videoMimeType: initialHit.mimeType,
+      thumbnailBuffer: null,
+      thumbnailMimeType: 'image/jpeg',
+      resolvedVideoUrl: initialHit.url,
+      resolvedThumbnailUrl: thumbCandidates[0] || null,
+      resolvedDurationSec,
+      mediaFallbackReason: null,
+    };
+  }
+
+  // 2. Resolve fresh playable MP4 via `resolveReelStreamSource` (R2 HEAD -> ScrapeCreators `/v1/instagram/post` -> Fallback B)
+  if (canonicalShortcode && lastVideoFailureReason !== 'mp4_over_25mb') {
+    const streamResolver = params.resolveStreamSourceFn || resolveReelStreamSource;
+    const runStreamResolve = async (forceFresh: boolean): Promise<string | null> => {
+      try {
+        const resolved = await streamResolver(
+          canonicalShortcode,
+          {
+            requireExistingInDb: false,
+            triggerBackgroundR2Cache: true,
+            forceFresh,
+            urlHint: params.sourceUrl || buildCanonicalReelPermalink(canonicalShortcode),
+            timeoutMs: 10_000,
+          },
+          params.supabaseClient
+            ? {
+                supabase: params.supabaseClient,
+                ...(params.fetchImpl ? { fetchImpl: params.fetchImpl } : {}),
+              }
+            : params.fetchImpl
+              ? { fetchImpl: params.fetchImpl }
+              : undefined
+        );
+        if (resolved?.reel) {
+          if (resolvedDurationSec === null) {
+            resolvedDurationSec = extractDurationFromUnknownRecord(resolved.reel);
+          }
+          const reelRec = resolved.reel as unknown as Record<string, unknown>;
+          pushThumbCandidate(typeof reelRec.thumb_r2_url === 'string' ? reelRec.thumb_r2_url : null);
+          pushThumbCandidate(typeof reelRec.thumbnail_url === 'string' ? reelRec.thumbnail_url : null);
+        }
+        const resolvedUrl =
+          resolved.mode === 'redirect'
+            ? resolved.redirectUrl
+            : resolved.upstreamVideoUrl;
+        return unescapeInstagramMediaUrl(resolvedUrl) || null;
+      } catch (err) {
+        const errCode =
+          err && typeof err === 'object' && 'reason' in err
+            ? String((err as { reason?: unknown }).reason || '')
+            : '';
+        if (errCode === 'NOT_A_VIDEO_POST') {
+          lastVideoFailureReason = 'photo_only_post';
+        } else if (errCode === 'SC_KEYS_EXHAUSTED') {
+          lastVideoFailureReason = 'sc_keys_exhausted';
+        } else if (errCode === 'UPSTREAM_TIMEOUT') {
+          lastVideoFailureReason = 'mp4_resolve_timeout';
+        } else if (errCode === 'SC_NO_VIDEO_URL') {
+          lastVideoFailureReason = lastVideoFailureReason || 'no_video_url';
+        } else if (errCode) {
+          lastVideoFailureReason = errCode.toLowerCase();
+        } else {
+          lastVideoFailureReason = lastVideoFailureReason || 'no_video_url';
+        }
+        return null;
+      }
+    };
+
+    const resolvedUrl1 = await runStreamResolve(false);
+    if (resolvedUrl1 && !videoCandidates.includes(resolvedUrl1)) {
+      const dl1 = await tryDownloadCandidates([resolvedUrl1]);
+      if (dl1) {
+        return {
+          analysisSource: 'video_multimodal',
+          videoBuffer: dl1.buffer,
+          videoMimeType: dl1.mimeType,
+          thumbnailBuffer: null,
+          thumbnailMimeType: 'image/jpeg',
+          resolvedVideoUrl: dl1.url,
+          resolvedThumbnailUrl: thumbCandidates[0] || null,
+          resolvedDurationSec,
+          mediaFallbackReason: null,
+        };
+      }
+      // If the cached IG CDN URL returned 403/410 or HTML redirect, retry once with `forceFresh: true`
+      if (
+        !triedFreshStreamResolve &&
+        lastVideoFailureReason &&
+        (/^mp4_expired_/.test(lastVideoFailureReason) ||
+          lastVideoFailureReason === 'mp4_html_redirect')
+      ) {
+        triedFreshStreamResolve = true;
+        const freshUrl = await runStreamResolve(true);
+        if (freshUrl && freshUrl !== resolvedUrl1) {
+          const dlFresh = await tryDownloadCandidates([freshUrl]);
+          if (dlFresh) {
+            return {
+              analysisSource: 'video_multimodal',
+              videoBuffer: dlFresh.buffer,
+              videoMimeType: dlFresh.mimeType,
+              thumbnailBuffer: null,
+              thumbnailMimeType: 'image/jpeg',
+              resolvedVideoUrl: dlFresh.url,
+              resolvedThumbnailUrl: thumbCandidates[0] || null,
+              resolvedDurationSec,
+              mediaFallbackReason: null,
+            };
+          }
+        }
+      }
+    } else if (!resolvedUrl1 && !params.resolveStreamSourceFn && lastVideoFailureReason !== 'photo_only_post') {
+      // Direct ScrapeCreators post lookup fallback (also captures duration/thumbnail when DB lacks the row)
+      try {
+        const targetIgUrl = buildCanonicalReelPermalink(canonicalShortcode);
+        const postPayload = await callScrapeCreatorsJson(
+          buildScrapeCreatorsPostPath(targetIgUrl, { forceFresh: true }),
+          { scrapeTimeoutMs: 10_000, scrapeMaxAttempts: 1 }
+        );
+        const parsedPost = parseScrapeCreatorsPostPayload(postPayload, canonicalShortcode);
+        if (resolvedDurationSec === null) {
+          const durMap = extractDurationMapFromScrapeCreatorsPayload(postPayload);
+          const mappedDur = durMap.get(canonicalShortcode) ?? durMap.get(canonicalShortcode.toLowerCase());
+          if (mappedDur) resolvedDurationSec = toNullablePositiveInt(mappedDur);
+        }
+        pushThumbCandidate(parsedPost?.thumbSourceUrl);
+        const directMp4 = unescapeInstagramMediaUrl(
+          parsedPost?.videoSourceUrl || extractBestMp4VideoUrl(postPayload)
+        );
+        if (directMp4) {
+          const dlDirect = await tryDownloadCandidates([directMp4]);
+          if (dlDirect) {
+            return {
+              analysisSource: 'video_multimodal',
+              videoBuffer: dlDirect.buffer,
+              videoMimeType: dlDirect.mimeType,
+              thumbnailBuffer: null,
+              thumbnailMimeType: 'image/jpeg',
+              resolvedVideoUrl: dlDirect.url,
+              resolvedThumbnailUrl: thumbCandidates[0] || null,
+              resolvedDurationSec,
+              mediaFallbackReason: null,
+            };
+          }
+        } else if (isExplicitPhotoOnlyPostPayload(postPayload, directMp4)) {
+          lastVideoFailureReason = 'photo_only_post';
+        }
+      } catch {
+        // Proceed cleanly to Tier 2 thumbnail fallback
+      }
+    }
+  }
+
+  const mediaFallbackReason = lastVideoFailureReason || 'no_video_url';
+
+  // Tier 2 — TRANSCRIPT + THUMBNAIL (`transcript_plus_thumbnail`)
+  for (const thumbUrl of thumbCandidates) {
+    const thumbDl = await downloadBoundedThumbnailBuffer(thumbUrl, {
+      timeoutMs: MULTIMODAL_THUMBNAIL_DOWNLOAD_TIMEOUT_MS,
+      maxBytes: MAX_MULTIMODAL_THUMBNAIL_BYTES,
+      fetchImpl: params.fetchImpl,
+      allowHttpForTests: params.allowHttpForTests,
+    });
+    if (thumbDl.ok && thumbDl.buffer) {
+      console.warn(
+        `[nicheLearner] Media fallback shortcode=${canonicalShortcode || 'unknown'} tier=transcript_plus_thumbnail reason=${sanitizeReelMediaLogDetail(mediaFallbackReason)}`
+      );
+      return {
+        analysisSource: 'transcript_plus_thumbnail',
+        videoBuffer: null,
+        videoMimeType: 'video/mp4',
+        thumbnailBuffer: thumbDl.buffer,
+        thumbnailMimeType: thumbDl.mimeType,
+        resolvedVideoUrl: null,
+        resolvedThumbnailUrl: thumbUrl,
+        resolvedDurationSec,
+        mediaFallbackReason,
+      };
+    }
+  }
+
+  // Tier 3 — TRANSCRIPT+CAPTION or CAPTION ONLY (last resort)
+  const tier3Source: NicheDissectionAnalysisSource = params.hasTranscript
+    ? 'transcript_and_caption'
+    : 'caption_only';
+  console.warn(
+    `[nicheLearner] Media fallback shortcode=${canonicalShortcode || 'unknown'} tier=${tier3Source} reason=${sanitizeReelMediaLogDetail(mediaFallbackReason)}`
+  );
+  return {
+    analysisSource: tier3Source,
+    videoBuffer: null,
+    videoMimeType: 'video/mp4',
+    thumbnailBuffer: null,
+    thumbnailMimeType: 'image/jpeg',
+    resolvedVideoUrl: null,
+    resolvedThumbnailUrl: thumbCandidates[0] || null,
+    resolvedDurationSec,
+    mediaFallbackReason,
+  };
+}
+
+/**
+ * Prepares a Gemini multimodal part for video bytes:
+ * - <= 14 MB: direct base64 `inlineData` (fast, zero upload round-trips, works on both Vertex AI & AI Studio).
+ * - 14 MB < size <= 25 MB: uploads via Gemini Files API, polls until `ACTIVE` (25s timeout),
+ *   passes `fileData`, and ALWAYS deletes both the remote Gemini file and temp file in `finally`.
+ */
+async function withDissectionVideoPart<T>(params: {
+  videoBuffer: Buffer;
+  videoMimeType: string;
+  displayName: string;
+  filesApiClient?: GeminiFilesApiLike;
+  pollTimeoutMs?: number;
+  pollIntervalMs?: number;
+  run: (ctx: {
+    mediaPart: Record<string, unknown>;
+    providerOverride?: AiProviderMode;
+  }) => Promise<T>;
+}): Promise<T> {
+  const mimeType = params.videoMimeType || 'video/mp4';
+
+  if (params.videoBuffer.byteLength <= MAX_MULTIMODAL_INLINE_VIDEO_BYTES) {
+    const inlinePart: Record<string, unknown> = {
+      inlineData: {
+        mimeType,
+        data: params.videoBuffer.toString('base64'),
+      },
+      videoMetadata: { fps: 1 },
+    };
+    return params.run({ mediaPart: inlinePart });
+  }
+
+  if (params.videoBuffer.byteLength > MAX_MULTIMODAL_VIDEO_BYTES) {
+    throw new Error('Video buffer exceeds 25 MB multimodal limit.');
+  }
+
+  const tempFilePath = path.join(
+    os.tmpdir(),
+    `ytm-niche-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.mp4`
+  );
+  let uploadedFileName: string | null = null;
+  let filesClient: GeminiFilesApiLike | null = null;
+
+  try {
+    await fs.promises.writeFile(tempFilePath, params.videoBuffer);
+    filesClient =
+      params.filesApiClient ||
+      (getGenAIClient({ provider: 'ai_studio' }) as unknown as GeminiFilesApiLike);
+
+    const uploaded = await filesClient.files.upload({
+      file: tempFilePath,
+      config: {
+        mimeType,
+        displayName: params.displayName.slice(0, 120),
+      },
+    });
+    uploadedFileName = uploaded.name || null;
+
+    let fileInfo = uploaded;
+    const pollTimeoutMs = params.pollTimeoutMs ?? FILES_API_POLL_TIMEOUT_MS;
+    const pollIntervalMs = params.pollIntervalMs ?? FILES_API_POLL_INTERVAL_MS;
+    const deadlineMs = Date.now() + pollTimeoutMs;
+
+    while (fileInfo.state === 'PROCESSING' && Date.now() < deadlineMs) {
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      if (!uploadedFileName) break;
+      fileInfo = await filesClient.files.get({ name: uploadedFileName });
+    }
+
+    if (fileInfo.state === 'PROCESSING') {
+      throw new Error(`Gemini Files API processing timed out after ${Math.round(pollTimeoutMs / 1000)}s`);
+    }
+    if (fileInfo.state === 'FAILED' || !fileInfo.uri) {
+      throw new Error(`Gemini Files API failed to activate video (${fileInfo.state || 'missing_uri'}).`);
+    }
+
+    const uriPart = createPartFromUri(
+      fileInfo.uri,
+      fileInfo.mimeType || mimeType
+    ) as unknown as Record<string, unknown>;
+    const fileDataPart: Record<string, unknown> = {
+      ...uriPart,
+      videoMetadata: { fps: 1 },
+    };
+
+    return await params.run({
+      mediaPart: fileDataPart,
+      providerOverride: 'ai_studio',
+    });
+  } finally {
+    if (uploadedFileName && filesClient) {
+      await filesClient.files.delete({ name: uploadedFileName }).catch((delErr) => {
+        console.warn('[nicheLearner] Failed deleting temporary Gemini file:', uploadedFileName, delErr);
+      });
+    }
+    await fs.promises.unlink(tempFilePath).catch(() => {});
+  }
+}
+
+function extractObservedDurationFromParsed(parsed: Record<string, unknown>): number | null {
+  const raw = parsed.observed_duration_sec;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0 || num > 1800) return null;
+  return Math.round(num);
+}
+
+function extractObservedTranscriptFromParsed(parsed: Record<string, unknown>): string {
+  const raw = typeof parsed.observed_transcript === 'string' ? parsed.observed_transcript : '';
+  const cleaned = stripMarkdownPlainText(raw).replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  if (/^(none|unverified|n\/a|silent|no speech|music only|music-only)$/i.test(cleaned)) {
+    return '';
+  }
+  return cleaned.slice(0, 6000);
+}
+
+function buildDissectionPrompt(params: {
   item: NicheLearningItemRow;
   nicheLabel: string;
   transcript: string;
   caption: string;
-  analysisSource: 'transcript_and_caption' | 'caption_only';
-  executeFn?: typeof executeRoutedGenerateContent;
-}): Promise<LlmDissectionDetailedResult> {
-  const { item, nicheLabel, transcript, caption, analysisSource } = params;
-  const runRouted = params.executeFn || executeRoutedGenerateContent;
-  const wordCount = transcript ? transcript.split(/\s+/).filter(Boolean).length : 0;
-  const estimatedWpm =
-    wordCount > 10 && item.duration_sec && item.duration_sec >= 5
-      ? Math.round((wordCount / item.duration_sec) * 60)
-      : null;
+  analysisSource: NicheDissectionAnalysisSource;
+  durationSec: number | null;
+  estimatedWpm: number | null;
+}): string {
+  const { item, nicheLabel, transcript, caption, analysisSource, durationSec, estimatedWpm } = params;
 
-  const prompt = `You are a master short-form video strategist dissecting a verified viral Reel into a NICHE-STRIPPED, reusable structural skeleton.
-
-VERIFIED METADATA (NEVER INVENT OR GUESS MISSING DATA):
+  const metadataHeader = `VERIFIED METADATA (NEVER INVENT OR GUESS MISSING DATA):
 - Niche Context: ${nicheLabel}
 - Creator Handle: ${item.creator_handle ? `@${stripLeadingAt(item.creator_handle)}` : 'unknown'}
 - Views: ${item.views !== null ? item.views : 'unverified'}
 - Likes: ${item.likes !== null ? item.likes : 'unverified'}
 - Comments: ${item.comments !== null ? item.comments : 'unverified'}
 - Outlier Score: ${item.outlier_score !== null ? `${item.outlier_score}x` : 'unverified'}
-- Duration (sec): ${item.duration_sec !== null ? item.duration_sec : 'unverified'}
+- Duration (sec): ${durationSec !== null ? durationSec : 'unverified'}
 - Estimated Spoken WPM: ${estimatedWpm !== null ? estimatedWpm : 'unverified'}
-- Analysis Grounding Source: ${analysisSource}
+- Analysis Grounding Source: ${analysisSource}`;
+
+  const taxonomyBlock = `CANONICAL TAXONOMY CLASSIFICATION (MUST USE EXACT ALLOWED IDS):
+- \`format_category\`: MUST be one exact ID from: ${VIDEO_DELIVERY_FORMAT_IDS.join(', ')}.
+- \`format_subtype\`: use the matching canonical delivery ID or a clean snake_case refinement (e.g., talking_head, first_person_pov, faceless_broll_text, screen_recording, green_screen, split_screen, handheld_vlog, before_after, skit_roleplay, street_interview, silent_text_loop, episodic_series).
+- \`editing_style\`: MUST be one exact ID from: ${VIDEO_EDITING_STYLE_IDS.join(', ')}.
+- \`content_archetype\`: MUST be one exact ID from: ${VIDEO_CONTENT_ARCHETYPE_IDS.join(', ')}.
+- \`trend_or_style_tags\`: 2 to 5 short lowercase tags capturing the visual trend/vibe (e.g. "split_screen", "asmr", "whiteboard", "raw_phone", "fast_cut").`;
+
+  if (analysisSource === 'video_multimodal') {
+    return `You are a master short-form video strategist WATCHING the attached viral Reel's actual video frames and LISTENING to its native audio track to dissect it into a NICHE-STRIPPED, reusable structural skeleton.
+
+${metadataHeader}
+
+REFERENCE SPOKEN TRANSCRIPT (if pre-extracted — ALWAYS verify directly against the video's native audio):
+${transcript || '(none pre-extracted — LISTEN directly to the video audio track and transcribe spoken words into `observed_transcript`)'}
+
+REFERENCE CAPTION:
+${caption || '(empty)'}
+
+MANDATORY MULTIMODAL VIDEO + AUDIO OBSERVATION RULES:
+1. ACTUALLY WATCH every shot/cut and LISTEN to the audio track. DO NOT output "unverified" for visual, text, framing, lighting, camera, timing, audio, or spoken fields that you can directly see or hear in the attached video!
+2. HOOK BREAKDOWN (00:00–00:03):
+   - \`hook_breakdown.spoken_line_pattern\`: Extract the exact 0–3s spoken hook pattern heard in the audio (abstracted to reusable phrasing). If there is NO spoken speech in the video, write "none — silent/music-driven" (NEVER "unverified").
+   - \`hook_breakdown.on_screen_text_pattern\`: Read the exact on-screen hook/title text overlays directly from the opening frames (plus placement/style). If there is truly zero on-screen text, write "none — clean frame".
+   - \`hook_breakdown.visual_interrupt\`: Describe the concrete 0–3s visual interrupt / physical movement / camera or framing hook observed in the footage.
+3. REAL TIMESTAMPED BEATS (\`beats_json\`): Provide 3 to 6 sequential timestamped beats (e.g., "00:00-00:03", "00:03-00:09", "00:09-00:18", ...) with concrete observed visual actions in \`visual_cue\` AND concrete spoken/on-screen structural mechanics in \`mechanic\`.
+4. REAL PAYOFF, VISUAL PACKAGING, DELIVERY & AUDIO:
+   - \`payoff_timestamp\`: Exact observed timestamp of the main reveal/payoff (e.g., "00:19" or "00:24-00:28").
+   - \`visual_packaging\`: Ground EVERY field (\`framing\`, \`camera_movement\`, \`broll_ratio\`, \`color_and_lighting\`, \`text_and_font_style\`) in what is actually visible in the frames (e.g., shot size, tripod vs handheld/whip-pan, cut rhythm, lighting temperature/contrast, exact caption font weight/color/placement).
+   - \`spoken_delivery\`: Set \`has_speech\` accurately from the audio track. When speech is present, provide estimated \`wpm\`, \`avg_sentence_words\`, \`tone\`, and \`cadence_notes\` grounded in how the speaker delivers. When silent/music-driven, set \`has_speech: false\`, \`tone: "none — silent/music-driven"\`, and describe text pacing in \`cadence_notes\`.
+   - \`audio_and_sfx\`: Describe the actual \`music_vibe\` (tempo/genre/mood or "no music — raw room audio") and concrete \`sfx_cues\` heard (whooshes, risers, pops, camera clicks, ambient foley, or ["none — natural audio"]).
+   - \`observed_duration_sec\`: Exact rounded integer duration in seconds of the attached video.
+   - \`observed_transcript\`: Verbatim spoken words heard in the video's audio track (or "" if silent/music-only with no spoken words).
+5. STRICT NICHE-STRIPPING FOR REUSABLE SKELETON FIELDS:
+   - Keep \`skeleton_title\` (5–10 words), \`why_it_worked\`, \`how_to_adapt_to_any_niche\`, and transferable beat mechanics stripped of narrow original-topic nouns so any creator in any niche can apply the framework—while staying 100% grounded in what actually happened in the video.
+6. ${taxonomyBlock}
+7. Set \`quality_score\` (1-10) based on the actual structural clarity, hook craft, and repeatability observed in the video (score >= 7 for strong transferable viral structure).
+8. Output ONLY a single valid JSON object matching the schema — ZERO markdown code fences, ZERO commentary, ZERO raw Markdown stars (**). Keep each string concise.`;
+  }
+
+  if (analysisSource === 'transcript_plus_thumbnail') {
+    return `You are a master short-form video strategist inspecting the attached Reel thumbnail frame alongside its verified transcript and caption to dissect it into a NICHE-STRIPPED, reusable structural skeleton.
+
+${metadataHeader}
+
+VERIFIED SPOKEN TRANSCRIPT:
+${transcript || '(no spoken transcript exposed — combine visible thumbnail cues with verified caption below)'}
+
+VERIFIED CAPTION:
+${caption || '(empty)'}
+
+STRICT HONEST GROUNDING (THUMBNAIL + TEXT) & NICHE-STRIPPING RULES:
+1. INSPECT THE ATTACHED THUMBNAIL IMAGE directly: extract what is genuinely visible in the thumbnail (\`visual_packaging.framing\`, \`visual_packaging.color_and_lighting\`, \`visual_packaging.text_and_font_style\`, and \`hook_breakdown.on_screen_text_pattern\` if text appears on the frame).
+2. Mark ONLY genuinely unseen temporal/audio elements (such as mid-video camera movement, B-roll cut ratio, or unheard SFX/music if not evidenced) as "unverified" — NEVER mark framing, lighting, or on-screen text as "unverified" when clearly visible in the thumbnail.
+3. Extract reusable mechanics stripped of narrow original-topic nouns so any creator can adapt the skeleton.
+4. Provide a concise, transferable \`skeleton_title\` (5–10 words — NEVER "unverified", "NONE", or blank) and 3 to 5 sequential timestamped beats in \`beats_json\`.
+5. ${taxonomyBlock}
+6. Set \`quality_score\` (1-10): score >= 7 when the thumbnail + transcript/caption show a clear transferable hook, premise, or CTA.
+7. Output ONLY a single valid JSON object matching the schema — ZERO markdown code fences, ZERO commentary, ZERO raw Markdown stars (**). Keep each string concise.`;
+  }
+
+  return `You are a master short-form video strategist dissecting a verified viral Reel into a NICHE-STRIPPED, reusable structural skeleton.
+
+${metadataHeader}
 
 VERIFIED SPOKEN TRANSCRIPT:
 ${transcript || '(no spoken transcript exposed — dissect from verified caption below and mark unobservable visual/audio subfields as "unverified")'}
@@ -2648,20 +4283,63 @@ STRICT HONEST GROUNDING & NICHE-STRIPPING RULES:
 1. Extract reusable mechanics stripped of narrow original-topic nouns so any creator can adapt the skeleton.
 2. Provide a concise, transferable \`skeleton_title\` (5–10 words describing the viral framework/hook premise grounded in the verified transcript or caption — NEVER set \`skeleton_title\` to "unverified", "NONE", or blank).
 3. Provide 3 to 5 sequential timestamped beats in \`beats_json\` with \`beat\`, \`time\`, \`role\`, \`mechanic\`, and \`visual_cue\`.
-4. For \`format_subtype\`, use a clean canonical snake_case tag from: talking_head, broll_voiceover, split_screen, silent_text_loop, demo_tutorial, pov_process, storytelling_case_study, listicle_comparison.
+4. ${taxonomyBlock}
 5. Keep "unverified" STRICTLY inside genuinely uninspected visual/audio subfields (\`hook_breakdown.on_screen_text_pattern\` when not stated, \`hook_breakdown.visual_interrupt\`, \`audio_and_sfx.music_vibe\`, \`audio_and_sfx.sfx_cues\`, \`visual_packaging\`) — NEVER put "unverified" in \`skeleton_title\`, \`why_it_worked\`, or \`how_to_adapt_to_any_niche\`.
-6. Even when \`Analysis Grounding Source\` is \`caption_only\`, ALWAYS output a complete JSON object filling ALL 17 required fields grounded in the caption hook/structure/CTA (set \`spoken_delivery.has_speech\` to false if unverified, and never omit required blocks).
+6. Even when \`Analysis Grounding Source\` is \`caption_only\`, ALWAYS output a complete JSON object filling ALL 19 required fields grounded in the caption hook/structure/CTA (set \`spoken_delivery.has_speech\` to false if unverified, and never omit required blocks).
 7. Set \`quality_score\` (1-10): score >= 7 when the caption or transcript shows a clear transferable hook, premise, or CTA (do not penalize solely for missing transcript); score <= 5 only if the verified text has almost zero usable structure or signal.
 8. Output ONLY a single valid JSON object matching the schema — ZERO markdown code fences, ZERO commentary, ZERO raw Markdown stars (**). Keep each string concise.`;
+}
+
+export interface LlmDissectionDetailedResult {
+  mechanics: DissectedViralPatternMechanics | null;
+  skipReason?: string;
+  observedDurationSec?: number | null;
+  observedTranscript?: string | null;
+}
+
+export async function runLlmDissectionDetailedForItem(params: {
+  item: NicheLearningItemRow;
+  nicheLabel: string;
+  transcript: string;
+  caption: string;
+  analysisSource: NicheDissectionAnalysisSource;
+  media?: ResolvedReelDissectionMedia | null;
+  executeFn?: typeof executeRoutedGenerateContent;
+  filesApiClient?: GeminiFilesApiLike;
+  pollTimeoutMs?: number;
+  pollIntervalMs?: number;
+}): Promise<LlmDissectionDetailedResult> {
+  const { item, nicheLabel, transcript, caption, analysisSource, media } = params;
+  const runRouted = params.executeFn || executeRoutedGenerateContent;
+  const effectiveDurationSec =
+    toNullablePositiveInt(item.duration_sec) ??
+    toNullablePositiveInt(media?.resolvedDurationSec);
+  const wordCount = transcript ? transcript.split(/\s+/).filter(Boolean).length : 0;
+  const estimatedWpm =
+    wordCount > 10 && effectiveDurationSec && effectiveDurationSec >= 5
+      ? Math.round((wordCount / effectiveDurationSec) * 60)
+      : null;
+
+  const prompt = buildDissectionPrompt({
+    item,
+    nicheLabel,
+    transcript,
+    caption,
+    analysisSource,
+    durationSec: effectiveDurationSec,
+    estimatedWpm,
+  });
 
   const callModel = async (opts: {
     task: AiRouterTask;
-    contents: string;
+    contents: unknown;
     temperature: number;
     maxOutputTokens: number;
+    providerOverride?: AiProviderMode;
   }) => {
     const routed = await runRouted({
       task: opts.task,
+      ...(opts.providerOverride ? { provider: opts.providerOverride } : {}),
       params: {
         contents: opts.contents,
         config: {
@@ -2684,102 +4362,168 @@ STRICT HONEST GROUNDING & NICHE-STRIPPING RULES:
     };
   };
 
-  let lastRawText = '';
-  let lastFinishReason = '';
-  let lastModelUsed = '';
-  let attemptError = '';
+  const runAttempts = async (
+    mediaPart: Record<string, unknown> | null,
+    providerOverride?: AiProviderMode
+  ): Promise<LlmDissectionDetailedResult> => {
+    const primaryTask: AiRouterTask = mediaPart ? 'video-analyze' : 'research-skill';
+    const primaryContents = mediaPart
+      ? [
+          {
+            role: 'user',
+            parts: [mediaPart, { text: prompt }],
+          },
+        ]
+      : prompt;
 
-  try {
-    const attempt1 = await callModel({
-      task: 'research-skill',
-      contents: prompt,
-      temperature: 0.25,
-      maxOutputTokens: 4096,
-    });
-    lastRawText = attempt1.rawText;
-    lastFinishReason = attempt1.finishReason;
-    lastModelUsed = attempt1.modelUsed;
+    let lastRawText = '';
+    let lastFinishReason = '';
+    let lastModelUsed = '';
+    let attemptError = '';
 
-    const parsed1 = parseDissectionJson(lastRawText);
-    if (parsed1) {
-      const validated1 = validateDissectedPattern(parsed1);
-      if (validated1.valid && validated1.mechanics) {
+    try {
+      const attempt1 = await callModel({
+        task: primaryTask,
+        contents: primaryContents,
+        temperature: 0.25,
+        maxOutputTokens: mediaPart ? 6144 : 4096,
+        providerOverride,
+      });
+      lastRawText = attempt1.rawText;
+      lastFinishReason = attempt1.finishReason;
+      lastModelUsed = attempt1.modelUsed;
+
+      const parsed1 = parseDissectionJson(lastRawText);
+      if (parsed1) {
+        const validated1 = validateDissectedPattern(parsed1);
+        if (validated1.valid && validated1.mechanics) {
+          const observedDurationSec = extractObservedDurationFromParsed(parsed1);
+          const observedTranscript = extractObservedTranscriptFromParsed(parsed1);
+          return {
+            mechanics: ensureGroundedDissectionMechanics(validated1.mechanics, {
+              caption,
+              transcript: transcript || observedTranscript,
+            }),
+            observedDurationSec,
+            observedTranscript: observedTranscript || null,
+          };
+        }
+        if (validated1.skipReason?.startsWith('low_quality_score_')) {
+          return { mechanics: null, skipReason: validated1.skipReason };
+        }
+        attemptError = validated1.skipReason || 'schema_validation_failed';
+      } else {
+        attemptError =
+          lastFinishReason === 'MAX_TOKENS' ? 'truncated_at_max_tokens' : 'invalid_json_syntax';
+      }
+    } catch (err) {
+      attemptError = err instanceof Error ? err.message : String(err || 'llm_call_failed');
+    }
+
+    console.warn(
+      `[nicheLearner] Dissection attempt 1 failed for item=${item.id} (${item.source_shortcode}) source=${analysisSource} reason=${attemptError} finishReason=${lastFinishReason || 'none'} model=${lastModelUsed || 'unknown'} len=${lastRawText.length} preview=${JSON.stringify(formatDiagnosticPreview(lastRawText, 240))}`
+    );
+
+    // Lightweight 1-shot retry enforcing a single valid minified JSON object
+    const retryPrompt = [
+      'Return ONLY a single valid minified JSON object matching the required viral dissection schema. No prose, no markdown fences, concise values under 140 chars each.',
+      `Previous attempt issue: ${attemptError}${lastFinishReason ? ` (finishReason=${lastFinishReason})` : ''}.`,
+      lastRawText
+        ? `Previous invalid/truncated output to fix or complete:\n${lastRawText.slice(0, 6000)}`
+        : `Source niche="${nicheLabel}", analysisSource="${analysisSource}", transcript=${JSON.stringify(transcript.slice(0, 2200))}, caption=${JSON.stringify(caption.slice(0, 1400))}`,
+      `Original task instructions (abbreviated):\n${prompt.slice(0, 3500)}`,
+    ].join('\n\n');
+
+    // If attempt 1 returned no raw text while multimodal media is available, re-attach the media part so retry stays grounded
+    const retryHasMedia = Boolean(mediaPart && !lastRawText);
+    const retryContents = retryHasMedia
+      ? [{ role: 'user', parts: [mediaPart, { text: retryPrompt }] }]
+      : retryPrompt;
+
+    try {
+      const attempt2 = await callModel({
+        task: retryHasMedia ? 'video-analyze' : 'json-cleanup',
+        contents: retryContents,
+        temperature: 0.2,
+        maxOutputTokens: retryHasMedia ? 6144 : 4096,
+        providerOverride: retryHasMedia ? providerOverride : undefined,
+      });
+      lastRawText = attempt2.rawText || lastRawText;
+      lastFinishReason = attempt2.finishReason || lastFinishReason;
+      lastModelUsed = attempt2.modelUsed || lastModelUsed;
+
+      const parsed2 = parseDissectionJson(attempt2.rawText);
+      if (parsed2) {
+        const validated2 = validateDissectedPattern(parsed2);
+        if (validated2.valid && validated2.mechanics) {
+          const observedDurationSec = extractObservedDurationFromParsed(parsed2);
+          const observedTranscript = extractObservedTranscriptFromParsed(parsed2);
+          return {
+            mechanics: ensureGroundedDissectionMechanics(validated2.mechanics, {
+              caption,
+              transcript: transcript || observedTranscript,
+            }),
+            observedDurationSec,
+            observedTranscript: observedTranscript || null,
+          };
+        }
+        console.warn(
+          `[nicheLearner] Dissection attempt 2 schema rejected item=${item.id} reason=${validated2.skipReason} len=${attempt2.rawText.length} preview=${JSON.stringify(formatDiagnosticPreview(attempt2.rawText, 240))}`
+        );
         return {
-          mechanics: ensureGroundedDissectionMechanics(validated1.mechanics, {
-            caption,
-            transcript,
-          }),
+          mechanics: null,
+          skipReason: validated2.skipReason || 'validation_gate_rejected',
         };
       }
-      if (validated1.skipReason?.startsWith('low_quality_score_')) {
-        return { mechanics: null, skipReason: validated1.skipReason };
-      }
-      attemptError = validated1.skipReason || 'schema_validation_failed';
-    } else {
-      attemptError = lastFinishReason === 'MAX_TOKENS' ? 'truncated_at_max_tokens' : 'invalid_json_syntax';
+    } catch (retryErr) {
+      attemptError =
+        retryErr instanceof Error ? retryErr.message : String(retryErr || attemptError);
     }
-  } catch (err) {
-    attemptError = err instanceof Error ? err.message : String(err || 'llm_call_failed');
-  }
 
-  console.warn(
-    `[nicheLearner] Dissection attempt 1 failed for item=${item.id} (${item.source_shortcode}) reason=${attemptError} finishReason=${lastFinishReason || 'none'} model=${lastModelUsed || 'unknown'} len=${lastRawText.length} preview=${JSON.stringify(formatDiagnosticPreview(lastRawText, 240))}`
-  );
+    const preview = formatDiagnosticPreview(lastRawText, 140);
+    console.warn(
+      `[nicheLearner] Dissection parse failed after retry item=${item.id} (${item.source_shortcode}) source=${analysisSource} finishReason=${lastFinishReason || 'none'} model=${lastModelUsed || 'unknown'} len=${lastRawText.length} preview=${JSON.stringify(formatDiagnosticPreview(lastRawText, 300))} err=${attemptError}`
+    );
 
-  // Lightweight 1-shot retry enforcing a single valid minified JSON object
-  const retryPrompt = [
-    'Return ONLY a single valid minified JSON object matching the required viral dissection schema. No prose, no markdown fences, concise values under 140 chars each.',
-    `Previous attempt issue: ${attemptError}${lastFinishReason ? ` (finishReason=${lastFinishReason})` : ''}.`,
-    lastRawText
-      ? `Previous invalid/truncated output to fix or complete:\n${lastRawText.slice(0, 6000)}`
-      : `Source niche="${nicheLabel}", analysisSource="${analysisSource}", transcript=${JSON.stringify(transcript.slice(0, 2200))}, caption=${JSON.stringify(caption.slice(0, 1400))}`,
-    `Original task instructions (abbreviated):\n${prompt.slice(0, 3500)}`,
-  ].join('\n\n');
-
-  try {
-    const attempt2 = await callModel({
-      task: 'json-cleanup',
-      contents: retryPrompt,
-      temperature: 0.2,
-      maxOutputTokens: 4096,
-    });
-    lastRawText = attempt2.rawText || lastRawText;
-    lastFinishReason = attempt2.finishReason || lastFinishReason;
-    lastModelUsed = attempt2.modelUsed || lastModelUsed;
-
-    const parsed2 = parseDissectionJson(attempt2.rawText);
-    if (parsed2) {
-      const validated2 = validateDissectedPattern(parsed2);
-      if (validated2.valid && validated2.mechanics) {
-        return {
-          mechanics: ensureGroundedDissectionMechanics(validated2.mechanics, {
-            caption,
-            transcript,
-          }),
-        };
-      }
-      console.warn(
-        `[nicheLearner] Dissection attempt 2 schema rejected item=${item.id} reason=${validated2.skipReason} len=${attempt2.rawText.length} preview=${JSON.stringify(formatDiagnosticPreview(attempt2.rawText, 240))}`
-      );
-      return {
-        mechanics: null,
-        skipReason: validated2.skipReason || 'validation_gate_rejected',
-      };
-    }
-  } catch (retryErr) {
-    attemptError = retryErr instanceof Error ? retryErr.message : String(retryErr || attemptError);
-  }
-
-  const preview = formatDiagnosticPreview(lastRawText, 140);
-  console.warn(
-    `[nicheLearner] Dissection parse failed after retry item=${item.id} (${item.source_shortcode}) finishReason=${lastFinishReason || 'none'} model=${lastModelUsed || 'unknown'} len=${lastRawText.length} preview=${JSON.stringify(formatDiagnosticPreview(lastRawText, 300))} err=${attemptError}`
-  );
-
-  const diagnosticDetail = preview || formatDiagnosticPreview(attemptError, 120) || lastFinishReason || 'empty_response';
-  return {
-    mechanics: null,
-    skipReason: `invalid_json_object: ${diagnosticDetail}`.slice(0, 180),
+    const diagnosticDetail =
+      preview || formatDiagnosticPreview(attemptError, 120) || lastFinishReason || 'empty_response';
+    return {
+      mechanics: null,
+      skipReason: `invalid_json_object: ${diagnosticDetail}`.slice(0, 180),
+    };
   };
+
+  if (
+    analysisSource === 'video_multimodal' &&
+    media?.videoBuffer &&
+    media.videoBuffer.byteLength > 0
+  ) {
+    return withDissectionVideoPart({
+      videoBuffer: media.videoBuffer,
+      videoMimeType: media.videoMimeType || 'video/mp4',
+      displayName: `reel-${item.source_shortcode || item.id}.mp4`,
+      filesApiClient: params.filesApiClient,
+      pollTimeoutMs: params.pollTimeoutMs,
+      pollIntervalMs: params.pollIntervalMs,
+      run: async ({ mediaPart, providerOverride }) => runAttempts(mediaPart, providerOverride),
+    });
+  }
+
+  if (
+    analysisSource === 'transcript_plus_thumbnail' &&
+    media?.thumbnailBuffer &&
+    media.thumbnailBuffer.byteLength > 0
+  ) {
+    const thumbPart: Record<string, unknown> = {
+      inlineData: {
+        mimeType: media.thumbnailMimeType || 'image/jpeg',
+        data: media.thumbnailBuffer.toString('base64'),
+      },
+    };
+    return runAttempts(thumbPart);
+  }
+
+  return runAttempts(null);
 }
 
 export async function runLlmDissectionForItem(params: {
@@ -2787,7 +4531,8 @@ export async function runLlmDissectionForItem(params: {
   nicheLabel: string;
   transcript: string;
   caption: string;
-  analysisSource: 'transcript_and_caption' | 'caption_only';
+  analysisSource: NicheDissectionAnalysisSource;
+  media?: ResolvedReelDissectionMedia | null;
 }): Promise<DissectedViralPatternMechanics | null> {
   const res = await runLlmDissectionDetailedForItem(params);
   return res.mechanics;
@@ -2933,6 +4678,20 @@ const PLAYBOOK_RESPONSE_SCHEMA: Record<string, unknown> = {
       },
     },
     anti_patterns: { type: Type.ARRAY, items: { type: Type.STRING } },
+    pillar_breakdowns: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          niche: { type: Type.STRING },
+          videoCount: { type: Type.INTEGER },
+          topFormats: { type: Type.ARRAY, items: { type: Type.STRING } },
+          winningHooks: { type: Type.ARRAY, items: { type: Type.STRING } },
+          angleNotes: { type: Type.STRING },
+        },
+        required: ['niche', 'videoCount', 'topFormats', 'winningHooks', 'angleNotes'],
+      },
+    },
   },
   required: [
     'top_formats',
@@ -2946,17 +4705,113 @@ const PLAYBOOK_RESPONSE_SCHEMA: Record<string, unknown> = {
   ],
 };
 
+function buildDeterministicPillarBreakdowns(params: {
+  nicheLabel: string;
+  secondaryNiches: string[];
+  completedItems: NicheLearningItemRow[];
+  tabooWords: string[];
+}): NichePillarBreakdown[] {
+  const { nicheLabel, secondaryNiches, completedItems, tabooWords } = params;
+  const activePillars = [nicheLabel, ...secondaryNiches].filter(Boolean);
+  if (activePillars.length === 0) return [];
+
+  const normToCanonical = new Map<string, string>();
+  for (const p of activePillars) {
+    normToCanonical.set(normalizeNicheCompareKey(p), p);
+  }
+
+  const itemsByPillar = new Map<string, NicheLearningItemRow[]>();
+  for (const p of activePillars) itemsByPillar.set(p, []);
+
+  for (const item of completedItems) {
+    const rawPillar = String(item.pillar_niche || item.niche_tag || nicheLabel).trim() || nicheLabel;
+    const matched = normToCanonical.get(normalizeNicheCompareKey(rawPillar)) || nicheLabel;
+    const bucket = itemsByPillar.get(matched) || [];
+    bucket.push(item);
+    itemsByPillar.set(matched, bucket);
+  }
+
+  const breakdowns: NichePillarBreakdown[] = [];
+  for (const pillar of activePillars) {
+    const bucket = itemsByPillar.get(pillar) || [];
+    const formatCounts = new Map<string, number>();
+    const hooks: string[] = [];
+    const whyNotes: string[] = [];
+
+    for (const item of bucket) {
+      const mech = extractMechanicsFromItemRow(item);
+      const fmt = String(item.format_subtype || mech?.format_subtype || 'talking_head').trim();
+      if (fmt) formatCounts.set(fmt, (formatCounts.get(fmt) || 0) + 1);
+      const hookText = scrubStringWithTaboo(
+        mech?.hook_breakdown?.spoken_line_pattern || mech?.skeleton_title || '',
+        tabooWords,
+        140
+      );
+      if (hookText && !hooks.includes(hookText) && hooks.length < 3) {
+        hooks.push(hookText);
+      }
+      const whyText = scrubStringWithTaboo(mech?.why_it_worked || '', tabooWords, 180);
+      if (whyText && whyNotes.length < 2) {
+        whyNotes.push(whyText);
+      }
+    }
+
+    const topFormats = Array.from(formatCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([fmt]) => fmt);
+
+    breakdowns.push({
+      niche: pillar,
+      videoCount: bucket.length,
+      topFormats: topFormats.length > 0 ? topFormats : ['talking_head'],
+      winningHooks:
+        hooks.length > 0
+          ? hooks
+          : [`Open with a concrete ${pillar} proof point or tension within 3 seconds.`],
+      angleNotes:
+        whyNotes.length > 0
+          ? scrubStringWithTaboo(whyNotes.join(' '), tabooWords, 260)
+          : bucket.length > 0
+            ? scrubStringWithTaboo(
+                `Synthesized from ${bucket.length} verified ${pillar} winners.`,
+                tabooWords,
+                220
+              )
+            : scrubStringWithTaboo(
+                `Secondary pillar in active profile; blend cross-niche proof mechanics into ${pillar} angles.`,
+                tabooWords,
+                220
+              ),
+    });
+  }
+
+  return breakdowns;
+}
+
 function buildDeterministicPlaybookFallback(params: {
   nicheLabel: string;
+  secondaryNiches?: string[];
   completedItems: NicheLearningItemRow[];
   personalWinners: ViralPatternRow[];
   dna: Record<string, unknown>;
   tabooWords: string[];
 }): Omit<
   UserNichePlaybookRow,
-  'id' | 'user_id' | 'profile_id' | 'job_id' | 'niche_label' | 'videos_analyzed' | 'personal_winners_count' | 'synthesized_at' | 'updated_at'
+  | 'id'
+  | 'user_id'
+  | 'profile_id'
+  | 'job_id'
+  | 'niche_label'
+  | 'secondary_niches'
+  | 'niche_allocation_mode'
+  | 'videos_analyzed'
+  | 'personal_winners_count'
+  | 'synthesized_at'
+  | 'updated_at'
 > {
-  const { completedItems, personalWinners, dna, tabooWords } = params;
+  const { nicheLabel, completedItems, personalWinners, dna, tabooWords } = params;
+  const secondaryNiches = sanitizeSecondaryNiches(params.secondaryNiches, nicheLabel);
   const subtypeCounts = new Map<string, number>();
   const extractedPairs = completedItems.map((item) => ({
     item,
@@ -3078,6 +4933,12 @@ function buildDeterministicPlaybookFallback(params: {
       'Avoid delaying the visual or proof payoff past the midpoint.',
       'Never use saved creator taboo words or invent unowned studio gear.',
     ],
+    pillar_breakdowns: buildDeterministicPillarBreakdowns({
+      nicheLabel,
+      secondaryNiches,
+      completedItems,
+      tabooWords,
+    }),
   };
 }
 
@@ -3098,7 +4959,7 @@ export async function synthesizeUserNichePlaybook(
     .eq('id', jobId)
     .single();
   if (!jobData) return null;
-  const job = jobData as NicheLearningJobRow;
+  const job = normalizeJobForClient(jobData as Record<string, unknown>)!;
 
   const { data: itemsData } = await supabase
     .from('niche_learning_items')
@@ -3125,6 +4986,15 @@ export async function synthesizeUserNichePlaybook(
 
   const personalWinners = (personalData || []) as ViralPatternRow[];
   const dna = (job.creator_dna_snapshot || {}) as Record<string, unknown>;
+  const secondaryNiches = sanitizeSecondaryNiches(
+    Array.isArray(job.secondary_niches) && job.secondary_niches.length > 0
+      ? job.secondary_niches
+      : dna.secondaryNiches,
+    job.niche_label
+  );
+  const allocationMode = normalizeNicheAllocationMode(
+    job.niche_allocation_mode ?? dna.nicheAllocationMode
+  );
   const tabooWords = Array.isArray(dna.tabooWords)
     ? dna.tabooWords.map((w) => String(w || '').trim()).filter(Boolean)
     : [];
@@ -3134,6 +5004,7 @@ export async function synthesizeUserNichePlaybook(
     const mech = extractMechanicsFromItemRow(it);
     return {
       idx: idx + 1,
+      pillar_niche: it.pillar_niche || it.niche_tag || job.niche_label,
       format: it.format_subtype || mech?.format_subtype || 'talking_head',
       outlier: it.outlier_score,
       quality: it.quality_score,
@@ -3157,18 +5028,25 @@ export async function synthesizeUserNichePlaybook(
 
   let synthesizedFields = buildDeterministicPlaybookFallback({
     nicheLabel: job.niche_label,
+    secondaryNiches,
     completedItems,
     personalWinners,
     dna,
     tabooWords,
   });
 
+  const deterministicPillarCountMap = new Map<string, number>();
+  for (const pb of synthesizedFields.pillar_breakdowns || []) {
+    deterministicPillarCountMap.set(normalizeNicheCompareKey(pb.niche), pb.videoCount);
+  }
+
   if (completedItems.length > 0 || personalWinners.length > 0) {
     try {
-      const prompt = `You are a Creative Director synthesizing a personalized short-form video playbook for a creator in "${job.niche_label}".
+      const prompt = `You are a Creative Director synthesizing a personalized short-form video playbook for a creator in "${job.niche_label}"${secondaryNiches.length > 0 ? ` with secondary content pillars: ${secondaryNiches.join(', ')}` : ''}.
 
 ACTIVE CREATOR DNA (MUST BE STRICTLY HONORED):
-- Niche: ${job.niche_label}
+- Primary Niche: ${job.niche_label}
+${secondaryNiches.length > 0 ? `- Secondary Niches (Up to 3): ${secondaryNiches.join(', ')} (30-video split mode: ${allocationMode})` : ''}
 - Target Audience: ${String(dna.targetAudience || 'Not specified')}
 - Core Offer: ${String(dna.coreOffer || 'Not specified')}
 - Tone of Voice: ${String(dna.toneOfVoice || (Array.isArray(dna.brandVoices) ? dna.brandVoices.join(', ') : 'Authentic creator voice'))}
@@ -3180,11 +5058,12 @@ ${tabooWords.length > 0 ? `- STRICTLY FORBIDDEN TABOO WORDS (NEVER USE): ${taboo
 CREATOR'S OWN PROVEN WINNERS (TOP PRIORITY):
 ${JSON.stringify(compactPersonalSummary)}
 
-ANALYZED NICHE WINNERS (${completedItems.length} VERIFIED VIDEOS):
+ANALYZED NICHE WINNERS (${completedItems.length} VERIFIED VIDEOS, EACH TAGGED WITH pillar_niche):
 ${JSON.stringify(compactItemsSummary)}
 
 RULES:
-- Synthesize concrete, repeatable patterns across formats, 0–3s hooks, retention loops, visual/text rules, spoken delivery, script structure, CTA playbook, and anti-patterns.
+- Synthesize concrete, repeatable cross-niche patterns across formats, 0–3s hooks, retention loops, visual/text rules, spoken delivery, script structure, CTA playbook, and anti-patterns.
+- ALSO populate pillar_breakdowns with one concise entry per active niche pillar (${[job.niche_label, ...secondaryNiches].join(', ')}) capturing its videoCount, topFormats (2-3), winningHooks (2-3), and angleNotes tailored to that pillar.
 - NEVER copy another creator's brand nouns or unrelated niche jargon into the playbook.
 - NEVER use raw Markdown headers (###) or bold stars (**).
 - Strictly exclude all creator taboo words.`;
@@ -3193,7 +5072,7 @@ RULES:
         task: 'onboarding-synthesis',
         contents: prompt,
         responseSchema: PLAYBOOK_RESPONSE_SCHEMA,
-        maxOutputTokens: 2400,
+        maxOutputTokens: 2800,
         skipCreatorContext: true,
         buildFallback: () => ({}),
       });
@@ -3256,6 +5135,28 @@ RULES:
               .filter((c) => Boolean(c.pattern))
           : [];
 
+        const llmPillarBreakdowns: NichePillarBreakdown[] = Array.isArray(llmData.pillar_breakdowns)
+          ? (llmData.pillar_breakdowns as Array<Record<string, unknown>>)
+              .slice(0, 4)
+              .map((pb) => {
+                const nicheName = stripMarkdownPlainText(String(pb.niche || '')).slice(0, 80);
+                const exactCount = deterministicPillarCountMap.get(
+                  normalizeNicheCompareKey(nicheName)
+                );
+                return {
+                  niche: nicheName,
+                  videoCount:
+                    typeof exactCount === 'number'
+                      ? exactCount
+                      : Math.max(0, Math.round(Number(pb.videoCount) || 0)),
+                  topFormats: cleanArr(pb.topFormats, 4).slice(0, 3),
+                  winningHooks: cleanArr(pb.winningHooks, 4).slice(0, 3),
+                  angleNotes: scrubStringWithTaboo(String(pb.angleNotes || ''), tabooWords, 260),
+                };
+              })
+              .filter((pb) => Boolean(pb.niche) && Boolean(pb.angleNotes))
+          : [];
+
         const spokenRaw =
           llmData.spoken_delivery_profile && typeof llmData.spoken_delivery_profile === 'object'
             ? (llmData.spoken_delivery_profile as Record<string, unknown>)
@@ -3303,6 +5204,10 @@ RULES:
             cleanArr(llmData.anti_patterns, 8).length > 0
               ? cleanArr(llmData.anti_patterns, 8)
               : synthesizedFields.anti_patterns,
+          pillar_breakdowns:
+            llmPillarBreakdowns.length > 0
+              ? llmPillarBreakdowns
+              : synthesizedFields.pillar_breakdowns,
         };
       }
     } catch (err) {
@@ -3311,11 +5216,13 @@ RULES:
   }
 
   const nowIso = new Date().toISOString();
-  const playbookPayload = {
+  const playbookPayload: Record<string, unknown> = {
     user_id: job.user_id,
     profile_id: job.profile_id,
     job_id: job.id,
     niche_label: job.niche_label,
+    secondary_niches: secondaryNiches,
+    niche_allocation_mode: allocationMode,
     videos_analyzed: completedItems.length,
     personal_winners_count: personalWinners.length,
     ...synthesizedFields,
@@ -3324,11 +5231,16 @@ RULES:
 
   let savedPlaybook: UserNichePlaybookRow | null = null;
   let playbookPersistError: string | null = null;
-  const { data: upserted, error: upsertErr } = await supabase
-    .from('user_niche_playbooks')
-    .upsert(playbookPayload, { onConflict: 'user_id,profile_id' })
-    .select('*')
-    .single();
+  const { data: upserted, error: upsertErr } = await runOptionalColumnWriteWithFallback(
+    playbookPayload,
+    OPTIONAL_PLAYBOOK_COLUMNS,
+    async (resolvedPayload) =>
+      supabase
+        .from('user_niche_playbooks')
+        .upsert(resolvedPayload, { onConflict: 'user_id,profile_id' })
+        .select('*')
+        .single()
+  );
 
   if (!upsertErr && upserted) {
     savedPlaybook = normalizePlaybookForClient(upserted as Record<string, unknown>);
@@ -3343,20 +5255,30 @@ RULES:
       .eq('profile_id', job.profile_id)
       .maybeSingle();
     if (existingPb?.id) {
-      const { data: upd, error: updErr } = await supabase
-        .from('user_niche_playbooks')
-        .update(playbookPayload)
-        .eq('id', existingPb.id)
-        .select('*')
-        .single();
+      const { data: upd, error: updErr } = await runOptionalColumnWriteWithFallback(
+        playbookPayload,
+        OPTIONAL_PLAYBOOK_COLUMNS,
+        async (resolvedPayload) =>
+          supabase
+            .from('user_niche_playbooks')
+            .update(resolvedPayload)
+            .eq('id', existingPb.id)
+            .select('*')
+            .single()
+      );
       if (updErr) playbookPersistError = updErr.message;
       savedPlaybook = normalizePlaybookForClient(upd as Record<string, unknown> | null);
     } else {
-      const { data: ins, error: insErr } = await supabase
-        .from('user_niche_playbooks')
-        .insert(playbookPayload)
-        .select('*')
-        .single();
+      const { data: ins, error: insErr } = await runOptionalColumnWriteWithFallback(
+        playbookPayload,
+        OPTIONAL_PLAYBOOK_COLUMNS,
+        async (resolvedPayload) =>
+          supabase
+            .from('user_niche_playbooks')
+            .insert(resolvedPayload)
+            .select('*')
+            .single()
+      );
       if (insErr) playbookPersistError = insErr.message;
       savedPlaybook = normalizePlaybookForClient(ins as Record<string, unknown> | null);
     }
@@ -3389,7 +5311,538 @@ RULES:
     })
     .eq('id', job.id);
 
+  // Immediately invalidate Brain cache so all 11 AI modules pick up the fresh multi-niche playbook
+  invalidateBrainCache(job.user_id, job.profile_id);
+
   return savedPlaybook;
+}
+
+function toNullableInt(val: unknown): number | null {
+  if (val === null || val === undefined || val === '') return null;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return null;
+  return Math.round(num);
+}
+
+function toNonNegativeInt(val: unknown, fallback = 0): number {
+  const n = toNullableInt(val);
+  return n !== null && n >= 0 ? n : fallback;
+}
+
+function toNullablePositiveInt(val: unknown): number | null {
+  const n = toNullableInt(val);
+  return n !== null && n > 0 ? n : null;
+}
+
+function toNullableFiniteNumber(val: unknown): number | null {
+  if (val === null || val === undefined || val === '') return null;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : null;
+}
+
+function nonEmptyText(val: unknown, fallback: string, maxLen = 500): string {
+  const cleaned = stripMarkdownPlainText(typeof val === 'string' ? val : '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return (cleaned || fallback).slice(0, maxLen);
+}
+
+function clampQualityScore(val: unknown, fallback = 7): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(1, Math.min(10, Math.round(num)));
+}
+
+function normalizeShortcodeForViralPattern(rawShortcode: unknown, fallbackUrl?: unknown): string {
+  const direct = typeof rawShortcode === 'string' ? rawShortcode.trim() : '';
+  if (direct) {
+    if (direct.includes('/') || /instagram\.com/i.test(direct)) {
+      return extractExactInstagramShortcode(direct) || direct;
+    }
+    return direct;
+  }
+  const urlStr = typeof fallbackUrl === 'string' ? fallbackUrl.trim() : '';
+  return urlStr ? extractExactInstagramShortcode(urlStr) || '' : '';
+}
+
+function buildStrictGlobalViralPatternPayload(params: {
+  platform: string;
+  normalizedShortcode: string;
+  item: Record<string, unknown>;
+  nicheLabel: string;
+  mergedNicheTags: string[];
+  mechanics: DissectedViralPatternMechanics;
+  transcript: string;
+  caption: string;
+  analysisSource: string;
+  mediaFallbackReason?: string | null;
+  analyzedAtIso: string;
+  updatedAtIso: string;
+}): Record<string, unknown> {
+  const {
+    platform,
+    normalizedShortcode,
+    item,
+    nicheLabel,
+    mergedNicheTags,
+    mechanics,
+    transcript,
+    caption,
+    analysisSource,
+    mediaFallbackReason,
+    analyzedAtIso,
+    updatedAtIso,
+  } = params;
+
+  const originalNiche = nonEmptyText(nicheLabel, 'creator', 140);
+  const nicheTags =
+    mergedNicheTags.length > 0 ? mergedNicheTags : [originalNiche.toLowerCase()];
+  const durationSec = toNullablePositiveInt(item.duration_sec);
+  const rawThumb = typeof item.thumbnail_url === 'string' ? item.thumbnail_url : null;
+  const rawUrl = typeof item.source_url === 'string' && item.source_url.trim()
+    ? item.source_url.trim()
+    : buildCanonicalReelPermalink(normalizedShortcode);
+  const rawHandle = typeof item.creator_handle === 'string'
+    ? stripLeadingAt(item.creator_handle.trim()) || null
+    : null;
+
+  const canonicalFormatCategory =
+    normalizeVideoFormat(mechanics.format_category) ||
+    normalizeVideoFormat(mechanics.format_subtype) ||
+    'talking_head';
+  const normalizedEditingStyle = normalizeEditingStyle(mechanics.editing_style);
+  const normalizedContentArchetype = normalizeContentArchetype(mechanics.content_archetype);
+  const rawTrendTags = Array.isArray(mechanics.trend_or_style_tags)
+    ? mechanics.trend_or_style_tags
+        .map((t) => nonEmptyText(t, '', 48).toLowerCase())
+        .filter(Boolean)
+    : [];
+  const trendTags = Array.from(new Set(rawTrendTags)).slice(0, 5);
+  const retentionLoops = Array.isArray(mechanics.retention_loops)
+    ? mechanics.retention_loops.map((r) => nonEmptyText(r, '', 200)).filter(Boolean).slice(0, 12)
+    : [];
+  const beatsJson = Array.isArray(mechanics.beats_json) ? mechanics.beats_json : [];
+
+  // Exact schema columns for `public.viral_patterns` (optional taxonomy/diagnostic cols gracefully stripped on PGRST204)
+  return {
+    scope: 'global',
+    user_id: null,
+    profile_id: null,
+    platform,
+    source_shortcode: normalizedShortcode,
+    source_url: rawUrl,
+    thumbnail_url: buildProxiedInstagramThumbnailUrl(rawThumb) || rawThumb,
+    creator_handle: rawHandle,
+    views: toNullableInt(item.views),
+    likes: toNullableInt(item.likes),
+    comments: toNullableInt(item.comments),
+    creator_median_views: toNonNegativeInt(item.creator_median_views, 0),
+    outlier_score: toNullableFiniteNumber(item.outlier_score),
+    duration_sec: durationSec,
+    duration_bucket: computeDurationBucket(durationSec),
+    format_category: canonicalFormatCategory,
+    format_subtype: nonEmptyText(mechanics.format_subtype, canonicalFormatCategory, 60),
+    editing_style: normalizedEditingStyle,
+    content_archetype: normalizedContentArchetype,
+    trend_or_style_tags: trendTags,
+    goal: nonEmptyText(mechanics.goal, 'reach_and_saves', 80),
+    hook_type: nonEmptyText(mechanics.hook_type, 'curiosity_gap', 80),
+    original_niche: originalNiche,
+    niche_tags: nicheTags,
+    analysis_source: nonEmptyText(analysisSource, 'caption_only', 64),
+    ...(mediaFallbackReason ? { media_fallback_reason: nonEmptyText(mediaFallbackReason, '', 120) } : {}),
+    raw_transcript: transcript ? String(transcript) : null,
+    raw_caption: caption ? String(caption) : null,
+    skeleton_title: nonEmptyText(mechanics.skeleton_title, 'Analyzed Viral Pattern', 160),
+    hook_breakdown:
+      mechanics.hook_breakdown && typeof mechanics.hook_breakdown === 'object'
+        ? mechanics.hook_breakdown
+        : { spoken_line_pattern: '', on_screen_text_pattern: '', visual_interrupt: 'unverified' },
+    beats_json: beatsJson,
+    retention_loops: retentionLoops,
+    payoff_timestamp: nonEmptyText(mechanics.payoff_timestamp, 'final third', 40),
+    spoken_delivery:
+      mechanics.spoken_delivery && typeof mechanics.spoken_delivery === 'object'
+        ? mechanics.spoken_delivery
+        : {
+            has_speech: true,
+            wpm: null,
+            avg_sentence_words: null,
+            tone: 'unverified',
+            cadence_notes: 'unverified',
+          },
+    audio_and_sfx:
+      mechanics.audio_and_sfx && typeof mechanics.audio_and_sfx === 'object'
+        ? mechanics.audio_and_sfx
+        : { music_vibe: 'unverified', sfx_cues: ['unverified'] },
+    visual_packaging:
+      mechanics.visual_packaging && typeof mechanics.visual_packaging === 'object'
+        ? mechanics.visual_packaging
+        : {
+            framing: 'unverified',
+            camera_movement: 'unverified',
+            broll_ratio: 'unverified',
+            color_and_lighting: 'unverified',
+            text_and_font_style: 'unverified',
+          },
+    cta_mechanic:
+      mechanics.cta_mechanic && typeof mechanics.cta_mechanic === 'object'
+        ? mechanics.cta_mechanic
+        : { type: 'save_or_follow', timing: 'final 3s', loop_to_start: false, cta_pattern: '' },
+    why_it_worked: nonEmptyText(
+      mechanics.why_it_worked,
+      'High-retention viral structure verified above threshold.',
+      600
+    ),
+    how_to_adapt_to_any_niche: nonEmptyText(
+      mechanics.how_to_adapt_to_any_niche,
+      'Swap in your niche topic while keeping the hook and beat pacing.',
+      520
+    ),
+    quality_score: clampQualityScore(mechanics.quality_score, 7),
+    is_active: true,
+    analyzed_at: analyzedAtIso,
+    updated_at: updatedAtIso,
+  };
+}
+
+export interface GlobalViralPatternWriteResult {
+  patternId: string | null;
+  error: string | null;
+  skippedReason?: string;
+}
+
+/**
+ * Deterministic 2-step lookup -> update/insert writer for `public.viral_patterns` (`scope = 'global'`).
+ * Never uses PostgREST `.upsert()` on partial unique indexes (immune to PostgreSQL `42P10`).
+ */
+export async function upsertGlobalViralPatternFromDissection(params: {
+  supabase: SupabaseClient;
+  item: Record<string, unknown>;
+  nicheLabel: string;
+  nicheTags: string[];
+  mechanics: DissectedViralPatternMechanics;
+  transcript: string;
+  caption: string;
+  analysisSource: string;
+  mediaFallbackReason?: string | null;
+  analyzedAtIso?: string;
+}): Promise<GlobalViralPatternWriteResult> {
+  const {
+    supabase,
+    item,
+    nicheLabel,
+    nicheTags,
+    mechanics,
+    transcript,
+    caption,
+    analysisSource,
+    mediaFallbackReason,
+  } = params;
+  const nowIso = new Date().toISOString();
+  const analyzedAtIso = params.analyzedAtIso || nowIso;
+
+  const platform =
+    String(item.platform || item.source_platform || 'instagram')
+      .trim()
+      .toLowerCase() || 'instagram';
+  const normalizedShortcode = normalizeShortcodeForViralPattern(
+    item.source_shortcode,
+    item.source_url
+  );
+  if (!normalizedShortcode) {
+    const msg = 'Missing source_shortcode for viral_patterns global cache write.';
+    console.error('[nicheLearner] viral_patterns global write skipped:', { itemId: item.id, msg });
+    return { patternId: null, error: msg };
+  }
+
+  const viewsInt = toNullableInt(item.views);
+  if (viewsInt === null || viewsInt < MIN_VIEWS) {
+    return { patternId: null, error: null, skippedReason: 'below_min_views' };
+  }
+
+  // Step 1: Explicit lookup matching `.eq('scope', 'global').eq('platform', platform).eq('source_shortcode', normalizedShortcode)`
+  const { data: existingGlobal, error: lookupErr } = await supabase
+    .from('viral_patterns')
+    .select('id, niche_tags')
+    .eq('scope', 'global')
+    .eq('platform', platform)
+    .eq('source_shortcode', normalizedShortcode)
+    .maybeSingle();
+
+  if (lookupErr) {
+    const errText = formatPostgresErrorDetails(lookupErr);
+    console.error('[nicheLearner] viral_patterns global lookup FAILED:', errText, {
+      platform,
+      source_shortcode: normalizedShortcode,
+    });
+    return { patternId: null, error: errText };
+  }
+
+  const existingTags = Array.isArray(existingGlobal?.niche_tags)
+    ? existingGlobal.niche_tags.map(String).filter(Boolean)
+    : [];
+  const mergedNicheTags = Array.from(
+    new Set([...existingTags, ...(nicheTags || []), nicheLabel.toLowerCase()].filter(Boolean))
+  ).slice(0, 20);
+
+  const durationSec = toNullablePositiveInt(item.duration_sec);
+  const basePayload = buildStrictGlobalViralPatternPayload({
+    platform,
+    normalizedShortcode,
+    item,
+    nicheLabel,
+    mergedNicheTags,
+    mechanics,
+    transcript,
+    caption,
+    analysisSource,
+    mediaFallbackReason,
+    analyzedAtIso,
+    updatedAtIso: nowIso,
+  });
+
+  // Step 2a: Update if existing row found
+  if (existingGlobal?.id) {
+    const { result: updRes } = await writeViralPatternWithSchemaFallback(
+      { durationSec, analysisSource },
+      async ({ durationBucket, analysisSource: resolvedSource }) =>
+        supabase
+          .from('viral_patterns')
+          .update(
+            finalizeViralPatternWritePayload(basePayload, {
+              durationBucket,
+              analysisSource: resolvedSource,
+            })
+          )
+          .eq('id', existingGlobal.id)
+          .select('id')
+          .single()
+    );
+
+    if (updRes.error) {
+      const errText = formatPostgresErrorDetails(updRes.error);
+      console.error('[nicheLearner] viral_patterns global update FAILED:', errText, {
+        id: existingGlobal.id,
+        platform,
+        source_shortcode: normalizedShortcode,
+      });
+      return { patternId: null, error: errText };
+    }
+
+    const updatedId = (updRes.data as { id?: string } | null)?.id || String(existingGlobal.id);
+    return { patternId: updatedId, error: null };
+  }
+
+  // Step 2b: Insert if not found (with `23505` race recovery -> re-select `id` & update)
+  const {
+    result: insRes,
+    resolvedBucket,
+    resolvedAnalysisSource,
+  } = await writeViralPatternWithSchemaFallback(
+    { durationSec, analysisSource },
+    async ({ durationBucket, analysisSource: resolvedSource }) =>
+      supabase
+        .from('viral_patterns')
+        .insert(
+          finalizeViralPatternWritePayload(basePayload, {
+            durationBucket,
+            analysisSource: resolvedSource,
+          })
+        )
+        .select('id')
+        .single()
+  );
+
+  if (!insRes.error) {
+    const insertedId = (insRes.data as { id?: string } | null)?.id || null;
+    if (!insertedId) {
+      const { data: refetchRow } = await supabase
+        .from('viral_patterns')
+        .select('id')
+        .eq('scope', 'global')
+        .eq('platform', platform)
+        .eq('source_shortcode', normalizedShortcode)
+        .maybeSingle();
+      return { patternId: (refetchRow as { id?: string } | null)?.id || null, error: null };
+    }
+    return { patternId: insertedId, error: null };
+  }
+
+  if (isUniqueViolationError(insRes.error)) {
+    const { data: racedRow, error: racedLookupErr } = await supabase
+      .from('viral_patterns')
+      .select('id')
+      .eq('scope', 'global')
+      .eq('platform', platform)
+      .eq('source_shortcode', normalizedShortcode)
+      .maybeSingle();
+
+    if (racedLookupErr) {
+      const errText = formatPostgresErrorDetails(racedLookupErr);
+      console.error('[nicheLearner] viral_patterns 23505 race re-select FAILED:', errText, {
+        platform,
+        source_shortcode: normalizedShortcode,
+      });
+      return { patternId: null, error: errText };
+    }
+
+    if (racedRow?.id) {
+      const { result: racedUpdRes } = await writeViralPatternWithSchemaFallback(
+        { durationSec, analysisSource: resolvedAnalysisSource },
+        async ({ durationBucket, analysisSource: resolvedSource }) =>
+          supabase
+            .from('viral_patterns')
+            .update(
+              finalizeViralPatternWritePayload(basePayload, {
+                durationBucket: durationBucket ?? resolvedBucket,
+                analysisSource: resolvedSource,
+              })
+            )
+            .eq('id', racedRow.id)
+            .select('id')
+            .single()
+      );
+      if (racedUpdRes.error) {
+        const errText = formatPostgresErrorDetails(racedUpdRes.error);
+        console.error('[nicheLearner] viral_patterns 23505 race update FAILED:', errText, {
+          id: racedRow.id,
+          platform,
+          source_shortcode: normalizedShortcode,
+        });
+        return { patternId: null, error: errText };
+      }
+      return {
+        patternId: (racedUpdRes.data as { id?: string } | null)?.id || String(racedRow.id),
+        error: null,
+      };
+    }
+  }
+
+  const errText = formatPostgresErrorDetails(insRes.error);
+  console.error('[nicheLearner] viral_patterns global insert FAILED:', errText, {
+    platform,
+    source_shortcode: normalizedShortcode,
+  });
+  return { patternId: null, error: errText };
+}
+
+export interface HealJobViralPatternsResult {
+  checkedCount: number;
+  healedCount: number;
+  failedCount: number;
+  lastError: string | null;
+}
+
+/**
+ * Recovers completed `>= MIN_VIEWS` items in a job that have `pattern_id IS NULL`
+ * by writing their already-dissected mechanics into `public.viral_patterns` (`scope = 'global'`)
+ * and linking `niche_learning_items.pattern_id` without re-calling LLM or ScrapeCreators.
+ */
+export async function healMissingViralPatternsForJob(
+  jobId: string,
+  options: { supabaseClient?: SupabaseClient | null } = {}
+): Promise<HealJobViralPatternsResult> {
+  const supabase = getServiceSupabase(options.supabaseClient);
+  if (!supabase || !jobId) {
+    return { checkedCount: 0, healedCount: 0, failedCount: 0, lastError: null };
+  }
+
+  const { data: jobRow, error: jobErr } = await supabase
+    .from('niche_learning_jobs')
+    .select('id, niche_label, niche_tags')
+    .eq('id', jobId)
+    .single();
+  if (jobErr || !jobRow) {
+    return {
+      checkedCount: 0,
+      healedCount: 0,
+      failedCount: 0,
+      lastError: jobErr ? formatPostgresErrorDetails(jobErr) : null,
+    };
+  }
+
+  const typedJob = jobRow as { id: string; niche_label: string; niche_tags?: string[] | null };
+  const { data: completedRows, error: itemsErr } = await supabase
+    .from('niche_learning_items')
+    .select('*')
+    .eq('job_id', jobId)
+    .eq('status', 'completed')
+    .gte('views', MIN_VIEWS);
+
+  if (itemsErr) {
+    const errText = formatPostgresErrorDetails(itemsErr);
+    console.error('[nicheLearner] healMissingViralPatternsForJob item query FAILED:', errText);
+    return { checkedCount: 0, healedCount: 0, failedCount: 0, lastError: errText };
+  }
+
+  const unlinkedItems = ((completedRows || []) as NicheLearningItemRow[]).filter(
+    (it) =>
+      (!it.pattern_id || String(it.pattern_id).trim() === '') &&
+      Number(it.views || 0) >= MIN_VIEWS
+  );
+
+  let healedCount = 0;
+  let failedCount = 0;
+  let lastError: string | null = null;
+
+  const fallbackNicheTags =
+    Array.isArray(typedJob.niche_tags) && typedJob.niche_tags.length > 0
+      ? typedJob.niche_tags
+      : buildNicheSearchQueriesAndTags(typedJob.niche_label).nicheTags;
+
+  for (const item of unlinkedItems) {
+    const extracted = extractMechanicsFromItemRow(item);
+    if (!extracted) continue;
+
+    const caption = stripMarkdownPlainText(item.raw_caption || '');
+    const transcript = item.raw_transcript || '';
+    const groundedMechanics = ensureGroundedDissectionMechanics(extracted, { caption, transcript });
+
+    const writeRes = await upsertGlobalViralPatternFromDissection({
+      supabase,
+      item: item as unknown as Record<string, unknown>,
+      nicheLabel: typedJob.niche_label || 'creator',
+      nicheTags: fallbackNicheTags,
+      mechanics: groundedMechanics,
+      transcript,
+      caption,
+      analysisSource: item.analysis_source || (transcript ? 'transcript_and_caption' : 'caption_only'),
+      analyzedAtIso:
+        ((item as unknown as Record<string, unknown>).analyzed_at as string | undefined) ||
+        new Date().toISOString(),
+    });
+
+    if (writeRes.patternId) {
+      const { error: linkErr } = await supabase
+        .from('niche_learning_items')
+        .update({ pattern_id: writeRes.patternId })
+        .eq('id', item.id);
+      if (linkErr) {
+        failedCount += 1;
+        lastError = `pattern_id link failed (${item.source_shortcode || item.id}): ${formatPostgresErrorDetails(linkErr)}`;
+        console.error('[nicheLearner] Failed linking healed pattern_id:', lastError);
+      } else {
+        healedCount += 1;
+      }
+    } else if (writeRes.error) {
+      failedCount += 1;
+      lastError = `${item.source_shortcode || item.id}: ${writeRes.error}`;
+    }
+  }
+
+  if (healedCount > 0 || failedCount > 0) {
+    console.log(
+      `[nicheLearner] Auto-heal job=${jobId}: checked=${unlinkedItems.length} healed=${healedCount} failed=${failedCount}`
+    );
+  }
+
+  return {
+    checkedCount: unlinkedItems.length,
+    healedCount,
+    failedCount,
+    lastError,
+  };
 }
 
 /**
@@ -3402,13 +5855,17 @@ RULES:
 export async function runSingleNicheLearnerTick(options: {
   supabaseClient?: SupabaseClient | null;
   preferredJobId?: string;
+  preferredItemId?: string;
   fetchTranscriptFn?: (url: string) => Promise<string>;
+  resolveMediaFn?: typeof resolveReelMediaForDissection;
+  executeFn?: typeof executeRoutedGenerateContent;
+  filesApiClient?: GeminiFilesApiLike;
   dissectItemFn?: (params: {
     item: NicheLearningItemRow;
     nicheLabel: string;
     transcript: string;
     caption: string;
-    analysisSource: 'transcript_and_caption' | 'caption_only';
+    analysisSource: NicheDissectionAnalysisSource;
   }) => Promise<DissectedViralPatternMechanics | null>;
 } = {}): Promise<{ processed: boolean; jobId?: string; itemId?: string; outcome?: string }> {
   const supabase = getServiceSupabase(options.supabaseClient);
@@ -3432,7 +5889,7 @@ export async function runSingleNicheLearnerTick(options: {
     return { processed: false };
   }
 
-  // Honor explicit `preferredJobId` (e.g. from Run Now) or round-robin across active jobs
+  // Honor explicit `preferredJobId` (e.g. from Run Now or Re-Analyze) or round-robin across active jobs
   let selectedJob =
     (options.preferredJobId
       ? activeJobs.find((j) => j.id === options.preferredJobId)
@@ -3457,25 +5914,41 @@ export async function runSingleNicheLearnerTick(options: {
     selectedJob = { ...selectedJob, status: 'running' };
   }
 
-  // Check if job already met target_videos
+  // Check if job already met target_videos (unless explicitly targeting a re-queued item via Re-Analyze)
   const target = selectedJob.target_videos || DEFAULT_NICHE_LEARNER_TARGET_VIDEOS;
-  if ((selectedJob.completed_videos || 0) >= target) {
+  if (!options.preferredItemId && (selectedJob.completed_videos || 0) >= target) {
     await synthesizeUserNichePlaybook(selectedJob.id, { supabaseClient: supabase });
     return { processed: true, jobId: selectedJob.id, outcome: 'synthesized_target_met' };
   }
 
-  // Pick next queued item for this job
-  const { data: nextItems } = await supabase
-    .from('niche_learning_items')
-    .select('*')
-    .eq('job_id', selectedJob.id)
-    .eq('status', 'queued')
-    .order('outlier_score', { ascending: false, nullsFirst: false })
-    .order('views', { ascending: false, nullsFirst: false })
-    .order('created_at', { ascending: true })
-    .limit(1);
+  // Pick next queued item for this job (prioritizing explicit `preferredItemId` from Re-Analyze)
+  let nextItem: NicheLearningItemRow | null = null;
+  if (options.preferredItemId) {
+    const { data: targetedItems } = await supabase
+      .from('niche_learning_items')
+      .select('*')
+      .eq('job_id', selectedJob.id)
+      .eq('id', options.preferredItemId)
+      .eq('status', 'queued')
+      .limit(1);
+    if (Array.isArray(targetedItems) && targetedItems[0]) {
+      nextItem = targetedItems[0] as NicheLearningItemRow;
+    }
+  }
 
-  let nextItem = Array.isArray(nextItems) && nextItems[0] ? (nextItems[0] as NicheLearningItemRow) : null;
+  if (!nextItem) {
+    const { data: nextItems } = await supabase
+      .from('niche_learning_items')
+      .select('*')
+      .eq('job_id', selectedJob.id)
+      .eq('status', 'queued')
+      .order('outlier_score', { ascending: false, nullsFirst: false })
+      .order('views', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: true })
+      .limit(1);
+
+    nextItem = Array.isArray(nextItems) && nextItems[0] ? (nextItems[0] as NicheLearningItemRow) : null;
+  }
 
   if (!nextItem) {
     // Check total existing items count FIRST — ONLY run discovery when existingItemsCount === 0
@@ -3706,6 +6179,10 @@ export async function runSingleNicheLearnerTick(options: {
   }
 
   if (!nextItem) {
+    if ((selectedJob.completed_videos || 0) >= 5) {
+      await synthesizeUserNichePlaybook(selectedJob.id, { supabaseClient: supabase });
+      return { processed: true, jobId: selectedJob.id, outcome: 'synthesized_pool_exhausted' };
+    }
     if (lastLowViewSkippedItem) {
       return {
         processed: true,
@@ -3743,7 +6220,7 @@ export async function runSingleNicheLearnerTick(options: {
     })
     .eq('id', selectedJob.id);
 
-  // Fetch real transcript + check honest grounding gate
+  // Fetch real transcript + resolve 3-tier multimodal media (Tier 1 MP4 -> Tier 2 Thumbnail -> Tier 3 Text)
   const transcript =
     nextItem.raw_transcript ||
     (options.fetchTranscriptFn
@@ -3757,7 +6234,34 @@ export async function runSingleNicheLearnerTick(options: {
   const hasTranscript = hasGenuineSpokenTranscript({ transcript, caption: '' });
   const hasSubstantiveCaption = caption.length >= 40;
 
-  if (!hasTranscript && !hasSubstantiveCaption) {
+  const shouldResolveMedia = !options.dissectItemFn || Boolean(options.resolveMediaFn);
+  let resolvedMedia: ResolvedReelDissectionMedia | null = null;
+  if (shouldResolveMedia) {
+    const mediaResolver = options.resolveMediaFn || resolveReelMediaForDissection;
+    resolvedMedia = await mediaResolver({
+      shortcode: nextItem.source_shortcode,
+      sourceUrl: nextItem.source_url,
+      thumbnailUrl: nextItem.thumbnail_url,
+      durationSec: nextItem.duration_sec,
+      hasTranscript,
+      supabaseClient: supabase,
+    });
+    if (resolvedMedia.mediaFallbackReason) {
+      console.warn('[nicheLearner] Multimodal media fallback:', {
+        itemId: nextItem.id,
+        shortcode: nextItem.source_shortcode,
+        analysisSource: resolvedMedia.analysisSource,
+        reason: resolvedMedia.mediaFallbackReason,
+      });
+    }
+  }
+
+  const hasVideoMedia = Boolean(resolvedMedia?.videoBuffer && resolvedMedia.videoBuffer.byteLength > 0);
+  const hasThumbnailMedia = Boolean(
+    resolvedMedia?.thumbnailBuffer && resolvedMedia.thumbnailBuffer.byteLength > 0
+  );
+
+  if (!hasVideoMedia && !hasThumbnailMedia && !hasTranscript && !hasSubstantiveCaption) {
     const skipNow = new Date().toISOString();
     const { error: skipItemErr } = await supabase
       .from('niche_learning_items')
@@ -3776,7 +6280,7 @@ export async function runSingleNicheLearnerTick(options: {
       .from('niche_learning_jobs')
       .update({
         skipped_videos: (selectedJob.skipped_videos || 0) + 1,
-        current_step: `Skipped ${handleDisplay} (no transcript/caption) · ${selectedJob.completed_videos}/${target} done`,
+        current_step: `Skipped ${handleDisplay} (no video/transcript/caption) · ${selectedJob.completed_videos}/${target} done`,
         updated_at: skipNow,
       })
       .eq('id', selectedJob.id);
@@ -3784,11 +6288,16 @@ export async function runSingleNicheLearnerTick(options: {
     return { processed: true, jobId: selectedJob.id, itemId: nextItem.id, outcome: 'skipped_no_source' };
   }
 
-  const analysisSource: 'transcript_and_caption' | 'caption_only' = hasTranscript
-    ? 'transcript_and_caption'
-    : 'caption_only';
+  const analysisSource: NicheDissectionAnalysisSource = resolvedMedia
+    ? resolvedMedia.analysisSource
+    : hasTranscript
+      ? 'transcript_and_caption'
+      : 'caption_only';
+  const mediaFallbackReason = resolvedMedia?.mediaFallbackReason ?? null;
 
   let mechanics: DissectedViralPatternMechanics | null = null;
+  let observedDurationSec: number | null = null;
+  let observedTranscript = '';
   let skipReason = 'llm_dissection_failed';
 
   try {
@@ -3813,15 +6322,26 @@ export async function runSingleNicheLearnerTick(options: {
         transcript,
         caption,
         analysisSource,
+        media: resolvedMedia,
+        executeFn: options.executeFn,
+        filesApiClient: options.filesApiClient,
       });
       if (detailed.mechanics) {
         mechanics = detailed.mechanics;
+        observedDurationSec = toNullablePositiveInt(detailed.observedDurationSec);
+        observedTranscript = typeof detailed.observedTranscript === 'string' ? detailed.observedTranscript.trim() : '';
       } else {
         skipReason = detailed.skipReason || 'llm_dissection_failed';
       }
     }
   } catch (err) {
     skipReason = err instanceof Error ? `dissect_error_${err.message.slice(0, 60)}` : 'dissect_error';
+  } finally {
+    // Release downloaded MP4/thumbnail buffers immediately so memory stays flat across 30-video runs
+    if (resolvedMedia) {
+      resolvedMedia.videoBuffer = null;
+      resolvedMedia.thumbnailBuffer = null;
+    }
   }
 
   const doneNow = new Date().toISOString();
@@ -3853,102 +6373,56 @@ export async function runSingleNicheLearnerTick(options: {
     return { processed: true, jobId: selectedJob.id, itemId: nextItem.id, outcome: `skipped:${skipReason}` };
   }
 
-  mechanics = ensureGroundedDissectionMechanics(mechanics, { caption, transcript });
-
-  // Upsert into global 60-day `public.viral_patterns` cache (exact schema columns)
-  let existingTags: string[] = [];
-  let existingGlobalId: string | null = null;
-  if (nextItem.source_shortcode) {
-    const { data: existingGlobal } = await supabase
-      .from('viral_patterns')
-      .select('id, niche_tags')
-      .eq('scope', 'global')
-      .eq('source_shortcode', nextItem.source_shortcode)
-      .maybeSingle();
-    if (existingGlobal?.id) {
-      existingGlobalId = existingGlobal.id;
-      existingTags = Array.isArray(existingGlobal.niche_tags) ? existingGlobal.niche_tags : [];
-    }
-  }
-
-  const mergedNicheTags = Array.from(
-    new Set([...existingTags, ...(selectedJob.niche_tags || [])].filter(Boolean))
-  ).slice(0, 20);
-
-  const itemRaw = nextItem as unknown as Record<string, unknown>;
-  const itemPlatform = String(itemRaw.platform || itemRaw.source_platform || 'instagram');
-
-  const globalPatternPayload = {
-    scope: 'global',
-    user_id: null,
-    profile_id: null,
-    platform: itemPlatform,
-    source_shortcode: nextItem.source_shortcode,
-    source_url: nextItem.source_url,
-    creator_handle: nextItem.creator_handle,
-    thumbnail_url: buildProxiedInstagramThumbnailUrl(nextItem.thumbnail_url) || nextItem.thumbnail_url,
-    original_niche: selectedJob.niche_label,
-    niche_tags: mergedNicheTags,
-    views: nextItem.views,
-    likes: nextItem.likes,
-    comments: nextItem.comments,
-    creator_median_views: nextItem.creator_median_views || 0,
-    outlier_score: nextItem.outlier_score,
-    duration_sec: nextItem.duration_sec,
-    duration_bucket: computeDurationBucket(nextItem.duration_sec),
-    analysis_source: analysisSource,
-    raw_transcript: transcript || null,
-    raw_caption: caption || null,
-    ...mechanics,
-    is_active: true,
-    analyzed_at: doneNow,
-    updated_at: doneNow,
+  const finalDurationSec =
+    toNullablePositiveInt(nextItem.duration_sec) ??
+    toNullablePositiveInt(resolvedMedia?.resolvedDurationSec) ??
+    observedDurationSec;
+  const finalTranscript = (transcript || observedTranscript || '').trim();
+  const itemWithResolvedDuration: Record<string, unknown> = {
+    ...(nextItem as unknown as Record<string, unknown>),
+    duration_sec: finalDurationSec,
   };
 
-  let patternId: string | null = existingGlobalId;
-  if (existingGlobalId) {
-    const { result: patUpdRes } = await writeViralPatternWithSchemaFallback(
-      { durationSec: nextItem.duration_sec, analysisSource },
-      async ({ durationBucket, analysisSource: resolvedSource }) =>
-        supabase
-          .from('viral_patterns')
-          .update({
-            ...globalPatternPayload,
-            duration_bucket: durationBucket,
-            analysis_source: resolvedSource,
-          })
-          .eq('id', existingGlobalId)
-    );
-    if (patUpdRes.error) {
-      console.warn('[nicheLearner] viral_patterns global update failed:', patUpdRes.error.message);
-    }
-  } else {
-    const { result: patInsRes } = await writeViralPatternWithSchemaFallback(
-      { durationSec: nextItem.duration_sec, analysisSource },
-      async ({ durationBucket, analysisSource: resolvedSource }) =>
-        supabase
-          .from('viral_patterns')
-          .insert({
-            ...globalPatternPayload,
-            duration_bucket: durationBucket,
-            analysis_source: resolvedSource,
-          })
-          .select('id')
-          .single()
-    );
-    if (patInsRes.error) {
-      console.warn('[nicheLearner] viral_patterns global insert failed:', patInsRes.error.message);
-    }
-    patternId = (patInsRes.data as { id?: string } | null)?.id || null;
-  }
+  mechanics = ensureGroundedDissectionMechanics(mechanics, {
+    caption,
+    transcript: finalTranscript,
+  });
+
+  // Write into global 60-day `public.viral_patterns` cache via explicit lookup -> update/insert
+  const itemPillarNiche =
+    String(nextItem.pillar_niche || nextItem.niche_tag || selectedJob.niche_label).trim() ||
+    selectedJob.niche_label;
+  const itemPillarTags = buildNicheSearchQueriesAndTags(itemPillarNiche).nicheTags;
+  const jobTags =
+    Array.isArray(selectedJob.niche_tags) && selectedJob.niche_tags.length > 0
+      ? selectedJob.niche_tags
+      : buildNicheSearchQueriesAndTags(selectedJob.niche_label).nicheTags;
+  const nicheTagsForGlobal = Array.from(new Set([...itemPillarTags, ...jobTags])).slice(0, 24);
+
+  const globalPatternWrite = await upsertGlobalViralPatternFromDissection({
+    supabase,
+    item: itemWithResolvedDuration,
+    nicheLabel: itemPillarNiche,
+    nicheTags: nicheTagsForGlobal,
+    mechanics,
+    transcript: finalTranscript,
+    caption,
+    analysisSource,
+    mediaFallbackReason,
+    analyzedAtIso: doneNow,
+  });
+  const patternId = globalPatternWrite.patternId;
+  const cacheWriteError = globalPatternWrite.error;
 
   const itemCompletionPayload: Record<string, unknown> = {
     status: 'completed',
     pattern_id: patternId,
     from_cache: false,
     analysis_source: analysisSource,
+    ...(mediaFallbackReason ? { media_fallback_reason: nonEmptyText(mediaFallbackReason, '', 120) } : {}),
     skip_reason: null,
-    raw_transcript: transcript || null,
+    duration_sec: finalDurationSec,
+    raw_transcript: finalTranscript || null,
     raw_caption: caption || null,
     ...flattenMechanicsForItemDb(mechanics),
     analyzed_at: doneNow,
@@ -3964,7 +6438,7 @@ export async function runSingleNicheLearnerTick(options: {
   );
 
   if (itemDoneErr) {
-    console.error('[nicheLearner] Failed updating completed niche_learning_items row:', itemDoneErr.message);
+    console.error('[nicheLearner] Failed updating completed niche_learning_items row:', formatPostgresErrorDetails(itemDoneErr));
     await supabase
       .from('niche_learning_jobs')
       .update({
@@ -3976,12 +6450,17 @@ export async function runSingleNicheLearnerTick(options: {
   }
 
   const newCompletedCount = (selectedJob.completed_videos || 0) + 1;
+  const cacheWarningText = cacheWriteError
+    ? `viral_patterns cache warning (${handleDisplay}): ${cacheWriteError}`.slice(0, 500)
+    : null;
   await supabase
     .from('niche_learning_jobs')
     .update({
       completed_videos: newCompletedCount,
-      current_step: `Completed ${newCompletedCount}/${target}${cachedDisplay}: ${handleDisplay}${outlierDisplay}`,
-      last_error: null,
+      current_step: cacheWarningText
+        ? `Completed ${newCompletedCount}/${target}${cachedDisplay} (cache warning): ${handleDisplay}${outlierDisplay}`
+        : `Completed ${newCompletedCount}/${target}${cachedDisplay}: ${handleDisplay}${outlierDisplay}`,
+      last_error: cacheWarningText,
       updated_at: doneNow,
     })
     .eq('id', selectedJob.id);
@@ -3989,6 +6468,12 @@ export async function runSingleNicheLearnerTick(options: {
   // Trigger playbook synthesis immediately upon reaching target_videos
   if (newCompletedCount >= target) {
     await synthesizeUserNichePlaybook(selectedJob.id, { supabaseClient: supabase });
+    if (cacheWarningText) {
+      await supabase
+        .from('niche_learning_jobs')
+        .update({ last_error: cacheWarningText, updated_at: new Date().toISOString() })
+        .eq('id', selectedJob.id);
+    }
     return { processed: true, jobId: selectedJob.id, itemId: nextItem.id, outcome: 'completed_and_synthesized' };
   }
 
@@ -4068,8 +6553,18 @@ export function createUserNicheLearningRouter(overrideClient?: SupabaseClient | 
         return res.json({ ok: true, skipped: true, reason: 'empty_niche' });
       }
 
+      const secondaryNichesRaw = Array.isArray(creatorDnaRaw.secondaryNiches)
+        ? creatorDnaRaw.secondaryNiches
+        : Array.isArray(body.secondaryNiches)
+          ? body.secondaryNiches
+          : [];
+      const nicheAllocationModeRaw =
+        creatorDnaRaw.nicheAllocationMode ?? body.nicheAllocationMode;
+
       const dnaSnapshot: NicheLearnerCreatorDnaSnapshot = {
         niche,
+        secondaryNiches: sanitizeSecondaryNiches(secondaryNichesRaw, niche),
+        nicheAllocationMode: normalizeNicheAllocationMode(nicheAllocationModeRaw),
         targetAudience: typeof creatorDnaRaw.targetAudience === 'string' ? creatorDnaRaw.targetAudience : '',
         coreOffer: typeof creatorDnaRaw.coreOffer === 'string' ? creatorDnaRaw.coreOffer : '',
         brandVoices: Array.isArray(creatorDnaRaw.brandVoices)
@@ -4364,25 +6859,40 @@ export function createAdminNicheLearningRouter(overrideClient?: SupabaseClient |
         }
 
         if (!hasItems && !discoveryInFlightJobIds.has(jobId)) {
+          const normalizedTyped = normalizeJobForClient(typed as unknown as Record<string, unknown>)!;
           const { normalizedLabel, nicheTags, searchQueries } =
-            buildNicheSearchQueriesAndTags(typed.niche_label);
-          const dnaSnap = (typed.creator_dna_snapshot || {}) as Record<string, unknown>;
+            buildNicheSearchQueriesAndTags(normalizedTyped.niche_label);
+          const dnaSnap = (normalizedTyped.creator_dna_snapshot || {}) as Record<string, unknown>;
+          const runSecondaryNiches = sanitizeSecondaryNiches(
+            normalizedTyped.secondary_niches ?? dnaSnap.secondaryNiches,
+            normalizedLabel
+          );
+          const runAllocationMode = normalizeNicheAllocationMode(
+            normalizedTyped.niche_allocation_mode ?? dnaSnap.nicheAllocationMode
+          );
           void runDiscoveryAndFirstTick(jobId, {
-            userId: typed.user_id,
-            profileId: typed.profile_id,
+            userId: normalizedTyped.user_id,
+            profileId: normalizedTyped.profile_id,
             normalizedLabel,
             nicheTags:
-              Array.isArray(typed.niche_tags) && typed.niche_tags.length > 0
-                ? typed.niche_tags
+              Array.isArray(normalizedTyped.niche_tags) && normalizedTyped.niche_tags.length > 0
+                ? normalizedTyped.niche_tags
                 : nicheTags,
             searchQueries:
-              Array.isArray(typed.search_queries) && typed.search_queries.length > 0
-                ? typed.search_queries
+              Array.isArray(normalizedTyped.search_queries) && normalizedTyped.search_queries.length > 0
+                ? normalizedTyped.search_queries
                 : searchQueries,
-            targetVideos: typed.target_videos || DEFAULT_NICHE_LEARNER_TARGET_VIDEOS,
+            secondaryNiches: runSecondaryNiches,
+            nicheAllocationMode: runAllocationMode,
+            nicheQuotas: Array.isArray(normalizedTyped.niche_quotas)
+              ? normalizedTyped.niche_quotas
+              : undefined,
+            targetVideos: normalizedTyped.target_videos || DEFAULT_NICHE_LEARNER_TARGET_VIDEOS,
             forceRefresh: false,
             creatorDna: {
               niche: normalizedLabel,
+              secondaryNiches: runSecondaryNiches,
+              nicheAllocationMode: runAllocationMode,
               targetAudience:
                 typeof dnaSnap.targetAudience === 'string' ? dnaSnap.targetAudience : '',
               coreOffer: typeof dnaSnap.coreOffer === 'string' ? dnaSnap.coreOffer : '',
@@ -4438,8 +6948,23 @@ export function createAdminNicheLearningRouter(overrideClient?: SupabaseClient |
         return res.json({ ok: true, deleted: true, jobId });
       }
 
-      // re_synthesize
+      // re_synthesize: auto-heal any completed >= 25K items missing pattern_id before synthesizing playbook
+      const healSummary = await healMissingViralPatternsForJob(jobId, {
+        supabaseClient: supabase,
+      });
       const playbook = await synthesizeUserNichePlaybook(jobId, { supabaseClient: supabase });
+      if (healSummary.failedCount > 0 && healSummary.lastError) {
+        await supabase
+          .from('niche_learning_jobs')
+          .update({
+            last_error: `viral_patterns auto-heal warning (${healSummary.failedCount} failed, ${healSummary.healedCount} healed): ${healSummary.lastError}`.slice(
+              0,
+              500
+            ),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', jobId);
+      }
       const { data: refreshedJob } = await supabase
         .from('niche_learning_jobs')
         .select('*')
@@ -4449,6 +6974,7 @@ export function createAdminNicheLearningRouter(overrideClient?: SupabaseClient |
         ok: true,
         job: normalizeJobForClient(refreshedJob as Record<string, unknown> | null),
         playbook,
+        healSummary,
       });
     } catch (err) {
       console.error('[admin/niche-learning] POST /jobs/:jobId/control error:', err);
@@ -4480,6 +7006,7 @@ export function createAdminNicheLearningRouter(overrideClient?: SupabaseClient |
       }
 
       const typedItem = existingItem as NicheLearningItemRow;
+      const previousItemStatus = String(typedItem.status || '').trim();
       const nowIso = new Date().toISOString();
 
       if (action === 'exclude') {
@@ -4510,12 +7037,13 @@ export function createAdminNicheLearningRouter(overrideClient?: SupabaseClient |
         return res.json({ ok: true, item: updated ? normalizeItemForClient(updated as Record<string, unknown>) : null });
       }
 
-      // reanalyze: reset item to queued with from_cache = false so immediate tick dissects fresh
+      // reanalyze: reset item to queued with from_cache = false so immediate tick runs fresh multimodal dissection
       const { data: updated, error: updErr } = await supabase
         .from('niche_learning_items')
         .update({
           status: 'queued',
           from_cache: false,
+          analysis_source: null,
           skip_reason: null,
           analyzed_at: null,
         })
@@ -4524,19 +7052,37 @@ export function createAdminNicheLearningRouter(overrideClient?: SupabaseClient |
         .single();
       if (updErr) return res.status(500).json({ ok: false, error: updErr.message });
 
-      // Ensure parent job is running so worker picks up the re-queued item
+      // Adjust parent job counters (so completed jobs don't short-circuit at `completed_videos >= target`)
+      // and run this exact item immediately via `triggerImmediateNicheLearnerTick`.
+      const { data: parentJob } = await supabase
+        .from('niche_learning_jobs')
+        .select('id, completed_videos, skipped_videos, target_videos, status')
+        .eq('id', typedItem.job_id)
+        .maybeSingle();
+
+      const parentJobUpdate: Record<string, unknown> = {
+        status: 'running',
+        current_step: `Re-analyzing ${typedItem.creator_handle ? `@${stripLeadingAt(typedItem.creator_handle)}` : 'item'} (multimodal)...`,
+        last_error: null,
+        finished_at: null,
+        updated_at: nowIso,
+      };
+      if (parentJob && typeof parentJob === 'object') {
+        const prevCompleted = Math.max(0, Number((parentJob as Record<string, unknown>).completed_videos || 0));
+        const prevSkipped = Math.max(0, Number((parentJob as Record<string, unknown>).skipped_videos || 0));
+        if (previousItemStatus === 'completed' && prevCompleted > 0) {
+          parentJobUpdate.completed_videos = prevCompleted - 1;
+        } else if (previousItemStatus === 'skipped' && prevSkipped > 0) {
+          parentJobUpdate.skipped_videos = prevSkipped - 1;
+        }
+      }
+
       await supabase
         .from('niche_learning_jobs')
-        .update({
-          status: 'running',
-          current_step: `Re-analyzing ${typedItem.creator_handle ? `@${stripLeadingAt(typedItem.creator_handle)}` : 'item'}...`,
-          last_error: null,
-          finished_at: null,
-          updated_at: nowIso,
-        })
+        .update(parentJobUpdate)
         .eq('id', typedItem.job_id);
 
-      triggerImmediateNicheLearnerTick(overrideClient);
+      triggerImmediateNicheLearnerTick(overrideClient, typedItem.job_id, itemId);
 
       return res.json({ ok: true, item: updated ? normalizeItemForClient(updated as Record<string, unknown>) : null });
     } catch (err) {
@@ -4561,10 +7107,17 @@ export function createAdminNicheLearningRouter(overrideClient?: SupabaseClient |
       const targetProfileId = String(body.profileId || 'profile-primary').trim() || 'profile-primary';
       const forceRefresh = body.forceRefresh === true;
 
+      const secondaryNiches = sanitizeSecondaryNiches(body.secondaryNiches, nicheLabel);
+      const nicheAllocationMode = normalizeNicheAllocationMode(body.nicheAllocationMode);
+
       const result = await enqueueNicheLearningJob(
         targetUserId,
         targetProfileId,
-        { niche: nicheLabel },
+        {
+          niche: nicheLabel,
+          secondaryNiches,
+          nicheAllocationMode,
+        },
         {
           forceRefresh,
           userEmail: req.user?.email || null,
@@ -4596,3 +7149,688 @@ export function createAdminNicheLearningRouter(overrideClient?: SupabaseClient |
 
   return router;
 }
+
+export interface TrainBrainFromReelParams {
+  userId: string;
+  profileId: string;
+  shortcode?: string | null;
+  url?: string | null;
+  platform?: string | null;
+  caption?: string | null;
+  transcript?: string | null;
+  views?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  durationSec?: number | null;
+  creatorHandle?: string | null;
+  thumbnailUrl?: string | null;
+  videoUrlHint?: string | null;
+  pillarNiche?: string | null;
+  primaryNiche?: string | null;
+  vaultReelId?: string | null;
+  globalReelId?: string | null;
+  supabaseClient?: SupabaseClient | null;
+  /** Optional test hooks for deterministic unit testing without live LLM/network calls. */
+  dissectFn?: (args: {
+    item: NicheLearningItemRow;
+    nicheLabel: string;
+    transcript: string;
+    caption: string;
+    analysisSource: NicheDissectionAnalysisSource;
+  }) => Promise<DissectedViralPatternMechanics | null>;
+  fetchTranscriptFn?: (url: string) => Promise<string>;
+  resolveMediaFn?: typeof resolveReelMediaForDissection;
+  executeFn?: typeof executeRoutedGenerateContent;
+  filesApiClient?: GeminiFilesApiLike;
+}
+
+export interface TrainBrainFromReelResult {
+  ok: boolean;
+  patternId: string | null;
+  shortcode: string;
+  personalWinnersCount: number;
+  alreadyTrained: boolean;
+  analysisSource?: NicheDissectionAnalysisSource;
+  error?: string;
+}
+
+function buildFallbackPersonalDissectionMechanics(params: {
+  caption: string;
+  transcript: string;
+  creatorHandle: string;
+  nicheLabel: string;
+}): DissectedViralPatternMechanics {
+  const leadSource = stripMarkdownPlainText(params.transcript || params.caption || '').trim();
+  const leadSentence =
+    leadSource.split(/[.!?\n]/).map((s) => s.trim()).find((s) => s.length >= 10) ||
+    leadSource.slice(0, 120) ||
+    `Saved creator reference (${params.nicheLabel})`;
+  const title = leadSentence.slice(0, 140);
+  const handleNote = params.creatorHandle ? `@${stripLeadingAt(params.creatorHandle)}` : 'creator reference';
+
+  return {
+    format_category: 'talking_head',
+    format_subtype: 'talking_head',
+    editing_style: 'clean_minimal',
+    content_archetype: 'educational_breakdown',
+    trend_or_style_tags: ['personal_trained', 'videoradar_reference'],
+    goal: 'proven_personal_reference',
+    hook_type: 'direct_statement',
+    skeleton_title: title,
+    hook_breakdown: {
+      spoken_line_pattern: leadSentence.slice(0, 180),
+      on_screen_text_pattern: title.slice(0, 72),
+      visual_interrupt: 'unverified',
+    },
+    beats_json: [
+      {
+        beat: 1,
+        time: '0:00–0:03',
+        role: 'Hook',
+        mechanic: leadSentence.slice(0, 160),
+        visual_cue: 'unverified',
+      },
+      {
+        beat: 2,
+        time: '0:03–0:20',
+        role: 'Core Proof',
+        mechanic: `Deliver the main ${params.nicheLabel} takeaway inspired by ${handleNote}.`,
+        visual_cue: 'unverified',
+      },
+      {
+        beat: 3,
+        time: '0:20–0:30',
+        role: 'Payoff & CTA',
+        mechanic: 'Close with a direct, save-worthy takeaway.',
+        visual_cue: 'unverified',
+      },
+    ],
+    retention_loops: ['Fast opening premise followed by concise proof beats'],
+    payoff_timestamp: 'final third',
+    spoken_delivery: {
+      has_speech: Boolean(params.transcript),
+      wpm: null,
+      avg_sentence_words: null,
+      tone: 'direct_creator_voice',
+      cadence_notes: 'unverified',
+    },
+    audio_and_sfx: {
+      music_vibe: 'unverified',
+      sfx_cues: ['unverified'],
+    },
+    visual_packaging: {
+      framing: 'unverified',
+      camera_movement: 'unverified',
+      broll_ratio: 'unverified',
+      color_and_lighting: 'unverified',
+      text_and_font_style: 'unverified',
+    },
+    cta_mechanic: {
+      type: 'save_or_follow',
+      timing: 'final 3s',
+      loop_to_start: false,
+      cta_pattern: 'Save this reference structure for your next shoot.',
+    },
+    why_it_worked: `Manually selected by creator into personal Creator Brain from ${handleNote}.`,
+    how_to_adapt_to_any_niche: `Adapt the hook premise and beat cadence to your ${params.nicheLabel} audience.`,
+    quality_score: 8,
+  };
+}
+
+/**
+ * Manually dissects a VideoRadar or Vault Reel and saves it directly into
+ * `public.viral_patterns` with `scope = 'personal'` for `(userId, profileId)`.
+ *
+ * - Runs the same 3-tier multimodal video+audio dissection pipeline as the 30-video learner.
+ * - Does NOT enforce the 25,000 global minimum view floor (manual creator choice).
+ * - Uses deterministic 2-step lookup -> update/insert (NEVER `.upsert()` on partial unique index).
+ * - Invalidates `server/creatorBrain.ts` cache immediately for `(userId, profileId)`.
+ */
+export async function trainBrainFromReel(
+  params: TrainBrainFromReelParams
+): Promise<TrainBrainFromReelResult> {
+  const supabase = getServiceSupabase(params.supabaseClient);
+  const cleanUserId = String(params.userId || '').trim();
+  const cleanProfileId = String(params.profileId || 'profile-primary').trim() || 'profile-primary';
+
+  if (!cleanUserId) {
+    return {
+      ok: false,
+      patternId: null,
+      shortcode: '',
+      personalWinnersCount: 0,
+      alreadyTrained: false,
+      error: 'Verified userId is required.',
+    };
+  }
+  if (!supabase) {
+    return {
+      ok: false,
+      patternId: null,
+      shortcode: '',
+      personalWinnersCount: 0,
+      alreadyTrained: false,
+      error: 'Database service unavailable.',
+    };
+  }
+
+  let shortcode = normalizeShortcodeForViralPattern(params.shortcode, params.url);
+  let sourceUrl = typeof params.url === 'string' ? params.url.trim() : '';
+  let platform = nonEmptyText(params.platform, 'instagram', 32).toLowerCase();
+  let caption = stripMarkdownPlainText(typeof params.caption === 'string' ? params.caption : '');
+  let transcript = typeof params.transcript === 'string' ? params.transcript.trim() : '';
+  let views = toNullableInt(params.views);
+  let likes = toNullableInt(params.likes);
+  let comments = toNullableInt(params.comments);
+  let durationSec = toNullablePositiveInt(params.durationSec);
+  let creatorHandle = typeof params.creatorHandle === 'string' ? stripLeadingAt(params.creatorHandle.trim()) : '';
+  let thumbnailUrl = typeof params.thumbnailUrl === 'string' ? params.thumbnailUrl.trim() : null;
+  let videoUrlHint = typeof params.videoUrlHint === 'string' ? params.videoUrlHint.trim() : null;
+
+  // Hydrate missing fields from user_vault_reels (strictly scoped by user_id) if vaultReelId provided
+  if (params.vaultReelId && (!shortcode || !caption || !transcript || !creatorHandle || !videoUrlHint || durationSec === null)) {
+    try {
+      const { data: vaultRow } = await supabase
+        .from('user_vault_reels')
+        .select('*')
+        .eq('id', String(params.vaultReelId).trim())
+        .eq('user_id', cleanUserId)
+        .maybeSingle();
+      if (vaultRow && typeof vaultRow === 'object') {
+        const vr = vaultRow as Record<string, unknown>;
+        if (!shortcode) {
+          shortcode = normalizeShortcodeForViralPattern(vr.shortcode || vr.source_shortcode, vr.url || vr.reel_url);
+        }
+        if (!sourceUrl && typeof (vr.url || vr.reel_url) === 'string') {
+          sourceUrl = String(vr.url || vr.reel_url).trim();
+        }
+        if (!caption && typeof vr.caption === 'string') {
+          caption = stripMarkdownPlainText(vr.caption);
+        }
+        if (!transcript && typeof vr.transcript === 'string') {
+          transcript = vr.transcript.trim();
+        }
+        if (views === null) views = toNullableInt(vr.views ?? vr.view_count);
+        if (likes === null) likes = toNullableInt(vr.likes ?? vr.like_count);
+        if (comments === null) comments = toNullableInt(vr.comments ?? vr.comment_count);
+        if (durationSec === null) durationSec = toNullablePositiveInt(vr.duration_sec ?? vr.duration);
+        if (!creatorHandle && typeof (vr.creator_handle || vr.owner_username) === 'string') {
+          creatorHandle = stripLeadingAt(String(vr.creator_handle || vr.owner_username).trim());
+        }
+        if (!thumbnailUrl && typeof (vr.thumb_r2_url || vr.thumbnail_url) === 'string') {
+          thumbnailUrl = String(vr.thumb_r2_url || vr.thumbnail_url).trim();
+        }
+        if (!videoUrlHint && typeof (vr.video_r2_url || vr.video_url) === 'string') {
+          videoUrlHint = String(vr.video_r2_url || vr.video_url).trim();
+        }
+      }
+    } catch {
+      // Optional enrichment failure never blocks manual training
+    }
+  }
+
+  // Hydrate missing fields from global_reels by id or shortcode
+  if (
+    (params.globalReelId || shortcode) &&
+    (!caption || !transcript || views === null || !creatorHandle || !videoUrlHint || durationSec === null)
+  ) {
+    try {
+      const baseQuery = supabase.from('global_reels').select('*');
+      const { data: globalRow } = params.globalReelId
+        ? await baseQuery.eq('id', String(params.globalReelId).trim()).maybeSingle()
+        : await baseQuery.eq('shortcode', shortcode).maybeSingle();
+      if (globalRow && typeof globalRow === 'object') {
+        const gr = globalRow as Record<string, unknown>;
+        if (!shortcode) {
+          shortcode = normalizeShortcodeForViralPattern(gr.shortcode, gr.url || gr.permalink);
+        }
+        if (!sourceUrl && typeof (gr.url || gr.permalink) === 'string') {
+          sourceUrl = String(gr.url || gr.permalink).trim();
+        }
+        if (!caption && typeof gr.caption === 'string') {
+          caption = stripMarkdownPlainText(gr.caption);
+        }
+        if (!transcript && typeof gr.transcript === 'string') {
+          transcript = gr.transcript.trim();
+        }
+        if (views === null) views = toNullableInt(gr.views ?? gr.play_count ?? gr.video_play_count);
+        if (likes === null) likes = toNullableInt(gr.likes ?? gr.like_count);
+        if (comments === null) comments = toNullableInt(gr.comments ?? gr.comment_count);
+        if (durationSec === null) durationSec = toNullablePositiveInt(gr.duration_sec ?? gr.video_duration);
+        if (!creatorHandle && typeof (gr.creator_handle || gr.username || gr.owner_username) === 'string') {
+          creatorHandle = stripLeadingAt(String(gr.creator_handle || gr.username || gr.owner_username).trim());
+        }
+        if (!thumbnailUrl && typeof (gr.thumb_r2_url || gr.r2_thumbnail_url || gr.thumbnail_url) === 'string') {
+          thumbnailUrl = String(gr.thumb_r2_url || gr.r2_thumbnail_url || gr.thumbnail_url).trim();
+        }
+        if (!videoUrlHint && typeof (gr.video_r2_url || gr.video_url) === 'string') {
+          videoUrlHint = String(gr.video_r2_url || gr.video_url).trim();
+        }
+      }
+    } catch {
+      // Optional enrichment failure never blocks manual training
+    }
+  }
+
+  if (!shortcode) {
+    const hashSeed = sourceUrl || caption || creatorHandle || `${cleanProfileId}:${Date.now()}`;
+    shortcode = `manual_${crypto.createHash('sha1').update(hashSeed).digest('hex').slice(0, 14)}`;
+  }
+  if (!sourceUrl) {
+    sourceUrl = buildCanonicalReelPermalink(shortcode);
+  }
+
+  // Optional transcript lookup if missing and URL is present
+  if (!transcript && sourceUrl) {
+    try {
+      const fetchedTranscript = params.fetchTranscriptFn
+        ? await params.fetchTranscriptFn(sourceUrl)
+        : await fetchReelTranscriptForLearning(sourceUrl, {
+            shortcode,
+            supabaseClient: supabase,
+          });
+      if (fetchedTranscript && fetchedTranscript.trim()) {
+        transcript = fetchedTranscript.trim();
+      }
+    } catch {
+      // Proceed with video/thumbnail/caption if transcript lookup fails
+    }
+  }
+
+  const nicheLabel = nonEmptyText(
+    params.pillarNiche || params.primaryNiche,
+    'creator',
+    120
+  );
+  const nicheMeta = buildNicheSearchQueriesAndTags(nicheLabel);
+  const hasTranscript = hasGenuineSpokenTranscript({ transcript, caption: '' });
+
+  // Resolve 3-tier multimodal media (Tier 1 MP4 -> Tier 2 Thumbnail -> Tier 3 Text)
+  const shouldResolveMedia = !params.dissectFn || Boolean(params.resolveMediaFn);
+  let resolvedMedia: ResolvedReelDissectionMedia | null = null;
+  if (shouldResolveMedia) {
+    const mediaResolver = params.resolveMediaFn || resolveReelMediaForDissection;
+    resolvedMedia = await mediaResolver({
+      shortcode,
+      sourceUrl,
+      thumbnailUrl,
+      videoUrlHint,
+      durationSec,
+      hasTranscript,
+      supabaseClient: supabase,
+    });
+    if (resolvedMedia.mediaFallbackReason) {
+      console.warn('[nicheLearner] trainBrainFromReel multimodal media fallback:', {
+        shortcode,
+        analysisSource: resolvedMedia.analysisSource,
+        reason: resolvedMedia.mediaFallbackReason,
+      });
+    }
+    if (durationSec === null && resolvedMedia.resolvedDurationSec) {
+      durationSec = resolvedMedia.resolvedDurationSec;
+    }
+  }
+
+  const analysisSource: NicheDissectionAnalysisSource = resolvedMedia
+    ? resolvedMedia.analysisSource
+    : hasTranscript
+      ? 'transcript_and_caption'
+      : 'caption_only';
+  const mediaFallbackReason = resolvedMedia?.mediaFallbackReason ?? null;
+
+  const syntheticItem: NicheLearningItemRow = {
+    id: `train_${shortcode}`,
+    job_id: 'manual_train_brain',
+    user_id: cleanUserId,
+    profile_id: cleanProfileId,
+    pattern_id: null,
+    source_platform: platform,
+    source_shortcode: shortcode,
+    source_url: sourceUrl,
+    creator_handle: creatorHandle || null,
+    niche_tag: nicheLabel,
+    pillar_niche: nicheLabel,
+    thumbnail_url: thumbnailUrl,
+    views,
+    likes,
+    comments,
+    creator_median_views: 0,
+    outlier_score: null,
+    duration_sec: durationSec,
+    status: 'analyzing',
+    from_cache: false,
+    analysis_source: analysisSource,
+    skip_reason: null,
+    raw_transcript: transcript || null,
+    raw_caption: caption || null,
+    quality_score: null,
+    format_subtype: null,
+    mechanics_json: null,
+    analyzed_at: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  let mechanics: DissectedViralPatternMechanics | null = null;
+  const hasMediaToInspect = Boolean(
+    (resolvedMedia?.videoBuffer && resolvedMedia.videoBuffer.byteLength > 0) ||
+      (resolvedMedia?.thumbnailBuffer && resolvedMedia.thumbnailBuffer.byteLength > 0)
+  );
+  if (hasMediaToInspect || hasTranscript || caption.length >= 20 || params.dissectFn) {
+    try {
+      if (params.dissectFn) {
+        const rawMech = await params.dissectFn({
+          item: syntheticItem,
+          nicheLabel,
+          transcript,
+          caption,
+          analysisSource,
+        });
+        const validated = validateDissectedPattern(rawMech);
+        if (validated.valid && validated.mechanics) {
+          mechanics = validated.mechanics;
+        }
+      } else {
+        const detailed = await runLlmDissectionDetailedForItem({
+          item: syntheticItem,
+          nicheLabel,
+          transcript,
+          caption,
+          analysisSource,
+          media: resolvedMedia,
+          executeFn: params.executeFn,
+          filesApiClient: params.filesApiClient,
+        });
+        if (detailed.mechanics) {
+          mechanics = detailed.mechanics;
+          if (durationSec === null && detailed.observedDurationSec) {
+            durationSec = toNullablePositiveInt(detailed.observedDurationSec);
+          }
+          if (!transcript && detailed.observedTranscript) {
+            transcript = detailed.observedTranscript.trim();
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[nicheLearner] trainBrainFromReel LLM dissection warning, using fallback:', err);
+    } finally {
+      if (resolvedMedia) {
+        resolvedMedia.videoBuffer = null;
+        resolvedMedia.thumbnailBuffer = null;
+      }
+    }
+  } else if (resolvedMedia) {
+    resolvedMedia.videoBuffer = null;
+    resolvedMedia.thumbnailBuffer = null;
+  }
+
+  if (!mechanics) {
+    mechanics = buildFallbackPersonalDissectionMechanics({
+      caption,
+      transcript,
+      creatorHandle,
+      nicheLabel,
+    });
+  }
+  mechanics = ensureGroundedDissectionMechanics(mechanics, { caption, transcript });
+
+  const nowIso = new Date().toISOString();
+  const canonicalFormatCategory =
+    normalizeVideoFormat(mechanics.format_category) ||
+    normalizeVideoFormat(mechanics.format_subtype) ||
+    'talking_head';
+  const normalizedEditingStyle = normalizeEditingStyle(mechanics.editing_style);
+  const normalizedContentArchetype = normalizeContentArchetype(mechanics.content_archetype);
+  const trendTags = Array.from(
+    new Set([
+      'personal_trained',
+      ...(Array.isArray(mechanics.trend_or_style_tags)
+        ? mechanics.trend_or_style_tags
+            .map((t) => nonEmptyText(t, '', 48).toLowerCase())
+            .filter(Boolean)
+        : []),
+    ])
+  ).slice(0, 5);
+
+  const personalRow: Record<string, unknown> = {
+    scope: 'personal',
+    user_id: cleanUserId,
+    profile_id: cleanProfileId,
+    platform,
+    source_shortcode: shortcode,
+    source_url: sourceUrl,
+    creator_handle: creatorHandle || null,
+    thumbnail_url: buildProxiedInstagramThumbnailUrl(thumbnailUrl) || thumbnailUrl,
+    original_niche: nicheLabel,
+    niche_tags: nicheMeta.nicheTags,
+    views,
+    likes,
+    comments,
+    creator_median_views: 0,
+    outlier_score: null,
+    duration_sec: durationSec,
+    duration_bucket: computeDurationBucket(durationSec),
+    analysis_source: analysisSource,
+    ...(mediaFallbackReason ? { media_fallback_reason: nonEmptyText(mediaFallbackReason, '', 120) } : {}),
+    format_category: canonicalFormatCategory,
+    format_subtype: nonEmptyText(mechanics.format_subtype, canonicalFormatCategory, 60),
+    editing_style: normalizedEditingStyle,
+    content_archetype: normalizedContentArchetype,
+    trend_or_style_tags: trendTags,
+    goal: nonEmptyText(mechanics.goal, 'proven_personal_reference', 80),
+    hook_type: nonEmptyText(mechanics.hook_type, 'curiosity_gap', 80),
+    skeleton_title: nonEmptyText(mechanics.skeleton_title, 'Trained Personal Reel Pattern', 160),
+    hook_breakdown: mechanics.hook_breakdown,
+    beats_json: Array.isArray(mechanics.beats_json) ? mechanics.beats_json : [],
+    retention_loops: Array.isArray(mechanics.retention_loops)
+      ? mechanics.retention_loops.map((r) => nonEmptyText(r, '', 200)).filter(Boolean).slice(0, 12)
+      : [],
+    payoff_timestamp: nonEmptyText(mechanics.payoff_timestamp, 'final third', 60),
+    spoken_delivery: mechanics.spoken_delivery,
+    audio_and_sfx: mechanics.audio_and_sfx,
+    visual_packaging: mechanics.visual_packaging,
+    cta_mechanic: mechanics.cta_mechanic,
+    why_it_worked: nonEmptyText(
+      mechanics.why_it_worked,
+      'Manually added to personal Creator Brain.',
+      600
+    ),
+    how_to_adapt_to_any_niche: nonEmptyText(
+      mechanics.how_to_adapt_to_any_niche,
+      'Adapt hook structure and pacing beats to your active pillar.',
+      600
+    ),
+    raw_transcript: transcript || null,
+    raw_caption: caption || null,
+    quality_score: Math.max(8, clampQualityScore(mechanics.quality_score, 8)),
+    is_active: true,
+    analyzed_at: nowIso,
+    updated_at: nowIso,
+  };
+
+  // Deterministic 2-step lookup -> update/insert keyed by (scope='personal', user_id, profile_id, source_shortcode)
+  const { data: existing, error: lookupErr } = await supabase
+    .from('viral_patterns')
+    .select('id')
+    .eq('scope', 'personal')
+    .eq('user_id', cleanUserId)
+    .eq('profile_id', cleanProfileId)
+    .eq('source_shortcode', shortcode)
+    .maybeSingle();
+
+  if (lookupErr) {
+    return {
+      ok: false,
+      patternId: null,
+      shortcode,
+      personalWinnersCount: 0,
+      alreadyTrained: false,
+      error: `Personal pattern lookup failed: ${lookupErr.message}`,
+    };
+  }
+
+  let patternId: string | null = null;
+  let alreadyTrained = false;
+
+  if (existing?.id) {
+    alreadyTrained = true;
+    const { result: updRes } = await writeViralPatternWithSchemaFallback(
+      { durationSec, analysisSource },
+      async ({ durationBucket, analysisSource: resolvedSource }) =>
+        supabase
+          .from('viral_patterns')
+          .update(
+            finalizeViralPatternWritePayload(personalRow, {
+              durationBucket,
+              analysisSource: resolvedSource,
+            })
+          )
+          .eq('id', existing.id)
+          .select('id')
+          .single()
+    );
+    if (updRes.error) {
+      return {
+        ok: false,
+        patternId: null,
+        shortcode,
+        personalWinnersCount: 0,
+        alreadyTrained: true,
+        error: `Personal pattern update failed: ${updRes.error.message}`,
+      };
+    }
+    patternId = String((updRes.data as { id?: string } | null)?.id || existing.id);
+  } else {
+    const { result: insRes, resolvedAnalysisSource } = await writeViralPatternWithSchemaFallback(
+      { durationSec, analysisSource },
+      async ({ durationBucket, analysisSource: resolvedSource }) =>
+        supabase
+          .from('viral_patterns')
+          .insert(
+            finalizeViralPatternWritePayload(personalRow, {
+              durationBucket,
+              analysisSource: resolvedSource,
+            })
+          )
+          .select('id')
+          .single()
+    );
+
+    if (!insRes.error && (insRes.data as { id?: string } | null)?.id) {
+      patternId = String((insRes.data as { id?: string }).id);
+    } else if (insRes.error && isUniqueViolationError(insRes.error)) {
+      alreadyTrained = true;
+      const { data: raced } = await supabase
+        .from('viral_patterns')
+        .select('id')
+        .eq('scope', 'personal')
+        .eq('user_id', cleanUserId)
+        .eq('profile_id', cleanProfileId)
+        .eq('source_shortcode', shortcode)
+        .maybeSingle();
+      if (raced?.id) {
+        const { result: racedUpd } = await writeViralPatternWithSchemaFallback(
+          { durationSec, analysisSource: resolvedAnalysisSource },
+          async ({ durationBucket, analysisSource: resolvedSource }) =>
+            supabase
+              .from('viral_patterns')
+              .update(
+                finalizeViralPatternWritePayload(personalRow, {
+                  durationBucket,
+                  analysisSource: resolvedSource,
+                })
+              )
+              .eq('id', raced.id)
+              .select('id')
+              .single()
+        );
+        if (racedUpd.error) {
+          return {
+            ok: false,
+            patternId: null,
+            shortcode,
+            personalWinnersCount: 0,
+            alreadyTrained: true,
+            error: `Personal pattern race update failed: ${racedUpd.error.message}`,
+          };
+        }
+        patternId = String((racedUpd.data as { id?: string } | null)?.id || raced.id);
+      }
+    } else if (insRes.error) {
+      return {
+        ok: false,
+        patternId: null,
+        shortcode,
+        personalWinnersCount: 0,
+        alreadyTrained: false,
+        error: `Personal pattern insert failed: ${insRes.error.message}`,
+      };
+    }
+  }
+
+  // Immediately invalidate Creator Brain cache for this profile
+  invalidateBrainCache(cleanUserId, cleanProfileId);
+
+  // Query live personal winners count for this profile
+  let personalWinnersCount = 1;
+  try {
+    const { count, data: countRows } = await supabase
+      .from('viral_patterns')
+      .select('id', { count: 'exact' })
+      .eq('scope', 'personal')
+      .eq('user_id', cleanUserId)
+      .eq('profile_id', cleanProfileId)
+      .eq('is_active', true);
+    if (typeof count === 'number') {
+      personalWinnersCount = count;
+    } else if (Array.isArray(countRows)) {
+      personalWinnersCount = countRows.length;
+    }
+  } catch {
+    // Non-fatal; fallback to 1
+  }
+
+  return {
+    ok: true,
+    patternId,
+    shortcode,
+    personalWinnersCount,
+    alreadyTrained,
+    analysisSource,
+  };
+}
+
+/**
+ * Returns all active personal-trained Reel shortcodes for `(userId, profileId)`.
+ */
+export async function getTrainedShortcodesForProfile(
+  userId: string,
+  profileId: string,
+  supabaseClient?: SupabaseClient | null
+): Promise<string[]> {
+  const supabase = getServiceSupabase(supabaseClient);
+  const cleanUserId = String(userId || '').trim();
+  const cleanProfileId = String(profileId || 'profile-primary').trim() || 'profile-primary';
+  if (!supabase || !cleanUserId) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from('viral_patterns')
+      .select('source_shortcode')
+      .eq('scope', 'personal')
+      .eq('user_id', cleanUserId)
+      .eq('profile_id', cleanProfileId)
+      .eq('is_active', true)
+      .limit(200);
+    if (error || !Array.isArray(data)) return [];
+    const out = new Set<string>();
+    for (const row of data as Array<{ source_shortcode?: unknown }>) {
+      const code = typeof row?.source_shortcode === 'string' ? row.source_shortcode.trim() : '';
+      if (code) out.add(code);
+    }
+    return Array.from(out);
+  } catch {
+    return [];
+  }
+}
+

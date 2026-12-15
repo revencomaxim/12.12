@@ -157,6 +157,9 @@ export interface CreatorPersonalization {
     viralPatternMode?: ViralPatternMode;
     autoReferencePulseWinners: boolean;
     defaultStartPage: DefaultStartPageId;
+    dislikedFormats?: string[];
+    dislikedStyles?: string[];
+    dislikedArchetypes?: string[];
   };
 }
 
@@ -173,6 +176,8 @@ export interface CreatorProfileRecord {
   name: string;
   instagramHandle: string;
   niche: string;
+  secondaryNiches?: string[];
+  nicheAllocationMode?: 'weighted' | 'balanced';
   brandIdentity: BrandIdentityProfile;
   personalHelperName: string;
   voiceDna: VoiceDnaProfile | null;
@@ -180,6 +185,9 @@ export interface CreatorProfileRecord {
   radarProfile: CreatorProfileRadarSnapshot | null;
   provenWinners?: PersonalWinnerRecord[];
   activeStyleId?: string;
+  dislikedFormats?: string[];
+  dislikedStyles?: string[];
+  dislikedArchetypes?: string[];
   personalization: CreatorPersonalization;
   createdAt: string;
   updatedAt: string;

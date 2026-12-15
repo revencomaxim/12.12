@@ -11,6 +11,7 @@ import type {
   WebCitation,
 } from '../types/aiBoard.ts';
 import type { ReasoningLevel } from '../types/script.ts';
+import type { BrainPreferenceProposal } from '../constants/brainPreferences.ts';
 
 export interface PersistedAgentMessage {
   id: string;
@@ -22,6 +23,9 @@ export interface PersistedAgentMessage {
   steps?: CopilotAgentStepEvent[];
   mutations?: CopilotStructuredMutation[];
   pendingConfirmations?: CopilotPendingConfirmation[];
+  proposedPreferences?: BrainPreferenceProposal[];
+  committedPreferences?: BrainPreferenceProposal[];
+  preferenceCardState?: 'pending' | 'saved' | 'dismissed' | 'undone';
   citations?: WebCitation[];
   discoveredVideos?: ReferenceVideoItem[];
   resolvedContextMode?: 'discovery' | 'workspace';
@@ -130,6 +134,13 @@ export function sanitizeThreadForStorage(thread: PersistedAgentThread): Persiste
       ...(m.mutations?.length ? { mutations: m.mutations } : {}),
       ...(m.citations?.length ? { citations: m.citations.slice(0, 8) } : {}),
       ...(m.discoveredVideos?.length ? { discoveredVideos: m.discoveredVideos.slice(0, 8) } : {}),
+      ...(m.proposedPreferences?.length
+        ? { proposedPreferences: m.proposedPreferences.slice(0, 3) }
+        : {}),
+      ...(m.committedPreferences?.length
+        ? { committedPreferences: m.committedPreferences.slice(0, 5) }
+        : {}),
+      ...(m.preferenceCardState ? { preferenceCardState: m.preferenceCardState } : {}),
       ...(m.resolvedContextMode ? { resolvedContextMode: m.resolvedContextMode } : {}),
       ...(m.wasStopped ? { wasStopped: true } : {}),
       createdAt: m.createdAt || new Date().toISOString(),

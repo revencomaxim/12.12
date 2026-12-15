@@ -120,6 +120,9 @@ import {
   AgentShareModal,
 } from './AgentModals';
 import { AiBoardCanvas } from './AiBoardCanvas';
+import type { CreatorPersonalization } from '../types/creatorPersonalization';
+import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
+import type { UpdatedBrainPreferencesPayload } from '../constants/brainPreferences';
 import { AiBoardContentStudioView } from './AiBoardContentStudioView';
 import { AiBoardFoldersWheel } from './AiBoardFoldersWheel';
 import { AiBoardLibraryDock } from './AiBoardLibraryDock';
@@ -255,6 +258,14 @@ interface AiBoardWorkspaceViewProps {
   userDisplayName?: string | null;
   onOpenContentStudio?: (seed?: { title: string; content: string }) => void;
   onRetryInspirationAnalysis?: () => void;
+  activeProfileId?: string;
+  activeProfileName?: string;
+  activePersonalization?: CreatorPersonalization | null;
+  creatorMemory?: CreatorMemoryStore | null;
+  onApplyBrainPreferencesUpdate?: (
+    profileId: string,
+    updated: UpdatedBrainPreferencesPayload
+  ) => void;
 }
 
 export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
@@ -347,6 +358,11 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
   userDisplayName = null,
   onOpenContentStudio,
   onRetryInspirationAnalysis,
+  activeProfileId,
+  activeProfileName,
+  activePersonalization,
+  creatorMemory,
+  onApplyBrainPreferencesUpdate,
 }) => {
   const { language } = useLanguage();
   const [localSection, setLocalSection] = useState<BoardWorkspaceSection>('canvas');
@@ -2292,6 +2308,11 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 vaultItems,
               })}
               cameraGear={cameraGear}
+              activeProfileId={activeProfileId}
+              activeProfileName={activeProfileName}
+              activePersonalization={activePersonalization}
+              creatorMemory={creatorMemory}
+              onApplyBrainPreferencesUpdate={onApplyBrainPreferencesUpdate}
               onStartFilmingFromReadyPost={onStartFilmingFromReadyPost}
               externalMobileTabRequest={externalMobileTabRequest}
               onConsumeExternalMobileTabRequest={onConsumeExternalMobileTabRequest}

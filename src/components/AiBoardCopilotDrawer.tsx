@@ -184,6 +184,14 @@ import {
 } from '../utils/creatorNervousSystem';
 import type { CanonicalWorkspaceSnapshot } from '../utils/agentWorkspaceSnapshot';
 import type { CreatorPersonalization } from '../types/creatorPersonalization';
+import type {
+  BrainPreferenceProposal,
+  UpdatedBrainPreferencesPayload,
+} from '../constants/brainPreferences';
+import {
+  BrainPreferenceConfirmCard,
+  type BrainPreferenceCardState,
+} from './BrainPreferenceConfirmCard';
 
 interface CopilotMessage {
   id: string;
@@ -198,6 +206,9 @@ interface CopilotMessage {
   mutations?: CopilotStructuredMutation[];
   pendingConfirmations?: CopilotPendingConfirmation[];
   resolvedConfirmations?: Record<string, 'confirmed' | 'cancelled'>;
+  proposedPreferences?: BrainPreferenceProposal[];
+  committedPreferences?: BrainPreferenceProposal[];
+  preferenceCardState?: BrainPreferenceCardState;
   nextMoveChips?: NextMoveActionChip[];
   retrySearchChips?: VideoSearchRetryChip[];
   isErrorOrFallback?: boolean;
@@ -227,6 +238,11 @@ interface AiBoardCopilotDrawerProps {
   cameraGear?: string;
   userId?: string;
   activeProfileId?: string;
+  activeProfileName?: string;
+  onApplyBrainPreferencesUpdate?: (
+    profileId: string,
+    updated: UpdatedBrainPreferencesPayload
+  ) => void;
   activeViewContext?: CopilotActiveViewContext | null;
   brands?: BrandProfile[];
   onSelectBrand?: (brandId: string) => void;
@@ -325,6 +341,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   cameraGear = '',
   userId = 'guest',
   activeProfileId = 'default',
+  activeProfileName,
+  onApplyBrainPreferencesUpdate,
   activeViewContext = null,
   brands = [],
   onSelectBrand,
@@ -1533,6 +1551,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
       steps?: CopilotAgentStepEvent[];
       mutations?: CopilotStructuredMutation[];
       pendingConfirmations?: CopilotPendingConfirmation[];
+      proposedPreferences?: BrainPreferenceProposal[];
+      committedPreferences?: BrainPreferenceProposal[];
+      updatedPreferences?: UpdatedBrainPreferencesPayload;
       nextMoveChips?: NextMoveActionChip[];
       retrySearchChips?: VideoSearchRetryChip[];
       isErrorOrFallback?: boolean;
@@ -1549,6 +1570,14 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     }) => {
       if (typeof data.rollingSummary === 'string') {
         setRollingSummary(data.rollingSummary);
+      }
+
+      if (data.updatedPreferences && onApplyBrainPreferencesUpdate) {
+        try {
+          onApplyBrainPreferencesUpdate(activeProfileId, data.updatedPreferences);
+        } catch (cbErr) {
+          console.warn('[copilot] onApplyBrainPreferencesUpdate failed:', cbErr);
+        }
       }
 
       if (
@@ -1598,53 +1627,82 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         cleanReply ||
         'Could not complete the response cleanly on this pass. Please try rephrasing or narrowing your prompt.';
 
+      const committedViaText =
+        Array.isArray(data.committedPreferences) && data.committedPreferences.length > 0;
       setMessages((prev) =>
-        prev.map((m) =>
-          m.id === streamAssistantId
-            ? {
-                ...m,
-                text: safeFinalText,
-                isStreaming: false,
-                ...(replyMissingOrFallback ? { isErrorOrFallback: true } : {}),
-                ...(data.videoSearchZeroResults ? { videoSearchZeroResults: true } : {}),
-                steps: Array.isArray(data.steps) ? data.steps : m.steps,
-                ...(Array.isArray(data.mutations) && data.mutations.length > 0
-                  ? { mutations: data.mutations }
-                  : {}),
-                ...(Array.isArray(data.pendingConfirmations) &&
-                data.pendingConfirmations.length > 0
-                  ? { pendingConfirmations: data.pendingConfirmations }
-                  : {}),
-                ...(Array.isArray(data.nextMoveChips) && data.nextMoveChips.length > 0
-                  ? { nextMoveChips: data.nextMoveChips }
-                  : {}),
-                ...(Array.isArray(data.retrySearchChips) && data.retrySearchChips.length > 0
-                  ? { retrySearchChips: data.retrySearchChips }
-                  : {}),
-                ...(undoInfo?.undoSnapshotId
-                  ? {
-                      undoSnapshotId: undoInfo.undoSnapshotId,
-                      undoLabel: undoInfo.undoLabel || 'Undo AI Edit',
-                    }
-                  : {}),
-                ...(Array.isArray(data.discoveredVideos) && data.discoveredVideos.length > 0
-                  ? { discoveredVideos: data.discoveredVideos }
-                  : {}),
-                ...(Array.isArray(data.citations) && data.citations.length > 0
-                  ? { citations: data.citations }
-                  : {}),
-                ...(Array.isArray(data.actions) && data.actions.length > 0
-                  ? { executedActions: data.actions }
-                  : {}),
-                ...(Array.isArray(data.actions_executed) && data.actions_executed.length > 0
-                  ? { actionsExecuted: data.actions_executed }
-                  : {}),
-                ...(data.brainstormBrief ? { brainstormBrief: data.brainstormBrief } : {}),
-                ...(data.structuredScript ? { structuredScript: data.structuredScript } : {}),
-                ...(data.reasoningIntent ? { reasoningIntent: data.reasoningIntent } : {}),
-              }
-            : m
-        )
+        prev.map((m) => {
+          if (m.id === streamAssistantId) {
+            return {
+              ...m,
+              text: safeFinalText,
+              isStreaming: false,
+              ...(replyMissingOrFallback ? { isErrorOrFallback: true } : {}),
+              ...(data.videoSearchZeroResults ? { videoSearchZeroResults: true } : {}),
+              steps: Array.isArray(data.steps) ? data.steps : m.steps,
+              ...(Array.isArray(data.mutations) && data.mutations.length > 0
+                ? { mutations: data.mutations }
+                : {}),
+              ...(Array.isArray(data.pendingConfirmations) &&
+              data.pendingConfirmations.length > 0
+                ? { pendingConfirmations: data.pendingConfirmations }
+                : {}),
+              ...(Array.isArray(data.proposedPreferences) && data.proposedPreferences.length > 0
+                ? {
+                    proposedPreferences: data.proposedPreferences,
+                    preferenceCardState: 'pending' as BrainPreferenceCardState,
+                  }
+                : {}),
+              ...(committedViaText
+                ? {
+                    committedPreferences: data.committedPreferences,
+                    preferenceCardState: 'saved' as BrainPreferenceCardState,
+                  }
+                : {}),
+              ...(Array.isArray(data.nextMoveChips) && data.nextMoveChips.length > 0
+                ? { nextMoveChips: data.nextMoveChips }
+                : {}),
+              ...(Array.isArray(data.retrySearchChips) && data.retrySearchChips.length > 0
+                ? { retrySearchChips: data.retrySearchChips }
+                : {}),
+              ...(undoInfo?.undoSnapshotId
+                ? {
+                    undoSnapshotId: undoInfo.undoSnapshotId,
+                    undoLabel: undoInfo.undoLabel || 'Undo AI Edit',
+                  }
+                : {}),
+              ...(Array.isArray(data.discoveredVideos) && data.discoveredVideos.length > 0
+                ? { discoveredVideos: data.discoveredVideos }
+                : {}),
+              ...(Array.isArray(data.citations) && data.citations.length > 0
+                ? { citations: data.citations }
+                : {}),
+              ...(Array.isArray(data.actions) && data.actions.length > 0
+                ? { executedActions: data.actions }
+                : {}),
+              ...(Array.isArray(data.actions_executed) && data.actions_executed.length > 0
+                ? { actionsExecuted: data.actions_executed }
+                : {}),
+              ...(data.brainstormBrief ? { brainstormBrief: data.brainstormBrief } : {}),
+              ...(data.structuredScript ? { structuredScript: data.structuredScript } : {}),
+              ...(data.reasoningIntent ? { reasoningIntent: data.reasoningIntent } : {}),
+            };
+          }
+          // If the user just confirmed pending proposals via text ("Yes, save it"), resolve the prior pending card
+          if (
+            committedViaText &&
+            m.role === 'assistant' &&
+            Array.isArray(m.proposedPreferences) &&
+            m.proposedPreferences.length > 0 &&
+            (!m.preferenceCardState || m.preferenceCardState === 'pending')
+          ) {
+            return {
+              ...m,
+              preferenceCardState: 'saved' as BrainPreferenceCardState,
+              committedPreferences: data.committedPreferences,
+            };
+          }
+          return m;
+        })
       );
 
       // Silently generate a concise 3-5 word thread title once per thread on first assistant reply
@@ -1774,6 +1832,20 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           creatorProfile: creatorProfile || undefined,
           creatorMemory:
             resolvedTurnIntent.mode === 'workspace' ? creatorMemory || undefined : undefined,
+          ...((): { pendingPreferenceProposals?: BrainPreferenceProposal[] } => {
+            const latestPending = [...messages]
+              .reverse()
+              .find(
+                (m) =>
+                  m.role === 'assistant' &&
+                  Array.isArray(m.proposedPreferences) &&
+                  m.proposedPreferences.length > 0 &&
+                  (!m.preferenceCardState || m.preferenceCardState === 'pending')
+              );
+            return latestPending?.proposedPreferences?.length
+              ? { pendingPreferenceProposals: latestPending.proposedPreferences }
+              : {};
+          })(),
           ...(creatorNervousSystemPrompt ? { creatorNervousSystemPrompt } : {}),
           ...(referenceFormatFidelityPrompt && resolvedTurnIntent.mode === 'workspace'
             ? { referenceFormatFidelityPrompt }
@@ -1890,6 +1962,9 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           steps?: CopilotAgentStepEvent[];
           mutations?: CopilotStructuredMutation[];
           pendingConfirmations?: CopilotPendingConfirmation[];
+          proposedPreferences?: BrainPreferenceProposal[];
+          committedPreferences?: BrainPreferenceProposal[];
+          updatedPreferences?: UpdatedBrainPreferencesPayload;
           nextMoveChips?: NextMoveActionChip[];
           rollingSummary?: string;
           discoveredVideos?: ReferenceVideoItem[];
@@ -3253,6 +3328,73 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                         })}
                       </div>
                     )}
+
+                    {/* Set 4: Inline Confirm-to-Save Creator Brain Preference Card */}
+                    {msg.role === 'assistant' &&
+                      ((msg.proposedPreferences && msg.proposedPreferences.length > 0) ||
+                        (msg.committedPreferences && msg.committedPreferences.length > 0)) && (
+                        <BrainPreferenceConfirmCard
+                          profileId={activeProfileId}
+                          profileName={
+                            activeProfileName ||
+                            creatorProfile?.brandIdentity?.brandName ||
+                            activeBrand?.name ||
+                            'Creator Studio'
+                          }
+                          proposals={msg.proposedPreferences || []}
+                          committedProposals={msg.committedPreferences}
+                          cardState={msg.preferenceCardState}
+                          clientBaseline={{
+                            tabooWords: activePersonalization?.identityVoice?.tabooWords || [],
+                            dislikedFormats:
+                              activePersonalization?.aiWorkspace?.dislikedFormats || [],
+                            dislikedStyles:
+                              activePersonalization?.aiWorkspace?.dislikedStyles || [],
+                            dislikedArchetypes:
+                              activePersonalization?.aiWorkspace?.dislikedArchetypes || [],
+                            creatorMemory: creatorMemory || undefined,
+                          }}
+                          onCommitSuccess={(updated, savedItems) => {
+                            onApplyBrainPreferencesUpdate?.(activeProfileId, updated);
+                            setMessages((prev) =>
+                              prev.map((m) =>
+                                m.id === msg.id
+                                  ? {
+                                      ...m,
+                                      committedPreferences: savedItems,
+                                      preferenceCardState: 'saved',
+                                    }
+                                  : m
+                              )
+                            );
+                          }}
+                          onUndoSuccess={(updated) => {
+                            onApplyBrainPreferencesUpdate?.(activeProfileId, updated);
+                            setMessages((prev) =>
+                              prev.map((m) =>
+                                m.id === msg.id
+                                  ? {
+                                      ...m,
+                                      preferenceCardState: 'undone',
+                                    }
+                                  : m
+                              )
+                            );
+                          }}
+                          onDismiss={() => {
+                            setMessages((prev) =>
+                              prev.map((m) =>
+                                m.id === msg.id
+                                  ? {
+                                      ...m,
+                                      preferenceCardState: 'dismissed',
+                                    }
+                                  : m
+                              )
+                            );
+                          }}
+                        />
+                      )}
 
                     {/* 1-Click Refined Search Chips (shown when live video search found 0 verified matches) */}
                     {msg.role === 'assistant' &&

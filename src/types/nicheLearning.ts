@@ -1,4 +1,9 @@
 import { stripMarkdownPlainText } from '../utils/markdownDisplay.ts';
+import {
+  normalizeContentArchetype,
+  normalizeEditingStyle,
+  normalizeVideoFormat,
+} from '../constants/videoTaxonomy.ts';
 
 export type ViralPatternMode = 'respect_debate' | 'strict_lock' | 'full_viral_remix';
 
@@ -47,6 +52,142 @@ export type NicheLearningItemStatus =
 
 export type ViralPatternScope = 'global' | 'personal';
 
+export type NicheAllocationMode = 'weighted' | 'balanced';
+
+export const DEFAULT_NICHE_ALLOCATION_MODE: NicheAllocationMode = 'weighted';
+export const MAX_SECONDARY_NICHES = 3;
+
+export interface NichePillarQuota {
+  niche: string;
+  isPrimary: boolean;
+  quota: number;
+}
+
+export interface NichePillarBreakdown {
+  niche: string;
+  videoCount: number;
+  topFormats: string[];
+  winningHooks: string[];
+  angleNotes: string;
+}
+
+export function normalizeNicheAllocationMode(raw: unknown): NicheAllocationMode {
+  return raw === 'balanced' ? 'balanced' : 'weighted';
+}
+
+export function sanitizeSecondaryNiches(
+  raw: unknown,
+  primaryNiche?: string | null,
+  maxCount = MAX_SECONDARY_NICHES
+): string[] {
+  const limit = Math.max(0, Math.min(MAX_SECONDARY_NICHES, Math.floor(maxCount)));
+  if (limit === 0) return [];
+  const primaryKey = stripMarkdownPlainText(String(primaryNiche || ''))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+  const items: unknown[] = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split(',')
+      : [];
+
+  const out: string[] = [];
+  const seen = new Set<string>();
+  if (primaryKey) seen.add(primaryKey);
+
+  for (const entry of items) {
+    if (typeof entry !== 'string') continue;
+    const cleaned = stripMarkdownPlainText(entry).replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+    if (out.length >= limit) break;
+  }
+
+  return out;
+}
+
+/**
+ * Deterministic multi-niche 30-video quota calculator.
+ * Deduplicates and caps to 1 primary + up to 3 secondary niches (max 4 total).
+ * Exact splits for totalTarget = 30:
+ *   1 niche:  weighted [30],          balanced [30]
+ *   2 niches: weighted [20, 10],      balanced [15, 15]
+ *   3 niches: weighted [14, 8, 8],    balanced [10, 10, 10]
+ *   4 niches: weighted [12, 6, 6, 6], balanced [8, 8, 7, 7]
+ */
+export function computeNicheQuotas(
+  primaryNiche: string,
+  secondaryNiches: readonly string[] = [],
+  mode: NicheAllocationMode | string | null = DEFAULT_NICHE_ALLOCATION_MODE,
+  totalTarget = 30
+): NichePillarQuota[] {
+  const cleanPrimary = stripMarkdownPlainText(String(primaryNiche || ''))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140);
+  const cleanSecondaries = sanitizeSecondaryNiches(secondaryNiches, cleanPrimary, MAX_SECONDARY_NICHES);
+
+  const pillars: Array<{ niche: string; isPrimary: boolean }> = [];
+  if (cleanPrimary) {
+    pillars.push({ niche: cleanPrimary, isPrimary: true });
+    for (const sec of cleanSecondaries) {
+      pillars.push({ niche: sec, isPrimary: false });
+    }
+  } else if (cleanSecondaries.length > 0) {
+    cleanSecondaries.forEach((sec, idx) => {
+      pillars.push({ niche: sec, isPrimary: idx === 0 });
+    });
+  }
+
+  if (pillars.length === 0) return [];
+
+  const target = Math.max(1, Math.round(Number(totalTarget) || 30));
+  const resolvedMode = normalizeNicheAllocationMode(mode);
+  const count = pillars.length;
+
+  let quotas: number[];
+  if (count === 1) {
+    quotas = [target];
+  } else if (resolvedMode === 'weighted') {
+    if (target === 30) {
+      if (count === 2) quotas = [20, 10];
+      else if (count === 3) quotas = [14, 8, 8];
+      else quotas = [12, 6, 6, 6];
+    } else {
+      // Weighted primary-first ratio matching 20/10 (2:1), 14/8/8 (7:4:4), 12/6/6/6 (2:1:1:1)
+      const weights = count === 2 ? [2, 1] : count === 3 ? [7, 4, 4] : [2, 1, 1, 1];
+      const weightSum = weights.reduce((a, b) => a + b, 0);
+      quotas = weights.map((w) => Math.floor((target * w) / weightSum));
+      let remainder = target - quotas.reduce((a, b) => a + b, 0);
+      for (let i = 0; remainder > 0; i = (i + 1) % count) {
+        quotas[i] += 1;
+        remainder -= 1;
+      }
+    }
+  } else {
+    const base = Math.floor(target / count);
+    let remainder = target - base * count;
+    quotas = pillars.map(() => {
+      if (remainder > 0) {
+        remainder -= 1;
+        return base + 1;
+      }
+      return base;
+    });
+  }
+
+  return pillars.map((pillar, idx) => ({
+    niche: pillar.niche,
+    isPrimary: pillar.isPrimary,
+    quota: quotas[idx] ?? 0,
+  }));
+}
+
 export interface ViralPatternHookBreakdown {
   spoken_line_pattern: string;
   on_screen_text_pattern: string;
@@ -92,6 +233,8 @@ export interface ViralPatternCtaMechanic {
 export interface DissectedViralPatternMechanics {
   format_category: string;
   format_subtype: string;
+  editing_style?: string | null;
+  content_archetype?: string | null;
   trend_or_style_tags: string[];
   goal: string;
   hook_type: string;
@@ -142,6 +285,9 @@ export interface NicheLearningJobRow {
   profile_id: string;
   user_email?: string | null;
   niche_label: string;
+  secondary_niches?: string[];
+  niche_allocation_mode?: NicheAllocationMode;
+  niche_quotas?: NichePillarQuota[] | Record<string, number> | null;
   niche_tags: string[];
   search_queries: string[];
   status: NicheLearningJobStatus;
@@ -184,6 +330,9 @@ export interface NicheLearningItemRow {
   mechanics_json: DissectedViralPatternMechanics | null;
   quality_score: number | null;
   format_subtype: string | null;
+  niche_tag?: string | null;
+  pillar_niche?: string | null;
+  analyzed_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -228,6 +377,9 @@ export interface UserNichePlaybookRow {
     pattern: string;
   }>;
   anti_patterns: string[];
+  secondary_niches?: string[];
+  niche_allocation_mode?: NicheAllocationMode;
+  pillar_breakdowns?: NichePillarBreakdown[];
   synthesized_at: string;
   updated_at: string;
 }
@@ -524,10 +676,22 @@ export function validateDissectedPattern(raw: unknown): DissectedPatternValidati
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
 
+  const normalizedFormatCategory =
+    normalizeVideoFormat(cleanPlain(obj.format_category, 80)) ||
+    normalizeVideoFormat(formatSubtypeRaw) ||
+    'talking_head';
+  const normalizedEditingStyle = normalizeEditingStyle(cleanPlain(obj.editing_style, 80));
+  const normalizedContentArchetype = normalizeContentArchetype(cleanPlain(obj.content_archetype, 80));
+  const normalizedTrendTags = Array.from(
+    new Set(cleanStringList(obj.trend_or_style_tags, 8, 48).map((tag) => tag.toLowerCase()))
+  ).slice(0, 5);
+
   const mechanics: DissectedViralPatternMechanics = {
-    format_category: cleanPlain(obj.format_category, 60) || 'short_form_video',
-    format_subtype: formatSubtypeRaw || 'talking_head',
-    trend_or_style_tags: cleanStringList(obj.trend_or_style_tags, 8, 48),
+    format_category: normalizedFormatCategory,
+    format_subtype: formatSubtypeRaw || normalizedFormatCategory || 'talking_head',
+    editing_style: normalizedEditingStyle,
+    content_archetype: normalizedContentArchetype,
+    trend_or_style_tags: normalizedTrendTags,
     goal: cleanPlain(obj.goal, 80) || 'reach_and_saves',
     hook_type: cleanPlain(obj.hook_type, 80) || 'curiosity_gap',
     skeleton_title: cleanPlain(obj.skeleton_title, 160) || 'High-Retention Short-Form Blueprint',

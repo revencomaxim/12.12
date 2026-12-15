@@ -42,7 +42,12 @@ import {
   normalizePersonalWinnersList,
   type PersonalWinnerRecord,
 } from './personalWinnersUtils.ts';
-import { normalizeViralPatternMode } from '../types/nicheLearning.ts';
+import {
+  MAX_SECONDARY_NICHES,
+  normalizeNicheAllocationMode,
+  normalizeViralPatternMode,
+  sanitizeSecondaryNiches,
+} from '../types/nicheLearning.ts';
 
 export const CREATOR_PROFILES_STORAGE_KEY = 'youtumax_creator_profiles_v1';
 export const ACTIVE_PROFILE_ID_STORAGE_KEY = 'youtumax_active_profile_id_v1';
@@ -401,6 +406,15 @@ export function hydratePersonalization(
           ? aiWs.autoReferencePulseWinners
           : true,
       defaultStartPage,
+      ...(Array.isArray(aiWs.dislikedFormats)
+        ? { dislikedFormats: sanitizeTabooWords(aiWs.dislikedFormats).slice(0, 20) }
+        : {}),
+      ...(Array.isArray(aiWs.dislikedStyles)
+        ? { dislikedStyles: sanitizeTabooWords(aiWs.dislikedStyles).slice(0, 20) }
+        : {}),
+      ...(Array.isArray(aiWs.dislikedArchetypes)
+        ? { dislikedArchetypes: sanitizeTabooWords(aiWs.dislikedArchetypes).slice(0, 20) }
+        : {}),
     },
   };
 }
@@ -539,11 +553,36 @@ export function hydrateCreatorProfileRecord(
     personalization.identityVoice?.tabooWords
   );
 
+  const secondaryNiches = sanitizeSecondaryNiches(
+    obj.secondaryNiches,
+    niche,
+    MAX_SECONDARY_NICHES
+  );
+  const nicheAllocationMode = normalizeNicheAllocationMode(obj.nicheAllocationMode);
+
+  const dislikedFormats = sanitizeTabooWords(
+    Array.isArray(obj.dislikedFormats)
+      ? obj.dislikedFormats
+      : personalization.aiWorkspace.dislikedFormats
+  ).slice(0, 20);
+  const dislikedStyles = sanitizeTabooWords(
+    Array.isArray(obj.dislikedStyles)
+      ? obj.dislikedStyles
+      : personalization.aiWorkspace.dislikedStyles
+  ).slice(0, 20);
+  const dislikedArchetypes = sanitizeTabooWords(
+    Array.isArray(obj.dislikedArchetypes)
+      ? obj.dislikedArchetypes
+      : personalization.aiWorkspace.dislikedArchetypes
+  ).slice(0, 20);
+
   return {
     id,
     name,
     instagramHandle: cleanHandle,
     niche,
+    secondaryNiches,
+    nicheAllocationMode,
     brandIdentity,
     personalHelperName,
     voiceDna,
@@ -551,7 +590,18 @@ export function hydrateCreatorProfileRecord(
     radarProfile,
     ...(provenWinners.length > 0 ? { provenWinners } : {}),
     ...(activeStyleId ? { activeStyleId } : {}),
-    personalization,
+    ...(dislikedFormats.length > 0 ? { dislikedFormats } : {}),
+    ...(dislikedStyles.length > 0 ? { dislikedStyles } : {}),
+    ...(dislikedArchetypes.length > 0 ? { dislikedArchetypes } : {}),
+    personalization: {
+      ...personalization,
+      aiWorkspace: {
+        ...personalization.aiWorkspace,
+        ...(dislikedFormats.length > 0 ? { dislikedFormats } : {}),
+        ...(dislikedStyles.length > 0 ? { dislikedStyles } : {}),
+        ...(dislikedArchetypes.length > 0 ? { dislikedArchetypes } : {}),
+      },
+    },
     createdAt: clampStr(obj.createdAt, 64) || nowIso,
     updatedAt: clampStr(obj.updatedAt, 64) || nowIso,
   };

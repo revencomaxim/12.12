@@ -153,6 +153,9 @@ import {
 } from '../utils/mediaCompressionUtils';
 import type { RightDockPanelKind } from './AgentDiscoveryPanels';
 import { AiBoardChatNode } from './AiBoardChatNode';
+import type { CreatorPersonalization } from '../types/creatorPersonalization';
+import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
+import type { UpdatedBrainPreferencesPayload } from '../constants/brainPreferences';
 import {
   AiBoardMobileSegmentedBar,
   AiBoardMobileView,
@@ -231,6 +234,14 @@ interface AiBoardCanvasProps {
   externalSearchToggleRequest?: number;
   bottomLeftSlot?: React.ReactNode;
   bottomRightSlot?: React.ReactNode;
+  activeProfileId?: string;
+  activeProfileName?: string;
+  activePersonalization?: CreatorPersonalization | null;
+  creatorMemory?: CreatorMemoryStore | null;
+  onApplyBrainPreferencesUpdate?: (
+    profileId: string,
+    updated: UpdatedBrainPreferencesPayload
+  ) => void;
 }
 
 type InteractionMode = 'select' | 'pan';
@@ -503,6 +514,11 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
   externalSearchToggleRequest = 0,
   bottomLeftSlot,
   bottomRightSlot,
+  activeProfileId,
+  activeProfileName,
+  activePersonalization,
+  creatorMemory,
+  onApplyBrainPreferencesUpdate,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -4124,6 +4140,11 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                     onCreateReadyPostFromChat={handleCreateReadyPostFromChat}
                     workspaceMentionCatalog={workspaceMentionCatalog}
                     cameraGear={cameraGear}
+                    activeProfileId={activeProfileId}
+                    activeProfileName={activeProfileName}
+                    activePersonalization={activePersonalization}
+                    creatorMemory={creatorMemory}
+                    onApplyBrainPreferencesUpdate={onApplyBrainPreferencesUpdate}
                   />
                 </div>
               );
@@ -6630,6 +6651,11 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                   onCreateReadyPostFromChat={handleCreateReadyPostFromChat}
                   workspaceMentionCatalog={workspaceMentionCatalog}
                   cameraGear={cameraGear}
+                  activeProfileId={activeProfileId}
+                  activeProfileName={activeProfileName}
+                  activePersonalization={activePersonalization}
+                  creatorMemory={creatorMemory}
+                  onApplyBrainPreferencesUpdate={onApplyBrainPreferencesUpdate}
                 />
               ) : (
                 <>

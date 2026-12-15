@@ -17,6 +17,7 @@ import {
   type StudioCollectionName,
 } from '../db/studioSyncRepo.ts';
 import { getUserProfile, upsertUserProfile } from '../db/userProfilesRepo.ts';
+import { invalidateBrainCache } from '../../server/creatorBrain.ts';
 
 interface ConnectedSyncSocket {
   ws: WebSocket;
@@ -167,6 +168,14 @@ export function createStudioSyncRouter() {
         recordId,
         payload
       );
+      if (
+        collection === 'scripts' ||
+        collection === 'notes' ||
+        collection === 'calendarTasks' ||
+        collection === 'brandProfiles'
+      ) {
+        invalidateBrainCache(user.uid);
+      }
 
       broadcastToUserDevices(user.uid, originClientId, {
         type: 'record:upsert',
@@ -196,6 +205,14 @@ export function createStudioSyncRouter() {
       }
       const originClientId = req.header('x-studio-client-id') || undefined;
       await deleteStudioRecord(user.uid, collection as StudioCollectionName, recordId);
+      if (
+        collection === 'scripts' ||
+        collection === 'notes' ||
+        collection === 'calendarTasks' ||
+        collection === 'brandProfiles'
+      ) {
+        invalidateBrainCache(user.uid);
+      }
 
       broadcastToUserDevices(user.uid, originClientId, {
         type: 'record:delete',
@@ -236,6 +253,7 @@ export function createStudioSyncRouter() {
         typeof user.picture === 'string' ? user.picture : ''
       );
       const saved = await upsertWorkspaceSettings(user.uid, payload);
+      invalidateBrainCache(user.uid);
 
       broadcastToUserDevices(user.uid, originClientId, {
         type: 'settings:upsert',
@@ -294,6 +312,7 @@ export function createStudioSyncRouter() {
         email: dbUser.email,
         displayName: dbUser.displayName,
       });
+      invalidateBrainCache(user.uid);
 
       broadcastToUserDevices(user.uid, originClientId, {
         type: 'profile:upsert',
@@ -389,6 +408,7 @@ export function createStudioSyncRouter() {
       }
 
       if (savedCount > 0) {
+        invalidateBrainCache(user.uid);
         broadcastToUserDevices(user.uid, originClientId, {
           type: 'sync:refresh',
         });

@@ -1,4 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { db, formatPgErrorMessage, isCloudSqlConfigured, withTransientDbRetry } from '../src/db/index.ts';
+import { studioRecords, workspaceSettings } from '../src/db/schema.ts';
+import { getUserProfile } from '../src/db/userProfilesRepo.ts';
 import {
   buildAntiFabricationAndGroundingPrompt,
   buildCanonicalRouteManifestPrompt,
@@ -12,12 +16,26 @@ import {
   retrieveViralPatternContext,
   type RetrieveViralPatternParams,
 } from './viralPatternRetriever.ts';
-import type {
-  NicheLearningItemRow,
-  UserNichePlaybookRow,
-  ViralPatternRow,
+import {
+  normalizeNicheAllocationMode,
+  sanitizeSecondaryNiches,
+  type NicheAllocationMode,
+  type NicheLearningItemRow,
+  type NichePillarBreakdown,
+  type UserNichePlaybookRow,
+  type ViralPatternRow,
 } from '../src/types/nicheLearning.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
+import {
+  VIDEO_CONTENT_ARCHETYPES,
+  VIDEO_DELIVERY_FORMATS,
+  VIDEO_EDITING_STYLES,
+  getTaxonomyPromptBlock,
+  normalizeContentArchetype,
+  normalizeEditingStyle,
+  normalizeVideoFormat,
+  type VideoTaxonomySelection,
+} from './videoTaxonomy.ts';
 
 export type BrainTaskType =
   | 'script_studio'
@@ -38,6 +56,8 @@ export interface BrainDnaSnapshot {
   brandName: string;
   handle: string;
   primaryNiche: string;
+  secondaryNiches: string[];
+  nicheAllocationMode: NicheAllocationMode;
   subNiches: string[];
   targetAudience: string;
   coreOffers: string;
@@ -52,6 +72,9 @@ export interface BrainDnaSnapshot {
   filmingSlots: string[];
   publishingFrequency: string;
   creatorMemoryRules: string[];
+  dislikedFormats: string[];
+  dislikedStyles: string[];
+  dislikedArchetypes: string[];
 }
 
 export interface CreatorBrainWorkspaceSummary {
@@ -71,6 +94,8 @@ export interface CreatorBrainContext {
   nichePatterns: NicheLearningItemRow[];
   workspaceSummary?: CreatorBrainWorkspaceSummary;
   playbookStatus: 'active' | 'empty' | 'unavailable';
+  taxonomySelection?: VideoTaxonomySelection;
+  topicHint?: string;
 }
 
 export interface BuildBrainContextParams {
@@ -80,16 +105,76 @@ export interface BuildBrainContextParams {
   creatorDna?: Record<string, unknown> | null;
   formatHint?: string;
   goalHint?: string;
+  topicHint?: string;
+  taxonomySelection?: VideoTaxonomySelection;
   workspaceSummary?: CreatorBrainContext['workspaceSummary'];
   supabaseClient?: SupabaseClient | null;
+  bypassCache?: boolean;
   retrieveContextFn?: (params: RetrieveViralPatternParams) => Promise<{
     playbook: UserNichePlaybookRow | null;
     personalWinners: ViralPatternRow[];
     nichePatterns: NicheLearningItemRow[];
   }>;
+  loadDbDnaFn?: (
+    userId: string,
+    profileId: string
+  ) => Promise<Record<string, unknown> | null>;
+  loadDbWorkspaceFn?: (
+    userId: string,
+    profileId: string
+  ) => Promise<CreatorBrainWorkspaceSummary | null>;
+}
+
+export interface CompileBrainPromptBlockOptions {
+  skipWorkspaceContext?: boolean;
 }
 
 const MIN_PATTERN_VIEWS_FLOOR = 25_000;
+const BRAIN_CACHE_TTL_MS = 45_000;
+const BRAIN_CACHE_MAX_ENTRIES = 500;
+
+interface BrainCacheEntry {
+  playbook: UserNichePlaybookRow | null;
+  personalWinners: ViralPatternRow[];
+  nichePatterns: NicheLearningItemRow[];
+  playbookStatus: 'active' | 'empty' | 'unavailable';
+  dbDnaRaw: Record<string, unknown> | null;
+  dbWorkspaceSummary: CreatorBrainWorkspaceSummary | null;
+  expiresAt: number;
+}
+
+const brainContextCache = new Map<string, BrainCacheEntry>();
+
+function buildBrainCacheKey(userId: string, profileId: string): string {
+  return `${userId}:${profileId}`;
+}
+
+function setBrainCacheEntry(key: string, entry: BrainCacheEntry): void {
+  if (!brainContextCache.has(key) && brainContextCache.size >= BRAIN_CACHE_MAX_ENTRIES) {
+    const oldestKey = brainContextCache.keys().next().value;
+    if (typeof oldestKey === 'string') {
+      brainContextCache.delete(oldestKey);
+    }
+  }
+  brainContextCache.delete(key);
+  brainContextCache.set(key, entry);
+}
+
+export function invalidateBrainCache(userId: string, profileId?: string): void {
+  const cleanUserId = cleanFullString(userId);
+  if (!cleanUserId) return;
+  const cleanProfileId = profileId !== undefined ? cleanFullString(profileId) : '';
+  if (cleanProfileId) {
+    brainContextCache.delete(buildBrainCacheKey(cleanUserId, cleanProfileId));
+    return;
+  }
+  const prefix = `${cleanUserId}:`;
+  for (const key of brainContextCache.keys()) {
+    if (key.startsWith(prefix)) {
+      brainContextCache.delete(key);
+    }
+  }
+}
 
 const PROTECTED_JSON_KEYS = new Set<string>([
   'id',
@@ -313,6 +398,9 @@ export function normalizeBrainDnaSnapshot(
     asRecord(dna?.radarProfile)?.nicheLabel
   );
 
+  const secondaryNiches = sanitizeSecondaryNiches(dna?.secondaryNiches, primaryNiche);
+  const nicheAllocationMode = normalizeNicheAllocationMode(dna?.nicheAllocationMode);
+
   const subNiches = normalizeStringList(
     dna?.subNiches ?? dna?.niches ?? dna?.interestTags ?? asRecord(dna?.radarProfile)?.interestTags,
     16
@@ -389,10 +477,45 @@ export function normalizeBrainDnaSnapshot(
 
   const creatorMemoryRules = extractCreatorMemoryRules(dna);
 
+  const dislikedFormats = Array.from(
+    new Set(
+      normalizeStringList(
+        dna?.dislikedFormats ?? persAi?.dislikedFormats ?? persGear?.dislikedFormats,
+        20
+      )
+        .map((item) => normalizeVideoFormat(item) || item.toLowerCase())
+        .filter(Boolean)
+    )
+  );
+
+  const dislikedStyles = Array.from(
+    new Set(
+      normalizeStringList(
+        dna?.dislikedStyles ?? persAi?.dislikedStyles ?? persGear?.dislikedStyles,
+        20
+      )
+        .map((item) => normalizeEditingStyle(item) || item.toLowerCase())
+        .filter(Boolean)
+    )
+  );
+
+  const dislikedArchetypes = Array.from(
+    new Set(
+      normalizeStringList(
+        dna?.dislikedArchetypes ?? persAi?.dislikedArchetypes ?? persGear?.dislikedArchetypes,
+        20
+      )
+        .map((item) => normalizeContentArchetype(item) || item.toLowerCase())
+        .filter(Boolean)
+    )
+  );
+
   return {
     brandName,
     handle,
     primaryNiche,
+    secondaryNiches,
+    nicheAllocationMode,
     subNiches,
     targetAudience,
     coreOffers,
@@ -407,6 +530,329 @@ export function normalizeBrainDnaSnapshot(
     filmingSlots,
     publishingFrequency,
     creatorMemoryRules,
+    dislikedFormats,
+    dislikedStyles,
+    dislikedArchetypes,
+  };
+}
+
+async function loadServerProfileDnaSnapshot(
+  userId: string,
+  profileId: string
+): Promise<Record<string, unknown> | null> {
+  if (!userId || !isCloudSqlConfigured()) return null;
+
+  try {
+    const [settingsRows, userProfile] = await Promise.all([
+      withTransientDbRetry(
+        () =>
+          db
+            .select({ payload: workspaceSettings.payload })
+            .from(workspaceSettings)
+            .where(eq(workspaceSettings.userUid, userId))
+            .limit(1),
+        'creatorBrain:loadSettings'
+      ).catch(() => []),
+      getUserProfile(userId).catch(() => null),
+    ]);
+
+    const settingsPayload = asRecord(settingsRows[0]?.payload);
+    const profilesCollection = asRecord(settingsPayload?.creatorProfiles);
+    const rawProfiles = Array.isArray(profilesCollection?.profiles)
+      ? profilesCollection.profiles
+      : [];
+
+    const activeProfileIdFromSettings = cleanFullString(profilesCollection?.activeProfileId);
+    let matchedProfile: Record<string, unknown> | null = null;
+    for (const entry of rawProfiles) {
+      const rec = asRecord(entry);
+      if (rec && cleanFullString(rec.id) === profileId) {
+        matchedProfile = rec;
+        break;
+      }
+    }
+    if (!matchedProfile && (profileId === 'default' || profileId === 'profile-primary')) {
+      if (activeProfileIdFromSettings) {
+        for (const entry of rawProfiles) {
+          const rec = asRecord(entry);
+          if (rec && cleanFullString(rec.id) === activeProfileIdFromSettings) {
+            matchedProfile = rec;
+            break;
+          }
+        }
+      }
+      if (!matchedProfile && rawProfiles.length > 0) {
+        matchedProfile = asRecord(rawProfiles[0]);
+      }
+    }
+
+    const baseFromUserProfile: Record<string, unknown> = {};
+    if (userProfile) {
+      if (userProfile.instagramHandle) baseFromUserProfile.instagramHandle = userProfile.instagramHandle;
+      if (userProfile.niche) baseFromUserProfile.niche = userProfile.niche;
+      if (Array.isArray(userProfile.niches) && userProfile.niches.length > 0) {
+        baseFromUserProfile.niches = userProfile.niches;
+      }
+      if (userProfile.weeklyCadence) baseFromUserProfile.weeklyCadence = userProfile.weeklyCadence;
+      if (userProfile.brandVoiceStyle && typeof userProfile.brandVoiceStyle === 'object') {
+        baseFromUserProfile.brandVoiceStyle = userProfile.brandVoiceStyle;
+      }
+      if (userProfile.aiContext && typeof userProfile.aiContext === 'object') {
+        baseFromUserProfile.aiContext = userProfile.aiContext;
+      }
+      if (userProfile.voiceDna) baseFromUserProfile.voiceDna = userProfile.voiceDna;
+      if (userProfile.creatorMemory) baseFromUserProfile.creatorMemory = userProfile.creatorMemory;
+    }
+
+    const merged: Record<string, unknown> = { ...baseFromUserProfile };
+    if (settingsPayload) {
+      if (settingsPayload.personalization && typeof settingsPayload.personalization === 'object') {
+        merged.personalization = settingsPayload.personalization;
+      }
+      if (settingsPayload.voiceDna && typeof settingsPayload.voiceDna === 'object') {
+        merged.voiceDna = settingsPayload.voiceDna;
+      }
+      if (settingsPayload.creatorMemory && typeof settingsPayload.creatorMemory === 'object') {
+        merged.creatorMemory = settingsPayload.creatorMemory;
+      }
+    }
+    if (matchedProfile) {
+      for (const [k, v] of Object.entries(matchedProfile)) {
+        if (v !== undefined && v !== null && v !== '') {
+          merged[k] = v;
+        }
+      }
+    }
+
+    return Object.keys(merged).length > 0 ? merged : null;
+  } catch (err) {
+    console.warn(`[creatorBrain] Server DNA hydration skipped: ${formatPgErrorMessage(err)}`);
+    return null;
+  }
+}
+
+async function loadServerWorkspaceSummary(
+  userId: string,
+  profileId: string
+): Promise<CreatorBrainWorkspaceSummary | null> {
+  if (!userId || !isCloudSqlConfigured()) return null;
+
+  try {
+    const rows = await withTransientDbRetry(
+      () =>
+        db
+          .select({
+            collection: studioRecords.collection,
+            payload: studioRecords.payload,
+            clientUpdatedAt: studioRecords.clientUpdatedAt,
+          })
+          .from(studioRecords)
+          .where(
+            and(
+              eq(studioRecords.userUid, userId),
+              inArray(studioRecords.collection, ['scripts', 'notes', 'calendarTasks'])
+            )
+          )
+          .orderBy(desc(studioRecords.clientUpdatedAt))
+          .limit(120),
+      'creatorBrain:loadWorkspace'
+    );
+
+    if (!rows || rows.length === 0) return null;
+
+    let notesCount = 0;
+    let scriptsCount = 0;
+    const recentScriptTitles: string[] = [];
+    const upcomingFilmingSlots: string[] = [];
+
+    for (const row of rows) {
+      const payload = asRecord(row.payload);
+      if (!payload) continue;
+
+      const recProfileId = firstNonEmptyString(payload.profileId, payload.ownerProfileId);
+      if (
+        recProfileId &&
+        profileId &&
+        profileId !== 'default' &&
+        profileId !== 'profile-primary' &&
+        recProfileId !== profileId
+      ) {
+        continue;
+      }
+
+      if (row.collection === 'notes') {
+        notesCount += 1;
+      } else if (row.collection === 'scripts') {
+        scriptsCount += 1;
+        if (recentScriptTitles.length < 5) {
+          const title = firstNonEmptyString(payload.title, payload.topic, payload.name);
+          if (title) {
+            recentScriptTitles.push(title.slice(0, 80));
+          }
+        }
+      } else if (row.collection === 'calendarTasks') {
+        if (upcomingFilmingSlots.length < 3 && payload.completed !== true && payload.status !== 'done') {
+          const dateStr = firstNonEmptyString(
+            payload.scheduledDateKey,
+            payload.dateKey,
+            payload.date,
+            payload.day
+          );
+          const timeStr = firstNonEmptyString(payload.scheduledTime, payload.time);
+          const title = firstNonEmptyString(payload.title, payload.task, payload.label);
+          const slotLabel = [dateStr, timeStr, title].filter(Boolean).join(' · ').trim();
+          if (slotLabel) {
+            upcomingFilmingSlots.push(slotLabel.slice(0, 80));
+          }
+        }
+      }
+    }
+
+    if (
+      notesCount === 0 &&
+      scriptsCount === 0 &&
+      recentScriptTitles.length === 0 &&
+      upcomingFilmingSlots.length === 0
+    ) {
+      return null;
+    }
+
+    return {
+      notesCount,
+      scriptsCount,
+      recentScriptTitles,
+      upcomingFilmingSlots,
+    };
+  } catch (err) {
+    console.warn('[creatorBrain] Server workspace summary hydration skipped:', err);
+    return null;
+  }
+}
+
+function mergeDnaWithDbBaseline(
+  dbDnaRaw: Record<string, unknown> | null,
+  reqDnaRaw?: Record<string, unknown> | null
+): BrainDnaSnapshot {
+  if (!dbDnaRaw) {
+    return normalizeBrainDnaSnapshot(reqDnaRaw);
+  }
+
+  const dbSnap = normalizeBrainDnaSnapshot(dbDnaRaw);
+  if (!reqDnaRaw || Object.keys(reqDnaRaw).length === 0) {
+    return dbSnap;
+  }
+
+  const reqObj = asRecord(reqDnaRaw);
+  const reqPers = asRecord(reqObj?.personalization);
+  const reqIdentity = asRecord(reqPers?.identityVoice);
+  const reqGear = asRecord(reqPers?.gearFormat);
+  const reqAi = asRecord(reqPers?.aiWorkspace);
+  const reqVoiceDna = asRecord(reqObj?.voiceDna);
+  const reqBrandIdentity = asRecord(reqObj?.brandIdentity);
+  const reqSnap = normalizeBrainDnaSnapshot(reqDnaRaw);
+
+  const dbObj = asRecord(dbDnaRaw);
+  const dbBrandIdentity = asRecord(dbObj?.brandIdentity);
+
+  const reqHasExplicitBrandName = Boolean(
+    firstNonEmptyString(
+      reqObj?.brandName,
+      reqBrandIdentity?.brandName,
+      reqObj?.name,
+      reqSnap.handle
+    )
+  );
+  const dbHasExplicitBrandName = Boolean(
+    firstNonEmptyString(
+      dbObj?.brandName,
+      dbBrandIdentity?.brandName,
+      dbObj?.name,
+      dbSnap.handle
+    )
+  );
+  const reqHasExplicitLang = Boolean(
+    firstNonEmptyString(
+      reqObj?.contentOutputLanguage,
+      reqObj?.outputLanguage,
+      reqIdentity?.contentOutputLanguage
+    )
+  );
+  const rawReqWpm = Number(
+    reqObj?.wpm ?? reqObj?.speakingPaceWpm ?? reqGear?.speakingPaceWpm ?? reqVoiceDna?.measuredWpm
+  );
+  const reqHasExplicitWpm = Number.isFinite(rawReqWpm) && rawReqWpm >= 60 && rawReqWpm <= 260;
+  const reqHasExplicitViralMode = Boolean(
+    firstNonEmptyString(reqObj?.viralPatternMode, reqAi?.viralPatternMode)
+  );
+
+  const reqHasExplicitAllocationMode =
+    reqObj?.nicheAllocationMode === 'weighted' || reqObj?.nicheAllocationMode === 'balanced';
+  const mergedPrimaryNiche = reqSnap.primaryNiche || dbSnap.primaryNiche;
+  const mergedSecondaryNiches = sanitizeSecondaryNiches(
+    reqSnap.secondaryNiches.length > 0 ? reqSnap.secondaryNiches : dbSnap.secondaryNiches,
+    mergedPrimaryNiche
+  );
+
+  return {
+    brandName: reqHasExplicitBrandName
+      ? reqSnap.brandName
+      : dbHasExplicitBrandName
+        ? dbSnap.brandName
+        : reqSnap.brandName,
+    handle: reqSnap.handle || dbSnap.handle,
+    primaryNiche: mergedPrimaryNiche,
+    secondaryNiches: mergedSecondaryNiches,
+    nicheAllocationMode: reqHasExplicitAllocationMode
+      ? reqSnap.nicheAllocationMode
+      : dbSnap.nicheAllocationMode,
+    subNiches: reqSnap.subNiches.length > 0 ? reqSnap.subNiches : dbSnap.subNiches,
+    targetAudience: reqSnap.targetAudience || dbSnap.targetAudience,
+    coreOffers: reqSnap.coreOffers || dbSnap.coreOffers,
+    toneOfVoice: reqSnap.toneOfVoice || dbSnap.toneOfVoice,
+    gearFormat: reqSnap.gearFormat || dbSnap.gearFormat,
+    nle: reqSnap.nle || dbSnap.nle,
+    visualVibe: reqSnap.visualVibe || dbSnap.visualVibe,
+    contentOutputLanguage: reqHasExplicitLang
+      ? reqSnap.contentOutputLanguage
+      : dbSnap.contentOutputLanguage,
+    wpm: reqHasExplicitWpm ? reqSnap.wpm : dbSnap.wpm,
+    tabooWords: normalizeStringList([...dbSnap.tabooWords, ...reqSnap.tabooWords], 30),
+    viralPatternMode: reqHasExplicitViralMode
+      ? reqSnap.viralPatternMode
+      : dbSnap.viralPatternMode,
+    filmingSlots: reqSnap.filmingSlots.length > 0 ? reqSnap.filmingSlots : dbSnap.filmingSlots,
+    publishingFrequency: reqSnap.publishingFrequency || dbSnap.publishingFrequency,
+    creatorMemoryRules: normalizeStringList(
+      [...reqSnap.creatorMemoryRules, ...dbSnap.creatorMemoryRules],
+      24
+    ),
+    dislikedFormats: normalizeStringList(
+      [...dbSnap.dislikedFormats, ...reqSnap.dislikedFormats],
+      20
+    ),
+    dislikedStyles: normalizeStringList(
+      [...dbSnap.dislikedStyles, ...reqSnap.dislikedStyles],
+      20
+    ),
+    dislikedArchetypes: normalizeStringList(
+      [...dbSnap.dislikedArchetypes, ...reqSnap.dislikedArchetypes],
+      20
+    ),
+  };
+}
+
+function normalizeTaxonomySelection(
+  raw?: VideoTaxonomySelection | null
+): VideoTaxonomySelection | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const formatId = normalizeVideoFormat(raw.formatId) || undefined;
+  const styleId = normalizeEditingStyle(raw.styleId) || undefined;
+  const archetypeId = normalizeContentArchetype(raw.archetypeId) || undefined;
+  if (!formatId && !styleId && !archetypeId) return undefined;
+  return {
+    ...(formatId ? { formatId } : {}),
+    ...(styleId ? { styleId } : {}),
+    ...(archetypeId ? { archetypeId } : {}),
   };
 }
 
@@ -415,17 +861,65 @@ export async function buildBrainContext(
 ): Promise<CreatorBrainContext> {
   const userId = cleanFullString(params.userId);
   const profileId = cleanFullString(params.profileId) || 'profile-primary';
-  const dna = normalizeBrainDnaSnapshot(params.creatorDna);
-  const workspaceSummary = params.workspaceSummary;
-
   const retrieveFn = params.retrieveContextFn || retrieveViralPatternContext;
+  const loadDnaFn = params.loadDbDnaFn || loadServerProfileDnaSnapshot;
+  const loadWorkspaceFn = params.loadDbWorkspaceFn || loadServerWorkspaceSummary;
+  const taxonomySelection = normalizeTaxonomySelection(params.taxonomySelection);
+  const topicHint = cleanFullString(params.topicHint || params.goalHint || '');
+
+  const cacheKey = userId ? buildBrainCacheKey(userId, profileId) : '';
+  const now = Date.now();
+  const cached =
+    cacheKey && !params.bypassCache ? brainContextCache.get(cacheKey) : undefined;
+
+  if (cached && cached.expiresAt > now) {
+    const dna = mergeDnaWithDbBaseline(cached.dbDnaRaw, params.creatorDna);
+    const workspaceSummary = params.workspaceSummary ?? cached.dbWorkspaceSummary ?? undefined;
+    return {
+      userId,
+      profileId,
+      taskType: params.taskType,
+      dna,
+      playbook: cached.playbook,
+      personalWinners: cached.personalWinners,
+      nichePatterns: cached.nichePatterns,
+      ...(workspaceSummary ? { workspaceSummary } : {}),
+      ...(taxonomySelection ? { taxonomySelection } : {}),
+      ...(topicHint ? { topicHint } : {}),
+      playbookStatus: cached.playbookStatus,
+    };
+  }
+
+  if (cached && cached.expiresAt <= now && cacheKey) {
+    brainContextCache.delete(cacheKey);
+  }
+
+  let dbDnaRaw: Record<string, unknown> | null = null;
+  let dbWorkspaceSummary: CreatorBrainWorkspaceSummary | null = null;
+
+  if (userId) {
+    const [dnaRes, wsRes] = await Promise.all([
+      loadDnaFn(userId, profileId).catch(() => null),
+      params.workspaceSummary !== undefined
+        ? Promise.resolve(null)
+        : loadWorkspaceFn(userId, profileId).catch(() => null),
+    ]);
+    dbDnaRaw = dnaRes;
+    dbWorkspaceSummary = wsRes;
+  }
+
+  const dna = mergeDnaWithDbBaseline(dbDnaRaw, params.creatorDna);
+  const workspaceSummary = params.workspaceSummary ?? dbWorkspaceSummary ?? undefined;
+  const activeNiches = [dna.primaryNiche, ...dna.secondaryNiches].filter(Boolean);
 
   try {
     const retrieved = await retrieveFn({
       userId,
       profileId,
-      formatHint: params.formatHint,
+      formatHint: taxonomySelection?.formatId || params.formatHint,
       goalHint: params.goalHint,
+      activeNiches,
+      topicHint: topicHint || undefined,
       supabaseClient: params.supabaseClient,
     });
 
@@ -443,6 +937,19 @@ export async function buildBrainContext(
 
     const hasLearnedData =
       Boolean(playbook) || personalWinners.length > 0 || nichePatterns.length > 0;
+    const playbookStatus: 'active' | 'empty' | 'unavailable' = hasLearnedData ? 'active' : 'empty';
+
+    if (cacheKey) {
+      setBrainCacheEntry(cacheKey, {
+        playbook,
+        personalWinners,
+        nichePatterns,
+        playbookStatus,
+        dbDnaRaw,
+        dbWorkspaceSummary,
+        expiresAt: Date.now() + BRAIN_CACHE_TTL_MS,
+      });
+    }
 
     return {
       userId,
@@ -453,7 +960,9 @@ export async function buildBrainContext(
       personalWinners,
       nichePatterns,
       ...(workspaceSummary ? { workspaceSummary } : {}),
-      playbookStatus: hasLearnedData ? 'active' : 'empty',
+      ...(taxonomySelection ? { taxonomySelection } : {}),
+      ...(topicHint ? { topicHint } : {}),
+      playbookStatus,
     };
   } catch (err) {
     console.warn('[creatorBrain] Playbook retrieval failed, degrading gracefully:', err);
@@ -466,6 +975,8 @@ export async function buildBrainContext(
       personalWinners: [],
       nichePatterns: [],
       ...(workspaceSummary ? { workspaceSummary } : {}),
+      ...(taxonomySelection ? { taxonomySelection } : {}),
+      ...(topicHint ? { topicHint } : {}),
       playbookStatus: 'unavailable',
     };
   }
@@ -477,6 +988,94 @@ function scrubPromptLine(text: unknown, tabooWords: string[], maxLen = 220): str
   const safe =
     tabooWords.length > 0 ? sanitizeTabooWordsDeterministic(plain, tabooWords).text : plain;
   return safe.slice(0, maxLen).trim();
+}
+
+function scorePillarBreakdownMatch(
+  breakdown: NichePillarBreakdown,
+  topicHint: string
+): number {
+  const cleanTopic = topicHint.toLowerCase().trim();
+  if (!cleanTopic) return 0;
+
+  const pillarLower = String(breakdown.niche || '').toLowerCase().trim();
+  let score = 0;
+  if (pillarLower && cleanTopic.includes(pillarLower)) {
+    score += 40;
+  }
+
+  const STOP = new Set([
+    'the', 'and', 'for', 'with', 'that', 'this', 'from', 'your', 'about', 'into',
+    'how', 'what', 'why', 'when', 'where', 'video', 'reel', 'script', 'hook', 'idea',
+  ]);
+  const topicWords = Array.from(
+    new Set(
+      cleanTopic
+        .replace(/[^a-z0-9\s]+/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 3 && !STOP.has(w))
+    )
+  );
+  if (topicWords.length === 0) return score;
+
+  const nicheWords = pillarLower
+    .replace(/[^a-z0-9\s]+/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3);
+  const metaHaystack = [
+    pillarLower,
+    ...(breakdown.topFormats || []),
+    ...(breakdown.winningHooks || []),
+    breakdown.angleNotes || '',
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  for (const w of topicWords) {
+    if (nicheWords.some((nw) => nw === w || nw.includes(w) || w.includes(nw))) {
+      score += 18;
+    } else if (metaHaystack.includes(w)) {
+      score += 6;
+    }
+  }
+  return score;
+}
+
+function rankPillarBreakdownsForTopic(
+  breakdowns: NichePillarBreakdown[] | undefined,
+  topicHint?: string,
+  primaryNiche?: string
+): { ordered: NichePillarBreakdown[]; matchedTopPillar: NichePillarBreakdown | null } {
+  if (!Array.isArray(breakdowns) || breakdowns.length === 0) {
+    return { ordered: [], matchedTopPillar: null };
+  }
+  const cleanHint = cleanFullString(topicHint || '');
+  if (!cleanHint) {
+    // Default order: primary niche first, then remaining pillars
+    const primaryLower = cleanFullString(primaryNiche || '').toLowerCase();
+    const sorted = [...breakdowns].sort((a, b) => {
+      const aPrimary = a.niche.toLowerCase() === primaryLower ? 1 : 0;
+      const bPrimary = b.niche.toLowerCase() === primaryLower ? 1 : 0;
+      if (bPrimary !== aPrimary) return bPrimary - aPrimary;
+      return (b.videoCount || 0) - (a.videoCount || 0);
+    });
+    return { ordered: sorted, matchedTopPillar: null };
+  }
+
+  const scored = breakdowns.map((b, idx) => ({
+    b,
+    idx,
+    score: scorePillarBreakdownMatch(b, cleanHint),
+  }));
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.idx - b.idx;
+  });
+
+  const best = scored[0];
+  return {
+    ordered: scored.map((s) => s.b),
+    matchedTopPillar: best && best.score >= 12 ? best.b : null,
+  };
 }
 
 function formatPlaybookSliceForTask(context: CreatorBrainContext): string[] {
@@ -550,6 +1149,37 @@ function formatPlaybookSliceForTask(context: CreatorBrainContext): string[] {
     taskType === 'voice_mirror';
 
   if (pb) {
+    const { ordered: rankedPillars, matchedTopPillar } = rankPillarBreakdownsForTopic(
+      pb.pillar_breakdowns,
+      context.topicHint,
+      dna.primaryNiche || pb.niche_label
+    );
+
+    if (rankedPillars.length > 0) {
+      if (matchedTopPillar) {
+        lines.push(
+          `MATCHED NICHE PILLAR FOCUS (PRIORITIZE FOR CURRENT TOPIC — "${scrubPromptLine(matchedTopPillar.niche, taboo, 60)}"):`
+        );
+      } else if (rankedPillars.length > 1) {
+        lines.push('ACTIVE NICHE PILLAR BREAKDOWNS (PRIMARY + SECONDARY PILLARS):');
+      }
+
+      if (matchedTopPillar || rankedPillars.length > 1) {
+        rankedPillars.slice(0, 4).forEach((pillar, idx) => {
+          const formatsStr = (pillar.topFormats || []).slice(0, 3).join(', ');
+          const hooksStr = (pillar.winningHooks || [])
+            .slice(0, 2)
+            .map((h) => scrubPromptLine(h, taboo, 90))
+            .filter(Boolean)
+            .join(' | ');
+          const angleStr = scrubPromptLine(pillar.angleNotes, taboo, 140);
+          lines.push(
+            `${idx + 1}. [${scrubPromptLine(pillar.niche, taboo, 50)} · ${pillar.videoCount} videos]${formatsStr ? ` Formats: ${formatsStr}` : ''}${hooksStr ? ` | Hooks: ${hooksStr}` : ''}${angleStr ? ` | Angle: ${angleStr}` : ''}`
+          );
+        });
+      }
+    }
+
     lines.push(
       `LEARNED ${pb.videos_analyzed || 30}-VIDEO PLAYBOOK SLICE (MECHANICS ONLY — ZERO OTHER-NICHE NOUNS):`
     );
@@ -714,9 +1344,12 @@ function buildTaskBehaviorContract(context: CreatorBrainContext): string {
 
     case 'ig_stories':
       return [
-        'TASK CONTRACT — QUICK IG STORIES:',
-        '- Write in native conversational IG Story pacing (short, natural human frames).',
-        '- Zero hardcoded acquisition-funnel or spammy DM-growth boilerplate unless explicitly part of the creator’s saved offer.',
+        'TASK CONTRACT — STORY STUDIO (INSTAGRAM STORIES):',
+        '- Write in native conversational IG Story tap-through pacing (short, natural human frames; max 1–2 scannable on-screen lines per frame).',
+        `- STRICT GEAR BOUNDARY: Keep visualDirection strictly filmable with "${dna.gearFormat || 'a smartphone in natural light'}" — NEVER invent unowned cinema cameras, gimbals, drones, or studio lighting rigs.`,
+        `- SPOKEN PACING: Only write spokenScript for talking-head frames (~10–15s max at ${dna.wpm || 150} WPM); leave spokenScript empty/null for static photos and silent B-roll frames.`,
+        '- RESTRAINED NATIVE STICKERS: Place 1–3 native IG stickers total across the arc where they drive genuine taps/replies — never spam every frame.',
+        '- ZERO FABRICATION & ZERO BOILERPLATE: Never invent fake client results, metrics, or spammy DM-funnel hype unless explicitly grounded in Creator DNA or user context.',
       ].join('\n');
 
     case 'repurpose':
@@ -749,7 +1382,10 @@ function buildTaskBehaviorContract(context: CreatorBrainContext): string {
   }
 }
 
-export function compileBrainPromptBlock(context: CreatorBrainContext): string {
+export function compileBrainPromptBlock(
+  context: CreatorBrainContext,
+  options?: CompileBrainPromptBlockOptions
+): string {
   const { dna } = context;
 
   const universalManners = [
@@ -768,6 +1404,11 @@ export function compileBrainPromptBlock(context: CreatorBrainContext): string {
   if (dna.brandName) dnaLines.push(`- Brand: ${dna.brandName}`);
   if (dna.handle) dnaLines.push(`- Handle: @${dna.handle}`);
   if (dna.primaryNiche) dnaLines.push(`- Primary Niche: ${dna.primaryNiche}`);
+  if (dna.secondaryNiches.length > 0) {
+    dnaLines.push(
+      `- Secondary Niches (${dna.nicheAllocationMode} split): ${dna.secondaryNiches.join(', ')}`
+    );
+  }
   if (dna.subNiches.length > 0) dnaLines.push(`- Sub-Niches: ${dna.subNiches.join(', ')}`);
   if (dna.targetAudience) dnaLines.push(`- Target Audience: ${dna.targetAudience}`);
   if (dna.coreOffers) dnaLines.push(`- Core Offers: ${dna.coreOffers}`);
@@ -789,31 +1430,94 @@ export function compileBrainPromptBlock(context: CreatorBrainContext): string {
     }
   }
 
+  const formatLabelById = new Map<string, string>(
+    VIDEO_DELIVERY_FORMATS.map((f) => [f.id, f.label])
+  );
+  const styleLabelById = new Map<string, string>(
+    VIDEO_EDITING_STYLES.map((s) => [s.id, s.label])
+  );
+  const archetypeLabelById = new Map<string, string>(
+    VIDEO_CONTENT_ARCHETYPES.map((a) => [a.id, a.label])
+  );
+
+  const selectedFormatId = normalizeVideoFormat(context.taxonomySelection?.formatId);
+  const selectedStyleId = normalizeEditingStyle(context.taxonomySelection?.styleId);
+  const selectedArchetypeId = normalizeContentArchetype(context.taxonomySelection?.archetypeId);
+
+  const learnedDislikesLines: string[] = [];
+  if (
+    dna.dislikedFormats.length > 0 ||
+    dna.dislikedStyles.length > 0 ||
+    dna.dislikedArchetypes.length > 0
+  ) {
+    learnedDislikesLines.push('LEARNED CREATOR DISLIKES (AVOID UNLESS EXPLICITLY OVERRIDDEN):');
+    if (dna.dislikedFormats.length > 0) {
+      const labels = dna.dislikedFormats.map((id) => formatLabelById.get(id) || id);
+      learnedDislikesLines.push(`- Avoid these video formats: ${labels.join(', ')}.`);
+    }
+    if (dna.dislikedStyles.length > 0) {
+      const labels = dna.dislikedStyles.map((id) => styleLabelById.get(id) || id);
+      learnedDislikesLines.push(`- Avoid these editing styles: ${labels.join(', ')}.`);
+    }
+    if (dna.dislikedArchetypes.length > 0) {
+      const labels = dna.dislikedArchetypes.map((id) => archetypeLabelById.get(id) || id);
+      learnedDislikesLines.push(`- Avoid these content archetypes: ${labels.join(', ')}.`);
+    }
+
+    const overriddenLabels: string[] = [];
+    if (selectedFormatId && dna.dislikedFormats.includes(selectedFormatId)) {
+      overriddenLabels.push(formatLabelById.get(selectedFormatId) || selectedFormatId);
+    }
+    if (selectedStyleId && dna.dislikedStyles.includes(selectedStyleId)) {
+      overriddenLabels.push(styleLabelById.get(selectedStyleId) || selectedStyleId);
+    }
+    if (selectedArchetypeId && dna.dislikedArchetypes.includes(selectedArchetypeId)) {
+      overriddenLabels.push(archetypeLabelById.get(selectedArchetypeId) || selectedArchetypeId);
+    }
+    if (overriddenLabels.length > 0) {
+      learnedDislikesLines.push(
+        `- SINGLE-GENERATION OVERRIDE ACTIVE: The creator manually selected ${overriddenLabels.join(', ')} in the format/style dropdown for this specific generation. Follow that explicit manual dropdown selection for this single generation ONLY, without treating it as a change to their saved dislikes.`
+      );
+    }
+  }
+
   const workspaceLines: string[] = [];
-  if (context.workspaceSummary) {
+  if (!options?.skipWorkspaceContext && context.workspaceSummary) {
     const ws = context.workspaceSummary;
-    const summaryParts: string[] = [];
-    if (typeof ws.notesCount === 'number') summaryParts.push(`Notes=${ws.notesCount}`);
-    if (typeof ws.scriptsCount === 'number') summaryParts.push(`Scripts=${ws.scriptsCount}`);
-    if (ws.recentScriptTitles?.length) {
-      summaryParts.push(`RecentScripts=[${ws.recentScriptTitles.slice(0, 6).join(', ')}]`);
-    }
-    if (ws.upcomingFilmingSlots?.length) {
-      summaryParts.push(`UpcomingSlots=[${ws.upcomingFilmingSlots.slice(0, 6).join(', ')}]`);
-    }
-    if (summaryParts.length > 0) {
-      workspaceLines.push(`WORKSPACE SNAPSHOT: ${summaryParts.join(' | ')}`);
+    const hasTitles = Boolean(ws.recentScriptTitles && ws.recentScriptTitles.length > 0);
+    const hasSlots = Boolean(ws.upcomingFilmingSlots && ws.upcomingFilmingSlots.length > 0);
+    const hasCounts = typeof ws.notesCount === 'number' || typeof ws.scriptsCount === 'number';
+    if (hasTitles || hasSlots || hasCounts) {
+      workspaceLines.push('WORKSPACE CONTEXT:');
+      if (hasCounts) {
+        workspaceLines.push(
+          `- Workspace Totals: Notes=${ws.notesCount ?? 0}, Scripts=${ws.scriptsCount ?? 0}`
+        );
+      }
+      if (hasTitles) {
+        workspaceLines.push(
+          `- Recent Scripts: ${ws.recentScriptTitles!.slice(0, 5).join(' | ')}`
+        );
+      }
+      if (hasSlots) {
+        workspaceLines.push(
+          `- Upcoming Filming Slots: ${ws.upcomingFilmingSlots!.slice(0, 3).join(' | ')}`
+        );
+      }
     }
   }
 
   const taskContract = buildTaskBehaviorContract(context);
+  const taxonomyBlock = getTaxonomyPromptBlock(context.taxonomySelection);
   const playbookSlice = formatPlaybookSliceForTask(context).join('\n');
 
   return [
     universalManners,
     dnaLines.join('\n'),
+    learnedDislikesLines.join('\n'),
     workspaceLines.join('\n'),
     taskContract,
+    taxonomyBlock,
     playbookSlice,
   ]
     .filter(Boolean)
@@ -911,7 +1615,11 @@ function isPlainObject(val: unknown): val is Record<string, unknown> {
 export function applyBrainPolicyToJson<T>(
   data: T,
   context: CreatorBrainContext,
-  options?: { skipKeys?: string[]; stripMarkdownHeadings?: boolean }
+  options?: {
+    skipKeys?: string[];
+    stripMarkdownHeadings?: boolean;
+    allowTabooRecall?: boolean;
+  }
 ): { data: T; tabooHits: string[]; hygieneApplied: boolean } {
   const skipSet = new Set<string>(PROTECTED_JSON_KEYS);
   if (Array.isArray(options?.skipKeys)) {
@@ -927,6 +1635,7 @@ export function applyBrainPolicyToJson<T>(
     if (typeof node === 'string') {
       const res = applyBrainPolicy(node, context, {
         stripMarkdownHeadings: options?.stripMarkdownHeadings,
+        allowTabooRecall: options?.allowTabooRecall,
       });
       for (const hit of res.tabooHits) tabooHitsSet.add(hit);
       if (res.hygieneApplied) hygieneApplied = true;

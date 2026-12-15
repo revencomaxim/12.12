@@ -11,7 +11,11 @@ import {
   type CopilotAgentStepRecord,
   type ExecuteRoutedGenerateContentOptions,
 } from './aiRouter.ts';
-import { mergeCreatorMemory } from './creatorMemoryService.ts';
+import {
+  normalizePreferenceProposal,
+  sanitizeAndDedupeProposals,
+  type BrainPreferenceProposal,
+} from '../../server/brainPreferences.ts';
 import {
   BRAIN_TOOL_NAME_SET,
   describeBrainToolStep,
@@ -508,7 +512,7 @@ export const CROSS_APP_COPILOT_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'save_creator_memory_rule',
     description:
-      'Saves a durable style rule, winning pattern, or avoid preference into the self-cleaning Creator Brain (creator_memory), automatically resolving contradictions.',
+      'Proposes a durable style rule, winning pattern, or avoid preference for the Creator Brain. NEVER writes silently — queues an inline Save-to-Brain confirmation card for the user to approve first.',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -526,6 +530,45 @@ export const CROSS_APP_COPILOT_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         },
       },
       required: ['category', 'text'],
+    },
+  },
+  {
+    name: 'propose_brain_preferences',
+    description:
+      'Read-only proposal tool. Call when the creator expresses a durable preference or dislike (taboo word, disliked video format, disliked editing style, disliked content archetype, or recurring creative rule). NEVER writes to the database silently — queues an inline Save-to-Brain / Dismiss confirmation card (max 3 items) so the user can approve first.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        proposals: {
+          type: Type.ARRAY,
+          description: 'Up to 3 structured preference proposals to confirm with the creator.',
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              category: {
+                type: Type.STRING,
+                description:
+                  '"taboo_word" | "disliked_format" | "disliked_style" | "disliked_archetype" | "memory_rule"',
+              },
+              value: {
+                type: Type.STRING,
+                description:
+                  'Exact taboo word, canonical Set 1 format/style/archetype ID (e.g. "talking_head", "fast_cut_retention", "myth_busting"), or concise creative rule.',
+              },
+              displayLabel: {
+                type: Type.STRING,
+                description: 'Short human-readable label shown on the confirmation card.',
+              },
+              reason: {
+                type: Type.STRING,
+                description: 'Optional brief note on why this preference was detected.',
+              },
+            },
+            required: ['category', 'value', 'displayLabel'],
+          },
+        },
+      },
+      required: ['proposals'],
     },
   },
 
@@ -637,7 +680,9 @@ export function describeCopilotToolStep(
         : 'Loading shots into Filming Mode';
     }
     case 'save_creator_memory_rule':
-      return `Saving rule to Creator Brain (${String(args.category || 'memory')})`;
+      return 'Preparing Creator Brain rule proposal for confirmation';
+    case 'propose_brain_preferences':
+      return 'Preparing Creator Brain preference proposal for confirmation';
     case 'delete_board_card':
       return `Requesting confirmation to delete board card "${String(args.cardTitle || 'Card').slice(0, 32)}"`;
     case 'execute_workspace_actions':
@@ -682,6 +727,7 @@ export interface ExecuteCrossAppCopilotTurnOutput {
   mutations: CopilotStructuredMutation[];
   actionsExecuted: AgentExecutedActionReceipt[];
   pendingConfirmations: CopilotPendingConfirmation[];
+  proposedPreferences: BrainPreferenceProposal[];
   nextMoveChips: NextMoveActionChip[];
   retrySearchChips?: VideoSearchRetryChip[];
   isErrorOrFallback?: boolean;
@@ -703,14 +749,15 @@ export async function executeCrossAppCopilotTurn(
   const mutations: CopilotStructuredMutation[] = [];
   const actionsExecuted: AgentExecutedActionReceipt[] = [];
   const pendingConfirmations: CopilotPendingConfirmation[] = [];
+  let proposedPreferences: BrainPreferenceProposal[] = [];
   let totalToolCallsExecuted = 0;
   const citations: Array<{ title: string; uri: string }> = [];
   const seenCitationUris = new Set<string>();
   let legacyActions: any[] = [];
-  let currentMemoryStore: CreatorMemoryStore = sanitizeCreatorMemoryStore(
+  const currentMemoryStore: CreatorMemoryStore = sanitizeCreatorMemoryStore(
     input.creatorMemoryStore
   );
-  let memoryWasUpdated = false;
+  const memoryWasUpdated = false;
   let latestCreatedOrUpdatedScript: CopilotStructuredMutation['scriptPayload'] | null = null;
 
   // In Workspace mode, if activeViewContext already has an open Visual Blueprint or Script,
@@ -1673,9 +1720,6 @@ export async function executeCrossAppCopilotTurn(
         }
 
         case 'save_creator_memory_rule': {
-          const rawCat = String(args.category || 'provenPatterns').trim();
-          const category: CreatorMemoryCategory =
-            rawCat === 'avoidList' || rawCat === 'activeContext' ? rawCat : 'provenPatterns';
           const text = String(args.text || '').trim();
           if (!text) {
             return {
@@ -1685,54 +1729,50 @@ export async function executeCrossAppCopilotTurn(
             };
           }
 
-          const merged = await mergeCreatorMemory({
-            currentMemory: currentMemoryStore,
-            newSignals: [
-              {
-                category,
-                text,
-                source: 'user',
-                pinned: Boolean(args.pinned),
-              },
-            ],
-            byokApiKey: input.byokApiKey,
+          // Zero Silent Writes: queue as a confirm-to-save preference proposal instead of mutating DB directly.
+          const proposal = normalizePreferenceProposal({
+            category: 'memory_rule',
+            value: text,
+            displayLabel: text,
+            reason: 'Creative rule proposed in chat',
           });
-
-          currentMemoryStore = merged.memory;
-          memoryWasUpdated = true;
-          if (input.onPersistCreatorMemory) {
-            await input.onPersistCreatorMemory(currentMemoryStore);
+          if (proposal) {
+            proposedPreferences = sanitizeAndDedupeProposals(
+              [...proposedPreferences, proposal],
+              null,
+              3
+            );
           }
-
-          const totalRuleCount =
-            currentMemoryStore.provenPatterns.length +
-            currentMemoryStore.avoidList.length +
-            currentMemoryStore.activeContext.length;
-
-          const mutation: CopilotStructuredMutation = {
-            id: `mut-memory-${Date.now()}-${mutations.length + 1}`,
-            kind: 'update_creator_memory',
-            title: `Creator Brain: ${text.slice(0, 48)}`,
-            creatorMemoryPayload: {
-              store: currentMemoryStore,
-              ruleText: text,
-              category,
-              replacedConflicts: merged.replacedConflicts,
-            },
-            assetLink: {
-              kind: 'creator-memory',
-              label: 'View Creator Memory in Studio Settings',
-              targetView: 'settings-voice-dna',
-            },
-          };
-          mutations.push(mutation);
 
           return {
             ok: true,
-            label: `Saved rule to Creator Brain (${category})`,
-            replacedConflicts: merged.replacedConflicts,
-            totalRules: totalRuleCount,
-            assetLink: mutation.assetLink,
+            requiresConfirmation: true,
+            label: `Queued Creator Brain rule proposal (${proposedPreferences.length})`,
+            message:
+              'Never writes silently: queued an inline Save-to-Brain confirmation card. Ask a short confirmation question in your reply without printing raw JSON or internal IDs.',
+          };
+        }
+
+        case 'propose_brain_preferences': {
+          const rawList = Array.isArray(args.proposals) ? args.proposals : [];
+          if (rawList.length === 0) {
+            return {
+              ok: false,
+              error: 'propose_brain_preferences requires a non-empty "proposals" array.',
+            };
+          }
+          proposedPreferences = sanitizeAndDedupeProposals(
+            [...proposedPreferences, ...rawList],
+            null,
+            3
+          );
+          return {
+            ok: true,
+            requiresConfirmation: true,
+            proposedCount: proposedPreferences.length,
+            label: `Queued ${proposedPreferences.length} Creator Brain preference proposal${proposedPreferences.length === 1 ? '' : 's'}`,
+            message:
+              'Confirmation card queued (zero silent writes). Ask a brief, friendly confirmation question in plain English without printing raw JSON or internal taxonomy IDs.',
           };
         }
 
@@ -1923,6 +1963,7 @@ export async function executeCrossAppCopilotTurn(
     mutations,
     actionsExecuted,
     pendingConfirmations,
+    proposedPreferences: sanitizeAndDedupeProposals(proposedPreferences, null, 3),
     nextMoveChips,
     ...(retrySearchChips.length > 0 ? { retrySearchChips } : {}),
     ...(isErrorOrFallback ? { isErrorOrFallback: true } : {}),

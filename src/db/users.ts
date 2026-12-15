@@ -1,4 +1,4 @@
-import { db, isCloudSqlConfigured } from './index.ts';
+import { db, isCloudSqlConfigured, withTransientDbRetry } from './index.ts';
 import { users } from './schema.ts';
 
 export async function getOrCreateUser(
@@ -23,25 +23,29 @@ export async function getOrCreateUser(
       };
     }
 
-    const result = await db
-      .insert(users)
-      .values({
-        uid: cleanUid,
-        email: cleanEmail,
-        displayName: cleanName,
-        photoUrl: cleanPhoto,
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: users.uid,
-        set: {
-          email: cleanEmail,
-          displayName: cleanName,
-          photoUrl: cleanPhoto,
-          updatedAt: new Date(),
-        },
-      })
-      .returning();
+    const result = await withTransientDbRetry(
+      () =>
+        db
+          .insert(users)
+          .values({
+            uid: cleanUid,
+            email: cleanEmail,
+            displayName: cleanName,
+            photoUrl: cleanPhoto,
+            updatedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: users.uid,
+            set: {
+              email: cleanEmail,
+              displayName: cleanName,
+              photoUrl: cleanPhoto,
+              updatedAt: new Date(),
+            },
+          })
+          .returning(),
+      'getOrCreateUser'
+    );
 
     return result[0];
   } catch (error) {

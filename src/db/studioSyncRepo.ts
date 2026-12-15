@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { db } from './index.ts';
+import { db, withTransientDbRetry } from './index.ts';
 import { studioMedia, studioRecords, workspaceSettings } from './schema.ts';
 import { getUserProfile } from './userProfilesRepo.ts';
 import type { CreatorProfile } from '../utils/onboardingUtils.ts';
@@ -112,21 +112,33 @@ function createEmptyCollectionsMap(): Record<StudioCollectionName, Array<Record<
 export async function getAllUserStudioData(userUid: string): Promise<FullUserStudioSnapshot> {
   try {
     const [records, settingsRows, mediaRows, userProfile] = await Promise.all([
-      db
-        .select()
-        .from(studioRecords)
-        .where(eq(studioRecords.userUid, userUid))
-        .orderBy(desc(studioRecords.clientUpdatedAt)),
-      db
-        .select()
-        .from(workspaceSettings)
-        .where(eq(workspaceSettings.userUid, userUid))
-        .limit(1),
-      db
-        .select()
-        .from(studioMedia)
-        .where(eq(studioMedia.userUid, userUid))
-        .orderBy(desc(studioMedia.updatedAt)),
+      withTransientDbRetry(
+        () =>
+          db
+            .select()
+            .from(studioRecords)
+            .where(eq(studioRecords.userUid, userUid))
+            .orderBy(desc(studioRecords.clientUpdatedAt)),
+        'getAllUserStudioData:records'
+      ),
+      withTransientDbRetry(
+        () =>
+          db
+            .select()
+            .from(workspaceSettings)
+            .where(eq(workspaceSettings.userUid, userUid))
+            .limit(1),
+        'getAllUserStudioData:settings'
+      ),
+      withTransientDbRetry(
+        () =>
+          db
+            .select()
+            .from(studioMedia)
+            .where(eq(studioMedia.userUid, userUid))
+            .orderBy(desc(studioMedia.updatedAt)),
+        'getAllUserStudioData:media'
+      ),
       getUserProfile(userUid),
     ]);
 
@@ -250,17 +262,21 @@ export async function upsertStudioRecord(
       const hasExplicitReminderKey = NOTE_REMINDER_KEYS.some((key) => key in payload);
       let existingPayload: Record<string, unknown> | null = null;
       if (!hasExplicitReminderKey) {
-        const existingRows = await db
-          .select({ payload: studioRecords.payload })
-          .from(studioRecords)
-          .where(
-            and(
-              eq(studioRecords.userUid, userUid),
-              eq(studioRecords.collection, collection),
-              eq(studioRecords.recordId, safeId)
-            )
-          )
-          .limit(1);
+        const existingRows = await withTransientDbRetry(
+          () =>
+            db
+              .select({ payload: studioRecords.payload })
+              .from(studioRecords)
+              .where(
+                and(
+                  eq(studioRecords.userUid, userUid),
+                  eq(studioRecords.collection, collection),
+                  eq(studioRecords.recordId, safeId)
+                )
+              )
+              .limit(1),
+          'upsertStudioRecord:readNote'
+        );
         if (existingRows[0]?.payload && typeof existingRows[0].payload === 'object') {
           existingPayload = existingRows[0].payload as Record<string, unknown>;
         }
@@ -270,24 +286,28 @@ export async function upsertStudioRecord(
 
     const normalizedPayload = { ...effectivePayload, id: safeId };
 
-    await db
-      .insert(studioRecords)
-      .values({
-        userUid,
-        collection,
-        recordId: safeId,
-        payload: normalizedPayload,
-        clientUpdatedAt,
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [studioRecords.userUid, studioRecords.collection, studioRecords.recordId],
-        set: {
-          payload: normalizedPayload,
-          clientUpdatedAt,
-          updatedAt: new Date(),
-        },
-      });
+    await withTransientDbRetry(
+      () =>
+        db
+          .insert(studioRecords)
+          .values({
+            userUid,
+            collection,
+            recordId: safeId,
+            payload: normalizedPayload,
+            clientUpdatedAt,
+            updatedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: [studioRecords.userUid, studioRecords.collection, studioRecords.recordId],
+            set: {
+              payload: normalizedPayload,
+              clientUpdatedAt,
+              updatedAt: new Date(),
+            },
+          }),
+      'upsertStudioRecord:write'
+    );
 
     return { recordId: safeId, clientUpdatedAt };
   } catch (error) {
@@ -305,15 +325,19 @@ export async function deleteStudioRecord(
 ): Promise<void> {
   try {
     const safeId = sanitizeRecordId(recordId, collection);
-    await db
-      .delete(studioRecords)
-      .where(
-        and(
-          eq(studioRecords.userUid, userUid),
-          eq(studioRecords.collection, collection),
-          eq(studioRecords.recordId, safeId)
-        )
-      );
+    await withTransientDbRetry(
+      () =>
+        db
+          .delete(studioRecords)
+          .where(
+            and(
+              eq(studioRecords.userUid, userUid),
+              eq(studioRecords.collection, collection),
+              eq(studioRecords.recordId, safeId)
+            )
+          ),
+      'deleteStudioRecord'
+    );
   } catch (error) {
     console.error('Database delete failed in deleteStudioRecord:', error);
     throw new Error('Could not delete item from database. Please try again.', {
@@ -330,22 +354,26 @@ export async function upsertWorkspaceSettings(
     const clientUpdatedAt = extractClientUpdatedAt(payload);
     const normalized = { ...payload, updatedAt: clientUpdatedAt };
 
-    await db
-      .insert(workspaceSettings)
-      .values({
-        userUid,
-        payload: normalized,
-        clientUpdatedAt,
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: workspaceSettings.userUid,
-        set: {
-          payload: normalized,
-          clientUpdatedAt,
-          updatedAt: new Date(),
-        },
-      });
+    await withTransientDbRetry(
+      () =>
+        db
+          .insert(workspaceSettings)
+          .values({
+            userUid,
+            payload: normalized,
+            clientUpdatedAt,
+            updatedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: workspaceSettings.userUid,
+            set: {
+              payload: normalized,
+              clientUpdatedAt,
+              updatedAt: new Date(),
+            },
+          }),
+      'upsertWorkspaceSettings'
+    );
 
     return { clientUpdatedAt };
   } catch (error) {
@@ -395,33 +423,37 @@ export async function upsertStudioMedia(
     );
     const now = new Date();
 
-    await db
-      .insert(studioMedia)
-      .values({
-        userUid,
-        mediaId: safeId,
-        kind: safeKind,
-        fileName: safeFileName,
-        mimeType: safeMime,
-        width,
-        height,
-        byteSize,
-        dataUrl: safeDataUrl,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: [studioMedia.userUid, studioMedia.mediaId],
-        set: {
-          kind: safeKind,
-          fileName: safeFileName,
-          mimeType: safeMime,
-          width,
-          height,
-          byteSize,
-          dataUrl: safeDataUrl,
-          updatedAt: now,
-        },
-      });
+    await withTransientDbRetry(
+      () =>
+        db
+          .insert(studioMedia)
+          .values({
+            userUid,
+            mediaId: safeId,
+            kind: safeKind,
+            fileName: safeFileName,
+            mimeType: safeMime,
+            width,
+            height,
+            byteSize,
+            dataUrl: safeDataUrl,
+            updatedAt: now,
+          })
+          .onConflictDoUpdate({
+            target: [studioMedia.userUid, studioMedia.mediaId],
+            set: {
+              kind: safeKind,
+              fileName: safeFileName,
+              mimeType: safeMime,
+              width,
+              height,
+              byteSize,
+              dataUrl: safeDataUrl,
+              updatedAt: now,
+            },
+          }),
+      'upsertStudioMedia'
+    );
 
     return {
       photoId: safeId,
@@ -451,9 +483,13 @@ export async function upsertStudioMedia(
 export async function deleteStudioMedia(userUid: string, mediaId: string): Promise<void> {
   try {
     const safeId = sanitizeRecordId(mediaId, 'media');
-    await db
-      .delete(studioMedia)
-      .where(and(eq(studioMedia.userUid, userUid), eq(studioMedia.mediaId, safeId)));
+    await withTransientDbRetry(
+      () =>
+        db
+          .delete(studioMedia)
+          .where(and(eq(studioMedia.userUid, userUid), eq(studioMedia.mediaId, safeId))),
+      'deleteStudioMedia'
+    );
   } catch (error) {
     console.error('Database delete failed in deleteStudioMedia:', error);
     throw new Error('Could not delete media asset from database. Please try again.', {

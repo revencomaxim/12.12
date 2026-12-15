@@ -100,6 +100,16 @@ import {
   deriveBoardCardTitleFromReply,
   extractStrategyNodesFromAssistantReply,
 } from '../utils/aiBoardNodeActions';
+import type { CreatorPersonalization } from '../types/creatorPersonalization';
+import type { CreatorMemoryStore } from '../utils/creatorMemoryUtils';
+import type {
+  BrainPreferenceProposal,
+  UpdatedBrainPreferencesPayload,
+} from '../constants/brainPreferences';
+import {
+  BrainPreferenceConfirmCard,
+  type BrainPreferenceCardState,
+} from './BrainPreferenceConfirmCard';
 
 interface AiBoardChatNodeProps {
   board: AiBoard;
@@ -162,6 +172,14 @@ interface AiBoardChatNodeProps {
   onCreateReadyPostFromChat?: (payload: ReadyProjectPayload, sourceChatNodeId: string) => void;
   workspaceMentionCatalog?: WorkspaceMentionItem[];
   cameraGear?: string;
+  activeProfileId?: string;
+  activeProfileName?: string;
+  activePersonalization?: CreatorPersonalization | null;
+  creatorMemory?: CreatorMemoryStore | null;
+  onApplyBrainPreferencesUpdate?: (
+    profileId: string,
+    updated: UpdatedBrainPreferencesPayload
+  ) => void;
 }
 
 const FOCUS_OPTIONS: Array<{ id: ChatFocusPreset; label: string }> = [
@@ -249,6 +267,11 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
   onCreateReadyPostFromChat,
   workspaceMentionCatalog,
   cameraGear,
+  activeProfileId = 'profile-primary',
+  activeProfileName,
+  activePersonalization = null,
+  creatorMemory = null,
+  onApplyBrainPreferencesUpdate,
 }) => {
   const [draft, setDraft] = useState('');
   const [caretPos, setCaretPos] = useState(0);
@@ -837,6 +860,22 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
           ...(referenceFormatFidelityPrompt ? { referenceFormatFidelityPrompt } : {}),
           ...(activeSkill ? { activeSkill } : {}),
           ...(activeAttachment ? { attachmentImageDataUrl: activeAttachment } : {}),
+          ...(activePersonalization ? { activePersonalization } : {}),
+          ...(creatorMemory ? { creatorMemory } : {}),
+          ...((): { pendingPreferenceProposals?: BrainPreferenceProposal[] } => {
+            const latestPending = [...historyBase]
+              .reverse()
+              .find(
+                (m) =>
+                  m.role === 'assistant' &&
+                  Array.isArray(m.proposedPreferences) &&
+                  m.proposedPreferences.length > 0 &&
+                  (!m.preferenceCardState || m.preferenceCardState === 'pending')
+              );
+            return latestPending?.proposedPreferences?.length
+              ? { pendingPreferenceProposals: latestPending.proposedPreferences }
+              : {};
+          })(),
         }),
       });
 
@@ -850,6 +889,9 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
         conceptTitle?: string;
         discoveredVideos?: ReferenceVideoItem[];
         citations?: WebCitation[];
+        proposedPreferences?: BrainPreferenceProposal[];
+        committedPreferences?: BrainPreferenceProposal[];
+        updatedPreferences?: UpdatedBrainPreferencesPayload;
         estimatedTokens?: number;
         error?: string;
       };
@@ -858,6 +900,12 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
         throw new Error(data.error || 'AI Chat request failed.');
       }
 
+      if (data.updatedPreferences && onApplyBrainPreferencesUpdate) {
+        onApplyBrainPreferencesUpdate(activeProfileId, data.updatedPreferences);
+      }
+
+      const committedViaText =
+        Array.isArray(data.committedPreferences) && data.committedPreferences.length > 0;
       const replyIso = new Date().toISOString();
       const assistantMsg: AiBoardChatMessage = {
         id: `a-${Date.now()}`,
@@ -880,11 +928,38 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
         ...(Array.isArray(data.citations) && data.citations.length > 0
           ? { citations: data.citations }
           : {}),
+        ...(Array.isArray(data.proposedPreferences) && data.proposedPreferences.length > 0
+          ? {
+              proposedPreferences: data.proposedPreferences,
+              preferenceCardState: 'pending' as BrainPreferenceCardState,
+            }
+          : {}),
+        ...(committedViaText
+          ? {
+              committedPreferences: data.committedPreferences,
+              preferenceCardState: 'saved' as BrainPreferenceCardState,
+            }
+          : {}),
         createdAt: replyIso,
       };
 
+      const resolvedPriorMessages = committedViaText
+        ? nextMessages.map((m) =>
+            m.role === 'assistant' &&
+            Array.isArray(m.proposedPreferences) &&
+            m.proposedPreferences.length > 0 &&
+            (!m.preferenceCardState || m.preferenceCardState === 'pending')
+              ? {
+                  ...m,
+                  preferenceCardState: 'saved' as BrainPreferenceCardState,
+                  committedPreferences: data.committedPreferences,
+                }
+              : m
+          )
+        : nextMessages;
+
       commitMessagesForActiveThread(
-        [...nextMessages, assistantMsg],
+        [...resolvedPriorMessages, assistantMsg],
         {},
         typeof data.rollingSummary === 'string' ? data.rollingSummary : undefined
       );
@@ -1819,6 +1894,69 @@ export const AiBoardChatNode: React.FC<AiBoardChatNodeProps> = ({
                       ))}
                     </div>
                   )}
+
+                  {/* Set 4: Inline Confirm-to-Save Creator Brain Preference Card */}
+                  {msg.role === 'assistant' &&
+                    ((msg.proposedPreferences && msg.proposedPreferences.length > 0) ||
+                      (msg.committedPreferences && msg.committedPreferences.length > 0)) && (
+                      <BrainPreferenceConfirmCard
+                        compact
+                        profileId={activeProfileId}
+                        profileName={activeProfileName || selectedBrand?.name || 'Creator Studio'}
+                        proposals={msg.proposedPreferences || []}
+                        committedProposals={msg.committedPreferences}
+                        cardState={msg.preferenceCardState}
+                        clientBaseline={{
+                          tabooWords: activePersonalization?.identityVoice?.tabooWords || [],
+                          dislikedFormats:
+                            activePersonalization?.aiWorkspace?.dislikedFormats || [],
+                          dislikedStyles:
+                            activePersonalization?.aiWorkspace?.dislikedStyles || [],
+                          dislikedArchetypes:
+                            activePersonalization?.aiWorkspace?.dislikedArchetypes || [],
+                          creatorMemory: creatorMemory || undefined,
+                        }}
+                        onCommitSuccess={(updated, savedItems) => {
+                          onApplyBrainPreferencesUpdate?.(activeProfileId, updated);
+                          commitMessagesForActiveThread(
+                            messages.map((m) =>
+                              m.id === msg.id
+                                ? {
+                                    ...m,
+                                    committedPreferences: savedItems,
+                                    preferenceCardState: 'saved' as BrainPreferenceCardState,
+                                  }
+                                : m
+                            )
+                          );
+                        }}
+                        onUndoSuccess={(updated) => {
+                          onApplyBrainPreferencesUpdate?.(activeProfileId, updated);
+                          commitMessagesForActiveThread(
+                            messages.map((m) =>
+                              m.id === msg.id
+                                ? {
+                                    ...m,
+                                    preferenceCardState: 'undone' as BrainPreferenceCardState,
+                                  }
+                                : m
+                            )
+                          );
+                        }}
+                        onDismiss={() => {
+                          commitMessagesForActiveThread(
+                            messages.map((m) =>
+                              m.id === msg.id
+                                ? {
+                                    ...m,
+                                    preferenceCardState: 'dismissed' as BrainPreferenceCardState,
+                                  }
+                                : m
+                            )
+                          );
+                        }}
+                      />
+                    )}
 
                   {/* Discovered Videos */}
                   {msg.discoveredVideos && msg.discoveredVideos.length > 0 && (

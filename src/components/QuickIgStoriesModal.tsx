@@ -17,16 +17,31 @@ import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import type { CreatorNervousSystemContext } from '../utils/creatorNervousSystem';
 import { stripMarkdownPlainText } from '../utils/markdownDisplay';
 import {
+  STORY_CTA_MODES,
+  STORY_FRAME_COUNTS,
+  STORY_SEQUENCE_GOALS,
+  STORY_TONE_PACING,
+  STORY_VISUAL_MIXES,
+  type StoryCtaModeId,
+  type StoryFrameCount,
+  type StorySequenceGoalId,
+  type StoryTonePacingId,
+  type StoryVisualMixId,
+} from '../constants/storyStudio';
+import {
   buildQuickStoryCalendarTaskPayload,
   buildQuickStoryNotePayload,
   buildQuickStorySources,
   buildQuickStoryToolkitRequest,
+  buildSingleFrameRegenerateRequest,
   formatAllQuickStoryFramesClipboard,
   formatSingleQuickStoryFrameClipboard,
   normalizeQuickStorySequence,
+  normalizeSingleStoryFrame,
   QUICK_IG_STORY_ANGLES,
   QUICK_IG_STORY_PURPOSES,
   resolveDefaultQuickStorySourceId,
+  type NormalizedQuickStoryFrame,
   type NormalizedQuickStorySequence,
   type QuickIgStoryFrameCount,
   type QuickIgStoryTab,
@@ -34,12 +49,15 @@ import {
 } from '../utils/quickIgStoriesUtils';
 import type { PersistedQuickStorySequence } from '../utils/agentWorkspaceSnapshot';
 import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
+import { StoryStudioFrameCard } from './StoryStudioFrameCard';
 
 export interface QuickIgStoriesModalProps {
   open: boolean;
   onClose: () => void;
   onOpenInBrainstorm: () => void;
   creatorDna: CreatorNervousSystemContext;
+  primaryNiche?: string;
+  secondaryNiches?: string[];
   activeStyle?: StyleDNA | null;
   ultraEcoMode?: boolean;
   scripts: ScriptBlueprint[];
@@ -71,11 +89,30 @@ export interface QuickIgStoriesModalProps {
   onSaveGeneratedStory?: (story: PersistedQuickStorySequence) => void;
 }
 
+function mapGoalToLegacyAngleId(goal: StorySequenceGoalId): string {
+  switch (goal) {
+    case 'behind_the_scenes':
+      return 'behind-the-scenes';
+    case 'poll_to_dm':
+    case 'daily_engagement':
+      return 'poll-engagement';
+    case 'mini_tutorial':
+      return 'hot-take-myth';
+    case 'social_proof':
+      return 'proof-milestone';
+    case 'soft_sell':
+    case 'launch_countdown':
+      return 'soft-cta-offer';
+  }
+}
+
 export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
   open,
   onClose,
   onOpenInBrainstorm,
   creatorDna,
+  primaryNiche,
+  secondaryNiches = [],
   activeStyle = null,
   ultraEcoMode = true,
   scripts,
@@ -94,7 +131,16 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
   onSaveGeneratedStory,
 }) => {
   const [activeTab, setActiveTab] = useState<QuickIgStoryTab>('daily');
-  const [frameCount, setFrameCount] = useState<QuickIgStoryFrameCount>(3);
+  const [frameCount, setFrameCount] = useState<QuickIgStoryFrameCount>(5);
+  const [selectedGoal, setSelectedGoal] = useState<StorySequenceGoalId>('daily_engagement');
+  const [selectedVisualMix, setSelectedVisualMix] = useState<StoryVisualMixId>('mixed');
+  const [selectedTone, setSelectedTone] = useState<StoryTonePacingId>('casual_raw');
+  const [selectedCtaMode, setSelectedCtaMode] = useState<StoryCtaModeId>('reply_story');
+  const [ctaKeywordOrLabel, setCtaKeywordOrLabel] = useState('');
+  const [selectedPillarNiche, setSelectedPillarNiche] = useState<string>('auto');
+  const [includeStickers, setIncludeStickers] = useState<boolean>(true);
+
+  // Mobile-preserved legacy controls state
   const [selectedAngleId, setSelectedAngleId] = useState<string>(QUICK_IG_STORY_ANGLES[0].id);
   const [dailyUpdateInput, setDailyUpdateInput] = useState('');
   const [selectedPurposeId, setSelectedPurposeId] = useState<string>(
@@ -105,6 +151,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
   const [pastedText, setPastedText] = useState<string>('');
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [regeneratingFrameIndex, setRegeneratingFrameIndex] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [sequence, setSequence] = useState<NormalizedQuickStorySequence | null>(null);
 
@@ -115,6 +162,32 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
 
   const dailyInputRef = useRef<HTMLInputElement | null>(null);
   const pasteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const resolvedPrimaryNiche = (primaryNiche || creatorDna.niche || '').trim();
+  const activeProfilePillars = useMemo(() => {
+    const cleanSecondaries = Array.isArray(secondaryNiches)
+      ? secondaryNiches.map((n) => String(n || '').trim()).filter(Boolean)
+      : [];
+    if (cleanSecondaries.length === 0) return [];
+    const list: string[] = [];
+    if (resolvedPrimaryNiche) list.push(resolvedPrimaryNiche);
+    for (const sec of cleanSecondaries) {
+      if (!list.some((x) => x.toLowerCase() === sec.toLowerCase())) {
+        list.push(sec);
+      }
+    }
+    return list;
+  }, [resolvedPrimaryNiche, secondaryNiches]);
+
+  // Reset selected pillar if profile switches and previously chosen pillar no longer exists
+  useEffect(() => {
+    if (
+      selectedPillarNiche !== 'auto' &&
+      !activeProfilePillars.some((p) => p.toLowerCase() === selectedPillarNiche.toLowerCase())
+    ) {
+      setSelectedPillarNiche('auto');
+    }
+  }, [activeProfilePillars, selectedPillarNiche]);
 
   const sources = useMemo(
     () =>
@@ -136,16 +209,58 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
       value: src.id,
       label: src.kind === 'paste' ? 'Paste Text' : src.title,
       group: src.groupLabel,
-      subtitle: src.kind === 'paste' ? src.subtitle : src.subtitle,
+      subtitle: src.subtitle,
     }));
   }, [sources]);
+
+  const goalSelectOptions = useMemo<ObsidianSelectOption[]>(
+    () =>
+      STORY_SEQUENCE_GOALS.map((g) => ({
+        value: g.id,
+        label: g.label,
+        subtitle: g.description,
+      })),
+    []
+  );
+
+  const toneSelectOptions = useMemo<ObsidianSelectOption[]>(
+    () =>
+      STORY_TONE_PACING.map((t) => ({
+        value: t.id,
+        label: t.label,
+        subtitle: t.description,
+      })),
+    []
+  );
+
+  const ctaSelectOptions = useMemo<ObsidianSelectOption[]>(
+    () =>
+      STORY_CTA_MODES.map((c) => ({
+        value: c.id,
+        label: c.label,
+        subtitle: c.description,
+      })),
+    []
+  );
+
+  const pillarSelectOptions = useMemo<ObsidianSelectOption[]>(
+    () => [
+      { value: 'auto', label: 'Auto (Active Profile Brain)', subtitle: 'Primary + cross-niche' },
+      ...activeProfilePillars.map((pillar, idx) => ({
+        value: pillar,
+        label: pillar,
+        subtitle: idx === 0 && resolvedPrimaryNiche ? 'Primary Niche' : 'Secondary Pillar',
+      })),
+    ],
+    [activeProfilePillars, resolvedPrimaryNiche]
+  );
 
   const selectedSource = useMemo(
     () => sources.find((s) => s.id === selectedSourceId) || sources[0] || null,
     [sources, selectedSourceId]
   );
 
-  // Lazy-load ready DM Inbox Reels whenever the modal opens so Mode 2 can repurpose them
+  // Lazy-load ready DM Inbox Reels whenever the modal opens so Repurpose mode can use them
   useEffect(() => {
     if (!open || !userId) return;
     let cancelled = false;
@@ -158,13 +273,32 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
         }
       })
       .catch(() => {
-        // Non-fatal: Scripts, Carousels, Notes, and Paste Text remain available
+        // Non-fatal
       });
     return () => {
       cancelled = true;
       controller.abort();
     };
   }, [open, userId]);
+
+  const hydrateSavedStory = useCallback((item: PersistedQuickStorySequence) => {
+    setSequence({
+      id: item.id,
+      title: item.title,
+      vibe: item.vibe || 'Saved Story Sequence',
+      frames: Array.isArray(item.frames)
+        ? item.frames.map((f, idx) => normalizeSingleStoryFrame(f, idx))
+        : [],
+      ...(item.goal ? { goal: item.goal } : {}),
+      ...(item.frameCount ? { frameCount: item.frameCount } : {}),
+      ...(item.visualMix ? { visualMix: item.visualMix } : {}),
+      ...(item.tone ? { tone: item.tone } : {}),
+      ...(item.ctaMode ? { ctaMode: item.ctaMode } : {}),
+      ...(item.ctaKeywordOrLabel ? { ctaKeywordOrLabel: item.ctaKeywordOrLabel } : {}),
+      ...(item.pillarNiche ? { pillarNiche: item.pillarNiche } : {}),
+      ...(item.postingCadenceNote ? { postingCadenceNote: item.postingCadenceNote } : {}),
+    });
+  }, []);
 
   // Reset contextual source pick when opened
   useEffect(() => {
@@ -174,6 +308,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
     setCopiedAll(false);
     setSavedToNotesFeedback(false);
     setScheduledTodayFeedback(false);
+    setRegeneratingFrameIndex(null);
 
     const defaultId = resolveDefaultQuickStorySourceId({
       sources,
@@ -185,17 +320,11 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
     });
     setSelectedSourceId(defaultId);
 
-    if (savedStories.length > 0) {
-      const targetSaved = initialSelectedStoryId
-        ? savedStories.find((s) => s.id === initialSelectedStoryId) || savedStories[0]
-        : null;
+    if (savedStories.length > 0 && initialSelectedStoryId) {
+      const targetSaved =
+        savedStories.find((s) => s.id === initialSelectedStoryId) || savedStories[0];
       if (targetSaved) {
-        setSequence({
-          id: targetSaved.id,
-          title: targetSaved.title,
-          vibe: targetSaved.vibe || 'Saved Story Sequence',
-          frames: targetSaved.frames,
-        });
+        hydrateSavedStory(targetSaved);
       }
     }
   }, [
@@ -208,6 +337,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
     sources,
     savedStories,
     initialSelectedStoryId,
+    hydrateSavedStory,
   ]);
 
   // Escape closes the modal cleanly
@@ -222,6 +352,17 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
+
+  const persistSequence = useCallback(
+    (nextSeq: NormalizedQuickStorySequence) => {
+      onSaveGeneratedStory?.({
+        ...nextSeq,
+        createdAt: new Date().toISOString(),
+        source: 'quick-ig-stories',
+      });
+    },
+    [onSaveGeneratedStory]
+  );
 
   const runGeneration = useCallback(
     async (variationNonce?: number) => {
@@ -238,6 +379,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
       }
 
       setIsGenerating(true);
+      setRegeneratingFrameIndex(null);
       setSavedToNotesFeedback(false);
       setScheduledTodayFeedback(false);
 
@@ -245,15 +387,26 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
         const body = buildQuickStoryToolkitRequest({
           tab: activeTab,
           frameCount,
-          angleId: selectedAngleId,
+          angleId: mapGoalToLegacyAngleId(selectedGoal) || selectedAngleId,
           dailyUpdateInput,
           purposeId: selectedPurposeId,
           selectedSource,
           pastedText,
           creatorDna,
+          secondaryNiches,
           styleDNA: activeStyle || undefined,
           ecoMode: ultraEcoMode,
           variationNonce,
+          goal: selectedGoal,
+          visualMix: selectedVisualMix,
+          tone: selectedTone,
+          ctaMode: selectedCtaMode,
+          ctaKeywordOrLabel:
+            selectedCtaMode === 'dm_keyword' || selectedCtaMode === 'link_sticker'
+              ? ctaKeywordOrLabel
+              : '',
+          pillarNiche: selectedPillarNiche,
+          includeStickers,
         });
 
         const res = await aiFetch('/api/brainstorm/toolkit', {
@@ -266,6 +419,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
         });
         const data = (await res.json().catch(() => null)) as {
           sequences?: unknown;
+          frames?: unknown;
           error?: string;
         } | null;
 
@@ -273,19 +427,26 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
           throw new Error(data?.error || 'Could not generate Instagram Stories right now.');
         }
 
-        const normalized = normalizeQuickStorySequence(data.sequences, frameCount);
+        const normalized = normalizeQuickStorySequence(
+          Array.isArray(data.sequences) && data.sequences.length > 0 ? data.sequences : data,
+          frameCount
+        );
         if (!normalized) {
-          throw new Error('No Story frames were returned. Try adjusting your angle and regenerate.');
+          throw new Error('No Story frames were returned. Try adjusting your settings and regenerate.');
         }
-        setSequence(normalized);
-        onSaveGeneratedStory?.({
-          id: normalized.id,
-          title: normalized.title,
-          vibe: normalized.vibe,
-          frames: normalized.frames,
-          createdAt: new Date().toISOString(),
-          source: 'quick-ig-stories',
-        });
+
+        const enrichedSeq: NormalizedQuickStorySequence = {
+          ...normalized,
+          goal: normalized.goal || selectedGoal,
+          frameCount: normalized.frameCount || frameCount,
+          visualMix: normalized.visualMix || selectedVisualMix,
+          tone: normalized.tone || selectedTone,
+          ctaMode: normalized.ctaMode || selectedCtaMode,
+          ...(ctaKeywordOrLabel.trim() ? { ctaKeywordOrLabel: ctaKeywordOrLabel.trim() } : {}),
+          ...(selectedPillarNiche !== 'auto' ? { pillarNiche: selectedPillarNiche } : {}),
+        };
+        setSequence(enrichedSeq);
+        persistSequence(enrichedSeq);
       } catch (err) {
         setErrorMessage(
           err instanceof Error ? err.message : 'Unable to generate Story sequence right now.'
@@ -297,15 +458,124 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
     [
       activeTab,
       frameCount,
+      selectedGoal,
       selectedAngleId,
       dailyUpdateInput,
       selectedPurposeId,
       selectedSource,
       pastedText,
       creatorDna,
+      secondaryNiches,
       activeStyle,
       ultraEcoMode,
+      selectedVisualMix,
+      selectedTone,
+      selectedCtaMode,
+      ctaKeywordOrLabel,
+      selectedPillarNiche,
+      includeStickers,
+      persistSequence,
     ]
+  );
+
+  const handleRegenerateSingleFrame = useCallback(
+    async (frameIndex: number, frameInstruction: string) => {
+      if (!sequence) return;
+      setErrorMessage(null);
+      setRegeneratingFrameIndex(frameIndex);
+
+      try {
+        const reqBody = buildSingleFrameRegenerateRequest({
+          frameIndex,
+          existingFrames: sequence.frames,
+          sequenceConfig: {
+            goal: sequence.goal || selectedGoal,
+            frameCount:
+              sequence.frames.length === 3 ||
+              sequence.frames.length === 5 ||
+              sequence.frames.length === 7
+                ? (sequence.frames.length as StoryFrameCount)
+                : frameCount,
+            visualMix: sequence.visualMix || selectedVisualMix,
+            tone: sequence.tone || selectedTone,
+            ctaMode: sequence.ctaMode || selectedCtaMode,
+            ctaKeywordOrLabel: sequence.ctaKeywordOrLabel || ctaKeywordOrLabel,
+            pillarNiche: sequence.pillarNiche || selectedPillarNiche,
+            includeStickers,
+            topic: dailyUpdateInput.trim() || sequence.title,
+          },
+          frameInstruction,
+          creatorDna,
+          secondaryNiches,
+          styleDNA: activeStyle || undefined,
+          ecoMode: ultraEcoMode,
+          profileId: getActiveRoutingProfileId() || undefined,
+        });
+
+        const res = await aiFetch('/api/ai/ig-stories/regenerate-frame', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(reqBody),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          frame?: unknown;
+          error?: string;
+        } | null;
+
+        if (!res.ok || !data?.frame) {
+          throw new Error(data?.error || 'Could not regenerate this frame right now.');
+        }
+
+        const updatedFrame = normalizeSingleStoryFrame(data.frame, frameIndex);
+        setSequence((prev) => {
+          if (!prev) return prev;
+          const nextFrames = prev.frames.map((existing, idx) =>
+            idx === frameIndex ? { ...updatedFrame, frameNumber: frameIndex + 1 } : existing
+          );
+          const nextSeq = { ...prev, frames: nextFrames };
+          persistSequence(nextSeq);
+          return nextSeq;
+        });
+      } catch (err) {
+        setErrorMessage(
+          err instanceof Error ? err.message : 'Unable to regenerate that frame right now.'
+        );
+      } finally {
+        setRegeneratingFrameIndex((cur) => (cur === frameIndex ? null : cur));
+      }
+    },
+    [
+      sequence,
+      selectedGoal,
+      frameCount,
+      selectedVisualMix,
+      selectedTone,
+      selectedCtaMode,
+      ctaKeywordOrLabel,
+      selectedPillarNiche,
+      includeStickers,
+      dailyUpdateInput,
+      creatorDna,
+      secondaryNiches,
+      activeStyle,
+      ultraEcoMode,
+      persistSequence,
+    ]
+  );
+
+  const handleUpdateSingleFrame = useCallback(
+    (frameIndex: number, patch: Partial<NormalizedQuickStoryFrame>) => {
+      setSequence((prev) => {
+        if (!prev) return prev;
+        const nextFrames = prev.frames.map((f, idx) =>
+          idx === frameIndex ? { ...f, ...patch } : f
+        );
+        const nextSeq = { ...prev, frames: nextFrames };
+        persistSequence(nextSeq);
+        return nextSeq;
+      });
+    },
+    [persistSequence]
   );
 
   const handleCopyFrame = (frameIndex: number) => {
@@ -328,13 +598,14 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
 
   const handleSaveNotes = () => {
     if (!sequence) return;
-    const angleLabel =
-      QUICK_IG_STORY_ANGLES.find((a) => a.id === selectedAngleId)?.label || 'Daily Story';
+    const goalLabel =
+      STORY_SEQUENCE_GOALS.find((g) => g.id === (sequence.goal || selectedGoal))?.shortLabel ||
+      'Story Studio';
     const purposeLabel =
       QUICK_IG_STORY_PURPOSES.find((p) => p.id === selectedPurposeId)?.label || 'Repurposed Story';
     const sourceLabel =
       activeTab === 'daily'
-        ? `Daily Story Sparks · ${angleLabel}`
+        ? `Story Studio · ${goalLabel}`
         : `Repurposed to IG Stories · ${purposeLabel}`;
 
     onSaveToNotes(buildQuickStoryNotePayload(sequence, sourceLabel));
@@ -354,6 +625,10 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
   const activeAngleMeta =
     QUICK_IG_STORY_ANGLES.find((a) => a.id === selectedAngleId) || QUICK_IG_STORY_ANGLES[0];
   const savedCtas = Array.isArray(creatorDna.savedCtas) ? creatorDna.savedCtas : [];
+  const needsCtaDetailInput =
+    selectedCtaMode === 'dm_keyword' || selectedCtaMode === 'link_sticker';
+  const activeGoalMeta =
+    STORY_SEQUENCE_GOALS.find((g) => g.id === selectedGoal) || STORY_SEQUENCE_GOALS[0];
 
   return createPortal(
     <div
@@ -367,7 +642,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
         aria-labelledby="quick-ig-stories-title"
         data-testid="quick-ig-stories-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden rounded-3xl bg-[#0D1016]/94 backdrop-blur-2xl border border-white/[0.09] shadow-[0_24px_72px_rgba(0,0,0,0.75)] text-[#F8FAFC]"
+        className="w-full max-w-2xl md:max-w-3xl max-h-[90vh] flex flex-col overflow-hidden rounded-3xl bg-[#0D1016]/95 backdrop-blur-2xl border border-white/[0.09] shadow-[0_24px_72px_rgba(0,0,0,0.75)] text-[#F8FAFC]"
       >
         {/* Header */}
         <div className="shrink-0 px-5 pt-4 pb-3 border-b border-white/[0.08] flex flex-col gap-3">
@@ -382,22 +657,23 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                     id="quick-ig-stories-title"
                     className="text-base font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap shrink-0"
                   >
-                    Quick IG Stories
+                    <span className="md:hidden">Quick IG Stories</span>
+                    <span className="hidden md:inline">Story Studio</span>
                   </h2>
                   {creatorDna.brandName && (
                     <span
                       title={creatorDna.brandName}
-                      className="text-[11px] font-mono text-[#94A3B8] truncate max-w-[170px]"
+                      className="text-xs text-[#94A3B8] truncate max-w-[170px]"
                     >
-                      {creatorDna.brandName}
+                      · {creatorDna.brandName}
                     </span>
                   )}
                   {creatorDna.contentOutputLanguage && (
                     <span
                       data-testid="quick-ig-stories-language-badge"
-                      className="shrink-0 whitespace-nowrap min-w-fit px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-[11px] font-mono text-[#E2E8F0]"
+                      className="shrink-0 whitespace-nowrap text-xs text-[#94A3B8]"
                     >
-                      {creatorDna.contentOutputLanguage}
+                      · {creatorDna.contentOutputLanguage}
                     </span>
                   )}
                 </div>
@@ -421,7 +697,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 type="button"
                 data-testid="quick-ig-stories-close"
                 onClick={onClose}
-                aria-label="Close Quick IG Stories"
+                aria-label="Close Story Studio"
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
@@ -429,11 +705,11 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
             </div>
           </div>
 
-          {/* Centered 2-Tab Pill Toggle */}
+          {/* Centered 2-Tab Mode Toggle */}
           <div className="flex justify-center">
             <div
               role="tablist"
-              aria-label="Quick IG Stories modes"
+              aria-label="Story Studio modes"
               className="inline-flex items-center gap-1 p-1 rounded-full bg-[#111419]/90 border border-white/[0.08] max-w-full"
             >
               <button
@@ -492,44 +768,13 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
           {activeTab === 'daily' ? (
             <div className="space-y-3.5" data-testid="quick-ig-stories-daily-panel">
-              <div>
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8] mb-2">
-                  Pick a Story Angle
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_IG_STORY_ANGLES.map((angle) => {
-                    const active = selectedAngleId === angle.id;
-                    return (
-                      <button
-                        key={angle.id}
-                        type="button"
-                        data-testid={`quick-ig-angle-${angle.id}`}
-                        aria-pressed={active}
-                        onClick={() => setSelectedAngleId(angle.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
-                          active
-                            ? 'bg-amber-500/15 border-[#F59E0B]/60 text-[#FDE68A] shadow-[0_0_14px_rgba(245,158,11,0.16)]'
-                            : 'bg-[#111419]/80 border-white/[0.08] text-[#CBD5E1] hover:border-white/[0.2] hover:text-[#F8FAFC]'
-                        }`}
-                      >
-                        {angle.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                {activeAngleMeta.usesSavedCta && savedCtas.length > 0 && (
-                  <p className="mt-1.5 text-[11px] text-[#F59E0B]/90">
-                    Pulling from your Creator DNA CTA: {savedCtas[0]}
-                  </p>
-                )}
-              </div>
-
+              {/* Topic / Spark Input */}
               <div>
                 <label
                   htmlFor="quick-ig-daily-input"
-                  className="block text-[11px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1.5"
+                  className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
                 >
-                  Today&apos;s Spark (Optional)
+                  Story Topic or Today&apos;s Spark
                 </label>
                 <input
                   id="quick-ig-daily-input"
@@ -544,54 +789,42 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                       void runGeneration();
                     }
                   }}
-                  placeholder="What's happening today? (optional — leave blank for instant ideas)"
+                  placeholder="What are you sharing today? (leave blank for an instant DNA-grounded arc)"
                   className="w-full h-10 px-3.5 rounded-xl bg-[#111419]/90 border border-white/[0.09] focus:border-[#F59E0B]/60 text-sm text-[#F8FAFC] placeholder:text-[#64748B] outline-none transition-colors"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div
-                  role="group"
-                  aria-label="Story frame count"
-                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#111419]/90 border border-white/[0.08]"
-                >
-                  {([3, 5] as const).map((count) => {
-                    const active = frameCount === count;
+              {/* Mobile (< 768px) Preserved Compact Angle Picker */}
+              <div className="md:hidden space-y-2">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                  Pick a Story Angle
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_IG_STORY_ANGLES.map((angle) => {
+                    const active = selectedAngleId === angle.id;
                     return (
                       <button
-                        key={count}
+                        key={angle.id}
                         type="button"
-                        data-testid={`quick-ig-frames-${count}`}
+                        data-testid={`quick-ig-angle-${angle.id}`}
                         aria-pressed={active}
-                        onClick={() => setFrameCount(count)}
-                        className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        onClick={() => setSelectedAngleId(angle.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
                           active
-                            ? 'bg-amber-500/20 text-[#FDE68A] border border-[#F59E0B]/50'
-                            : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
+                            ? 'bg-amber-500/15 border-[#F59E0B]/60 text-[#FDE68A]'
+                            : 'bg-[#111419]/80 border-white/[0.08] text-[#CBD5E1]'
                         }`}
                       >
-                        {count} Frames
+                        {angle.label}
                       </button>
                     );
                   })}
                 </div>
-
-                <button
-                  type="button"
-                  data-testid="quick-ig-generate-btn"
-                  disabled={isGenerating}
-                  onClick={() => void runGeneration()}
-                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold shadow-[0_8px_24px_rgba(245,158,11,0.25)] transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {isGenerating ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {isGenerating ? 'Generating Story Frames...' : 'Generate Story Sequence'}
-                  </span>
-                </button>
+                {activeAngleMeta.usesSavedCta && savedCtas.length > 0 && (
+                  <p className="text-[11px] text-[#F59E0B]/90">
+                    Pulling from your Creator DNA CTA: {savedCtas[0]}
+                  </p>
+                )}
               </div>
             </div>
           ) : (
@@ -599,7 +832,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
               <div>
                 <label
                   htmlFor="quick-ig-source-select"
-                  className="block text-[11px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1.5"
+                  className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
                 >
                   Pick Content to Repurpose
                 </label>
@@ -621,7 +854,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 <div>
                   <label
                     htmlFor="quick-ig-paste-input"
-                    className="block text-[11px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1.5"
+                    className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
                   >
                     Paste Script, Note, or Rough Draft
                   </label>
@@ -638,7 +871,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 </div>
               ) : selectedSource ? (
                 <div className="px-3.5 py-2.5 rounded-xl bg-[#111419]/70 border border-white/[0.07] text-xs text-[#94A3B8]">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#22D3EE] mr-2">
+                  <span className="font-medium text-[#22D3EE] mr-2">
                     {selectedSource.groupLabel}
                   </span>
                   <span className="line-clamp-2 text-[#CBD5E1]">
@@ -652,7 +885,8 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 </div>
               ) : null}
 
-              <div>
+              {/* Mobile (< 768px) Preserved Purpose Selector */}
+              <div className="md:hidden">
                 <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8] mb-2">
                   Story Purpose
                 </div>
@@ -668,8 +902,8 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                         onClick={() => setSelectedPurposeId(purpose.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
                           active
-                            ? 'bg-amber-500/15 border-[#F59E0B]/60 text-[#FDE68A] shadow-[0_0_14px_rgba(245,158,11,0.16)]'
-                            : 'bg-[#111419]/80 border-white/[0.08] text-[#CBD5E1] hover:border-white/[0.2] hover:text-[#F8FAFC]'
+                            ? 'bg-amber-500/15 border-[#F59E0B]/60 text-[#FDE68A]'
+                            : 'bg-[#111419]/80 border-white/[0.08] text-[#CBD5E1]'
                         }`}
                       >
                         {purpose.label}
@@ -678,53 +912,265 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                   })}
                 </div>
               </div>
+            </div>
+          )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          {/* Desktop-Only Story Studio Filter Bar (hidden on < 768px mobile) */}
+          <div
+            data-testid="story-studio-desktop-filters"
+            className="hidden md:block rounded-2xl bg-[#111419]/75 border border-white/[0.08] p-4 space-y-3.5"
+          >
+            {/* Row 1: Sequence Goal + Frame Count (3 / 5 / 7) */}
+            <div className="grid grid-cols-12 gap-3 items-start">
+              <div className="col-span-7">
+                <label
+                  htmlFor="story-studio-goal-select"
+                  className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+                >
+                  Sequence Goal
+                </label>
+                <ObsidianSelect
+                  id="story-studio-goal-select"
+                  data-testid="story-studio-goal-select"
+                  ariaLabel="Sequence Goal"
+                  value={selectedGoal}
+                  onChange={(val) => {
+                    const nextGoal = val as StorySequenceGoalId;
+                    setSelectedGoal(nextGoal);
+                    setSelectedAngleId(mapGoalToLegacyAngleId(nextGoal));
+                    if (nextGoal === 'poll_to_dm') setSelectedCtaMode('dm_keyword');
+                  }}
+                  options={goalSelectOptions}
+                />
+                <p className="mt-1 text-[11px] text-[#94A3B8] truncate">
+                  {activeGoalMeta.description}
+                </p>
+              </div>
+
+              <div className="col-span-5">
+                <div className="text-xs font-medium text-[#CBD5E1] mb-1.5">Frames</div>
                 <div
                   role="group"
                   aria-label="Story frame count"
-                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#111419]/90 border border-white/[0.08]"
+                  className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0B0D10]/90 border border-white/[0.08]"
                 >
-                  {([3, 5] as const).map((count) => {
-                    const active = frameCount === count;
+                  {STORY_FRAME_COUNTS.map((opt) => {
+                    const active = frameCount === opt.value;
                     return (
                       <button
-                        key={count}
+                        key={opt.value}
                         type="button"
-                        data-testid={`quick-ig-frames-${count}`}
+                        data-testid={`quick-ig-frames-${opt.value}`}
                         aria-pressed={active}
-                        onClick={() => setFrameCount(count)}
-                        className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        onClick={() => setFrameCount(opt.value)}
+                        className={`h-8 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                           active
                             ? 'bg-amber-500/20 text-[#FDE68A] border border-[#F59E0B]/50'
                             : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
                         }`}
                       >
-                        {count} Frames
+                        {opt.value} Frames
                       </button>
                     );
                   })}
                 </div>
-
-                <button
-                  type="button"
-                  data-testid="quick-ig-repurpose-btn"
-                  disabled={isGenerating}
-                  onClick={() => void runGeneration()}
-                  className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold shadow-[0_8px_24px_rgba(245,158,11,0.25)] transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {isGenerating ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {isGenerating ? 'Repurposing to Stories...' : 'Repurpose Into Stories'}
-                  </span>
-                </button>
               </div>
             </div>
-          )}
+
+            {/* Row 2: Visual Mix Segmented Control */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-xs font-medium text-[#CBD5E1]">Visual Mix</span>
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    data-testid="story-studio-include-stickers"
+                    checked={includeStickers}
+                    onChange={(e) => setIncludeStickers(e.target.checked)}
+                    className="accent-[#F59E0B] rounded cursor-pointer"
+                  />
+                  <span>Native IG stickers (1–3)</span>
+                </label>
+              </div>
+              <div
+                role="group"
+                aria-label="Visual mix"
+                className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#0B0D10]/90 border border-white/[0.08]"
+              >
+                {STORY_VISUAL_MIXES.map((mix) => {
+                  const active = selectedVisualMix === mix.id;
+                  return (
+                    <button
+                      key={mix.id}
+                      type="button"
+                      data-testid={`story-visual-mix-${mix.id}`}
+                      aria-pressed={active}
+                      title={mix.description}
+                      onClick={() => setSelectedVisualMix(mix.id)}
+                      className={`h-8 px-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap truncate ${
+                        active
+                          ? 'bg-amber-500/20 text-[#FDE68A] border border-[#F59E0B]/50'
+                          : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
+                      }`}
+                    >
+                      {mix.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Row 3: Tone + CTA Mode + Optional Niche Pillar Focus (Set 2) */}
+            <div
+              className={`grid gap-3 ${
+                activeProfilePillars.length > 1 ? 'grid-cols-3' : 'grid-cols-2'
+              }`}
+            >
+              <div>
+                <label
+                  htmlFor="story-studio-tone-select"
+                  className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+                >
+                  Tone &amp; Pacing
+                </label>
+                <ObsidianSelect
+                  id="story-studio-tone-select"
+                  data-testid="story-studio-tone-select"
+                  ariaLabel="Tone and Pacing"
+                  value={selectedTone}
+                  onChange={(val) => setSelectedTone(val as StoryTonePacingId)}
+                  options={toneSelectOptions}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="story-studio-cta-select"
+                  className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+                >
+                  CTA Mode
+                </label>
+                <ObsidianSelect
+                  id="story-studio-cta-select"
+                  data-testid="story-studio-cta-select"
+                  ariaLabel="CTA Mode"
+                  value={selectedCtaMode}
+                  onChange={(val) => setSelectedCtaMode(val as StoryCtaModeId)}
+                  options={ctaSelectOptions}
+                />
+              </div>
+
+              {activeProfilePillars.length > 1 && (
+                <div>
+                  <label
+                    htmlFor="story-studio-pillar-select"
+                    className="block text-xs font-medium text-[#CBD5E1] mb-1.5"
+                  >
+                    Niche Pillar
+                  </label>
+                  <ObsidianSelect
+                    id="story-studio-pillar-select"
+                    data-testid="story-studio-pillar-select"
+                    ariaLabel="Niche Pillar"
+                    value={selectedPillarNiche}
+                    onChange={(val) => setSelectedPillarNiche(val)}
+                    options={pillarSelectOptions}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Conditional CTA Keyword or Link Sticker Label input */}
+            {needsCtaDetailInput && (
+              <div className="pt-0.5">
+                <label
+                  htmlFor="story-studio-cta-detail"
+                  className="block text-xs font-medium text-[#CBD5E1] mb-1"
+                >
+                  {selectedCtaMode === 'dm_keyword'
+                    ? 'DM Trigger Keyword (Optional)'
+                    : 'Link Sticker Label (Optional)'}
+                </label>
+                <input
+                  id="story-studio-cta-detail"
+                  data-testid="story-studio-cta-detail"
+                  type="text"
+                  maxLength={80}
+                  value={ctaKeywordOrLabel}
+                  onChange={(e) => setCtaKeywordOrLabel(e.target.value)}
+                  placeholder={
+                    selectedCtaMode === 'dm_keyword'
+                      ? 'e.g. PLAN, GUIDE, LIGHT (or leave blank to pull from Creator DNA)'
+                      : 'e.g. Grab the free setup map (grounded in your Creator DNA offer)'
+                  }
+                  className="w-full h-9 px-3 rounded-xl bg-[#0B0D10]/90 border border-white/[0.1] focus:border-[#F59E0B]/60 text-xs text-[#F8FAFC] placeholder:text-[#64748B] outline-none"
+                />
+                {savedCtas.length > 0 && (
+                  <p className="mt-1 text-[11px] text-[#94A3B8] truncate">
+                    Saved Creator DNA CTA: {savedCtas[0]}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Primary Action Row (Mobile frame toggle + Generate button) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            {/* Mobile-only 3/5 frame toggle (preserves < 768px layout) */}
+            <div
+              role="group"
+              aria-label="Mobile Story frame count"
+              className="md:hidden inline-flex items-center gap-1 p-1 rounded-xl bg-[#111419]/90 border border-white/[0.08]"
+            >
+              {([3, 5] as const).map((count) => {
+                const active = frameCount === count;
+                return (
+                  <button
+                    key={count}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFrameCount(count)}
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-amber-500/20 text-[#FDE68A] border border-[#F59E0B]/50'
+                        : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
+                    }`}
+                  >
+                    {count} Frames
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block text-xs text-[#94A3B8]">
+              Powered by Creator Brain · Gear &amp; taboo rules enforced
+            </div>
+
+            <button
+              type="button"
+              data-testid={
+                activeTab === 'daily' ? 'quick-ig-generate-btn' : 'quick-ig-repurpose-btn'
+              }
+              disabled={isGenerating}
+              onClick={() => void runGeneration()}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0B0D10] text-xs font-semibold shadow-[0_8px_24px_rgba(245,158,11,0.25)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            >
+              {isGenerating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isGenerating
+                  ? activeTab === 'daily'
+                    ? 'Building Story Arc...'
+                    : 'Repurposing to Stories...'
+                  : activeTab === 'daily'
+                    ? `Generate ${frameCount}-Frame Story Arc`
+                    : `Repurpose Into ${frameCount} Frames`}
+              </span>
+            </button>
+          </div>
 
           {errorMessage && (
             <div
@@ -735,10 +1181,14 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
             </div>
           )}
 
+          {/* Saved Story Drafts */}
           {savedStories.length > 0 && (
-            <div className="pt-2 border-t border-white/[0.08] space-y-2" data-testid="quick-ig-saved-stories-bar">
+            <div
+              className="pt-2 border-t border-white/[0.08] space-y-2"
+              data-testid="quick-ig-saved-stories-bar"
+            >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                <span className="text-xs font-medium text-[#94A3B8]">
                   Saved Story Drafts ({savedStories.length})
                 </span>
               </div>
@@ -750,12 +1200,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        setSequence({
-                          id: item.id,
-                          title: item.title,
-                          vibe: item.vibe || 'Saved Story Sequence',
-                          frames: item.frames,
-                        });
+                        hydrateSavedStory(item);
                         setErrorMessage(null);
                       }}
                       className={`px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer max-w-[240px] truncate ${
@@ -774,80 +1219,55 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
 
           {/* Structured Frame-by-Frame Story Output */}
           {sequence && (
-            <div className="pt-2 border-t border-white/[0.08] space-y-3" data-testid="quick-ig-stories-results">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
+            <div
+              className="pt-3 border-t border-white/[0.08] space-y-3"
+              data-testid="quick-ig-stories-results"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="min-w-0 space-y-0.5">
                   <h3 className="text-sm font-semibold text-[#F8FAFC] truncate">
                     {sequence.title}
                   </h3>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#94A3B8]">
+                    <span>{sequence.vibe}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">{sequence.frames.length} frames</span>
+                    {sequence.pillarNiche && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[#FDE68A]">{sequence.pillarNiche}</span>
+                      </>
+                    )}
+                  </div>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-lg bg-[#111419] border border-white/[0.08] font-mono text-[11px] text-[#22D3EE]">
-                  {sequence.vibe}
-                </span>
               </div>
 
-              <ol className="space-y-2.5">
-                {sequence.frames.map((frame, index) => {
-                  const frameNumStr = String(frame.frameNumber).padStart(2, '0');
-                  const isCopied = copiedFrameNum === frame.frameNumber;
-                  return (
-                    <li
-                      key={`${sequence.id}-${frame.frameNumber}-${index}`}
-                      data-testid={`quick-ig-frame-${frame.frameNumber}`}
-                      className="rounded-2xl bg-[#111419]/85 border border-white/[0.08] p-3.5 space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-mono text-[11px] font-semibold text-[#F59E0B] tabular-nums">
-                            Frame {frameNumStr}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-[11px] font-medium text-[#FDE68A] truncate">
-                            {frame.frameRole}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyFrame(index)}
-                          aria-label={`Copy Frame ${frameNumStr}`}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-[11px] text-[#CBD5E1] cursor-pointer transition-colors shrink-0"
-                        >
-                          {isCopied ? (
-                            <>
-                              <Check className="w-3 h-3 text-emerald-400" />
-                              <span className="text-emerald-300">Copied</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3 h-3" />
-                              <span>Copy</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
+              {sequence.postingCadenceNote && (
+                <div
+                  data-testid="story-posting-cadence-note"
+                  className="rounded-xl bg-[#111419]/70 border border-white/[0.08] px-3.5 py-2 text-xs text-[#CBD5E1]"
+                >
+                  <span className="font-medium text-[#94A3B8] mr-1.5">Posting cadence:</span>
+                  <span>{sequence.postingCadenceNote}</span>
+                </div>
+              )}
 
-                      {frame.visualCue && (
-                        <div className="text-xs text-[#94A3B8]">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B] mr-1.5">
-                            Shot Cue:
-                          </span>
-                          <span>{frame.visualCue}</span>
-                        </div>
-                      )}
-
-                      <p className="text-sm text-[#F8FAFC] leading-relaxed font-medium">
-                        {frame.onScreenText}
-                      </p>
-
-                      {frame.interactiveSticker && (
-                        <div className="pt-1 flex items-center gap-1.5 text-xs font-mono text-[#22D3EE]">
-                          <span className="px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/25">
-                            Sticker: {frame.interactiveSticker}
-                          </span>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
+              <ol className="space-y-3">
+                {sequence.frames.map((frame, index) => (
+                  <StoryStudioFrameCard
+                    key={`${sequence.id}-${frame.frameNumber}-${index}`}
+                    frame={frame}
+                    frameIndex={index}
+                    totalFrames={sequence.frames.length}
+                    isCopied={copiedFrameNum === frame.frameNumber}
+                    isRegenerating={regeneratingFrameIndex === index}
+                    onCopy={() => handleCopyFrame(index)}
+                    onUpdateFrame={(patch) => handleUpdateSingleFrame(index, patch)}
+                    onRegenerateFrame={(instruction) =>
+                      handleRegenerateSingleFrame(index, instruction)
+                    }
+                  />
+                ))}
               </ol>
             </div>
           )}
@@ -855,13 +1275,13 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
 
         {/* Bottom Action Row */}
         {sequence && (
-          <div className="shrink-0 px-5 py-3.5 border-t border-white/[0.08] bg-[#0B0D10]/80 flex flex-wrap items-center justify-between gap-2">
+          <div className="shrink-0 px-5 py-3.5 border-t border-white/[0.08] bg-[#0B0D10]/85 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 data-testid="quick-ig-copy-all"
                 onClick={handleCopyAll}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#111419] hover:bg-[#191E26] border border-white/[0.1] text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#111419] hover:bg-[#191E26] border border-white/[0.1] text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors whitespace-nowrap"
               >
                 {copiedAll ? (
                   <>
@@ -880,7 +1300,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 type="button"
                 data-testid="quick-ig-save-notes"
                 onClick={handleSaveNotes}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#111419] hover:bg-[#191E26] border border-white/[0.1] text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#111419] hover:bg-[#191E26] border border-white/[0.1] text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors whitespace-nowrap"
               >
                 {savedToNotesFeedback ? (
                   <>
@@ -899,7 +1319,7 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
                 type="button"
                 data-testid="quick-ig-schedule-today"
                 onClick={handleScheduleTodayClick}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#111419] hover:bg-[#191E26] border border-white/[0.1] text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#111419] hover:bg-[#191E26] border border-white/[0.1] text-xs font-medium text-[#E2E8F0] cursor-pointer transition-colors whitespace-nowrap"
               >
                 {scheduledTodayFeedback ? (
                   <>
@@ -918,12 +1338,12 @@ export const QuickIgStoriesModal: React.FC<QuickIgStoriesModalProps> = ({
             <button
               type="button"
               data-testid="quick-ig-regenerate"
-              disabled={isGenerating}
+              disabled={isGenerating || regeneratingFrameIndex !== null}
               onClick={() => void runGeneration(Date.now())}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-[#F59E0B]/40 text-xs font-semibold text-[#FDE68A] cursor-pointer transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-[#F59E0B]/40 text-xs font-semibold text-[#FDE68A] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
-              <span>Regenerate</span>
+              <span>Regenerate All</span>
             </button>
           </div>
         )}

@@ -1110,6 +1110,52 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                     </span>
                   </div>
 
+                  {Array.isArray(jobPlaybook.pillar_breakdowns) &&
+                    jobPlaybook.pillar_breakdowns.length > 0 && (
+                      <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-4 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <div className="text-[11px] font-mono uppercase tracking-wider text-cyan-400">
+                            Multi-Niche Pillar Breakdowns ({jobPlaybook.pillar_breakdowns.length})
+                          </div>
+                          {jobPlaybook.niche_allocation_mode && (
+                            <span className="font-mono text-[10px] uppercase text-[#94A3B8]">
+                              Split: {jobPlaybook.niche_allocation_mode}
+                            </span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {jobPlaybook.pillar_breakdowns.map((pillar, idx) => (
+                            <div
+                              key={`${pillar.niche}-${idx}`}
+                              className="rounded-lg bg-[#07090D] border border-white/[0.06] p-3 text-xs space-y-1"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-[#F8FAFC]">
+                                  {cleanText(pillar.niche)}
+                                </span>
+                                <span className="font-mono text-[10px] text-amber-300">
+                                  {pillar.videoCount} videos
+                                </span>
+                              </div>
+                              {pillar.topFormats?.length > 0 && (
+                                <div className="text-[#94A3B8]">
+                                  Formats: {pillar.topFormats.map((f) => cleanText(f)).join(', ')}
+                                </div>
+                              )}
+                              {pillar.winningHooks?.length > 0 && (
+                                <div className="text-[#CBD5E1]">
+                                  Hooks: {pillar.winningHooks.slice(0, 2).map((h) => cleanText(h)).join(' · ')}
+                                </div>
+                              )}
+                              {pillar.angleNotes && (
+                                <div className="text-[#64748B]">{cleanText(pillar.angleNotes)}</div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                   <div className="grid grid-cols-2 gap-4">
                     {/* Top Formats */}
                     <div className="rounded-xl bg-[#111419] border border-white/[0.08] p-4 space-y-2">

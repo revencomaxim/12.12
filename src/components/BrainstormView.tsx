@@ -57,6 +57,11 @@ import {
 } from '../utils/onboardingUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { buildProfileStorageKey } from '../utils/scopedStorage';
+import type { VideoTaxonomyUiState } from '../constants/videoTaxonomy';
+import {
+  VideoTaxonomySelectorBar,
+  toTaxonomyRequestPayload,
+} from './VideoTaxonomySelectorBar';
 
 interface BrainstormViewProps {
   userId?: string;
@@ -290,6 +295,16 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
   activeStyleRef.current = activeStyle;
 
   const targetSeconds = session.targetDurationSeconds || activeStyle.targetDurationSeconds || 50;
+  const taxonomyState: VideoTaxonomyUiState = useMemo(
+    () => ({
+      videoFormat: (session.videoFormat as VideoTaxonomyUiState['videoFormat']) || 'auto',
+      editingStyle: (session.editingStyle as VideoTaxonomyUiState['editingStyle']) || 'auto',
+      contentArchetype:
+        (session.contentArchetype as VideoTaxonomyUiState['contentArchetype']) || 'auto',
+    }),
+    [session.videoFormat, session.editingStyle, session.contentArchetype]
+  );
+  const taxonomyPayload = useMemo(() => toTaxonomyRequestPayload(taxonomyState), [taxonomyState]);
   const [wordMin, wordMax] = useMemo(() => getWordBudgetForSeconds(targetSeconds), [targetSeconds]);
   const scaledBeats = useMemo(() => buildScaledBeatTimings(targetSeconds), [targetSeconds]);
 
@@ -378,6 +393,13 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
     setSparksError(null);
     try {
       const currentSession = latestSessionRef.current;
+      const currentTaxonomy = toTaxonomyRequestPayload({
+        videoFormat: (currentSession.videoFormat as VideoTaxonomyUiState['videoFormat']) || 'auto',
+        editingStyle:
+          (currentSession.editingStyle as VideoTaxonomyUiState['editingStyle']) || 'auto',
+        contentArchetype:
+          (currentSession.contentArchetype as VideoTaxonomyUiState['contentArchetype']) || 'auto',
+      });
       const res = await aiFetch('/api/brainstorm/sparks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -389,6 +411,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           previousSparks: sparksCacheRef.current.sparks,
           forceRefresh: true,
           ecoMode: ultraEcoMode,
+          ...currentTaxonomy,
         }),
       });
       const data = await res.json();
@@ -462,6 +485,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           previousQA: appendFollowUps ? session.questions : undefined,
           performanceContext: performanceContext || undefined,
           ecoMode: ultraEcoMode,
+          ...taxonomyPayload,
         }),
       });
       const data = await res.json();
@@ -546,6 +570,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           performanceContext: performanceContext || undefined,
           seriesModeEnabled,
           ecoMode: ultraEcoMode,
+          ...taxonomyPayload,
         }),
       });
       const data = await res.json();
@@ -713,6 +738,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           performanceContext={performanceContext}
           ultraEcoMode={ultraEcoMode}
           draftingIdeaId={draftingIdeaId}
+          taxonomySelection={taxonomyPayload}
           onDraftIdea={(idea) => onDraftScriptFromIdea(idea, session)}
           onLoadIntoInterview={(nextRawThought, nextTargetSeconds) => {
             onUpdateSession({
@@ -1021,6 +1047,21 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
               </div>
             </div>
           )}
+
+          {/* Desktop Format / Editing Style / Content Archetype Selector Row */}
+          <VideoTaxonomySelectorBar
+            testIdPrefix="brainstorm-taxonomy"
+            value={taxonomyState}
+            onChange={(next) =>
+              onUpdateSession({
+                ...session,
+                videoFormat: next.videoFormat,
+                editingStyle: next.editingStyle,
+                contentArchetype: next.contentArchetype,
+                updatedAt: new Date().toISOString(),
+              })
+            }
+          />
 
           {error && (
             <div

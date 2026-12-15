@@ -55,6 +55,7 @@ import { BUILT_IN_STUDIO_ROOM_PRESETS } from '../utils/sceneDirectorUtils';
 import { mergeTranscriptText } from '../utils/dictationUtils';
 import { VoiceDictationButton } from './VoiceDictationButton';
 import { ObsidianSelect } from './ObsidianSelect';
+import type { VideoTaxonomyRequestFields } from './VideoTaxonomySelectorBar';
 
 interface BrainstormToolkitPanelProps {
   activeTool: Exclude<BrainstormToolTab, 'interview'>;
@@ -67,6 +68,7 @@ interface BrainstormToolkitPanelProps {
   performanceContext?: string;
   ultraEcoMode?: boolean;
   draftingIdeaId: string | null;
+  taxonomySelection?: VideoTaxonomyRequestFields;
   onDraftIdea: (idea: BrainstormIdea) => Promise<void>;
   onLoadIntoInterview: (rawThought: string, targetSeconds?: number) => void;
   onSaveNote?: (payload: {
@@ -89,6 +91,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
   performanceContext = '',
   ultraEcoMode = true,
   draftingIdeaId,
+  taxonomySelection,
   onDraftIdea,
   onLoadIntoInterview,
   onSaveNote,
@@ -271,6 +274,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
           styleDNA: activeStyle,
           performanceContext: performanceContext || undefined,
           ecoMode: ultraEcoMode,
+          ...(taxonomySelection || {}),
           ...(options?.forceRefresh ? { forceRefresh: true } : {}),
         }),
       });

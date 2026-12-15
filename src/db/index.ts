@@ -94,15 +94,13 @@ export const createPool = () => {
       database: process.env.SQL_DB_NAME,
       max: 10,
       connectionTimeoutMillis: 15000,
-      idleTimeoutMillis: 20000,
+      idleTimeoutMillis: 10000,
       keepAlive: true,
-      keepAliveInitialDelayMillis: 10000,
+      keepAliveInitialDelayMillis: 5000,
       allowExitOnIdle: false,
     });
 
-    global._postgresPool.on('error', (err) => {
-      console.error('Unexpected error on idle SQL pool client:', err);
-    });
+    global._postgresPool.on('error', handleIdlePoolError);
   }
   return global._postgresPool;
 };
@@ -185,6 +183,33 @@ export async function withTransientDbRetry<T>(
   throw lastError;
 }
 
+export function formatPgErrorMessage(err: unknown): string {
+  if (err instanceof Error) {
+    const code = (err as { code?: unknown }).code;
+    const msg = err.message || 'Unknown SQL error';
+    return typeof code === 'string' && code.trim() ? `${msg} (${code.trim()})` : msg;
+  }
+  if (err && typeof err === 'object') {
+    const obj = err as { message?: unknown; code?: unknown };
+    if (typeof obj.message === 'string' && obj.message.trim()) {
+      const code = typeof obj.code === 'string' && obj.code.trim() ? ` (${obj.code.trim()})` : '';
+      return `${obj.message.trim()}${code}`;
+    }
+  }
+  return String(err ?? 'Unknown SQL error');
+}
+
+export function handleIdlePoolError(err: unknown): void {
+  const message = formatPgErrorMessage(err);
+  if (isTransientPgConnectionError(err)) {
+    // pg-pool automatically evicts errored idle clients; log a clean warning without dumping
+    // Node Client/EventEmitter internals (_events, _connectionError) or triggering error capture.
+    console.warn(`[db] Idle SQL pool client disconnected (pool will reconnect automatically): ${message}`);
+    return;
+  }
+  console.error(`[db] Unexpected SQL pool error: ${message}`);
+}
+
 export async function closeDatabasePool(): Promise<void> {
   if (!global._postgresPool) return;
   const activePool = global._postgresPool;
@@ -192,7 +217,7 @@ export async function closeDatabasePool(): Promise<void> {
   try {
     await activePool.end();
   } catch (err) {
-    console.warn('Error while closing PostgreSQL pool:', err);
+    console.warn(`[db] Error while closing PostgreSQL pool: ${formatPgErrorMessage(err)}`);
   }
 }
 
@@ -573,12 +598,16 @@ async function ensureInstagramBotSqlTables(): Promise<boolean> {
   try {
     // Tables are managed via Drizzle schema migrations (SQL_ADMIN_USER).
     // Only perform read-only checks with the least-privilege runtime SQL_USER.
-    const res = await pool.query<{ table_name: string }>(
-      `SELECT table_name
-       FROM information_schema.tables
-       WHERE table_schema = 'public'
-         AND table_name = ANY($1::text[])`,
-      [INSTAGRAM_BOT_REQUIRED_TABLES]
+    const res = await withTransientDbRetry(
+      () =>
+        pool.query<{ table_name: string }>(
+          `SELECT table_name
+           FROM information_schema.tables
+           WHERE table_schema = 'public'
+             AND table_name = ANY($1::text[])`,
+          [INSTAGRAM_BOT_REQUIRED_TABLES]
+        ),
+      'ensureInstagramBotSqlTables:check'
     );
     const present = new Set(res.rows.map((r) => String(r.table_name)));
     const missing = INSTAGRAM_BOT_REQUIRED_TABLES.filter((t) => !present.has(t));
@@ -589,12 +618,15 @@ async function ensureInstagramBotSqlTables(): Promise<boolean> {
       igTablesRetryAfterMs = Date.now() + 15_000;
       return false;
     }
-    await pool.query('SELECT singleton_id FROM instagram_bot_config LIMIT 0');
+    await withTransientDbRetry(
+      () => pool.query('SELECT singleton_id FROM instagram_bot_config LIMIT 0'),
+      'ensureInstagramBotSqlTables:probe'
+    );
     igTablesInitialized = true;
     igTablesRetryAfterMs = 0;
     return true;
   } catch (err) {
-    console.warn('Cloud SQL instagram tables unavailable (will retry in 15s):', err);
+    console.warn(`Cloud SQL instagram tables unavailable (will retry in 15s): ${formatPgErrorMessage(err)}`);
     igTablesRetryAfterMs = Date.now() + 15_000;
     return false;
   }

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bookmark,
   BookmarkCheck,
+  Brain,
   ExternalLink,
   EyeOff,
   Film,
@@ -60,6 +61,9 @@ export interface VideoRadarCardProps {
   onAdaptInStudio: (e: React.MouseEvent, reel: GlobalReelItem) => void;
   onQuickToggleTrackCreator: (handle: string, e: React.MouseEvent) => void;
   onThumbFailed?: (shortcode: string) => void;
+  isTrainedInBrain?: boolean;
+  isTrainingBrain?: boolean;
+  onTrainBrain?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
 }
 
 const releaseVideoElement = releaseMediaElement;
@@ -113,6 +117,9 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     onAdaptInStudio,
     onQuickToggleTrackCreator,
     onThumbFailed,
+    isTrainedInBrain = false,
+    isTrainingBrain = false,
+    onTrainBrain,
   }) => {
     const rawSafeThumb =
       getSafeR2MediaUrl(reel.thumb_r2_url) ||
@@ -646,20 +653,54 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             </div>
           </div>
 
-          {/* Desktop Non-Overlapping Quick Actions Row: + Board | Hide and skip */}
-          <div className="hidden md:flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-white/[0.06]">
-            <button
-              type="button"
-              data-testid={`videoradar-add-board-btn-${reel.shortcode}`}
-              onClick={(e) => onQuickAddToBoard(e, reel)}
-              className={`inline-flex items-center justify-center px-2.5 h-7 rounded-md border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
-                isAddedToBoard
-                  ? 'bg-[#123138] border-[#38B27A] text-[#38B27A]'
-                  : 'bg-[#0B0E11] border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
-              }`}
-            >
-              {isAddedToBoard ? '✓ Board' : '+ Board'}
-            </button>
+          {/* Desktop Non-Overlapping Quick Actions Row: + Board | Train Brain | Hide */}
+          <div className="hidden md:flex items-center justify-between gap-1.5 flex-wrap pt-2 border-t border-white/[0.06]">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid={`videoradar-add-board-btn-${reel.shortcode}`}
+                onClick={(e) => onQuickAddToBoard(e, reel)}
+                className={`inline-flex items-center justify-center px-2.5 h-7 rounded-md border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
+                  isAddedToBoard
+                    ? 'bg-[#123138] border-[#38B27A] text-[#38B27A]'
+                    : 'bg-[#0B0E11] border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
+                }`}
+              >
+                {isAddedToBoard ? '✓ Board' : '+ Board'}
+              </button>
+
+              {onTrainBrain && (
+                <button
+                  type="button"
+                  data-testid={`videoradar-train-brain-btn-${reel.shortcode}`}
+                  disabled={isTrainingBrain}
+                  onClick={(e) => onTrainBrain(e, reel)}
+                  title={
+                    isTrainedInBrain
+                      ? 'Active in your personal Creator Brain — click to refresh'
+                      : 'Dissect and save this Reel into your personal Creator Brain'
+                  }
+                  className={`inline-flex items-center gap-1 px-2 h-7 rounded-md border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-60 ${
+                    isTrainedInBrain
+                      ? 'bg-[#123138] border-[#38B27A]/60 text-[#38B27A] hover:border-[#38B27A]'
+                      : 'bg-[#0B0E11] border-[#222B35] text-[#C8D1DA] hover:border-[#E89D3C] hover:text-[#F3F5F7]'
+                  }`}
+                >
+                  {isTrainingBrain ? (
+                    <Loader2 className="w-3 h-3 animate-spin shrink-0 text-[#E89D3C]" />
+                  ) : (
+                    <Brain className="w-3 h-3 shrink-0" />
+                  )}
+                  <span>
+                    {isTrainingBrain
+                      ? 'Training...'
+                      : isTrainedInBrain
+                        ? 'Trained ✓'
+                        : 'Train Brain'}
+                  </span>
+                </button>
+              )}
+            </div>
 
             <button
               type="button"

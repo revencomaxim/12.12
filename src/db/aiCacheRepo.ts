@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { eq, gt, and, lt } from 'drizzle-orm';
-import { db, isCloudSqlConfigured } from './index.ts';
+import { db, isCloudSqlConfigured, withTransientDbRetry } from './index.ts';
 import { aiCache } from './schema.ts';
 
 export type CachedRoutingProfile = 'vertex_power' | 'lean';
@@ -146,11 +146,15 @@ export async function getPersistentAiCache<T = unknown>(
 
   try {
     const nowDate = new Date(nowMs);
-    const rows = await db
-      .select()
-      .from(aiCache)
-      .where(and(eq(aiCache.cacheKey, cacheKey), gt(aiCache.expiresAt, nowDate)))
-      .limit(1);
+    const rows = await withTransientDbRetry(
+      () =>
+        db
+          .select()
+          .from(aiCache)
+          .where(and(eq(aiCache.cacheKey, cacheKey), gt(aiCache.expiresAt, nowDate)))
+          .limit(1),
+      'getPersistentAiCache'
+    );
 
     const row = rows[0];
     if (!row) return null;
@@ -256,34 +260,41 @@ export async function setPersistentAiCache<T = unknown>(
     const createdAtDate = new Date(nowMs);
     const expiresAtDate = new Date(expiresAtMs);
 
-    await db
-      .insert(aiCache)
-      .values({
-        cacheKey,
-        taskType,
-        modelUsed,
-        promptVersion,
-        voiceDnaVersion,
-        responseJson: wrappedJson,
-        createdAt: createdAtDate,
-        expiresAt: expiresAtDate,
-      })
-      .onConflictDoUpdate({
-        target: aiCache.cacheKey,
-        set: {
-          taskType,
-          modelUsed,
-          promptVersion,
-          voiceDnaVersion,
-          responseJson: wrappedJson,
-          createdAt: createdAtDate,
-          expiresAt: expiresAtDate,
-        },
-      });
+    await withTransientDbRetry(
+      () =>
+        db
+          .insert(aiCache)
+          .values({
+            cacheKey,
+            taskType,
+            modelUsed,
+            promptVersion,
+            voiceDnaVersion,
+            responseJson: wrappedJson,
+            createdAt: createdAtDate,
+            expiresAt: expiresAtDate,
+          })
+          .onConflictDoUpdate({
+            target: aiCache.cacheKey,
+            set: {
+              taskType,
+              modelUsed,
+              promptVersion,
+              voiceDnaVersion,
+              responseJson: wrappedJson,
+              createdAt: createdAtDate,
+              expiresAt: expiresAtDate,
+            },
+          }),
+      'setPersistentAiCache:write'
+    );
 
     // Opportunistically prune expired entries on 2% of writes
     if (Math.random() < 0.02) {
-      await db.delete(aiCache).where(lt(aiCache.expiresAt, createdAtDate));
+      await withTransientDbRetry(
+        () => db.delete(aiCache).where(lt(aiCache.expiresAt, createdAtDate)),
+        'setPersistentAiCache:prune'
+      );
     }
   } catch (err) {
     console.warn('[ai_cache] L2 postgres write skipped:', (err as Error)?.message || err);

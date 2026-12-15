@@ -72,8 +72,14 @@ import {
   type WeekdayCode,
 } from '../types/creatorPersonalization';
 import {
+  DEFAULT_NICHE_ALLOCATION_MODE,
   DEFAULT_VIRAL_PATTERN_MODE,
+  MAX_SECONDARY_NICHES,
   VIRAL_PATTERN_MODE_OPTIONS,
+  computeNicheQuotas,
+  normalizeNicheAllocationMode,
+  sanitizeSecondaryNiches,
+  type NicheAllocationMode,
   type UserNichePlaybookRow,
   type ViralPatternMode,
 } from '../types/nicheLearning';
@@ -82,6 +88,13 @@ import {
   normalizeWatermarkHandle,
   sanitizeTabooWords,
 } from '../utils/creatorProfiles';
+import {
+  getClientContentArchetypeLabel,
+  getClientEditingStyleLabel,
+  getClientVideoFormatLabel,
+  type BrainPreferenceCategory,
+  type UpdatedBrainPreferencesPayload,
+} from '../constants/brainPreferences';
 
 type DnaPersonalizationSubTab =
   | 'identity-voice'
@@ -157,6 +170,10 @@ interface ProfileVoiceDnaViewProps {
   onDeleteProfile?: (profileId: string) => Promise<void>;
   canViewSystemStatus?: boolean;
   onOpenSystemStatus?: () => void;
+  onApplyBrainPreferencesUpdate?: (
+    profileId: string,
+    updated: UpdatedBrainPreferencesPayload
+  ) => void;
 }
 
 export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
@@ -190,6 +207,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   onDeleteProfile,
   canViewSystemStatus = false,
   onOpenSystemStatus,
+  onApplyBrainPreferencesUpdate,
 }) => {
   const { language, setLanguage, supportedLanguages } = useLanguage();
   const [activeSubTab, setActiveSubTab] =
@@ -220,9 +238,12 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const [secondaryNicheInput, setSecondaryNicheInput] = useState('');
+
   // Sync draft when active profile switches or external hydration finishes without pending edits
   useEffect(() => {
     setDraft(resolvedRecord);
+    setSecondaryNicheInput('');
     setIsDirty(false);
     setSaveError(null);
   }, [resolvedRecord.id, resolvedRecord.updatedAt]);
@@ -240,8 +261,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   const [learnedPlaybookStatus, setLearnedPlaybookStatus] = useState<PlaybookCardStatus>('empty');
   const [learnedPlaybook, setLearnedPlaybook] = useState<UserNichePlaybookRow | null>(null);
   const [learnedActiveJob, setLearnedActiveJob] = useState<ActiveLearningJobSummary | null>(null);
+  const [learnedPersonalWinnersCount, setLearnedPersonalWinnersCount] = useState(0);
   const [isLoadingPlaybook, setIsLoadingPlaybook] = useState(false);
   const [playbookReloadTick, setPlaybookReloadTick] = useState(0);
+  const manualPlaybookRefreshRef = useRef(false);
   const [playbookCollapsed, setPlaybookCollapsed] = useState(true);
   const [activePlaybookTab, setActivePlaybookTab] = useState<PlaybookSectionKey>('formats');
 
@@ -251,6 +274,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   useEffect(() => {
     setLearnedPlaybook(null);
     setLearnedActiveJob(null);
+    setLearnedPersonalWinnersCount(0);
     setLearnedPlaybookStatus('empty');
 
     if (!isSignedInForPlaybook || !activePlaybookProfileId) {
@@ -260,17 +284,22 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
 
     const controller = new AbortController();
     setIsLoadingPlaybook(true);
+    const shouldForceRefresh = manualPlaybookRefreshRef.current;
+    manualPlaybookRefreshRef.current = false;
 
     void (async () => {
       try {
         const resp = await aiFetch(
-          `/api/creator-brain/playbook?profileId=${encodeURIComponent(activePlaybookProfileId)}`,
+          `/api/creator-brain/playbook?profileId=${encodeURIComponent(activePlaybookProfileId)}${
+            shouldForceRefresh ? '&refresh=1' : ''
+          }`,
           { signal: controller.signal }
         );
         if (controller.signal.aborted) return;
         if (!resp.ok) {
           setLearnedPlaybook(null);
           setLearnedActiveJob(null);
+          setLearnedPersonalWinnersCount(0);
           setLearnedPlaybookStatus('empty');
           return;
         }
@@ -279,6 +308,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           status?: PlaybookCardStatus;
           playbook?: UserNichePlaybookRow | null;
           activeJob?: ActiveLearningJobSummary | null;
+          personalWinnersCount?: number;
         };
         if (controller.signal.aborted) return;
         const nextStatus: PlaybookCardStatus =
@@ -286,10 +316,16 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
         setLearnedPlaybookStatus(nextStatus);
         setLearnedPlaybook(data.playbook ?? null);
         setLearnedActiveJob(data.activeJob ?? null);
+        setLearnedPersonalWinnersCount(
+          typeof data.personalWinnersCount === 'number' && Number.isFinite(data.personalWinnersCount)
+            ? Math.max(0, data.personalWinnersCount)
+            : 0
+        );
       } catch {
         if (!controller.signal.aborted) {
           setLearnedPlaybook(null);
           setLearnedActiveJob(null);
+          setLearnedPersonalWinnersCount(0);
           setLearnedPlaybookStatus('empty');
         }
       } finally {
@@ -382,10 +418,22 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
         draft.personalization.visualKit.watermarkHandle
       );
       const normalizedIgHandle = normalizeHandle(draft.instagramHandle);
+      const normalizedPrimaryNiche = draft.niche.trim();
+      const normalizedSecondaryNiches = sanitizeSecondaryNiches(
+        draft.secondaryNiches,
+        normalizedPrimaryNiche,
+        MAX_SECONDARY_NICHES
+      );
+      const normalizedAllocationMode: NicheAllocationMode = normalizeNicheAllocationMode(
+        draft.nicheAllocationMode
+      );
       const cleanRecord: CreatorProfileRecord = {
         ...draft,
         name: draft.name.trim() || draft.brandIdentity.brandName.trim() || 'Main Profile',
         instagramHandle: normalizedIgHandle,
+        niche: normalizedPrimaryNiche,
+        secondaryNiches: normalizedSecondaryNiches,
+        nicheAllocationMode: normalizedAllocationMode,
         brandIdentity: normalizeBrandIdentity(draft.brandIdentity, creatorProfile, activeBrand),
         personalization: {
           ...draft.personalization,
@@ -447,6 +495,101 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
     ]);
     updatePersonalization('identityVoice', { tabooWords: next });
     if (!rawWord) setTabooInput('');
+  };
+
+  const [removingPreferenceKey, setRemovingPreferenceKey] = useState<string | null>(null);
+
+  const handleRemoveLearnedPreference = async (
+    category: BrainPreferenceCategory,
+    value: string
+  ) => {
+    const key = `${category}:${value}`;
+    if (removingPreferenceKey === key) return;
+    setRemovingPreferenceKey(key);
+
+    const curAiWs = draft.personalization.aiWorkspace;
+    const curFormats = curAiWs.dislikedFormats || draft.dislikedFormats || [];
+    const curStyles = curAiWs.dislikedStyles || draft.dislikedStyles || [];
+    const curArchetypes = curAiWs.dislikedArchetypes || draft.dislikedArchetypes || [];
+    const curTaboo = draft.personalization.identityVoice.tabooWords || [];
+
+    const nextFormats =
+      category === 'disliked_format' ? curFormats.filter((f) => f !== value) : curFormats;
+    const nextStyles =
+      category === 'disliked_style' ? curStyles.filter((s) => s !== value) : curStyles;
+    const nextArchetypes =
+      category === 'disliked_archetype' ? curArchetypes.filter((a) => a !== value) : curArchetypes;
+    const nextTaboo =
+      category === 'taboo_word'
+        ? curTaboo.filter((w) => w.toLowerCase() !== value.toLowerCase())
+        : curTaboo;
+
+    // Optimistic local draft update
+    setDraft((prev) => ({
+      ...prev,
+      dislikedFormats: nextFormats,
+      dislikedStyles: nextStyles,
+      dislikedArchetypes: nextArchetypes,
+      personalization: {
+        ...prev.personalization,
+        identityVoice: {
+          ...prev.personalization.identityVoice,
+          tabooWords: nextTaboo,
+        },
+        aiWorkspace: {
+          ...prev.personalization.aiWorkspace,
+          dislikedFormats: nextFormats,
+          dislikedStyles: nextStyles,
+          dislikedArchetypes: nextArchetypes,
+        },
+      },
+    }));
+
+    try {
+      const resp = await aiFetch('/api/creator-brain/preferences/remove', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profileId: draft.id,
+          category,
+          value,
+          clientBaseline: {
+            tabooWords: curTaboo,
+            dislikedFormats: curFormats,
+            dislikedStyles: curStyles,
+            dislikedArchetypes: curArchetypes,
+            creatorMemory: creatorMemory || undefined,
+          },
+        }),
+      });
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        updatedPreferences?: UpdatedBrainPreferencesPayload;
+      };
+      if (resp.ok && data.ok && data.updatedPreferences) {
+        onApplyBrainPreferencesUpdate?.(draft.id, data.updatedPreferences);
+      } else {
+        onApplyBrainPreferencesUpdate?.(draft.id, {
+          tabooWords: nextTaboo,
+          dislikedFormats: nextFormats,
+          dislikedStyles: nextStyles,
+          dislikedArchetypes: nextArchetypes,
+          creatorMemoryRules: [],
+          creatorMemory: creatorMemory || undefined,
+        });
+      }
+    } catch {
+      onApplyBrainPreferencesUpdate?.(draft.id, {
+        tabooWords: nextTaboo,
+        dislikedFormats: nextFormats,
+        dislikedStyles: nextStyles,
+        dislikedArchetypes: nextArchetypes,
+        creatorMemoryRules: [],
+        creatorMemory: creatorMemory || undefined,
+      });
+    } finally {
+      setRemovingPreferenceKey(null);
+    }
   };
 
   const handleRemoveTabooWord = (word: string) => {
@@ -1034,12 +1177,226 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 </span>
                 <input
                   type="text"
+                  data-testid="brand-dna-primary-niche-input"
                   value={draft.niche}
-                  onChange={(e) => updateDraft((p) => ({ ...p, niche: e.target.value }))}
+                  onChange={(e) => {
+                    const nextPrimary = e.target.value;
+                    updateDraft((p) => ({
+                      ...p,
+                      niche: nextPrimary,
+                      secondaryNiches: sanitizeSecondaryNiches(
+                        p.secondaryNiches,
+                        nextPrimary,
+                        MAX_SECONDARY_NICHES
+                      ),
+                    }));
+                  }}
                   placeholder="e.g. Your Primary Topic or Niche"
                   className="w-full rounded-2xl border border-white/[0.08] bg-[#07090D] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none"
                 />
               </label>
+
+              {/* Secondary Niches (Up to 3) & 30-Video Learning Split — Desktop Only */}
+              {(() => {
+                const draftSecondaryNiches = sanitizeSecondaryNiches(
+                  draft.secondaryNiches,
+                  draft.niche,
+                  MAX_SECONDARY_NICHES
+                );
+                const draftAllocationMode = normalizeNicheAllocationMode(
+                  draft.nicheAllocationMode ?? DEFAULT_NICHE_ALLOCATION_MODE
+                );
+                const trimmedCandidate = secondaryNicheInput.replace(/\s+/g, ' ').trim();
+                const primaryKey = draft.niche.replace(/\s+/g, ' ').trim().toLowerCase();
+                const isDuplicateCandidate =
+                  Boolean(trimmedCandidate) &&
+                  (trimmedCandidate.toLowerCase() === primaryKey ||
+                    draftSecondaryNiches.some(
+                      (item) => item.toLowerCase() === trimmedCandidate.toLowerCase()
+                    ));
+                const canAddSecondary =
+                  draftSecondaryNiches.length < MAX_SECONDARY_NICHES &&
+                  Boolean(trimmedCandidate) &&
+                  !isDuplicateCandidate;
+
+                const handleAddSecondaryNiche = () => {
+                  if (!canAddSecondary) return;
+                  const nextList = sanitizeSecondaryNiches(
+                    [...draftSecondaryNiches, trimmedCandidate],
+                    draft.niche,
+                    MAX_SECONDARY_NICHES
+                  );
+                  updateDraft((p) => ({
+                    ...p,
+                    secondaryNiches: nextList,
+                  }));
+                  setSecondaryNicheInput('');
+                };
+
+                const handleRemoveSecondaryNiche = (nicheToRemove: string) => {
+                  const key = nicheToRemove.toLowerCase();
+                  updateDraft((p) => ({
+                    ...p,
+                    secondaryNiches: sanitizeSecondaryNiches(
+                      (p.secondaryNiches || []).filter((item) => item.toLowerCase() !== key),
+                      p.niche,
+                      MAX_SECONDARY_NICHES
+                    ),
+                  }));
+                };
+
+                const weightedPreview = computeNicheQuotas(
+                  draft.niche || 'Primary Niche',
+                  draftSecondaryNiches,
+                  'weighted',
+                  30
+                );
+                const balancedPreview = computeNicheQuotas(
+                  draft.niche || 'Primary Niche',
+                  draftSecondaryNiches,
+                  'balanced',
+                  30
+                );
+
+                return (
+                  <div
+                    data-testid="creator-dna-secondary-niches-section"
+                    className="hidden md:block rounded-2xl border border-white/[0.08] bg-[#07090D]/80 p-3.5 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                        Secondary Niches (Up to 3)
+                      </span>
+                      <span
+                        data-testid="creator-dna-niche-counter"
+                        className="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08] font-mono text-[10px] text-amber-300"
+                      >
+                        1 Primary + {draftSecondaryNiches.length}/{MAX_SECONDARY_NICHES} Secondary
+                      </span>
+                    </div>
+
+                    {draftSecondaryNiches.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5" data-testid="creator-dna-secondary-niche-list">
+                        {draftSecondaryNiches.map((sec) => (
+                          <span
+                            key={sec}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#11161F] border border-white/[0.1] text-xs text-[#F8FAFC]"
+                          >
+                            <span>{sec}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove secondary niche ${sec}`}
+                              onClick={() => handleRemoveSecondaryNiche(sec)}
+                              className="text-[#64748B] hover:text-red-300 cursor-pointer transition-colors"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        data-testid="creator-dna-secondary-niche-input"
+                        value={secondaryNicheInput}
+                        disabled={draftSecondaryNiches.length >= MAX_SECONDARY_NICHES}
+                        onChange={(e) => setSecondaryNicheInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddSecondaryNiche();
+                          }
+                        }}
+                        placeholder={
+                          draftSecondaryNiches.length >= MAX_SECONDARY_NICHES
+                            ? 'Maximum 3 secondary niches reached for this profile'
+                            : 'Add a secondary content pillar (e.g. Color Grading, Client Acquisition)...'
+                        }
+                        className="flex-1 min-w-0 rounded-xl border border-white/[0.08] bg-[#0B0F17] px-3 py-2 text-xs text-[#F8FAFC] placeholder:text-[#475569] focus:border-amber-400/60 focus:outline-none disabled:opacity-50"
+                      />
+                      <button
+                        type="button"
+                        data-testid="creator-dna-add-secondary-niche-btn"
+                        disabled={!canAddSecondary}
+                        onClick={handleAddSecondaryNiche}
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#11161F] border border-white/[0.1] text-xs font-medium text-[#F8FAFC] hover:border-amber-400/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add</span>
+                      </button>
+                    </div>
+
+                    {isDuplicateCandidate && (
+                      <p className="text-[11px] text-amber-300">
+                        That niche is already active on this profile.
+                      </p>
+                    )}
+
+                    <p
+                      data-testid="creator-dna-multi-profile-helper"
+                      className="text-[11px] text-[#64748B] leading-relaxed"
+                    >
+                      Add up to 3 secondary niches for this profile. Need a separate channel or
+                      brand? Create another profile to get a fresh 1 primary + 3 secondary niches.
+                    </p>
+
+                    {draftSecondaryNiches.length >= 1 && (
+                      <div
+                        data-testid="creator-dna-allocation-mode-section"
+                        className="pt-2.5 border-t border-white/[0.06] space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                            30-Video Learning Split
+                          </span>
+                          <span className="text-[10px] font-mono text-[#64748B]">
+                            {weightedPreview.length} active pillars
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            data-testid="niche-allocation-weighted-btn"
+                            onClick={() =>
+                              updateDraft((p) => ({ ...p, nicheAllocationMode: 'weighted' }))
+                            }
+                            className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
+                              draftAllocationMode === 'weighted'
+                                ? 'bg-amber-500/12 border-amber-400/45 text-[#F8FAFC]'
+                                : 'bg-[#0B0F17] border-white/[0.08] text-[#94A3B8] hover:border-white/20'
+                            }`}
+                          >
+                            <div className="text-xs font-semibold">Weighted (Primary-First)</div>
+                            <div className="text-[11px] font-mono text-amber-300/90 mt-0.5">
+                              {weightedPreview.map((q) => q.quota).join(' / ')} videos
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="niche-allocation-balanced-btn"
+                            onClick={() =>
+                              updateDraft((p) => ({ ...p, nicheAllocationMode: 'balanced' }))
+                            }
+                            className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
+                              draftAllocationMode === 'balanced'
+                                ? 'bg-amber-500/12 border-amber-400/45 text-[#F8FAFC]'
+                                : 'bg-[#0B0F17] border-white/[0.08] text-[#94A3B8] hover:border-white/20'
+                            }`}
+                          >
+                            <div className="text-xs font-semibold">Balanced (Equal Split)</div>
+                            <div className="text-[11px] font-mono text-cyan-300/90 mt-0.5">
+                              {balancedPreview.map((q) => q.quota).join(' / ')} videos
+                            </div>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               <label className="block space-y-1.5">
                 <span className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
@@ -1446,6 +1803,165 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               </div>
             )}
           </section>
+
+          {/* Learned Dislikes & Preferences (Desktop only — Mobile Freeze < 768px) */}
+          {(() => {
+            const learnedFormats =
+              draft.personalization.aiWorkspace.dislikedFormats || draft.dislikedFormats || [];
+            const learnedStyles =
+              draft.personalization.aiWorkspace.dislikedStyles || draft.dislikedStyles || [];
+            const learnedArchetypes =
+              draft.personalization.aiWorkspace.dislikedArchetypes ||
+              draft.dislikedArchetypes ||
+              [];
+            const totalDislikes =
+              learnedFormats.length + learnedStyles.length + learnedArchetypes.length;
+            return (
+              <section
+                data-testid="dna-learned-preferences-section"
+                className="hidden md:block rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-4"
+              >
+                <div className="flex items-start justify-between gap-4 pb-3 border-b border-white/[0.06]">
+                  <div className="flex items-center gap-2.5">
+                    <Brain className="w-4 h-4 text-[#D6A662] shrink-0" />
+                    <div>
+                      <h2 className="text-sm font-semibold text-[#F8FAFC]">
+                        Learned Dislikes &amp; Preferences
+                      </h2>
+                      <p className="text-xs text-[#94A3B8] mt-0.5">
+                        Confirmed in Global AI Agent or AI Agent Board — avoided automatically across all 11 AI tools unless manually overridden.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-mono text-[#94A3B8] shrink-0">
+                    {totalDislikes} {totalDislikes === 1 ? 'dislike' : 'dislikes'} · {idVoice.tabooWords.length} taboo
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                  {/* Disliked Formats */}
+                  <div
+                    data-testid="dna-disliked-formats"
+                    className="rounded-2xl bg-[#07090D] border border-white/[0.06] p-3.5 space-y-2.5"
+                  >
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                      Disliked Formats
+                    </div>
+                    {learnedFormats.length === 0 ? (
+                      <p className="text-xs text-[#64748B] italic">None learned yet</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {learnedFormats.map((fmt) => {
+                          const label = getClientVideoFormatLabel(fmt);
+                          const isBusy = removingPreferenceKey === `disliked_format:${fmt}`;
+                          return (
+                            <span
+                              key={fmt}
+                              data-testid={`dna-disliked-format-chip-${fmt}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/12 border border-amber-400/30 text-xs text-amber-200"
+                            >
+                              <span>{label}</span>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleRemoveLearnedPreference('disliked_format', fmt)}
+                                className="hover:text-white cursor-pointer disabled:opacity-40"
+                                aria-label={`Remove disliked format ${label}`}
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Disliked Visual Styles */}
+                  <div
+                    data-testid="dna-disliked-styles"
+                    className="rounded-2xl bg-[#07090D] border border-white/[0.06] p-3.5 space-y-2.5"
+                  >
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                      Disliked Visual Styles
+                    </div>
+                    {learnedStyles.length === 0 ? (
+                      <p className="text-xs text-[#64748B] italic">None learned yet</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {learnedStyles.map((st) => {
+                          const label = getClientEditingStyleLabel(st);
+                          const isBusy = removingPreferenceKey === `disliked_style:${st}`;
+                          return (
+                            <span
+                              key={st}
+                              data-testid={`dna-disliked-style-chip-${st}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/12 border border-sky-400/30 text-xs text-sky-200"
+                            >
+                              <span>{label}</span>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleRemoveLearnedPreference('disliked_style', st)}
+                                className="hover:text-white cursor-pointer disabled:opacity-40"
+                                aria-label={`Remove disliked style ${label}`}
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Disliked Archetypes */}
+                  <div
+                    data-testid="dna-disliked-archetypes"
+                    className="rounded-2xl bg-[#07090D] border border-white/[0.06] p-3.5 space-y-2.5"
+                  >
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-[#94A3B8]">
+                      Disliked Archetypes
+                    </div>
+                    {learnedArchetypes.length === 0 ? (
+                      <p className="text-xs text-[#64748B] italic">None learned yet</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {learnedArchetypes.map((arch) => {
+                          const label = getClientContentArchetypeLabel(arch);
+                          const isBusy = removingPreferenceKey === `disliked_archetype:${arch}`;
+                          return (
+                            <span
+                              key={arch}
+                              data-testid={`dna-disliked-archetype-chip-${arch}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-violet-500/12 border border-violet-400/30 text-xs text-violet-200"
+                            >
+                              <span>{label}</span>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void handleRemoveLearnedPreference('disliked_archetype', arch)
+                                }
+                                className="hover:text-white cursor-pointer disabled:opacity-40"
+                                aria-label={`Remove disliked archetype ${label}`}
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-[#64748B]">
+                  Chat-confirmed Taboo Words appear in the Never-Say List above; recurring creative rules appear in Voice DNA &amp; Creator Memory below.
+                </p>
+              </section>
+            );
+          })()}
 
           {/* Voice DNA & Creator Memory */}
           <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6">
@@ -2341,13 +2857,26 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       <Brain className="w-3.5 h-3.5 text-amber-400" />
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-semibold text-[#F8FAFC]">
                           Learned Niche Playbook
                         </span>
                         <span className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
                           Read-Only
                         </span>
+                        {(learnedPlaybookStatus === 'empty' || learnedPlaybookStatus === 'learning') &&
+                          learnedPersonalWinnersCount > 0 && (
+                            <span
+                              data-testid="personal-winners-active-badge"
+                              className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-400/20 text-[10px] font-medium text-emerald-300"
+                            >
+                              {learnedPersonalWinnersCount}{' '}
+                              {learnedPersonalWinnersCount === 1
+                                ? 'personal winner'
+                                : 'personal winners'}{' '}
+                              active
+                            </span>
+                          )}
                       </div>
                       {learnedPlaybookStatus === 'active' && learnedPlaybook && (
                         <p className="text-[11px] text-[#94A3B8] truncate">
@@ -2385,7 +2914,10 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       aria-label="Refresh learned niche playbook"
                       data-testid="refresh-learned-playbook-btn"
                       disabled={!isSignedInForPlaybook || isLoadingPlaybook}
-                      onClick={() => setPlaybookReloadTick((n) => n + 1)}
+                      onClick={() => {
+                        manualPlaybookRefreshRef.current = true;
+                        setPlaybookReloadTick((n) => n + 1);
+                      }}
                       className="p-1.5 rounded-xl bg-[#11161F] border border-white/[0.08] text-[#94A3B8] hover:text-white hover:border-white/20 disabled:opacity-40 cursor-pointer transition-colors"
                     >
                       <RefreshCw
@@ -2421,6 +2953,28 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                     Checking learned playbook for active profile...
                   </p>
                 )}
+
+                {learnedPlaybookStatus === 'active' &&
+                  learnedPlaybook &&
+                  Array.isArray(learnedPlaybook.pillar_breakdowns) &&
+                  learnedPlaybook.pillar_breakdowns.length > 0 && (
+                    <div
+                      data-testid="learned-playbook-pillar-tags"
+                      className="flex flex-wrap items-center gap-1.5 pt-1"
+                    >
+                      {learnedPlaybook.pillar_breakdowns.map((pillar, idx) => (
+                        <span
+                          key={`${pillar.niche}-${idx}`}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0D1117] border border-white/[0.08] text-[11px] text-[#CBD5E1]"
+                        >
+                          <span className="font-medium text-[#F8FAFC]">{pillar.niche}</span>
+                          <span className="font-mono text-[10px] text-amber-300">
+                            {pillar.videoCount}v
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                 {learnedPlaybookStatus === 'active' &&
                   learnedPlaybook &&
