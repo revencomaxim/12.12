@@ -37,6 +37,7 @@ import {
   createSfxRouter,
   maybeAutoBootstrapSfxVault,
 } from './server/sfxService.ts';
+import { createImageNotesRouter } from './server/imageNotesService.ts';
 import {
   applyBrainPolicy,
   applyBrainPolicyToJson,
@@ -424,6 +425,16 @@ import {
   validateVisualBlueprintTimestamps,
 } from './src/utils/visualBlueprintUtils.ts';
 import { createStudioInspirationRouter } from './src/routes/studioInspirationRoutes.ts';
+import {
+  generateBriefQuestions,
+  generateScriptFromBrief,
+  normalizeBriefDurationSec,
+} from './server/scriptBriefService.ts';
+import type {
+  BriefReferenceBlueprint,
+  BriefReferenceReelInput,
+  ScriptBriefMode,
+} from './src/types/scriptBrief.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1320,6 +1331,7 @@ function isRateLimitedAiRoute(req: express.Request): boolean {
     '/api/admin/sfx',
     '/api/admin/video-radar',
     '/api/sfx',
+    '/api/image-notes',
   ];
   return !bypassPrefixes.some((prefix) => p.startsWith(prefix));
 }
@@ -1361,6 +1373,7 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
   if (
     p.startsWith('/api/niche-learning') ||
     p.startsWith('/api/sfx') ||
+    p.startsWith('/api/image-notes') ||
     p === '/api/onboarding/analyze-brand' ||
     p === '/api/onboarding/confirm-profile'
   ) {
@@ -1938,6 +1951,7 @@ async function createServer() {
   app.use('/api/admin/niche-learning', createAdminNicheLearningRouter());
   app.use('/api/sfx', createSfxRouter());
   app.use('/api/admin/sfx', createAdminSfxRouter());
+  app.use('/api/image-notes', createImageNotesRouter());
 
   // Read-only active profile Learned Niche Playbook status & summary (strictly authenticated + user/profile scoped)
   app.get('/api/creator-brain/playbook', requireAuth, async (req: AuthRequest, res) => {
@@ -4550,6 +4564,164 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
     } catch (err) {
       const { status, message, code } = formatErrorMessage(err);
       return res.status(status).json({ error: message, code, retryable: true });
+    }
+  });
+
+  // 3-brief-a. Generate DNA-aware Interactive Creative Brief questions (+ optional referenceBlueprint)
+  app.post('/api/scripts/brief-questions', async (req: AuthRequest, res) => {
+    try {
+      const verifiedUserId = String(
+        req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+      ).trim();
+      if (!verifiedUserId) {
+        return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+      }
+
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+
+      const profileId =
+        typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+      if (!profileId) {
+        return res.status(400).json({ ok: false, error: 'profileId is required.' });
+      }
+
+      const rawMode = typeof body.mode === 'string' ? body.mode.trim() : '';
+      if (rawMode !== 'adapt_reference' && rawMode !== 'from_scratch') {
+        return res.status(400).json({
+          ok: false,
+          error: 'mode must be "adapt_reference" or "from_scratch".',
+        });
+      }
+
+      const referenceReel =
+        body.referenceReel &&
+        typeof body.referenceReel === 'object' &&
+        !Array.isArray(body.referenceReel)
+          ? (body.referenceReel as BriefReferenceReelInput)
+          : null;
+      const initialIdea =
+        typeof body.initialIdea === 'string' ? body.initialIdea.trim().slice(0, 400) : undefined;
+
+      const result = await generateBriefQuestions({
+        userId: verifiedUserId,
+        profileId,
+        mode: rawMode as ScriptBriefMode,
+        referenceReel,
+        initialIdea,
+      });
+
+      return res.json(result);
+    } catch (err) {
+      const { status, message, code } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message, code, retryable: true });
+    }
+  });
+
+  // 3-brief-b. Generate validated DNA-adapted script from Interactive Creative Brief answers
+  app.post('/api/scripts/generate-from-brief', async (req: AuthRequest, res) => {
+    try {
+      const verifiedUserId = String(
+        req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+      ).trim();
+      if (!verifiedUserId) {
+        return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+      }
+
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+
+      const profileId =
+        typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+      if (!profileId) {
+        return res.status(400).json({ ok: false, error: 'profileId is required.' });
+      }
+
+      const rawMode = typeof body.mode === 'string' ? body.mode.trim() : '';
+      if (rawMode !== 'adapt_reference' && rawMode !== 'from_scratch') {
+        return res.status(400).json({
+          ok: false,
+          error: 'mode must be "adapt_reference" or "from_scratch".',
+        });
+      }
+
+      const answers =
+        body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers)
+          ? (body.answers as Record<string, string | string[]>)
+          : null;
+      const rawSubject = answers?.subject;
+      const subjectStr = Array.isArray(rawSubject)
+        ? rawSubject.map((s) => String(s || '').trim()).filter(Boolean).join(', ')
+        : typeof rawSubject === 'string'
+          ? rawSubject.trim()
+          : '';
+      if (!answers || !subjectStr) {
+        return res.status(400).json({
+          ok: false,
+          error: 'answers.subject is required to generate a script.',
+        });
+      }
+
+      const targetDurationSec = normalizeBriefDurationSec(body.targetDurationSec);
+      if (!targetDurationSec) {
+        return res.status(400).json({
+          ok: false,
+          error: 'targetDurationSec must be 20, 35, 45, 60, or 90.',
+        });
+      }
+
+      const referenceReel =
+        body.referenceReel &&
+        typeof body.referenceReel === 'object' &&
+        !Array.isArray(body.referenceReel)
+          ? (body.referenceReel as BriefReferenceReelInput)
+          : null;
+      const referenceBlueprint =
+        body.referenceBlueprint &&
+        typeof body.referenceBlueprint === 'object' &&
+        !Array.isArray(body.referenceBlueprint)
+          ? (body.referenceBlueprint as BriefReferenceBlueprint)
+          : null;
+      const shootStyle =
+        typeof body.shootStyle === 'string' ? body.shootStyle.trim().slice(0, 120) : undefined;
+      const extraDirection =
+        typeof body.extraDirection === 'string'
+          ? body.extraDirection.trim().slice(0, 600)
+          : undefined;
+
+      const outcome = await generateScriptFromBrief({
+        userId: verifiedUserId,
+        profileId,
+        mode: rawMode as ScriptBriefMode,
+        referenceReel,
+        referenceBlueprint,
+        answers,
+        targetDurationSec,
+        shootStyle,
+        extraDirection,
+      });
+
+      return res.json({
+        ok: true,
+        script: outcome.script,
+        validationPassed: outcome.validationPassed,
+      });
+    } catch (err) {
+      const errWithMeta = err as Error & { statusCode?: number; violations?: string[] };
+      if (errWithMeta?.statusCode === 502 && Array.isArray(errWithMeta.violations)) {
+        return res.status(502).json({
+          ok: false,
+          error: errWithMeta.message,
+          violations: errWithMeta.violations,
+          retryable: true,
+        });
+      }
+      const { status, message, code } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message, code, retryable: true });
     }
   });
 

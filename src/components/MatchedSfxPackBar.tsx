@@ -592,20 +592,17 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
 
   const mutedTextCls = lightMode ? 'text-[#475569]' : 'text-[#9CA3AF]';
 
-  // Subtle single-line empty state when no sounds matched and not currently loading
+  // Subtle single-line / stacked empty state when no sounds matched and not currently loading
   if (!loadingMatch && matchedCount === 0 && !matchError) {
     return (
       <div
         data-testid={`${testIdPrefix}-empty-bar`}
         className={`${containerCls} px-3.5 py-2.5`}
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex items-center gap-2 shrink-0">
             <Volume2 className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" aria-hidden="true" />
             <span className="text-xs font-semibold whitespace-nowrap">Matched SFX Pack</span>
-            <span className={`text-xs truncate ${mutedTextCls}`}>
-              No explicit SFX cues detected yet — add cues like [whoosh] or [shutter], or browse SFX Vault.
-            </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {hasAnalyzableInput && (
@@ -613,7 +610,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                 type="button"
                 onClick={() => void runMatch(true)}
                 title="Re-scan cues"
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                   lightMode
                     ? 'text-[#334155] hover:bg-[#E2E8F0]'
                     : 'text-[#9CA3AF] hover:text-white hover:bg-white/[0.06]'
@@ -636,6 +633,9 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
             )}
           </div>
         </div>
+        <p className={`mt-1.5 text-[11px] leading-snug ${mutedTextCls}`}>
+          No explicit SFX cues detected yet — add cues like [whoosh] or [shutter], or browse SFX Vault.
+        </p>
       </div>
     );
   }
@@ -648,11 +648,11 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
     >
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex items-center gap-2 text-left cursor-pointer group"
+            className="inline-flex items-center gap-2 text-left cursor-pointer group shrink-0"
             aria-expanded={expanded}
           >
             <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#F59E0B]/15 text-[#F59E0B] shrink-0">
@@ -676,21 +676,21 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
           ) : (
             <span
               data-testid={`${testIdPrefix}-count-badge`}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F59E0B]/15 text-[#F59E0B] text-[11px] font-mono font-semibold whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F59E0B]/15 text-[#F59E0B] text-[11px] font-mono font-semibold whitespace-nowrap shrink-0"
             >
               {matchedCount} {matchedCount === 1 ? 'sound' : 'sounds'} matched
             </span>
           )}
 
           {!loadingMatch && matchData && matchData.cuesDetected.length > 0 && (
-            <span className={`hidden lg:inline text-[11px] truncate max-w-[260px] ${mutedTextCls}`}>
+            <span className={`text-[11px] truncate max-w-full ${mutedTextCls}`}>
               Cues: {matchData.cuesDetected.slice(0, 4).join(', ')}
               {matchData.cuesDetected.length > 4 ? ` +${matchData.cuesDetected.length - 4}` : ''}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           {totalAlternatesCount > 0 && (
             <button
               type="button"
@@ -810,7 +810,7 @@ export const MatchedSfxPackBar: React.FC<MatchedSfxPackBarProps> = ({
                 <div
                   key={item.id}
                   data-testid={`${testIdPrefix}-card-${item.id}`}
-                  className={`${cardCls} flex items-center gap-2 px-2.5 py-1.5 min-w-[235px] max-w-[310px] flex-1 basis-[240px] transition-colors ${
+                  className={`${cardCls} flex items-center gap-2 px-2.5 py-1.5 min-w-[200px] max-w-full flex-1 basis-[210px] transition-colors ${
                     isSelected ? '' : 'opacity-55'
                   }`}
                 >

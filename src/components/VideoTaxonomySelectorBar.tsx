@@ -38,6 +38,8 @@ export interface VideoTaxonomySelectorBarProps {
   onChange: (next: VideoTaxonomyUiState) => void;
   /** Compact single-strip layout for tight toolbars (e.g. Storyboard Studio). */
   compact?: boolean;
+  /** Vertical 1-column stack for narrow side inspectors. */
+  stacked?: boolean;
   /** Light surface adaptation (e.g. Storyboard White Board mode). */
   lightMode?: boolean;
   /** Prefix for stable test IDs. */
@@ -49,6 +51,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
   value,
   onChange,
   compact = false,
+  stacked = false,
   lightMode = false,
   testIdPrefix = 'video-taxonomy',
   className = '',
@@ -252,7 +255,7 @@ export const VideoTaxonomySelectorBar: React.FC<VideoTaxonomySelectorBarProps> =
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className={stacked ? 'grid grid-cols-1 gap-2.5' : 'grid grid-cols-3 gap-2.5'}>
         <div className="min-w-0 space-y-1">
           <label className="block text-[11px] font-medium text-[#8CA0AB]">Video Format</label>
           <ObsidianSelect

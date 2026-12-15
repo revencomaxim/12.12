@@ -306,6 +306,7 @@ export function isAiApiEndpoint(url: string, method = 'GET'): boolean {
     '/api/niche-learning',
     '/api/admin/sfx',
     '/api/sfx',
+    '/api/image-notes',
   ];
   if (nonAiPrefixes.some((prefix) => pathname.startsWith(prefix))) {
     return false;
@@ -450,26 +451,34 @@ export async function aiFetch(
     return nativeFetch(input, init);
   }
 
+  const cleanPathname = urlPath.split('?')[0];
+  const skipDebounce =
+    cleanPathname.startsWith('/api/scripts/brief-questions') ||
+    cleanPathname.startsWith('/api/scripts/generate-from-brief');
+
   const bodySignature = typeof init?.body === 'string' ? init.body : '';
   const debounceKey = debouncer.buildKey(urlPath, bodySignature);
-  const guard = debouncer.tryAcquire(debounceKey);
 
-  if (!guard.allowed) {
-    const waitSec = Math.max(1, Math.ceil(guard.retryAfterMs / 1000));
-    return new Response(
-      JSON.stringify({
-        error: 'Request already in progress—please wait a moment before clicking again.',
-        code: 'DEBOUNCED_DUPLICATE',
-        retryAfterSeconds: waitSec,
-      }),
-      {
-        status: 429,
-        headers: {
-          'Content-Type': 'application/json',
-          'Retry-After': String(waitSec),
-        },
-      }
-    );
+  if (!skipDebounce) {
+    const guard = debouncer.tryAcquire(debounceKey);
+
+    if (!guard.allowed) {
+      const waitSec = Math.max(1, Math.ceil(guard.retryAfterMs / 1000));
+      return new Response(
+        JSON.stringify({
+          error: 'Request already in progress—please wait a moment before clicking again.',
+          code: 'DEBOUNCED_DUPLICATE',
+          retryAfterSeconds: waitSec,
+        }),
+        {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            'Retry-After': String(waitSec),
+          },
+        }
+      );
+    }
   }
 
   const headers = new Headers(

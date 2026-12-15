@@ -71,6 +71,7 @@ import {
   toTaxonomyRequestPayload,
 } from './VideoTaxonomySelectorBar';
 import { MatchedSfxPackBar } from './MatchedSfxPackBar';
+import { AttachedVisualNotesStrip } from './AttachedVisualNotesStrip';
 
 interface StoryboardStudioViewProps {
   boards: ProductionBoard[];
@@ -88,6 +89,9 @@ interface StoryboardStudioViewProps {
   editingSoftware?: string;
   gearFormat?: Partial<CreatorGearFormat>;
   onOpenSfxVault?: () => void;
+  activeProfileId?: string;
+  imageNotesRefreshKey?: number;
+  onOpenImageNoteForStoryboard?: (boardId: string, boardTitle: string) => void;
 }
 
 export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
@@ -106,6 +110,9 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
   editingSoftware,
   gearFormat,
   onOpenSfxVault,
+  activeProfileId,
+  imageNotesRefreshKey = 0,
+  onOpenImageNoteForStoryboard,
 }) => {
   const activeBoard = useMemo(
     () => boards.find((b) => b.id === activeBoardId) ?? boards[0] ?? null,
@@ -799,6 +806,25 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
             lightMode={isWhite}
             testIdPrefix="storyboard-matched-sfx"
           />
+          {activeProfileId && onOpenImageNoteForStoryboard && (
+            <div className="mt-2">
+              <AttachedVisualNotesStrip
+                profileId={activeProfileId}
+                targetType="storyboard"
+                targetId={activeBoard.id}
+                targetLabel={activeBoard.title || 'Untitled Storyboard'}
+                refreshKey={imageNotesRefreshKey}
+                lightMode={isWhite}
+                onAddImageNote={() =>
+                  onOpenImageNoteForStoryboard(
+                    activeBoard.id,
+                    activeBoard.title || 'Untitled Storyboard'
+                  )
+                }
+                testIdPrefix="storyboard-visual-notes"
+              />
+            </div>
+          )}
         </div>
       )}
 

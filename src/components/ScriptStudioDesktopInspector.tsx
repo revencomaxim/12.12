@@ -1,0 +1,738 @@
+import React, { useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  Gauge,
+  Loader2,
+  RefreshCw,
+  Sparkles,
+  Wand2,
+} from 'lucide-react';
+import type {
+  ProductionFormat,
+  ProductionSettings,
+  ScriptBlueprint,
+  ScriptLearningInsight,
+  ScriptPerformanceLog,
+  StyleDNA,
+  TextHookOption,
+} from '../types/script';
+import {
+  ALL_PRODUCTION_FORMATS,
+  PRODUCTION_FORMAT_META,
+} from '../utils/productionFormatUtils';
+import { VIDEO_LENGTH_PRESETS, type ScriptPaceReport } from '../utils/scriptUtils';
+import type { VideoTaxonomyUiState } from '../constants/videoTaxonomy';
+import {
+  buildCreativeBriefSummaryItems,
+  type DesktopInspectorTab,
+} from '../utils/scriptStudioUtils';
+import { extractPointsFromScript, type CaptionListStyle } from '../utils/captionUtils';
+import { AutoResizeTextarea } from './AutoResizeTextarea';
+import { ObsidianSelect } from './ObsidianSelect';
+import { VideoTaxonomySelectorBar } from './VideoTaxonomySelectorBar';
+import { BeatTimelineBar } from './BeatTimelineBar';
+import { MatchedSfxPackBar } from './MatchedSfxPackBar';
+import { AttachedVisualNotesStrip } from './AttachedVisualNotesStrip';
+import { InstagramCaptionToolbar } from './InstagramCaptionToolbar';
+import { GravityEditPromptCard } from './GravityEditPromptCard';
+import {
+  PerformanceLogCard,
+} from './PerformanceLogCard';
+import {
+  serializeScriptForPerformanceAnalysis,
+  type AnalyzeScriptPerformanceInput,
+} from './ScriptLearningAnalyzerSection';
+
+interface ScriptStudioDesktopInspectorProps {
+  script: ScriptBlueprint;
+  activeTab: DesktopInspectorTab;
+  onChangeTab: (tab: DesktopInspectorTab) => void;
+  activeFormat: ProductionFormat;
+  activeStyle: StyleDNA;
+  availableStyleProfiles: StyleDNA[];
+  onSelectStyle?: (id: string) => void;
+  scriptTargetSeconds: number;
+  taxonomyState: VideoTaxonomyUiState;
+  onChangeTaxonomyState: (next: VideoTaxonomyUiState) => void;
+  onFieldChange: <K extends keyof ScriptBlueprint>(field: K, value: ScriptBlueprint[K]) => void;
+  onStudioSetupChange: (field: 'framingAndLighting' | 'bRollNeeded', value: string) => void;
+  onOpenBriefModal: () => void;
+  // Tab 2: Shoot & SFX
+  paceReport: ScriptPaceReport | null;
+  focusedPaceBeatId: string | null;
+  onFocusPaceBeat: (beatId: string) => void;
+  onReorderBeats: (fromIndex: number, toIndex: number) => void;
+  onResizeBeatDuration: (beatId: string, nextSeconds: number) => void;
+  isGeneratingHooks: boolean;
+  hooksError: string | null;
+  copiedHookId: string | null;
+  onGenerateTextHooks: () => Promise<void>;
+  onApplyTextHook: (text: string) => void;
+  onCopyTextHook: (hook: TextHookOption) => Promise<void>;
+  matchedSfxInput: { contentText: string; explicitCues: string[]; packTitle: string };
+  onOpenSfxVault?: () => void;
+  activeProfileId?: string;
+  imageNotesRefreshKey: number;
+  onOpenImageNoteForScript?: (scriptId: string, scriptTitle: string) => void;
+  // Tab 3: Caption & Edit
+  captionTextareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  copiedCaption: boolean;
+  onCopyCaption: () => Promise<void>;
+  defaultCaptionListStyle: CaptionListStyle;
+  savedCtas: Array<{ id: string; label?: string; text: string }>;
+  creatorHandle?: string;
+  productionSettings: ProductionSettings;
+  ultraEcoMode: boolean;
+  editingSoftware?: string;
+  onUpdateScript: (script: ScriptBlueprint) => void;
+  onUpdateProductionSettings?: (next: ProductionSettings) => void;
+  activeScriptLearning: ScriptLearningInsight | null;
+  isAnalyzingScriptPerformance: boolean;
+  scriptAnalysisError: string | null;
+  onAnalyzeScriptPerformance?: (input: AnalyzeScriptPerformanceInput) => Promise<void>;
+}
+
+const INSPECTOR_TABS: Array<{ id: DesktopInspectorTab; label: string }> = [
+  { id: 'brief', label: 'Brief & DNA' },
+  { id: 'shoot', label: 'Shoot & SFX' },
+  { id: 'caption', label: 'Caption & Edit' },
+];
+
+export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspectorProps> = ({
+  script,
+  activeTab,
+  onChangeTab,
+  activeFormat,
+  activeStyle,
+  availableStyleProfiles,
+  onSelectStyle,
+  scriptTargetSeconds,
+  taxonomyState,
+  onChangeTaxonomyState,
+  onFieldChange,
+  onStudioSetupChange,
+  onOpenBriefModal,
+  paceReport,
+  focusedPaceBeatId,
+  onFocusPaceBeat,
+  onReorderBeats,
+  onResizeBeatDuration,
+  isGeneratingHooks,
+  hooksError,
+  copiedHookId,
+  onGenerateTextHooks,
+  onApplyTextHook,
+  onCopyTextHook,
+  matchedSfxInput,
+  onOpenSfxVault,
+  activeProfileId,
+  imageNotesRefreshKey,
+  onOpenImageNoteForScript,
+  captionTextareaRef,
+  copiedCaption,
+  onCopyCaption,
+  defaultCaptionListStyle,
+  savedCtas,
+  creatorHandle,
+  productionSettings,
+  ultraEcoMode,
+  editingSoftware,
+  onUpdateScript,
+  onUpdateProductionSettings,
+  activeScriptLearning,
+  isAnalyzingScriptPerformance,
+  scriptAnalysisError,
+  onAnalyzeScriptPerformance,
+}) => {
+  const [paceExpanded, setPaceExpanded] = useState(false);
+
+  const brief = script.creativeBrief;
+  const briefAnswers = buildCreativeBriefSummaryItems(brief);
+
+  return (
+    <aside
+      data-testid="desktop-script-inspector"
+      aria-label="Script Studio inspector"
+      className="sticky top-4 max-h-[calc(100dvh-2rem)] flex flex-col rounded-xl border border-white/[0.08] bg-[#090F13] overflow-hidden"
+    >
+      {/* 3-Tab Switcher */}
+      <div
+        role="tablist"
+        aria-label="Inspector sections"
+        className="flex items-center border-b border-white/[0.08] bg-[#0B1217] p-1 gap-1 shrink-0"
+      >
+        {INSPECTOR_TABS.map((tab) => {
+          const isSelected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              data-testid={`inspector-tab-${tab.id}`}
+              onClick={() => onChangeTab(tab.id)}
+              className={`flex-auto min-w-0 px-2 py-2 text-[11px] leading-none rounded-lg transition-colors cursor-pointer whitespace-nowrap text-center ${
+                isSelected
+                  ? 'bg-[#14232C] text-[#F1F5F6] border border-[#2BB3C0]/40 font-semibold'
+                  : 'text-[#8CA0AB] hover:text-[#F1F5F6] border border-transparent font-medium'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Scrollable Tab Content */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        {/* TAB 1: Brief & DNA */}
+        {activeTab === 'brief' && (
+          <div data-testid="inspector-panel-brief" className="space-y-5">
+            {brief ? (
+              <section className="space-y-3 pb-4 border-b border-white/[0.06]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
+                    Creative Brief
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="inspector-edit-brief-btn"
+                    onClick={onOpenBriefModal}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] hover:bg-[#153139] border border-[#2BB3C0]/40 rounded-md cursor-pointer transition-colors"
+                  >
+                    <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                    <span>Edit Brief &amp; Regenerate</span>
+                  </button>
+                </div>
+
+                {brief.referenceBlueprint && (
+                  <div className="rounded-lg bg-[#0D1418] border border-white/[0.07] p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#8CA0AB]">
+                      <span className="font-semibold text-[#F28C28]">
+                        {brief.referenceReel?.creatorHandle
+                          ? `Structure from @${brief.referenceReel.creatorHandle.replace(/^@+/, '')}`
+                          : 'Reference Blueprint'}
+                      </span>
+                      <span className="font-mono tabular-nums text-[#7D939E]">
+                        {brief.targetDurationSec}s
+                      </span>
+                    </div>
+                    {brief.referenceBlueprint.whyItWorked && (
+                      <p className="text-xs leading-relaxed text-[#C6D4DB]">
+                        {brief.referenceBlueprint.whyItWorked}
+                      </p>
+                    )}
+                    {brief.referenceBlueprint.beatRhythm &&
+                      brief.referenceBlueprint.beatRhythm.length > 0 && (
+                        <p className="text-[11px] font-mono text-[#7D939E] leading-relaxed">
+                          {brief.referenceBlueprint.beatRhythm.join(' → ')}
+                        </p>
+                      )}
+                  </div>
+                )}
+
+                {briefAnswers.length > 0 && (
+                  <dl className="space-y-2">
+                    {briefAnswers.map((item) => (
+                      <div key={item.key} className="space-y-0.5">
+                        <dt className="text-[11px] font-medium text-[#7D939E]">{item.label}</dt>
+                        <dd className="text-xs text-[#E2EBEE] leading-snug">{item.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </section>
+            ) : (
+              <section className="rounded-lg bg-[#0D1418] border border-white/[0.07] p-3.5 space-y-2">
+                <div className="text-xs font-semibold text-[#F1F5F6]">
+                  No Creative Brief Linked
+                </div>
+                <p className="text-xs text-[#8CA0AB] leading-relaxed">
+                  Launch a 5-question guided brief to rewrite this episode around your Creator DNA.
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenBriefModal}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Open Guided Brief</span>
+                </button>
+              </section>
+            )}
+
+            {/* Compact Script Settings */}
+            <section className="space-y-3.5">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
+                Script Settings
+              </div>
+
+              <div>
+                <label
+                  htmlFor="inspector-script-goal"
+                  className="block text-xs font-medium text-[#A2B3BC] mb-1"
+                >
+                  Episode Goal
+                </label>
+                <AutoResizeTextarea
+                  id="inspector-script-goal"
+                  rows={2}
+                  value={script.goal}
+                  onChange={(e) => onFieldChange('goal', e.target.value)}
+                  placeholder="What single outcome should this episode drive?"
+                  className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#4B606B] bg-[#0D1418] border border-white/[0.08] rounded-lg leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="inspector-target-length"
+                  className="block text-xs font-medium text-[#A2B3BC] mb-1"
+                >
+                  Target Length
+                </label>
+                <input
+                  id="inspector-target-length"
+                  type="text"
+                  value={script.targetLength}
+                  onChange={(e) => onFieldChange('targetLength', e.target.value)}
+                  className="w-full px-3 py-1.5 text-xs font-mono tabular-nums text-[#F1F5F6] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
+                />
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {VIDEO_LENGTH_PRESETS.map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => onFieldChange('targetLength', `~${sec} seconds`)}
+                      className={`px-2 py-0.5 text-[11px] font-mono tabular-nums rounded border cursor-pointer transition-colors ${
+                        scriptTargetSeconds === sec
+                          ? 'bg-[#F28C28] text-[#070B0E] border-[#F28C28] font-semibold'
+                          : 'bg-[#0D1418] text-[#8CA0AB] border-white/[0.08] hover:border-[#2BB3C0]'
+                      }`}
+                    >
+                      {sec}s
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3">
+                <div>
+                  <span className="block text-xs font-medium text-[#A2B3BC] mb-1">
+                    Production Format
+                  </span>
+                  <ObsidianSelect
+                    ariaLabel="Production Format"
+                    data-testid="studio-format-select-desktop"
+                    size="sm"
+                    value={activeFormat}
+                    onChange={(nextVal) =>
+                      onFieldChange('productionFormat', nextVal as ProductionFormat)
+                    }
+                    options={ALL_PRODUCTION_FORMATS.map((fmtId) => ({
+                      value: fmtId,
+                      label: PRODUCTION_FORMAT_META[fmtId].label,
+                    }))}
+                    className="text-xs"
+                  />
+                </div>
+
+                {availableStyleProfiles.length > 0 && (
+                  <div>
+                    <span className="block text-xs font-medium text-[#A2B3BC] mb-1">
+                      Script Style
+                    </span>
+                    <ObsidianSelect
+                      ariaLabel="Script Style"
+                      data-testid="studio-style-select"
+                      size="sm"
+                      value={activeStyle.id}
+                      onChange={(nextVal) => onSelectStyle?.(nextVal)}
+                      options={availableStyleProfiles.map((profile) => ({
+                        value: profile.id,
+                        label: profile.name,
+                      }))}
+                      className="text-xs"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-1">
+                <VideoTaxonomySelectorBar
+                  testIdPrefix="script-studio-taxonomy"
+                  value={taxonomyState}
+                  onChange={onChangeTaxonomyState}
+                  stacked
+                />
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* TAB 2: Shoot & SFX */}
+        {activeTab === 'shoot' && (
+          <div data-testid="inspector-panel-shoot" className="space-y-5">
+            {/* Compact Visual Pace Meter */}
+            {paceReport && paceReport.beats.length > 0 && (
+              <section
+                data-testid="script-pace-indicator"
+                className="rounded-lg bg-[#0D1418] border border-white/[0.08] p-3.5 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Gauge
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        paceReport.draggingCount > 0
+                          ? 'text-[#F87171]'
+                          : paceReport.overallStatus === 'tight'
+                            ? 'text-[#2BB3C0]'
+                            : 'text-[#34D399]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-semibold text-[#F1F5F6] whitespace-nowrap">
+                      {paceReport.draggingCount > 0
+                        ? `${paceReport.draggingCount} slow`
+                        : paceReport.overallStatus === 'tight'
+                          ? 'Tight Pace'
+                          : 'Locked Pace'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-[#8CA0AB] shrink-0">
+                    <span>
+                      ~{paceReport.totalEstimatedSeconds}s / {paceReport.targetSeconds}s
+                    </span>
+                    {paceReport.draggingCount > 0 && (
+                      <button
+                        type="button"
+                        aria-expanded={paceExpanded}
+                        onClick={() => setPaceExpanded((prev) => !prev)}
+                        className="inline-flex items-center gap-0.5 text-[#FCA5A5] hover:text-white cursor-pointer"
+                      >
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform ${
+                            paceExpanded ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto pb-0.5">
+                  <BeatTimelineBar
+                    beats={paceReport.beats}
+                    rawTimeline={script.timeline}
+                    targetSeconds={paceReport.targetSeconds}
+                    totalEstimatedSeconds={paceReport.totalEstimatedSeconds}
+                    focusedBeatId={focusedPaceBeatId}
+                    onFocusBeat={onFocusPaceBeat}
+                    onReorderBeats={onReorderBeats}
+                    onResizeBeatDuration={onResizeBeatDuration}
+                  />
+                </div>
+
+                {paceReport.draggingCount > 0 && paceExpanded && (
+                  <ul className="pt-1 space-y-1 text-[11px] text-[#FECACA] border-t border-white/[0.06]">
+                    {paceReport.beats
+                      .filter((b) => b.status === 'dragging')
+                      .map((b) => (
+                        <li key={b.beatId}>
+                          <button
+                            type="button"
+                            onClick={() => onFocusPaceBeat(b.beatId)}
+                            className="font-mono font-semibold text-[#F87171] hover:underline cursor-pointer mr-1"
+                          >
+                            [{b.section} · ~{b.estimatedSeconds}s]
+                          </button>
+                          <span>{b.reason}</span>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </section>
+            )}
+
+            {/* Framing, Lighting & B-Roll Checklist */}
+            <section className="space-y-3">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
+                Framing, Lighting &amp; B-Roll
+              </div>
+              <div>
+                <label
+                  htmlFor="inspector-studio-framing"
+                  className="block text-xs font-medium text-[#A2B3BC] mb-1"
+                >
+                  Framing &amp; Lighting
+                </label>
+                <AutoResizeTextarea
+                  id="inspector-studio-framing"
+                  rows={2}
+                  value={script.studioSetup.framingAndLighting}
+                  onChange={(e) => onStudioSetupChange('framingAndLighting', e.target.value)}
+                  placeholder="Camera placement, lens, and key light setup..."
+                  className="w-full px-3 py-2 text-xs text-[#E2EBEE] placeholder:text-[#4B606B] bg-[#0D1418] border border-white/[0.08] rounded-lg leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="inspector-studio-broll"
+                  className="block text-xs font-medium text-[#A2B3BC] mb-1"
+                >
+                  B-Roll Checklist
+                </label>
+                <AutoResizeTextarea
+                  id="inspector-studio-broll"
+                  rows={2}
+                  value={script.studioSetup.bRollNeeded}
+                  onChange={(e) => onStudioSetupChange('bRollNeeded', e.target.value)}
+                  placeholder="Cutaways or props to grab before filming..."
+                  className="w-full px-3 py-2 text-xs text-[#E2EBEE] placeholder:text-[#4B606B] bg-[#0D1418] border border-white/[0.08] rounded-lg leading-relaxed focus:outline-none focus:border-[#2BB3C0]"
+                />
+              </div>
+            </section>
+
+            {/* On-Screen Hook Alternatives */}
+            {activeFormat !== 'cinematic_visual' && (
+              <section data-testid="text-hooks-picker" className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
+                    On-Screen Hook Options
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isGeneratingHooks}
+                    onClick={() => void onGenerateTextHooks()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                  >
+                    {isGeneratingHooks ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Wand2 className="w-3 h-3" />
+                    )}
+                    <span>
+                      {isGeneratingHooks
+                        ? 'Generating...'
+                        : script.textHooks && script.textHooks.length > 0
+                          ? 'Refresh'
+                          : '6 Hook Styles'}
+                    </span>
+                  </button>
+                </div>
+
+                {hooksError && (
+                  <p role="alert" className="text-xs text-[#FCA5A5]">
+                    {hooksError}
+                  </p>
+                )}
+
+                {script.textHooks && script.textHooks.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {script.textHooks.map((hook) => {
+                      const currentBeatHook = (script.timeline[0]?.onScreenText || '')
+                        .trim()
+                        .toLowerCase();
+                      const isActive = currentBeatHook === hook.text.trim().toLowerCase();
+                      const isCopied = copiedHookId === hook.id;
+                      return (
+                        <div
+                          key={hook.id}
+                          role="button"
+                          tabIndex={0}
+                          data-testid={`text-hook-card-${hook.id}`}
+                          onClick={() => onApplyTextHook(hook.text)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onApplyTextHook(hook.text);
+                            }
+                          }}
+                          className={`p-2.5 rounded-lg border transition-colors cursor-pointer space-y-1 ${
+                            isActive
+                              ? 'bg-[#13222B] border-[#F28C28]/70'
+                              : 'bg-[#0D1418] border-white/[0.08] hover:border-[#2BB3C0]/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                            <span className={isActive ? 'text-[#F28C28] font-semibold' : 'text-[#2BB3C0]'}>
+                              {hook.label}
+                              {isActive ? ' · Active in Beat 01' : ''}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Copy hook"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void onCopyTextHook(hook);
+                              }}
+                              className="p-0.5 text-[#7D939E] hover:text-[#F1F5F6] cursor-pointer"
+                            >
+                              {isCopied ? (
+                                <Check className="w-3 h-3 text-[#34D399]" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                          </div>
+                          <div className="text-xs font-medium text-[#F1F5F6] leading-snug">
+                            {hook.text}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#7D939E]">
+                    Active Beat 01 text:{' '}
+                    <span className="font-mono text-[#E2EBEE]">
+                      {script.timeline[0]?.onScreenText || 'Not set'}
+                    </span>
+                  </p>
+                )}
+              </section>
+            )}
+
+            {/* Matched SFX Pack Bar */}
+            <MatchedSfxPackBar
+              contentText={matchedSfxInput.contentText}
+              explicitCues={matchedSfxInput.explicitCues}
+              packTitle={matchedSfxInput.packTitle}
+              onOpenVault={onOpenSfxVault}
+              testIdPrefix="script-studio-matched-sfx"
+            />
+
+            {/* Attached Visual Notes */}
+            {activeProfileId && onOpenImageNoteForScript && (
+              <AttachedVisualNotesStrip
+                profileId={activeProfileId}
+                targetType="script"
+                targetId={script.id}
+                targetLabel={script.title || 'Untitled Script'}
+                refreshKey={imageNotesRefreshKey}
+                onAddImageNote={() =>
+                  onOpenImageNoteForScript(script.id, script.title || 'Untitled Script')
+                }
+                testIdPrefix="script-studio-visual-notes"
+              />
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: Caption & Edit */}
+        {activeTab === 'caption' && (
+          <div data-testid="inspector-panel-caption" className="space-y-5">
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
+                  Social Caption
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void onCopyCaption()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#D7E2E7] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0] rounded-md cursor-pointer transition-colors"
+                >
+                  {copiedCaption ? (
+                    <>
+                      <Check className="w-3 h-3 text-[#34D399]" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <InstagramCaptionToolbar
+                value={script.caption}
+                onChange={(nextCaption) => onFieldChange('caption', nextCaption)}
+                textareaRef={captionTextareaRef}
+                defaultHook={
+                  script.title?.trim() ||
+                  script.timeline[0]?.spokenScript?.trim() ||
+                  script.timeline[0]?.onScreenText?.trim() ||
+                  ''
+                }
+                sourceBuildLabel="Build from Beats"
+                onBuildFromSource={() => extractPointsFromScript(script)}
+                defaultListStyle={defaultCaptionListStyle}
+                savedCtas={savedCtas}
+                creatorHandle={creatorHandle}
+                testIdPrefix="script-ig-caption"
+              />
+
+              <label htmlFor="inspector-script-caption" className="sr-only">
+                Social caption
+              </label>
+              <AutoResizeTextarea
+                id="inspector-script-caption"
+                ref={captionTextareaRef}
+                rows={6}
+                value={script.caption}
+                onChange={(e) => onFieldChange('caption', e.target.value)}
+                placeholder="Paste-ready caption, bullets, and hashtags..."
+                className="w-full px-3 py-2.5 text-xs text-[#E2EBEE] leading-relaxed bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
+              />
+            </section>
+
+            {/* DaVinci Resolve / Edit Prompt */}
+            <GravityEditPromptCard
+              script={script}
+              effectiveTotalSeconds={paceReport?.totalEstimatedSeconds ?? 0}
+              productionSettings={productionSettings}
+              ultraEcoMode={ultraEcoMode}
+              editingSoftware={editingSoftware}
+              onUpdateScript={onUpdateScript}
+              onUpdateProductionSettings={onUpdateProductionSettings}
+            />
+
+            {/* Post-Publish Performance Log */}
+            <PerformanceLogCard
+              script={script}
+              existingLearning={activeScriptLearning}
+              isAnalyzingWithAI={isAnalyzingScriptPerformance}
+              analyzeError={scriptAnalysisError}
+              onSavePerformanceLog={(log: ScriptPerformanceLog) => {
+                const hasRealMetrics =
+                  Boolean(log.publishedReelUrl) ||
+                  (log.views ?? 0) > 0 ||
+                  (log.likes ?? 0) > 0 ||
+                  (log.comments ?? 0) > 0 ||
+                  (log.saves ?? 0) > 0 ||
+                  (log.followersGained ?? 0) > 0;
+                onUpdateScript({
+                  ...script,
+                  performanceLog: log,
+                  productionStage: hasRealMetrics ? 'posted' : script.productionStage,
+                  updatedAt: new Date().toISOString(),
+                });
+              }}
+              onAnalyzeWithAI={
+                onAnalyzeScriptPerformance
+                  ? async (log: ScriptPerformanceLog) => {
+                      await onAnalyzeScriptPerformance({
+                        sourceScriptId: script.id,
+                        title: script.title || 'Analyzed Script',
+                        scriptText: serializeScriptForPerformanceAnalysis(script),
+                        outcome: log.outcome,
+                        views: log.views,
+                        likes: log.likes,
+                        saves: log.saves,
+                        followersGained: log.followersGained,
+                        creatorNotes: log.lesson || undefined,
+                      });
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+};

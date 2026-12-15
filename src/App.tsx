@@ -31,7 +31,12 @@ import {
   type FirstVideoChecklistState,
 } from './utils/firstVideoChecklist';
 import { getLinkAnalysisStageLabel } from './utils/videoAnalyzerLinkUtils';
-import { buildStagedScriptDraftFromReel } from './utils/reelToScriptDraft';
+import { ScriptBriefInterviewModal } from './components/ScriptBriefInterviewModal';
+import {
+  mapGlobalReelToBriefInput,
+  normalizeGeneratedScriptForStudio,
+} from './utils/scriptBriefModalUtils';
+import type { BriefReferenceReelInput, ScriptBriefMode } from './types/scriptBrief';
 import {
   DEFAULT_SUB_TABS,
   hasBlockedUrlSyncParams,
@@ -236,6 +241,8 @@ import {
 import { BrainstormView } from './components/BrainstormView';
 import type { BrainstormToolTab } from './utils/brainstormToolkitUtils';
 import { QuickIgStoriesModal } from './components/QuickIgStoriesModal';
+import { ImageNoteCaptureModal } from './components/ImageNoteCaptureModal';
+import type { ImageNoteModalInitialTarget } from './types/imageNotes';
 import { IdeaNotesView } from './components/IdeaNotesView';
 import {
   QuickNoteCaptureModal,
@@ -2411,6 +2418,16 @@ export default function App() {
   const [onboardingForceOpen, setOnboardingForceOpen] = useState<boolean>(false);
   const [onboardingAutoDetectMode, setOnboardingAutoDetectMode] = useState<boolean>(false);
   const [productTourOpen, setProductTourOpen] = useState<boolean>(false);
+  const [imageNoteModalOpen, setImageNoteModalOpen] = useState<boolean>(false);
+  const [imageNoteInitialTarget, setImageNoteInitialTarget] =
+    useState<ImageNoteModalInitialTarget | null>(null);
+  const [imageNotesRefreshKey, setImageNotesRefreshKey] = useState<number>(0);
+  const [scriptBriefModalState, setScriptBriefModalState] = useState<{
+    isOpen: boolean;
+    mode: ScriptBriefMode;
+    referenceReel: BriefReferenceReelInput | null;
+    sourceReelItem?: GlobalReelItem | null;
+  } | null>(null);
 
   const [creatorProfiles, setCreatorProfiles] = useState<CreatorProfileCollection>(() =>
     loadProfileCollectionFromStorage({
@@ -9920,22 +9937,13 @@ export default function App() {
   const handleDissectGlobalReelIntoScript = ({
     reel,
     transcript,
-    breakdown,
   }: DissectReelPayload) => {
-    const stagedDraft = buildStagedScriptDraftFromReel({
-      reel,
-      transcript,
-      breakdown,
-      existingCount: savedScripts.filter((s) => !s.archived).length,
+    setScriptBriefModalState({
+      isOpen: true,
+      mode: 'adapt_reference',
+      referenceReel: mapGlobalReelToBriefInput(reel, { transcript }),
+      sourceReelItem: reel,
     });
-    setSavedScripts((prev) => [stagedDraft, ...prev]);
-    setActiveScriptId(stagedDraft.id);
-    updateFirstVideoChecklist({ pinnedReel: true, draftedScript: true });
-    clearMinimizedVideoDetails();
-    setPlayingJumpReel(null);
-    setStudioViewMode('editor');
-    handleSelectWorkspaceSubTab('studio', 'scripts');
-    showPipelineToast(stagedDraft.title, 'script');
   };
 
   const handleSendReelToVideoAnalyzer = ({
@@ -13413,42 +13421,106 @@ export default function App() {
     </>
   );
 
-  // 1-Click Connective Tissue: Discover / Vault / Tracked Channels -> 03 Studio -> Script Studio (real staged draft)
+  // 1-Click Connective Tissue: Discover / Vault / Tracked Channels -> Interactive Creative Brief Modal
   const handleAdaptReelInStudio = (reel: GlobalReelItem) => {
-    const stagedDraft = buildStagedScriptDraftFromReel({
-      reel,
-      transcript: reel.transcript,
-      breakdown: normalizeReelAiBreakdown(reel.ai_breakdown),
-      existingCount: savedScripts.filter((s) => !s.archived).length,
+    setScriptBriefModalState({
+      isOpen: true,
+      mode: 'adapt_reference',
+      referenceReel: mapGlobalReelToBriefInput(reel),
+      sourceReelItem: reel,
     });
-    const subtitle = `@${reel.creator_handle} · ${formatCompactMetric(reel.views)} views`;
-    linkAssetToAgent(
-      {
-        id: reel.shortcode,
-        type: 'reel',
-        title: stagedDraft.title,
-        subtitle,
-        shortcode: reel.shortcode,
-        thumbnail_url: `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`,
-        payload: {
-          creator_handle: reel.creator_handle,
-          caption: reel.caption,
-          views: reel.views,
-          outlier_score: reel.outlier_score,
-          transcript: reel.transcript,
-          ai_breakdown: reel.ai_breakdown,
+  };
+
+  const handleBriefModalScriptGenerated = (rawScript: unknown) => {
+    const sourceReel = scriptBriefModalState?.sourceReelItem ?? null;
+    const finalScript = normalizeGeneratedScriptForStudio(rawScript, {
+      existingCount: savedScriptsRef.current.filter((s) => !s.archived).length,
+      seriesTotal: productionSettingsRef.current.seriesTotal || 30,
+    });
+
+    if (sourceReel) {
+      const subtitle = `@${sourceReel.creator_handle} · ${formatCompactMetric(sourceReel.views)} views`;
+      linkAssetToAgent(
+        {
+          id: sourceReel.shortcode,
+          type: 'reel',
+          title: finalScript.title,
+          subtitle,
+          shortcode: sourceReel.shortcode,
+          thumbnail_url: `/api/reels/${encodeURIComponent(sourceReel.shortcode)}/thumb`,
+          payload: {
+            creator_handle: sourceReel.creator_handle,
+            caption: sourceReel.caption,
+            views: sourceReel.views,
+            outlier_score: sourceReel.outlier_score,
+            transcript: sourceReel.transcript,
+            ai_breakdown: sourceReel.ai_breakdown,
+          },
         },
-      },
-      { silent: true }
-    );
-    setSavedScripts((prev) => [stagedDraft, ...prev]);
-    setActiveScriptId(stagedDraft.id);
-    updateFirstVideoChecklist({ pinnedReel: true, draftedScript: true });
+        { silent: true }
+      );
+    }
+
+    const nextList = [finalScript, ...savedScriptsRef.current];
+    savedScriptsRef.current = nextList;
+    setSavedScripts(nextList);
+    handleSelectScript(finalScript.id, true);
+    setDocsSelectedScriptId(finalScript.id);
+    updateFirstVideoChecklist({
+      pinnedReel: Boolean(sourceReel),
+      draftedScript: true,
+    });
     clearMinimizedVideoDetails();
     setPlayingJumpReel(null);
     setStudioViewMode('editor');
     handleSelectWorkspaceSubTab('studio', 'scripts');
-    showPipelineToast(stagedDraft.title, 'script');
+    showPipelineToast(finalScript.title, 'script');
+
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        finalScript.id,
+        saveScriptToCloud(googleUserRef.current.uid, finalScript),
+        'Failed to save adapted script to cloud.'
+      );
+    }
+  };
+
+  const handleSaveGuidedStudioScript = (
+    rawScript: unknown,
+    replaceExisting?: ScriptBlueprint | null
+  ) => {
+    if (replaceExisting) {
+      const updatedScript = normalizeGeneratedScriptForStudio(rawScript, {
+        editingExistingScript: replaceExisting,
+      });
+      handleUpdateScript(updatedScript);
+      handleSelectScript(updatedScript.id, true);
+      setDocsSelectedScriptId(updatedScript.id);
+      showPipelineToast(updatedScript.title, 'script');
+      return;
+    }
+
+    const createdScript = normalizeGeneratedScriptForStudio(rawScript, {
+      existingCount: savedScriptsRef.current.filter((s) => !s.archived).length,
+      seriesTotal: productionSettingsRef.current.seriesTotal || 30,
+    });
+    const nextList = [createdScript, ...savedScriptsRef.current];
+    savedScriptsRef.current = nextList;
+    setSavedScripts(nextList);
+    handleSelectScript(createdScript.id, true);
+    setDocsSelectedScriptId(createdScript.id);
+    updateFirstVideoChecklist({ draftedScript: true });
+    showPipelineToast(createdScript.title, 'script');
+
+    if (googleUserRef.current?.emailVerified) {
+      trackCloudWrite(
+        'scripts',
+        createdScript.id,
+        saveScriptToCloud(googleUserRef.current.uid, createdScript),
+        'Failed to save guided script to cloud.'
+      );
+    }
   };
 
   const handleAdaptSoundInStudio = (track: GlobalAudioTrackRow) => {
@@ -14191,6 +14263,10 @@ export default function App() {
         isAdmin={isAdmin}
         onOpenQuickNote={() => setQuickNoteOpen(true)}
         onOpenQuickIgStories={() => setQuickIgStoriesOpen(true)}
+        onOpenImageNoteCapture={() => {
+          setImageNoteInitialTarget(null);
+          setImageNoteModalOpen(true);
+        }}
         onToggleAiAgent={() => {
           if (isStudioAiAgent) {
             const isDesktop = typeof window === 'undefined' ? true : window.innerWidth >= 768;
@@ -15092,6 +15168,17 @@ export default function App() {
                         handleSelectWorkspaceSubTab('studio', 'scripts');
                       }}
                       onOpenSfxVault={handleOpenSfxVault}
+                      activeProfileId={activeCreatorProfileRecord?.id || 'default'}
+                      imageNotesRefreshKey={imageNotesRefreshKey}
+                      onOpenImageNoteForStoryboard={(boardId, boardTitle) => {
+                        setImageNoteInitialTarget({
+                          targetType: 'storyboard',
+                          targetId: boardId,
+                          targetLabel: boardTitle,
+                          initialTab: 'capture',
+                        });
+                        setImageNoteModalOpen(true);
+                      }}
                     />
                   </div>
                 </div>
@@ -15178,6 +15265,18 @@ export default function App() {
                 })}
                 defaultCarouselSlideCount={activePersonalization.visualKit.defaultSlideCount}
                 onOpenSfxVault={handleOpenSfxVault}
+                activeProfileId={activeCreatorProfileRecord?.id || 'default'}
+                imageNotesRefreshKey={imageNotesRefreshKey}
+                onSaveBriefScript={handleSaveGuidedStudioScript}
+                onOpenImageNoteForScript={(scriptId, scriptTitle) => {
+                  setImageNoteInitialTarget({
+                    targetType: 'script',
+                    targetId: scriptId,
+                    targetLabel: scriptTitle,
+                    initialTab: 'capture',
+                  });
+                  setImageNoteModalOpen(true);
+                }}
               />
             )}
           </div>
@@ -15815,6 +15914,33 @@ export default function App() {
         cachedReels={quickJumpReels}
         trackedCreators={quickJumpCreators}
         canViewSystemStatus={isAdmin}
+      />
+
+      <ImageNoteCaptureModal
+        open={imageNoteModalOpen}
+        onClose={() => {
+          setImageNoteModalOpen(false);
+          setImageNoteInitialTarget(null);
+        }}
+        profileId={activeCreatorProfileRecord?.id || 'default'}
+        scripts={savedScripts
+          .filter((s) => !s.archived)
+          .map((s) => ({ id: s.id, title: s.title || 'Untitled Script' }))}
+        storyboards={productionBoards.map((b) => ({
+          id: b.id,
+          title: b.title || 'Untitled Storyboard',
+        }))}
+        initialTarget={imageNoteInitialTarget}
+        onNotesChanged={() => setImageNotesRefreshKey((k) => k + 1)}
+      />
+
+      <ScriptBriefInterviewModal
+        isOpen={Boolean(scriptBriefModalState?.isOpen)}
+        mode={scriptBriefModalState?.mode || 'adapt_reference'}
+        profileId={activeCreatorProfileRecord?.id || 'default'}
+        referenceReel={scriptBriefModalState?.referenceReel || null}
+        onClose={() => setScriptBriefModalState(null)}
+        onScriptGenerated={handleBriefModalScriptGenerated}
       />
 
       {playingJumpReel && (

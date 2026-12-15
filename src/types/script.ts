@@ -1,3 +1,5 @@
+import type { ScriptCreativeBrief } from './scriptBrief';
+
 export type ProductionFormat =
   | 'cinematic_visual'
   | 'voiceover_broll'
@@ -187,6 +189,7 @@ export interface ScriptBlueprint {
   googleDocSyncMode?: 'dedicated' | 'appended';
   googleDocSyncedAt?: string;
   autoDocSync?: boolean;
+  creativeBrief?: ScriptCreativeBrief;
 }
 
 export interface StyleDNA {

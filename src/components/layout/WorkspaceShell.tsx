@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
+  Camera,
   Cloud,
   CloudOff,
   Dna,
@@ -49,6 +50,7 @@ export interface WorkspaceShellProps {
   isAdmin?: boolean;
   onOpenQuickNote: () => void;
   onOpenQuickIgStories?: () => void;
+  onOpenImageNoteCapture?: () => void;
   onToggleAiAgent: () => void;
   onOpenQuickJump?: () => void;
   aiAgentOpen: boolean;
@@ -105,6 +107,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   isAdmin: isAdminProp,
   onOpenQuickNote,
   onOpenQuickIgStories,
+  onOpenImageNoteCapture,
   onToggleAiAgent,
   onOpenQuickJump,
   aiAgentOpen,
@@ -739,6 +742,19 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       Quick IG Stories
                     </div>
                   </div>
+                )}
+
+                {onOpenImageNoteCapture && (
+                  <button
+                    type="button"
+                    data-testid="global-capture-note-btn"
+                    onClick={onOpenImageNoteCapture}
+                    aria-label="Capture Note"
+                    className="hidden md:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.09] hover:border-[#F59E0B]/50 hover:shadow-[0_0_16px_rgba(245,158,11,0.20)] text-xs font-medium text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-all duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 whitespace-nowrap"
+                  >
+                    <Camera className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                    <span>Capture Note</span>
+                  </button>
                 )}
 
                 <div className="relative group">

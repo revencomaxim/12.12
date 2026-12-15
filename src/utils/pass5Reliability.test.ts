@@ -10,10 +10,7 @@ import {
   normalizeFixActionsDisplay,
   resolveCanonicalVideoDurationSec,
 } from './videoAnalyzerLinkUtils.ts';
-import {
-  buildStagedScriptDraftFromReel,
-  sanitizeForYouNicheSubtitle,
-} from './reelToScriptDraft.ts';
+import { sanitizeForYouNicheSubtitle } from './reelToScriptDraft.ts';
 import {
   deriveBoardCardTitleFromReply,
   extractStrategyNodesFromAssistantReply,
@@ -22,7 +19,6 @@ import {
 import { applyVisualKitToCarouselDeck } from './carouselFeaturesUtils.ts';
 import { CAROUSEL_FONT_COMBINATIONS } from './carouselPhotoUtils.ts';
 import { buildBlueprintNextMoveChips } from './copilotAgentUtils.ts';
-import type { GlobalReelItem } from '../types/reelsFeed.ts';
 import type { VideoAnalysisResult } from '../types/script.ts';
 import type { CarouselDeck } from './carouselUtils.ts';
 
@@ -153,38 +149,6 @@ describe('Pass 5 — VideoRadar niche hygiene & direct Script Studio staging', (
       sanitizeForYouNicheSubtitle(''),
       'General Trending · Set your niche in Creator DNA'
     );
-  });
-
-  it('builds a real Markdown-stripped ScriptBlueprint draft directly from a saved/VideoRadar Reel', () => {
-    const reel: GlobalReelItem = {
-      shortcode: 'CxTEST99',
-      creator_handle: 'filmmaker_alex',
-      permalink: 'https://www.instagram.com/reel/CxTEST99/',
-      title: '### **3 Lighting Tricks** That Fix Flat Footage',
-      caption: '**Use backlight** to separate yourself from the wall.',
-      views: 420_000,
-      likes: 28_000,
-      comments: 610,
-      outlier_score: 6.4,
-      engagement_rate: 6.8,
-      posted_at: new Date().toISOString(),
-      transcript: 'Stop putting your key light flat in front of your face. Move it 45 degrees off axis.',
-      thumb_r2_url: null,
-      video_r2_url: null,
-      video_cached: false,
-      last_stats_refresh_at: null,
-    };
-
-    const draft = buildStagedScriptDraftFromReel({
-      reel,
-      existingCount: 2,
-    });
-    assert.equal(draft.title, '3 Lighting Tricks That Fix Flat Footage');
-    assert.doesNotMatch(draft.title, /###|\*\*/);
-    assert.equal(draft.dayNumber, 3);
-    assert.equal(draft.timeline.length, 4);
-    assert.match(draft.timeline[0].spokenScript, /key light/i);
-    assert.equal(draft.productionStage, 'scripted');
   });
 });
 
