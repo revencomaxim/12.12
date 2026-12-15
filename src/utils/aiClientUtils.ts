@@ -234,6 +234,15 @@ export function resolveCloudReasoningLevel(
   return currentLevel === 'HIGH' ? 'HIGH' : 'MEDIUM';
 }
 
+export async function getActiveAuthToken(): Promise<string | null> {
+  if (!authTokenProvider) return null;
+  try {
+    return await authTokenProvider();
+  } catch {
+    return null;
+  }
+}
+
 export function getCurrentRateLimitNotice(): RateLimitNotice | null {
   return currentRateLimitNotice;
 }
@@ -295,6 +304,8 @@ export function isAiApiEndpoint(url: string, method = 'GET'): boolean {
     '/api/reels/universal-search',
     '/api/admin/niche-learning',
     '/api/niche-learning',
+    '/api/admin/sfx',
+    '/api/sfx',
   ];
   if (nonAiPrefixes.some((prefix) => pathname.startsWith(prefix))) {
     return false;

@@ -3,9 +3,12 @@ import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import express, { type Response } from 'express';
 import {
   getTrustedClientIp,
+  requireVerifiedAdmin,
   requireVerifiedUserOrGuest,
   type AuthRequest,
 } from '../middleware/auth.ts';
+import { buildBrainContext } from '../../server/creatorBrain.ts';
+import { normalizeTargetLanguage } from '../../server/reelLanguageQualityFilter.ts';
 import { buildDnaEnvelope } from '../services/dnaEnvelopeService.ts';
 import {
   analyzeOnboardingRadarProfile,
@@ -31,6 +34,7 @@ import {
   normalizeInterestTagsList,
   normalizeNicheKey,
   previewCreatorReels,
+  purgeFilteredGlobalReels,
   queryReelsFeed,
   recordReelImpressions,
   ReelStreamUnavailableError,
@@ -98,6 +102,31 @@ function checkStreamRateLimit(ip: string): boolean {
 
 function getAuthenticatedUserId(req: AuthRequest): string {
   return String(req.verifiedActor?.id || req.user?.uid || '').trim();
+}
+
+async function resolveRequestTargetLanguage(
+  explicitRaw: unknown,
+  userId: string,
+  profileId?: string
+): Promise<string> {
+  if (typeof explicitRaw === 'string' && explicitRaw.trim()) {
+    return normalizeTargetLanguage(explicitRaw.trim().slice(0, 48));
+  }
+  if (userId && userId !== 'guest') {
+    try {
+      const brain = await buildBrainContext({
+        userId,
+        profileId: (profileId || '').trim() || 'default',
+        taskType: 'global_agent',
+      });
+      if (brain?.dna?.contentOutputLanguage) {
+        return normalizeTargetLanguage(brain.dna.contentOutputLanguage);
+      }
+    } catch {
+      // Fallback cleanly to default English when profile brain is unavailable
+    }
+  }
+  return 'English';
 }
 
 function parseOptionalNumber(
@@ -373,6 +402,11 @@ export function createReelsFeedRouter() {
               .slice(0, 12)
           : undefined;
 
+      const targetLanguage = await resolveRequestTargetLanguage(
+        q.language ?? q.targetLanguage,
+        userId
+      );
+
       const params: ReelsFeedQueryParams = {
         userId,
         tab,
@@ -399,6 +433,7 @@ export function createReelsFeedRouter() {
         seed: typeof q.seed === 'string' ? q.seed.trim().slice(0, 80) : undefined,
         allowBackgroundUnseenRotation: true,
         vaultOnly: tab === 'vault',
+        targetLanguage,
         limit: parseOptionalNumber(q.limit, { min: 1, max: 200 }),
         offset: parseOptionalNumber(q.offset, { min: 0, max: 10_000 }),
       };
@@ -516,6 +551,11 @@ export function createReelsFeedRouter() {
             ? (body.lane_state as UniversalSearchLaneState)
             : undefined;
 
+        const targetLanguage = await resolveRequestTargetLanguage(
+          body.language ?? body.targetLanguage,
+          userId
+        );
+
         const result = await runUniversalReelSearch({
           userId,
           query,
@@ -535,6 +575,7 @@ export function createReelsFeedRouter() {
           limit,
           excludeShortcodes,
           laneState,
+          targetLanguage,
         });
         if (Array.isArray(result.reels) && result.reels.length > 0) {
           enqueueReelsForBackgroundR2Mirror(result.reels, {
@@ -615,6 +656,11 @@ export function createReelsFeedRouter() {
           parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ??
           DEFAULT_DISCOVERY_MIN_VIEWS;
 
+        const targetLanguage = await resolveRequestTargetLanguage(
+          body.language ?? body.targetLanguage,
+          userId
+        );
+
         const result = await loadMoreReelsFromApi({
           userId,
           tab,
@@ -623,6 +669,7 @@ export function createReelsFeedRouter() {
           channels,
           page,
           minViews,
+          targetLanguage,
         });
         if (Array.isArray(result.reels) && result.reels.length > 0) {
           enqueueReelsForBackgroundR2Mirror(result.reels, {
@@ -668,13 +715,17 @@ export function createReelsFeedRouter() {
           parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ??
           DEFAULT_DISCOVERY_MIN_VIEWS;
 
-        const dnaEnvelope = await buildDnaEnvelope(userId || 'guest').catch(() => null);
+        const [dnaEnvelope, targetLanguage] = await Promise.all([
+          buildDnaEnvelope(userId || 'guest').catch(() => null),
+          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId),
+        ]);
         const result = await batchMoreNicheReels({
           userId,
           nicheLabel,
           nicheKey,
           minViews,
           dnaEnvelopeBlock: dnaEnvelope?.promptBlock || undefined,
+          targetLanguage,
         });
         if (Array.isArray(result.reels) && result.reels.length > 0) {
           enqueueReelsForBackgroundR2Mirror(result.reels, {
@@ -830,7 +881,10 @@ export function createReelsFeedRouter() {
               ? body.voice_summary.trim().slice(0, 400)
               : undefined;
 
-        const dnaEnvelope = await buildDnaEnvelope(userId).catch(() => null);
+        const [dnaEnvelope, targetLanguage] = await Promise.all([
+          buildDnaEnvelope(userId).catch(() => null),
+          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId),
+        ]);
         const result = await bootstrapUserVideoRadar({
           userId,
           nicheKey,
@@ -839,6 +893,7 @@ export function createReelsFeedRouter() {
           voiceSummary,
           awaitBackground: false,
           dnaEnvelopeBlock: dnaEnvelope?.promptBlock || undefined,
+          targetLanguage,
         });
 
         return res.status(result.source === 'seeding' ? 202 : 200).json(result);
@@ -911,8 +966,18 @@ export function createReelsFeedRouter() {
         const minViews =
           parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ??
           DEFAULT_DISCOVERY_MIN_VIEWS;
+        const userId = getAuthenticatedUserId(req);
+        const targetLanguage = await resolveRequestTargetLanguage(
+          body.language ?? body.targetLanguage,
+          userId
+        );
 
-        const result = await scoutNicheReels({ nicheLabel, force: false, minViews });
+        const result = await scoutNicheReels({
+          nicheLabel,
+          force: false,
+          minViews,
+          targetLanguage,
+        });
         const nextCooldown = await getNicheScoutCooldownStatus(result.nicheKey);
         return res.json({
           ...result,
@@ -1764,6 +1829,39 @@ export function createReelsFeedRouter() {
         const result = await analyzeReelWithAi(shortcode, {
           force,
           dnaEnvelopeBlock: dnaEnvelope?.promptBlock,
+        });
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/admin/video-radar/purge-filtered
+   * Admin-only maintenance endpoint: scans existing `global_reels` against
+   * `evaluateReelLanguageAndQuality` (default "English") and removes rejected rows.
+   */
+  router.post(
+    '/api/admin/video-radar/purge-filtered',
+    requireVerifiedAdmin,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const targetLanguage =
+          typeof body.targetLanguage === 'string' && body.targetLanguage.trim()
+            ? normalizeTargetLanguage(body.targetLanguage.trim().slice(0, 48))
+            : 'English';
+        const dryRun = body.dryRun === true;
+        const maxScan = parseOptionalNumber(body.maxScan, { min: 1, max: 20_000 });
+        const result = await purgeFilteredGlobalReels({
+          targetLanguage,
+          dryRun,
+          maxScan,
         });
         return res.json(result);
       } catch (err) {

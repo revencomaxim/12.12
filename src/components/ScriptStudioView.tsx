@@ -77,6 +77,7 @@ import {
   type ScriptStudioViewMode,
 } from '../utils/agentScriptPipelineUtils';
 import { ScriptStudioAdaptiveEditor } from './ScriptStudioAdaptiveEditor';
+import { MatchedSfxPackBar } from './MatchedSfxPackBar';
 import {
   analyzeScriptPacing,
   applyDirectorPolishTimelineUpdates,
@@ -271,6 +272,7 @@ interface ScriptStudioViewProps {
   defaultTargetDurationSeconds?: number;
   creatorHandle?: string;
   defaultCarouselSlideCount?: number;
+  onOpenSfxVault?: () => void;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -327,6 +329,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   defaultTargetDurationSeconds,
   creatorHandle,
   defaultCarouselSlideCount = 7,
+  onOpenSfxVault,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const seriesModeEnabled = productionSettings.seriesModeEnabled;
@@ -338,6 +341,42 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       null,
     [scripts, activeScriptId]
   );
+  const matchedSfxInput = useMemo(() => {
+    if (!activeScript) {
+      return { contentText: '', explicitCues: [] as string[], packTitle: '' };
+    }
+    const explicitCues: string[] = [];
+    for (const beat of activeScript.timeline || []) {
+      const cue = String(beat.audioOrCutCue || '').trim();
+      if (cue) explicitCues.push(cue);
+    }
+    const textParts: string[] = [];
+    const pushIf = (v?: string | null) => {
+      const s = String(v || '').trim();
+      if (s) textParts.push(s);
+    };
+    pushIf(activeScript.title);
+    pushIf(activeScript.audioDirection);
+    pushIf(activeScript.full_spoken_script);
+    for (const sec of activeScript.sections || []) {
+      pushIf(sec.spoken_line);
+      pushIf(sec.visual_cue);
+      pushIf(sec.delivery_note);
+    }
+    for (const beat of activeScript.timeline || []) {
+      pushIf(beat.audioOrCutCue);
+      pushIf(beat.visualCue);
+      pushIf(beat.spokenScript);
+      pushIf(beat.voiceover);
+      pushIf(beat.onScreenText);
+      pushIf(beat.notesOrDeliverable);
+    }
+    return {
+      contentText: textParts.join('\n'),
+      explicitCues,
+      packTitle: activeScript.title || 'Script',
+    };
+  }, [activeScript]);
   const activeFormat: ProductionFormat = useMemo(
     () => (activeScript ? inferBestProductionFormatForExistingScript(activeScript) : 'talking_head'),
     [activeScript]
@@ -4550,6 +4589,15 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   </div>
                 )}
                 </div>
+
+                {/* Desktop Auto-Matched SFX Pack Bar */}
+                <MatchedSfxPackBar
+                  contentText={matchedSfxInput.contentText}
+                  explicitCues={matchedSfxInput.explicitCues}
+                  packTitle={matchedSfxInput.packTitle}
+                  onOpenVault={onOpenSfxVault}
+                  testIdPrefix="script-studio-matched-sfx"
+                />
 
                 {/* Adaptive Non-Destructive Script Studio Editor (Spoken Script · 2-Column Shoot Sheet · Shot List) */}
                 <ScriptStudioAdaptiveEditor

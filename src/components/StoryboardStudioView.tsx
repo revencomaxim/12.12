@@ -70,6 +70,7 @@ import {
   VideoTaxonomySelectorBar,
   toTaxonomyRequestPayload,
 } from './VideoTaxonomySelectorBar';
+import { MatchedSfxPackBar } from './MatchedSfxPackBar';
 
 interface StoryboardStudioViewProps {
   boards: ProductionBoard[];
@@ -86,6 +87,7 @@ interface StoryboardStudioViewProps {
   onCreateScriptInStudio?: () => void;
   editingSoftware?: string;
   gearFormat?: Partial<CreatorGearFormat>;
+  onOpenSfxVault?: () => void;
 }
 
 export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
@@ -103,11 +105,67 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
   onCreateScriptInStudio,
   editingSoftware,
   gearFormat,
+  onOpenSfxVault,
 }) => {
   const activeBoard = useMemo(
     () => boards.find((b) => b.id === activeBoardId) ?? boards[0] ?? null,
     [boards, activeBoardId]
   );
+
+  const matchedSfxInput = useMemo(() => {
+    if (!activeBoard) {
+      return { contentText: '', explicitCues: [] as string[], packTitle: '' };
+    }
+    const linkedScript = activeBoard.linkedScriptId
+      ? scripts.find((s) => s.id === activeBoard.linkedScriptId) ?? null
+      : null;
+
+    const explicitCues: string[] = [];
+    for (const cue of activeBoard.timelineCues || []) {
+      if (cue.cueType === 'audio') {
+        const title = String(cue.title || '').trim();
+        const note = String(cue.actionNote || '').trim();
+        if (title) explicitCues.push(title);
+        if (note) explicitCues.push(note);
+      }
+    }
+    for (const beat of linkedScript?.timeline || []) {
+      const cue = String(beat.audioOrCutCue || '').trim();
+      if (cue) explicitCues.push(cue);
+    }
+
+    const textParts: string[] = [];
+    const pushIf = (v?: string | null) => {
+      const s = String(v || '').trim();
+      if (s) textParts.push(s);
+    };
+    pushIf(activeBoard.title);
+    pushIf(activeBoard.subtitle);
+    for (const cue of activeBoard.timelineCues || []) {
+      pushIf(cue.title);
+      pushIf(cue.actionNote);
+    }
+    for (const frame of activeBoard.frames || []) {
+      pushIf(frame.section);
+      pushIf(frame.cameraMove);
+      pushIf(frame.visualCue);
+      pushIf(frame.bRollNote);
+      pushIf(frame.spokenScript);
+      pushIf(frame.onScreenText);
+      pushIf(frame.lightingNote);
+    }
+    for (const item of activeBoard.canvasItems || []) {
+      pushIf(item.title);
+      pushIf(item.body);
+    }
+    pushIf(linkedScript?.audioDirection);
+
+    return {
+      contentText: textParts.join('\n'),
+      explicitCues,
+      packTitle: activeBoard.title || 'Storyboard',
+    };
+  }, [activeBoard, scripts]);
 
   const focusContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -722,6 +780,26 @@ export const StoryboardStudioView: React.FC<StoryboardStudioViewProps> = ({
           value={taxonomyState}
           onChange={setTaxonomyState}
         />
+      )}
+
+      {/* Desktop Auto-Matched SFX Pack Bar */}
+      {!focusMode && activeBoard && (
+        <div
+          className={`hidden md:block px-3 py-2 border-b shrink-0 ${
+            isWhite
+              ? 'bg-[#F1F5F9] border-[#CBD5E1]'
+              : 'bg-[#090F13] border-[#1E2E37]'
+          }`}
+        >
+          <MatchedSfxPackBar
+            contentText={matchedSfxInput.contentText}
+            explicitCues={matchedSfxInput.explicitCues}
+            packTitle={matchedSfxInput.packTitle}
+            onOpenVault={onOpenSfxVault}
+            lightMode={isWhite}
+            testIdPrefix="storyboard-matched-sfx"
+          />
+        </div>
       )}
 
       {/* Fullscreen Calm Focus Mode Top Anchor Bar (Optimized for Desktop + iPhone Portrait/Landscape) */}

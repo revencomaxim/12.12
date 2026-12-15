@@ -1104,7 +1104,7 @@ export const AdminAiLearningLab: React.FC<AdminAiLearningLabProps> = ({
                     <span className="font-mono text-[11px]">
                       {(jobPlaybook.synthesized_at || jobPlaybook.updated_at)
                         ? `Synthesized ${new Date(
-                            jobPlaybook.synthesized_at || jobPlaybook.updated_at
+                            String(jobPlaybook.synthesized_at || jobPlaybook.updated_at || '')
                           ).toLocaleString()}`
                         : 'Synthesized'}
                     </span>

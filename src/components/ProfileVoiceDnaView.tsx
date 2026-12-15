@@ -157,6 +157,7 @@ interface ProfileVoiceDnaViewProps {
     radarStatus: string;
   }>;
   onRecalibrateProfile: () => void;
+  onRerunBrandAutoDetect?: () => void;
   onOpenFullSettings: () => void;
   onStartTour: () => void;
   onOpenDmInbox: () => void;
@@ -194,6 +195,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   onUpdateCreatorMemory,
   onReanalyzeRadarProfile,
   onRecalibrateProfile,
+  onRerunBrandAutoDetect,
   onOpenFullSettings,
   onStartTour,
   onOpenDmInbox,
@@ -1771,6 +1773,17 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                       <RefreshCw className="w-3.5 h-3.5 text-cyan-300" />
                     )}
                     <span>Re-analyze Profile &amp; Interests</span>
+                  </button>
+                )}
+                {onRerunBrandAutoDetect && (
+                  <button
+                    type="button"
+                    data-testid="profile-rerun-brand-autodetect-btn"
+                    onClick={onRerunBrandAutoDetect}
+                    className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-500/12 border border-amber-400/35 hover:border-amber-400 text-xs font-medium text-amber-200 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Re-run Brand Auto-Detect</span>
                   </button>
                 )}
                 <button

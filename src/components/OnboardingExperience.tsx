@@ -27,6 +27,10 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { normalizeHandle } from '../utils/handleUtils';
 import { OnboardingWinnerStudio } from './OnboardingWinnerStudio';
 import {
+  OnboardingBrandGuidedFlow,
+  type GuidedConfirmedDnaPayload,
+} from './OnboardingBrandGuidedFlow';
+import {
   normalizePersonalWinnersList,
   personalWinnerToViralSubmission,
   synthesizeViralInsightsFromWinners,
@@ -64,8 +68,16 @@ export interface OnboardingExperienceProps {
   initialProfile?: CreatorProfile | null;
   activeProfileRecord?: CreatorProfileRecord | null;
   isRecalibrating?: boolean;
+  startInBrandAutoDetect?: boolean;
   isGuest?: boolean;
-  onComplete: (profile: CreatorProfile, options: { launchTour: boolean }) => void | Promise<void>;
+  onComplete: (
+    profile: CreatorProfile,
+    options: {
+      launchTour: boolean;
+      alreadyConfirmedOnServer?: boolean;
+      confirmedDna?: GuidedConfirmedDnaPayload;
+    }
+  ) => void | Promise<void>;
   onSkip?: (draftProfile: CreatorProfile) => void | Promise<void>;
   onCancelRecalibrate?: () => void;
 }
@@ -98,6 +110,7 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   initialProfile,
   activeProfileRecord,
   isRecalibrating = false,
+  startInBrandAutoDetect = false,
   isGuest = false,
   onComplete,
   onSkip,
@@ -106,6 +119,14 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
   const { language, setLanguage } = useLanguage();
   const prefersReducedMotion = useReducedMotion();
   const isQuickStart = !isRecalibrating;
+  const [useGuidedBrandFlow, setUseGuidedBrandFlow] = useState<boolean>(() =>
+    Boolean(!isRecalibrating || startInBrandAutoDetect)
+  );
+  useEffect(() => {
+    if (startInBrandAutoDetect) {
+      setUseGuidedBrandFlow(true);
+    }
+  }, [startInBrandAutoDetect]);
   const activeStepLabels = isQuickStart ? QUICK_STEP_LABELS : STEP_LABELS;
   const [phase, setPhase] = useState<WizardPhase>('steps');
   const [stepIndex, setStepIndex] = useState<number>(0);
@@ -810,6 +831,29 @@ export const OnboardingExperience: React.FC<OnboardingExperienceProps> = ({
     (m) => !BUSINESS_TYPE_OPTIONS.some((b) => b.label === m)
   );
   const customVoicesOnly = brandVoices.filter((v) => !TONE_ATTRIBUTE_OPTIONS.includes(v));
+
+  if (useGuidedBrandFlow) {
+    return (
+      <OnboardingBrandGuidedFlow
+        profileId={activeProfileRecord?.id || 'default'}
+        initialProfile={initialProfile}
+        activeProfileRecord={activeProfileRecord}
+        isRecalibrating={isRecalibrating}
+        onConfirmed={async ({ profile, confirmedDna }) => {
+          await onComplete(profile, {
+            launchTour: false,
+            alreadyConfirmedOnServer: true,
+            confirmedDna,
+          });
+        }}
+        onSkip={onSkip ? () => handleSkipForNow() : undefined}
+        onCancel={isRecalibrating ? onCancelRecalibrate : undefined}
+        onSwitchToDeepWizard={
+          isRecalibrating ? () => setUseGuidedBrandFlow(false) : undefined
+        }
+      />
+    );
+  }
 
   return (
     <div

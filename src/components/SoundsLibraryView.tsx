@@ -54,6 +54,7 @@ interface SoundsLibraryViewProps {
   mode: 'library' | 'saved';
   creatorProfile?: CreatorProfile | null;
   onOpenSoundLab?: () => void;
+  onOpenSfxVault?: () => void;
   onOpenDiscoverSounds?: () => void;
   onSelectReel?: (reel: GlobalReelItem) => void;
   onAdaptSoundInStudio?: (track: GlobalAudioTrackRow) => void;
@@ -546,6 +547,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
   mode,
   creatorProfile,
   onOpenSoundLab,
+  onOpenSfxVault,
   onOpenDiscoverSounds,
   onSelectReel,
   onAdaptSoundInStudio,
@@ -1811,6 +1813,16 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
             </button>
           ) : null}
 
+          {mode === 'library' && onOpenSfxVault && (
+            <button
+              type="button"
+              onClick={onOpenSfxVault}
+              className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-300 cursor-pointer whitespace-nowrap transition-colors"
+            >
+              <Volume2 className="w-3.5 h-3.5 text-amber-400" />
+              <span>SFX Vault</span>
+            </button>
+          )}
           {mode === 'library' && onOpenSoundLab && (
             <button
               type="button"

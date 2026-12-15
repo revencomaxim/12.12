@@ -97,6 +97,11 @@ import {
   normalizeRadarSortOption,
   sortSearchReels,
 } from '../utils/videoRadarStateUtils.ts';
+import {
+  evaluateReelLanguageAndQuality,
+  normalizeTargetLanguage,
+  type ReelFilterResult,
+} from '../../server/reelLanguageQualityFilter.ts';
 
 export { normalizeNicheKey, unionDedupeTags, normalizeReelAiBreakdown, type ReelAiBreakdown };
 export type {
@@ -285,6 +290,7 @@ export interface ReelsFeedQueryParams {
   seed?: string;
   allowBackgroundUnseenRotation?: boolean;
   vaultOnly?: boolean;
+  targetLanguage?: string;
   limit?: number;
   offset?: number;
 }
@@ -1251,6 +1257,58 @@ export interface ParsedScrapeCreatorsReel {
   engagementRate: number;
   postedAt: string | null;
   audioId?: string | null;
+  durationSec?: number | null;
+  locationName?: string | null;
+}
+
+function evaluateParsedReelQuality(
+  item: ParsedScrapeCreatorsReel,
+  targetLanguage?: string | null
+): ReelFilterResult {
+  const combinedCaption =
+    item.caption && item.caption.trim()
+      ? item.caption
+      : item.title && !isRawShortcodeTitle(item.title)
+        ? item.title
+        : '';
+  return evaluateReelLanguageAndQuality(
+    {
+      caption: combinedCaption,
+      creatorHandle: item.creatorHandle,
+      creatorName: item.creatorFullName,
+      locationName: item.locationName ?? null,
+      views: item.views,
+      likes: item.likes,
+      comments: item.comments,
+      durationSec: item.durationSec ?? null,
+    },
+    normalizeTargetLanguage(targetLanguage)
+  );
+}
+
+function evaluateGlobalReelRowQuality(
+  row: GlobalReelRow,
+  targetLanguage?: string | null,
+  creatorName?: string | null
+): ReelFilterResult {
+  const combinedCaption =
+    row.caption && row.caption.trim()
+      ? row.caption
+      : row.title && !isRawShortcodeTitle(row.title)
+        ? row.title
+        : '';
+  return evaluateReelLanguageAndQuality(
+    {
+      caption: combinedCaption,
+      transcript: row.transcript ?? null,
+      creatorHandle: row.creator_handle,
+      creatorName: creatorName ?? null,
+      views: row.views,
+      likes: row.likes,
+      comments: row.comments,
+    },
+    normalizeTargetLanguage(targetLanguage)
+  );
 }
 
 function extractCaptionText(rawItem: Record<string, unknown>): string {
@@ -1749,6 +1807,15 @@ export function parseSingleReelObject(
   }
 
   const audioCandidate = extractAudioFromRawReel(rawObj);
+  const rawDuration = Number(
+    media.video_duration ?? rawObj.video_duration ?? rawData.video_duration ?? Number.NaN
+  );
+  const durationSec = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : null;
+  const locObj = (media.location ?? rawObj.location ?? rawData.location) as
+    | Record<string, unknown>
+    | undefined;
+  const locationName =
+    locObj && typeof locObj.name === 'string' && locObj.name.trim() ? locObj.name.trim() : null;
 
   return {
     shortcode,
@@ -1767,6 +1834,8 @@ export function parseSingleReelObject(
     engagementRate,
     postedAt,
     ...(audioCandidate?.audio_id ? { audioId: audioCandidate.audio_id } : {}),
+    ...(durationSec !== null ? { durationSec } : {}),
+    ...(locationName ? { locationName } : {}),
   };
 }
 
@@ -2873,6 +2942,7 @@ export interface HighViewDiscoveryBatchParams {
   updateScoutTimestamp?: boolean;
   page?: number;
   dnaEnvelopeBlock?: string;
+  targetLanguage?: string;
 }
 
 export interface HighViewDiscoveryBatchResult {
@@ -2884,6 +2954,7 @@ export interface HighViewDiscoveryBatchResult {
   creditsUsed: number;
   apiCallsUsed: number;
   discardedLowViewCount: number;
+  discardedQualityFilterCount?: number;
   usedPopularSearch: boolean;
   usedCreatorSnowball: boolean;
   usedFallbackSearch: boolean;
@@ -3105,8 +3176,10 @@ export async function runHighViewNicheDiscoveryBatch(
     }
   }
 
+  const effectiveTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
   let apiCallsUsed = 0;
   let discardedLowViewCount = 0;
+  let discardedQualityFilterCount = 0;
   let zeroViewCreatorsSynced = 0;
   let usedPopularSearch = false;
   let usedCreatorSnowball = false;
@@ -3136,6 +3209,11 @@ export async function runHighViewNicheDiscoveryBatch(
     // HARD PRE-UPLOAD GATEKEEPER: Discard any Reel with views <= 0 OR views < effectiveMinViews BEFORE R2 upload & DB upsert!
     if (itemViews <= 0 || itemViews < effectiveMinViews) {
       discardedLowViewCount += 1;
+      return false;
+    }
+    const langQuality = evaluateParsedReelQuality(item, effectiveTargetLanguage);
+    if (!langQuality.allowed) {
+      discardedQualityFilterCount += 1;
       return false;
     }
     if (params.requireUnseenForNiche && alreadyInNicheCodes.has(item.shortcode)) {
@@ -3687,10 +3765,11 @@ export async function runHighViewNicheDiscoveryBatch(
     });
   }
 
-  // Final hard pre-upload gatekeeper check: guarantee 0 Reels with views <= 0 or views < effectiveMinViews ever reach R2 or global_reels
+  // Final hard pre-upload gatekeeper check: guarantee 0 low-view or non-target-language/spam Reels ever reach R2 or global_reels
   const qualifyingList = Array.from(qualifyingByCode.values()).filter((entry) => {
     const v = Number(entry.parsed.views || 0);
-    return v > 0 && v >= effectiveMinViews;
+    if (v <= 0 || v < effectiveMinViews) return false;
+    return evaluateParsedReelQuality(entry.parsed, effectiveTargetLanguage).allowed;
   });
 
   let savedReels: GlobalReelRow[] = [];
@@ -3883,6 +3962,7 @@ export async function runHighViewNicheDiscoveryBatch(
     creditsUsed: apiCallsUsed,
     apiCallsUsed,
     discardedLowViewCount,
+    discardedQualityFilterCount,
     usedPopularSearch,
     usedCreatorSnowball,
     usedFallbackSearch,
@@ -3898,7 +3978,7 @@ export async function runHighViewNicheDiscoveryBatch(
  * - Always places `niche_key` as index 0 of `niche_tags`
  */
 export async function scoutNicheReels(
-  params: { nicheLabel: string; force?: boolean; minViews?: number },
+  params: { nicheLabel: string; force?: boolean; minViews?: number; targetLanguage?: string },
   deps?: ReelsServiceDependencies
 ): Promise<{
   nicheKey: string;
@@ -3919,8 +3999,9 @@ export async function scoutNicheReels(
     typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews >= 0
       ? Math.max(0, Math.round(params.minViews))
       : DEFAULT_DISCOVERY_MIN_VIEWS;
+  const effectiveTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
 
-  const lockKey = `${nicheKey}:${params.force ? 'force' : 'normal'}:${effectiveMinViews}`;
+  const lockKey = `${nicheKey}:${params.force ? 'force' : 'normal'}:${effectiveMinViews}:${effectiveTargetLanguage.toLowerCase()}`;
   const existingInFlight = inFlightScouts.get(lockKey);
   if (existingInFlight) {
     return existingInFlight as Promise<{
@@ -3952,7 +4033,13 @@ export async function scoutNicheReels(
 
     if (isFresh && existingLog) {
       const cachedFeed = await queryReelsFeed(
-        { nicheKey, tab: 'all', minViews: effectiveMinViews, limit: 60 },
+        {
+          nicheKey,
+          tab: 'all',
+          minViews: effectiveMinViews,
+          targetLanguage: effectiveTargetLanguage,
+          limit: 60,
+        },
         deps
       );
       return {
@@ -3975,6 +4062,7 @@ export async function scoutNicheReels(
         maxApiCalls: MAX_DISCOVERY_API_CALLS_PER_BATCH,
         targetFillReels: DISCOVERY_TARGET_FILL_REELS,
         updateScoutTimestamp: true,
+        targetLanguage: effectiveTargetLanguage,
       },
       deps
     );
@@ -4011,6 +4099,7 @@ export async function batchMoreNicheReels(
     nicheKey?: string | null;
     minViews?: number;
     dnaEnvelopeBlock?: string | null;
+    targetLanguage?: string;
   },
   deps?: ReelsServiceDependencies
 ): Promise<HighViewDiscoveryBatchResult> {
@@ -4033,6 +4122,7 @@ export async function batchMoreNicheReels(
       targetFillReels: DISCOVERY_TARGET_FILL_REELS,
       requireUnseenForNiche: true,
       updateScoutTimestamp: false,
+      targetLanguage: normalizeTargetLanguage(params.targetLanguage),
       ...(params.dnaEnvelopeBlock ? { dnaEnvelopeBlock: params.dnaEnvelopeBlock } : {}),
     },
     deps
@@ -6412,6 +6502,14 @@ export async function queryReelsFeed(
     throw new Error(`Supabase feed query failed: ${reelsErr.message}`);
   }
 
+  const effectiveTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
+  const creatorNameByHandle = new Map<string, string>();
+  for (const c of creators) {
+    if (c.handle) {
+      creatorNameByHandle.set(c.handle.toLowerCase(), c.full_name || c.display_name || '');
+    }
+  }
+
   let reels: GlobalReelRow[] = ((reelsData || []) as GlobalReelRow[])
     .filter((r) => {
       if (r.media_unavailable === true || unavailableMediaShortcodes.has(r.shortcode)) {
@@ -6422,6 +6520,16 @@ export async function queryReelsFeed(
           return false;
         }
         if (r.views < effectiveDiscoveryMinViews) return false;
+      }
+      // Read-time strict language & production quality filter for VideoRadar feeds (preserves explicit Vault / Tracked channels)
+      if (effectiveTab === 'all') {
+        const handleKey = normalizeInstagramHandle(r.creator_handle);
+        const qualityCheck = evaluateGlobalReelRowQuality(
+          r,
+          effectiveTargetLanguage,
+          creatorNameByHandle.get(handleKey) || null
+        );
+        if (!qualityCheck.allowed) return false;
       }
       return true;
     })
@@ -6577,6 +6685,7 @@ export async function queryReelsFeed(
           targetFillReels: 12,
           requireUnseenForNiche: true,
           updateScoutTimestamp: false,
+          targetLanguage: effectiveTargetLanguage,
         },
         { ...deps, skipBackgroundWorkers: true }
       ).catch((err) => {
@@ -6836,6 +6945,7 @@ export async function loadMoreReelsFromApi(
     channels?: string[];
     page?: number;
     minViews?: number;
+    targetLanguage?: string;
   },
   deps?: ReelsServiceDependencies
 ): Promise<{
@@ -7107,6 +7217,7 @@ export async function loadMoreReelsFromApi(
         requireUnseenForNiche: true,
         updateScoutTimestamp: false,
         page: rawPage,
+        targetLanguage: normalizeTargetLanguage(params.targetLanguage),
       },
       deps
     );
@@ -7959,7 +8070,8 @@ async function queryMatchingReadyReelsInDb(
   supabase: SupabaseClient,
   nicheKey: string,
   interestTags: readonly string[],
-  deps?: ReelsServiceDependencies
+  deps?: ReelsServiceDependencies,
+  targetLanguage?: string
 ): Promise<GlobalReelRow[]> {
   const matchTagSet = new Set(buildExpandedRadarMatchTags(nicheKey, interestTags));
   if (matchTagSet.size === 0) return [];
@@ -7977,6 +8089,7 @@ async function queryMatchingReadyReelsInDb(
 
   return (data as GlobalReelRow[]).filter((row) => {
     if (!r2TlsTripped && (!row.thumb_r2_url || !String(row.thumb_r2_url).trim())) return false;
+    if (!evaluateGlobalReelRowQuality(row, targetLanguage).allowed) return false;
     const tags = Array.isArray(row.niche_tags)
       ? row.niche_tags.map((t) => String(t || '').trim().toLowerCase())
       : [];
@@ -8059,6 +8172,7 @@ export async function bootstrapUserVideoRadar(
     voiceSummary?: string;
     awaitBackground?: boolean;
     dnaEnvelopeBlock?: string | null;
+    targetLanguage?: string;
   },
   deps?: ReelsServiceDependencies
 ): Promise<RadarBootstrapResult> {
@@ -8069,12 +8183,19 @@ export async function bootstrapUserVideoRadar(
     throw new Error('Provide a valid nicheKey or nicheLabel to bootstrap VideoRadar.');
   }
   const interestTags = normalizeInterestTagsList(params.interestTags, 6);
+  const effectiveTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
   const supabase = requireSupabase(deps);
   const nowMs = (deps?.nowMs ?? Date.now)();
   const nowIso = new Date(nowMs).toISOString();
 
   // Step A — Shared Supabase Database First (0 Credits Whenever Possible)
-  const matchingDbReels = await queryMatchingReadyReelsInDb(supabase, nicheKey, interestTags, deps);
+  const matchingDbReels = await queryMatchingReadyReelsInDb(
+    supabase,
+    nicheKey,
+    interestTags,
+    deps,
+    effectiveTargetLanguage
+  );
   if (matchingDbReels.length >= BOOTSTRAP_MIN_READY_REELS) {
     const linkedCreatorsCount = await autoLinkTopNicheCreatorsIfZeroTracked(
       supabase,
@@ -8184,7 +8305,13 @@ export async function bootstrapUserVideoRadar(
     error: string | null;
   }): Promise<RadarBootstrapResult> => {
     const finishIso = new Date((deps?.nowMs ?? Date.now)()).toISOString();
-    const freshMatched = await queryMatchingReadyReelsInDb(supabase, nicheKey, interestTags, deps);
+    const freshMatched = await queryMatchingReadyReelsInDb(
+      supabase,
+      nicheKey,
+      interestTags,
+      deps,
+      effectiveTargetLanguage
+    );
     const effectiveCount = Math.max(freshMatched.length, seedOutcome.count);
     const linkedCreatorsCount = await autoLinkTopNicheCreatorsIfZeroTracked(
       supabase,
@@ -8246,6 +8373,7 @@ export async function bootstrapUserVideoRadar(
             maxApiCalls: MAX_DISCOVERY_API_CALLS_PER_BATCH,
             targetFillReels: DISCOVERY_TARGET_FILL_REELS,
             updateScoutTimestamp: true,
+            targetLanguage: effectiveTargetLanguage,
             ...(params.dnaEnvelopeBlock ? { dnaEnvelopeBlock: params.dnaEnvelopeBlock } : {}),
           },
           { ...deps, skipBackgroundWorkers: true }
@@ -8586,6 +8714,7 @@ export interface UniversalReelSearchParams {
   limit?: number;
   excludeShortcodes?: string[];
   laneState?: UniversalSearchLaneState | null;
+  targetLanguage?: string;
 }
 
 export interface UniversalReelSearchResult {
@@ -8788,6 +8917,7 @@ export async function runUniversalReelSearch(
     return matches ? matches.map((m) => m.slice(1).toLowerCase()) : [];
   };
 
+  const effectiveTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
   let directHandleMatchCount = 0;
   const localMatches = Array.from(candidateRowsByCode.values())
     .filter((r) => {
@@ -8795,6 +8925,7 @@ export async function runUniversalReelSearch(
       if (r.views !== null && r.views <= 0) return false;
       if (minViews > 0 && (r.views === null || r.views < minViews)) return false;
       if (impressionsMap.get(r.shortcode)?.interaction === 'skipped') return false;
+      if (!evaluateGlobalReelRowQuality(r, effectiveTargetLanguage).allowed) return false;
 
       const normalizedHandle = normalizeInstagramHandle(r.creator_handle);
       const isDirectHandleMatch = Boolean(
@@ -9027,6 +9158,7 @@ export async function runUniversalReelSearch(
   const addParsedReels = (items: ParsedScrapeCreatorsReel[]) => {
     for (const item of items) {
       if (!item || !item.shortcode) continue;
+      if (!evaluateParsedReelQuality(item, effectiveTargetLanguage).allowed) continue;
       if (item.creatorHandle && item.creatorHandle !== 'unknown') {
         enqueueCreators([item.creatorHandle]);
       }
@@ -9677,10 +9809,119 @@ export async function previewCreatorReels(
   };
 }
 
+export interface PurgeFilteredGlobalReelsResult {
+  scanned: number;
+  removed: number;
+  reasons: Record<string, number>;
+  targetLanguage: string;
+  dryRun: boolean;
+}
+
+/**
+ * Admin cleanup helper: scans `public.global_reels` against `evaluateReelLanguageAndQuality`
+ * and removes rejected rows in safe batches so cached non-English / spam Reels are purged cleanly.
+ */
+export async function purgeFilteredGlobalReels(
+  options: { targetLanguage?: string; dryRun?: boolean; maxScan?: number } = {},
+  deps?: ReelsServiceDependencies
+): Promise<PurgeFilteredGlobalReelsResult> {
+  const supabase = requireSupabase(deps);
+  const targetLanguage = normalizeTargetLanguage(options.targetLanguage);
+  const dryRun = options.dryRun === true;
+  const maxScan =
+    typeof options.maxScan === 'number' && Number.isFinite(options.maxScan) && options.maxScan > 0
+      ? Math.min(20_000, Math.round(options.maxScan))
+      : 5_000;
+
+  // Load creator display names once for richer script inspection
+  const creatorNameByHandle = new Map<string, string>();
+  try {
+    const { data: creatorsRaw } = await supabase
+      .from('global_creators')
+      .select('handle, full_name, display_name')
+      .limit(2000);
+    for (const c of (creatorsRaw || []) as Array<Partial<GlobalCreatorRow>>) {
+      if (c.handle) {
+        creatorNameByHandle.set(
+          normalizeInstagramHandle(c.handle),
+          String(c.full_name || c.display_name || '')
+        );
+      }
+    }
+  } catch {
+    // Non-fatal if global_creators is unavailable in mocks
+  }
+
+  const pageSize = 500;
+  let offset = 0;
+  let scanned = 0;
+  const rejectedShortcodes: string[] = [];
+  const reasons: Record<string, number> = {};
+
+  while (scanned < maxScan) {
+    const remaining = maxScan - scanned;
+    const batchLimit = Math.min(pageSize, remaining);
+    const { data, error } = await supabase
+      .from('global_reels')
+      .select('shortcode, creator_handle, title, caption, transcript, views, likes, comments')
+      .range(offset, offset + batchLimit - 1);
+
+    if (error) {
+      throw new Error(`Failed scanning global_reels for language/quality purge: ${error.message}`);
+    }
+    const rows = (data || []) as GlobalReelRow[];
+    if (rows.length === 0) break;
+
+    for (const row of rows) {
+      scanned += 1;
+      if (!row?.shortcode) continue;
+      const handleKey = normalizeInstagramHandle(row.creator_handle);
+      const check = evaluateGlobalReelRowQuality(
+        row,
+        targetLanguage,
+        creatorNameByHandle.get(handleKey) || null
+      );
+      if (!check.allowed) {
+        rejectedShortcodes.push(row.shortcode);
+        const reasonKey = check.reason || 'filtered';
+        reasons[reasonKey] = (reasons[reasonKey] || 0) + 1;
+      }
+    }
+
+    if (rows.length < batchLimit) break;
+    offset += rows.length;
+  }
+
+  let removed = 0;
+  if (!dryRun && rejectedShortcodes.length > 0) {
+    const deleteBatchSize = 100;
+    for (let i = 0; i < rejectedShortcodes.length; i += deleteBatchSize) {
+      const slice = rejectedShortcodes.slice(i, i + deleteBatchSize);
+      const { error: delErr } = await supabase
+        .from('global_reels')
+        .delete()
+        .in('shortcode', slice);
+      if (delErr) {
+        throw new Error(`Failed deleting filtered global_reels batch: ${delErr.message}`);
+      }
+      removed += slice.length;
+    }
+  }
+
+  return {
+    scanned,
+    removed: dryRun ? rejectedShortcodes.length : removed,
+    reasons,
+    targetLanguage,
+    dryRun,
+  };
+}
+
 export {
   fetchScrapeCreatorsJson as callScrapeCreatorsJson,
   requireSupabase,
   safeMergeUpsertReels as mergeUpsertGlobalReels,
 };
+
 
 

@@ -77,6 +77,10 @@ import {
 } from '../src/types/nicheLearning.ts';
 import { invalidateBrainCache } from './creatorBrain.ts';
 import {
+  evaluateReelLanguageAndQuality,
+  normalizeTargetLanguage,
+} from './reelLanguageQualityFilter.ts';
+import {
   VIDEO_CONTENT_ARCHETYPE_IDS,
   VIDEO_DELIVERY_FORMAT_IDS,
   VIDEO_EDITING_STYLE_IDS,
@@ -1533,6 +1537,8 @@ interface DiscoveryResult {
     liveSearchHits: number;
     creatorReelHits: number;
     poolHits: number;
+    filteredOut: number;
+    filteredReasons: Record<string, number>;
     apiErrors: number;
     lastApiError: string | null;
   };
@@ -1549,11 +1555,13 @@ async function discoverNetNewCandidatesForNiche(params: {
   searchQueries: string[];
   nicheTags?: string[];
   nicheLabel?: string;
+  targetLanguage?: string;
   excludeShortcodes: Set<string>;
   desiredCount: number;
   supabaseClient?: SupabaseClient | null;
   onProgress?: (stepMessage: string) => Promise<void> | void;
 }): Promise<DiscoveryResult> {
+  const activeTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
   const byShortcode = new Map<string, DissectedCandidateInput>();
   const discoveredHandles: string[] = [];
   const seenHandles = new Set<string>();
@@ -1562,6 +1570,8 @@ async function discoverNetNewCandidatesForNiche(params: {
     liveSearchHits: 0,
     creatorReelHits: 0,
     poolHits: 0,
+    filteredOut: 0,
+    filteredReasons: {} as Record<string, number>,
     apiErrors: 0,
     lastApiError: null as string | null,
   };
@@ -1597,8 +1607,26 @@ async function discoverNetNewCandidatesForNiche(params: {
     const trimmedCode = String(cand.shortcode || '').trim();
     const normKey = trimmedCode.toLowerCase();
     if (!trimmedCode || normalizedExcluded.has(normKey)) return;
-    if (cand.creatorHandle) addHandle(cand.creatorHandle);
     if (Number(cand.views || 0) < MIN_VIEWS) return;
+    const qualityCheck = evaluateReelLanguageAndQuality(
+      {
+        caption: cand.caption,
+        transcript: cand.transcript,
+        creatorHandle: cand.creatorHandle,
+        views: cand.views,
+        likes: cand.likes,
+        comments: cand.comments,
+        durationSec: cand.durationSec,
+      },
+      activeTargetLanguage
+    );
+    if (!qualityCheck.allowed) {
+      diagnostics.filteredOut += 1;
+      const reasonKey = qualityCheck.reason || 'quality_rejected';
+      diagnostics.filteredReasons[reasonKey] = (diagnostics.filteredReasons[reasonKey] || 0) + 1;
+      return;
+    }
+    if (cand.creatorHandle) addHandle(cand.creatorHandle);
     const existing = byShortcode.get(normKey);
     if (!existing) {
       byShortcode.set(normKey, { ...cand, shortcode: trimmedCode });
@@ -1708,6 +1736,7 @@ async function discoverNetNewCandidatesForNiche(params: {
               limit: 24,
               maxApiCalls: 3,
               excludeShortcodes: Array.from(params.excludeShortcodes),
+              targetLanguage: activeTargetLanguage,
             },
             {
               supabase: params.supabaseClient,
@@ -1869,7 +1898,19 @@ async function discoverNetNewCandidatesForNiche(params: {
             r.media_unavailable !== true &&
             Number(r.views || 0) >= MIN_VIEWS &&
             (stripMarkdownPlainText(r.caption || '').length >= 25 ||
-              stripMarkdownPlainText(r.transcript || '').length >= 25)
+              stripMarkdownPlainText(r.transcript || '').length >= 25) &&
+            evaluateReelLanguageAndQuality(
+              {
+                caption: r.caption,
+                transcript: r.transcript,
+                creatorHandle: r.creator_handle,
+                hashtags: [...(r.niche_tags || []), ...(r.search_tags || [])],
+                views: r.views,
+                likes: r.likes,
+                comments: r.comments,
+              },
+              activeTargetLanguage
+            ).allowed
         );
 
         // First pass: rows matching niche keywords/tags
@@ -1936,6 +1977,7 @@ async function insertDiscoveredCandidatesForJob(params: {
   userId: string;
   profileId: string;
   nicheLabel: string;
+  targetLanguage?: string;
   candidates: DissectedCandidateInput[];
   nowIso: string;
 }): Promise<{
@@ -1947,10 +1989,25 @@ async function insertDiscoveredCandidatesForJob(params: {
     return { insertedCount: 0, insertedItems: [], insertError: null };
   }
 
-  // Deduplicate in memory by normalized `source_shortcode`, enforce `MIN_VIEWS`, and preserve outlier/views order
+  const activeTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
+
+  // Deduplicate in memory by normalized `source_shortcode`, enforce `MIN_VIEWS` + language/quality filter, and preserve outlier/views order
   const dedupedByShortcode = new Map<string, DissectedCandidateInput>();
   for (const cand of params.candidates) {
     if (Number(cand.views || 0) < MIN_VIEWS) continue;
+    const qualityCheck = evaluateReelLanguageAndQuality(
+      {
+        caption: cand.caption,
+        transcript: cand.transcript,
+        creatorHandle: cand.creatorHandle,
+        views: cand.views,
+        likes: cand.likes,
+        comments: cand.comments,
+        durationSec: cand.durationSec,
+      },
+      activeTargetLanguage
+    );
+    if (!qualityCheck.allowed) continue;
     const trimmedCode = String(cand.shortcode || '').trim();
     if (!trimmedCode) continue;
     const normCode = trimmedCode.toLowerCase();
@@ -2120,6 +2177,7 @@ export async function runDiscoveryAndFirstTick(
   let queuedCandidates = 0;
   let personalWinnersSynced = 0;
 
+  const activeProfileLanguage = normalizeTargetLanguage(params.creatorDna.contentOutputLanguage);
   const secondaryNiches = sanitizeSecondaryNiches(
     params.secondaryNiches ?? params.creatorDna.secondaryNiches,
     params.normalizedLabel
@@ -2281,7 +2339,19 @@ export async function runDiscoveryAndFirstTick(
           (p) =>
             Number(p.views || 0) >= MIN_VIEWS &&
             Boolean(p.source_shortcode) &&
-            !isShortcodeUsed(p.source_shortcode || '')
+            !isShortcodeUsed(p.source_shortcode || '') &&
+            evaluateReelLanguageAndQuality(
+              {
+                caption: p.raw_caption,
+                transcript: p.raw_transcript,
+                creatorHandle: p.creator_handle,
+                views: p.views,
+                likes: p.likes,
+                comments: p.comments,
+                durationSec: p.duration_sec,
+              },
+              activeProfileLanguage
+            ).allowed
         );
         const diverseCached = selectDiverseCachedPatterns(
           qualifyingCached,
@@ -2387,6 +2457,7 @@ export async function runDiscoveryAndFirstTick(
         searchQueries: pillarMeta.searchQueries,
         nicheTags: pillarMeta.nicheTags,
         nicheLabel: pillar.niche,
+        targetLanguage: activeProfileLanguage,
         excludeShortcodes: usedShortcodes,
         desiredCount,
         supabaseClient: supabase,
@@ -2435,11 +2506,27 @@ export async function runDiscoveryAndFirstTick(
           pillarDiscoveryErrors.push(`${pillar.niche}: ${discovery.lastError}`);
         }
 
-        // Strict >= MIN_VIEWS + cross-pillar deduplication + outlier/views sort
+        // Strict >= MIN_VIEWS + target-language/quality filter + cross-pillar deduplication + outlier/views sort
         const freshCandidates: DissectedCandidateInput[] = [];
         const localSeen = new Set<string>();
         for (const cand of discovery.candidates) {
           if (Number(cand.views || 0) < MIN_VIEWS) continue;
+          if (
+            !evaluateReelLanguageAndQuality(
+              {
+                caption: cand.caption,
+                transcript: cand.transcript,
+                creatorHandle: cand.creatorHandle,
+                views: cand.views,
+                likes: cand.likes,
+                comments: cand.comments,
+                durationSec: cand.durationSec,
+              },
+              activeProfileLanguage
+            ).allowed
+          ) {
+            continue;
+          }
           const trimmed = String(cand.shortcode || '').trim();
           const key = trimmed.toLowerCase();
           if (!trimmed || isShortcodeUsed(trimmed) || localSeen.has(key)) continue;
@@ -2526,6 +2613,22 @@ export async function runDiscoveryAndFirstTick(
           for (const cand of spilloverFetch.candidates) {
             if (addedFromFetch >= spilloverLimit) break;
             if (Number(cand.views || 0) < MIN_VIEWS) continue;
+            if (
+              !evaluateReelLanguageAndQuality(
+                {
+                  caption: cand.caption,
+                  transcript: cand.transcript,
+                  creatorHandle: cand.creatorHandle,
+                  views: cand.views,
+                  likes: cand.likes,
+                  comments: cand.comments,
+                  durationSec: cand.durationSec,
+                },
+                activeProfileLanguage
+              ).allowed
+            ) {
+              continue;
+            }
             const trimmed = String(cand.shortcode || '').trim();
             if (!trimmed || isShortcodeUsed(trimmed)) continue;
             markShortcodeUsed(trimmed);
@@ -2552,6 +2655,7 @@ export async function runDiscoveryAndFirstTick(
           userId: params.userId,
           profileId: params.profileId,
           nicheLabel: params.normalizedLabel,
+          targetLanguage: activeProfileLanguage,
           candidates: queuedList,
           nowIso: new Date().toISOString(),
         });
@@ -5990,6 +6094,13 @@ export async function runSingleNicheLearnerTick(options: {
           ? selectedJob.niche_tags
           : buildNicheSearchQueriesAndTags(selectedJob.niche_label).nicheTags;
 
+      const jobDnaSnapForDiscovery = (selectedJob.creator_dna_snapshot || {}) as Record<string, unknown>;
+      const activeDiscoveryLanguage = normalizeTargetLanguage(
+        typeof jobDnaSnapForDiscovery.contentOutputLanguage === 'string'
+          ? jobDnaSnapForDiscovery.contentOutputLanguage
+          : 'English'
+      );
+
       discoveryInFlightJobIds.add(selectedJob.id);
       try {
         await supabase
@@ -6005,6 +6116,7 @@ export async function runSingleNicheLearnerTick(options: {
           searchQueries,
           nicheTags,
           nicheLabel: selectedJob.niche_label,
+          targetLanguage: activeDiscoveryLanguage,
           excludeShortcodes: excludeCodes,
           desiredCount: Math.max(35, target - (selectedJob.completed_videos || 0) + 15),
           supabaseClient: supabase,
@@ -6028,6 +6140,7 @@ export async function runSingleNicheLearnerTick(options: {
             userId: selectedJob.user_id,
             profileId: selectedJob.profile_id,
             nicheLabel: selectedJob.niche_label,
+            targetLanguage: activeDiscoveryLanguage,
             candidates: discovery.candidates,
             nowIso: discNow,
           });
@@ -6125,39 +6238,73 @@ export async function runSingleNicheLearnerTick(options: {
     return { processed: false, jobId: selectedJob.id, outcome: 'paused' };
   }
 
-  // Worker Pre-LLM Guard: immediately skip any queued item below MIN_VIEWS without calling LLM and advance
+  // Worker Pre-LLM Guard: immediately skip any queued item below MIN_VIEWS or failing target-language/quality filter without calling LLM and advance
+  const jobDnaSnapshot = (selectedJob.creator_dna_snapshot || {}) as Record<string, unknown>;
+  const activeJobLanguage = normalizeTargetLanguage(
+    typeof jobDnaSnapshot.contentOutputLanguage === 'string'
+      ? jobDnaSnapshot.contentOutputLanguage
+      : 'English'
+  );
   let currentSkippedVideos = selectedJob.skipped_videos || 0;
-  let lastLowViewSkippedItem: NicheLearningItemRow | null = null;
+  let lastPreFilteredItem: NicheLearningItemRow | null = null;
+  let lastPreFilterSkipReason: string | null = null;
   let preFilterChecks = 0;
 
-  while (nextItem && Number(nextItem.views || 0) < MIN_VIEWS && preFilterChecks < 50) {
+  while (nextItem && preFilterChecks < 50) {
+    const belowMinViews = Number(nextItem.views || 0) < MIN_VIEWS;
+    const qualityResult = belowMinViews
+      ? { allowed: true as const }
+      : evaluateReelLanguageAndQuality(
+          {
+            caption: nextItem.raw_caption,
+            transcript: nextItem.raw_transcript,
+            creatorHandle: nextItem.creator_handle,
+            views: nextItem.views,
+            likes: nextItem.likes,
+            comments: nextItem.comments,
+            durationSec: nextItem.duration_sec,
+          },
+          activeJobLanguage
+        );
+
+    if (!belowMinViews && qualityResult.allowed) {
+      break;
+    }
+
     preFilterChecks += 1;
     const skipNow = new Date().toISOString();
-    const lowViewsHandle = nextItem.creator_handle
+    const skippedHandle = nextItem.creator_handle
       ? `@${stripLeadingAt(nextItem.creator_handle)}`
       : 'creator';
+    const skipReasonCode = belowMinViews
+      ? 'below_min_views_25k'
+      : `filter:${qualityResult.reason || 'quality_rejected'}`;
+    const skipStepLabel = belowMinViews
+      ? `Skipped ${skippedHandle} (< ${MIN_VIEWS.toLocaleString()} views) · ${selectedJob.completed_videos}/${target} done`
+      : `Skipped ${skippedHandle} (${qualityResult.reason || 'language_quality_filter'}) · ${selectedJob.completed_videos}/${target} done`;
 
-    const { error: lowViewsSkipErr } = await supabase
+    const { error: preFilterSkipErr } = await supabase
       .from('niche_learning_items')
       .update({
         status: 'skipped',
-        skip_reason: 'below_min_views_25k',
+        skip_reason: skipReasonCode,
         analyzed_at: skipNow,
       })
       .eq('id', nextItem.id);
-    if (lowViewsSkipErr) {
-      console.warn('[nicheLearner] Failed updating below_min_views_25k skipped item:', lowViewsSkipErr.message);
+    if (preFilterSkipErr) {
+      console.warn(`[nicheLearner] Failed updating ${skipReasonCode} skipped item:`, preFilterSkipErr.message);
     }
 
     currentSkippedVideos += 1;
-    lastLowViewSkippedItem = nextItem;
+    lastPreFilteredItem = nextItem;
+    lastPreFilterSkipReason = skipReasonCode;
     selectedJob = { ...selectedJob, skipped_videos: currentSkippedVideos };
 
     await supabase
       .from('niche_learning_jobs')
       .update({
         skipped_videos: currentSkippedVideos,
-        current_step: `Skipped ${lowViewsHandle} (< ${MIN_VIEWS.toLocaleString()} views) · ${selectedJob.completed_videos}/${target} done`,
+        current_step: skipStepLabel,
         updated_at: skipNow,
       })
       .eq('id', selectedJob.id);
@@ -6183,12 +6330,15 @@ export async function runSingleNicheLearnerTick(options: {
       await synthesizeUserNichePlaybook(selectedJob.id, { supabaseClient: supabase });
       return { processed: true, jobId: selectedJob.id, outcome: 'synthesized_pool_exhausted' };
     }
-    if (lastLowViewSkippedItem) {
+    if (lastPreFilteredItem) {
       return {
         processed: true,
         jobId: selectedJob.id,
-        itemId: lastLowViewSkippedItem.id,
-        outcome: 'skipped_below_min_views_25k',
+        itemId: lastPreFilteredItem.id,
+        outcome:
+          lastPreFilterSkipReason === 'below_min_views_25k'
+            ? 'skipped_below_min_views_25k'
+            : `skipped_${lastPreFilterSkipReason || 'quality_filtered'}`,
       };
     }
     return { processed: false, jobId: selectedJob.id, outcome: 'no_qualifying_items' };

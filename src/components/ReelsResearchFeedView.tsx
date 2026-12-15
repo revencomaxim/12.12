@@ -7,6 +7,7 @@ import {
   Clock,
   Compass,
   Film,
+  Globe,
   History,
   Link2,
   Loader2,
@@ -101,6 +102,7 @@ interface ReelsResearchFeedViewProps {
   activeProfileId?: string;
   activeProfileHandle?: string;
   activeProfileRadar?: CreatorProfileRadarSnapshot | null;
+  contentOutputLanguage?: string;
   initialReelShortcode?: string | null;
   onConsumeInitialReelShortcode?: () => void;
   initialSearchQuery?: string | null;
@@ -222,6 +224,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   activeProfileId = 'default',
   activeProfileHandle = '',
   activeProfileRadar = null,
+  contentOutputLanguage = 'English',
   initialReelShortcode = null,
   onConsumeInitialReelShortcode,
   initialSearchQuery = null,
@@ -234,6 +237,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   enableMobileCardSnap = false,
   isAiDrawerOpen = false,
 }) => {
+  const effectiveTargetLanguage = useMemo(() => {
+    const trimmed = String(contentOutputLanguage || '').trim();
+    return trimmed || 'English';
+  }, [contentOutputLanguage]);
   const [activeTab, setActiveTab] = useState<ReelsFeedTabOption>(
     initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all'
   );
@@ -742,6 +749,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       if (sortBy === 'fresh_mix') {
         qs.set('seed', sessionSeed);
       }
+      qs.set('language', effectiveTargetLanguage);
       qs.set('limit', String(limitVal));
       qs.set('offset', String(offsetVal));
       return qs;
@@ -764,6 +772,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       debouncedKeyword,
       sortBy,
       sessionSeed,
+      effectiveTargetLanguage,
     ]
   );
 
@@ -1008,6 +1017,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             live_page: requestedLivePage,
             exclude_shortcodes: opts?.excludeShortcodes ?? [],
             lane_state: initialLaneState,
+            language: effectiveTargetLanguage,
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -1104,7 +1114,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         }
       }
     },
-    [sessionSeed, showToast]
+    [sessionSeed, showToast, effectiveTargetLanguage]
   );
 
   // Trigger unified reload whenever mode, submitted query, or filter/sort controls change.
@@ -1161,6 +1171,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               allow_auto_live: true,
               exclude_shortcodes: excludeShortcodes,
               lane_state: laneStateRef.current,
+              language: effectiveTargetLanguage,
             }),
           });
           const data = await res.json().catch(() => ({}));
@@ -1335,6 +1346,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           channels: selectedChannels.length > 0 ? selectedChannels : undefined,
           page: livePage,
           minViews: effectiveDiscoveryMinViews,
+          language: effectiveTargetLanguage,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -1401,6 +1413,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     radarStatus?.nicheLabel,
     defaultNicheLabel,
     selectedChannels,
+    effectiveTargetLanguage,
   ]);
 
   const resetSearchWaterfallState = useCallback(
@@ -2165,6 +2178,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           nicheLabel: effectiveNiche,
           nicheKey: normalizeNicheKey(effectiveNiche),
           minViews: effectiveMinViews,
+          language: effectiveTargetLanguage,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -2224,6 +2238,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           nicheLabel: label,
           manualFreshBatch: true,
           minViews: effectiveScoutMinViews,
+          language: effectiveTargetLanguage,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -2268,7 +2283,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       await aiFetch('/api/radar/bootstrap', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nicheLabel: label, nicheKey: key }),
+        body: JSON.stringify({
+          nicheLabel: label,
+          nicheKey: key,
+          language: effectiveTargetLanguage,
+        }),
       });
       await fetchRadarStatus();
       showToast(`Primary niche set to "${label}".`);
@@ -2810,6 +2829,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 </span>
               )}
             </button>
+
+            <span
+              data-testid="videoradar-language-filter-badge"
+              title={`Auto-filtering VideoRadar for ${effectiveTargetLanguage} content and production quality`}
+              className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-2.5 rounded-[8px] border border-[#222B35] bg-[#13181E] text-[11px] font-mono text-[#8D99A6] whitespace-nowrap shrink-0"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+              <span>Language: {effectiveTargetLanguage} (Auto-Filtered)</span>
+            </span>
 
             {activeTab !== 'vault' && (
               <button

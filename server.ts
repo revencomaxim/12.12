@@ -23,6 +23,7 @@ import {
 import { createGuestAuthRouter } from './src/routes/guestAuthRoutes.ts';
 import { createOnboardingRouter } from './src/routes/onboardingRoutes.ts';
 import { createOnboardingWinnersRouter } from './server/onboardingWinners.ts';
+import { createOnboardingBrandRouter } from './server/onboardingBrandAnalysis.ts';
 import {
   createAdminNicheLearningRouter,
   createUserNicheLearningRouter,
@@ -31,6 +32,11 @@ import {
   stopNicheLearnerWorker,
   trainBrainFromReel,
 } from './server/nicheLearner.ts';
+import {
+  createAdminSfxRouter,
+  createSfxRouter,
+  maybeAutoBootstrapSfxVault,
+} from './server/sfxService.ts';
 import {
   applyBrainPolicy,
   applyBrainPolicyToJson,
@@ -1307,8 +1313,13 @@ function isRateLimitedAiRoute(req: express.Request): boolean {
     '/api/reels/',
     '/api/board/items',
     '/api/onboarding/instagram-top-reels',
+    '/api/onboarding/analyze-brand',
+    '/api/onboarding/confirm-profile',
     '/api/admin/niche-learning',
     '/api/niche-learning',
+    '/api/admin/sfx',
+    '/api/admin/video-radar',
+    '/api/sfx',
   ];
   return !bypassPrefixes.some((prefix) => p.startsWith(prefix));
 }
@@ -1340,12 +1351,19 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
   if (
     p.startsWith('/api/admin/instagram/') ||
     p.startsWith('/api/admin/niche-learning') ||
+    p.startsWith('/api/admin/sfx') ||
+    p.startsWith('/api/admin/video-radar') ||
     p === '/api/instagram/dm/webhook-diagnostics' ||
     p === '/api/instagram/dm/sync-env'
   ) {
     return true; // strictly gated by requireVerifiedAdmin inside router
   }
-  if (p.startsWith('/api/niche-learning')) {
+  if (
+    p.startsWith('/api/niche-learning') ||
+    p.startsWith('/api/sfx') ||
+    p === '/api/onboarding/analyze-brand' ||
+    p === '/api/onboarding/confirm-profile'
+  ) {
     return true; // strictly gated by requireVerifiedUserOrGuest inside router
   }
   if (
@@ -1915,8 +1933,11 @@ async function createServer() {
     })
   );
   app.use('/api/onboarding', createOnboardingWinnersRouter());
+  app.use('/api/onboarding', createOnboardingBrandRouter());
   app.use('/api/niche-learning', createUserNicheLearningRouter());
   app.use('/api/admin/niche-learning', createAdminNicheLearningRouter());
+  app.use('/api/sfx', createSfxRouter());
+  app.use('/api/admin/sfx', createAdminSfxRouter());
 
   // Read-only active profile Learned Niche Playbook status & summary (strictly authenticated + user/profile scoped)
   app.get('/api/creator-brain/playbook', requireAuth, async (req: AuthRequest, res) => {
@@ -19893,6 +19914,10 @@ You are the creator's hands-free real-time Co-Director inside YouTuMax Studio. S
     );
     // Boot single-loop paced 30-video Niche Auto-Learner worker + startup recovery
     startNicheLearnerWorker();
+    // Non-blocking auto-bootstrap for empty SFX Vault (4s after boot so startup stays instant)
+    setTimeout(() => {
+      void maybeAutoBootstrapSfxVault();
+    }, 4000).unref();
   });
 
   // Graceful Cloud Run shutdown handler (SIGTERM / SIGINT within 10s grace window)

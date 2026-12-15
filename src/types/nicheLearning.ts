@@ -334,7 +334,7 @@ export interface NicheLearningItemRow {
   pillar_niche?: string | null;
   analyzed_at?: string | null;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
 }
 
 export interface UserNichePlaybookRow {
@@ -381,7 +381,7 @@ export interface UserNichePlaybookRow {
   niche_allocation_mode?: NicheAllocationMode;
   pillar_breakdowns?: NichePillarBreakdown[];
   synthesized_at: string;
-  updated_at: string;
+  updated_at?: string;
 }
 
 const GENERIC_NICHE_STOPWORDS = new Set([

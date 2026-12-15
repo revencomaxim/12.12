@@ -44,6 +44,7 @@ import {
   type WorkspaceSubTabMap,
 } from './components/layout/workspaceNavigation';
 import { SoundsLibraryView } from './components/SoundsLibraryView';
+import { SfxVaultView } from './components/SfxVaultView';
 import type { GlobalAudioTrackRow } from './utils/audioLibraryUtils';
 import { WorkspacePlanUsageView } from './components/WorkspacePlanUsageView';
 import {
@@ -209,6 +210,7 @@ import {
   type SelectedPlanPayload,
 } from './components/landing/LandingPage';
 import { OnboardingExperience } from './components/OnboardingExperience';
+import type { GuidedConfirmedDnaPayload } from './components/OnboardingBrandGuidedFlow';
 import { InteractiveStudioTour } from './components/InteractiveStudioTour';
 import {
   buildNicheBrandProfile,
@@ -1086,7 +1088,7 @@ export default function App() {
   const [discoverTrackedMode, setDiscoverTrackedMode] = useState<'creators' | 'my-channel'>(
     () => initialWorkspaceLocation.discoverTrackedMode || 'creators'
   );
-  const [discoverSoundsMode, setDiscoverSoundsMode] = useState<'library' | 'sound-lab'>('library');
+  const [discoverSoundsMode, setDiscoverSoundsMode] = useState<'library' | 'sound-lab' | 'sfx-vault'>('library');
   const [vaultBlueprintsMode, setVaultBlueprintsMode] = useState<
     'blueprints' | 'hooks' | 'analyzer' | 'dm-inbox' | 'docs'
   >('blueprints');
@@ -1194,6 +1196,11 @@ export default function App() {
     },
     [vaultBlueprintsMode]
   );
+
+  const handleOpenSfxVault = useCallback(() => {
+    handleSelectWorkspaceSubTab('discover', 'sounds');
+    setDiscoverSoundsMode('sfx-vault');
+  }, [handleSelectWorkspaceSubTab]);
 
   const handleSelectFloatingDockItem = useCallback(
     (id: FloatingDockItemId) => {
@@ -2402,6 +2409,7 @@ export default function App() {
   const [cloudProfileHydrated, setCloudProfileHydrated] = useState<boolean>(false);
   const hydratedProfileUidRef = useRef<string | null>(null);
   const [onboardingForceOpen, setOnboardingForceOpen] = useState<boolean>(false);
+  const [onboardingAutoDetectMode, setOnboardingAutoDetectMode] = useState<boolean>(false);
   const [productTourOpen, setProductTourOpen] = useState<boolean>(false);
 
   const [creatorProfiles, setCreatorProfiles] = useState<CreatorProfileCollection>(() =>
@@ -6017,7 +6025,11 @@ export default function App() {
   // Awaits canonical Creator DNA hydration & cloud persistence BEFORE unmounting onboarding or navigating.
   const handleCompleteOnboarding = async (
     profile: CreatorProfile,
-    options: { launchTour: boolean }
+    options: {
+      launchTour: boolean;
+      alreadyConfirmedOnServer?: boolean;
+      confirmedDna?: GuidedConfirmedDnaPayload;
+    }
   ) => {
     const activeIdentity = getActiveCalibrationIdentity();
     const nowIso = new Date().toISOString();
@@ -6040,7 +6052,103 @@ export default function App() {
     });
 
     const cleanProfile = hydrated.creatorProfile;
-    const nextProfilesCollection = hydrated.collection;
+    let patchedActiveRecord = hydrated.profileRecord;
+    let nextProfilesCollection = hydrated.collection;
+
+    if (options.confirmedDna) {
+      const dna = options.confirmedDna;
+      const cleanSecondary = Array.from(
+        new Set(
+          (dna.secondaryNiches || [])
+            .map((n) => String(n || '').trim())
+            .filter(
+              (n) =>
+                n.length > 0 &&
+                n.toLowerCase() !== String(dna.primaryNiche || '').trim().toLowerCase()
+            )
+        )
+      ).slice(0, 3);
+      const cleanTaboo = Array.from(
+        new Set((dna.tabooWords || []).map((w) => String(w || '').trim()).filter(Boolean))
+      ).slice(0, 20);
+      const cleanLanguage = String(dna.contentOutputLanguage || 'English').trim() || 'English';
+      const cleanExtraNote = String(dna.extraNotes || '').trim();
+      const existingMemory = patchedActiveRecord.creatorMemory;
+      const existingActiveContext = existingMemory?.activeContext || [];
+      const nextActiveContext =
+        cleanExtraNote &&
+        !existingActiveContext.some(
+          (r) => String(r.text || '').trim().toLowerCase() === cleanExtraNote.toLowerCase()
+        )
+          ? [
+              ...existingActiveContext,
+              {
+                id: `onboarding-rule-${Date.now()}`,
+                category: 'activeContext' as const,
+                memoryGroup: 'rules_preferences' as const,
+                text: cleanExtraNote,
+                source: 'user' as const,
+                pinned: true,
+                updatedAtIso: nowIso,
+              },
+            ]
+          : existingActiveContext;
+      const nextMemory: CreatorMemoryStore | null = cleanExtraNote
+        ? {
+            version: existingMemory?.version || 1,
+            updatedAtIso: nowIso,
+            provenPatterns: existingMemory?.provenPatterns || [],
+            avoidList: existingMemory?.avoidList || [],
+            activeContext: nextActiveContext,
+          }
+        : existingMemory;
+
+      patchedActiveRecord = {
+        ...patchedActiveRecord,
+        niche: dna.primaryNiche || patchedActiveRecord.niche,
+        secondaryNiches: cleanSecondary,
+        nicheAllocationMode: dna.nicheAllocationMode === 'balanced' ? 'balanced' : 'weighted',
+        instagramHandle: dna.instagramHandle || patchedActiveRecord.instagramHandle,
+        brandIdentity: {
+          ...patchedActiveRecord.brandIdentity,
+          brandName: dna.brandSummary || patchedActiveRecord.brandIdentity.brandName,
+          positioning: dna.brandSummary || patchedActiveRecord.brandIdentity.positioning,
+          targetAudience: dna.targetAudience || patchedActiveRecord.brandIdentity.targetAudience,
+          coreOffers: dna.businessModelAndOffer || patchedActiveRecord.brandIdentity.coreOffers,
+          toneOfVoice: dna.voiceAndTone || patchedActiveRecord.brandIdentity.toneOfVoice,
+        },
+        creatorMemory: nextMemory,
+        personalization: {
+          ...patchedActiveRecord.personalization,
+          identityVoice: {
+            ...patchedActiveRecord.personalization.identityVoice,
+            contentOutputLanguage: cleanLanguage,
+            tabooWords:
+              cleanTaboo.length > 0
+                ? cleanTaboo
+                : patchedActiveRecord.personalization.identityVoice.tabooWords,
+          },
+          gearFormat: {
+            ...patchedActiveRecord.personalization.gearFormat,
+            cameraBody:
+              dna.gearFormat || patchedActiveRecord.personalization.gearFormat.cameraBody,
+          },
+        },
+        updatedAt: nowIso,
+      };
+
+      nextProfilesCollection = {
+        ...hydrated.collection,
+        profiles: hydrated.collection.profiles.map((rec) =>
+          rec.id === patchedActiveRecord.id ? patchedActiveRecord : rec
+        ),
+        updatedAt: nowIso,
+      };
+
+      if (nextMemory) {
+        setCreatorMemory(nextMemory);
+      }
+    }
 
     // 1. Update in-memory refs + React state + Pass 1 scoped localStorage synchronously
     creatorProfileRef.current = cleanProfile;
@@ -6089,6 +6197,7 @@ export default function App() {
 
     // 5. Close onboarding & transition into the workspace
     setOnboardingForceOpen(false);
+    setOnboardingAutoDetectMode(false);
     updateFirstVideoChecklist({ dnaMapped: true });
     const resolvedBridgeNiche =
       cleanProfile.niche ||
@@ -6099,11 +6208,14 @@ export default function App() {
     setDnaBridgeNiche(resolvedBridgeNiche);
     handleSelectWorkspaceSubTab('discover', 'videoradar');
 
-    // 6. Decoupled background VideoRadar warm-up + 30-video Niche Auto-Learner AFTER navigation — never blocks or overwrites manual DNA
-    window.setTimeout(() => {
-      void runRadarProfileAnalysisAndBootstrap(cleanProfile).catch(() => {});
-      enqueueBackgroundNicheLearning(hydrated.profileRecord, cleanProfile);
-    }, 120);
+    // 6. Decoupled background VideoRadar warm-up + 30-video Niche Auto-Learner AFTER navigation —
+    // skipped when POST /api/onboarding/confirm-profile already launched them with confirmed language & niches.
+    if (!options.alreadyConfirmedOnServer) {
+      window.setTimeout(() => {
+        void runRadarProfileAnalysisAndBootstrap(cleanProfile).catch(() => {});
+        enqueueBackgroundNicheLearning(patchedActiveRecord, cleanProfile);
+      }, 120);
+    }
   };
 
   // Single structured Gemini onboarding analysis + non-blocking DB-first VideoRadar warm-up
@@ -6256,6 +6368,7 @@ export default function App() {
     await Promise.allSettled(criticalSaves);
 
     setOnboardingForceOpen(false);
+    setOnboardingAutoDetectMode(false);
     if (cleanProfile.instagramUrl) {
       setIgPulseState((prev) => ({
         ...prev,
@@ -6270,6 +6383,7 @@ export default function App() {
   const handleCancelRecalibrate = () => {
     if (onboardingForceOpen && hasResolvedOnboarding(creatorProfile)) {
       setOnboardingForceOpen(false);
+      setOnboardingAutoDetectMode(false);
     }
   };
 
@@ -13090,6 +13204,7 @@ export default function App() {
         initialProfile={creatorProfile}
         activeProfileRecord={getActiveCreatorProfile(creatorProfiles)}
         isRecalibrating={onboardingForceOpen && hasResolvedOnboarding(creatorProfile)}
+        startInBrandAutoDetect={onboardingAutoDetectMode}
         isGuest={isGuestActive}
         onComplete={handleCompleteOnboarding}
         onSkip={handleSkipOnboarding}
@@ -14182,6 +14297,9 @@ export default function App() {
                 activeProfileId={activeCreatorProfileRecord?.id || 'default'}
                 activeProfileHandle={activeCreatorProfileRecord?.instagramHandle}
                 activeProfileRadar={activeCreatorProfileRecord?.radarProfile}
+                contentOutputLanguage={
+                  activePersonalization.identityVoice.contentOutputLanguage || 'English'
+                }
                 initialReelShortcode={focusedRadarReelShortcode}
                 onConsumeInitialReelShortcode={() => setFocusedRadarReelShortcode(null)}
                 initialSearchQuery={focusedRadarSearchQuery}
@@ -14207,9 +14325,14 @@ export default function App() {
                 mode="library"
                 creatorProfile={creatorProfile}
                 onOpenSoundLab={() => setDiscoverSoundsMode('sound-lab')}
+                onOpenSfxVault={() => setDiscoverSoundsMode('sfx-vault')}
                 onSelectReel={(reel) => setPlayingJumpReel(reel)}
                 onAdaptSoundInStudio={handleAdaptSoundInStudio}
                 preferredAudioFormat={activePersonalization.gearFormat.defaultAudioFormat}
+              />
+            ) : discoverSoundsMode === 'sfx-vault' ? (
+              <SfxVaultView
+                onBackToSoundsLibrary={() => setDiscoverSoundsMode('library')}
               />
             ) : (
               <div>
@@ -14968,6 +15091,7 @@ export default function App() {
                         setStudioScriptsMode('scripts');
                         handleSelectWorkspaceSubTab('studio', 'scripts');
                       }}
+                      onOpenSfxVault={handleOpenSfxVault}
                     />
                   </div>
                 </div>
@@ -15053,6 +15177,7 @@ export default function App() {
                     creatorProfile?.brandIdentity?.brandName || activeStudioBrand?.name || '',
                 })}
                 defaultCarouselSlideCount={activePersonalization.visualKit.defaultSlideCount}
+                onOpenSfxVault={handleOpenSfxVault}
               />
             )}
           </div>
@@ -15374,7 +15499,14 @@ export default function App() {
                   ? () => runRadarProfileAnalysisAndBootstrap(creatorProfile)
                   : undefined
               }
-              onRecalibrateProfile={() => setOnboardingForceOpen(true)}
+              onRecalibrateProfile={() => {
+                setOnboardingAutoDetectMode(false);
+                setOnboardingForceOpen(true);
+              }}
+              onRerunBrandAutoDetect={() => {
+                setOnboardingAutoDetectMode(true);
+                setOnboardingForceOpen(true);
+              }}
               onOpenFullSettings={() => setSettingsModalOpen(true)}
               onStartTour={() => {
                 navigateTab('videoradar');

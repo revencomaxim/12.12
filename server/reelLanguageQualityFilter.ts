@@ -1,0 +1,833 @@
+/**
+ * Pure, zero-LLM-cost deterministic language & production-quality filter for
+ * VideoRadar and the 30-Video Niche Auto-Learner.
+ *
+ * Strictly filters non-target-language Reels (non-Latin scripts, Romanized
+ * Hindi/Urdu "Hinglish", high-confidence non-English Latin clusters, regional
+ * non-English tag/location signals) and low-quality spam/view-farm/glitch clips
+ * while preserving minimal/aesthetic English visual Reels and multi-language creators.
+ */
+
+export interface ReelFilterInput {
+  caption?: string | null;
+  transcript?: string | null;
+  creatorHandle?: string | null;
+  creatorName?: string | null;
+  creatorBio?: string | null;
+  hashtags?: string[] | null;
+  locationName?: string | null;
+  views?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  durationSec?: number | null;
+}
+
+export interface ReelFilterResult {
+  allowed: boolean;
+  reason?: string;
+  detectedScript?: string;
+}
+
+type ScriptFamily =
+  | 'devanagari'
+  | 'arabic_urdu'
+  | 'bengali'
+  | 'gurmukhi_punjabi'
+  | 'gujarati'
+  | 'tamil'
+  | 'telugu'
+  | 'kannada'
+  | 'malayalam'
+  | 'cyrillic'
+  | 'cjk_kana_hangul'
+  | 'thai';
+
+const NON_LATIN_SCRIPT_PATTERNS: ReadonlyArray<{ script: ScriptFamily; regex: RegExp }> = [
+  { script: 'devanagari', regex: /[\u0900-\u097F]/g },
+  { script: 'arabic_urdu', regex: /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF]/g },
+  { script: 'bengali', regex: /[\u0980-\u09FF]/g },
+  { script: 'gurmukhi_punjabi', regex: /[\u0A00-\u0A7F]/g },
+  { script: 'gujarati', regex: /[\u0A80-\u0AFF]/g },
+  { script: 'tamil', regex: /[\u0B80-\u0BFF]/g },
+  { script: 'telugu', regex: /[\u0C00-\u0C7F]/g },
+  { script: 'kannada', regex: /[\u0C80-\u0CFF]/g },
+  { script: 'malayalam', regex: /[\u0D00-\u0D7F]/g },
+  { script: 'cyrillic', regex: /[\u0400-\u04FF]/g },
+  { script: 'cjk_kana_hangul', regex: /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/g },
+  { script: 'thai', regex: /[\u0E00-\u0E7F]/g },
+];
+
+// Curated high-frequency Romanized Hindi/Urdu ("Hinglish") words (zero common English collisions)
+const ROMANIZED_HINDI_URDU_WORDS = new Set<string>([
+  'hai',
+  'hain',
+  'nahi',
+  'nahin',
+  'kya',
+  'kaise',
+  'kyun',
+  'kyunki',
+  'bhai',
+  'yaar',
+  'karo',
+  'karna',
+  'karte',
+  'karta',
+  'karti',
+  'karne',
+  'karke',
+  'mein',
+  'aap',
+  'aapko',
+  'aapka',
+  'aapki',
+  'hum',
+  'humara',
+  'hamara',
+  'dekho',
+  'dekhiye',
+  'samjho',
+  'liye',
+  'wala',
+  'wali',
+  'wale',
+  'bhi',
+  'aur',
+  'toh',
+  'bahut',
+  'bohot',
+  'sabse',
+  'apna',
+  'apne',
+  'apni',
+  'zindagi',
+  'paisa',
+  'paise',
+  'dosto',
+  'doston',
+  'kuch',
+  'matlab',
+  'bilkul',
+  'sirf',
+  'khud',
+  'abhi',
+  'phir',
+  'lekin',
+  'agar',
+  'chahiye',
+  'hota',
+  'hoti',
+  'hote',
+  'raha',
+  'rahi',
+  'rahe',
+  'gaya',
+  'gayi',
+  'gaye',
+  'yeh',
+  'woh',
+  'mera',
+  'meri',
+  'tera',
+  'teri',
+  'tumhe',
+  'lagta',
+  'lagti',
+  'lagte',
+  'banao',
+  'sikho',
+  'batata',
+  'batao',
+  'zaroor',
+  'isliye',
+  'pehle',
+  'saath',
+  'aaj',
+  'khush',
+  'shuru',
+  'kaam',
+  'logon',
+  'sakta',
+  'sakti',
+  'sakte',
+  'duniya',
+  'sapne',
+  'mehnat',
+  'bina',
+  'waqt',
+  'samay',
+  'jaise',
+  'waise',
+  'itna',
+  'itni',
+  'kitna',
+  'kitni',
+  'milta',
+  'milti',
+  'chalo',
+  'rakho',
+  'socho',
+]);
+
+const ROMANIZED_HINDI_URDU_PHRASES: ReadonlyArray<RegExp> = [
+  /\bvideo\s+ko\b/i,
+  /\bkya\s+hai\b/i,
+  /\bkaise\s+kare\b/i,
+  /\bkaise\s+banaye\b/i,
+  /\bdekho\s+bhai\b/i,
+  /\bkaro\s+bhai\b/i,
+  /\bmera\s+naam\b/i,
+  /\bcomment\s+karo\b/i,
+  /\bfollow\s+karo\b/i,
+  /\bshare\s+karo\b/i,
+  /\bsave\s+karo\b/i,
+];
+
+// Lightweight unmistakable non-English Latin stopword sets (used only when targetLanguage is English)
+const NON_ENGLISH_LATIN_CLUSTERS: ReadonlyArray<{ lang: string; words: ReadonlySet<string> }> = [
+  {
+    lang: 'spanish',
+    words: new Set([
+      'que',
+      'para',
+      'como',
+      'pero',
+      'porque',
+      'estoy',
+      'tienes',
+      'todos',
+      'esta',
+      'estos',
+      'nunca',
+      'siempre',
+      'cuando',
+      'donde',
+      'aqui',
+      'quiero',
+      'puedes',
+      'haciendo',
+      'tambien',
+      'puede',
+      'mejor',
+      'mucho',
+      'desde',
+      'sobre',
+      'tiene',
+      'hacer',
+    ]),
+  },
+  {
+    lang: 'portuguese',
+    words: new Set([
+      'voce',
+      'voces',
+      'tambem',
+      'muito',
+      'isso',
+      'aqui',
+      'entao',
+      'agora',
+      'porque',
+      'fazer',
+      'melhor',
+      'sempre',
+      'quem',
+      'tudo',
+      'nao',
+      'esta',
+      'estou',
+      'pode',
+      'como',
+      'para',
+      'sobre',
+      'onde',
+      'quando',
+      'ainda',
+    ]),
+  },
+  {
+    lang: 'indonesian',
+    words: new Set([
+      'yang',
+      'dan',
+      'tidak',
+      'untuk',
+      'dengan',
+      'dari',
+      'ini',
+      'itu',
+      'bisa',
+      'kamu',
+      'aku',
+      'saya',
+      'kalau',
+      'karena',
+      'sudah',
+      'buat',
+      'banget',
+      'biar',
+      'aja',
+      'bang',
+      'kita',
+      'lagi',
+      'juga',
+      'sama',
+    ]),
+  },
+  {
+    lang: 'turkish',
+    words: new Set([
+      'icin',
+      'ama',
+      'cok',
+      'degil',
+      'nasil',
+      'neden',
+      'boyle',
+      'simdi',
+      'burada',
+      'olan',
+      'gibi',
+      'kadar',
+      'olarak',
+      'daha',
+      'benim',
+      'senin',
+      'bir',
+      'veya',
+      'hakkinda',
+      'zaman',
+    ]),
+  },
+  {
+    lang: 'french',
+    words: new Set([
+      'avec',
+      'pour',
+      'dans',
+      'mais',
+      'vous',
+      'nous',
+      'tout',
+      'tres',
+      'cette',
+      'sont',
+      'fait',
+      'etre',
+      'aussi',
+      'comme',
+      'quand',
+      'toujours',
+      'jamais',
+      'aujourd',
+      'alors',
+      'votre',
+      'notre',
+      'chez',
+    ]),
+  },
+  {
+    lang: 'german',
+    words: new Set([
+      'und',
+      'nicht',
+      'auch',
+      'aber',
+      'oder',
+      'wenn',
+      'weil',
+      'hier',
+      'noch',
+      'sehr',
+      'kann',
+      'wird',
+      'sind',
+      'haben',
+      'schon',
+      'immer',
+      'mein',
+      'dein',
+      'jetzt',
+      'einfach',
+      'wirklich',
+      'durch',
+    ]),
+  },
+  {
+    lang: 'italian',
+    words: new Set([
+      'che',
+      'perche',
+      'anche',
+      'questo',
+      'questa',
+      'sono',
+      'tutto',
+      'sempre',
+      'quando',
+      'dove',
+      'fare',
+      'come',
+      'dopo',
+      'prima',
+      'molto',
+      'senza',
+      'degli',
+      'della',
+      'delle',
+    ]),
+  },
+];
+
+const ENGLISH_ANCHOR_STOPWORDS = new Set<string>([
+  'the',
+  'and',
+  'that',
+  'this',
+  'with',
+  'from',
+  'your',
+  'have',
+  'what',
+  'when',
+  'how',
+  'why',
+  'just',
+  'about',
+  'into',
+  'they',
+  'their',
+  'there',
+  'here',
+  'make',
+  'more',
+  'most',
+  'will',
+  'would',
+  'could',
+  'should',
+  'because',
+  'before',
+  'after',
+  'never',
+  'always',
+  'every',
+  'people',
+  'using',
+  'actually',
+  'really',
+]);
+
+const REGIONAL_NON_ENGLISH_TAGS = new Set<string>([
+  'hindi',
+  'hindireels',
+  'hindimotivation',
+  'hindiquotes',
+  'hindistatus',
+  'hindisong',
+  'urdu',
+  'urdushayari',
+  'urdupoetry',
+  'urduquotes',
+  'shayari',
+  'bollywood',
+  'bollywoodsongs',
+  'desimemes',
+  'pakistanireels',
+  'pakistan',
+  'pakistani',
+  'karachi',
+  'lahore',
+  'islamabad',
+  'indianreels',
+  'india',
+  'mumbai',
+  'delhi',
+  'newdelhi',
+  'bangalore',
+  'bengaluru',
+  'kolkata',
+  'jaipur',
+  'hyderabad',
+  'pune',
+  'chennai',
+  'bhojpuri',
+  'punjabi',
+  'marathi',
+  'tamil',
+  'telugu',
+  'gujarati',
+  'kannada',
+  'malayalam',
+  'hindustani',
+  'indians',
+  'desi',
+  'reelsindia',
+  'exploreindia',
+  'viralindia',
+  'trendingindia',
+  'indiamemes',
+  'indianmemes',
+]);
+
+const REGIONAL_LOCATION_WORDS = new Set<string>([
+  'india',
+  'pakistan',
+  'mumbai',
+  'delhi',
+  'karachi',
+  'lahore',
+  'islamabad',
+  'bangalore',
+  'bengaluru',
+  'kolkata',
+  'jaipur',
+  'hyderabad',
+  'pune',
+  'chennai',
+  'lucknow',
+  'ahmedabad',
+  'chandigarh',
+  'rawalpindi',
+  'faisalabad',
+  'multan',
+  'peshawar',
+  'hindi',
+  'urdu',
+  'bollywood',
+  'shayari',
+  'bhojpuri',
+]);
+
+const FOLLOW_BAIT_TAGS = new Set<string>([
+  'f4f',
+  'l4l',
+  'followforfollow',
+  'follow4follow',
+  'likeforlike',
+  'like4like',
+  'gaintrick',
+  'viralpost',
+  'trendingnow',
+  'follow4like',
+  'followme',
+  'followback',
+  'sub4sub',
+  'instafollow',
+  'followforlike',
+  'likesforlikes',
+]);
+
+export function normalizeTargetLanguage(raw?: string | null): string {
+  const cleaned = String(raw || '').trim();
+  return cleaned || 'English';
+}
+
+export function isEnglishTargetLanguage(targetLanguage?: string | null): boolean {
+  const norm = normalizeTargetLanguage(targetLanguage).toLowerCase();
+  return (
+    norm === 'en' ||
+    norm === 'eng' ||
+    norm === 'english' ||
+    norm.startsWith('en-') ||
+    norm.startsWith('en_') ||
+    norm.startsWith('english ')
+  );
+}
+
+function getAllowedNonLatinScriptsForLanguage(targetLanguage: string): ReadonlySet<ScriptFamily> {
+  const norm = normalizeTargetLanguage(targetLanguage).toLowerCase();
+  if (/(hindi|marathi|nepali|sanskrit|devanagari)/.test(norm)) {
+    return new Set<ScriptFamily>(['devanagari']);
+  }
+  if (/(arabic|urdu|persian|farsi|pashto)/.test(norm)) {
+    return new Set<ScriptFamily>(['arabic_urdu']);
+  }
+  if (/(bengali|bangla)/.test(norm)) {
+    return new Set<ScriptFamily>(['bengali']);
+  }
+  if (/(punjabi|gurmukhi)/.test(norm)) {
+    return new Set<ScriptFamily>(['gurmukhi_punjabi']);
+  }
+  if (/gujarati/.test(norm)) {
+    return new Set<ScriptFamily>(['gujarati']);
+  }
+  if (/tamil/.test(norm)) {
+    return new Set<ScriptFamily>(['tamil']);
+  }
+  if (/telugu/.test(norm)) {
+    return new Set<ScriptFamily>(['telugu']);
+  }
+  if (/kannada/.test(norm)) {
+    return new Set<ScriptFamily>(['kannada']);
+  }
+  if (/malayalam/.test(norm)) {
+    return new Set<ScriptFamily>(['malayalam']);
+  }
+  if (/(russian|ukrainian|bulgarian|serbian|belarusian|kazakh|cyrillic)/.test(norm)) {
+    return new Set<ScriptFamily>(['cyrillic']);
+  }
+  if (/(japanese|chinese|mandarin|cantonese|korean|cjk|hangul)/.test(norm)) {
+    return new Set<ScriptFamily>(['cjk_kana_hangul']);
+  }
+  if (/thai/.test(norm)) {
+    return new Set<ScriptFamily>(['thai']);
+  }
+  // Latin-script languages (English, Spanish, Portuguese, French, German, Romanian, Italian, Turkish, Indonesian, etc.)
+  return new Set<ScriptFamily>();
+}
+
+function foldDiacritics(str: string): string {
+  return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+export function extractHashtagsFromText(text?: string | null): string[] {
+  if (!text) return [];
+  const matches = String(text).match(/#([\p{L}\p{N}_]+)/gu);
+  if (!matches) return [];
+  return matches.map((tag) => tag.slice(1).toLowerCase());
+}
+
+export function extractHashtagsFromReel(reel: ReelFilterInput): string[] {
+  const rawList: string[] = [];
+  if (Array.isArray(reel.hashtags)) {
+    for (const tag of reel.hashtags) {
+      const cleaned = String(tag || '')
+        .trim()
+        .replace(/^#+/, '')
+        .toLowerCase();
+      if (cleaned) rawList.push(cleaned);
+    }
+  }
+  rawList.push(...extractHashtagsFromText(reel.caption));
+  rawList.push(...extractHashtagsFromText(reel.creatorBio));
+  return rawList;
+}
+
+function stripNonCopyArtifacts(text: string): string {
+  return text
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\bwww\.\S+/gi, ' ')
+    .replace(/@[a-z0-9._]+/gi, ' ')
+    .replace(/#[\p{L}\p{N}_]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenizeLatinWords(text: string): string[] {
+  const cleaned = stripNonCopyArtifacts(text);
+  if (!cleaned) return [];
+  const folded = foldDiacritics(cleaned).toLowerCase();
+  const matches = folded.match(/[a-z]{2,}/g);
+  return matches || [];
+}
+
+function detectDisallowedNonLatinScript(
+  combinedText: string,
+  allowedScripts: ReadonlySet<ScriptFamily>
+): { script: ScriptFamily; count: number } | null {
+  if (!combinedText) return null;
+  let totalDisallowed = 0;
+  let dominantScript: ScriptFamily | null = null;
+  let dominantCount = 0;
+
+  for (const entry of NON_LATIN_SCRIPT_PATTERNS) {
+    if (allowedScripts.has(entry.script)) continue;
+    const matches = combinedText.match(entry.regex);
+    const count = matches ? matches.length : 0;
+    if (count > 0) {
+      totalDisallowed += count;
+      if (count > dominantCount) {
+        dominantCount = count;
+        dominantScript = entry.script;
+      }
+    }
+  }
+
+  if (totalDisallowed >= 2 && dominantScript) {
+    return { script: dominantScript, count: totalDisallowed };
+  }
+  return null;
+}
+
+function hasRegionalLocationOrBioSignal(locationName?: string | null, creatorBio?: string | null): boolean {
+  const sources = [locationName, creatorBio].filter(Boolean) as string[];
+  for (const src of sources) {
+    const folded = foldDiacritics(String(src)).toLowerCase();
+    const words = folded.match(/[a-z]{3,}/g) || [];
+    for (const w of words) {
+      if (REGIONAL_LOCATION_WORDS.has(w)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Evaluates a Reel candidate against language purity and production-quality gates.
+ *
+ * Rules:
+ * - Quality & spam gates run for ALL target languages.
+ * - Unrelated non-Latin scripts are blocked for ALL target languages (respecting
+ *   the target language's native script when non-English).
+ * - Romanized Hindi/Urdu ("Hinglish"), non-English Latin stopword clusters, and
+ *   regional non-English tag/location gates run strictly when `targetLanguage` is English.
+ */
+export function evaluateReelLanguageAndQuality(
+  reel: ReelFilterInput,
+  targetLanguage = 'English'
+): ReelFilterResult {
+  const effectiveLang = normalizeTargetLanguage(targetLanguage);
+  const targetIsEnglish = isEnglishTargetLanguage(effectiveLang);
+
+  const caption = String(reel.caption || '');
+  const transcript = String(reel.transcript || '');
+  const creatorName = String(reel.creatorName || '');
+  const creatorBio = String(reel.creatorBio || '');
+  const locationName = String(reel.locationName || '');
+
+  const rawHashtags = extractHashtagsFromReel(reel);
+  const uniqueHashtags = Array.from(new Set(rawHashtags));
+
+  // D1. Ultra-short glitch clips (applies to all target languages)
+  if (
+    typeof reel.durationSec === 'number' &&
+    Number.isFinite(reel.durationSec) &&
+    reel.durationSec > 0 &&
+    reel.durationSec < 3
+  ) {
+    return { allowed: false, reason: 'low_quality_spam' };
+  }
+
+  // D2. Hashtag stuffing / follow-bait spam (applies to all target languages)
+  if (uniqueHashtags.length > 22) {
+    return { allowed: false, reason: 'spam_hashtag_stuffing' };
+  }
+  let followBaitCount = 0;
+  for (const tag of uniqueHashtags) {
+    if (FOLLOW_BAIT_TAGS.has(tag)) {
+      followBaitCount += 1;
+    }
+  }
+  if (followBaitCount >= 3) {
+    const copyWithoutTags = stripNonCopyArtifacts(`${caption} ${transcript}`);
+    if (copyWithoutTags.length < 60) {
+      return { allowed: false, reason: 'spam_hashtag_stuffing' };
+    }
+  }
+
+  // D3. Engagement-ratio view-farm anomaly (applies to all target languages)
+  if (
+    typeof reel.views === 'number' &&
+    Number.isFinite(reel.views) &&
+    reel.views >= 50_000 &&
+    typeof reel.likes === 'number' &&
+    Number.isFinite(reel.likes) &&
+    reel.likes > 0 &&
+    reel.likes / reel.views < 0.0015
+  ) {
+    return { allowed: false, reason: 'low_engagement_spam' };
+  }
+
+  // A. Non-Latin Script Gate
+  const combinedScriptText = [
+    caption,
+    transcript,
+    creatorName,
+    creatorBio,
+    locationName,
+    uniqueHashtags.join(' '),
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const allowedScripts = getAllowedNonLatinScriptsForLanguage(effectiveLang);
+  const disallowedScript = detectDisallowedNonLatinScript(combinedScriptText, allowedScripts);
+  if (disallowedScript) {
+    return {
+      allowed: false,
+      reason: 'non_latin_script',
+      detectedScript: disallowedScript.script,
+    };
+  }
+
+  // For non-English target languages, skip English-only Romanized/Latin/regional gates
+  if (!targetIsEnglish) {
+    return { allowed: true };
+  }
+
+  // C. Regional Non-English Tag / Location Gate (English target)
+  for (const tag of uniqueHashtags) {
+    if (REGIONAL_NON_ENGLISH_TAGS.has(tag)) {
+      return { allowed: false, reason: 'regional_non_english_tags' };
+    }
+  }
+  if (hasRegionalLocationOrBioSignal(locationName, creatorBio)) {
+    return { allowed: false, reason: 'regional_non_english_tags' };
+  }
+
+  // B. Romanized Hindi/Urdu ("Hinglish") & Non-English Latin Gate (English target)
+  const copyText = `${caption} ${transcript}`.trim();
+  const tokens = tokenizeLatinWords(copyText);
+
+  if (tokens.length > 0) {
+    const distinctHinglish = new Set<string>();
+    let hinglishHits = 0;
+    for (const token of tokens) {
+      if (ROMANIZED_HINDI_URDU_WORDS.has(token)) {
+        distinctHinglish.add(token);
+        hinglishHits += 1;
+      }
+    }
+
+    let phraseHits = 0;
+    for (const phraseRe of ROMANIZED_HINDI_URDU_PHRASES) {
+      if (phraseRe.test(copyText)) {
+        phraseHits += 1;
+      }
+    }
+
+    const effectiveDistinct = distinctHinglish.size + phraseHits;
+    const effectiveHits = hinglishHits + phraseHits * 2;
+    const ratio = effectiveHits / tokens.length;
+
+    if (
+      (tokens.length <= 25 && effectiveDistinct >= 2) ||
+      effectiveDistinct >= 3 ||
+      (tokens.length >= 4 && effectiveHits >= 2 && ratio >= 0.12)
+    ) {
+      return { allowed: false, reason: 'romanized_non_english' };
+    }
+
+    // Other non-English Latin stopword cluster rejection (only for >= 5 Latin words so minimal captions pass)
+    if (tokens.length >= 5) {
+      let englishHits = 0;
+      for (const token of tokens) {
+        if (ENGLISH_ANCHOR_STOPWORDS.has(token)) {
+          englishHits += 1;
+        }
+      }
+      const englishRatio = englishHits / tokens.length;
+
+      for (const cluster of NON_ENGLISH_LATIN_CLUSTERS) {
+        const matchedDistinct = new Set<string>();
+        let matchedHits = 0;
+        for (const token of tokens) {
+          if (cluster.words.has(token)) {
+            matchedDistinct.add(token);
+            matchedHits += 1;
+          }
+        }
+        if (
+          matchedDistinct.size >= 4 &&
+          (englishRatio < 0.08 || matchedHits >= Math.max(4, englishHits * 2))
+        ) {
+          return { allowed: false, reason: 'romanized_non_english' };
+        }
+      }
+    }
+  }
+
+  return { allowed: true };
+}

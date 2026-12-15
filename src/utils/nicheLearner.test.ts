@@ -450,7 +450,6 @@ test('recoverStuckAnalyzingItems resets stuck analyzing rows back to queued and 
     quality_score: null,
     format_subtype: null,
     created_at: now,
-    updated_at: now,
   };
 
   const mock = createInMemorySupabaseMock({
@@ -462,6 +461,7 @@ test('recoverStuckAnalyzingItems resets stuck analyzing rows back to queued and 
   const recovered = await recoverStuckAnalyzingItems(mock.client);
   assert.equal(recovered, 1);
   assert.equal(mock.tables.niche_learning_items[0].status, 'queued');
+  assert.equal('updated_at' in mock.tables.niche_learning_items[0], false);
 
   // 2. Worker tick skips ungrounded item cleanly without invoking LLM
   let llmCalled = false;
@@ -502,6 +502,8 @@ test('recoverStuckAnalyzingItems resets stuck analyzing rows back to queued and 
   assert.equal(mock.tables.viral_patterns.length, 1);
   assert.equal(mock.tables.niche_learning_jobs[0].completed_videos, 1);
   assert.match(String(mock.tables.niche_learning_jobs[0].current_step), /@procolorist/);
+  assert.equal('updated_at' in mock.tables.niche_learning_items[0], false);
+  assert.equal('updated_at' in mock.tables.niche_learning_items[1], false);
 });
 
 test('admin routes enforce strict verified JWT admin email checks (401 unauth, 403 non-admin, 200 admin)', async () => {
