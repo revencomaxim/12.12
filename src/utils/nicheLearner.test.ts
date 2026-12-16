@@ -13,19 +13,28 @@ import {
   type NicheLearningJobRow,
 } from '../types/nicheLearning.ts';
 import {
+  CANONICAL_DURATION_BUCKETS,
   createAdminNicheLearningRouter,
   enqueueNicheLearningJob,
   extractTranscriptTextFromScrapeCreatorsPayload,
   fetchReelTranscriptForLearning,
+  healCompletedJobsMissingViralPatterns,
+  healMissingViralPatternsForJob,
   MIN_VIEWS,
+  normalizeDurationBucket,
+  normalizeViralPatternPlatform,
+  normalizeViralPatternRowFields,
+  normalizeViralPatternScope,
   parseDissectionJson,
   recoverStuckAnalyzingItems,
   resetDurationBucketSchemeCacheForTests,
   runDiscoveryAndFirstTick,
   runLlmDissectionDetailedForItem,
   runSingleNicheLearnerTick,
+  sanitizeViralPatternMediaUrl,
   syncPersonalWinnersToViralPatterns,
   synthesizeUserNichePlaybook,
+  upsertGlobalViralPatternFromDissection,
 } from '../../server/nicheLearner.ts';
 import { getAiLearningItemSubtitle } from '../components/AdminAiLearningLab.tsx';
 import { isTransientPgConnectionError, withTransientDbRetry } from '../db/index.ts';
@@ -2007,6 +2016,301 @@ test('discovery filters out < 25K view reels before queueing and sorts qualifyin
   const queuedCodes = mock.tables.niche_learning_items.map((r) => r.source_shortcode);
   assert.equal(queuedCodes.includes('DISC_LOW'), false);
   assert.deepEqual(queuedCodes, ['DISC_TOP_OUTLIER', 'DISC_HIGH_VIEWS']);
+});
+
+test('normalizeDurationBucket handles null + 15_35s, numeric boundaries, legacy strings, and malformed inputs', () => {
+  // Exact regression case from DRCM_BXDH5O (`duration_sec = null`, `duration_bucket = '15_35s'`)
+  assert.equal(normalizeDurationBucket(null, '15_35s'), '20_to_45s');
+  assert.equal(normalizeDurationBucket(null, undefined), '20_to_45s');
+  assert.equal(normalizeDurationBucket(null, null), '20_to_45s');
+  assert.equal(normalizeDurationBucket(undefined, 'unknown'), '20_to_45s');
+
+  // Numeric boundary precision (<20, 20..45, 46..60, >60)
+  assert.equal(normalizeDurationBucket(1), 'under_20s');
+  assert.equal(normalizeDurationBucket(19), 'under_20s');
+  assert.equal(normalizeDurationBucket(19.9), 'under_20s');
+  assert.equal(normalizeDurationBucket(20), '20_to_45s');
+  assert.equal(normalizeDurationBucket(30), '20_to_45s');
+  assert.equal(normalizeDurationBucket(45), '20_to_45s');
+  assert.equal(normalizeDurationBucket(46), '45_to_60s');
+  assert.equal(normalizeDurationBucket(60), '45_to_60s');
+  assert.equal(normalizeDurationBucket(61), 'over_60s');
+  assert.equal(normalizeDurationBucket(180), 'over_60s');
+
+  // Numeric duration overrides conflicting rawBucket
+  assert.equal(normalizeDurationBucket(12, 'over_60s'), 'under_20s');
+  assert.equal(normalizeDurationBucket(75, 'under_15s'), 'over_60s');
+
+  // Malformed numeric duration values fall back cleanly to valid canonical buckets
+  assert.equal(normalizeDurationBucket(0, null), '20_to_45s');
+  assert.equal(normalizeDurationBucket(-15, null), '20_to_45s');
+  assert.equal(normalizeDurationBucket(Number.NaN, null), '20_to_45s');
+  assert.equal(normalizeDurationBucket(Number.POSITIVE_INFINITY, ''), '20_to_45s');
+  assert.equal(normalizeDurationBucket(null, 'garbage_bucket_xyz'), '20_to_45s');
+  assert.equal(normalizeDurationBucket(null, '-20s'), '20_to_45s');
+
+  // Legacy aliases & duration-unit strings coerce deterministically
+  assert.equal(normalizeDurationBucket(null, 'short'), 'under_20s');
+  assert.equal(normalizeDurationBucket(null, 'under_15s'), 'under_20s');
+  assert.equal(normalizeDurationBucket(null, '15-30s'), '20_to_45s');
+  assert.equal(normalizeDurationBucket(null, 'medium'), '20_to_45s');
+  assert.equal(normalizeDurationBucket(null, '35_60s'), '45_to_60s');
+  assert.equal(normalizeDurationBucket(null, '60s_plus'), 'over_60s');
+  assert.equal(normalizeDurationBucket(null, 'long'), 'over_60s');
+  assert.equal(normalizeDurationBucket(null, '14s'), 'under_20s');
+  assert.equal(normalizeDurationBucket(null, '32 seconds'), '20_to_45s');
+  assert.equal(normalizeDurationBucket(null, '54sec'), '45_to_60s');
+  assert.equal(normalizeDurationBucket(null, '95s'), 'over_60s');
+
+  for (const val of [
+    normalizeDurationBucket(null, '15_35s'),
+    normalizeDurationBucket(10),
+    normalizeDurationBucket(30),
+    normalizeDurationBucket(50),
+    normalizeDurationBucket(90),
+    normalizeDurationBucket(Number.NaN, 'malformed'),
+  ]) {
+    assert.ok(
+      (CANONICAL_DURATION_BUCKETS as readonly string[]).includes(val),
+      `Expected canonical bucket, got ${val}`
+    );
+  }
+});
+
+test('normalizeViralPatternRowFields normalizes all CHECK-constrained columns and rejects binary/data URIs', () => {
+  assert.equal(normalizeViralPatternScope('PERSONAL'), 'personal');
+  assert.equal(normalizeViralPatternScope('something_else'), 'global');
+  assert.equal(normalizeViralPatternPlatform('IG'), 'instagram');
+  assert.equal(normalizeViralPatternPlatform('tiktok'), 'tiktok');
+  assert.equal(normalizeViralPatternPlatform('YouTube Shorts'), 'youtube');
+  assert.equal(normalizeViralPatternPlatform('unknown'), 'instagram');
+  assert.equal(sanitizeViralPatternMediaUrl('data:image/png;base64,AAAA'), null);
+  assert.equal(sanitizeViralPatternMediaUrl('https://cdn.example.com/thumb.jpg'), 'https://cdn.example.com/thumb.jpg');
+
+  const normalized = normalizeViralPatternRowFields({
+    scope: 'GLOBAL',
+    user_id: 'should-clear-for-global',
+    profile_id: 'should-clear-for-global',
+    platform: 'instagram_reels',
+    source_shortcode: 'DRCM_BXDH5O',
+    source_url: 'https://www.instagram.com/reel/DRCM_BXDH5O/',
+    thumbnail_url: 'data:image/jpeg;base64,/9j/4AAQ',
+    duration_sec: null,
+    duration_bucket: '15_35s',
+    format_category: 'educational_gear_showcase',
+    format_subtype: 'demo_tutorial',
+    editing_style: 'unknown_style',
+    content_archetype: 'step_by_step',
+    quality_score: 0,
+    views: 933819,
+    likes: -1,
+    comments: -5,
+    creator_median_views: -20,
+    outlier_score: -3,
+    goal: '',
+    hook_type: '',
+    analysis_source: '',
+  });
+
+  assert.equal(normalized.scope, 'global');
+  assert.equal(normalized.user_id, null);
+  assert.equal(normalized.profile_id, null);
+  assert.equal(normalized.platform, 'instagram');
+  assert.equal(normalized.duration_sec, null);
+  assert.equal(normalized.duration_bucket, '20_to_45s');
+  assert.equal(normalized.format_category, 'screen_recording');
+  assert.equal(normalized.format_subtype, 'demo_tutorial');
+  assert.equal(normalized.editing_style, null);
+  assert.equal(normalized.content_archetype, 'micro_tutorial');
+  assert.equal(normalized.quality_score, 1);
+  assert.equal(normalized.views, 933819);
+  assert.equal(normalized.likes, 0);
+  assert.equal(normalized.comments, 0);
+  assert.equal(normalized.creator_median_views, 0);
+  assert.equal(normalized.outlier_score, 0);
+  assert.equal(normalized.thumbnail_url, null);
+});
+
+test('upsertGlobalViralPatternFromDissection + healCompletedJobsMissingViralPatterns persist DRCM_BXDH5O under strict DB CHECK constraints', async () => {
+  resetDurationBucketSchemeCacheForTests();
+  try {
+    const now = new Date().toISOString();
+    const mock = createStrictSchemaSupabaseMock({
+      durationBucketNotNull: true,
+      allowedDurationBuckets: new Set(['under_20s', '20_to_45s', '45_to_60s', 'over_60s']),
+      seed: {
+        niche_learning_jobs: [
+          {
+            id: 'job-heal-canon',
+            user_id: 'user-heal-1',
+            profile_id: 'profile-heal-1',
+            niche_label: 'cinematic content',
+            niche_tags: ['cinematic content'],
+            search_queries: ['cinematic content'],
+            status: 'completed',
+            target_videos: 30,
+            completed_videos: 29,
+            cached_hits: 0,
+            skipped_videos: 13,
+            current_step: 'Completed 29/30 (cache warning): @a_guywitha_camera',
+            last_error: 'viral_patterns cache warning (@a_guywitha_camera): code=23514',
+            created_at: now,
+            updated_at: now,
+          },
+        ],
+        niche_learning_items: [
+          {
+            id: 'item-drcm-1',
+            job_id: 'job-heal-canon',
+            user_id: 'user-heal-1',
+            profile_id: 'profile-heal-1',
+            pattern_id: null,
+            platform: 'instagram',
+            source_shortcode: 'DRCM_BXDH5O',
+            source_url: 'https://www.instagram.com/reel/DRCM_BXDH5O/',
+            thumbnail_url: 'https://pub-676aa5ef53ae46baa4b9af1c96236e13.r2.dev/thumbs/DRCM_BXDH5O.jpg',
+            creator_handle: 'a_guywitha_camera',
+            views: 933819,
+            likes: 0,
+            comments: 0,
+            creator_median_views: 0,
+            outlier_score: 0,
+            duration_sec: null,
+            status: 'completed',
+            from_cache: false,
+            analysis_source: 'caption_only',
+            raw_caption: 'Cinematic gear breakdown showing why lighting ratios change skin tones immediately.',
+            format_category: 'educational_gear_showcase',
+            format_subtype: 'demo_tutorial',
+            skeleton_title: 'Lighting ratio gear demo',
+            hook_breakdown: {
+              spoken_line_pattern: 'Stop buying new lenses before fixing this key light angle',
+              on_screen_text_pattern: 'FIX THIS LIGHT ANGLE',
+              visual_interrupt: 'Side-by-side frame flip',
+            },
+            beats_json: [
+              { beat: 1, time: '0:00-0:03', role: 'Hook', mechanic: 'Name lighting mistake', visual_cue: 'Split compare' },
+              { beat: 2, time: '0:03-0:18', role: 'Proof', mechanic: 'Rotate key light 45 degrees', visual_cue: 'Live monitor' },
+              { beat: 3, time: '0:18-0:25', role: 'Payoff', mechanic: 'Show cinematic shadow rolloff', visual_cue: 'Final grade' },
+            ],
+            retention_loops: ['Visual before/after contrast held until 0:20'],
+            payoff_timestamp: '0:20',
+            spoken_delivery: { has_speech: true, wpm: 145, avg_sentence_words: 9, tone: 'practical', cadence_notes: 'clear' },
+            audio_and_sfx: { music_vibe: 'subtle ambient', sfx_cues: ['whoosh'] },
+            visual_packaging: {
+              framing: 'medium close-up',
+              camera_movement: 'static',
+              broll_ratio: '40%',
+              color_and_lighting: 'cinematic key light',
+              text_and_font_style: 'bold sans',
+            },
+            cta_mechanic: { type: 'save', timing: 'final 3s', loop_to_start: false, cta_pattern: 'Save for your next shoot' },
+            why_it_worked: 'Immediate visual contrast demonstrates value without gear hype.',
+            how_to_adapt_to_any_niche: 'Show the wrong setup vs the fixed setup in the first 3 seconds.',
+            quality_score: 8,
+            analyzed_at: now,
+            created_at: now,
+          },
+        ],
+      },
+    });
+
+    const healRes = await healCompletedJobsMissingViralPatterns({
+      supabaseClient: mock.client,
+      limitJobs: 5,
+    });
+    assert.equal(healRes.totalHealed, 1);
+    assert.equal(healRes.totalFailed, 0);
+    assert.equal(mock.tables.viral_patterns.length, 1);
+
+    const savedPattern = mock.tables.viral_patterns[0];
+    assert.equal(savedPattern.source_shortcode, 'DRCM_BXDH5O');
+    assert.equal(savedPattern.duration_sec, null);
+    assert.equal(savedPattern.duration_bucket, '20_to_45s');
+    assert.equal(savedPattern.format_category, 'screen_recording');
+    assert.equal(savedPattern.scope, 'global');
+    assert.equal(savedPattern.platform, 'instagram');
+    assert.equal(mock.tables.niche_learning_items[0].pattern_id, savedPattern.id);
+    assert.equal(mock.tables.niche_learning_jobs[0].last_error, null);
+
+    // Direct upsert call with duration_sec=null & unconventional fields also writes cleanly
+    const directRes = await upsertGlobalViralPatternFromDissection({
+      supabase: mock.client,
+      item: {
+        id: 'item-direct-2',
+        platform: 'ig',
+        source_shortcode: 'DIRECT99',
+        source_url: 'https://www.instagram.com/reel/DIRECT99/',
+        views: 120000,
+        likes: -1,
+        comments: -1,
+        duration_sec: null,
+      },
+      nicheLabel: 'cinematic content',
+      nicheTags: ['cinematic content'],
+      mechanics: makeValidMechanics({ format_category: 'unlisted_custom_cat', quality_score: 12 }),
+      transcript: 'Clear spoken breakdown of framing depth and practical lighting.',
+      caption: 'Practical lighting framing breakdown for creators.',
+      analysisSource: 'transcript_and_caption',
+    });
+    assert.equal(directRes.error, null);
+    assert.ok(directRes.patternId);
+    const directRow = mock.tables.viral_patterns.find((p) => p.source_shortcode === 'DIRECT99');
+    assert.ok(directRow);
+    assert.equal(directRow.duration_bucket, '20_to_45s');
+    assert.equal(directRow.platform, 'instagram');
+    assert.equal(directRow.quality_score, 10);
+    assert.equal(directRow.likes, 0);
+    assert.equal(directRow.comments, 0);
+  } finally {
+    resetDurationBucketSchemeCacheForTests();
+  }
+});
+
+test('healMissingViralPatternsForJob skips items below MIN_VIEWS', async () => {
+  const now = new Date().toISOString();
+  const mock = createStrictSchemaSupabaseMock({
+    seed: {
+      niche_learning_jobs: [
+        {
+          id: 'job-heal-skip',
+          user_id: 'u1',
+          profile_id: 'p1',
+          niche_label: 'Tech',
+          niche_tags: ['tech'],
+          search_queries: ['tech'],
+          status: 'completed',
+          target_videos: 30,
+          completed_videos: 1,
+          cached_hits: 0,
+          skipped_videos: 0,
+          current_step: 'Completed',
+          last_error: null,
+          created_at: now,
+          updated_at: now,
+        },
+      ],
+      niche_learning_items: [
+        {
+          id: 'item-low',
+          job_id: 'job-heal-skip',
+          user_id: 'u1',
+          profile_id: 'p1',
+          pattern_id: null,
+          platform: 'instagram',
+          source_shortcode: 'LOWVIEWS1',
+          views: 12000,
+          status: 'completed',
+          mechanics_json: makeValidMechanics(),
+          created_at: now,
+        },
+      ],
+    },
+  });
+  const res = await healMissingViralPatternsForJob('job-heal-skip', { supabaseClient: mock.client });
+  assert.equal(res.checkedCount, 0);
+  assert.equal(res.healedCount, 0);
+  assert.equal(mock.tables.viral_patterns.length, 0);
 });
 
 

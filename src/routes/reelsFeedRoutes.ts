@@ -28,6 +28,7 @@ import {
   getSupabaseConfig,
   getUserRadarStatus,
   ingestReelByUrl,
+  invalidateForYouFeedCache,
   listTrackedCreators,
   loadMoreReelsFromApi,
   normalizeInstagramHandle,
@@ -79,6 +80,7 @@ import {
 } from '../../server/reelMediaResolver.ts';
 import {
   AllScrapeCreatorsKeysExhaustedError,
+  ensureScrapeCreatorsPoolSynced,
   getScrapeCreatorsPoolSummary,
   hasAnyScrapeCreatorsKey,
   syncScrapeCreatorsKeysFromDoppler,
@@ -141,6 +143,17 @@ function parseOptionalNumber(
   if (opts?.min !== undefined && num < opts.min) return opts.min;
   if (opts?.max !== undefined && num > opts.max) return opts.max;
   return num;
+}
+
+function parseStringListParam(raw: unknown, maxItems = 8): string[] | undefined {
+  if (!raw) return undefined;
+  const parts = Array.isArray(raw)
+    ? raw.flatMap((entry) => String(entry).split(','))
+    : String(raw).split(',');
+  const cleaned = Array.from(
+    new Set(parts.map((p) => p.trim().slice(0, 80)).filter(Boolean))
+  ).slice(0, maxItems);
+  return cleaned.length > 0 ? cleaned : undefined;
 }
 
 function parseChannelsParam(raw: unknown): string[] | undefined {
@@ -231,6 +244,7 @@ export function createReelsFeedRouter() {
     requireVerifiedUserOrGuest,
     async (_req: AuthRequest, res: Response) => {
       try {
+        await ensureScrapeCreatorsPoolSynced();
         const health = await checkReelsServiceHealth();
         const doppler = getDopplerStatus();
         return res.json({
@@ -308,7 +322,8 @@ export function createReelsFeedRouter() {
   /**
    * GET /api/reels/status (legacy alias alongside /api/reels/health)
    */
-  router.get('/api/reels/status', requireVerifiedUserOrGuest, (_req: AuthRequest, res: Response) => {
+  router.get('/api/reels/status', requireVerifiedUserOrGuest, async (_req: AuthRequest, res: Response) => {
+    await ensureScrapeCreatorsPoolSynced();
     const supabaseCfg = getSupabaseConfig();
     const r2Cfg = getR2Config();
     const scrapeConfigured = hasAnyScrapeCreatorsKey();
@@ -377,6 +392,10 @@ export function createReelsFeedRouter() {
     try {
       const q = req.query;
       const userId = getAuthenticatedUserId(req);
+      const profileId =
+        typeof q.profileId === 'string' && q.profileId.trim()
+          ? q.profileId.trim().slice(0, 80)
+          : 'default';
       const tab = parseFeedTab(q.tab, q.vaultOnly);
       const rawNiche =
         typeof q.nicheKey === 'string'
@@ -385,6 +404,19 @@ export function createReelsFeedRouter() {
             ? q.niche
             : '';
       const nicheKey = normalizeNicheKey(rawNiche) || undefined;
+      const primaryNiche =
+        typeof q.primaryNiche === 'string' && q.primaryNiche.trim()
+          ? q.primaryNiche.trim().slice(0, 120)
+          : undefined;
+      const secondaryNiches = parseStringListParam(q.secondaryNiches, 6);
+      const targetAudience =
+        typeof q.targetAudience === 'string' && q.targetAudience.trim()
+          ? q.targetAudience.trim().slice(0, 300)
+          : undefined;
+      const nicheSignature =
+        typeof q.nicheSignature === 'string' && q.nicheSignature.trim()
+          ? q.nicheSignature.trim().slice(0, 120)
+          : undefined;
 
       const perspectiveRaw = String(q.perspective || '').trim().toLowerCase();
       const perspective =
@@ -399,16 +431,24 @@ export function createReelsFeedRouter() {
               .split(',')
               .map((s) => s.trim())
               .filter(Boolean)
-              .slice(0, 12)
+              .slice(0, 16)
           : undefined;
 
       const targetLanguage = await resolveRequestTargetLanguage(
         q.language ?? q.targetLanguage,
-        userId
+        userId,
+        profileId
       );
 
       const params: ReelsFeedQueryParams = {
         userId,
+        profileId,
+        nicheSignature,
+        primaryNiche,
+        secondaryNiches,
+        targetAudience,
+        bypassForYouCache:
+          q.bypassForYouCache === 'true' || q.bypassForYouCache === '1' || q.force === '1',
         tab,
         perspective,
         nicheKey,
@@ -806,11 +846,22 @@ export function createReelsFeedRouter() {
               : undefined,
         };
 
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim().slice(0, 80)
+            : 'default';
+        const nicheSignature =
+          typeof body.nicheSignature === 'string' && body.nicheSignature.trim()
+            ? body.nicheSignature.trim().slice(0, 120)
+            : undefined;
         const analyzed = await analyzeOnboardingRadarProfile(analysisInput);
+        invalidateForYouFeedCache({ userId, profileId });
         await upsertUserRadarProfile({
           user_id: userId,
+          profile_id: profileId,
           niche_key: analyzed.niche_key,
           niche_label: analyzed.niche_label,
+          niche_signature: nicheSignature ?? null,
           voice_summary: analyzed.voice_summary,
           interest_tags: analyzed.interest_tags,
         });
@@ -819,6 +870,8 @@ export function createReelsFeedRouter() {
         if (body.triggerBootstrap === true) {
           bootstrap = await bootstrapUserVideoRadar({
             userId,
+            profileId,
+            nicheSignature,
             nicheKey: analyzed.niche_key,
             nicheLabel: analyzed.niche_label,
             interestTags: analyzed.interest_tags,
@@ -860,6 +913,22 @@ export function createReelsFeedRouter() {
           string,
           unknown
         >;
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim().slice(0, 80)
+            : 'default';
+        const nicheSignature =
+          typeof body.nicheSignature === 'string' && body.nicheSignature.trim()
+            ? body.nicheSignature.trim().slice(0, 120)
+            : undefined;
+        const secondaryNiches = parseStringListParam(
+          body.secondaryNiches ?? body.secondary_niches,
+          6
+        );
+        const targetAudience =
+          typeof body.targetAudience === 'string' && body.targetAudience.trim()
+            ? body.targetAudience.trim().slice(0, 300)
+            : undefined;
         const nicheLabel = String(body.nicheLabel || body.niche_label || body.nicheKey || body.niche_key || '').trim().slice(0, 90);
         const nicheKey = normalizeNicheKey(
           String(body.nicheKey || body.niche_key || nicheLabel || '')
@@ -883,10 +952,14 @@ export function createReelsFeedRouter() {
 
         const [dnaEnvelope, targetLanguage] = await Promise.all([
           buildDnaEnvelope(userId).catch(() => null),
-          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId),
+          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId, profileId),
         ]);
         const result = await bootstrapUserVideoRadar({
           userId,
+          profileId,
+          nicheSignature,
+          secondaryNiches,
+          targetAudience,
           nicheKey,
           nicheLabel: nicheLabel || nicheKey,
           interestTags,
@@ -897,6 +970,47 @@ export function createReelsFeedRouter() {
         });
 
         return res.status(result.source === 'seeding' ? 202 : 200).json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/radar/invalidate
+   * Explicitly purges the per-(userId, profileId) VideoRadar "For You" cache after niche / DNA edits.
+   */
+  router.post(
+    '/api/radar/invalidate',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        if (!userId) {
+          return res.status(401).json({
+            error: 'Authentication required to invalidate VideoRadar cache.',
+            code: 'AUTH_REQUIRED',
+          });
+        }
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim().slice(0, 80)
+            : 'default';
+        const nicheSignature =
+          typeof body.nicheSignature === 'string' && body.nicheSignature.trim()
+            ? body.nicheSignature.trim().slice(0, 120)
+            : undefined;
+        const removed = invalidateForYouFeedCache({
+          userId,
+          profileId,
+          clearRadarProfile: true,
+        });
+        return res.json({ ok: true, profileId, removed });
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
@@ -921,7 +1035,23 @@ export function createReelsFeedRouter() {
             code: 'AUTH_REQUIRED',
           });
         }
-        const status = await getUserRadarStatus(userId);
+        const profileId =
+          typeof req.query.profileId === 'string' && req.query.profileId.trim()
+            ? req.query.profileId.trim().slice(0, 80)
+            : 'default';
+        const nicheKey =
+          typeof req.query.nicheKey === 'string' && req.query.nicheKey.trim()
+            ? normalizeNicheKey(req.query.nicheKey)
+            : undefined;
+        const nicheSignature =
+          typeof req.query.nicheSignature === 'string' && req.query.nicheSignature.trim()
+            ? req.query.nicheSignature.trim().slice(0, 120)
+            : undefined;
+        const status = await getUserRadarStatus(userId, undefined, {
+          profileId,
+          nicheKey,
+          nicheSignature,
+        });
         return res.json(status);
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);

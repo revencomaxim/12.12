@@ -102,8 +102,21 @@ import {
   normalizeTargetLanguage,
   type ReelFilterResult,
 } from '../../server/reelLanguageQualityFilter.ts';
+import {
+  buildForYouFeedCacheKey,
+  computeRadarNicheSignature,
+  normalizeRadarProfileScopeKey,
+} from '../utils/videoRadarNicheUtils.ts';
 
-export { normalizeNicheKey, unionDedupeTags, normalizeReelAiBreakdown, type ReelAiBreakdown };
+export {
+  normalizeNicheKey,
+  unionDedupeTags,
+  normalizeReelAiBreakdown,
+  computeRadarNicheSignature,
+  buildForYouFeedCacheKey,
+  normalizeRadarProfileScopeKey,
+  type ReelAiBreakdown,
+};
 export type {
   ReelInteractionType,
   UniversalSearchScope,
@@ -210,8 +223,10 @@ export type RadarProfileStatus = 'idle' | 'seeding' | 'ready' | 'error';
 
 export interface UserRadarProfileRow {
   user_id: string;
+  profile_id?: string | null;
   niche_key: string;
   niche_label: string;
+  niche_signature?: string | null;
   voice_summary: string | null;
   interest_tags: string[];
   radar_status: RadarProfileStatus;
@@ -250,6 +265,7 @@ export interface RadarBootstrapResult {
   count: number;
   nicheKey: string;
   nicheLabel: string;
+  nicheSignature?: string;
   interestTags: string[];
   creditsUsed: number;
   linkedCreatorsCount: number;
@@ -259,8 +275,10 @@ export interface RadarBootstrapResult {
 
 export interface UserRadarStatusResult {
   radarStatus: RadarProfileStatus;
+  profileId?: string | null;
   nicheKey: string | null;
   nicheLabel: string | null;
+  nicheSignature?: string | null;
   voiceSummary: string | null;
   interestTags: string[];
   seededCount: number;
@@ -272,6 +290,12 @@ export interface UserRadarStatusResult {
 
 export interface ReelsFeedQueryParams {
   userId?: string | null;
+  profileId?: string | null;
+  nicheSignature?: string | null;
+  primaryNiche?: string | null;
+  secondaryNiches?: string[];
+  targetAudience?: string | null;
+  bypassForYouCache?: boolean;
   tab?: ReelsFeedTab;
   perspective?: 'discover' | 'for_you';
   nicheKey?: string | null;
@@ -362,6 +386,71 @@ const creatorPaginationCursors = new Map<
 const nicheDiscoveryStateMemory = new Map<string, NicheSyncLogRow>();
 const impressionMemoryFallback = new Map<string, ReelImpressionRecord>();
 const recentUnseenRotationTriggers = new Map<string, number>();
+
+const FOR_YOU_FEED_CACHE_TTL_MS = 60_000; // 60 seconds
+const FOR_YOU_FEED_CACHE_MAX_ENTRIES = 200;
+interface ForYouFeedCacheEntry {
+  at: number;
+  userId: string;
+  profileId: string;
+  nicheSignature: string;
+  payload: QueryReelsFeedResult;
+}
+const forYouFeedCache = new Map<string, ForYouFeedCacheEntry>();
+const lastProfileNicheSignatureMap = new Map<string, string>();
+
+export function invalidateForYouFeedCache(params?: {
+  userId?: string | null;
+  profileId?: string | null;
+  clearRadarProfile?: boolean;
+}): number {
+  const targetUser = params?.userId ? String(params.userId).trim() : '';
+  const targetProfile = params?.profileId ? String(params.profileId).trim() : '';
+  let removed = 0;
+
+  for (const [key, entry] of forYouFeedCache.entries()) {
+    const userMatch = !targetUser || entry.userId === targetUser;
+    const profileMatch = !targetProfile || entry.profileId === targetProfile;
+    if (userMatch && profileMatch) {
+      forYouFeedCache.delete(key);
+      removed += 1;
+    }
+  }
+
+  if (params?.clearRadarProfile && targetUser) {
+    if (targetProfile) {
+      const scopeKey = normalizeRadarProfileScopeKey(targetUser, targetProfile);
+      radarProfileMemoryFallback.delete(scopeKey);
+      lastProfileNicheSignatureMap.delete(scopeKey);
+    } else {
+      const prefix = `${targetUser}::`;
+      for (const k of Array.from(radarProfileMemoryFallback.keys())) {
+        if (k === targetUser || k.startsWith(prefix)) {
+          radarProfileMemoryFallback.delete(k);
+        }
+      }
+      for (const k of Array.from(lastProfileNicheSignatureMap.keys())) {
+        if (k.startsWith(prefix)) {
+          lastProfileNicheSignatureMap.delete(k);
+        }
+      }
+    }
+  }
+
+  return removed;
+}
+
+export function getForYouFeedCacheStatsForTests(): {
+  size: number;
+  keys: string[];
+  signatures: Record<string, string>;
+} {
+  return {
+    size: forYouFeedCache.size,
+    keys: Array.from(forYouFeedCache.keys()),
+    signatures: Object.fromEntries(lastProfileNicheSignatureMap.entries()),
+  };
+}
 
 export interface ScrapeCreatorsTelemetrySnapshot {
   api_calls_made: number;
@@ -562,6 +651,8 @@ export function clearReelsServiceCachesForTests(): void {
   nicheDiscoveryStateMemory.clear();
   impressionMemoryFallback.clear();
   recentUnseenRotationTriggers.clear();
+  forYouFeedCache.clear();
+  lastProfileNicheSignatureMap.clear();
   scrapeCreatorsTelemetry.api_calls_made = 0;
   scrapeCreatorsTelemetry.cache_hits_count = 0;
   scrapeCreatorsTelemetry.credits_saved_est = 0;
@@ -3893,6 +3984,7 @@ export async function runHighViewNicheDiscoveryBatch(
       priorityNicheKey: nicheKey,
       nowIso,
     });
+    invalidateForYouFeedCache();
 
     // Immediately enqueue non-blocking background R2 mirroring for EVERY newly batched Reel with a fresh video_url
     enqueueFreshIngestedReelsForR2Mirror(
@@ -4207,6 +4299,7 @@ export async function trackUserChannel(
     if (error) {
       console.warn('[ReelsUserTables] user_tracked_channels upsert warning:', error.message);
     }
+    invalidateForYouFeedCache({ userId: params.userId });
   }
 
   return {
@@ -4232,6 +4325,7 @@ export async function untrackUserChannel(
   if (error) {
     throw new Error(`Failed to untrack channel: ${error.message}`);
   }
+  if (params.userId) invalidateForYouFeedCache({ userId: params.userId });
   return { handle, removed: true };
 }
 
@@ -4302,6 +4396,7 @@ export async function saveUserVaultReel(
     if (error) {
       console.warn('[ReelsUserTables] user_vault_reels upsert warning:', error.message);
     }
+    invalidateForYouFeedCache({ userId: params.userId });
   }
 
   return {
@@ -4328,6 +4423,7 @@ export async function removeUserVaultReel(
     if (error) {
       console.warn('[ReelsUserTables] user_vault_reels delete warning:', error.message);
     }
+    invalidateForYouFeedCache({ userId: params.userId });
   }
   return { shortcode, removed: true };
 }
@@ -6235,16 +6331,7 @@ export function triggerBackgroundFreshnessRefresh(
   return queuedShortcodes;
 }
 
-/**
- * D) Instant Filtered Database Feed (0 API credits, sub-100ms DB query):
- * - Resolves per-user `tracked` channels (`user_tracked_channels`) and `vault` (`user_vault_reels`) directly on the server.
- * - Matches canonical `niche_key` against `[niche_key, ...expandedSubTags]` and `niche_sync_log.generated_keywords`.
- * - Preserves `niche_trend` Reels (including `outlier_score === null`) in default All Niche Winners view.
- */
-export async function queryReelsFeed(
-  params: ReelsFeedQueryParams,
-  deps?: ReelsServiceDependencies
-): Promise<{
+export interface QueryReelsFeedResult {
   reels: GlobalReelRow[];
   totalMatchingCount: number;
   total_matching: number;
@@ -6257,10 +6344,58 @@ export async function queryReelsFeed(
   trackedHandles: string[];
   backgroundRefreshedShortcodes: string[];
   backgroundRepairedThumbShortcodes: string[];
-}> {
+  nicheSignature?: string | null;
+  cacheHit?: boolean;
+  adaptingPullTriggered?: boolean;
+}
+
+const NICHE_LABEL_STOPWORDS = new Set([
+  'and',
+  'for',
+  'the',
+  'with',
+  'from',
+  'into',
+  'your',
+  'our',
+  'how',
+  'tips',
+  'content',
+  'video',
+  'videos',
+  'reels',
+]);
+
+function normalizeSecondaryNichesList(raw?: readonly string[] | null): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const clean = String(item || '').trim();
+    const key = clean.toLowerCase();
+    if (!clean || seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+/**
+ * D) Instant Filtered Database Feed (0 API credits, sub-100ms DB query):
+ * - Resolves per-user `tracked` channels (`user_tracked_channels`) and `vault` (`user_vault_reels`) directly on the server.
+ * - Matches canonical `niche_key` (+ secondary niches / pillars) against `[niche_key, ...expandedSubTags]` and `niche_sync_log.generated_keywords`.
+ * - Strictly filters `perspective === 'for_you'` by `(userId, profileId, nicheSignature)` so old/unrelated niches never leak in.
+ * - Preserves `niche_trend` Reels (including `outlier_score === null`) in default All Niche Winners view.
+ */
+export async function queryReelsFeed(
+  params: ReelsFeedQueryParams,
+  deps?: ReelsServiceDependencies
+): Promise<QueryReelsFeedResult> {
   const supabase = requireSupabase(deps);
   const nowMs = (deps?.nowMs ?? Date.now)();
   const userId = (params.userId || '').trim();
+  const profileId = String(params.profileId || '').trim() || 'default';
   const effectiveTab: ReelsFeedTab =
     params.tab === 'vault' || params.vaultOnly
       ? 'vault'
@@ -6277,62 +6412,198 @@ export async function queryReelsFeed(
       ? Math.max(1, Math.min(200, Math.round(params.limit)))
       : 100;
 
+  const isDiscoverPerspective = params.perspective === 'discover';
+  const isForYouPerspective = params.perspective === 'for_you';
+  const explicitNicheKey = normalizeNicheKey(params.nicheKey);
+  const secondaryNichesClean = normalizeSecondaryNichesList(params.secondaryNiches);
+  const secondaryNicheKeys = secondaryNichesClean
+    .map((s) => normalizeNicheKey(s))
+    .filter(Boolean);
+  const targetAudienceClean = String(params.targetAudience || '').trim();
+  const primaryNicheInput =
+    String(params.primaryNiche || '').trim() ||
+    (explicitNicheKey ? explicitNicheKey.replace(/_/g, ' ') : '');
+  const dnaKeywordHints = Array.isArray(params.dnaKeywords)
+    ? params.dnaKeywords.map((k) => String(k || '').trim()).filter(Boolean)
+    : [];
+
+  let resolvedNicheSignature = String(params.nicheSignature || '').trim();
+  if (
+    !resolvedNicheSignature &&
+    isForYouPerspective &&
+    (primaryNicheInput || secondaryNichesClean.length > 0 || targetAudienceClean)
+  ) {
+    resolvedNicheSignature = computeRadarNicheSignature({
+      primaryNiche: primaryNicheInput,
+      secondaryNiches: secondaryNichesClean,
+      targetAudience: targetAudienceClean,
+      language: params.targetLanguage,
+    });
+  }
+
+  const profileScopeKey = normalizeRadarProfileScopeKey(userId, profileId);
+  if (isForYouPerspective && resolvedNicheSignature) {
+    const prevSignature = lastProfileNicheSignatureMap.get(profileScopeKey);
+    if (prevSignature && prevSignature !== resolvedNicheSignature) {
+      invalidateForYouFeedCache({
+        userId: userId || 'guest',
+        profileId,
+        clearRadarProfile: true,
+      });
+    }
+    lastProfileNicheSignatureMap.set(profileScopeKey, resolvedNicheSignature);
+  }
+
+  // Check scoped For You feed cache (strictly partitioned by userId + profileId + nicheSignature)
+  let forYouCacheKey = '';
+  if (
+    isForYouPerspective &&
+    !params.bypassForYouCache &&
+    resolvedNicheSignature &&
+    effectiveTab !== 'vault'
+  ) {
+    forYouCacheKey = buildForYouFeedCacheKey({
+      userId: userId || 'guest',
+      profileId,
+      nicheSignature: resolvedNicheSignature,
+      perspective: params.perspective,
+      tab: effectiveTab,
+      nicheKey: explicitNicheKey || normalizeNicheKey(primaryNicheInput),
+      sortBy: params.sortBy,
+      seed: params.seed,
+      keyword: params.keyword,
+      minViews: params.minViews,
+      maxViews: params.maxViews,
+      minOutlier: params.minOutlier,
+      maxOutlier: params.maxOutlier,
+      minEngagement: params.minEngagement,
+      maxEngagement: params.maxEngagement,
+      postedWithinDays: params.postedWithinDays,
+      channels: params.channels,
+      targetLanguage: params.targetLanguage,
+      limit,
+      offset,
+    });
+    const cached = forYouFeedCache.get(forYouCacheKey);
+    if (
+      cached &&
+      cached.nicheSignature === resolvedNicheSignature &&
+      nowMs - cached.at < FOR_YOU_FEED_CACHE_TTL_MS
+    ) {
+      return {
+        ...cached.payload,
+        cacheHit: true,
+      };
+    }
+  }
+
   // Resolve per-user Supabase tables on the server (never rely on huge client query strings)
   const [userTrackedHandles, userVaultMap, userRadarProfile] = userId
     ? await Promise.all([
         listUserTrackedHandles(userId, deps),
         listUserVaultShortcodes(userId, deps),
-        getUserRadarProfile(userId, deps),
+        getUserRadarProfile(userId, deps, {
+          profileId,
+          expectedNicheKey: explicitNicheKey || normalizeNicheKey(primaryNicheInput),
+          expectedNicheSignature: resolvedNicheSignature || undefined,
+        }),
       ])
     : [[], new Map<string, string>(), null];
 
   const userTrackedSet = new Set(userTrackedHandles);
 
   // Resolve canonical niche_key + expanded sub-tags / saved generated_keywords from niche_sync_log
-  const explicitNicheKey = normalizeNicheKey(params.nicheKey);
-  const isDiscoverPerspective = params.perspective === 'discover';
-  const isForYouPerspective = params.perspective === 'for_you';
   const usingProfilePersonalization =
     !explicitNicheKey &&
+    !normalizeNicheKey(primaryNicheInput) &&
     effectiveTab === 'all' &&
     !isDiscoverPerspective &&
     params.includeAllNiches !== true &&
     Boolean(userRadarProfile?.niche_key);
   const canonicalNicheKey =
-    explicitNicheKey || (usingProfilePersonalization ? userRadarProfile?.niche_key || '' : '');
+    explicitNicheKey ||
+    normalizeNicheKey(primaryNicheInput) ||
+    (usingProfilePersonalization ? userRadarProfile?.niche_key || '' : '');
+
+  if (!resolvedNicheSignature && isForYouPerspective && (canonicalNicheKey || dnaKeywordHints.length > 0)) {
+    resolvedNicheSignature = computeRadarNicheSignature({
+      primaryNiche:
+        primaryNicheInput ||
+        (canonicalNicheKey ? canonicalNicheKey.replace(/_/g, ' ') : dnaKeywordHints[0] || ''),
+      secondaryNiches: secondaryNichesClean,
+      targetAudience: targetAudienceClean,
+      language: params.targetLanguage,
+    });
+    const prevSignature = lastProfileNicheSignatureMap.get(profileScopeKey);
+    if (prevSignature && prevSignature !== resolvedNicheSignature) {
+      invalidateForYouFeedCache({
+        userId: userId || 'guest',
+        profileId,
+        clearRadarProfile: true,
+      });
+    }
+    lastProfileNicheSignatureMap.set(profileScopeKey, resolvedNicheSignature);
+  }
+
   const profileInterestTags =
     usingProfilePersonalization || isForYouPerspective
       ? normalizeInterestTagsList(userRadarProfile?.interest_tags)
       : [];
-  const dnaKeywordHints = Array.isArray(params.dnaKeywords)
-    ? params.dnaKeywords.map((k) => String(k || '').trim()).filter(Boolean)
-    : [];
 
   let nicheMatchTags: string[] = [];
   let nicheFallbackKeywords: string[] = [];
-  if (canonicalNicheKey) {
+  const logKeysToQuery = Array.from(
+    new Set([canonicalNicheKey, ...secondaryNicheKeys].filter(Boolean))
+  ).slice(0, 4);
+
+  if (logKeysToQuery.length > 0 || (isForYouPerspective && dnaKeywordHints.length > 0)) {
     let logSubTags: string[] = [];
-    try {
-      const { data: logRaw } = await supabase
-        .from('niche_sync_log')
-        .select('*')
-        .eq('niche_key', canonicalNicheKey)
-        .maybeSingle();
-      const log = logRaw as NicheSyncLogRow | null;
-      if (log) {
-        logSubTags = Array.isArray(log.sub_tags) ? log.sub_tags : [];
-        nicheFallbackKeywords = Array.isArray(log.generated_keywords)
-          ? log.generated_keywords
-          : [];
+    if (canonicalNicheKey) {
+      try {
+        const { data: logRaw } = await supabase
+          .from('niche_sync_log')
+          .select('*')
+          .eq('niche_key', canonicalNicheKey)
+          .maybeSingle();
+        const log = logRaw as NicheSyncLogRow | null;
+        if (log) {
+          logSubTags = Array.isArray(log.sub_tags) ? log.sub_tags : [];
+          nicheFallbackKeywords = Array.isArray(log.generated_keywords)
+            ? log.generated_keywords
+            : [];
+        }
+      } catch {
+        // Ignore if niche_sync_log doesn't exist yet
       }
-    } catch {
-      // Ignore if niche_sync_log doesn't exist yet
     }
-    nicheMatchTags = buildExpandedRadarMatchTags(canonicalNicheKey, [
-      ...profileInterestTags,
-      ...logSubTags,
-      ...dnaKeywordHints,
-    ]);
+    if (secondaryNicheKeys.length > 0) {
+      try {
+        const { data: secLogsRaw } = await supabase
+          .from('niche_sync_log')
+          .select('*')
+          .in('niche_key', secondaryNicheKeys.slice(0, 3));
+        if (Array.isArray(secLogsRaw)) {
+          for (const entry of secLogsRaw as NicheSyncLogRow[]) {
+            if (Array.isArray(entry.sub_tags)) logSubTags.push(...entry.sub_tags);
+            if (Array.isArray(entry.generated_keywords)) {
+              nicheFallbackKeywords.push(...entry.generated_keywords);
+            }
+          }
+        }
+      } catch {
+        // Ignore if secondary logs don't exist yet
+      }
+    }
+    nicheMatchTags = buildExpandedRadarMatchTags(
+      canonicalNicheKey || secondaryNicheKeys[0] || '',
+      [
+        ...secondaryNichesClean,
+        ...secondaryNicheKeys,
+        ...profileInterestTags,
+        ...logSubTags,
+        ...dnaKeywordHints,
+      ]
+    );
   }
 
   // Fetch creators list (annotate with is_tracked and display_name)
@@ -6560,13 +6831,33 @@ export async function queryReelsFeed(
       };
     });
 
-  // Apply canonical niche_key matching against [niche_key, ...expandedSubTags] + saved generated_keywords
-  if (canonicalNicheKey && effectiveTab !== 'vault') {
+  // Apply canonical niche_key (+ secondary niches & DNA keywords) matching
+  const hasNicheFilterCriteria = Boolean(
+    canonicalNicheKey ||
+      secondaryNicheKeys.length > 0 ||
+      (isForYouPerspective && dnaKeywordHints.length > 0)
+  );
+  if (hasNicheFilterCriteria && effectiveTab !== 'vault') {
     const tagSet = new Set(nicheMatchTags.map((t) => t.toLowerCase()));
-    const kwLower = nicheFallbackKeywords
-      .map((k) => k.trim().toLowerCase())
-      .filter((k) => k.length >= 2);
-    const labelWords = canonicalNicheKey.split('_').filter((w) => w.length >= 3);
+    const rawKeywords = [
+      ...nicheFallbackKeywords,
+      ...(isForYouPerspective ? [primaryNicheInput, ...secondaryNichesClean, ...dnaKeywordHints] : []),
+    ];
+    const kwLower = Array.from(
+      new Set(
+        rawKeywords
+          .map((k) => k.trim().toLowerCase())
+          .filter((k) => k.length >= 2)
+      )
+    );
+    const labelWordGroups: string[][] = [canonicalNicheKey, ...secondaryNicheKeys]
+      .filter(Boolean)
+      .map((key) =>
+        key
+          .split('_')
+          .filter((w) => w.length >= 3 && !NICHE_LABEL_STOPWORDS.has(w))
+      )
+      .filter((group) => group.length > 0);
 
     const matched = reels.filter((r) => {
       const reelTags = Array.isArray(r.niche_tags)
@@ -6574,24 +6865,27 @@ export async function queryReelsFeed(
         : [];
       if (reelTags.some((t) => tagSet.has(t))) return true;
 
-      const reelKeywords = Array.isArray(r.trend_keywords)
-        ? r.trend_keywords.map((k) => String(k).toLowerCase())
-        : [];
-      if (kwLower.some((kw) => reelKeywords.some((rk) => rk.includes(kw) || kw.includes(rk)))) {
+      const reelKeywords = [
+        ...(Array.isArray(r.trend_keywords) ? r.trend_keywords : []),
+        ...(Array.isArray(r.search_tags) ? r.search_tags : []),
+      ].map((k) => String(k).toLowerCase());
+      if (
+        reelKeywords.length > 0 &&
+        kwLower.some((kw) => reelKeywords.some((rk) => rk.includes(kw) || kw.includes(rk)))
+      ) {
         return true;
       }
 
       const haystack = `${r.title || ''} ${r.caption || ''}`.toLowerCase();
       if (kwLower.some((kw) => haystack.includes(kw))) return true;
-      if (labelWords.length > 0 && labelWords.every((w) => haystack.includes(w))) return true;
+      if (labelWordGroups.some((words) => words.every((w) => haystack.includes(w)))) return true;
       return false;
     });
 
-    // For `for_you` or implicit profile personalization on `all`, keep broader pool when < 6 niche-tagged reels exist so `buildForYouPersonalizationOrder` still puts DNA hits first and fills the feed
-    if (
-      (isForYouPerspective && matched.length >= 6) ||
-      (!isForYouPerspective && (matched.length > 0 || !usingProfilePersonalization))
-    ) {
+    if (isForYouPerspective) {
+      // STRICT For You isolation: NEVER fall back to serving unrelated/old-niche reels just to fill the page
+      reels = matched;
+    } else if (matched.length > 0 || !usingProfilePersonalization) {
       reels = matched;
     }
   }
@@ -6613,9 +6907,17 @@ export async function queryReelsFeed(
           reels,
           impressionsByShortcode,
           nicheKey: canonicalNicheKey || userRadarProfile?.niche_key || null,
-          interestTags: [...profileInterestTags, ...nicheMatchTags, ...dnaKeywordHints],
+          interestTags: [
+            ...profileInterestTags,
+            ...nicheMatchTags,
+            ...secondaryNichesClean,
+            ...dnaKeywordHints,
+          ],
           nicheKeywords: [
             ...nicheFallbackKeywords,
+            ...(primaryNicheInput ? [primaryNicheInput] : []),
+            ...secondaryNichesClean,
+            ...(targetAudienceClean ? [targetAudienceClean] : []),
             ...(userRadarProfile?.niche_label ? [userRadarProfile.niche_label] : []),
             ...(userRadarProfile?.voice_summary ? [userRadarProfile.voice_summary] : []),
           ],
@@ -6658,28 +6960,38 @@ export async function queryReelsFeed(
   const pagedReels = reels.slice(offset, offset + limit);
   const nextOffset = offset + pagedReels.length;
   const hasMoreInDb = nextOffset < totalMatchingCount;
+  let adaptingPullTriggered = false;
 
   // Non-blocking, credit-capped unseen pool rotation ONLY when explicitly opted-in by HTTP GET /api/reels/feed
   if (
     params.allowBackgroundUnseenRotation === true &&
     !deps?.skipBackgroundWorkers &&
-    params.sortBy === 'fresh_mix' &&
+    (params.sortBy === 'fresh_mix' || isForYouPerspective) &&
     effectiveTab === 'all' &&
     unseenRemaining < 12 &&
     getScrapeCreatorsApiKey(deps?.env ?? process.env)
   ) {
-    const rotationKey = canonicalNicheKey || 'global_discovery';
+    const rotationScopeSuffix =
+      resolvedNicheSignature || canonicalNicheKey || 'global_discovery';
+    const rotationKey = `${profileId}:${rotationScopeSuffix}`;
     const lastTriggered = recentUnseenRotationTriggers.get(rotationKey) || 0;
-    if (nowMs - lastTriggered > 5 * 60 * 1000 && !inFlightBootstraps.has(rotationKey)) {
+    const bootstrapLockKey = canonicalNicheKey || 'viral_reels';
+    if (nowMs - lastTriggered > 5 * 60 * 1000 && !inFlightBootstraps.has(bootstrapLockKey)) {
       recentUnseenRotationTriggers.set(rotationKey, nowMs);
+      adaptingPullTriggered = true;
       const effectiveLabel =
+        primaryNicheInput ||
         userRadarProfile?.niche_label ||
         (canonicalNicheKey ? canonicalNicheKey.replace(/_/g, ' ') : 'viral reels');
       void runHighViewNicheDiscoveryBatch(
         {
           nicheLabel: effectiveLabel,
-          nicheKey: canonicalNicheKey || 'viral_reels',
-          interestTags: userRadarProfile?.interest_tags || [],
+          nicheKey: bootstrapLockKey,
+          interestTags: [
+            ...(userRadarProfile?.interest_tags || []),
+            ...secondaryNichesClean,
+            ...dnaKeywordHints,
+          ],
           minViews: effectiveDiscoveryMinViews,
           maxApiCalls: 3,
           targetFillReels: 12,
@@ -6697,7 +7009,7 @@ export async function queryReelsFeed(
     }
   }
 
-  return {
+  const responsePayload: QueryReelsFeedResult = {
     reels: pagedReels,
     totalMatchingCount,
     total_matching: totalMatchingCount,
@@ -6710,7 +7022,32 @@ export async function queryReelsFeed(
     trackedHandles: userTrackedHandles,
     backgroundRefreshedShortcodes: [],
     backgroundRepairedThumbShortcodes: [],
+    ...(resolvedNicheSignature ? { nicheSignature: resolvedNicheSignature } : {}),
+    cacheHit: false,
+    ...(adaptingPullTriggered ? { adaptingPullTriggered: true } : {}),
   };
+
+  if (
+    isForYouPerspective &&
+    forYouCacheKey &&
+    resolvedNicheSignature &&
+    effectiveTab !== 'vault' &&
+    (!adaptingPullTriggered || pagedReels.length > 0)
+  ) {
+    forYouFeedCache.set(forYouCacheKey, {
+      at: nowMs,
+      userId: userId || 'guest',
+      profileId,
+      nicheSignature: resolvedNicheSignature,
+      payload: responsePayload,
+    });
+    if (forYouFeedCache.size > FOR_YOU_FEED_CACHE_MAX_ENTRIES) {
+      const oldestKey = forYouFeedCache.keys().next().value;
+      if (oldestKey) forYouFeedCache.delete(oldestKey);
+    }
+  }
+
+  return responsePayload;
 }
 
 /**
@@ -7482,6 +7819,8 @@ export async function analyzeReelWithAi(
 // ============================================================================
 
 const OPTIONAL_USER_RADAR_COLUMNS = [
+  'profile_id',
+  'niche_signature',
   'voice_summary',
   'interest_tags',
   'radar_status',
@@ -7790,49 +8129,120 @@ async function upsertNicheSyncLog(
 
 export async function getUserRadarProfile(
   userId: string,
-  deps?: ReelsServiceDependencies
+  deps?: ReelsServiceDependencies,
+  opts?: {
+    profileId?: string | null;
+    expectedNicheKey?: string | null;
+    expectedNicheSignature?: string | null;
+  }
 ): Promise<UserRadarProfileRow | null> {
   const cleanUserId = String(userId || '').trim();
   if (!cleanUserId) return null;
+  const cleanProfileId = String(opts?.profileId || '').trim() || 'default';
+  const scopeKey = normalizeRadarProfileScopeKey(cleanUserId, cleanProfileId);
+  const expectedKey = normalizeNicheKey(opts?.expectedNicheKey);
+  const expectedSig = String(opts?.expectedNicheSignature || '').trim();
+
+  const memCandidate =
+    radarProfileMemoryFallback.get(scopeKey) ||
+    (cleanProfileId === 'default' ? radarProfileMemoryFallback.get(cleanUserId) : undefined) ||
+    null;
+  if (memCandidate) {
+    const sigMismatch =
+      Boolean(expectedSig && memCandidate.niche_signature && memCandidate.niche_signature !== expectedSig);
+    const keyMismatch =
+      Boolean(expectedKey && memCandidate.niche_key && memCandidate.niche_key !== expectedKey);
+    if (sigMismatch || keyMismatch) {
+      radarProfileMemoryFallback.delete(scopeKey);
+    }
+  }
 
   try {
     const supabase = requireSupabase(deps);
-    const { data, error } = await supabase
-      .from('user_radar_profiles')
-      .select('*')
-      .eq('user_id', cleanUserId)
-      .maybeSingle();
+    let queryRes =
+      cleanProfileId !== 'default'
+        ? await supabase
+            .from('user_radar_profiles')
+            .select('*')
+            .eq('user_id', cleanUserId)
+            .eq('profile_id', cleanProfileId)
+            .maybeSingle()
+        : await supabase
+            .from('user_radar_profiles')
+            .select('*')
+            .eq('user_id', cleanUserId)
+            .maybeSingle();
+
+    if (
+      queryRes.error &&
+      cleanProfileId !== 'default' &&
+      String(queryRes.error.message || '').toLowerCase().includes('profile_id')
+    ) {
+      queryRes = await supabase
+        .from('user_radar_profiles')
+        .select('*')
+        .eq('user_id', cleanUserId)
+        .maybeSingle();
+    }
+
+    const { data, error } = queryRes;
 
     if (!error && data) {
       const row = data as Partial<UserRadarProfileRow>;
-      const normalized: UserRadarProfileRow = {
-        user_id: cleanUserId,
-        niche_key: normalizeNicheKey(row.niche_key || row.niche_label) || '',
-        niche_label: String(row.niche_label || '').trim(),
-        voice_summary: typeof row.voice_summary === 'string' ? row.voice_summary : null,
-        interest_tags: normalizeInterestTagsList(row.interest_tags, 6),
-        radar_status:
-          row.radar_status === 'seeding' ||
-          row.radar_status === 'ready' ||
-          row.radar_status === 'error'
-            ? row.radar_status
-            : 'idle',
-        radar_seeded_count:
-          typeof row.radar_seeded_count === 'number' && Number.isFinite(row.radar_seeded_count)
-            ? Math.max(0, Math.round(row.radar_seeded_count))
-            : 0,
-        seeded_at: typeof row.seeded_at === 'string' ? row.seeded_at : null,
-        radar_last_error: typeof row.radar_last_error === 'string' ? row.radar_last_error : null,
-        updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
-      };
-      radarProfileMemoryFallback.set(cleanUserId, normalized);
-      return normalized;
+      const rowProfileId = typeof row.profile_id === 'string' ? row.profile_id.trim() : '';
+      const rowNicheKey = normalizeNicheKey(row.niche_key || row.niche_label) || '';
+      const rowSignature = typeof row.niche_signature === 'string' ? row.niche_signature.trim() : '';
+
+      const profileMismatch =
+        cleanProfileId !== 'default' &&
+        ((rowProfileId && rowProfileId !== cleanProfileId) ||
+          (!rowProfileId && (!expectedKey || rowNicheKey !== expectedKey)));
+      const signatureMismatch = Boolean(expectedSig && rowSignature && rowSignature !== expectedSig);
+      const nicheMismatch = Boolean(expectedKey && rowNicheKey && rowNicheKey !== expectedKey);
+
+      if (!profileMismatch && !signatureMismatch && !nicheMismatch) {
+        const normalized: UserRadarProfileRow = {
+          user_id: cleanUserId,
+          profile_id: rowProfileId || cleanProfileId,
+          niche_key: rowNicheKey,
+          niche_label: String(row.niche_label || '').trim(),
+          niche_signature: rowSignature || expectedSig || null,
+          voice_summary: typeof row.voice_summary === 'string' ? row.voice_summary : null,
+          interest_tags: normalizeInterestTagsList(row.interest_tags, 6),
+          radar_status:
+            row.radar_status === 'seeding' ||
+            row.radar_status === 'ready' ||
+            row.radar_status === 'error'
+              ? row.radar_status
+              : 'idle',
+          radar_seeded_count:
+            typeof row.radar_seeded_count === 'number' && Number.isFinite(row.radar_seeded_count)
+              ? Math.max(0, Math.round(row.radar_seeded_count))
+              : 0,
+          seeded_at: typeof row.seeded_at === 'string' ? row.seeded_at : null,
+          radar_last_error: typeof row.radar_last_error === 'string' ? row.radar_last_error : null,
+          updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
+        };
+        radarProfileMemoryFallback.set(scopeKey, normalized);
+        return normalized;
+      }
     }
   } catch {
     // Fall back gracefully to in-memory mirror if table not provisioned yet
   }
 
-  return radarProfileMemoryFallback.get(cleanUserId) ?? null;
+  const fallback =
+    radarProfileMemoryFallback.get(scopeKey) ??
+    (cleanProfileId === 'default' ? radarProfileMemoryFallback.get(cleanUserId) : undefined) ??
+    null;
+  if (!fallback) return null;
+  if (expectedSig && fallback.niche_signature && fallback.niche_signature !== expectedSig) {
+    return null;
+  }
+  if (expectedKey && fallback.niche_key && fallback.niche_key !== expectedKey) {
+    return null;
+  }
+  return fallback;
 }
 
 export async function upsertUserRadarProfile(
@@ -7840,11 +8250,18 @@ export async function upsertUserRadarProfile(
   deps?: ReelsServiceDependencies
 ): Promise<UserRadarProfileRow> {
   const cleanUserId = String(patch.user_id || '').trim();
+  const cleanProfileId = String(patch.profile_id || '').trim() || 'default';
+  const scopeKey = normalizeRadarProfileScopeKey(cleanUserId, cleanProfileId);
   const nowIso = new Date((deps?.nowMs ?? Date.now)()).toISOString();
-  const existing = await getUserRadarProfile(cleanUserId, deps);
+  const existing = await getUserRadarProfile(cleanUserId, deps, {
+    profileId: cleanProfileId,
+    expectedNicheKey: patch.niche_key || patch.niche_label || undefined,
+    expectedNicheSignature: patch.niche_signature || undefined,
+  });
 
   const merged: UserRadarProfileRow = {
     user_id: cleanUserId,
+    profile_id: cleanProfileId,
     niche_key:
       normalizeNicheKey(patch.niche_key || patch.niche_label) ||
       existing?.niche_key ||
@@ -7853,6 +8270,10 @@ export async function upsertUserRadarProfile(
       (typeof patch.niche_label === 'string' && patch.niche_label.trim()) ||
       existing?.niche_label ||
       '',
+    niche_signature:
+      patch.niche_signature !== undefined
+        ? patch.niche_signature
+        : existing?.niche_signature ?? null,
     voice_summary:
       patch.voice_summary !== undefined
         ? patch.voice_summary
@@ -7874,12 +8295,15 @@ export async function upsertUserRadarProfile(
     updated_at: patch.updated_at || nowIso,
   };
 
-  radarProfileMemoryFallback.set(cleanUserId, merged);
+  radarProfileMemoryFallback.set(scopeKey, merged);
+  if (cleanProfileId === 'default') {
+    radarProfileMemoryFallback.set(cleanUserId, merged);
+  }
 
   try {
     const supabase = requireSupabase(deps);
     let payload: Array<Record<string, unknown>> = [{ ...(merged as unknown as Record<string, unknown>) }];
-    for (let attempt = 0; attempt < 6; attempt++) {
+    for (let attempt = 0; attempt < 8; attempt++) {
       const { error } = await supabase
         .from('user_radar_profiles')
         .upsert(payload[0], { onConflict: 'user_id' });
@@ -7959,14 +8383,26 @@ export async function getNicheScoutCooldownStatus(
 
 export async function getUserRadarStatus(
   userId: string,
-  deps?: ReelsServiceDependencies
+  deps?: ReelsServiceDependencies,
+  opts?: {
+    profileId?: string | null;
+    nicheKey?: string | null;
+    nicheSignature?: string | null;
+  }
 ): Promise<UserRadarStatusResult> {
-  const profile = await getUserRadarProfile(userId, deps);
+  const cleanProfileId = String(opts?.profileId || '').trim() || 'default';
+  const profile = await getUserRadarProfile(userId, deps, {
+    profileId: cleanProfileId,
+    expectedNicheKey: opts?.nicheKey,
+    expectedNicheSignature: opts?.nicheSignature,
+  });
   if (!profile) {
     return {
       radarStatus: 'idle',
+      profileId: cleanProfileId,
       nicheKey: null,
       nicheLabel: null,
+      nicheSignature: opts?.nicheSignature ?? null,
       voiceSummary: null,
       interestTags: [],
       seededCount: 0,
@@ -7980,8 +8416,10 @@ export async function getUserRadarStatus(
   const cooldown = await getNicheScoutCooldownStatus(profile.niche_key, deps);
   return {
     radarStatus: profile.radar_status,
+    profileId: profile.profile_id || cleanProfileId,
     nicheKey: profile.niche_key || null,
     nicheLabel: profile.niche_label || null,
+    nicheSignature: profile.niche_signature ?? opts?.nicheSignature ?? null,
     voiceSummary: profile.voice_summary ?? null,
     interestTags: profile.interest_tags || [],
     seededCount: profile.radar_seeded_count || 0,
@@ -8166,6 +8604,10 @@ async function preCacheTopOutlierVideos(
 export async function bootstrapUserVideoRadar(
   params: {
     userId: string;
+    profileId?: string;
+    nicheSignature?: string;
+    secondaryNiches?: string[];
+    targetAudience?: string;
     nicheKey?: string;
     nicheLabel: string;
     interestTags?: string[];
@@ -8177,6 +8619,7 @@ export async function bootstrapUserVideoRadar(
   deps?: ReelsServiceDependencies
 ): Promise<RadarBootstrapResult> {
   const userId = String(params.userId || '').trim();
+  const profileId = String(params.profileId || '').trim() || 'default';
   const nicheLabel = String(params.nicheLabel || params.nicheKey || '').trim().slice(0, 90);
   const nicheKey = normalizeNicheKey(params.nicheKey || nicheLabel);
   if (!nicheKey) {
@@ -8184,6 +8627,21 @@ export async function bootstrapUserVideoRadar(
   }
   const interestTags = normalizeInterestTagsList(params.interestTags, 6);
   const effectiveTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
+  const effectiveSignature =
+    String(params.nicheSignature || '').trim() ||
+    computeRadarNicheSignature({
+      primaryNiche: nicheLabel || nicheKey,
+      secondaryNiches: params.secondaryNiches,
+      targetAudience: params.targetAudience,
+      language: effectiveTargetLanguage,
+    });
+  if (userId) {
+    invalidateForYouFeedCache({ userId, profileId });
+    lastProfileNicheSignatureMap.set(
+      normalizeRadarProfileScopeKey(userId, profileId),
+      effectiveSignature
+    );
+  }
   const supabase = requireSupabase(deps);
   const nowMs = (deps?.nowMs ?? Date.now)();
   const nowIso = new Date(nowMs).toISOString();
@@ -8209,8 +8667,10 @@ export async function bootstrapUserVideoRadar(
       await upsertUserRadarProfile(
         {
           user_id: userId,
+          profile_id: profileId,
           niche_key: nicheKey,
           niche_label: nicheLabel || nicheKey,
+          niche_signature: effectiveSignature,
           ...(params.voiceSummary !== undefined ? { voice_summary: params.voiceSummary } : {}),
           interest_tags: interestTags,
           radar_status: 'ready',
@@ -8228,6 +8688,7 @@ export async function bootstrapUserVideoRadar(
       count: matchingDbReels.length,
       nicheKey,
       nicheLabel: nicheLabel || nicheKey,
+      nicheSignature: effectiveSignature,
       interestTags,
       creditsUsed: 0,
       linkedCreatorsCount,
@@ -8255,8 +8716,10 @@ export async function bootstrapUserVideoRadar(
       await upsertUserRadarProfile(
         {
           user_id: userId,
+          profile_id: profileId,
           niche_key: nicheKey,
           niche_label: nicheLabel || existingLog?.niche_label || nicheKey,
+          niche_signature: effectiveSignature,
           ...(params.voiceSummary !== undefined ? { voice_summary: params.voiceSummary } : {}),
           interest_tags: interestTags,
           radar_status: 'ready',
@@ -8274,6 +8737,7 @@ export async function bootstrapUserVideoRadar(
       count: matchingDbReels.length,
       nicheKey,
       nicheLabel: nicheLabel || existingLog?.niche_label || nicheKey,
+      nicheSignature: effectiveSignature,
       interestTags,
       creditsUsed: 0,
       linkedCreatorsCount,
@@ -8286,8 +8750,10 @@ export async function bootstrapUserVideoRadar(
     await upsertUserRadarProfile(
       {
         user_id: userId,
+        profile_id: profileId,
         niche_key: nicheKey,
         niche_label: nicheLabel || nicheKey,
+        niche_signature: effectiveSignature,
         ...(params.voiceSummary !== undefined ? { voice_summary: params.voiceSummary } : {}),
         interest_tags: interestTags,
         radar_status: 'seeding',
@@ -8329,8 +8795,10 @@ export async function bootstrapUserVideoRadar(
       await upsertUserRadarProfile(
         {
           user_id: userId,
+          profile_id: profileId,
           niche_key: nicheKey,
           niche_label: nicheLabel || nicheKey,
+          niche_signature: effectiveSignature,
           ...(params.voiceSummary !== undefined ? { voice_summary: params.voiceSummary } : {}),
           interest_tags: interestTags,
           radar_status: finalStatus,
@@ -8341,6 +8809,7 @@ export async function bootstrapUserVideoRadar(
         },
         deps
       );
+      invalidateForYouFeedCache({ userId, profileId });
     }
 
     return {
@@ -8349,6 +8818,7 @@ export async function bootstrapUserVideoRadar(
       count: effectiveCount,
       nicheKey,
       nicheLabel: nicheLabel || nicheKey,
+      nicheSignature: effectiveSignature,
       interestTags,
       creditsUsed: seedOutcome.creditsUsed,
       linkedCreatorsCount,
@@ -8429,6 +8899,7 @@ export async function bootstrapUserVideoRadar(
     count: matchingDbReels.length,
     nicheKey,
     nicheLabel: nicheLabel || nicheKey,
+    nicheSignature: effectiveSignature,
     interestTags,
     creditsUsed: 0,
     linkedCreatorsCount: 0,
@@ -8571,6 +9042,7 @@ export async function recordReelImpressions(
   });
 
   if (!supabase) {
+    invalidateForYouFeedCache({ userId: cleanUserId });
     return { ok: true, count: rowsToUpsert.length, storage: 'memory-fallback' };
   }
 
@@ -8581,13 +9053,16 @@ export async function recordReelImpressions(
 
     if (error) {
       if (isMissingImpressionsTableError(error)) {
+        invalidateForYouFeedCache({ userId: cleanUserId });
         return { ok: true, count: rowsToUpsert.length, storage: 'memory-fallback' };
       }
       throw new Error(`Supabase upsert user_reel_impressions failed: ${error.message}`);
     }
+    invalidateForYouFeedCache({ userId: cleanUserId });
     return { ok: true, count: rowsToUpsert.length, storage: 'supabase' };
   } catch (err) {
     if (isMissingImpressionsTableError(err)) {
+      invalidateForYouFeedCache({ userId: cleanUserId });
       return { ok: true, count: rowsToUpsert.length, storage: 'memory-fallback' };
     }
     throw err;

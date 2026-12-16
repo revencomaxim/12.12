@@ -248,3 +248,160 @@ export async function loadDopplerSecrets(
     return errResult;
   }
 }
+
+export interface RefreshDopplerOptions {
+  env?: Record<string, string | undefined>;
+  fetchFn?: typeof fetch;
+  timeoutMs?: number;
+  silent?: boolean;
+  keyFilter?: (key: string) => boolean;
+  overwriteExisting?: boolean;
+  pruneMissingMatchingFilter?: boolean;
+}
+
+export interface RefreshDopplerResult {
+  status: DopplerLoadStatus;
+  secrets: Record<string, string>;
+  updatedCount: number;
+  prunedCount: number;
+  error?: string | null;
+}
+
+/**
+ * Runtime Doppler refresh helper that fetches current secrets from Doppler without touching `.env`
+ * and optionally overwrites/prunes a filtered subset (e.g., ScrapeCreators key rotation).
+ */
+export async function refreshDopplerSecrets(
+  options?: RefreshDopplerOptions
+): Promise<RefreshDopplerResult> {
+  const targetEnv: Record<string, string | undefined> =
+    options?.env ?? (process.env as Record<string, string | undefined>);
+  const useDefaultEnv = options?.env === undefined;
+  const token = targetEnv.DOPPLER_TOKEN?.trim() || '';
+
+  if (!token) {
+    return {
+      status: 'skipped',
+      secrets: {},
+      updatedCount: 0,
+      prunedCount: 0,
+      error: null,
+    };
+  }
+
+  const fetchImpl = options?.fetchFn ?? fetch;
+  const timeoutMs =
+    typeof options?.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? Math.max(500, Math.round(options.timeoutMs))
+      : 5000;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetchImpl(DOPPLER_DOWNLOAD_URL, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const msg = `Doppler returned HTTP ${response.status}`;
+      if (!options?.silent) {
+        console.warn(`[Doppler] ${msg}.`);
+      }
+      return {
+        status: 'error',
+        secrets: {},
+        updatedCount: 0,
+        prunedCount: 0,
+        error: msg,
+      };
+    }
+
+    const parsed = (await response.json().catch(() => null)) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      const msg = 'Doppler returned an unexpected payload.';
+      if (!options?.silent) {
+        console.warn(`[Doppler] ${msg}`);
+      }
+      return {
+        status: 'error',
+        secrets: {},
+        updatedCount: 0,
+        prunedCount: 0,
+        error: msg,
+      };
+    }
+
+    const secrets: Record<string, string> = {};
+    for (const [key, rawValue] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!key || DOPPLER_METADATA_KEYS.has(key)) continue;
+      if (
+        typeof rawValue !== 'string' &&
+        typeof rawValue !== 'number' &&
+        typeof rawValue !== 'boolean'
+      ) {
+        continue;
+      }
+      const value = String(rawValue).trim();
+      if (!value || isPlaceholderEnvValue(value)) continue;
+      if (useDefaultEnv) {
+        latestDopplerSecrets.set(key, value);
+      }
+      if (!options?.keyFilter || options.keyFilter(key)) {
+        secrets[key] = value;
+      }
+    }
+
+    let prunedCount = 0;
+    if (options?.pruneMissingMatchingFilter && options?.keyFilter) {
+      for (const existingKey of Object.keys(targetEnv)) {
+        if (!options.keyFilter(existingKey)) continue;
+        if (!(existingKey in secrets)) {
+          delete targetEnv[existingKey];
+          prunedCount += 1;
+        }
+      }
+    }
+
+    let updatedCount = 0;
+    for (const [key, value] of Object.entries(secrets)) {
+      const shouldSet = options?.overwriteExisting
+        ? targetEnv[key] !== value
+        : !targetEnv[key] || isPlaceholderEnvValue(targetEnv[key]);
+      if (shouldSet) {
+        targetEnv[key] = value;
+        updatedCount += 1;
+      }
+    }
+
+    return {
+      status: 'loaded',
+      secrets,
+      updatedCount,
+      prunedCount,
+      error: null,
+    };
+  } catch (err) {
+    const safeMsg = redactSecretSubstrings(
+      err instanceof Error ? err.message : String(err || 'Request failed'),
+      token
+    );
+    if (!options?.silent) {
+      console.warn(`[Doppler] Runtime refresh failed: ${safeMsg}`);
+    }
+    return {
+      status: 'error',
+      secrets: {},
+      updatedCount: 0,
+      prunedCount: 0,
+      error: safeMsg,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}

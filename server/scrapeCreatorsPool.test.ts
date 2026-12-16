@@ -5,8 +5,10 @@ import {
   discoverKeysFromEnv,
   EXHAUSTED_DOPPLER_THROTTLE_MS,
   maskScrapeCreatorsKey,
+  SCRAPECREATORS_CREDIT_BALANCE_PATH,
   ScrapeCreatorsKeyPool,
   ScrapeCreatorsNotConfiguredError,
+  SYNC_INTERVAL_MS,
 } from './scrapeCreatorsPool.ts';
 import { normalizeSystemHealthSnapshot } from '../src/utils/systemHealthUtils.ts';
 
@@ -498,6 +500,196 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
         ['SCRAPECREATORS_API_KEY_3', '****3333', 'active'],
       ]
     );
+  });
+
+  it('loads multiple Doppler keys on boot (totalKeys > 1), refreshes lazily after 15m TTL, and falls back to env on error', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY: 'sc_boot_only_1111',
+      DOPPLER_TOKEN: 'dp.st.dev.bootToken1234',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    let now = 1_700_000_000_000;
+    let dopplerStage = 1;
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('https://api.doppler.com/')) {
+        if (dopplerStage === 1) {
+          return jsonResponse(
+            {
+              SCRAPECREATORS_API_KEY: 'sc_boot_only_1111',
+              SCRAPECREATORS_API_KEY_2: 'sc_boot_two_2222',
+              SCRAPECREATORS_API_KEY_FREE_3: 'sc_boot_free_3333',
+              SCRAPECREATORS_API_KEYS: 'sc_boot_list_4444',
+            },
+            200
+          );
+        }
+        if (dopplerStage === 2) {
+          return jsonResponse({ error: 'Doppler temporarily down' }, 503);
+        }
+        return jsonResponse(
+          {
+            SCRAPECREATORS_API_KEY: 'sc_boot_only_1111',
+            SCRAPECREATORS_API_KEY_2: 'sc_boot_two_2222',
+            SCRAPECREATORS_API_KEY_FREE_3: 'sc_boot_free_3333',
+            SCRAPECREATORS_API_KEYS: 'sc_boot_list_4444, sc_boot_five_5555',
+          },
+          200
+        );
+      }
+
+      if (url.includes(SCRAPECREATORS_CREDIT_BALANCE_PATH)) {
+        const key = new Headers(init?.headers).get('x-api-key');
+        if (key === 'sc_boot_list_4444') {
+          return jsonResponse({ success: true, creditCount: 0 }, 200);
+        }
+        return jsonResponse({ success: true, creditCount: 250 }, 200);
+      }
+
+      return jsonResponse({ items: [] }, 200);
+    };
+
+    const summaryBoot = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
+    assert.equal(summaryBoot.totalKeys, 4);
+    assert.equal(summaryBoot.activeKeys, 3);
+    assert.equal(summaryBoot.exhaustedKeys, 1);
+
+    // 5 minutes later (< 15m TTL): no redundant Doppler call
+    now += 5 * 60 * 1000;
+    dopplerStage = 2;
+    const summaryCached = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
+    assert.equal(summaryCached.totalKeys, 4);
+
+    // Past 15m TTL while Doppler temporarily errors: falls back cleanly to process.env keys
+    now += SYNC_INTERVAL_MS;
+    const summaryFallback = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
+    assert.equal(summaryFallback.totalKeys, 4);
+    assert.equal(summaryFallback.activeKeys, 3);
+
+    // Next TTL window succeeds and picks up Key 5
+    now += SYNC_INTERVAL_MS + 1_000;
+    dopplerStage = 3;
+    const summaryRefreshed = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
+    assert.equal(summaryRefreshed.totalKeys, 5);
+    assert.equal(summaryRefreshed.activeKeys, 4);
+  });
+
+  it('shares ONE single-flight Doppler sync across concurrent 402 failures without stampeding', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_1: 'sc_conc_dead_1111',
+      DOPPLER_TOKEN: 'dp.st.dev.concToken',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    let dopplerCalls = 0;
+    const now = 1_700_000_000_000;
+
+    let releaseDopplerGate!: () => void;
+    const dopplerGate = new Promise<void>((resolve) => {
+      releaseDopplerGate = resolve;
+    });
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('https://api.doppler.com/')) {
+        dopplerCalls += 1;
+        await dopplerGate;
+        return jsonResponse(
+          {
+            SCRAPECREATORS_API_KEY_1: 'sc_conc_dead_1111',
+            SCRAPECREATORS_API_KEY_3: 'sc_conc_fresh_3333',
+          },
+          200
+        );
+      }
+
+      const apiKey = new Headers(init?.headers).get('x-api-key');
+      if (url.includes(SCRAPECREATORS_CREDIT_BALANCE_PATH)) {
+        if (apiKey === 'sc_conc_dead_1111') return jsonResponse({ creditCount: 0 }, 200);
+        return jsonResponse({ creditCount: 500 }, 200);
+      }
+
+      if (apiKey === 'sc_conc_dead_1111') {
+        return jsonResponse({ message: 'Payment required: out of credits' }, 402);
+      }
+      if (apiKey === 'sc_conc_fresh_3333') {
+        return jsonResponse({ items: [{ code: 'SharedSuccess' }] }, 200);
+      }
+      return jsonResponse({ message: 'Unexpected key' }, 500);
+    };
+
+    const reqA = pool.fetch('/v1/instagram/user/reels?handle=alpha', {
+      fetchImpl: mockFetch,
+      nowMs: () => now,
+    });
+    const reqB = pool.fetch('/v1/instagram/user/reels?handle=beta', {
+      fetchImpl: mockFetch,
+      nowMs: () => now,
+    });
+    const reqC = pool.fetch('/v1/instagram/user/reels?handle=gamma', {
+      fetchImpl: mockFetch,
+      nowMs: () => now,
+    });
+
+    // Allow all 3 concurrent calls to fail 402 on Key 1 and queue behind the single-flight Doppler sync
+    await new Promise((r) => setTimeout(r, 25));
+    releaseDopplerGate();
+
+    const [resA, resB, resC] = await Promise.all([reqA, reqB, reqC]);
+    assert.equal(resA.status, 200);
+    assert.equal(resB.status, 200);
+    assert.equal(resC.status, 200);
+    assert.equal(dopplerCalls, 1, 'Concurrent 402 failures must share exactly ONE Doppler sync call');
+
+    const summary = pool.getSummary(undefined, now);
+    assert.equal(summary.totalKeys, 2);
+    assert.equal(summary.activeKeys, 1);
+    assert.equal(summary.exhaustedKeys, 1);
+    assert.ok(summary.keys[0]?.exhaustedAt);
+  });
+
+  it('keeps keys with 0 remaining credits marked exhausted across Doppler syncs and Sync Keys resets', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_1: 'sc_zero_credit_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_funded_key_2222',
+      DOPPLER_TOKEN: 'dp.st.dev.creditGuardToken',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('https://api.doppler.com/')) {
+        return jsonResponse(
+          {
+            SCRAPECREATORS_API_KEY_1: 'sc_zero_credit_1111',
+            SCRAPECREATORS_API_KEY_2: 'sc_funded_key_2222',
+          },
+          200
+        );
+      }
+      const key = new Headers(init?.headers).get('x-api-key');
+      if (url.includes(SCRAPECREATORS_CREDIT_BALANCE_PATH)) {
+        if (key === 'sc_zero_credit_1111') {
+          return jsonResponse({ success: true, creditCount: 0, message: '0 credits remaining' }, 200);
+        }
+        return jsonResponse({ success: true, creditCount: 412, message: '412 credits remaining' }, 200);
+      }
+      return jsonResponse({ ok: true }, 200);
+    };
+
+    const syncRes = await pool.syncFromDoppler({
+      force: true,
+      resetExhausted: true,
+      fetchImpl: mockFetch,
+    });
+
+    assert.equal(syncRes.syncedFromDoppler, true);
+    assert.equal(syncRes.resetCount, 0);
+    assert.equal(syncRes.summary.totalKeys, 2);
+    assert.equal(syncRes.summary.activeKeys, 1);
+    assert.equal(syncRes.summary.exhaustedKeys, 1);
+    assert.equal(syncRes.summary.keys[0]?.status, 'exhausted');
+    assert.equal(syncRes.summary.keys[1]?.status, 'active');
   });
 });
 

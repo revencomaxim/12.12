@@ -75,6 +75,7 @@ import {
 } from '../types/reelsFeed';
 
 import { buildProfileStorageKey } from '../utils/scopedStorage';
+import { computeRadarNicheSignature } from '../utils/videoRadarNicheUtils';
 import type { CreatorProfileRadarSnapshot } from '../types/creatorPersonalization';
 
 const FEED_PAGE_SIZE = 16;
@@ -102,6 +103,9 @@ interface ReelsResearchFeedViewProps {
   activeProfileId?: string;
   activeProfileHandle?: string;
   activeProfileRadar?: CreatorProfileRadarSnapshot | null;
+  secondaryNiches?: string[];
+  targetAudience?: string;
+  nicheSignature?: string;
   contentOutputLanguage?: string;
   initialReelShortcode?: string | null;
   onConsumeInitialReelShortcode?: () => void;
@@ -224,6 +228,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   activeProfileId = 'default',
   activeProfileHandle = '',
   activeProfileRadar = null,
+  secondaryNiches = [],
+  targetAudience = '',
+  nicheSignature = '',
   contentOutputLanguage = 'English',
   initialReelShortcode = null,
   onConsumeInitialReelShortcode,
@@ -251,23 +258,55 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   );
   const [statusStripDismissed, setStatusStripDismissed] = useState(false);
 
-  // Single canonical active-profile niche & keyword snapshot (never bleeds Profile 1 radarStatus into Profile 2)
+  // Single canonical active-profile niche, pillar, audience & signature snapshot
+  // Prefer edited Creator DNA `defaultNicheLabel` over cached `activeProfileRadar.nicheLabel` so edits reflect immediately.
   const canonicalProfileNiche = (
-    activeProfileRadar?.nicheLabel ||
     defaultNicheLabel ||
+    activeProfileRadar?.nicheLabel ||
     ''
   ).trim();
+  const normalizedSecondaryNiches = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (Array.isArray(secondaryNiches) ? secondaryNiches : [])
+            .map((s) => String(s || '').trim())
+            .filter(Boolean)
+        )
+      ).slice(0, 3),
+    [secondaryNiches]
+  );
+  const normalizedTargetAudience = String(targetAudience || '').trim();
+  const activeNicheSignature = useMemo(() => {
+    const explicit = String(nicheSignature || '').trim();
+    if (explicit) return explicit;
+    return computeRadarNicheSignature({
+      primaryNiche: canonicalProfileNiche,
+      secondaryNiches: normalizedSecondaryNiches,
+      targetAudience: normalizedTargetAudience,
+      language: effectiveTargetLanguage,
+    });
+  }, [
+    nicheSignature,
+    canonicalProfileNiche,
+    normalizedSecondaryNiches,
+    normalizedTargetAudience,
+    effectiveTargetLanguage,
+  ]);
   const canonicalProfileHandle = (activeProfileHandle || '').replace(/^@+/, '').trim();
   const canonicalProfileKeywords = useMemo(() => {
     const terms: string[] = [];
     if (canonicalProfileNiche) terms.push(canonicalProfileNiche);
+    for (const sec of normalizedSecondaryNiches) {
+      if (sec) terms.push(sec);
+    }
     if (Array.isArray(activeProfileRadar?.interestTags)) {
       for (const tag of activeProfileRadar.interestTags) {
         if (typeof tag === 'string' && tag.trim()) terms.push(tag.trim());
       }
     }
     return Array.from(new Set(terms));
-  }, [canonicalProfileNiche, activeProfileRadar]);
+  }, [canonicalProfileNiche, normalizedSecondaryNiches, activeProfileRadar]);
 
   const [sessionSeed, setSessionSeed] = useState<string>(() =>
     Math.random().toString(36).slice(2, 10)
@@ -317,6 +356,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [creators, setCreators] = useState<GlobalCreatorItem[]>([]);
   const [trackedHandles, setTrackedHandles] = useState<string[]>([]);
   const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
+  const [isAdaptingNiche, setIsAdaptingNiche] = useState<boolean>(false);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [backendUnconfigured, setBackendUnconfigured] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -381,6 +421,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   } | null>(null);
   const feedAbortControllerRef = useRef<AbortController | null>(null);
   const feedRequestIdRef = useRef<number>(0);
+  const radarStatusRequestIdRef = useRef<number>(0);
   const searchAbortControllerRef = useRef<AbortController | null>(null);
   const searchRequestIdRef = useRef<number>(0);
   const universalQueryRef = useRef<string>(universalQuery);
@@ -598,26 +639,56 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [trainedShortcodes, setTrainedShortcodes] = useState<Record<string, boolean>>({});
   const [trainingShortcodes, setTrainingShortcodes] = useState<Record<string, boolean>>({});
 
-  // Strictly invalidate prior profile's VideoRadar feed cache, saved topics, trained state, and active niche on (userId, activeProfileId) switch
+  // Strictly abort in-flight requests, clear stale cards, and invalidate cache on (userId, activeProfileId) switch OR Creator DNA nicheSignature edit
   const lastProfileScopeRef = useRef<string>(`${userId}:${activeProfileId}`);
+  const lastNicheSignatureRef = useRef<string>(activeNicheSignature);
   useEffect(() => {
     const nextScope = `${userId}:${activeProfileId}`;
-    if (lastProfileScopeRef.current === nextScope) return;
+    const scopeChanged = lastProfileScopeRef.current !== nextScope;
+    const signatureChanged = lastNicheSignatureRef.current !== activeNicheSignature;
+    if (!scopeChanged && !signatureChanged) return;
+
     lastProfileScopeRef.current = nextScope;
+    lastNicheSignatureRef.current = activeNicheSignature;
+
+    feedAbortControllerRef.current?.abort();
+    searchAbortControllerRef.current?.abort();
+    feedRequestIdRef.current += 1;
+    searchRequestIdRef.current += 1;
+    pendingSearchFetchOptsRef.current = null;
     inFlightFeedRef.current = null;
     lastCompletedFeedRef.current = null;
-    const scopedTopics = loadSavedTopics(userId, activeProfileId);
-    setSavedTopics(scopedTopics);
-    setTrainedShortcodes({});
-    setTrainingShortcodes({});
-    setRadarStatus(null);
+
+    reelsRef.current = [];
     setReels([]);
+    setTotalMatching(0);
+    setNextDbOffset(0);
+    setHasMoreLocal(false);
+    setUnseenRemaining(null);
+    setPlayingReelId(null);
+    setRadarStatus(null);
+    setFeedError(null);
+    setMatchedCreators([]);
+    setActiveSearchQuery(null);
+    setActiveSearchMeta(null);
+    setActiveMode('feed');
+    setIsAdaptingNiche(true);
+    setIsLoadingInitial(true);
+
+    if (scopeChanged) {
+      const scopedTopics = loadSavedTopics(userId, activeProfileId);
+      setSavedTopics(scopedTopics);
+      setTrainedShortcodes({});
+      setTrainingShortcodes({});
+      setSelectedChannels([]);
+    }
+
     setNicheScoutInput(canonicalProfileNiche);
     setActiveNicheLabel((prev) =>
       feedPerspective === 'for_you' ? canonicalProfileNiche : prev ? canonicalProfileNiche : ''
     );
     setSessionSeed(Math.random().toString(36).slice(2, 10));
-  }, [userId, activeProfileId, canonicalProfileNiche, feedPerspective]);
+  }, [userId, activeProfileId, activeNicheSignature, canonicalProfileNiche, feedPerspective]);
 
   // Hydrate personal-trained Reel shortcodes for the active (userId, activeProfileId)
   useEffect(() => {
@@ -682,10 +753,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }, [canonicalProfileNiche, feedPerspective, upsertSavedTopic]);
 
   const fetchRadarStatus = useCallback(async (): Promise<UserRadarStatusPayload | null> => {
+    const statusReqId = ++radarStatusRequestIdRef.current;
     try {
-      const res = await aiFetch('/api/radar/status');
-      if (!res.ok) return null;
+      const qs = new URLSearchParams();
+      if (activeProfileId) qs.set('profileId', activeProfileId);
+      const effectiveNiche = activeNicheLabel.trim() || canonicalProfileNiche;
+      const effectiveKey = normalizeNicheKey(effectiveNiche);
+      if (effectiveKey) qs.set('nicheKey', effectiveKey);
+      if (activeNicheSignature) qs.set('nicheSignature', activeNicheSignature);
+      const res = await aiFetch(`/api/radar/status?${qs.toString()}`);
+      if (!res.ok || radarStatusRequestIdRef.current !== statusReqId) return null;
       const data = (await res.json().catch(() => null)) as UserRadarStatusPayload | null;
+      if (radarStatusRequestIdRef.current !== statusReqId) return null;
       if (data && typeof data.radarStatus === 'string') {
         setRadarStatus(data);
         return data;
@@ -694,7 +773,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     } catch {
       return null;
     }
-  }, []);
+  }, [activeProfileId, activeNicheLabel, canonicalProfileNiche, activeNicheSignature]);
 
   const buildFeedQueryParams = useCallback(
     (offsetVal: number, limitVal: number = FEED_PAGE_SIZE) => {
@@ -702,6 +781,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       qs.set('tab', activeTab);
       if (activeProfileId) {
         qs.set('profileId', activeProfileId);
+      }
+      if (activeNicheSignature) {
+        qs.set('nicheSignature', activeNicheSignature);
+      }
+      if (canonicalProfileNiche) {
+        qs.set('primaryNiche', canonicalProfileNiche);
+      }
+      if (normalizedSecondaryNiches.length > 0) {
+        qs.set('secondaryNiches', normalizedSecondaryNiches.join(','));
+      }
+      if (normalizedTargetAudience) {
+        qs.set('targetAudience', normalizedTargetAudience.slice(0, 240));
       }
       if (canonicalProfileHandle) {
         qs.set('username', canonicalProfileHandle);
@@ -717,7 +808,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               [
                 activeNicheLabel.trim(),
                 ...canonicalProfileKeywords,
-                ...savedTopicsRef.current.slice(0, 3).map((t) => t.label.trim()),
               ].filter(Boolean)
             )
           );
@@ -726,9 +816,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           }
         }
       }
-      if (activeTab === 'all' && activeNicheLabel.trim()) {
-        const canonicalKey = normalizeNicheKey(activeNicheLabel);
-        if (canonicalKey) qs.set('nicheKey', canonicalKey);
+      if (activeTab === 'all') {
+        const targetNicheForKey =
+          feedPerspective === 'for_you'
+            ? activeNicheLabel.trim() || canonicalProfileNiche
+            : activeNicheLabel.trim();
+        if (targetNicheForKey) {
+          const canonicalKey = normalizeNicheKey(targetNicheForKey);
+          if (canonicalKey) qs.set('nicheKey', canonicalKey);
+        }
       }
       if (selectedChannels.length > 0) qs.set('channels', selectedChannels.join(','));
       if (minOutlier.trim()) qs.set('minOutlier', minOutlier.trim());
@@ -757,6 +853,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     [
       activeTab,
       activeProfileId,
+      activeNicheSignature,
+      canonicalProfileNiche,
+      normalizedSecondaryNiches,
+      normalizedTargetAudience,
       canonicalProfileHandle,
       canonicalProfileKeywords,
       feedPerspective,
@@ -932,6 +1032,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           }
           if (feedRequestIdRef.current === reqId) {
             setIsLoadingInitial(false);
+            setIsAdaptingNiche(false);
           }
         }
       })();
@@ -2284,6 +2385,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          profileId: activeProfileId || 'default',
+          nicheSignature: computeRadarNicheSignature({
+            primaryNiche: label,
+            secondaryNiches: normalizedSecondaryNiches,
+            targetAudience: normalizedTargetAudience,
+            language: effectiveTargetLanguage,
+          }),
+          secondaryNiches: normalizedSecondaryNiches,
+          targetAudience: normalizedTargetAudience,
           nicheLabel: label,
           nicheKey: key,
           language: effectiveTargetLanguage,
@@ -3525,6 +3635,23 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             >
               <X className="h-3.5 w-3.5" />
             </button>
+          </div>
+        )}
+
+        {/* Clean Adapting State Banner on Profile Switch or Creator DNA Niche Change */}
+        {isAdaptingNiche && isLoadingInitial && (
+          <div
+            data-testid="videoradar-adapting-banner"
+            className="flex items-center gap-2.5 rounded-[10px] border border-[#E89D3C]/35 bg-[#1C140A]/75 px-3.5 py-2.5 text-[12px] text-[#FDE3C2]"
+          >
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C] shrink-0" />
+            <span className="truncate">
+              Adapting VideoRadar to{' '}
+              <strong className="text-[#F8FAFC] font-semibold">
+                {canonicalProfileNiche || activeTopicDisplay || 'your profile'}
+              </strong>
+              ...
+            </span>
           </div>
         )}
 

@@ -1,18 +1,21 @@
-export const SCRAPECREATORS_BASE_URL = 'https://api.scrapecreators.com';
-const DOPPLER_DOWNLOAD_URL =
-  'https://api.doppler.com/v3/configs/config/secrets/download?format=json';
+import { refreshDopplerSecrets } from './loadDoppler.ts';
 
-export const SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5-minute periodic/lazy Doppler refresh
+export const SCRAPECREATORS_BASE_URL = 'https://api.scrapecreators.com';
+export const SCRAPECREATORS_CREDIT_BALANCE_PATH = '/v1/account/credit-balance';
+
+export const SYNC_INTERVAL_MS = 15 * 60 * 1000; // 15-minute lazy Doppler TTL refresh
 export const EXHAUSTED_DOPPLER_THROTTLE_MS = 60 * 1000; // Max 1 on-demand Doppler check per 60s when all keys exhausted
 export const EXHAUSTED_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6-hour cooldown on exhausted/invalid keys (resettable via Sync Keys)
 export const RATE_LIMIT_DEFAULT_COOLDOWN_MS = 60 * 1000; // 60s default rate-limit cooldown
 export const RATE_LIMIT_MIN_COOLDOWN_MS = 15 * 1000;
 export const RATE_LIMIT_MAX_COOLDOWN_MS = 300 * 1000;
 export const DOPPLER_SYNC_TIMEOUT_MS = 5_000;
+export const CREDIT_CHECK_TIMEOUT_MS = 3_500;
 
 export const SCRAPECREATORS_SINGLE_KEY_ENV_PATTERN =
-  /^SCRAPECREATORS_API_KEY(_[A-Z0-9]+)?$/i;
+  /^SCRAPECREATORS_(?:API_)?KEY([0-9]+|_[A-Z0-9_]+)?$/i;
 export const SCRAPECREATORS_LIST_ENV_KEY = 'SCRAPECREATORS_API_KEYS';
+export const SCRAPECREATORS_LIST_ENV_PATTERN = /^SCRAPECREATORS_(?:API_)?KEYS$/i;
 
 const CREDIT_EXHAUSTION_TEXT_PATTERN =
   /out of credits|no credits|zero credits|insufficient credits|credits?\s+exhausted|credit\s+limit|quota\s+exceeded|rate\s+quota|monthly\s+.*limit\s+exceeded|limit\s+exceeded|payment\s+required|invalid\s+(api\s*)?key|api\s*key.*(invalid|expired|revoked|missing|unauthorized)|unauthorized\s+api\s*key|account\s+suspended|subscription\s+expired|plan\s+expired/i;
@@ -32,6 +35,7 @@ export interface MaskedScrapeCreatorsKeyMetrics {
   successCount: number;
   failCount: number;
   lastUsedAt: string | null;
+  exhaustedAt?: string | null;
   cooldownUntil: string | null;
   lastError: string | null;
 }
@@ -56,6 +60,13 @@ interface InternalPoolKeyEntry {
   exhaustedAt: string | null;
   cooldownUntil: number | null;
   lastError: string | null;
+}
+
+interface CreditVerificationResult {
+  checked: boolean;
+  hasCredits: boolean;
+  creditCount: number | null;
+  reason: string | null;
 }
 
 export class AllScrapeCreatorsKeysExhaustedError extends Error {
@@ -96,6 +107,13 @@ function isPlaceholderSecretValue(raw: string | undefined): boolean {
   return /^<[^>]+>$/.test(trimmed);
 }
 
+export function isScrapeCreatorsEnvKeyName(envName: string): boolean {
+  return (
+    SCRAPECREATORS_SINGLE_KEY_ENV_PATTERN.test(envName) ||
+    SCRAPECREATORS_LIST_ENV_PATTERN.test(envName)
+  );
+}
+
 /**
  * Strictly masks an API key to `****<last4>` so raw secrets are never logged or returned.
  */
@@ -123,15 +141,17 @@ function compareEnvKeyNames(a: string, b: string): number {
   const ub = b.toUpperCase();
   if (ua === 'SCRAPECREATORS_API_KEY' && ub !== 'SCRAPECREATORS_API_KEY') return -1;
   if (ub === 'SCRAPECREATORS_API_KEY' && ua !== 'SCRAPECREATORS_API_KEY') return 1;
-  if (ua === SCRAPECREATORS_LIST_ENV_KEY && ub !== SCRAPECREATORS_LIST_ENV_KEY) return 1;
-  if (ub === SCRAPECREATORS_LIST_ENV_KEY && ua !== SCRAPECREATORS_LIST_ENV_KEY) return -1;
+  const aIsList = SCRAPECREATORS_LIST_ENV_PATTERN.test(ua);
+  const bIsList = SCRAPECREATORS_LIST_ENV_PATTERN.test(ub);
+  if (aIsList && !bIsList) return 1;
+  if (bIsList && !aIsList) return -1;
   return ua.localeCompare(ub, undefined, { numeric: true });
 }
 
 /**
  * Automatically discovers and deduplicates EVERY ScrapeCreators key present in `envObj`:
- * - Single/numbered/named env vars matching `/^SCRAPECREATORS_API_KEY(_[A-Z0-9]+)?$/i`
- * - Comma-, semicolon-, or newline-separated lists in `SCRAPECREATORS_API_KEYS`
+ * - Single/numbered/named env vars matching `/^SCRAPECREATORS_(?:API_)?KEY([0-9]+|_[A-Z0-9_]+)?$/i`
+ * - Comma-, semicolon-, or newline-separated lists in `SCRAPECREATORS_API_KEYS` (or any single key containing separators)
  */
 export function discoverKeysFromEnv(
   envObj: Record<string, string | undefined> = process.env
@@ -148,15 +168,35 @@ export function discoverKeysFromEnv(
     if (typeof rawVal !== 'string' || !rawVal.trim()) continue;
 
     if (SCRAPECREATORS_SINGLE_KEY_ENV_PATTERN.test(name)) {
-      const cleaned = rawVal.trim();
-      if (isPlaceholderSecretValue(cleaned) || seenKeyValues.has(cleaned)) continue;
-      seenKeyValues.add(cleaned);
-      discovered.push({
-        label: name.toUpperCase(),
-        key: cleaned,
-        maskedKey: maskScrapeCreatorsKey(cleaned),
-      });
-    } else if (name.toUpperCase() === SCRAPECREATORS_LIST_ENV_KEY) {
+      const upperName = name.toUpperCase();
+      if (/[,;\r\n]/.test(rawVal)) {
+        const parts = rawVal
+          .split(/[,;\r\n]+/)
+          .map((part) => part.trim())
+          .filter((part) => Boolean(part) && !isPlaceholderSecretValue(part));
+        let idx = 0;
+        for (const part of parts) {
+          idx += 1;
+          if (seenKeyValues.has(part)) continue;
+          seenKeyValues.add(part);
+          discovered.push({
+            label: parts.length === 1 ? upperName : `${upperName}_${idx}`,
+            key: part,
+            maskedKey: maskScrapeCreatorsKey(part),
+          });
+        }
+      } else {
+        const cleaned = rawVal.trim();
+        if (isPlaceholderSecretValue(cleaned) || seenKeyValues.has(cleaned)) continue;
+        seenKeyValues.add(cleaned);
+        discovered.push({
+          label: upperName,
+          key: cleaned,
+          maskedKey: maskScrapeCreatorsKey(cleaned),
+        });
+      }
+    } else if (SCRAPECREATORS_LIST_ENV_PATTERN.test(name)) {
+      const upperName = name.toUpperCase();
       const parts = rawVal
         .split(/[,;\r\n]+/)
         .map((part) => part.trim())
@@ -167,7 +207,7 @@ export function discoverKeysFromEnv(
         if (seenKeyValues.has(part)) continue;
         seenKeyValues.add(part);
         discovered.push({
-          label: `${SCRAPECREATORS_LIST_ENV_KEY}_${idx}`,
+          label: `${upperName}_${idx}`,
           key: part,
           maskedKey: maskScrapeCreatorsKey(part),
         });
@@ -241,6 +281,90 @@ function isCreditOrAuthFailureBody(bodyText: string): boolean {
   }
 
   return CREDIT_EXHAUSTION_TEXT_PATTERN.test(trimmed);
+}
+
+async function verifyKeyCreditsWithEndpoint(
+  rawKey: string,
+  fetchFn: typeof fetch,
+  keysToScrub: readonly string[]
+): Promise<CreditVerificationResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CREDIT_CHECK_TIMEOUT_MS);
+
+  try {
+    const resp = await fetchFn(`${SCRAPECREATORS_BASE_URL}${SCRAPECREATORS_CREDIT_BALANCE_PATH}`, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'x-api-key': rawKey,
+      },
+      signal: controller.signal,
+    });
+
+    const bodyText = await resp.text().catch(() => '');
+    const cleanReason = redactSecretsFromText(bodyText, keysToScrub);
+
+    if (resp.status === 401 || resp.status === 402 || resp.status === 403) {
+      return {
+        checked: true,
+        hasCredits: false,
+        creditCount: 0,
+        reason: cleanReason || `HTTP ${resp.status} (key exhausted or invalid)`,
+      };
+    }
+
+    if (resp.ok) {
+      try {
+        const parsed = bodyText ? (JSON.parse(bodyText) as Record<string, unknown>) : null;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const numericCandidates = [
+            parsed.creditCount,
+            parsed.credits_remaining,
+            parsed.credits,
+            parsed.remainingCredits,
+            parsed.balance,
+          ];
+          for (const candidate of numericCandidates) {
+            if (typeof candidate === 'number' && Number.isFinite(candidate)) {
+              if (candidate <= 0) {
+                return {
+                  checked: true,
+                  hasCredits: false,
+                  creditCount: candidate,
+                  reason: '0 remaining credits',
+                };
+              }
+              return {
+                checked: true,
+                hasCredits: true,
+                creditCount: candidate,
+                reason: null,
+              };
+            }
+          }
+
+          if (parsed.success === false && isCreditOrAuthFailureBody(bodyText)) {
+            return {
+              checked: true,
+              hasCredits: false,
+              creditCount: 0,
+              reason: cleanReason || 'Credits exhausted',
+            };
+          }
+        }
+      } catch {
+        // Non-JSON 200: fail open
+      }
+      return { checked: false, hasCredits: true, creditCount: null, reason: null };
+    }
+
+    // Any 404/429/5xx: fail open so transient issues never falsely deactivate healthy keys
+    return { checked: false, hasCredits: true, creditCount: null, reason: null };
+  } catch {
+    return { checked: false, hasCredits: true, creditCount: null, reason: null };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface ScrapeCreatorsPoolSyncResult {
@@ -381,6 +505,7 @@ export class ScrapeCreatorsKeyPool {
         successCount: entry.successCount,
         failCount: entry.failCount,
         lastUsedAt: entry.lastUsedAt,
+        ...(entry.exhaustedAt ? { exhaustedAt: entry.exhaustedAt } : {}),
         cooldownUntil: entry.cooldownUntil ? new Date(entry.cooldownUntil).toISOString() : null,
         lastError: entry.lastError,
       };
@@ -404,13 +529,14 @@ export class ScrapeCreatorsKeyPool {
   }
 
   /**
-   * Read-only Doppler refresh that strictly merges ONLY ScrapeCreators keys (`SCRAPECREATORS_API_KEY*`
-   * and `SCRAPECREATORS_API_KEYS`) into `targetEnv` and the live pool, pruning keys removed from Doppler
-   * and NEVER modifying `GEMINI_API_KEY` or any non-ScrapeCreators environment variable.
+   * Read-only Doppler refresh that strictly merges ONLY ScrapeCreators keys (`SCRAPECREATORS_*KEY*`)
+   * into `targetEnv` and the live pool, pruning keys removed from Doppler, verifying credit balance
+   * so 0-credit keys stay marked `exhausted`, and NEVER modifying non-ScrapeCreators env vars.
    */
   async syncFromDoppler(options?: {
     force?: boolean;
     resetExhausted?: boolean;
+    verifyCredits?: boolean;
     env?: Record<string, string | undefined>;
     fetchImpl?: typeof fetch;
     nowMs?: number;
@@ -419,18 +545,20 @@ export class ScrapeCreatorsKeyPool {
     const nowMs = options?.nowMs ?? Date.now();
     const force = options?.force === true;
     const resetExhausted = options?.resetExhausted === true;
+    const verifyCredits = options?.verifyCredits !== false;
 
-    if (!force && nowMs - this.lastDopplerSyncAttemptMs < SYNC_INTERVAL_MS) {
+    if (this.inFlightDopplerSync && !resetExhausted) {
+      return this.inFlightDopplerSync;
+    }
+
+    const hasAttemptedSync = this.lastDopplerSyncAttemptMs > 0;
+    if (!force && hasAttemptedSync && nowMs - this.lastDopplerSyncAttemptMs < SYNC_INTERVAL_MS) {
       const localDelta = this.syncFromEnv(targetEnv, { resetExhausted, nowMs });
       return {
         syncedFromDoppler: false,
         ...localDelta,
         summary: this.getSummary(undefined, nowMs),
       };
-    }
-
-    if (this.inFlightDopplerSync && !resetExhausted) {
-      return this.inFlightDopplerSync;
     }
 
     const runPromise = (async (): Promise<ScrapeCreatorsPoolSyncResult> => {
@@ -446,74 +574,83 @@ export class ScrapeCreatorsKeyPool {
       }
 
       const fetchFn = options?.fetchImpl ?? globalThis.fetch;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), DOPPLER_SYNC_TIMEOUT_MS);
 
       try {
-        const resp = await fetchFn(DOPPLER_DOWNLOAD_URL, {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${dopplerToken}`,
-            Accept: 'application/json',
-          },
-          signal: controller.signal,
+        const dopplerResult = await refreshDopplerSecrets({
+          env: targetEnv,
+          fetchFn,
+          timeoutMs: DOPPLER_SYNC_TIMEOUT_MS,
+          silent: true,
+          keyFilter: isScrapeCreatorsEnvKeyName,
+          overwriteExisting: true,
+          pruneMissingMatchingFilter: true,
         });
 
-        if (!resp.ok) {
+        if (dopplerResult.status !== 'loaded') {
           const localDelta = this.syncFromEnv(targetEnv, { resetExhausted, nowMs });
           return {
             syncedFromDoppler: false,
             ...localDelta,
             summary: this.getSummary(undefined, nowMs),
-            error: `Doppler returned HTTP ${resp.status}`,
+            error: dopplerResult.error ?? null,
           };
-        }
-
-        const parsed = (await resp.json().catch(() => null)) as unknown;
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          const localDelta = this.syncFromEnv(targetEnv, { resetExhausted, nowMs });
-          return {
-            syncedFromDoppler: false,
-            ...localDelta,
-            summary: this.getSummary(undefined, nowMs),
-            error: 'Doppler returned an unexpected payload.',
-          };
-        }
-
-        const dopplerMap = parsed as Record<string, unknown>;
-        const dopplerScrapeKeys = new Map<string, string>();
-
-        for (const [envName, rawVal] of Object.entries(dopplerMap)) {
-          const isSingle = SCRAPECREATORS_SINGLE_KEY_ENV_PATTERN.test(envName);
-          const isList = envName.toUpperCase() === SCRAPECREATORS_LIST_ENV_KEY;
-          if (!isSingle && !isList) continue;
-          if (typeof rawVal !== 'string') continue;
-          const cleaned = rawVal.trim();
-          if (!cleaned || isPlaceholderSecretValue(cleaned)) continue;
-          dopplerScrapeKeys.set(envName, cleaned);
-        }
-
-        // Prune removed ScrapeCreators keys from targetEnv ONLY if Doppler returned at least
-        // one ScrapeCreators key OR if targetEnv previously held keys that were deleted in Doppler.
-        // Never touch non-ScrapeCreators env vars (GEMINI_API_KEY, SUPABASE_*, R2_*, etc.).
-        for (const existingEnvName of Object.keys(targetEnv)) {
-          const isSingle = SCRAPECREATORS_SINGLE_KEY_ENV_PATTERN.test(existingEnvName);
-          const isList = existingEnvName.toUpperCase() === SCRAPECREATORS_LIST_ENV_KEY;
-          if (!isSingle && !isList) continue;
-          if (!dopplerScrapeKeys.has(existingEnvName)) {
-            delete targetEnv[existingEnvName];
-          }
-        }
-
-        for (const [envName, secretVal] of dopplerScrapeKeys.entries()) {
-          targetEnv[envName] = secretVal;
         }
 
         this.lastDopplerSyncAt = new Date(nowMs).toISOString();
-        const delta = this.syncFromEnv(targetEnv, { resetExhausted, nowMs });
+
+        // Discover added/pruned keys first WITHOUT blindly resurrecting previously exhausted keys
+        const preDelta = this.syncFromEnv(targetEnv, { resetExhausted: false, nowMs });
+        let resetCount = 0;
+
+        if (this.entries.length > 0) {
+          const allSecrets = [
+            ...this.entries.map((e) => e.key),
+            dopplerToken,
+          ];
+
+          if (verifyCredits) {
+            const entriesToCheck = this.entries.filter(
+              (entry) => entry.status !== 'exhausted' || resetExhausted
+            );
+            const results = await Promise.all(
+              entriesToCheck.map(async (entry) => ({
+                entry,
+                creditRes: await verifyKeyCreditsWithEndpoint(entry.key, fetchFn, allSecrets),
+              }))
+            );
+
+            for (const { entry, creditRes } of results) {
+              if (!creditRes.hasCredits) {
+                entry.status = 'exhausted';
+                entry.exhaustedAt = entry.exhaustedAt ?? new Date(nowMs).toISOString();
+                entry.cooldownUntil = nowMs + EXHAUSTED_COOLDOWN_MS;
+                entry.lastError = creditRes.reason || '0 remaining credits';
+              } else if (resetExhausted && entry.status !== 'active') {
+                entry.status = 'active';
+                entry.cooldownUntil = null;
+                entry.exhaustedAt = null;
+                entry.lastError = null;
+                resetCount += 1;
+              }
+            }
+          } else if (resetExhausted) {
+            for (const entry of this.entries) {
+              if (entry.status !== 'active') {
+                entry.status = 'active';
+                entry.cooldownUntil = null;
+                entry.exhaustedAt = null;
+                entry.lastError = null;
+                resetCount += 1;
+              }
+            }
+          }
+        }
+
         return {
           syncedFromDoppler: true,
-          ...delta,
+          addedCount: preDelta.addedCount,
+          prunedCount: preDelta.prunedCount,
+          resetCount,
           summary: this.getSummary(undefined, nowMs),
           error: null,
         };
@@ -526,8 +663,6 @@ export class ScrapeCreatorsKeyPool {
           summary: this.getSummary(undefined, nowMs),
           error: redactSecretsFromText(rawMsg, [dopplerToken]),
         };
-      } finally {
-        clearTimeout(timer);
       }
     })();
 
@@ -540,6 +675,51 @@ export class ScrapeCreatorsKeyPool {
     runPromise.then(cleanup, cleanup);
 
     return runPromise;
+  }
+
+  /**
+   * Ensures Doppler has been synced on boot or when stale (15-min TTL), joining any
+   * in-flight sync so status endpoints and callers never see a stale `1 of 1` pool.
+   */
+  async ensureSynced(options?: {
+    env?: Record<string, string | undefined>;
+    fetchImpl?: typeof fetch;
+    nowMs?: number;
+    verifyCredits?: boolean;
+  }): Promise<ScrapeCreatorsPoolSummary> {
+    const targetEnv = this.resolveEnv(options?.env);
+    const nowMs = options?.nowMs ?? Date.now();
+    this.syncFromEnv(targetEnv, { nowMs });
+
+    if (this.inFlightDopplerSync) {
+      await this.inFlightDopplerSync;
+      return this.getSummary(undefined, nowMs);
+    }
+
+    const dopplerToken = String(targetEnv.DOPPLER_TOKEN || '').trim();
+    if (!dopplerToken) {
+      return this.getSummary(undefined, nowMs);
+    }
+
+    const neverSynced = this.lastDopplerSyncAt === null;
+    const retryWindowElapsed =
+      this.lastDopplerSyncAttemptMs === 0 ||
+      nowMs - this.lastDopplerSyncAttemptMs >= EXHAUSTED_DOPPLER_THROTTLE_MS;
+    const ttlExpired =
+      this.lastDopplerSyncAttemptMs > 0 &&
+      nowMs - this.lastDopplerSyncAttemptMs >= SYNC_INTERVAL_MS;
+
+    if ((neverSynced && retryWindowElapsed) || ttlExpired) {
+      await this.syncFromDoppler({
+        force: neverSynced,
+        verifyCredits: options?.verifyCredits,
+        env: targetEnv,
+        fetchImpl: options?.fetchImpl,
+        nowMs,
+      });
+    }
+
+    return this.getSummary(undefined, nowMs);
   }
 
   private pickNextHealthyKey(
@@ -570,8 +750,8 @@ export class ScrapeCreatorsKeyPool {
 
     this.syncFromEnv(targetEnv, { nowMs });
 
-    // Background lazy 5-minute Doppler refresh when keys are already present (never blocks hot path).
-    // Seed the lazy TTL baseline on the first active request so boot-hydrated keys don't trigger a redundant poll on call #1.
+    // Background lazy 15-minute Doppler refresh when keys are already present (never blocks hot path).
+    // Seed the lazy TTL baseline on the first active request so unit-test pools don't trigger a redundant poll on call #1.
     if (this.entries.length > 0 && targetEnv.DOPPLER_TOKEN) {
       if (this.lastDopplerSyncAttemptMs === 0) {
         this.lastDopplerSyncAttemptMs = nowMs;
@@ -586,18 +766,21 @@ export class ScrapeCreatorsKeyPool {
     }
 
     if (this.entries.length === 0) {
-      // One throttled Doppler check before declaring unconfigured
-      if (
-        targetEnv.DOPPLER_TOKEN &&
-        nowMs - this.lastExhaustedDopplerCheckMs >= EXHAUSTED_DOPPLER_THROTTLE_MS
-      ) {
-        this.lastExhaustedDopplerCheckMs = nowMs;
-        await this.syncFromDoppler({
-          force: true,
-          env: targetEnv,
-          fetchImpl: fetchFn,
-          nowMs,
-        });
+      if (targetEnv.DOPPLER_TOKEN) {
+        if (this.inFlightDopplerSync) {
+          await this.inFlightDopplerSync;
+        } else if (
+          this.lastExhaustedDopplerCheckMs === 0 ||
+          nowMs - this.lastExhaustedDopplerCheckMs >= EXHAUSTED_DOPPLER_THROTTLE_MS
+        ) {
+          this.lastExhaustedDopplerCheckMs = nowMs;
+          await this.syncFromDoppler({
+            force: true,
+            env: targetEnv,
+            fetchImpl: fetchFn,
+            nowMs,
+          });
+        }
       }
       if (this.entries.length === 0) {
         throw new ScrapeCreatorsNotConfiguredError();
@@ -624,22 +807,27 @@ export class ScrapeCreatorsKeyPool {
       let candidate = this.pickNextHealthyKey(currentNow, triedKeys);
 
       if (!candidate) {
-        // Before giving up when 0 healthy keys remain, check Doppler once (strictly throttled to 60s)
-        const canPollDoppler =
-          !triggeredExhaustedDopplerCheck &&
-          Boolean(targetEnv.DOPPLER_TOKEN) &&
-          currentNow - this.lastExhaustedDopplerCheckMs >= EXHAUSTED_DOPPLER_THROTTLE_MS;
-
-        if (canPollDoppler) {
-          triggeredExhaustedDopplerCheck = true;
-          this.lastExhaustedDopplerCheckMs = currentNow;
-          await this.syncFromDoppler({
-            force: true,
-            env: targetEnv,
-            fetchImpl: fetchFn,
-            nowMs: currentNow,
-          });
-          candidate = this.pickNextHealthyKey(getNowMs(), triedKeys);
+        // Before giving up when 0 healthy keys remain, join any active single-flight Doppler sync
+        // or trigger a throttled (once per 60s) sync so concurrent 402s share ONE Doppler request.
+        if (!triggeredExhaustedDopplerCheck && targetEnv.DOPPLER_TOKEN) {
+          if (this.inFlightDopplerSync) {
+            triggeredExhaustedDopplerCheck = true;
+            await this.inFlightDopplerSync;
+            candidate = this.pickNextHealthyKey(getNowMs(), triedKeys);
+          } else if (
+            this.lastExhaustedDopplerCheckMs === 0 ||
+            currentNow - this.lastExhaustedDopplerCheckMs >= EXHAUSTED_DOPPLER_THROTTLE_MS
+          ) {
+            triggeredExhaustedDopplerCheck = true;
+            this.lastExhaustedDopplerCheckMs = currentNow;
+            await this.syncFromDoppler({
+              force: true,
+              env: targetEnv,
+              fetchImpl: fetchFn,
+              nowMs: currentNow,
+            });
+            candidate = this.pickNextHealthyKey(getNowMs(), triedKeys);
+          }
         }
       }
 
@@ -733,7 +921,6 @@ export class ScrapeCreatorsKeyPool {
           transientRetriesUsed += 1;
           const nextAlt = this.pickNextHealthyKey(getNowMs(), triedKeys);
           if (nextAlt) {
-            // Put back so main loop picks it via round-robin cleanly
             this.roundRobinCursor =
               (this.entries.indexOf(nextAlt) + this.entries.length) % this.entries.length;
             continue;
@@ -817,8 +1004,7 @@ export class ScrapeCreatorsKeyPool {
         status === 401 ||
         status === 402 ||
         status === 403 ||
-        (status < 500 && status !== 400 && isCreditOrAuthFailureBody(bodyPreview)) ||
-        (status === 400 && isCreditOrAuthFailureBody(bodyPreview))
+        (status < 500 && isCreditOrAuthFailureBody(bodyPreview))
       ) {
         const failNow = getNowMs();
         candidate.failCount += 1;
@@ -905,6 +1091,7 @@ export function getScrapeCreatorsPoolSummary(
 export async function syncScrapeCreatorsKeysFromDoppler(options?: {
   force?: boolean;
   resetExhausted?: boolean;
+  verifyCredits?: boolean;
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   nowMs?: number;
@@ -914,6 +1101,51 @@ export async function syncScrapeCreatorsKeysFromDoppler(options?: {
     return isolated.syncFromDoppler(options);
   }
   return defaultPool.syncFromDoppler(options);
+}
+
+export async function ensureScrapeCreatorsPoolSynced(options?: {
+  env?: Record<string, string | undefined>;
+  fetchImpl?: typeof fetch;
+  nowMs?: number;
+  verifyCredits?: boolean;
+}): Promise<ScrapeCreatorsPoolSummary> {
+  if (options?.env && options.env !== process.env) {
+    const isolated = new ScrapeCreatorsKeyPool(options.env);
+    return isolated.ensureSynced(options);
+  }
+  return defaultPool.ensureSynced(options);
+}
+
+export function initScrapeCreatorsPoolOnBoot(): Promise<ScrapeCreatorsPoolSyncResult> {
+  defaultPool.syncFromEnv(process.env as Record<string, string | undefined>);
+  return defaultPool
+    .syncFromDoppler({ force: true, resetExhausted: false })
+    .then((res) => {
+      if (res.summary.totalKeys > 0) {
+        console.log(
+          `[ScrapeCreatorsPool] Boot sync complete: ${res.summary.activeKeys}/${res.summary.totalKeys} keys active` +
+            (res.summary.exhaustedKeys > 0 ? ` (${res.summary.exhaustedKeys} exhausted)` : '') +
+            '.'
+        );
+      }
+      return res;
+    })
+    .catch((err) => {
+      console.warn(
+        `[ScrapeCreatorsPool] Boot Doppler sync fallback to process.env: ${
+          err instanceof Error ? redactSecretsFromText(err.message, [String(process.env.DOPPLER_TOKEN || '')]) : 'Sync error'
+        }`
+      );
+      defaultPool.syncFromEnv(process.env as Record<string, string | undefined>);
+      return {
+        syncedFromDoppler: false,
+        addedCount: 0,
+        prunedCount: 0,
+        resetCount: 0,
+        summary: defaultPool.getSummary(),
+        error: 'Fallback to process.env',
+      };
+    });
 }
 
 export async function scrapeCreatorsFetch(

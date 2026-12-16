@@ -85,6 +85,7 @@ import {
   hydrateCreatorDnaFromOnboarding,
   mergeRadarAnalysisSafely,
 } from './utils/onboardingHydration';
+import { computeRadarNicheSignature } from './utils/videoRadarNicheUtils';
 import {
   convertTypedAgentScriptToBlueprint,
   extractTypedScriptFromAssistantText,
@@ -6245,7 +6246,29 @@ export default function App() {
     count: number;
     radarStatus: string;
   }> => {
+    const activeProfileRec = getActiveCreatorProfile(creatorProfilesRef.current);
+    const activeProfId = activeProfileRec?.id || creatorProfilesRef.current.activeProfileId || 'default';
+    const activeSecondary = Array.isArray(activeProfileRec?.secondaryNiches)
+      ? activeProfileRec.secondaryNiches.slice(0, 3)
+      : [];
+    const activeLanguage =
+      activeProfileRec?.personalization?.identityVoice?.contentOutputLanguage || 'English';
+    const primaryNicheInput =
+      targetProfile.niche || targetProfile.aiContext?.nicheLabel || activeProfileRec?.niche || '';
+    const audienceInput =
+      targetProfile.brandVoiceStyle?.targetAudience ||
+      targetProfile.brandIdentity?.targetAudience ||
+      activeProfileRec?.brandIdentity?.targetAudience ||
+      '';
+    const sig = computeRadarNicheSignature({
+      primaryNiche: primaryNicheInput,
+      secondaryNiches: activeSecondary,
+      targetAudience: audienceInput,
+      language: activeLanguage,
+    });
     const analyzePayload = {
+      profileId: activeProfId,
+      nicheSignature: sig,
       niche: targetProfile.niche || targetProfile.aiContext?.nicheLabel || '',
       niches: targetProfile.niches || [],
       customNiches: targetProfile.customNiches || [],
@@ -6321,6 +6344,11 @@ export default function App() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        profileId: activeProfId,
+        nicheSignature: sig,
+        secondaryNiches: activeSecondary,
+        targetAudience: audienceInput,
+        language: activeLanguage,
         nicheKey,
         nicheLabel,
         interestTags,
@@ -7086,6 +7114,36 @@ export default function App() {
       saveCalibrationRecordToStorage(activeIdentity, stampedProfile);
     }
 
+    const activeRec = getActiveCreatorProfile(creatorProfilesRef.current);
+    if (activeRec) {
+      const prevAud = String(activeRec.brandIdentity?.targetAudience || '').trim();
+      const nextAud = String(identity.targetAudience || '').trim();
+      const nextCol = updateProfileInCollection(creatorProfilesRef.current, activeRec.id, (rec) => ({
+        ...rec,
+        brandIdentity: identity,
+        updatedAt: nowIso,
+      }));
+      creatorProfilesRef.current = nextCol;
+      setCreatorProfiles(nextCol);
+      if (canPersistWorkspaceLocallyRef.current) {
+        saveProfileCollectionToStorage(nextCol, undefined, googleUserRef.current?.uid || null);
+      }
+      persistWorkspaceDebounced({ creatorProfiles: nextCol });
+      if (prevAud.toLowerCase() !== nextAud.toLowerCase()) {
+        const nextSig = computeRadarNicheSignature({
+          primaryNiche: activeRec.niche || stampedProfile?.niche || '',
+          secondaryNiches: activeRec.secondaryNiches || [],
+          targetAudience: nextAud,
+          language: activeRec.personalization?.identityVoice?.contentOutputLanguage || 'English',
+        });
+        void aiFetch('/api/radar/invalidate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profileId: activeRec.id, nicheSignature: nextSig }),
+        }).catch(() => {});
+      }
+    }
+
     const user = googleUserRef.current;
     if (user?.uid && !isSigningOutRef.current && !revokedSessionGuardRef.current) {
       const cloudTasks: Promise<unknown>[] = [];
@@ -7226,7 +7284,7 @@ export default function App() {
       },
       aiContext: {
         creatorHandle: record.instagramHandle || '',
-        nicheLabel: record.radarProfile?.nicheLabel || record.niche || '',
+        nicheLabel: record.niche || record.radarProfile?.nicheLabel || '',
         positioningStatement: record.brandIdentity.positioning || '',
         voiceDnaSummary: record.brandIdentity.toneOfVoice || '',
         visualFramingGuidance: record.brandIdentity.visualVibe || '',
@@ -7291,6 +7349,16 @@ export default function App() {
     const previousRecord = creatorProfilesRef.current.profiles.find(
       (p) => p.id === updatedRecord.id
     );
+    const prevNiche = String(previousRecord?.niche || '').trim().toLowerCase();
+    const nextNiche = String(updatedRecord.niche || '').trim().toLowerCase();
+    const nicheChanged = prevNiche !== nextNiche;
+    const preservedRadar = nicheChanged
+      ? null
+      : updatedRecord.radarProfile ??
+        previousRecord?.radarProfile ??
+        creatorProfileRef.current?.radarProfile ??
+        null;
+
     const nextCollection = updateProfileInCollection(
       creatorProfilesRef.current,
       updatedRecord.id,
@@ -7299,7 +7367,7 @@ export default function App() {
         voiceDna,
         creatorMemory,
         activeStyleId,
-        radarProfile: updatedRecord.radarProfile ?? creatorProfileRef.current?.radarProfile ?? null,
+        radarProfile: preservedRadar,
       })
     );
     const saved =
@@ -7308,9 +7376,7 @@ export default function App() {
       toastMessage: `Saved "${saved.name}" across AI Agent, Scripts, Carousels & Inbox`,
     });
 
-    // Fire-and-forget 30-video Niche Auto-Learner when primary niche, secondary niches, or split mode changed
-    const prevNiche = String(previousRecord?.niche || '').trim().toLowerCase();
-    const nextNiche = String(saved.niche || '').trim().toLowerCase();
+    // Fire-and-forget 30-video Niche Auto-Learner + immediate VideoRadar cache invalidation when DNA niche/pillars/audience/language change
     const prevSecondaryKey = (previousRecord?.secondaryNiches || [])
       .map((s) => s.trim().toLowerCase())
       .join('|');
@@ -7319,9 +7385,31 @@ export default function App() {
       .join('|');
     const prevMode = previousRecord?.nicheAllocationMode === 'balanced' ? 'balanced' : 'weighted';
     const nextMode = saved.nicheAllocationMode === 'balanced' ? 'balanced' : 'weighted';
+    const prevSignature = computeRadarNicheSignature({
+      primaryNiche: previousRecord?.niche || '',
+      secondaryNiches: previousRecord?.secondaryNiches || [],
+      targetAudience: previousRecord?.brandIdentity?.targetAudience || '',
+      language: previousRecord?.personalization?.identityVoice?.contentOutputLanguage || 'English',
+    });
+    const nextSignature = computeRadarNicheSignature({
+      primaryNiche: saved.niche || '',
+      secondaryNiches: saved.secondaryNiches || [],
+      targetAudience: saved.brandIdentity?.targetAudience || '',
+      language: saved.personalization?.identityVoice?.contentOutputLanguage || 'English',
+    });
+    if (prevSignature !== nextSignature || nicheChanged) {
+      void aiFetch('/api/radar/invalidate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profileId: saved.id,
+          nicheSignature: nextSignature,
+        }),
+      }).catch(() => {});
+    }
     if (
       nextNiche &&
-      (nextNiche !== prevNiche ||
+      (nicheChanged ||
         nextSecondaryKey !== prevSecondaryKey ||
         nextMode !== prevMode)
     ) {
@@ -13278,12 +13366,26 @@ export default function App() {
   })();
 
   const defaultNicheLabel =
+    activeCreatorProfileRecord?.niche?.trim() ||
     activeCreatorProfileRecord?.radarProfile?.nicheLabel ||
-    activeCreatorProfileRecord?.niche ||
+    creatorProfile?.niche?.trim() ||
     creatorProfile?.radarProfile?.nicheLabel ||
     creatorProfile?.aiContext?.nicheLabel ||
-    creatorProfile?.niche ||
     '';
+
+  const activeRadarSecondaryNiches = activeCreatorProfileRecord?.secondaryNiches || [];
+  const activeRadarTargetAudience =
+    activeCreatorProfileRecord?.brandIdentity?.targetAudience ||
+    creatorProfile?.brandVoiceStyle?.targetAudience ||
+    '';
+  const activeRadarLanguage =
+    activePersonalization.identityVoice.contentOutputLanguage || 'English';
+  const activeRadarNicheSignature = computeRadarNicheSignature({
+    primaryNiche: defaultNicheLabel,
+    secondaryNiches: activeRadarSecondaryNiches,
+    targetAudience: activeRadarTargetAudience,
+    language: activeRadarLanguage,
+  });
 
   const workspaceBanners = (
     <>
@@ -14373,9 +14475,10 @@ export default function App() {
                 activeProfileId={activeCreatorProfileRecord?.id || 'default'}
                 activeProfileHandle={activeCreatorProfileRecord?.instagramHandle}
                 activeProfileRadar={activeCreatorProfileRecord?.radarProfile}
-                contentOutputLanguage={
-                  activePersonalization.identityVoice.contentOutputLanguage || 'English'
-                }
+                secondaryNiches={activeRadarSecondaryNiches}
+                targetAudience={activeRadarTargetAudience}
+                nicheSignature={activeRadarNicheSignature}
+                contentOutputLanguage={activeRadarLanguage}
                 initialReelShortcode={focusedRadarReelShortcode}
                 onConsumeInitialReelShortcode={() => setFocusedRadarReelShortcode(null)}
                 initialSearchQuery={focusedRadarSearchQuery}
@@ -14479,6 +14582,10 @@ export default function App() {
                   activeProfileId={activeCreatorProfileRecord?.id || 'default'}
                   activeProfileHandle={activeCreatorProfileRecord?.instagramHandle}
                   activeProfileRadar={activeCreatorProfileRecord?.radarProfile}
+                  secondaryNiches={activeRadarSecondaryNiches}
+                  targetAudience={activeRadarTargetAudience}
+                  nicheSignature={activeRadarNicheSignature}
+                  contentOutputLanguage={activeRadarLanguage}
                   onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
                   onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
                   onSendReelToBoardAgent={handleSendReelToBoardAgent}

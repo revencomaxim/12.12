@@ -222,6 +222,164 @@ function getServiceSupabase(override?: SupabaseClient | null): SupabaseClient | 
   return getSupabaseAuthAdminClient();
 }
 
+export const CANONICAL_DURATION_BUCKETS = [
+  'under_20s',
+  '20_to_45s',
+  '45_to_60s',
+  'over_60s',
+] as const;
+
+export type CanonicalDurationBucket = (typeof CANONICAL_DURATION_BUCKETS)[number];
+
+export const CANONICAL_VIRAL_PATTERN_SCOPES = ['global', 'personal'] as const;
+export type CanonicalViralPatternScope = (typeof CANONICAL_VIRAL_PATTERN_SCOPES)[number];
+
+export const CANONICAL_VIRAL_PATTERN_PLATFORMS = ['instagram', 'tiktok', 'youtube'] as const;
+export type CanonicalViralPatternPlatform = (typeof CANONICAL_VIRAL_PATTERN_PLATFORMS)[number];
+
+const DURATION_BUCKET_ALIASES: Record<string, CanonicalDurationBucket> = {
+  under_20s: 'under_20s',
+  under_20: 'under_20s',
+  '0_to_20s': 'under_20s',
+  '0-20s': 'under_20s',
+  '0_20s': 'under_20s',
+  under_15s: 'under_20s',
+  under_15: 'under_20s',
+  '0_15s': 'under_20s',
+  '0-15s': 'under_20s',
+  '0_to_15s': 'under_20s',
+  '<15s': 'under_20s',
+  '<=15s': 'under_20s',
+  '<20s': 'under_20s',
+  '<=20s': 'under_20s',
+  short: 'under_20s',
+  short_form: 'under_20s',
+  '20_to_45s': '20_to_45s',
+  '20s_45s': '20_to_45s',
+  '20_45s': '20_to_45s',
+  '20-45s': '20_to_45s',
+  '15_35s': '20_to_45s',
+  '15s_35s': '20_to_45s',
+  '15_to_35s': '20_to_45s',
+  '15s_to_35s': '20_to_45s',
+  '15-35s': '20_to_45s',
+  '15_35': '20_to_45s',
+  '15_30s': '20_to_45s',
+  '15s_30s': '20_to_45s',
+  '15_to_30s': '20_to_45s',
+  '15s_to_30s': '20_to_45s',
+  '15-30s': '20_to_45s',
+  '15_30': '20_to_45s',
+  '20_to_40s': '20_to_45s',
+  under_30s: '20_to_45s',
+  medium: '20_to_45s',
+  medium_form: '20_to_45s',
+  '45_to_60s': '45_to_60s',
+  '45s_60s': '45_to_60s',
+  '45_60s': '45_to_60s',
+  '45-60s': '45_to_60s',
+  '35_60s': '45_to_60s',
+  '35s_60s': '45_to_60s',
+  '35_to_60s': '45_to_60s',
+  '35s_to_60s': '45_to_60s',
+  '35-60s': '45_to_60s',
+  '30_60s': '45_to_60s',
+  '30s_60s': '45_to_60s',
+  '30_to_60s': '45_to_60s',
+  '30s_to_60s': '45_to_60s',
+  '30-60s': '45_to_60s',
+  '30_60': '45_to_60s',
+  '31_60s': '45_to_60s',
+  '31s_60s': '45_to_60s',
+  '31_60': '45_to_60s',
+  '40_60s': '45_to_60s',
+  '20_to_60s': '45_to_60s',
+  '30_to_45s': '45_to_60s',
+  over_60s: 'over_60s',
+  over_60: 'over_60s',
+  '60s_plus': 'over_60s',
+  '60_plus': 'over_60s',
+  '60s+': 'over_60s',
+  '>60s': 'over_60s',
+  over_45s: 'over_60s',
+  over_45: 'over_60s',
+  '45s_plus': 'over_60s',
+  '45_plus': 'over_60s',
+  '45_to_90s': 'over_60s',
+  over_90s: 'over_60s',
+  long: 'over_60s',
+  long_form: 'over_60s',
+};
+
+/**
+ * Pure canonical normalizer for `viral_patterns.duration_bucket`.
+ * Aligns with live Supabase schema (`duration_bucket TEXT NOT NULL DEFAULT '20_to_45s'`),
+ * rejects legacy/invalid buckets such as `'15_35s'` or `'unknown'`, and guarantees
+ * `duration_sec === null` ALWAYS maps to a valid non-null DB bucket (`'20_to_45s'`).
+ */
+export function normalizeDurationBucket(
+  durationSeconds?: number | null,
+  rawBucket?: unknown
+): CanonicalDurationBucket {
+  if (
+    typeof durationSeconds === 'number' &&
+    Number.isFinite(durationSeconds) &&
+    durationSeconds > 0
+  ) {
+    if (durationSeconds < 20) return 'under_20s';
+    if (durationSeconds <= 45) return '20_to_45s';
+    if (durationSeconds <= 60) return '45_to_60s';
+    return 'over_60s';
+  }
+
+  if (typeof rawBucket === 'number' && Number.isFinite(rawBucket) && rawBucket > 0) {
+    return normalizeDurationBucket(rawBucket);
+  }
+
+  if (typeof rawBucket === 'string') {
+    const cleaned = rawBucket.trim().toLowerCase().replace(/\s+/g, '_');
+    if (cleaned && DURATION_BUCKET_ALIASES[cleaned]) {
+      return DURATION_BUCKET_ALIASES[cleaned];
+    }
+    const secMatch = rawBucket
+      .trim()
+      .match(/^(\d+(?:\.\d+)?)\s*(?:s|sec|secs|second|seconds)?$/i);
+    if (secMatch) {
+      const parsed = Number(secMatch[1]);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        return normalizeDurationBucket(parsed);
+      }
+    }
+  }
+
+  return '20_to_45s';
+}
+
+export function normalizeViralPatternScope(raw?: unknown): CanonicalViralPatternScope {
+  const cleaned = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return cleaned === 'personal' ? 'personal' : 'global';
+}
+
+export function normalizeViralPatternPlatform(raw?: unknown): CanonicalViralPatternPlatform {
+  const cleaned = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (cleaned === 'tiktok' || cleaned === 'tt' || cleaned.includes('tiktok')) {
+    return 'tiktok';
+  }
+  if (cleaned === 'youtube' || cleaned === 'yt' || cleaned.includes('youtube') || cleaned.includes('shorts')) {
+    return 'youtube';
+  }
+  return 'instagram';
+}
+
+export function sanitizeViralPatternMediaUrl(raw?: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  // Never store inline binary/base64 blobs in Postgres text columns
+  if (/^(?:data|blob):/i.test(trimmed)) return null;
+  return trimmed.slice(0, 2000);
+}
+
 interface DurationBucketScheme {
   id: string;
   map: (durationSec: number) => string | null;
@@ -229,16 +387,32 @@ interface DurationBucketScheme {
 
 const DURATION_BUCKET_SCHEMES: readonly DurationBucketScheme[] = [
   {
+    id: 'under20_20to45_45to60_over60',
+    map: (s) => normalizeDurationBucket(s),
+  },
+  {
+    id: 'under20_20to45_45to90_over90',
+    map: (s) => (s < 20 ? 'under_20s' : s <= 45 ? '20_to_45s' : s <= 90 ? '45_to_90s' : 'over_90s'),
+  },
+  {
+    id: 'under20_20to45_over45',
+    map: (s) => (s < 20 ? 'under_20s' : s <= 45 ? '20_to_45s' : 'over_45s'),
+  },
+  {
+    id: 'under20_20to45_45splus',
+    map: (s) => (s < 20 ? 'under_20s' : s <= 45 ? '20_to_45s' : '45s_plus'),
+  },
+  {
+    id: 'short_medium_long',
+    map: (s) => (s < 20 ? 'short' : s <= 50 ? 'medium' : 'long'),
+  },
+  {
     id: 'standard_15_35_60_plus',
     map: (s) => (s < 15 ? 'under_15s' : s <= 35 ? '15_35s' : s <= 60 ? '35_60s' : '60s_plus'),
   },
   {
     id: 'default_15_35_60',
     map: (s) => (s < 15 ? 'under_15s' : s <= 35 ? '15s_35s' : s <= 60 ? '35s_60s' : 'over_60s'),
-  },
-  {
-    id: 'short_medium_long',
-    map: (s) => (s < 20 ? 'short' : s <= 50 ? 'medium' : 'long'),
   },
   {
     id: 'under15_15s30s_30s60s_over60',
@@ -327,7 +501,7 @@ const DURATION_BUCKET_SCHEMES: readonly DurationBucketScheme[] = [
 ];
 
 let activeDurationBucketSchemeId: string = DURATION_BUCKET_SCHEMES[0].id;
-let activeMissingDurationBucketValue: string | null = 'unknown';
+let activeMissingDurationBucketValue: string | null = '__USE_ACTIVE_MEDIAN__';
 let durationBucketAllowsNull = true;
 const resolvedAnalysisSourceByIntent = new Map<string, string>();
 const OPTIONAL_VIRAL_PATTERN_TAXONOMY_COLUMNS = [
@@ -339,19 +513,25 @@ const omittedOptionalViralPatternColumns = new Set<string>();
 
 export function resetDurationBucketSchemeCacheForTests(): void {
   activeDurationBucketSchemeId = DURATION_BUCKET_SCHEMES[0].id;
-  activeMissingDurationBucketValue = 'unknown';
+  activeMissingDurationBucketValue = '__USE_ACTIVE_MEDIAN__';
   durationBucketAllowsNull = true;
   resolvedAnalysisSourceByIntent.clear();
   omittedOptionalViralPatternColumns.clear();
 }
 
-export function computeDurationBucket(durationSec: number | null | undefined): string | null {
+export function computeDurationBucket(
+  durationSec: number | null | undefined,
+  rawBucket?: unknown
+): string | null {
   const activeScheme =
     DURATION_BUCKET_SCHEMES.find((s) => s.id === activeDurationBucketSchemeId) ||
     DURATION_BUCKET_SCHEMES[0];
   if (typeof durationSec !== 'number' || !Number.isFinite(durationSec) || durationSec <= 0) {
     if (activeMissingDurationBucketValue === '__USE_ACTIVE_MEDIAN__') {
-      return activeScheme.map(30) ?? 'medium';
+      if (activeScheme.id === 'under20_20to45_45to60_over60') {
+        return normalizeDurationBucket(durationSec, rawBucket);
+      }
+      return activeScheme.map(30) ?? '20_to_45s';
     }
     return activeMissingDurationBucketValue;
   }
@@ -394,7 +574,10 @@ export function isAnalysisSourceConstraintError(
   );
 }
 
-function buildDurationBucketCandidates(durationSec: number | null | undefined): Array<{
+function buildDurationBucketCandidates(
+  durationSec: number | null | undefined,
+  rawBucket?: unknown
+): Array<{
   value: string | null;
   schemeId: string;
   isMissingFallback: boolean;
@@ -423,11 +606,14 @@ function buildDurationBucketCandidates(durationSec: number | null | undefined): 
     ) {
       pushCandidate(activeMissingDurationBucketValue, activeDurationBucketSchemeId, true);
     }
-    pushCandidate('unknown', activeDurationBucketSchemeId, true);
+    if (activeDurationBucketSchemeId === 'under20_20to45_45to60_over60') {
+      pushCandidate(normalizeDurationBucket(null, rawBucket), activeDurationBucketSchemeId, true);
+    }
     for (const scheme of orderedSchemes) {
       if (scheme.id === 'null_bucket') continue;
       pushCandidate(scheme.map(30), scheme.id, true);
     }
+    pushCandidate('unknown', activeDurationBucketSchemeId, true);
     pushCandidate(null, 'null_bucket', true);
     return out;
   }
@@ -565,15 +751,79 @@ function extractMissingOptionalViralPatternColumns(
   return missing;
 }
 
+export function normalizeViralPatternRowFields(
+  basePayload: Record<string, unknown>,
+  overrides?: {
+    durationBucket?: string | null;
+    analysisSource?: string | null;
+  }
+): Record<string, unknown> {
+  const durationSec = toNullablePositiveInt(basePayload.duration_sec);
+  const rawBucket =
+    overrides && 'durationBucket' in overrides
+      ? overrides.durationBucket
+      : basePayload.duration_bucket;
+  const resolvedBucket =
+    overrides && 'durationBucket' in overrides
+      ? overrides.durationBucket === null
+        ? null
+        : typeof overrides.durationBucket === 'string' && overrides.durationBucket.trim()
+          ? overrides.durationBucket.trim()
+          : normalizeDurationBucket(durationSec, rawBucket)
+      : normalizeDurationBucket(durationSec, rawBucket);
+
+  const canonicalFormatCategory =
+    normalizeVideoFormat(basePayload.format_category) ||
+    normalizeVideoFormat(basePayload.format_subtype) ||
+    'talking_head';
+  const rawViews = toNullableInt(basePayload.views);
+  const rawLikes = toNullableInt(basePayload.likes);
+  const rawComments = toNullableInt(basePayload.comments);
+  const rawOutlier = toNullableFiniteNumber(basePayload.outlier_score);
+
+  const out: Record<string, unknown> = {
+    ...basePayload,
+    scope: normalizeViralPatternScope(basePayload.scope),
+    platform: normalizeViralPatternPlatform(basePayload.platform),
+    duration_sec: durationSec,
+    duration_bucket: resolvedBucket,
+    format_category: canonicalFormatCategory,
+    format_subtype: nonEmptyText(basePayload.format_subtype, canonicalFormatCategory, 60),
+    editing_style: normalizeEditingStyle(basePayload.editing_style),
+    content_archetype: normalizeContentArchetype(basePayload.content_archetype),
+    goal: nonEmptyText(basePayload.goal, 'attract', 80),
+    hook_type: nonEmptyText(basePayload.hook_type, 'curiosity_gap', 80),
+    analysis_source: nonEmptyText(
+      overrides?.analysisSource ?? basePayload.analysis_source,
+      'caption_only',
+      64
+    ),
+    quality_score: clampQualityScore(basePayload.quality_score, 7),
+    views: rawViews === null ? null : Math.max(0, rawViews),
+    likes: rawLikes === null ? null : Math.max(0, rawLikes),
+    comments: rawComments === null ? null : Math.max(0, rawComments),
+    creator_median_views: toNonNegativeInt(basePayload.creator_median_views, 0),
+    outlier_score: rawOutlier === null ? null : Math.max(0, Math.round(rawOutlier * 100) / 100),
+    thumbnail_url: sanitizeViralPatternMediaUrl(basePayload.thumbnail_url),
+    source_url: sanitizeViralPatternMediaUrl(basePayload.source_url) ?? basePayload.source_url,
+  };
+
+  if (out.scope === 'global') {
+    out.user_id = null;
+    out.profile_id = null;
+  }
+
+  return out;
+}
+
 function finalizeViralPatternWritePayload(
   basePayload: Record<string, unknown>,
   resolved: { durationBucket: string | null; analysisSource: string }
 ): Record<string, unknown> {
-  const out: Record<string, unknown> = {
-    ...basePayload,
-    duration_bucket: resolved.durationBucket,
-    analysis_source: resolved.analysisSource,
-  };
+  const out = normalizeViralPatternRowFields(basePayload, {
+    durationBucket: resolved.durationBucket,
+    analysisSource: resolved.analysisSource,
+  });
   for (const col of omittedOptionalViralPatternColumns) {
     delete out[col];
   }
@@ -1179,19 +1429,21 @@ function buildPersonalWinnerPatternPayload(params: {
     scope: 'personal',
     user_id: userId,
     profile_id: profileId,
-    platform: winner.platform || 'instagram',
+    platform: normalizeViralPatternPlatform(winner.platform),
     source_shortcode: shortcode,
     source_url: winner.sourceUrl,
     creator_handle: null,
-    thumbnail_url: buildProxiedInstagramThumbnailUrl(winner.thumbnailUrl) || winner.thumbnailUrl,
+    thumbnail_url: sanitizeViralPatternMediaUrl(
+      buildProxiedInstagramThumbnailUrl(winner.thumbnailUrl) || winner.thumbnailUrl
+    ),
     original_niche: nicheLabel,
     niche_tags: nicheTags,
-    views: winner.views,
-    likes: winner.likes,
-    comments: winner.comments,
+    views: Math.max(0, toNonNegativeInt(winner.views, 0)),
+    likes: Math.max(0, toNonNegativeInt(winner.likes, 0)),
+    comments: Math.max(0, toNonNegativeInt(winner.comments, 0)),
     creator_median_views: 0,
-    outlier_score: winner.outlierScore,
-    duration_sec: winner.durationSec,
+    outlier_score: Math.max(0, Number(winner.outlierScore) || 0),
+    duration_sec: toNullablePositiveInt(winner.durationSec),
     duration_bucket: computeDurationBucket(winner.durationSec),
     analysis_source: winner.analysisSource || 'manual',
     format_category: normalizeVideoFormat(winner.formatSubtype) || 'talking_head',
@@ -5527,21 +5779,29 @@ function buildStrictGlobalViralPatternPayload(params: {
     : [];
   const beatsJson = Array.isArray(mechanics.beats_json) ? mechanics.beats_json : [];
 
+  const canonicalPlatform = normalizeViralPatternPlatform(platform);
+  const rawViews = toNullableInt(item.views);
+  const rawLikes = toNullableInt(item.likes);
+  const rawComments = toNullableInt(item.comments);
+  const rawOutlier = toNullableFiniteNumber(item.outlier_score);
+
   // Exact schema columns for `public.viral_patterns` (optional taxonomy/diagnostic cols gracefully stripped on PGRST204)
   return {
     scope: 'global',
     user_id: null,
     profile_id: null,
-    platform,
+    platform: canonicalPlatform,
     source_shortcode: normalizedShortcode,
-    source_url: rawUrl,
-    thumbnail_url: buildProxiedInstagramThumbnailUrl(rawThumb) || rawThumb,
+    source_url: sanitizeViralPatternMediaUrl(rawUrl) || buildCanonicalReelPermalink(normalizedShortcode),
+    thumbnail_url: sanitizeViralPatternMediaUrl(
+      buildProxiedInstagramThumbnailUrl(rawThumb) || rawThumb
+    ),
     creator_handle: rawHandle,
-    views: toNullableInt(item.views),
-    likes: toNullableInt(item.likes),
-    comments: toNullableInt(item.comments),
+    views: rawViews === null ? null : Math.max(0, rawViews),
+    likes: rawLikes === null ? null : Math.max(0, rawLikes),
+    comments: rawComments === null ? null : Math.max(0, rawComments),
     creator_median_views: toNonNegativeInt(item.creator_median_views, 0),
-    outlier_score: toNullableFiniteNumber(item.outlier_score),
+    outlier_score: rawOutlier === null ? null : Math.max(0, Math.round(rawOutlier * 100) / 100),
     duration_sec: durationSec,
     duration_bucket: computeDurationBucket(durationSec),
     format_category: canonicalFormatCategory,
@@ -5646,10 +5906,7 @@ export async function upsertGlobalViralPatternFromDissection(params: {
   const nowIso = new Date().toISOString();
   const analyzedAtIso = params.analyzedAtIso || nowIso;
 
-  const platform =
-    String(item.platform || item.source_platform || 'instagram')
-      .trim()
-      .toLowerCase() || 'instagram';
+  const platform = normalizeViralPatternPlatform(item.platform || item.source_platform);
   const normalizedShortcode = normalizeShortcodeForViralPattern(
     item.source_shortcode,
     item.source_url
@@ -5854,7 +6111,7 @@ export async function healMissingViralPatternsForJob(
 
   const { data: jobRow, error: jobErr } = await supabase
     .from('niche_learning_jobs')
-    .select('id, niche_label, niche_tags')
+    .select('id, niche_label, niche_tags, last_error, current_step')
     .eq('id', jobId)
     .single();
   if (jobErr || !jobRow) {
@@ -5866,7 +6123,13 @@ export async function healMissingViralPatternsForJob(
     };
   }
 
-  const typedJob = jobRow as { id: string; niche_label: string; niche_tags?: string[] | null };
+  const typedJob = jobRow as {
+    id: string;
+    niche_label: string;
+    niche_tags?: string[] | null;
+    last_error?: string | null;
+    current_step?: string | null;
+  };
   const { data: completedRows, error: itemsErr } = await supabase
     .from('niche_learning_items')
     .select('*')
@@ -5902,12 +6165,17 @@ export async function healMissingViralPatternsForJob(
     const caption = stripMarkdownPlainText(item.raw_caption || '');
     const transcript = item.raw_transcript || '';
     const groundedMechanics = ensureGroundedDissectionMechanics(extracted, { caption, transcript });
+    const itemPillarNiche =
+      String(item.pillar_niche || item.niche_tag || typedJob.niche_label || 'creator').trim() ||
+      'creator';
+    const itemPillarTags = buildNicheSearchQueriesAndTags(itemPillarNiche).nicheTags;
+    const mergedTags = Array.from(new Set([...itemPillarTags, ...fallbackNicheTags])).slice(0, 24);
 
     const writeRes = await upsertGlobalViralPatternFromDissection({
       supabase,
       item: item as unknown as Record<string, unknown>,
-      nicheLabel: typedJob.niche_label || 'creator',
-      nicheTags: fallbackNicheTags,
+      nicheLabel: itemPillarNiche,
+      nicheTags: mergedTags,
       mechanics: groundedMechanics,
       transcript,
       caption,
@@ -5935,6 +6203,21 @@ export async function healMissingViralPatternsForJob(
     }
   }
 
+  if (
+    healedCount > 0 &&
+    failedCount === 0 &&
+    typeof typedJob.last_error === 'string' &&
+    /viral_patterns/i.test(typedJob.last_error)
+  ) {
+    await supabase
+      .from('niche_learning_jobs')
+      .update({
+        last_error: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', jobId);
+  }
+
   if (healedCount > 0 || failedCount > 0) {
     console.log(
       `[nicheLearner] Auto-heal job=${jobId}: checked=${unlinkedItems.length} healed=${healedCount} failed=${failedCount}`
@@ -5946,6 +6229,46 @@ export async function healMissingViralPatternsForJob(
     healedCount,
     failedCount,
     lastError,
+  };
+}
+
+/**
+ * Startup backfill helper: restores `public.viral_patterns` global cache entries for any
+ * recent completed jobs whose items had `pattern_id IS NULL` due to prior schema errors.
+ * Uses only already-dissected item mechanics (zero ScrapeCreators / LLM calls).
+ */
+export async function healCompletedJobsMissingViralPatterns(options: {
+  supabaseClient?: SupabaseClient | null;
+  limitJobs?: number;
+} = {}): Promise<{ jobsChecked: number; totalHealed: number; totalFailed: number }> {
+  const supabase = getServiceSupabase(options.supabaseClient);
+  if (!supabase) return { jobsChecked: 0, totalHealed: 0, totalFailed: 0 };
+
+  const limitJobs = Math.max(1, Math.min(25, Number(options.limitJobs) || 10));
+  const { data: recentJobs, error } = await supabase
+    .from('niche_learning_jobs')
+    .select('id')
+    .eq('status', 'completed')
+    .order('created_at', { ascending: false })
+    .limit(limitJobs);
+
+  if (error || !Array.isArray(recentJobs) || recentJobs.length === 0) {
+    return { jobsChecked: 0, totalHealed: 0, totalFailed: 0 };
+  }
+
+  let totalHealed = 0;
+  let totalFailed = 0;
+  for (const j of recentJobs as Array<{ id?: string }>) {
+    if (!j?.id) continue;
+    const res = await healMissingViralPatternsForJob(j.id, { supabaseClient: supabase });
+    totalHealed += res.healedCount;
+    totalFailed += res.failedCount;
+  }
+
+  return {
+    jobsChecked: recentJobs.length,
+    totalHealed,
+    totalFailed,
   };
 }
 
@@ -6641,14 +6964,18 @@ export function startNicheLearnerWorker(): void {
     Number(process.env.NICHE_LEARNER_INTERVAL_MS) || DEFAULT_NICHE_LEARNER_INTERVAL_MS
   );
 
-  // Startup recovery: reset interrupted `analyzing` items & empty active jobs, then immediately tick once
+  // Startup recovery: reset interrupted `analyzing` items & empty active jobs, then immediately tick once,
+  // and backfill any completed jobs missing global `viral_patterns` links without external API calls.
   void recoverStuckAnalyzingItems()
     .then((recoveredCount) => {
       if (recoveredCount > 0) {
         triggerImmediateNicheLearnerTick();
       }
     })
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => {
+      void healCompletedJobsMissingViralPatterns({ limitJobs: 10 }).catch(() => {});
+    });
 
   workerIntervalHandle = setInterval(() => {
     if (workerTickInFlight) return;
@@ -7361,8 +7688,8 @@ function buildFallbackPersonalDissectionMechanics(params: {
   return {
     format_category: 'talking_head',
     format_subtype: 'talking_head',
-    editing_style: 'clean_minimal',
-    content_archetype: 'educational_breakdown',
+    editing_style: 'quiet_minimalist',
+    content_archetype: 'case_study',
     trend_or_style_tags: ['personal_trained', 'videoradar_reference'],
     goal: 'proven_personal_reference',
     hook_type: 'direct_statement',
@@ -7466,12 +7793,15 @@ export async function trainBrainFromReel(
 
   let shortcode = normalizeShortcodeForViralPattern(params.shortcode, params.url);
   let sourceUrl = typeof params.url === 'string' ? params.url.trim() : '';
-  let platform = nonEmptyText(params.platform, 'instagram', 32).toLowerCase();
+  const platform = normalizeViralPatternPlatform(params.platform);
   let caption = stripMarkdownPlainText(typeof params.caption === 'string' ? params.caption : '');
   let transcript = typeof params.transcript === 'string' ? params.transcript.trim() : '';
-  let views = toNullableInt(params.views);
-  let likes = toNullableInt(params.likes);
-  let comments = toNullableInt(params.comments);
+  const rawViews = toNullableInt(params.views);
+  let views = rawViews === null ? null : Math.max(0, rawViews);
+  const rawLikes = toNullableInt(params.likes);
+  let likes = rawLikes === null ? null : Math.max(0, rawLikes);
+  const rawComments = toNullableInt(params.comments);
+  let comments = rawComments === null ? null : Math.max(0, rawComments);
   let durationSec = toNullablePositiveInt(params.durationSec);
   let creatorHandle = typeof params.creatorHandle === 'string' ? stripLeadingAt(params.creatorHandle.trim()) : '';
   let thumbnailUrl = typeof params.thumbnailUrl === 'string' ? params.thumbnailUrl.trim() : null;
@@ -7748,14 +8078,16 @@ export async function trainBrainFromReel(
     profile_id: cleanProfileId,
     platform,
     source_shortcode: shortcode,
-    source_url: sourceUrl,
+    source_url: sanitizeViralPatternMediaUrl(sourceUrl) || buildCanonicalReelPermalink(shortcode),
     creator_handle: creatorHandle || null,
-    thumbnail_url: buildProxiedInstagramThumbnailUrl(thumbnailUrl) || thumbnailUrl,
+    thumbnail_url: sanitizeViralPatternMediaUrl(
+      buildProxiedInstagramThumbnailUrl(thumbnailUrl) || thumbnailUrl
+    ),
     original_niche: nicheLabel,
     niche_tags: nicheMeta.nicheTags,
-    views,
-    likes,
-    comments,
+    views: views === null ? null : Math.max(0, views),
+    likes: likes === null ? null : Math.max(0, likes),
+    comments: comments === null ? null : Math.max(0, comments),
     creator_median_views: 0,
     outlier_score: null,
     duration_sec: durationSec,

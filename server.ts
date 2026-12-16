@@ -97,7 +97,11 @@ import { createMediaProxyRouter } from './src/routes/mediaProxyRoutes.ts';
 import { createInstagramBotRouter, type RawBodyRequest } from './src/routes/instagramBotRoutes.ts';
 import { createReelsFeedRouter } from './src/routes/reelsFeedRoutes.ts';
 import { createAudioLibraryRouter } from './src/routes/audioLibraryRoutes.ts';
-import { getScrapeCreatorsPoolSummary } from './server/scrapeCreatorsPool.ts';
+import {
+  ensureScrapeCreatorsPoolSynced,
+  getScrapeCreatorsPoolSummary,
+  initScrapeCreatorsPoolOnBoot,
+} from './server/scrapeCreatorsPool.ts';
 import { createBoardItemsRouter } from './src/routes/boardItemsRoutes.ts';
 import { createNotesUploadRouter } from './src/routes/notesUploadRoutes.ts';
 import { createTimelineItemsRouter } from './src/routes/timelineItemsRoutes.ts';
@@ -1426,8 +1430,68 @@ function isPublicOrSelfGuardedApiRoute(req: express.Request): boolean {
 
 async function createServer() {
   const app = express();
-  // Match Cloud Run's single external Load Balancer hop so req.ip cannot be spoofed via leftmost X-Forwarded-For
+  // Match reverse proxy / load balancer single external hop so req.ip cannot be spoofed via leftmost X-Forwarded-For
   app.set('trust proxy', 1);
+
+  // Fast Railway / load-balancer healthcheck with zero DB or external API calls
+  app.get('/health', (_req, res) => {
+    res.status(200).json({ status: 'ok' });
+  });
+
+  // CORS handling for same-origin, localhost, *.up.railway.app, and configured APP_URL
+  app.use((req, res, next) => {
+    const originHeader = req.header('origin');
+    if (originHeader) {
+      let allowed = false;
+      try {
+        const parsedOrigin = new URL(originHeader);
+        const hostname = parsedOrigin.hostname.toLowerCase();
+        const originHost = parsedOrigin.host.toLowerCase();
+        const reqHost = String(req.header('x-forwarded-host') || req.header('host') || '')
+          .split(',')[0]
+          .trim()
+          .toLowerCase();
+        const configuredAppUrl = (process.env.APP_URL || '').trim();
+        let configuredOrigin = '';
+        if (configuredAppUrl) {
+          try {
+            configuredOrigin = new URL(configuredAppUrl).origin.toLowerCase();
+          } catch {
+            // ignore malformed APP_URL
+          }
+        }
+        if (
+          hostname === 'localhost' ||
+          hostname === '127.0.0.1' ||
+          hostname.endsWith('.up.railway.app') ||
+          (reqHost && originHost === reqHost) ||
+          (configuredOrigin && parsedOrigin.origin.toLowerCase() === configuredOrigin)
+        ) {
+          allowed = true;
+        }
+      } catch {
+        allowed = false;
+      }
+
+      if (allowed) {
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Origin', originHeader);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+        res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+        const requestedHeaders = req.header('access-control-request-headers');
+        res.setHeader(
+          'Access-Control-Allow-Headers',
+          requestedHeaders ||
+            'Content-Type, Authorization, X-Requested-With, X-User-Gemini-Key, X-AI-Deep-Reasoning, X-AI-Force-Refresh, X-AI-Reasoning-Level, X-Studio-Client-Id, X-Guest-Session'
+        );
+        if (req.method === 'OPTIONS') {
+          return res.status(204).end();
+        }
+      }
+    }
+    return next();
+  });
+
   app.use(
     express.json({
       limit: '24mb',
@@ -1555,6 +1619,7 @@ async function createServer() {
   });
 
   app.get('/api/health', (_req, res) => {
+    void ensureScrapeCreatorsPoolSynced();
     const keyPool = getActiveGeminiKeyPool();
     const readiness = inspectAiProviderReadiness();
     res.json({
@@ -19793,8 +19858,11 @@ export class ErrorOverlay {}
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    app.get('*', (req, res) => {
+      if (req.path === '/api' || req.path.startsWith('/api/')) {
+        return res.status(404).json({ error: 'API route not found' });
+      }
+      return res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
@@ -20082,8 +20150,10 @@ You are the creator's hands-free real-time Co-Director inside YouTuMax Studio. S
   const PORT = Number(process.env.PORT) || 3000;
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `YouTuMax server listening on http://localhost:${PORT} (${PRIMARY_MODEL} · provider=${getActiveServerAiProvider()})`
+      `YouTuMax server listening on http://0.0.0.0:${PORT} (${PRIMARY_MODEL} · provider=${getActiveServerAiProvider()})`
     );
+    // Non-blocking multi-key Doppler sync + credit check for ScrapeCreators pool at boot
+    void initScrapeCreatorsPoolOnBoot();
     // Boot single-loop paced 30-video Niche Auto-Learner worker + startup recovery
     startNicheLearnerWorker();
     // Non-blocking auto-bootstrap for empty SFX Vault (4s after boot so startup stays instant)
