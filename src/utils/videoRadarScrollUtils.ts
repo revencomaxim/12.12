@@ -33,8 +33,14 @@ export function shouldShowBackToTopPill(params: {
   isLoadingInitial: boolean;
   visibleCount: number;
   isDetailsOpen: boolean;
+  isFiltersOpen?: boolean;
 }): boolean {
-  if (params.isLoadingInitial || params.visibleCount <= 0 || params.isDetailsOpen) {
+  if (
+    params.isLoadingInitial ||
+    params.visibleCount <= 0 ||
+    params.isDetailsOpen ||
+    params.isFiltersOpen
+  ) {
     return false;
   }
   const threshold = params.thresholdPx ?? VIDEO_RADAR_BACK_TO_TOP_THRESHOLD_PX;

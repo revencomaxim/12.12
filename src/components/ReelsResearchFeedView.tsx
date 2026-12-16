@@ -1,31 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
-  ArrowUp,
   Check,
   Clock,
   Compass,
   Film,
   Globe,
-  History,
   Link2,
   Loader2,
   Plus,
   RefreshCw,
   RotateCcw,
   Search,
-  Shuffle,
   SlidersHorizontal,
   Sparkles,
   ThumbsUp,
-  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
-import { ObsidianSelect } from './ObsidianSelect';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
 import {
   cancelAllPrewarms,
@@ -33,9 +27,9 @@ import {
   warmTopVisibleR2Reels,
 } from '../utils/videoPrewarmer';
 import { sanitizeForYouNicheSubtitle } from '../utils/reelToScriptDraft';
-import { lockWorkspaceBackgroundScroll } from '../utils/videoDetailsSheetUtils';
 import { OverlayPortal } from './OverlayPortal';
 import { ReelNativePlayerModal } from './ReelNativePlayerModal';
+import { VideoRadarFiltersSheet } from './VideoRadarFiltersSheet';
 import {
   VIDEO_RADAR_CARD_SHELL_CLASS,
   VIDEO_RADAR_FOOTER_CLASS,
@@ -114,6 +108,14 @@ import {
   VIDEO_RADAR_DESKTOP_ROW_GAP_PX,
   VIDEO_RADAR_MOBILE_ROW_GAP_PX,
 } from '../utils/videoRadarScrollUtils';
+import {
+  areVideoRadarFiltersEqual,
+  countActiveVideoRadarFilters,
+  createDefaultVideoRadarFilterSnapshot,
+  hasNonDefaultVideoRadarFilters,
+  RADAR_SCOPE_OPTIONS,
+  type VideoRadarFilterSnapshot,
+} from '../utils/videoRadarFilterDraftUtils';
 
 const FEED_PAGE_SIZE = 16;
 const SEARCH_PAGE_SIZE = 20;
@@ -206,56 +208,12 @@ function persistSavedTopics(
   }
 }
 
-const POSTED_WITHIN_OPTIONS: Array<{ label: string; days: number | '' }> = [
-  { label: 'Any time', days: '' },
-  { label: 'Last 7 days', days: 7 },
-  { label: 'Last 30 days', days: 30 },
-  { label: 'Last 90 days', days: 90 },
-  { label: 'Last 6 months', days: 180 },
-  { label: 'Last year', days: 365 },
-];
-
-const SORT_OPTIONS: Array<{ value: ReelsFeedSortOption; label: string }> = [
-  { value: 'fresh_mix', label: 'Fresh Mix' },
-  { value: 'views', label: 'Top Views' },
-  { value: 'outlier_score', label: 'Highest Outlier' },
-  { value: 'posted_at', label: 'Newest' },
-  { value: 'engagement_rate', label: 'Engagement' },
-];
-
-const PRIMARY_SORT_PILLS: Array<{ value: ReelsFeedSortOption; label: string }> = [
-  { value: 'fresh_mix', label: 'Fresh Mix' },
-  { value: 'views', label: 'Top Views' },
-  { value: 'outlier_score', label: 'Highest Outlier' },
-  { value: 'posted_at', label: 'Newest' },
-];
-
-const UNIVERSAL_SEARCH_SCOPES: Array<{ id: UniversalSearchScope; label: string }> = [
-  { id: 'auto', label: 'Auto' },
-  { id: 'topic', label: 'Topics & Brands' },
-  { id: 'creator', label: 'Creators' },
-  { id: 'hashtag', label: 'Hashtags' },
-  { id: 'audio', label: 'Audio' },
-];
-
 const INTERACTION_PRIORITY: Record<ReelInteractionType, number> = {
   viewed: 1,
   played: 2,
   saved: 3,
   skipped: 4,
 };
-
-const QUALITY_VIEW_PILL_OPTIONS: Array<{
-  label: string;
-  value: string;
-  numericValue: number;
-}> = [
-  { label: 'All', value: '', numericValue: 0 },
-  { label: '10K+', value: '10000', numericValue: 10_000 },
-  { label: '25K+', value: '25000', numericValue: 25_000 },
-  { label: '100K+', value: '100000', numericValue: 100_000 },
-  { label: '500K+', value: '500000', numericValue: 500_000 },
-];
 
 export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   initialMode = 'feed',
@@ -515,28 +473,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const cardRefsMap = useRef<Map<string, HTMLElement>>(new Map());
   const lastHandledFreshResetNonceRef = useRef<number>(freshResetNonce);
   const pendingFreshForcePullRef = useRef<boolean>(false);
+  const pendingScrollTopAfterApplyRef = useRef<boolean>(false);
 
   useEffect(() => {
     setActiveTab(initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all');
   }, [initialMode]);
-
-  // Lock background scroll & handle Escape when the portaled Filters sheet is open
-  useEffect(() => {
-    if (!showFiltersPanel) return;
-    const unlock = lockWorkspaceBackgroundScroll();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        setShowFiltersPanel(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      unlock();
-    };
-  }, [showFiltersPanel]);
 
   // Pause inline video cleanly when filters/search/tab change
   useEffect(() => {
@@ -1967,6 +1908,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     window.scrollTo({ top: 0, behavior });
   }, []);
 
+  useEffect(() => {
+    if (!showFiltersPanel && pendingScrollTopAfterApplyRef.current) {
+      pendingScrollTopAfterApplyRef.current = false;
+      scrollRadarToTop('auto');
+    }
+  }, [showFiltersPanel, scrollRadarToTop]);
+
   const resetAndLoadFreshRadar = useCallback(() => {
     scrollRadarToTop('auto');
     setPlayingReelId(null);
@@ -3391,51 +3339,128 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     return creators;
   }, [activeTab, creators, trackedHandlesSet]);
 
-  const extraFilterCount = useMemo(() => {
-    let count = 0;
-    if (radarScope === 'adjacent_craft') count += 1;
-    if (
-      activeNicheLabel.trim() &&
-      normalizeNicheKey(activeNicheLabel) !== normalizeNicheKey(canonicalProfileNiche)
-    ) {
-      count += 1;
-    }
-    if (minViews.trim() !== '25000') count += 1;
-    if (universalScope !== 'auto') count += 1;
-    if (selectedChannels.length > 0) count += selectedChannels.length;
-    if (minOutlier.trim() || maxOutlier.trim()) count += 1;
-    if (maxViews.trim()) count += 1;
-    if (minEngagement.trim() || maxEngagement.trim()) count += 1;
-    if (postedWithinDays !== '') count += 1;
-    if (keywordInput.trim()) count += 1;
-    if (sortBy !== 'fresh_mix') count += 1;
-    return count;
-  }, [
-    radarScope,
-    activeNicheLabel,
-    canonicalProfileNiche,
-    minViews,
-    universalScope,
-    selectedChannels.length,
-    minOutlier,
-    maxOutlier,
-    maxViews,
-    minEngagement,
-    maxEngagement,
-    postedWithinDays,
-    keywordInput,
-    sortBy,
-  ]);
+  const liveFilterSnapshot = useMemo<VideoRadarFilterSnapshot>(
+    () => ({
+      radarScope,
+      selectedFormat,
+      activeNicheLabel,
+      minViews,
+      sortBy,
+      universalScope,
+      keywordInput,
+      postedWithinDays,
+      minOutlier,
+      maxOutlier,
+      minEngagement,
+      maxEngagement,
+      maxViews,
+      selectedChannels,
+    }),
+    [
+      radarScope,
+      selectedFormat,
+      activeNicheLabel,
+      minViews,
+      sortBy,
+      universalScope,
+      keywordInput,
+      postedWithinDays,
+      minOutlier,
+      maxOutlier,
+      minEngagement,
+      maxEngagement,
+      maxViews,
+      selectedChannels,
+    ]
+  );
 
-  const hasActiveFilters = Boolean(
-    selectedFormat !== 'all' ||
-      (activeNicheLabel.trim() &&
-        normalizeNicheKey(activeNicheLabel) !== normalizeNicheKey(canonicalProfileNiche)) ||
-      extraFilterCount > 0 ||
-      minViews !== '25000'
+  const extraFilterCount = useMemo(
+    () =>
+      countActiveVideoRadarFilters(liveFilterSnapshot, canonicalProfileNiche, {
+        includeFormat: false,
+      }),
+    [liveFilterSnapshot, canonicalProfileNiche]
+  );
+
+  const floatingFilterCount = useMemo(
+    () =>
+      countActiveVideoRadarFilters(liveFilterSnapshot, canonicalProfileNiche, {
+        includeFormat: true,
+      }),
+    [liveFilterSnapshot, canonicalProfileNiche]
+  );
+
+  const hasActiveFilters = useMemo(
+    () => hasNonDefaultVideoRadarFilters(liveFilterSnapshot, canonicalProfileNiche),
+    [liveFilterSnapshot, canonicalProfileNiche]
+  );
+
+  const handleApplyFiltersFromSheet = useCallback(
+    (nextSnapshot: VideoRadarFilterSnapshot) => {
+      if (areVideoRadarFiltersEqual(nextSnapshot, liveFilterSnapshot)) {
+        setShowFiltersPanel(false);
+        return;
+      }
+
+      pendingScrollTopAfterApplyRef.current = true;
+      setShowFiltersPanel(false);
+
+      feedAbortControllerRef.current?.abort();
+      loadMoreAbortControllerRef.current?.abort();
+      searchAbortControllerRef.current?.abort();
+      prefetchControllerRef.current?.abortAndReset('');
+      feedRequestIdRef.current += 1;
+      inFlightFeedRef.current = null;
+      lastCompletedFeedRef.current = null;
+      skipNextAutoFetchScopeRef.current = null;
+      scopeCoordinatorRef.current.invalidateAll();
+      isLoadingMoreRef.current = false;
+      setIsLoadingMore(false);
+      setPlayingReelId(null);
+
+      if (activeMode === 'search' && activeSearchQuery) {
+        resetSearchWaterfallState(activeSearchQuery, nextSnapshot.universalScope);
+      }
+
+      reelsRef.current = [];
+      setReels([]);
+      setLoadedBatches([]);
+      setNewShortcodes({});
+      setLiveFetchError(null);
+      setFeedError(null);
+      setIsLoadingInitial(true);
+      setLivePage(2);
+      setCanFetchMoreLive(activeTab !== 'vault');
+      consecutiveEmptyLiveRef.current = 0;
+
+      activeScopeRef.current = nextSnapshot.radarScope;
+      setRadarScope(nextSnapshot.radarScope);
+      setSelectedFormat(nextSnapshot.selectedFormat);
+      setActiveNicheLabel(nextSnapshot.activeNicheLabel);
+      setMinViews(nextSnapshot.minViews);
+      setSortBy(nextSnapshot.sortBy);
+      setUniversalScope(nextSnapshot.universalScope);
+      setKeywordInput(nextSnapshot.keywordInput);
+      setDebouncedKeyword(nextSnapshot.keywordInput.trim());
+      setPostedWithinDays(nextSnapshot.postedWithinDays);
+      setMinOutlier(nextSnapshot.minOutlier);
+      setMaxOutlier(nextSnapshot.maxOutlier);
+      setMinEngagement(nextSnapshot.minEngagement);
+      setMaxEngagement(nextSnapshot.maxEngagement);
+      setMaxViews(nextSnapshot.maxViews);
+      setSelectedChannels(nextSnapshot.selectedChannels);
+    },
+    [
+      activeMode,
+      activeSearchQuery,
+      activeTab,
+      liveFilterSnapshot,
+      resetSearchWaterfallState,
+    ]
   );
 
   const handleResetFilters = () => {
+    const defaults = createDefaultVideoRadarFilterSnapshot(canonicalProfileNiche);
     scopeCoordinatorRef.current.invalidateAll();
     feedAbortControllerRef.current?.abort();
     loadMoreAbortControllerRef.current?.abort();
@@ -3447,21 +3472,22 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     setReels([]);
     setLoadedBatches([]);
     setIsLoadingInitial(true);
-    setRadarScope('my_niche');
-    setSelectedFormat('all');
-    setActiveNicheLabel(canonicalProfileNiche);
-    setUniversalScope('auto');
-    setSelectedChannels([]);
-    setMinOutlier('');
-    setMaxOutlier('');
-    setMinViews('25000');
-    setMaxViews('');
-    setMinEngagement('');
-    setMaxEngagement('');
-    setPostedWithinDays('');
-    setKeywordInput('');
+    activeScopeRef.current = defaults.radarScope;
+    setRadarScope(defaults.radarScope);
+    setSelectedFormat(defaults.selectedFormat);
+    setActiveNicheLabel(defaults.activeNicheLabel);
+    setUniversalScope(defaults.universalScope);
+    setSelectedChannels(defaults.selectedChannels);
+    setMinOutlier(defaults.minOutlier);
+    setMaxOutlier(defaults.maxOutlier);
+    setMinViews(defaults.minViews);
+    setMaxViews(defaults.maxViews);
+    setMinEngagement(defaults.minEngagement);
+    setMaxEngagement(defaults.maxEngagement);
+    setPostedWithinDays(defaults.postedWithinDays);
+    setKeywordInput(defaults.keywordInput);
     setDebouncedKeyword('');
-    setSortBy('fresh_mix');
+    setSortBy(defaults.sortBy);
     setActiveMode('feed');
     setActiveSearchQuery(null);
     setActiveSearchMeta(null);
@@ -4579,16 +4605,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   aria-label="Creator radar scope"
                   className="relative z-20 w-fit inline-flex items-center p-1 rounded-full bg-[#111419]/90 md:bg-[#111419]/60 md:backdrop-blur-xl border border-white/[0.10] shadow-lg gap-1 shrink-0"
                 >
-                  {(
-                    [
-                      { id: 'my_niche', label: 'My Niche', testId: 'videoradar-scope-my-niche' },
-                      {
-                        id: 'adjacent_craft',
-                        label: 'Adjacent Craft',
-                        testId: 'videoradar-scope-adjacent-craft',
-                      },
-                    ] as const
-                  ).map((item) => {
+                  {RADAR_SCOPE_OPTIONS.map((item) => {
                     const isSelected = radarScope === item.id && activeMode === 'feed';
                     return (
                       <button
@@ -4972,460 +4989,50 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           )}
         </section>
 
-        {/* Portaled Filters & Sort Sheet */}
-        {showFiltersPanel &&
-          typeof document !== 'undefined' &&
-          createPortal(
-            <div
-              data-modal-portal="true"
-              data-testid="videoradar-filters-sheet"
-              role="dialog"
-              aria-modal="true"
-              aria-label="VideoRadar Filters"
-              className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0B0E11]/80 backdrop-blur-sm pt-[max(env(safe-area-inset-top),16px)] sm:p-4"
-              onClick={() => setShowFiltersPanel(false)}
-            >
-              <div
-                className="w-full sm:max-w-xl max-h-[88dvh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-[#222B35] bg-[#13181E] text-[#F3F5F7] shadow-[0_24px_60px_rgba(0,0,0,0.65)] overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {/* Sheet Header */}
-                <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[#222B35] shrink-0">
-                  <div className="flex items-center gap-2">
-                    <SlidersHorizontal className="w-4 h-4 text-[#E89D3C]" />
-                    <h3 className="font-title text-[15px] font-semibold text-[#F3F5F7]">
-                      Filters &amp; Sort
-                    </h3>
-                    {extraFilterCount > 0 && (
-                      <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#E89D3C] text-[#0B0E11] tabular-nums">
-                        {extraFilterCount}
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowFiltersPanel(false)}
-                    aria-label="Close filters"
-                    className="flex items-center justify-center w-8 h-8 rounded-lg text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Scrollable Body */}
-                <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-5">
-                  {/* Topic / Niche Selector */}
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                        TOPIC / NICHE
-                      </span>
-                      <button
-                        type="button"
-                        data-testid="videoradar-new-topic-btn"
-                        onClick={() => {
-                          setShowFiltersPanel(false);
-                          setNicheModalError(null);
-                          setShowScoutNicheModal(true);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[11px] font-medium text-[#E89D3C] cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>New Topic</span>
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveNicheLabel(canonicalProfileNiche);
-                          handleRadarScopeChange('my_niche');
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[7px] border text-[12px] font-medium transition-colors cursor-pointer ${
-                          !activeNicheLabel.trim()
-                            ? 'bg-[#123138] border-[#1D4D57] text-[#F3F5F7]'
-                            : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6] hover:text-[#F3F5F7]'
-                        }`}
-                      >
-                        <History className="w-3 h-3" />
-                        <span>All Library Niches</span>
-                        {!activeNicheLabel.trim() && <Check className="w-3 h-3 text-[#38B27A]" />}
-                      </button>
-
-                      {savedTopics.map((topic) => {
-                        const isSelected =
-                          normalizeNicheKey(activeNicheLabel) === topic.key;
-                        const isPrimary =
-                          normalizeNicheKey(radarStatus?.nicheLabel || '') === topic.key;
-                        return (
-                          <div
-                            key={topic.key}
-                            className={`inline-flex items-center gap-1 rounded-[7px] border px-2.5 py-1 text-[12px] ${
-                              isSelected
-                                ? 'bg-[#123138] border-[#1D4D57] text-[#F3F5F7]'
-                                : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6]'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveNicheLabel(topic.label);
-                                setActiveTab('all');
-                              }}
-                              className="hover:text-[#F3F5F7] cursor-pointer truncate max-w-[160px]"
-                            >
-                              {topic.label}
-                            </button>
-                            <span className="font-mono text-[10px] text-[#8D99A6]">
-                              {topic.batches}b
-                            </span>
-                            {!isPrimary && (
-                              <button
-                                type="button"
-                                onClick={() => void handleSetPrimaryNiche(topic.label)}
-                                title="Set as primary niche"
-                                className="px-1 py-0.5 rounded bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C] text-[9px] text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
-                              >
-                                Primary
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSavedTopics((prev) => {
-                                  const next = prev.filter((t) => t.key !== topic.key);
-                                  persistSavedTopics(next, userId, activeProfileId);
-                                  return next;
-                                });
-                                if (normalizeNicheKey(activeNicheLabel) === topic.key) {
-                                  setActiveNicheLabel('');
-                                }
-                              }}
-                              aria-label={`Remove ${topic.label}`}
-                              className="p-0.5 text-[#8D99A6] hover:text-[#E04F4F] cursor-pointer"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Minimum Views Threshold */}
-                  <div>
-                    <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-2">
-                      MINIMUM VIEWS
-                    </span>
-                    <div
-                      data-testid="videoradar-quality-pills"
-                      className="grid grid-cols-5 gap-1.5"
-                      role="group"
-                      aria-label="Minimum view floor"
-                    >
-                      {QUALITY_VIEW_PILL_OPTIONS.map((pill) => {
-                        const isSelected = minViews.trim() === pill.value;
-                        return (
-                          <button
-                            key={pill.label}
-                            type="button"
-                            data-testid={`videoradar-quality-pill-${pill.label}`}
-                            aria-pressed={isSelected}
-                            onClick={() => handleMinViewsChange(pill.value)}
-                            className={`py-2 rounded-[7px] border font-mono text-[12px] font-medium tabular-nums transition-colors cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#123138] border-[#E89D3C] text-[#F3F5F7]'
-                                : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6] hover:text-[#F3F5F7]'
-                            }`}
-                          >
-                            {pill.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Sort Order + Shuffle */}
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6]">
-                        SORT ORDER
-                      </span>
-                      <button
-                        type="button"
-                        data-testid="videoradar-shuffle-btn"
-                        onClick={handleShuffleFreshMix}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[11px] font-medium text-[#F3F5F7] cursor-pointer"
-                      >
-                        <Shuffle className="w-3 h-3 text-[#E89D3C]" />
-                        <span>Shuffle Fresh Mix</span>
-                      </button>
-                    </div>
-                    <div
-                      data-testid="videoradar-sort-pills"
-                      className="flex flex-wrap gap-1.5"
-                      role="group"
-                      aria-label="Feed sort order"
-                    >
-                      {SORT_OPTIONS.map((opt) => {
-                        const isSelected = sortBy === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            data-testid={`videoradar-sort-pill-${opt.value}`}
-                            aria-pressed={isSelected}
-                            onClick={() => handleSortChange(opt.value)}
-                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-[7px] border text-[12px] font-medium transition-colors cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#123138] border-[#E89D3C] text-[#F3F5F7]'
-                                : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6] hover:text-[#F3F5F7]'
-                            }`}
-                          >
-                            {opt.value === 'fresh_mix' && (
-                              <Sparkles className="w-3 h-3 text-[#E89D3C]" />
-                            )}
-                            <span>{opt.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {sortBy === 'fresh_mix' &&
-                      activeMode === 'feed' &&
-                      typeof unseenRemaining === 'number' && (
-                        <p
-                          data-testid="videoradar-unseen-badge"
-                          className="mt-1.5 font-mono text-[11px] text-[#38B27A] tabular-nums"
-                        >
-                          {unseenRemaining} unseen videos ready in your library
-                        </p>
-                      )}
-                  </div>
-
-                  {/* Search Scope */}
-                  <div>
-                    <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-2">
-                      SEARCH SCOPE
-                    </span>
-                    <div
-                      className="flex flex-wrap items-center gap-1.5"
-                      role="group"
-                      aria-label="Search scope"
-                    >
-                      {UNIVERSAL_SEARCH_SCOPES.map((s) => {
-                        const isSelected = universalScope === s.id;
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            data-testid={`videoradar-scope-pill-${s.id}`}
-                            aria-pressed={isSelected}
-                            onClick={() => setUniversalScope(s.id)}
-                            className={`px-2.5 py-1.5 rounded-[7px] border font-body text-[12px] font-medium transition-colors cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#123138] border-[#E89D3C] text-[#F3F5F7]'
-                                : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6] hover:text-[#F3F5F7]'
-                            }`}
-                          >
-                            {s.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Precision Numeric & Recency Filters */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-[#222B35]">
-                    <div>
-                      <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-1.5">
-                        CAPTION / TITLE KEYWORD
-                      </label>
-                      <div className="relative">
-                        <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8D99A6]" />
-                        <input
-                          type="text"
-                          value={keywordInput}
-                          onChange={(e) => setKeywordInput(e.target.value)}
-                          placeholder="Filter captions & titles…"
-                          className="w-full rounded-[7px] border border-[#222B35] bg-[#0B0E11] pl-8 pr-2.5 py-2 text-base sm:text-[12px] text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-1.5">
-                        POSTED WITHIN
-                      </label>
-                      <ObsidianSelect
-                        ariaLabel="Posted Within"
-                        size="sm"
-                        value={postedWithinDays === '' ? '' : String(postedWithinDays)}
-                        onChange={(nextVal) =>
-                          setPostedWithinDays(nextVal ? Number(nextVal) : '')
-                        }
-                        options={POSTED_WITHIN_OPTIONS.map((opt) => ({
-                          value: opt.days === '' ? '' : String(opt.days),
-                          label: opt.label,
-                        }))}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-1.5">
-                        OUTLIER RANGE (X)
-                      </label>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.5"
-                          value={minOutlier}
-                          onChange={(e) => setMinOutlier(e.target.value)}
-                          placeholder="Min (2)"
-                          className="w-full rounded-[7px] border border-[#222B35] bg-[#0B0E11] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
-                        />
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.5"
-                          value={maxOutlier}
-                          onChange={(e) => setMaxOutlier(e.target.value)}
-                          placeholder="Max"
-                          className="w-full rounded-[7px] border border-[#222B35] bg-[#0B0E11] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-1.5">
-                        ENGAGEMENT %
-                      </label>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          step="0.5"
-                          value={minEngagement}
-                          onChange={(e) => setMinEngagement(e.target.value)}
-                          placeholder="Min %"
-                          className="w-full rounded-[7px] border border-[#222B35] bg-[#0B0E11] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
-                        />
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          step="0.5"
-                          value={maxEngagement}
-                          onChange={(e) => setMaxEngagement(e.target.value)}
-                          placeholder="Max %"
-                          className="w-full rounded-[7px] border border-[#222B35] bg-[#0B0E11] px-2.5 py-2 text-base sm:text-[12px] font-mono text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Channels Filter Chips */}
-                  {displayedCreators.length > 0 && (
-                    <div className="pt-2 border-t border-[#222B35]">
-                      <span className="block font-label text-[11px] font-bold uppercase tracking-[0.08em] text-[#8D99A6] mb-2">
-                        CHANNELS ({displayedCreators.length})
-                      </span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {displayedCreators.slice(0, 18).map((c) => {
-                          const handleLower = c.handle.toLowerCase();
-                          const selected = selectedChannels.includes(handleLower);
-                          return (
-                            <span
-                              key={c.handle}
-                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] ${
-                                selected
-                                  ? 'bg-[#123138] border-[#E89D3C] text-[#F3F5F7]'
-                                  : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6]'
-                              }`}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => toggleChannelSelection(c.handle)}
-                                className="hover:text-[#F3F5F7] cursor-pointer"
-                              >
-                                @{c.handle}
-                              </button>
-                              {c.is_tracked && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => void handleUntrackChannel(e, c.handle)}
-                                  aria-label={`Untrack @${c.handle}`}
-                                  className="text-[#8D99A6] hover:text-[#E04F4F] cursor-pointer"
-                                >
-                                  <X className="w-2.5 h-2.5" />
-                                </button>
-                              )}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Quick Import & Maintenance Tools */}
-                  <div className="pt-2 border-t border-[#222B35] flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowFiltersPanel(false);
-                        setUrlModalError(null);
-                        setShowAddUrlModal(true);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[7px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
-                    >
-                      <Link2 className="w-3.5 h-3.5 text-[#E89D3C]" />
-                      <span>+ Add Reel URL</span>
-                    </button>
-
-                    {missingCoverShortcodes.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => void handleRepairMissingCovers()}
-                        disabled={isRepairingCovers}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[7px] bg-[#0B0E11] border border-[#222B35] hover:border-[#1D4D57] text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] disabled:opacity-50 cursor-pointer"
-                      >
-                        {isRepairingCovers ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C]" />
-                        ) : (
-                          <RefreshCw className="w-3.5 h-3.5" />
-                        )}
-                        <span>Repair {missingCoverShortcodes.length} Covers</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Sticky Sheet Footer: Reset + Apply */}
-                <div className="flex items-center justify-between gap-3 px-5 py-3.5 pb-[max(env(safe-area-inset-bottom),14px)] border-t border-[#222B35] bg-[#0B0E11]/90 shrink-0">
-                  <button
-                    type="button"
-                    data-testid="videoradar-filters-reset-btn"
-                    onClick={handleResetFilters}
-                    disabled={!hasActiveFilters}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-[#222B35] bg-[#13181E] text-[12px] font-medium text-[#8D99A6] hover:text-[#F3F5F7] disabled:opacity-40 cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Reset</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="videoradar-filters-apply-btn"
-                    onClick={() => setShowFiltersPanel(false)}
-                    className="inline-flex items-center justify-center px-5 py-2 rounded-[8px] bg-[#E89D3C] text-[#0B0E11] text-[12px] font-semibold hover:opacity-90 cursor-pointer"
-                  >
-                    Apply
-                  </button>
-                </div>
-              </div>
-            </div>,
-            document.body
-          )}
+        {/* Slide-Up Filters Bottom Sheet (Mobile) & Centered Filters Dialog (Desktop) */}
+        <VideoRadarFiltersSheet
+          isOpen={showFiltersPanel}
+          liveSnapshot={liveFilterSnapshot}
+          canonicalProfileNiche={canonicalProfileNiche}
+          savedTopics={savedTopics}
+          primaryNicheLabel={radarStatus?.nicheLabel || ''}
+          displayedCreators={displayedCreators}
+          tasteSignalCount={tasteSignalCount}
+          tasteSummary={tasteSummary}
+          isResettingTaste={isResettingTaste}
+          isBatchingMore={isBatchingMore}
+          activeMode={activeMode}
+          activeTab={activeTab}
+          unseenRemaining={unseenRemaining}
+          missingCoverCount={missingCoverShortcodes.length}
+          isRepairingCovers={isRepairingCovers}
+          onClose={() => setShowFiltersPanel(false)}
+          onApplyFilters={handleApplyFiltersFromSheet}
+          onResetTaste={handleResetTaste}
+          onShuffleFreshMix={handleShuffleFreshMix}
+          onBatchNewVideos={handleBatchNewVideos}
+          onOpenNewTopicModal={() => {
+            setNicheModalError(null);
+            setShowScoutNicheModal(true);
+          }}
+          onSetPrimaryNiche={handleSetPrimaryNiche}
+          onRemoveSavedTopic={(topicKey) => {
+            setSavedTopics((prev) => {
+              const next = prev.filter((t) => t.key !== topicKey);
+              persistSavedTopics(next, userId, activeProfileId);
+              return next;
+            });
+            if (normalizeNicheKey(activeNicheLabel) === topicKey) {
+              setActiveNicheLabel('');
+            }
+          }}
+          onUntrackChannel={handleUntrackChannel}
+          onOpenAddUrlModal={() => {
+            setUrlModalError(null);
+            setShowAddUrlModal(true);
+          }}
+          onRepairMissingCovers={handleRepairMissingCovers}
+        />
 
         {/* Inline Toast */}
         {toastMessage && (
@@ -6130,33 +5737,53 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         </OverlayPortal>
       )}
 
-      {/* Compact 1-Tap Floating Back-to-Top / Filters Pill (fades in smoothly past Card #1 without overlapping card buttons) */}
+      {/* Floating Bottom Filters Sheet Trigger Pill (fades in smoothly past Card #1; opens slide-up Filters sheet over current card) */}
       {(() => {
-        const backToTopVisible = shouldShowBackToTopPill({
+        const floatingFiltersVisible = shouldShowBackToTopPill({
           scrollTop: showBackToTop ? VIDEO_RADAR_BACK_TO_TOP_THRESHOLD_PX + 1 : 0,
           isLoadingInitial,
           visibleCount: filteredReels.length,
           isDetailsOpen: Boolean(activeReel),
+          isFiltersOpen: showFiltersPanel,
         });
         return (
           <button
             type="button"
-            data-testid="videoradar-back-to-top-pill"
-            data-visible={backToTopVisible ? 'true' : 'false'}
-            aria-label="Back to top filters"
-            aria-hidden={!backToTopVisible}
-            tabIndex={backToTopVisible ? 0 : -1}
-            onClick={() => scrollRadarToTop('smooth')}
+            data-testid="videoradar-floating-filters-pill"
+            data-visible={floatingFiltersVisible ? 'true' : 'false'}
+            aria-label={
+              floatingFilterCount > 0
+                ? `Open Radar Filters (${floatingFilterCount} active)`
+                : 'Open Radar Filters'
+            }
+            aria-expanded={showFiltersPanel}
+            aria-haspopup="dialog"
+            aria-hidden={!floatingFiltersVisible}
+            tabIndex={floatingFiltersVisible ? 0 : -1}
+            onClick={() => setShowFiltersPanel(true)}
             className={`fixed z-30 bottom-[calc(var(--bottom-nav-height,64px)+env(safe-area-inset-bottom,0px)+8px)] left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:bottom-6 ${
               isAiDrawerOpen ? 'md:right-[460px]' : 'md:right-6'
-            } inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[#111419]/95 backdrop-blur-md border border-[#E89D3C]/55 hover:border-[#E89D3C] text-[#F8FAFC] text-[11px] font-semibold shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-all duration-150 cursor-pointer ${
-              backToTopVisible
+            } inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[#111419]/95 backdrop-blur-md border ${
+              floatingFilterCount > 0
+                ? 'border-[#E89D3C] text-[#FDE3C2]'
+                : 'border-[#E89D3C]/55 hover:border-[#E89D3C] text-[#F8FAFC]'
+            } text-[11px] font-semibold shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-all duration-150 cursor-pointer ${
+              floatingFiltersVisible
                 ? 'opacity-100 translate-y-0 pointer-events-auto'
                 : 'opacity-0 translate-y-2 pointer-events-none'
             }`}
           >
-            <ArrowUp className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
             <span>Filters</span>
+            {floatingFilterCount > 0 && (
+              <span
+                data-testid="videoradar-floating-filters-badge"
+                className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[#E89D3C] tabular-nums leading-none"
+              >
+                <span aria-hidden="true">·</span>
+                <span>{floatingFilterCount}</span>
+              </span>
+            )}
           </button>
         );
       })()}

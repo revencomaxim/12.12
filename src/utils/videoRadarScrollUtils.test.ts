@@ -89,6 +89,16 @@ describe('shouldShowBackToTopPill', () => {
       }),
       false
     );
+    assert.equal(
+      shouldShowBackToTopPill({
+        scrollTop: 900,
+        isLoadingInitial: false,
+        visibleCount: 8,
+        isDetailsOpen: false,
+        isFiltersOpen: true,
+      }),
+      false
+    );
   });
 });
 
