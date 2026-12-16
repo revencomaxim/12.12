@@ -656,12 +656,15 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
       }
     };
 
-    el.addEventListener('loadedmetadata', () => {
+    const syncDuration = () => {
       if (Number.isFinite(el.duration) && el.duration > 0) {
         setMediaDuration(el.duration);
       }
       applyPendingSeek();
-    });
+    };
+
+    el.addEventListener('loadedmetadata', syncDuration);
+    el.addEventListener('durationchange', syncDuration);
 
     el.addEventListener('canplay', () => {
       applyPendingSeek();

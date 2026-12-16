@@ -2,12 +2,15 @@ import type { GlobalReelItem } from '../types/reelsFeed';
 import type { ScriptBlueprint, TextHookOption, TimelineBeat } from '../types/script';
 import type {
   BriefDurationSec,
+  BriefDynamicQuestion,
   BriefInterviewQuestion,
   BriefQuestionSelectionMode,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
+  HookSelectionMode,
   ScriptBriefMode,
   ScriptCreativeBrief,
+  SelectedHookBankItem,
 } from '../types/scriptBrief';
 
 export const BRIEF_DURATION_OPTIONS: readonly BriefDurationSec[] = [20, 35, 45, 60, 90];
@@ -55,6 +58,8 @@ export function mapGlobalReelToBriefInput(
         ? reel.outlier_score
         : undefined,
     url: reel.permalink || undefined,
+    videoUrl: reel.video_r2_url || undefined,
+    thumbnailUrl: reel.thumb_r2_url || undefined,
     aiBreakdown: reel.ai_breakdown ?? undefined,
   };
 }
@@ -146,6 +151,28 @@ export interface BriefInitialFormState {
   targetDurationSec: BriefDurationSec;
   shootStyle: string;
   referenceBlueprint: BriefReferenceBlueprint | null;
+  hookSelectionMode: HookSelectionMode;
+  selectedHookBankItem: SelectedHookBankItem | null;
+  dynamicQuestions: BriefDynamicQuestion[];
+  dynamicAnswers: Record<string, string>;
+}
+
+export function deriveHookSelectionMode(params: {
+  hookAngleText: string;
+  explicitMode?: HookSelectionMode;
+  selectedHookBankItem?: SelectedHookBankItem | null;
+}): HookSelectionMode {
+  const cleanHook = String(params.hookAngleText || '').trim();
+  if (
+    params.explicitMode === 'hook_bank' &&
+    (params.selectedHookBankItem?.text?.trim() || cleanHook)
+  ) {
+    return 'hook_bank';
+  }
+  if (cleanHook.length > 0) {
+    return 'custom';
+  }
+  return 'reference_default';
 }
 
 export function resolveInitialBriefState(params: {
@@ -156,6 +183,10 @@ export function resolveInitialBriefState(params: {
     targetDurationSec?: BriefDurationSec;
     shootStyle?: string;
     referenceBlueprint?: BriefReferenceBlueprint | null;
+    hookSelectionMode?: HookSelectionMode;
+    selectedHookBankItem?: SelectedHookBankItem | null;
+    dynamicQuestions?: BriefDynamicQuestion[];
+    dynamicAnswers?: Record<string, string>;
   } | null;
 }): BriefInitialFormState {
   const normalizedAnswers: Record<string, string> = {};
@@ -190,11 +221,35 @@ export function resolveInitialBriefState(params: {
       ? snapBriefDurationSec(params.referenceReel.durationSec)
       : 35;
 
+  const selectedHookBankItem = params.initialBrief?.selectedHookBankItem ?? null;
+  const hookSelectionMode = deriveHookSelectionMode({
+    hookAngleText: normalizedAnswers.hook_angle || '',
+    explicitMode: params.initialBrief?.hookSelectionMode,
+    selectedHookBankItem,
+  });
+
+  const dynamicQuestions = Array.isArray(params.initialBrief?.dynamicQuestions)
+    ? params.initialBrief.dynamicQuestions.slice(0, 3)
+    : [];
+
+  const dynamicAnswers: Record<string, string> = {};
+  if (params.initialBrief?.dynamicAnswers && typeof params.initialBrief.dynamicAnswers === 'object') {
+    for (const [k, v] of Object.entries(params.initialBrief.dynamicAnswers)) {
+      if (typeof v === 'string' && v.trim()) {
+        dynamicAnswers[k] = v.trim();
+      }
+    }
+  }
+
   return {
     answers: normalizedAnswers,
     targetDurationSec,
     shootStyle: initialShoot,
     referenceBlueprint,
+    hookSelectionMode,
+    selectedHookBankItem,
+    dynamicQuestions,
+    dynamicAnswers,
   };
 }
 
@@ -289,6 +344,8 @@ export function normalizeGeneratedScriptForStudio(
         undefined,
       audioOrCutCue:
         (typeof b.audioOrCutCue === 'string' && b.audioOrCutCue.trim()) || undefined,
+      referenceBeatLabel:
+        (typeof b.referenceBeatLabel === 'string' && b.referenceBeatLabel.trim()) || undefined,
     };
   });
 

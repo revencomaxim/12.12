@@ -1,7 +1,8 @@
-import { eq } from 'drizzle-orm';
-import { db, isCloudSqlConfigured, withTransientDbRetry } from '../src/db/index.ts';
-import { workspaceSettings } from '../src/db/schema.ts';
-import { upsertWorkspaceSettings } from '../src/db/studioSyncRepo.ts';
+import { isStudioSyncBackendConfigured } from '../src/db/index.ts';
+import {
+  getWorkspaceSettingsPayload,
+  upsertWorkspaceSettings,
+} from '../src/db/studioSyncRepo.ts';
 import { getUserProfile, upsertUserProfile } from '../src/db/userProfilesRepo.ts';
 import {
   VIDEO_CONTENT_ARCHETYPES,
@@ -879,7 +880,7 @@ export async function mutateServerProfileBrainPreferences(params: {
   const cleanProfileId = cleanText(params.profileId, 96) || 'profile-primary';
 
   // Fallback when DB is unconfigured or guest user has no persistent DB uid
-  if (!cleanUserId || !isCloudSqlConfigured()) {
+  if (!cleanUserId || !isStudioSyncBackendConfigured()) {
     const baseline: ProfileBrainPreferencesSnapshot = {
       tabooWords: dedupeStringsCaseInsensitive(params.clientBaseline?.tabooWords, 30, 48),
       dislikedFormats: dedupeStringsCaseInsensitive(params.clientBaseline?.dislikedFormats, 20, 64),
@@ -912,18 +913,10 @@ export async function mutateServerProfileBrainPreferences(params: {
     };
   }
 
-  const rows = await withTransientDbRetry(
-    () =>
-      db
-        .select({ payload: workspaceSettings.payload })
-        .from(workspaceSettings)
-        .where(eq(workspaceSettings.userUid, cleanUserId))
-        .limit(1),
-    'brainPreferences:loadSettings'
-  );
+  const storedSettings = await getWorkspaceSettingsPayload(cleanUserId);
 
   const settingsPayload: Record<string, unknown> = {
-    ...(asRecord(rows[0]?.payload) || {}),
+    ...(asRecord(storedSettings?.payload) || {}),
   };
   const profilesCollection: Record<string, unknown> = {
     ...(asRecord(settingsPayload.creatorProfiles) || {}),

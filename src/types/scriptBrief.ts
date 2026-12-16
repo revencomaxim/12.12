@@ -4,6 +4,13 @@ export type BriefDurationSec = 20 | 35 | 45 | 60 | 90;
 
 export type BriefQuestionSelectionMode = 'text_with_chips' | 'single';
 
+export type ReferenceAnalysisDepth =
+  | 'full_multimodal'
+  | 'transcript_only'
+  | 'metadata_only';
+
+export type HookSelectionMode = 'hook_bank' | 'custom' | 'reference_default';
+
 export interface BriefReferenceReelInput {
   id?: string;
   shortcode?: string;
@@ -18,16 +25,67 @@ export interface BriefReferenceReelInput {
   outlierMultiplier?: number;
   durationSec?: number;
   url?: string;
+  videoUrl?: string;
+  thumbnailUrl?: string;
   aiBreakdown?: unknown;
 }
 
+export interface ReferenceHookBlueprint {
+  openingLine: string;
+  visualHook: string;
+  mechanicType: string;
+  firstThreeSecondsAction: string;
+  whyItStopsScroll: string;
+}
+
+export interface ReferenceBeatSkeletonItem {
+  index: number;
+  label: string;
+  purpose: string;
+  durationRatio: number;
+  wordRatio: number;
+  emotionalShift: string;
+  requiredCreatorSlot?: string;
+}
+
+export interface ReferenceStorytellingBlueprint {
+  techniques: string[];
+  openLoops: string[];
+  patternInterrupts: string[];
+  pacingRhythm: string;
+  tonalRegister: string;
+}
+
+export interface ReferenceVisualGrammarBlueprint {
+  framingAndBalance: string;
+  cutRhythm: string;
+  onScreenTextUsage: string;
+  lightingAndEnvironment: string;
+  audioSfxMusicCues: string;
+}
+
+export interface ReferenceCtaBlueprint {
+  type: string;
+  wordingPattern: string;
+}
+
 export interface BriefReferenceBlueprint {
+  // Compact summary fields (kept for backward compatibility & summary strip)
   whyItWorked: string;
   hookMechanic: string;
   beatRhythm: string[];
   recommendedDurationSec: BriefDurationSec;
-  analysisDepth: 'full_dissection' | 'caption_and_metrics';
+  analysisDepth: ReferenceAnalysisDepth;
+  // Deep structured blueprint fields
+  spokenTranscript: string;
+  hook: ReferenceHookBlueprint;
+  beatSkeleton: ReferenceBeatSkeletonItem[];
+  storytellingAndRetention: ReferenceStorytellingBlueprint;
+  visualGrammar: ReferenceVisualGrammarBlueprint;
+  cta: ReferenceCtaBlueprint;
 }
+
+export type ReferenceVideoBlueprint = BriefReferenceBlueprint;
 
 export interface BriefInterviewQuestion {
   id: string;
@@ -38,6 +96,25 @@ export interface BriefInterviewQuestion {
   selectionMode: BriefQuestionSelectionMode;
   quickOptions: string[];
   placeholder?: string;
+}
+
+export interface BriefDynamicQuestion {
+  id: string;
+  label: string;
+  question: string;
+  whyNeeded: string;
+  targetBeatIndex: number;
+  targetBeatLabel: string;
+  quickOptions: string[];
+  placeholder?: string;
+}
+
+export interface SelectedHookBankItem {
+  id?: string;
+  title?: string;
+  text: string;
+  category?: string;
+  psychologyTag?: string;
 }
 
 export interface BriefDnaSnapshot {
@@ -54,6 +131,7 @@ export interface BriefQuestionsResponse {
   ok: boolean;
   referenceBlueprint?: BriefReferenceBlueprint | null;
   questions: BriefInterviewQuestion[];
+  dynamicQuestions?: BriefDynamicQuestion[];
   dnaSnapshot: BriefDnaSnapshot;
   fallbackUsed?: boolean;
 }
@@ -67,9 +145,15 @@ export interface ScriptCreativeBrief {
     views?: number;
     outlierMultiplier?: number;
     url?: string;
+    videoUrl?: string;
+    thumbnailUrl?: string;
   } | null;
   referenceBlueprint?: BriefReferenceBlueprint | null;
   answers: Record<string, string | string[]>;
+  hookSelectionMode?: HookSelectionMode;
+  selectedHookBankItem?: SelectedHookBankItem | null;
+  dynamicQuestions?: BriefDynamicQuestion[];
+  dynamicAnswers?: Record<string, string>;
   targetDurationSec: BriefDurationSec;
   shootStyle?: string;
   extraDirection?: string;

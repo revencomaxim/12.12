@@ -32,6 +32,7 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
   const [health, setHealth] = useState<SystemHealthSnapshot | null>(null);
   const [loading, setLoading] = useState<boolean>(enabled);
   const [syncingKeys, setSyncingKeys] = useState<boolean>(false);
+  const [checkingKeys, setCheckingKeys] = useState<boolean>(false);
   const [authRequired, setAuthRequired] = useState<boolean>(!enabled);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,24 +65,15 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
     }
   }, [enabled]);
 
-  const syncScrapeCreatorsKeys = useCallback(async (): Promise<ScrapeCreatorsSyncResult> => {
-    if (!enabled) {
-      return {
-        ok: false,
-        syncedFromDoppler: false,
-        addedCount: 0,
-        prunedCount: 0,
-        resetCount: 0,
-        summary: null,
-        error: 'Sign in or start a studio session first.',
-      };
-    }
-    setSyncingKeys(true);
-    try {
-      const res = await aiFetch('/api/system/scrapecreators/sync-keys', {
+  const applyPoolKeyMutationResult = useCallback(
+    async (
+      endpoint: string,
+      bodyPayload?: Record<string, unknown>
+    ): Promise<ScrapeCreatorsSyncResult> => {
+      const res = await aiFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resetExhausted: true }),
+        body: bodyPayload ? JSON.stringify(bodyPayload) : undefined,
       });
       if (res.status === 401 || res.status === 403) {
         setAuthRequired(true);
@@ -92,7 +84,7 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
           prunedCount: 0,
           resetCount: 0,
           summary: null,
-          error: 'Authentication required to sync keys.',
+          error: 'Authentication required to inspect or sync keys.',
         };
       }
       const raw = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -108,7 +100,7 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
           error:
             typeof raw.error === 'string' && raw.error
               ? raw.error
-              : `Key sync failed (${res.status})`,
+              : `Request failed (${res.status})`,
         };
       }
 
@@ -143,6 +135,27 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
         summary,
         error: typeof raw.error === 'string' ? raw.error : null,
       };
+    },
+    []
+  );
+
+  const syncScrapeCreatorsKeys = useCallback(async (): Promise<ScrapeCreatorsSyncResult> => {
+    if (!enabled) {
+      return {
+        ok: false,
+        syncedFromDoppler: false,
+        addedCount: 0,
+        prunedCount: 0,
+        resetCount: 0,
+        summary: null,
+        error: 'Sign in or start a studio session first.',
+      };
+    }
+    setSyncingKeys(true);
+    try {
+      return await applyPoolKeyMutationResult('/api/system/scrapecreators/sync-keys', {
+        resetExhausted: true,
+      });
     } catch (err) {
       return {
         ok: false,
@@ -156,7 +169,37 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
     } finally {
       setSyncingKeys(false);
     }
-  }, [enabled]);
+  }, [enabled, applyPoolKeyMutationResult]);
+
+  const checkScrapeCreatorsKeys = useCallback(async (): Promise<ScrapeCreatorsSyncResult> => {
+    if (!enabled) {
+      return {
+        ok: false,
+        syncedFromDoppler: false,
+        addedCount: 0,
+        prunedCount: 0,
+        resetCount: 0,
+        summary: null,
+        error: 'Sign in or start a studio session first.',
+      };
+    }
+    setCheckingKeys(true);
+    try {
+      return await applyPoolKeyMutationResult('/api/system/scrapecreators/check-keys');
+    } catch (err) {
+      return {
+        ok: false,
+        syncedFromDoppler: false,
+        addedCount: 0,
+        prunedCount: 0,
+        resetCount: 0,
+        summary: null,
+        error: err instanceof Error ? err.message : 'Failed to verify ScrapeCreators keys.',
+      };
+    } finally {
+      setCheckingKeys(false);
+    }
+  }, [enabled, applyPoolKeyMutationResult]);
 
   useEffect(() => {
     if (!enabled) {
@@ -176,9 +219,11 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
     health,
     loading,
     syncingKeys,
+    checkingKeys,
     error,
     status: deriveOverallHealthStatus(health, loading, authRequired),
     refresh,
     syncScrapeCreatorsKeys,
+    checkScrapeCreatorsKeys,
   };
 }

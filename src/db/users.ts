@@ -1,5 +1,6 @@
 import { db, isCloudSqlConfigured, withTransientDbRetry } from './index.ts';
 import { users } from './schema.ts';
+import { isSupabaseStudioConfigured, sbGetOrCreateUser } from './supabaseStudioStore.ts';
 
 export async function getOrCreateUser(
   uid: string,
@@ -14,6 +15,9 @@ export async function getOrCreateUser(
     const cleanPhoto = photoUrl.trim().slice(0, 1024);
 
     if (!isCloudSqlConfigured()) {
+      if (isSupabaseStudioConfigured()) {
+        return await sbGetOrCreateUser(cleanUid, cleanEmail, cleanName, cleanPhoto);
+      }
       return {
         uid: cleanUid,
         email: cleanEmail,
@@ -49,7 +53,7 @@ export async function getOrCreateUser(
 
     return result[0];
   } catch (error) {
-    console.error('Failed to upsert Cloud SQL user:', error);
+    console.error('Failed to upsert cloud sync user:', error);
     throw new Error('Could not synchronize user profile. Please try again later.', {
       cause: error,
     });

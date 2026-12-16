@@ -6236,6 +6236,15 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                                 }
                                 className="w-full px-1.5 py-1.5 text-xs font-semibold text-[#2BB3C0] bg-transparent border border-transparent hover:border-[#24353F] focus:border-[#2BB3C0] focus:bg-[#090F13] rounded focus:outline-none"
                               />
+                              {beat.referenceBeatLabel && (
+                                <div
+                                  data-testid={`beat-ref-label-${beat.id}`}
+                                  title={`Mapped to reference video beat: ${beat.referenceBeatLabel}`}
+                                  className="mx-1.5 inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded bg-[#101C22] border border-[#24353F] text-[#9AB0BC] max-w-full truncate"
+                                >
+                                  Ref: {beat.referenceBeatLabel}
+                                </div>
+                              )}
                               {beatPace && (
                                 <div
                                   data-testid={`beat-pace-badge-${beat.id}`}

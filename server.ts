@@ -101,6 +101,7 @@ import {
   ensureScrapeCreatorsPoolSynced,
   getScrapeCreatorsPoolSummary,
   initScrapeCreatorsPoolOnBoot,
+  stopScrapeCreatorsBackgroundSync,
 } from './server/scrapeCreatorsPool.ts';
 import { createBoardItemsRouter } from './src/routes/boardItemsRoutes.ts';
 import { createNotesUploadRouter } from './src/routes/notesUploadRoutes.ts';
@@ -392,9 +393,12 @@ import {
   savePersistedServerVertexPowerMode,
 } from './src/services/aiProviderConfig.ts';
 import { getSupabasePublicConfig, verifySupabaseToken } from './src/lib/supabaseAdmin.ts';
-import { and, eq } from 'drizzle-orm';
-import { closeDatabasePool, db, isCloudSqlConfigured } from './src/db/index.ts';
-import { studioRecords } from './src/db/schema.ts';
+import { closeDatabasePool, isStudioSyncBackendConfigured } from './src/db/index.ts';
+import {
+  deleteStudioRecord,
+  listStudioRecordsByCollections,
+  upsertStudioRecord,
+} from './src/db/studioSyncRepo.ts';
 import { getOrCreateUser } from './src/db/users.ts';
 import {
   buildRateLimitKey,
@@ -435,9 +439,12 @@ import {
   normalizeBriefDurationSec,
 } from './server/scriptBriefService.ts';
 import type {
+  BriefDynamicQuestion,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
+  HookSelectionMode,
   ScriptBriefMode,
+  SelectedHookBankItem,
 } from './src/types/scriptBrief.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1998,7 +2005,7 @@ async function createServer() {
   // Temporary 30-minute Guest Sandbox Session API
   app.use('/api/auth', createGuestAuthRouter());
 
-  // Cloud SQL PostgreSQL Cross-Device Sync & Media Storage API
+  // Studio Cross-Device Sync & Media Storage API
   app.use('/api/studio-sync', createStudioSyncRouter());
 
   // Onboarding AI Synthesis, Automated Winner Analysis & SSRF-Safe Link Inspection API
@@ -2943,7 +2950,7 @@ ${buildFactualPreservationPromptRules(rawThought)}`;
         ],
       }).data;
 
-      // Persist directly to Cloud SQL user profile if authenticated
+      // Persist directly to synced user profile if authenticated
       const resolvedCtx = getRequestCreatorContext();
       if (resolvedCtx?.userUid) {
         try {
@@ -4669,6 +4676,19 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
           : null;
       const initialIdea =
         typeof body.initialIdea === 'string' ? body.initialIdea.trim().slice(0, 400) : undefined;
+      const avoidRecentAngles = Array.isArray(body.avoidRecentAngles)
+        ? body.avoidRecentAngles
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .map((item) => item.trim().slice(0, 140))
+            .slice(0, 40)
+        : undefined;
+      const existingBlueprint =
+        body.existingBlueprint &&
+        typeof body.existingBlueprint === 'object' &&
+        !Array.isArray(body.existingBlueprint)
+          ? (body.existingBlueprint as BriefReferenceBlueprint)
+          : null;
+      const refreshSparksOnly = body.refreshSparksOnly === true;
 
       const result = await generateBriefQuestions({
         userId: verifiedUserId,
@@ -4676,6 +4696,9 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         mode: rawMode as ScriptBriefMode,
         referenceReel,
         initialIdea,
+        avoidRecentAngles,
+        existingBlueprint,
+        refreshSparksOnly,
       });
 
       return res.json(result);
@@ -4757,6 +4780,33 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         typeof body.extraDirection === 'string'
           ? body.extraDirection.trim().slice(0, 600)
           : undefined;
+      const rawHookMode = typeof body.hookSelectionMode === 'string' ? body.hookSelectionMode.trim() : '';
+      const hookSelectionMode: HookSelectionMode | undefined =
+        rawHookMode === 'hook_bank' ||
+        rawHookMode === 'custom' ||
+        rawHookMode === 'reference_default'
+          ? rawHookMode
+          : undefined;
+      const selectedHookBankItem =
+        body.selectedHookBankItem &&
+        typeof body.selectedHookBankItem === 'object' &&
+        !Array.isArray(body.selectedHookBankItem) &&
+        typeof (body.selectedHookBankItem as Record<string, unknown>).text === 'string'
+          ? (body.selectedHookBankItem as SelectedHookBankItem)
+          : null;
+      const dynamicQuestions = Array.isArray(body.dynamicQuestions)
+        ? (body.dynamicQuestions.slice(0, 3) as BriefDynamicQuestion[])
+        : undefined;
+      const dynamicAnswers: Record<string, string> | undefined =
+        body.dynamicAnswers &&
+        typeof body.dynamicAnswers === 'object' &&
+        !Array.isArray(body.dynamicAnswers)
+          ? Object.fromEntries(
+              Object.entries(body.dynamicAnswers as Record<string, unknown>)
+                .filter(([, v]) => typeof v === 'string' && v.trim().length > 0)
+                .map(([k, v]) => [k.trim().slice(0, 80), String(v).trim().slice(0, 800)])
+            )
+          : undefined;
 
       const outcome = await generateScriptFromBrief({
         userId: verifiedUserId,
@@ -4765,6 +4815,10 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         referenceReel,
         referenceBlueprint,
         answers,
+        hookSelectionMode,
+        selectedHookBankItem,
+        dynamicQuestions,
+        dynamicAnswers,
         targetDurationSec,
         shootStyle,
         extraDirection,
@@ -7843,7 +7897,7 @@ STRICT ANTI-FLUFF SCHEMA RULES (visual_blueprint_v2):
     });
   });
 
-  // 9d. Poll background video analysis status & fetch completed breakdown (with Cloud SQL multi-instance fallback)
+  // 9d. Poll background video analysis status & fetch completed breakdown (with database multi-instance fallback)
   app.get('/api/video/jobs/:jobId', async (req, res) => {
     const { jobId } = req.params;
     if (!JOB_ID_PATTERN.test(jobId)) {
@@ -14203,7 +14257,7 @@ MANDATORY RESPONSE RULES:
             verifiedActor?.kind === 'supabase' && (verifiedActor.uid || verifiedActor.id)
               ? verifiedActor.uid || verifiedActor.id || null
               : getRequestCreatorContext()?.userUid || null;
-          if (!verifiedUid || !isCloudSqlConfigured()) return;
+          if (!verifiedUid || !isStudioSyncBackendConfigured()) return;
           try {
             const existingProfile = await getUserProfile(verifiedUid);
             if (!existingProfile) return;
@@ -15174,7 +15228,7 @@ Return JSON with:
     }
   });
 
-  // 22b-7b. Tenant-scoped Workspace Agent API Key Store (Cloud SQL persisted with per-UID isolation; SHA-256 hashes only)
+  // 22b-7b. Tenant-scoped Workspace Agent API Key Store (cloud persisted with per-UID isolation; SHA-256 hashes only)
   const WORKSPACE_API_KEYS_COLLECTION = 'workspace_api_keys';
   interface WorkspaceAgentKeyRecord {
     id: string;
@@ -15187,23 +15241,19 @@ Return JSON with:
   const fallbackWorkspaceKeysByUid = new Map<string, Map<string, WorkspaceAgentKeyRecord>>();
 
   async function listWorkspaceAgentKeysForUser(uid: string): Promise<WorkspaceAgentKeyRecord[]> {
-    if (isCloudSqlConfigured()) {
+    if (isStudioSyncBackendConfigured()) {
       try {
-        const rows = await db
-          .select()
-          .from(studioRecords)
-          .where(
-            and(
-              eq(studioRecords.userUid, uid),
-              eq(studioRecords.collection, WORKSPACE_API_KEYS_COLLECTION)
-            )
-          );
+        const rows = await listStudioRecordsByCollections(
+          uid,
+          [WORKSPACE_API_KEYS_COLLECTION],
+          100
+        );
         return rows
           .map((row) => row.payload as unknown as WorkspaceAgentKeyRecord)
           .filter((entry) => entry && typeof entry.id === 'string' && typeof entry.prefix === 'string')
           .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
       } catch (err) {
-        console.error('Failed reading workspace API keys from Cloud SQL:', err);
+        console.error('Failed reading workspace API keys from cloud sync:', err);
       }
     }
     const userMap = fallbackWorkspaceKeysByUid.get(uid);
@@ -15215,25 +15265,12 @@ Return JSON with:
     email: string,
     entry: WorkspaceAgentKeyRecord
   ): Promise<void> {
-    if (isCloudSqlConfigured()) {
+    if (isStudioSyncBackendConfigured()) {
       await getOrCreateUser(uid, email || `${uid}@users.local`);
-      await db
-        .insert(studioRecords)
-        .values({
-          userUid: uid,
-          collection: WORKSPACE_API_KEYS_COLLECTION,
-          recordId: entry.id,
-          payload: entry as unknown as Record<string, unknown>,
-          clientUpdatedAt: entry.createdAt,
-        })
-        .onConflictDoUpdate({
-          target: [studioRecords.userUid, studioRecords.collection, studioRecords.recordId],
-          set: {
-            payload: entry as unknown as Record<string, unknown>,
-            clientUpdatedAt: entry.createdAt,
-            updatedAt: new Date(),
-          },
-        });
+      await upsertStudioRecord(uid, WORKSPACE_API_KEYS_COLLECTION, entry.id, {
+        ...(entry as unknown as Record<string, unknown>),
+        updatedAt: entry.createdAt,
+      });
       return;
     }
     let userMap = fallbackWorkspaceKeysByUid.get(uid);
@@ -15245,18 +15282,8 @@ Return JSON with:
   }
 
   async function deleteWorkspaceAgentKeyForUser(uid: string, keyId: string): Promise<boolean> {
-    if (isCloudSqlConfigured()) {
-      const deleted = await db
-        .delete(studioRecords)
-        .where(
-          and(
-            eq(studioRecords.userUid, uid),
-            eq(studioRecords.collection, WORKSPACE_API_KEYS_COLLECTION),
-            eq(studioRecords.recordId, keyId)
-          )
-        )
-        .returning({ recordId: studioRecords.recordId });
-      return deleted.length > 0;
+    if (isStudioSyncBackendConfigured()) {
+      return await deleteStudioRecord(uid, WORKSPACE_API_KEYS_COLLECTION, keyId);
     }
     const userMap = fallbackWorkspaceKeysByUid.get(uid);
     return userMap ? userMap.delete(keyId) : false;
@@ -16013,7 +16040,7 @@ Output ONLY the clean post text ready to paste into the composer.`;
     }
   });
 
-  // 22b-7h. Developer MCP Config, Tenant-Scoped Workspace API Keys (requireAuth + Cloud SQL) & Admin Live Chat API Tester
+  // 22b-7h. Developer MCP Config, Tenant-Scoped Workspace API Keys (requireAuth + Postgres) & Admin Live Chat API Tester
   app.get('/api/agent/mcp-config', requireAuth, async (req: AuthRequest, res) => {
     try {
       const uid = req.user!.uid;
@@ -19774,7 +19801,7 @@ Return JSON with:
   httpServer.keepAliveTimeout = 65000;
   httpServer.headersTimeout = 66000;
 
-  // 23. True Bidirectional Hands-Free Gemini 3.8 Live Co-Director WebSocket Bridge & Cloud SQL Sync WS
+  // 23. True Bidirectional Hands-Free Gemini 3.8 Live Co-Director WebSocket Bridge & Studio Sync WS
   const liveWss = new WebSocketServer({ noServer: true });
   const studioSyncWs = createStudioSyncWebSocketServer();
   httpServer.on('upgrade', (request, socket, head) => {
@@ -19857,11 +19884,28 @@ export class ErrorOverlay {}
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    const setNoCacheHtmlHeaders = (res: express.Response) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    };
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          const normalized = filePath.replace(/\\/g, '/');
+          if (normalized.endsWith('/index.html') || path.basename(normalized) === 'index.html') {
+            setNoCacheHtmlHeaders(res);
+          } else if (normalized.includes('/assets/')) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      })
+    );
     app.get('*', (req, res) => {
       if (req.path === '/api' || req.path.startsWith('/api/')) {
         return res.status(404).json({ error: 'API route not found' });
       }
+      setNoCacheHtmlHeaders(res);
       return res.sendFile(path.join(distPath, 'index.html'));
     });
   }
@@ -20168,6 +20212,7 @@ You are the creator's hands-free real-time Co-Director inside YouTuMax Studio. S
     if (isShuttingDown) return;
     isShuttingDown = true;
     stopNicheLearnerWorker();
+    stopScrapeCreatorsBackgroundSync();
     console.log(`[server] Received ${signal} — draining connections and cleaning up resources...`);
 
     const forceExitTimer = setTimeout(() => {
@@ -20207,7 +20252,7 @@ You are the creator's hands-free real-time Co-Director inside YouTuMax Studio. S
       }
       await Promise.allSettled(tempCleanupPromises);
 
-      // 4. Close Cloud SQL PostgreSQL connection pool cleanly
+      // 4. Close PostgreSQL connection pool cleanly
       await closeDatabasePool();
 
       clearTimeout(forceExitTimer);

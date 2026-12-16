@@ -15,6 +15,10 @@ import {
   sanitizeR2Key,
 } from './r2Media.ts';
 import {
+  AllScrapeCreatorsKeysExhaustedError,
+  AllScrapeCreatorsKeysRateLimitedError,
+} from '../../server/scrapeCreatorsPool.ts';
+import {
   analyzeOnboardingRadarProfile,
   analyzeReelWithAi,
   batchMoreNicheReels,
@@ -52,6 +56,7 @@ import {
   resolveReelStreamSource,
   resolveReelThumbSource,
   runHighViewNicheDiscoveryBatch,
+  runUniversalReelSearch,
   sanitizePostgrestKeyword,
   saveUserVaultReel,
   scoutNicheReels,
@@ -687,8 +692,16 @@ describe('Fix 6: Defensive parser, real image Content-Type, in-flight dedupe & h
         totalKeys: 1,
         activeKeys: 1,
         rateLimitedKeys: 0,
+        coolingDownKeys: 0,
         exhaustedKeys: 0,
+        skippedExhaustedKeys: 0,
         lastDopplerSyncAt: null,
+        matchedEnvVarNames: ['SCRAPECREATORS_API_KEY'],
+        dopplerSync: {
+          attempted: false,
+          ok: false,
+          reason: null,
+        },
         keys: [
           {
             label: 'SCRAPECREATORS_API_KEY',
@@ -1526,8 +1539,16 @@ describe('Automated Onboarding -> DB-First VideoRadar Seeding -> Strict Zero-API
         totalKeys: 1,
         activeKeys: 1,
         rateLimitedKeys: 0,
+        coolingDownKeys: 0,
         exhaustedKeys: 0,
+        skippedExhaustedKeys: 0,
         lastDopplerSyncAt: null,
+        matchedEnvVarNames: ['SCRAPECREATORS_API_KEY'],
+        dopplerSync: {
+          attempted: false,
+          ok: false,
+          reason: null,
+        },
         keys: [
           {
             label: 'SCRAPECREATORS_API_KEY',
@@ -3162,9 +3183,136 @@ describe('Discover vs For You ranking & Universal Search deadline cap', () => {
       clearReelsServiceCachesForTests();
     }
   });
+
+  it('propagates AllScrapeCreatorsKeysExhaustedError and AllScrapeCreatorsKeysRateLimitedError from loadMoreReelsFromApi and runUniversalReelSearch instead of faking end-of-feed', async () => {
+    clearReelsServiceCachesForTests();
+    const nowIso = '2026-06-15T12:00:00.000Z';
+    const mock = createMockSupabase({
+      reels: [
+        {
+          shortcode: 'LOCAL_SEARCH_1',
+          permalink: 'https://www.instagram.com/reel/LOCAL_SEARCH_1/',
+          creator_handle: 'camera_nerds',
+          title: 'Cinema Lighting Setup',
+          caption: 'Cinema lighting key light tutorial',
+          thumb_r2_url: null,
+          video_r2_url: null,
+          video_cached: false,
+          views: 250_000,
+          likes: 12_000,
+          comments: 190,
+          engagement_rate: 4.88,
+          outlier_score: 3.1,
+          niche_tags: ['filmmaking'],
+          search_tags: ['cinema lighting'],
+          posted_at: '2026-06-12T10:00:00.000Z',
+          last_stats_refresh_at: nowIso,
+          updated_at: nowIso,
+        },
+      ],
+    });
+
+    try {
+      // 1. loadMoreReelsFromApi must throw 402 AllScrapeCreatorsKeysExhaustedError (not exhausted: true with 0 reels)
+      await assert.rejects(
+        () =>
+          loadMoreReelsFromApi(
+            {
+              userId: 'user_exhausted',
+              tab: 'all',
+              nicheKey: 'filmmaking',
+              nicheLabel: 'Filmmaking',
+              page: 2,
+              minViews: 25_000,
+            },
+            {
+              supabase: mock.supabase,
+              skipBackgroundWorkers: true,
+              env: { SCRAPECREATORS_API_KEY: 'sc_exhausted_test' } as NodeJS.ProcessEnv,
+              fetchImpl: async () =>
+                new Response(JSON.stringify({ message: 'Credits exhausted' }), {
+                  status: 402,
+                  headers: { 'content-type': 'application/json' },
+                }),
+            }
+          ),
+        (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError && err.statusCode === 402
+      );
+
+      // 2. loadMoreReelsFromApi must throw 429 AllScrapeCreatorsKeysRateLimitedError when rate limited
+      await assert.rejects(
+        () =>
+          loadMoreReelsFromApi(
+            {
+              userId: 'user_rl',
+              tab: 'all',
+              nicheKey: 'filmmaking',
+              nicheLabel: 'Filmmaking',
+              page: 3,
+              minViews: 25_000,
+            },
+            {
+              supabase: mock.supabase,
+              skipBackgroundWorkers: true,
+              env: { SCRAPECREATORS_API_KEY: 'sc_rl_test' } as NodeJS.ProcessEnv,
+              fetchImpl: async () =>
+                new Response(JSON.stringify({ message: 'Too many requests' }), {
+                  status: 429,
+                  headers: { 'content-type': 'application/json', 'retry-after': '15' },
+                }),
+            }
+          ),
+        (err: unknown) =>
+          err instanceof AllScrapeCreatorsKeysRateLimitedError && err.statusCode === 429
+      );
+
+      // 3. runUniversalReelSearch with excludeShortcodes (load more) throws 402 when live search hits exhausted keys
+      await assert.rejects(
+        () =>
+          runUniversalReelSearch(
+            {
+              userId: 'user_exhausted',
+              query: 'cinema lighting',
+              liveFirst: true,
+              excludeShortcodes: ['LOCAL_SEARCH_1'],
+            },
+            {
+              supabase: mock.supabase,
+              skipBackgroundWorkers: true,
+              env: { SCRAPECREATORS_API_KEY: 'sc_exhausted_test' } as NodeJS.ProcessEnv,
+              fetchImpl: async () =>
+                new Response(JSON.stringify({ message: 'Credits exhausted' }), {
+                  status: 402,
+                  headers: { 'content-type': 'application/json' },
+                }),
+            }
+          ),
+        (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
+      );
+
+      // 4. Initial search returning local cache filler sets keyExhausted: true when live fetch hit exhausted keys
+      const searchWithFallback = await runUniversalReelSearch(
+        {
+          userId: 'user_exhausted',
+          query: 'cinema lighting',
+          liveFirst: true,
+        },
+        {
+          supabase: mock.supabase,
+          skipBackgroundWorkers: true,
+          env: { SCRAPECREATORS_API_KEY: 'sc_exhausted_test' } as NodeJS.ProcessEnv,
+          fetchImpl: async () =>
+            new Response(JSON.stringify({ message: 'Credits exhausted' }), {
+              status: 402,
+              headers: { 'content-type': 'application/json' },
+            }),
+        }
+      );
+      assert.equal(searchWithFallback.reels.length, 1);
+      assert.equal(searchWithFallback.keyExhausted, true);
+      assert.equal(searchWithFallback.rateLimited, false);
+    } finally {
+      clearReelsServiceCachesForTests();
+    }
+  });
 });
-
-
-
-
-

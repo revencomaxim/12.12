@@ -17,12 +17,22 @@ export interface MaskedScrapeCreatorsKeyMetrics {
   lastError: string | null;
 }
 
+export interface ScrapeCreatorsDopplerSyncDiagnostics {
+  attempted: boolean;
+  ok: boolean;
+  reason?: string | null;
+}
+
 export interface ScrapeCreatorsPoolSummary {
   totalKeys: number;
   activeKeys: number;
   rateLimitedKeys: number;
+  coolingDownKeys?: number;
   exhaustedKeys: number;
+  skippedExhaustedKeys?: number;
   lastDopplerSyncAt: string | null;
+  matchedEnvVarNames?: string[];
+  dopplerSync?: ScrapeCreatorsDopplerSyncDiagnostics | null;
   keys: MaskedScrapeCreatorsKeyMetrics[];
 }
 
@@ -83,25 +93,63 @@ export function normalizeScrapeCreatorsPoolSummary(
   const rateLimitedKeys =
     typeof obj.rateLimitedKeys === 'number' && Number.isFinite(obj.rateLimitedKeys)
       ? Math.max(0, Math.round(obj.rateLimitedKeys))
-      : keys.filter((k) => k.status === 'rate_limited').length;
+      : typeof obj.coolingDownKeys === 'number' && Number.isFinite(obj.coolingDownKeys)
+        ? Math.max(0, Math.round(obj.coolingDownKeys))
+        : keys.filter((k) => k.status === 'rate_limited').length;
+  const coolingDownKeys =
+    typeof obj.coolingDownKeys === 'number' && Number.isFinite(obj.coolingDownKeys)
+      ? Math.max(0, Math.round(obj.coolingDownKeys))
+      : rateLimitedKeys;
   const exhaustedKeys =
     typeof obj.exhaustedKeys === 'number' && Number.isFinite(obj.exhaustedKeys)
       ? Math.max(0, Math.round(obj.exhaustedKeys))
-      : keys.filter((k) => k.status === 'exhausted').length;
+      : typeof obj.skippedExhaustedKeys === 'number' && Number.isFinite(obj.skippedExhaustedKeys)
+        ? Math.max(0, Math.round(obj.skippedExhaustedKeys))
+        : keys.filter((k) => k.status === 'exhausted').length;
+  const skippedExhaustedKeys =
+    typeof obj.skippedExhaustedKeys === 'number' && Number.isFinite(obj.skippedExhaustedKeys)
+      ? Math.max(0, Math.round(obj.skippedExhaustedKeys))
+      : exhaustedKeys;
   const totalKeys =
     typeof obj.totalKeys === 'number' && Number.isFinite(obj.totalKeys)
       ? Math.max(0, Math.round(obj.totalKeys))
       : keys.length;
 
+  const matchedEnvVarNames = Array.isArray(obj.matchedEnvVarNames)
+    ? obj.matchedEnvVarNames
+        .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+        .map((name) => name.trim())
+    : undefined;
+
+  const rawDopplerSync =
+    obj.dopplerSync && typeof obj.dopplerSync === 'object' && !Array.isArray(obj.dopplerSync)
+      ? (obj.dopplerSync as Record<string, unknown>)
+      : null;
+
+  const dopplerSync: ScrapeCreatorsDopplerSyncDiagnostics | null | undefined = rawDopplerSync
+    ? {
+        attempted: Boolean(rawDopplerSync.attempted),
+        ok: Boolean(rawDopplerSync.ok),
+        reason:
+          typeof rawDopplerSync.reason === 'string' && rawDopplerSync.reason.trim()
+            ? rawDopplerSync.reason.trim()
+            : null,
+      }
+    : undefined;
+
   return {
     totalKeys,
     activeKeys,
     rateLimitedKeys,
+    coolingDownKeys,
     exhaustedKeys,
+    skippedExhaustedKeys,
     lastDopplerSyncAt:
       typeof obj.lastDopplerSyncAt === 'string' && obj.lastDopplerSyncAt.trim()
         ? obj.lastDopplerSyncAt
         : null,
+    ...(matchedEnvVarNames ? { matchedEnvVarNames } : {}),
+    ...(dopplerSync ? { dopplerSync } : {}),
     keys,
   };
 }

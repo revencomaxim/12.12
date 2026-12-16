@@ -2,9 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { CreatorBrainContext } from './creatorBrain.ts';
 import {
+  buildScriptGenerationPrompt,
   generateBriefQuestions,
   generateScriptFromBrief,
   normalizeBriefDurationSec,
+  normalizeReferenceVideoBlueprint,
+  resolveHookSelection,
+  sanitizeDynamicQuestions,
   validateGeneratedScriptOutput,
 } from './scriptBriefService.ts';
 
@@ -328,7 +332,7 @@ test('generateBriefQuestions loads DNA strictly for (userId, profileId) and dete
 
   assert.deepEqual(capturedScopes, [{ userId: 'user-verified-1', profileId: 'prof-cafe-1' }]);
   assert.equal(captionOnlyRes.ok, true);
-  assert.equal(captionOnlyRes.referenceBlueprint?.analysisDepth, 'caption_and_metrics');
+  assert.equal(captionOnlyRes.referenceBlueprint?.analysisDepth, 'metadata_only');
   assert.equal(captionOnlyRes.referenceBlueprint?.recommendedDurationSec, 35);
   assert.equal(captionOnlyRes.questions.length, 5);
   assert.equal(captionOnlyRes.questions[0].id, 'subject');
@@ -369,13 +373,13 @@ test('generateScriptFromBrief runs automatic corrective retry on validation fail
         creatorHandle: 'otherguy',
         caption: 'Stop skipping warmups on bench press.',
       },
-      referenceBlueprint: {
+      referenceBlueprint: normalizeReferenceVideoBlueprint({
         whyItWorked: 'Immediate contrast callout.',
         hookMechanic: 'Direct callout',
         beatRhythm: ['Hook', 'Cause', 'Fix', 'Close'],
         recommendedDurationSec: 35,
-        analysisDepth: 'caption_and_metrics',
-      },
+        analysisDepth: 'metadata_only',
+      }),
       answers: {
         subject: 'Flushing espresso boiler temperature before pulling morning shots',
         video_goal: 'Position / Show Expertise',
@@ -458,3 +462,411 @@ test('normalizeBriefDurationSec enforces allowed values and defaults cleanly', (
   assert.equal(normalizeBriefDurationSec(90), 90);
   assert.equal(normalizeBriefDurationSec(42), null);
 });
+
+test('normalizeReferenceVideoBlueprint handles full_multimodal, transcript_only, and metadata_only cleanly without dropping fields', () => {
+  const multimodal = normalizeReferenceVideoBlueprint(
+    {
+      analysisDepth: 'full_multimodal',
+      spokenTranscript: 'Stop pouring scalding water over light roast beans.',
+      hook: {
+        openingLine: 'Stop pouring scalding water over light roast beans.',
+        visualHook: 'Macro steam shot over portafilter',
+        mechanicType: 'Immediate Mistake Interrupt',
+        firstThreeSecondsAction: 'Creator pulls cup away mid-pour and points to 98C readout',
+        whyItStopsScroll: 'Visual interrupt plus immediate loss aversion',
+      },
+      beatSkeleton: [
+        {
+          index: 1,
+          label: 'Visual Interrupt Hook',
+          purpose: 'Stop scroll with physical gesture + mistake callout',
+          durationRatio: 0.15,
+          wordRatio: 0.15,
+          emotionalShift: 'Scroll -> surprise',
+        },
+        {
+          index: 2,
+          label: 'Hidden Mechanism',
+          purpose: 'Explain why 98C scorches aromatics',
+          durationRatio: 0.3,
+          wordRatio: 0.3,
+          emotionalShift: 'Surprise -> recognition',
+        },
+        {
+          index: 3,
+          label: 'Live Fix Demo',
+          purpose: 'Show 3-second purge lowering temp to 93C',
+          durationRatio: 0.35,
+          wordRatio: 0.35,
+          emotionalShift: 'Recognition -> clarity',
+          requiredCreatorSlot: 'Specific temperature or gear setting used by creator',
+        },
+        {
+          index: 4,
+          label: 'Taste Payoff & Save CTA',
+          purpose: 'Reveal sweeter crema and prompt comment',
+          durationRatio: 0.2,
+          wordRatio: 0.2,
+          emotionalShift: 'Clarity -> action',
+        },
+      ],
+      storytellingAndRetention: {
+        techniques: ['Loss-aversion opener', 'Live physical proof'],
+        openLoops: ['What exact temperature unlocks sweetness?'],
+        patternInterrupts: ['Cut to close-up digital thermometer'],
+        pacingRhythm: 'Fast 2.5s visual cuts',
+        tonalRegister: 'Direct barista-to-barista candor',
+      },
+      visualGrammar: {
+        framingAndBalance: 'Chest-up A-cam alternating with overhead macro B-roll',
+        cutRhythm: 'Cut on every clause shift',
+        onScreenTextUsage: '3-word bold uppercase emphasis captions',
+        lightingAndEnvironment: 'Warm morning window side-key',
+        audioSfxMusicCues: 'Steam hiss foley + subtle pop on thermometer reveal',
+      },
+      cta: {
+        type: 'Comment keyword / save prompt',
+        wordingPattern: 'Drop your morning brew temp below and save this check.',
+      },
+      recommendedDurationSec: 34,
+    },
+    { hasAttachedVideoMedia: true }
+  );
+
+  assert.equal(multimodal.analysisDepth, 'full_multimodal');
+  assert.equal(multimodal.beatSkeleton.length, 4);
+  assert.equal(multimodal.hook.mechanicType, 'Immediate Mistake Interrupt');
+  assert.equal(multimodal.visualGrammar.cutRhythm, 'Cut on every clause shift');
+  assert.equal(multimodal.cta.type, 'Comment keyword / save prompt');
+  assert.equal(multimodal.recommendedDurationSec, 35);
+
+  const transcriptOnly = normalizeReferenceVideoBlueprint(
+    {
+      analysisDepth: 'full_multimodal', // must honestly downgrade to transcript_only when no video/dissection
+      hook: { openingLine: 'Here is why your shots taste sour.' },
+      beatRhythm: ['Hook', 'Diagnosis', 'Calibration', 'Close'],
+    },
+    {
+      signals: {
+        transcript: 'Here is why your morning espresso shots taste sour even with expensive beans.',
+        caption: 'Espresso tip',
+        aiBreakdown: null,
+        viralPatternMechanics: null,
+      },
+      hasAttachedVideoMedia: false,
+    }
+  );
+  assert.equal(transcriptOnly.analysisDepth, 'transcript_only');
+  assert.ok(transcriptOnly.spokenTranscript.includes('expensive beans'));
+  assert.equal(transcriptOnly.beatSkeleton.length, 4);
+  assert.ok(transcriptOnly.visualGrammar.framingAndBalance.length > 10);
+  assert.ok(transcriptOnly.cta.wordingPattern.length > 10);
+
+  const metadataOnly = normalizeReferenceVideoBlueprint(
+    {
+      spokenTranscript: 'Fabricated quote that must never survive metadata_only',
+    },
+    {
+      signals: {
+        transcript: '',
+        caption: '3 morning brew habits that changed my cafe workflow.',
+        aiBreakdown: null,
+        viralPatternMechanics: null,
+      },
+      hasAttachedVideoMedia: false,
+    }
+  );
+  assert.equal(metadataOnly.analysisDepth, 'metadata_only');
+  assert.ok(
+    !metadataOnly.spokenTranscript.includes('Fabricated quote'),
+    'metadata_only must never keep fabricated spoken quotes'
+  );
+  assert.ok(metadataOnly.beatSkeleton.length >= 3);
+  assert.ok(metadataOnly.storytellingAndRetention.techniques.length >= 1);
+  assert.ok(metadataOnly.visualGrammar.cutRhythm.length > 0);
+  assert.ok(metadataOnly.cta.type.length > 0);
+});
+
+test('resolveHookSelection accurately distinguishes hook_bank, custom, and reference_default and enforces blueprint.hook on fallback', () => {
+  const blueprint = normalizeReferenceVideoBlueprint({
+    analysisDepth: 'full_multimodal',
+    hook: {
+      openingLine: 'Everyone gets this first 3 seconds wrong.',
+      visualHook: 'Sudden hand freeze over grinder hopper',
+      mechanicType: 'Contrarian Physical Interrupt',
+      firstThreeSecondsAction: 'Stop mid-action and lock eye contact with lens',
+      whyItStopsScroll: 'Breaks physical expectation immediately',
+    },
+  });
+
+  const bankResolved = resolveHookSelection({
+    mode: 'adapt_reference',
+    referenceBlueprint: blueprint,
+    hookSelectionMode: 'hook_bank',
+    selectedHookBankItem: {
+      id: 'hook-003',
+      text: 'I compressed 5 years of barista calibration into these 3 exact steps.',
+      category: 'Speed-Teach & Compressed Value',
+    },
+    answers: {
+      hook_angle: 'I compressed 5 years of barista calibration into these 3 exact steps.',
+    },
+  });
+  assert.equal(bankResolved.mode, 'hook_bank');
+  assert.ok(bankResolved.promptInstruction.includes('HOOK BANK OVERRIDE'));
+  assert.ok(bankResolved.promptInstruction.includes('compressed 5 years'));
+
+  const customResolved = resolveHookSelection({
+    mode: 'adapt_reference',
+    referenceBlueprint: blueprint,
+    hookSelectionMode: 'custom',
+    answers: {
+      hook_angle: 'Your cafe loses 40% of flavor before the cup hits the saucer.',
+    },
+  });
+  assert.equal(customResolved.mode, 'custom');
+  assert.ok(customResolved.promptInstruction.includes('CUSTOM CREATOR OVERRIDE'));
+
+  const defaultResolved = resolveHookSelection({
+    mode: 'adapt_reference',
+    referenceBlueprint: blueprint,
+    answers: {
+      subject: 'Morning espresso calibration',
+    },
+  });
+  assert.equal(defaultResolved.mode, 'reference_default');
+  assert.ok(defaultResolved.promptInstruction.includes('REFERENCE_DEFAULT'));
+  assert.ok(defaultResolved.promptInstruction.includes('Contrarian Physical Interrupt'));
+  assert.ok(defaultResolved.promptInstruction.includes('Sudden hand freeze over grinder hopper'));
+});
+
+test('sanitizeDynamicQuestions caps at 0-3, preserves whyNeeded + targetBeatLabel, and buildScriptGenerationPrompt maps answered + skipped slots + full blueprint', () => {
+  const blueprint = normalizeReferenceVideoBlueprint({
+    analysisDepth: 'full_multimodal',
+    hook: {
+      openingLine: 'I wasted $400 before learning this one setting.',
+      visualHook: 'Holding receipts next to espresso gauge',
+      mechanicType: 'Costly Lesson Confessional',
+      firstThreeSecondsAction: 'Drop receipts on counter and point to gauge',
+      whyItStopsScroll: 'Specific dollar loss + tangible prop',
+    },
+    beatSkeleton: [
+      {
+        index: 1,
+        label: 'Costly Hook',
+        purpose: 'Establish real personal stakes',
+        durationRatio: 0.2,
+        wordRatio: 0.2,
+        emotionalShift: 'Scroll -> intrigue',
+      },
+      {
+        index: 2,
+        label: 'Before vs After Moment',
+        purpose: 'Contrast broken routine with fixed workflow',
+        durationRatio: 0.35,
+        wordRatio: 0.35,
+        emotionalShift: 'Intrigue -> empathy',
+        requiredCreatorSlot: 'Concrete before vs after comparison',
+      },
+      {
+        index: 3,
+        label: 'Exact Mechanism Demo',
+        purpose: 'Show the real tool/setting used',
+        durationRatio: 0.3,
+        wordRatio: 0.3,
+        emotionalShift: 'Empathy -> clarity',
+        requiredCreatorSlot: 'Specific tool or setting name',
+      },
+      {
+        index: 4,
+        label: 'Direct Save CTA',
+        purpose: 'Close with crisp takeaway',
+        durationRatio: 0.15,
+        wordRatio: 0.15,
+        emotionalShift: 'Clarity -> save',
+      },
+    ],
+    storytellingAndRetention: {
+      techniques: ['Confessional stakes', 'Visual contrast pivot'],
+      openLoops: ['Which single setting stopped the waste?'],
+      patternInterrupts: ['Drop prop on beat 1'],
+      pacingRhythm: 'Punchy 3-second visual rhythm',
+      tonalRegister: 'Candid and practical',
+    },
+    visualGrammar: {
+      framingAndBalance: 'Tight chest-up A-cam with tactile hand inserts',
+      cutRhythm: 'Cut cleanly at every beat shift',
+      onScreenTextUsage: 'Bold 2-4 word anchor labels',
+      lightingAndEnvironment: 'Warm directional side light',
+      audioSfxMusicCues: 'Soft pop SFX on key numbers',
+    },
+    cta: {
+      type: 'Save + Comment',
+      wordingPattern: 'Save this before tomorrow morning and comment your setup.',
+    },
+  });
+
+  // 0 extra questions returns cleanly empty without padding
+  assert.deepEqual(sanitizeDynamicQuestions([], blueprint, []), []);
+
+  // >3 candidate questions must cap strictly to 3 and strip core ID collisions
+  const sanitized = sanitizeDynamicQuestions(
+    [
+      {
+        id: 'subject', // collides with core Q1 -> must be rejected
+        label: 'Duplicate subject',
+        question: 'What is your topic for this video?',
+        whyNeeded: 'Duplicate',
+        targetBeatIndex: 1,
+        targetBeatLabel: 'Costly Hook',
+        quickOptions: ['A', 'B'],
+      },
+      {
+        id: 'before_after_pair',
+        label: 'Your Before vs After Result',
+        question: 'What concrete before-and-after change happened in your workflow?',
+        whyNeeded: 'Beat 2 relies on a real before/after contrast to land the emotional shift.',
+        targetBeatIndex: 2,
+        targetBeatLabel: 'Before vs After Moment',
+        quickOptions: ['Sour 18s pulls -> balanced 28s pulls', '45m prep -> 12m prep'],
+      },
+      {
+        id: 'specific_tool',
+        label: 'Exact Tool or Setting',
+        question: 'Which exact tool, setting, or parameter fixed the issue?',
+        whyNeeded: 'Beat 3 demonstrates a tangible fix rather than generic advice.',
+        targetBeatIndex: 3,
+        targetBeatLabel: 'Exact Mechanism Demo',
+        quickOptions: ['93C PID flush', '18g precision basket'],
+      },
+      {
+        id: 'extra_3',
+        label: 'Biggest Audience Objection',
+        question: 'What excuse do viewers usually give before trying this?',
+        whyNeeded: 'Pre-handles skepticism before the CTA close.',
+        targetBeatIndex: 4,
+        targetBeatLabel: 'Direct Save CTA',
+        quickOptions: ['Too slow during rush'],
+      },
+      {
+        id: 'extra_4_must_be_capped',
+        label: 'Fourth Question',
+        question: 'This fourth question should be dropped by the 3-question cap.',
+        whyNeeded: 'Should not appear',
+        targetBeatIndex: 4,
+        targetBeatLabel: 'Direct Save CTA',
+        quickOptions: ['Dropped'],
+      },
+    ],
+    blueprint,
+    ['hustle']
+  );
+
+  assert.equal(sanitized.length, 3);
+  assert.equal(sanitized[0].id, 'before_after_pair');
+  assert.equal(sanitized[0].targetBeatLabel, 'Before vs After Moment');
+  assert.ok(sanitized[0].whyNeeded.includes('before/after contrast'));
+
+  const hookResolution = resolveHookSelection({
+    mode: 'adapt_reference',
+    referenceBlueprint: blueprint,
+    answers: { subject: 'Dialing morning espresso water temperature' },
+  });
+
+  const prompt = buildScriptGenerationPrompt({
+    brainCtx: buildMockBrainContext(),
+    mode: 'adapt_reference',
+    referenceReel: { creatorHandle: 'ref_creator' },
+    referenceBlueprint: blueprint,
+    answers: {
+      subject: 'Dialing morning espresso water temperature',
+      video_goal: 'Position / Show Expertise',
+      personal_proof: 'Tested 24 morning shots on our La Marzocco line',
+    },
+    hookResolution,
+    dynamicQuestions: sanitized,
+    dynamicAnswers: {
+      before_after_pair: 'Went from bitter 97C first pulls to sweet balanced 93C shots',
+      // specific_tool intentionally skipped!
+      // extra_3 intentionally skipped!
+    },
+    targetDurationSec: 35,
+    shootStyle: 'Talking Head + B-Roll',
+  });
+
+  // Verify full blueprint, DNA, reference_default hook mandate, answered dynamic slot, and skipped no-fabrication guardrail
+  assert.ok(prompt.includes('HOOK SELECTION MODE: REFERENCE_DEFAULT'));
+  assert.ok(prompt.includes('Costly Lesson Confessional'));
+  assert.ok(prompt.includes('ORDERED BEAT SKELETON'));
+  assert.ok(prompt.includes('[Before vs After Moment]'));
+  assert.ok(prompt.includes('STORYTELLING & RETENTION ARCHITECTURE'));
+  assert.ok(prompt.includes('Which single setting stopped the waste?'));
+  assert.ok(prompt.includes('VISUAL GRAMMAR & PRODUCTION CUES'));
+  assert.ok(prompt.includes('Tight chest-up A-cam with tactile hand inserts'));
+  assert.ok(prompt.includes('CTA ARCHITECTURE'));
+  assert.ok(prompt.includes('Save this before tomorrow morning'));
+  assert.ok(prompt.includes('Specialty Coffee')); // Creator DNA
+  assert.ok(prompt.includes('Went from bitter 97C first pulls to sweet balanced 93C shots'));
+  assert.ok(prompt.includes('SKIPPED BY CREATOR'));
+  assert.ok(prompt.includes('DO NOT fabricate fake personal history'));
+});
+
+test('generateBriefQuestions forwards avoidRecentAngles, filters repeated sparks, and reuses existingBlueprint on refreshSparksOnly', async () => {
+  let capturedPrompt = '';
+  const existingBlueprint = normalizeReferenceVideoBlueprint({
+    analysisDepth: 'full_multimodal',
+    hook: { mechanicType: 'Contrarian Opener' },
+  });
+
+  const res = await generateBriefQuestions(
+    {
+      userId: 'user-verified-1',
+      profileId: 'prof-cafe-1',
+      mode: 'adapt_reference',
+      referenceReel: {
+        shortcode: 'REUSE1',
+        creatorHandle: 'other_barista',
+        caption: 'Stop making cold brew wrong.',
+      },
+      avoidRecentAngles: ['Already shown espresso mistake angle'],
+      existingBlueprint,
+      refreshSparksOnly: true,
+    },
+    {
+      buildBrainContextFn: async () => buildMockBrainContext(),
+      callStructuredAiFn: async ({ prompt }) => {
+        capturedPrompt = prompt;
+        return {
+          questions: [
+            {
+              id: 'subject',
+              label: 'Subject',
+              prompt: 'Pick a fresh angle',
+              required: true,
+              selectionMode: 'text_with_chips',
+              quickOptions: [
+                'Already shown espresso mistake angle', // must be filtered deterministically
+                'Why our cafe switched to 92C bloom water',
+                'Behind the scenes: 6 AM dial-in checklist',
+                'Unpopular opinion: expensive grinders matter less than fresh burrs',
+              ],
+            },
+          ],
+          dynamicQuestions: [],
+        };
+      },
+    }
+  );
+
+  assert.ok(capturedPrompt.includes('ANTI-REPETITION BLACKLIST'));
+  assert.ok(capturedPrompt.includes('Already shown espresso mistake angle'));
+  assert.equal(res.referenceBlueprint?.hook.mechanicType, 'Contrarian Opener');
+  const subjectQ = res.questions.find((q) => q.id === 'subject');
+  assert.ok(subjectQ);
+  assert.ok(
+    !subjectQ.quickOptions.includes('Already shown espresso mistake angle'),
+    'Repeated spark from avoidRecentAngles must be filtered out'
+  );
+  assert.ok(subjectQ.quickOptions.includes('Why our cafe switched to 92C bloom water'));
+});
+

@@ -746,7 +746,7 @@ export const RO_EXACT_MAP: Record<string, string> = {
   'Publish as Template': 'Publică ca Șablon',
   'Anyone opening your public guest link can inspect wired cards and AI outputs immediately without signing up for a paid seat.': 'Oricine deschide linkul public poate vedea cardurile și răspunsurile AI fără cont.',
   'Private Workspace Only': 'Doar Workspace Privat',
-  'Only visible inside your synced Cloud SQL session': 'Vizibil doar în sesiunea ta sincronizată',
+  'Only visible inside your synced workspace session': 'Vizibil doar în sesiunea ta sincronizată',
   'Public View-Only Link': 'Link Public Doar Vizualizare',
   'Open read-only guest link for clients & collaborators': 'Link deschis doar pentru citire, util pentru clienți și colaboratori',
   'Public Review + Feedback': 'Recenzie Publică + Feedback',

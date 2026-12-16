@@ -2,8 +2,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AllScrapeCreatorsKeysExhaustedError,
+  AllScrapeCreatorsKeysRateLimitedError,
+  DEFAULT_SCRAPECREATORS_TIMEOUT_MS,
   discoverKeysFromEnv,
   EXHAUSTED_DOPPLER_THROTTLE_MS,
+  getMatchedScrapeCreatorsEnvVarNames,
   maskScrapeCreatorsKey,
   SCRAPECREATORS_CREDIT_BALANCE_PATH,
   ScrapeCreatorsKeyPool,
@@ -225,13 +228,14 @@ describe('ScrapeCreatorsKeyPool — Round-Robin Rotation & Automatic Failover', 
     assert.equal(((await res2.json()) as { from: string }).from, 'key1-recovered');
   });
 
-  it('does NOT mark keys exhausted on 5xx and retries at most once on another active key', async () => {
+  it('does NOT mark keys exhausted on 5xx, cools down failing keys temporarily, and fails over across all healthy keys in the same request', async () => {
     const pool = new ScrapeCreatorsKeyPool({
       SCRAPECREATORS_API_KEY_1: 'sc_5xx_key_1111',
       SCRAPECREATORS_API_KEY_2: 'sc_5xx_key_2222',
       SCRAPECREATORS_API_KEY_3: 'sc_5xx_key_3333',
     });
 
+    let now = 1_700_000_000_000;
     const attempted: string[] = [];
     const mockFetch: typeof fetch = async (_input, init) => {
       const key = new Headers(init?.headers).get('x-api-key') || '';
@@ -241,13 +245,23 @@ describe('ScrapeCreatorsKeyPool — Round-Robin Rotation & Automatic Failover', 
 
     const res = await pool.fetch('/v1/instagram/user/reels?handle=test', {
       fetchImpl: mockFetch,
+      nowMs: () => now,
     });
     assert.equal(res.status, 503);
-    // Initial attempt + max 1 alternate-key retry = 2 total requests (not all 3!)
-    assert.equal(attempted.length, 2);
-    const summary = pool.getSummary();
+    // Attempts all 3 healthy keys before surfacing 503
+    assert.deepEqual(attempted, ['sc_5xx_key_1111', 'sc_5xx_key_2222', 'sc_5xx_key_3333']);
+    const summary = pool.getSummary(undefined, now);
     assert.equal(summary.exhaustedKeys, 0);
-    assert.equal(summary.activeKeys, 3);
+    assert.equal(summary.skippedExhaustedKeys, 0);
+    assert.equal(summary.coolingDownKeys, 3);
+    assert.equal(summary.activeKeys, 0);
+
+    // After 60s transient cooldown elapses, all 3 keys automatically recover to active
+    now += 61_000;
+    const recovered = pool.getSummary(undefined, now);
+    assert.equal(recovered.activeKeys, 3);
+    assert.equal(recovered.coolingDownKeys, 0);
+    assert.equal(recovered.exhaustedKeys, 0);
   });
 
   it('returns real 404 and non-key 400 immediately without marking key dead or wasting a second key', async () => {
@@ -309,8 +323,10 @@ describe('ScrapeCreatorsKeyPool — Round-Robin Rotation & Automatic Failover', 
     assert.equal(pool.getSummary().activeKeys, 1);
     assert.equal(pool.getSummary().exhaustedKeys, 0);
 
-    // 500 with credits_remaining > 0 must also keep key active
+    // 500 with credits_remaining > 0 must NEVER mark key exhausted (short cooldown only, then auto-recovers)
+    let now = 1_700_000_000_000;
     const res500 = await pool.fetch('/v1/instagram/post?url=https://instagram.com/reel/abc', {
+      nowMs: () => now,
       fetchImpl: async () =>
         jsonResponse(
           {
@@ -324,16 +340,18 @@ describe('ScrapeCreatorsKeyPool — Round-Robin Rotation & Automatic Failover', 
         ),
     });
     assert.equal(res500.status, 500);
-    assert.equal(pool.getSummary().activeKeys, 1);
-    assert.equal(pool.getSummary().exhaustedKeys, 0);
+    assert.equal(pool.getSummary(undefined, now).exhaustedKeys, 0);
+    assert.equal(pool.getSummary(undefined, now).coolingDownKeys, 1);
 
-    // Next normal request on the exact same key succeeds immediately!
+    // After transient cooldown elapses, the next normal request on the exact same key succeeds!
+    now += 61_000;
     const resOk = await pool.fetch('/v1/instagram/post?url=https://instagram.com/reel/jun_yuh', {
+      nowMs: () => now,
       fetchImpl: async () => jsonResponse({ data: { xdt_shortcode_media: { video_url: 'https://scontent.cdninstagram.com/v/ok.mp4' } } }, 200),
     });
     assert.equal(resOk.status, 200);
-    assert.equal(pool.getSummary().activeKeys, 1);
-    assert.equal(pool.getSummary().exhaustedKeys, 0);
+    assert.equal(pool.getSummary(undefined, now).activeKeys, 1);
+    assert.equal(pool.getSummary(undefined, now).exhaustedKeys, 0);
   });
 
   it('throws ScrapeCreatorsNotConfiguredError when no keys are configured', async () => {
@@ -502,7 +520,8 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     );
   });
 
-  it('loads multiple Doppler keys on boot (totalKeys > 1), refreshes lazily after 15m TTL, and falls back to env on error', async () => {
+  it('loads multiple Doppler keys on boot (totalKeys > 1), refreshes lazily after 5m TTL, and falls back to env on error', async () => {
+    assert.equal(SYNC_INTERVAL_MS, 5 * 60 * 1000);
     const env: Record<string, string | undefined> = {
       SCRAPECREATORS_API_KEY: 'sc_boot_only_1111',
       DOPPLER_TOKEN: 'dp.st.dev.bootToken1234',
@@ -555,13 +574,13 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     assert.equal(summaryBoot.activeKeys, 3);
     assert.equal(summaryBoot.exhaustedKeys, 1);
 
-    // 5 minutes later (< 15m TTL): no redundant Doppler call
-    now += 5 * 60 * 1000;
+    // 2 minutes later (< 5m TTL): no redundant Doppler call
+    now += 2 * 60 * 1000;
     dopplerStage = 2;
     const summaryCached = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
     assert.equal(summaryCached.totalKeys, 4);
 
-    // Past 15m TTL while Doppler temporarily errors: falls back cleanly to process.env keys
+    // Past 5m TTL while Doppler temporarily errors: falls back cleanly to process.env keys
     now += SYNC_INTERVAL_MS;
     const summaryFallback = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
     assert.equal(summaryFallback.totalKeys, 4);
@@ -727,3 +746,227 @@ describe('SystemHealthUtils — ScrapeCreators Pool Normalization', () => {
     assert.equal(snapshot.scrapeCreatorsPool?.keys[0]?.maskedKey, '****1111');
   });
 });
+
+describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CHECK Recovery', () => {
+  it('strips wrapping quotes, accepts SCRAPE_CREATORS_KEY, ignores placeholders, and exposes safe diagnostics', () => {
+    const rawQuoted = 'sc_quoted_1111';
+    const rawVariant = 'sc_variant_2222';
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY: `"${rawQuoted}"`,
+      SCRAPE_CREATORS_KEY: `'${rawVariant}'`,
+      SCRAPECREATORS_API_KEY_PLACEHOLDER_A: 'VALUE',
+      SCRAPECREATORS_API_KEY_PLACEHOLDER_B: '${UNRESOLVED_REF}',
+      SCRAPECREATORS_API_KEY_PLACEHOLDER_C: '<API_KEY>',
+    };
+
+    const keys = discoverKeysFromEnv(env);
+    assert.deepEqual(
+      keys.map((k) => [k.label, k.key, k.maskedKey]),
+      [
+        ['SCRAPECREATORS_API_KEY', rawQuoted, '****1111'],
+        ['SCRAPE_CREATORS_KEY', rawVariant, '****2222'],
+      ]
+    );
+
+    const matched = getMatchedScrapeCreatorsEnvVarNames(env);
+    assert.deepEqual(matched, ['SCRAPECREATORS_API_KEY', 'SCRAPE_CREATORS_KEY']);
+
+    const pool = new ScrapeCreatorsKeyPool(env);
+    const summary = pool.getSummary(env);
+    assert.deepEqual(summary.matchedEnvVarNames, ['SCRAPECREATORS_API_KEY', 'SCRAPE_CREATORS_KEY']);
+    assert.equal(summary.dopplerSync.attempted, false);
+    const serialized = JSON.stringify(summary);
+    assert.ok(!serialized.includes(rawQuoted));
+    assert.ok(!serialized.includes(rawVariant));
+  });
+
+  it('throws AllScrapeCreatorsKeysRateLimitedError (HTTP 429) when all unusable keys are rate limited', async () => {
+    const pool = new ScrapeCreatorsKeyPool({
+      SCRAPECREATORS_API_KEY_1: 'sc_rl_only_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_rl_only_2222',
+    });
+
+    await assert.rejects(
+      () =>
+        pool.fetch('/v1/instagram/user/reels?handle=test', {
+          fetchImpl: async () =>
+            jsonResponse({ message: 'Rate limit reached' }, 429, { 'retry-after': '20' }),
+        }),
+      (err: unknown) =>
+        err instanceof AllScrapeCreatorsKeysRateLimitedError &&
+        err.statusCode === 429 &&
+        err.code === 'ALL_SCRAPECREATORS_KEYS_RATE_LIMITED'
+    );
+  });
+
+  it('checkAllKeys() probes all keys including exhausted ones and recovers topped-up keys', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_1: 'sc_recover_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_still_dead_2222',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+
+    // Exhaust both keys via 402 responses
+    await assert.rejects(
+      () =>
+        pool.fetch('/v1/instagram/user/reels?handle=test', {
+          fetchImpl: async () => jsonResponse({ message: 'Out of credits' }, 402),
+        }),
+      (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
+    );
+    assert.equal(pool.getSummary().activeKeys, 0);
+    assert.equal(pool.getSummary().exhaustedKeys, 2);
+
+    // User tops up key 1 in ScrapeCreators and clicks CHECK
+    const checkRes = await pool.checkAllKeys({
+      env,
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        assert.ok(url.includes(SCRAPECREATORS_CREDIT_BALANCE_PATH));
+        const key = new Headers(init?.headers).get('x-api-key');
+        if (key === 'sc_recover_1111') {
+          return jsonResponse({ success: true, creditCount: 1500 }, 200);
+        }
+        return jsonResponse({ success: true, creditCount: 0 }, 200);
+      },
+    });
+
+    assert.equal(checkRes.resetCount, 1);
+    assert.equal(checkRes.summary.totalKeys, 2);
+    assert.equal(checkRes.summary.activeKeys, 1);
+    assert.equal(checkRes.summary.exhaustedKeys, 1);
+    assert.equal(checkRes.summary.keys[0]?.status, 'active');
+    assert.equal(checkRes.summary.keys[1]?.status, 'exhausted');
+  });
+
+  it('auto-skips dead 402 key, cools down 503/timeout keys, succeeds on Key 3 in same request, and preserves dead status across background Doppler sync while activating Key 4', async () => {
+    assert.ok(
+      DEFAULT_SCRAPECREATORS_TIMEOUT_MS >= 35_000,
+      `Expected default timeout >= 35s, got ${DEFAULT_SCRAPECREATORS_TIMEOUT_MS}`
+    );
+    assert.equal(EXHAUSTED_DOPPLER_THROTTLE_MS, 30 * 1000);
+
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_1: 'sc_dead_402_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_flaky_503_2222',
+      SCRAPECREATORS_API_KEY_3: 'sc_good_key_3333',
+      DOPPLER_TOKEN: 'dp.st.prd.readonlySyncToken',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    let now = 1_700_000_000_000;
+    const request1Keys: string[] = [];
+
+    // Request 1: Key 1 returns 402 (dead/auto-skipped) -> Key 2 returns 503 (cooling down) -> Key 3 succeeds 200
+    const res1 = await pool.fetch('/v1/instagram/user/reels?handle=creator', {
+      nowMs: () => now,
+      fetchImpl: async (_input, init) => {
+        const key = new Headers(init?.headers).get('x-api-key') || '';
+        request1Keys.push(key);
+        if (key === 'sc_dead_402_1111') {
+          return jsonResponse({ message: 'Payment required: out of credits' }, 402);
+        }
+        if (key === 'sc_flaky_503_2222') {
+          return jsonResponse({ message: 'Upstream temporarily unavailable' }, 503);
+        }
+        return jsonResponse({ items: [{ code: 'Key3Success' }] }, 200);
+      },
+    });
+    assert.equal(res1.status, 200);
+    assert.deepEqual(request1Keys, ['sc_dead_402_1111', 'sc_flaky_503_2222', 'sc_good_key_3333']);
+
+    const afterReq1 = pool.getSummary(undefined, now);
+    assert.equal(afterReq1.activeKeys, 1);
+    assert.equal(afterReq1.coolingDownKeys, 1);
+    assert.equal(afterReq1.skippedExhaustedKeys, 1);
+    assert.equal(afterReq1.keys[0]?.status, 'exhausted');
+    assert.equal(afterReq1.keys[0]?.cooldownUntil, null);
+    assert.equal(afterReq1.keys[1]?.status, 'rate_limited');
+    assert.ok(afterReq1.keys[1]?.cooldownUntil);
+    assert.equal(afterReq1.keys[2]?.status, 'active');
+
+    // Request 2 (5s later): auto-skips Key 1 (dead) AND Key 2 (cooling down), goes directly to Key 3
+    now += 5_000;
+    const request2Keys: string[] = [];
+    const res2 = await pool.fetch('/v1/instagram/user/reels?handle=creator', {
+      nowMs: () => now,
+      fetchImpl: async (_input, init) => {
+        const key = new Headers(init?.headers).get('x-api-key') || '';
+        request2Keys.push(key);
+        return jsonResponse({ items: [{ code: 'DirectToKey3' }] }, 200);
+      },
+    });
+    assert.equal(res2.status, 200);
+    assert.deepEqual(request2Keys, ['sc_good_key_3333']);
+
+    // Advance 61s: Key 2 auto-recovers from transient 503 cooldown, while dead Key 1 STAYS auto-skipped
+    now += 61_000;
+    const afterCooldown = pool.getSummary(undefined, now);
+    assert.equal(afterCooldown.activeKeys, 2);
+    assert.equal(afterCooldown.coolingDownKeys, 0);
+    assert.equal(afterCooldown.skippedExhaustedKeys, 1);
+    assert.equal(afterCooldown.keys[0]?.status, 'exhausted');
+    assert.equal(afterCooldown.keys[1]?.status, 'active');
+
+    // Background Doppler sync (resetExhausted: false) adds Key 4 while KEEPING Key 1 auto-skipped
+    const bgSync = await pool.syncFromDoppler({
+      force: true,
+      resetExhausted: false,
+      nowMs: now,
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        assert.equal(init?.method ?? 'GET', 'GET', 'Doppler sync must be strictly read-only GET');
+        if (url.startsWith('https://api.doppler.com/')) {
+          return jsonResponse(
+            {
+              SCRAPECREATORS_API_KEY_1: 'sc_dead_402_1111',
+              SCRAPECREATORS_API_KEY_2: 'sc_flaky_503_2222',
+              SCRAPECREATORS_API_KEY_3: 'sc_good_key_3333',
+              SCRAPECREATORS_API_KEY_4: 'sc_brand_new_4444',
+            },
+            200
+          );
+        }
+        return jsonResponse({ success: true, creditCount: 500 }, 200);
+      },
+    });
+    assert.equal(bgSync.addedCount, 1);
+    assert.equal(bgSync.summary.totalKeys, 4);
+    assert.equal(bgSync.summary.activeKeys, 3);
+    assert.equal(bgSync.summary.skippedExhaustedKeys, 1);
+    assert.equal(bgSync.summary.keys[0]?.status, 'exhausted');
+    assert.equal(bgSync.summary.keys[3]?.status, 'active');
+    assert.equal(bgSync.summary.keys[3]?.maskedKey, '****4444');
+  });
+
+  it('cools down a timed-out/network-failing key without marking exhausted and fails over to next healthy key in the same request', async () => {
+    const pool = new ScrapeCreatorsKeyPool({
+      SCRAPECREATORS_API_KEY_1: 'sc_timeout_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_fast_ok_2222',
+    });
+    const now = 1_700_000_000_000;
+    const seen: string[] = [];
+
+    const res = await pool.fetch('/v1/instagram/reels/search?query=fitness', {
+      nowMs: () => now,
+      fetchImpl: async (_input, init) => {
+        const key = new Headers(init?.headers).get('x-api-key') || '';
+        seen.push(key);
+        if (key === 'sc_timeout_1111') {
+          const timeoutErr = new Error('The operation was aborted due to timeout');
+          timeoutErr.name = 'AbortError';
+          throw timeoutErr;
+        }
+        return jsonResponse({ reels: [{ code: 'RecoveredAfterTimeout' }] }, 200);
+      },
+    });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(seen, ['sc_timeout_1111', 'sc_fast_ok_2222']);
+    const summary = pool.getSummary(undefined, now);
+    assert.equal(summary.activeKeys, 1);
+    assert.equal(summary.coolingDownKeys, 1);
+    assert.equal(summary.exhaustedKeys, 0);
+  });
+});
+
+

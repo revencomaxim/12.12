@@ -241,8 +241,8 @@ export interface DailyQuotaCheckResult {
 }
 
 /**
- * Enforces a per-UID / per-guest-ID daily call ceiling persisted in Cloud SQL (`ai_cache`)
- * with an in-memory fallback when Cloud SQL is offline.
+ * Enforces a per-UID / per-guest-ID daily call ceiling persisted in PostgreSQL (`ai_cache`)
+ * with an in-memory fallback when PostgreSQL is offline.
  */
 export async function checkAndIncrementDailyQuota(params: {
   actor: VerifiedActor;

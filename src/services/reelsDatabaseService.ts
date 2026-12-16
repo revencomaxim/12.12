@@ -41,6 +41,7 @@ import {
 } from '../../server/reelMediaResolver.ts';
 import {
   AllScrapeCreatorsKeysExhaustedError,
+  AllScrapeCreatorsKeysRateLimitedError,
   discoverKeysFromEnv,
   getScrapeCreatorsPoolSummary,
   hasAnyScrapeCreatorsKey,
@@ -2269,7 +2270,7 @@ async function fetchScrapeCreatorsJson(
   const timeoutMs =
     typeof deps?.scrapeTimeoutMs === 'number' && Number.isFinite(deps.scrapeTimeoutMs) && deps.scrapeTimeoutMs > 0
       ? Math.max(200, Math.round(deps.scrapeTimeoutMs))
-      : 12_000;
+      : 35_000;
   const maxAttempts =
     typeof deps?.scrapeMaxAttempts === 'number' && Number.isFinite(deps.scrapeMaxAttempts) && deps.scrapeMaxAttempts >= 1
       ? Math.min(3, Math.round(deps.scrapeMaxAttempts))
@@ -2364,6 +2365,15 @@ const OPTIONAL_REEL_COLUMNS = [
   'source_type',
   'updated_at',
 ];
+
+function isScrapeCreatorsKeyOrConfigError(
+  err: unknown
+): err is AllScrapeCreatorsKeysExhaustedError | ScrapeCreatorsNotConfiguredError {
+  return (
+    err instanceof AllScrapeCreatorsKeysExhaustedError ||
+    err instanceof ScrapeCreatorsNotConfiguredError
+  );
+}
 
 function isScrapeCreatorsMediaUnavailableError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
@@ -3377,10 +3387,12 @@ export async function runHighViewNicheDiscoveryBatch(
   };
 
   const rawAudioHarvestItems: Record<string, unknown>[] = [];
+  let batchKeyError: AllScrapeCreatorsKeysExhaustedError | ScrapeCreatorsNotConfiguredError | null =
+    null;
 
   // Run one Popular Search API call (`/v1/instagram/search/popular`)
   const executePopularSearchStep = async (): Promise<boolean> => {
-    if (apiCallsUsed >= maxApiCalls) return false;
+    if (batchKeyError || apiCallsUsed >= maxApiCalls) return false;
     const nextQ = pickNextPopularQuery();
     if (!nextQ) return false;
 
@@ -3450,6 +3462,10 @@ export async function runHighViewNicheDiscoveryBatch(
     try {
       return await runPopularRequest(nextQ.cursor);
     } catch (err) {
+      if (isScrapeCreatorsKeyOrConfigError(err)) {
+        batchKeyError = err;
+        return false;
+      }
       delete queryCursors[qLower];
       const errMsg = err instanceof Error ? err.message : String(err || '');
       const lowerErr = errMsg.toLowerCase();
@@ -3465,6 +3481,10 @@ export async function runHighViewNicheDiscoveryBatch(
           try {
             return await runPopularRequest(null);
           } catch (retryErr) {
+            if (isScrapeCreatorsKeyOrConfigError(retryErr)) {
+              batchKeyError = retryErr;
+              return false;
+            }
             delete queryCursors[qLower];
             usedQueriesSet.add(qLower);
             const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr || '');
@@ -3502,6 +3522,7 @@ export async function runHighViewNicheDiscoveryBatch(
   // (falling back to `handle=${username}&require_play_counts=true`)
   const executeZeroViewCreatorSyncStep = async (): Promise<boolean> => {
     if (
+      batchKeyError ||
       apiCallsUsed >= maxApiCalls ||
       zeroViewCreatorsSynced >= MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH
     ) {
@@ -3529,6 +3550,10 @@ export async function runHighViewNicheDiscoveryBatch(
         creatorReels = parseScrapeCreatorsUserReelsPayload(reelsPayloadById, nextLead.handle);
         primarySucceeded = creatorReels.length > 0;
       } catch (err) {
+        if (isScrapeCreatorsKeyOrConfigError(err)) {
+          batchKeyError = err;
+          return false;
+        }
         console.warn(
           `[ReelsZeroViewLead] user_id=${nextLead.userId} reels sync warning, trying handle fallback:`,
           err instanceof Error ? err.message : err
@@ -3547,6 +3572,10 @@ export async function runHighViewNicheDiscoveryBatch(
         rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(reelsPayloadByHandle));
         creatorReels = parseScrapeCreatorsUserReelsPayload(reelsPayloadByHandle, nextLead.handle);
       } catch (err) {
+        if (isScrapeCreatorsKeyOrConfigError(err)) {
+          batchKeyError = err;
+          return false;
+        }
         console.warn(
           `[ReelsZeroViewLead] handle=${nextLead.handle} reels sync warning:`,
           err instanceof Error ? err.message : err
@@ -3598,7 +3627,7 @@ export async function runHighViewNicheDiscoveryBatch(
 
   // Run one High-Reach Creator Snowballing step
   const executeCreatorSnowballStep = async (): Promise<boolean> => {
-    if (apiCallsUsed >= maxApiCalls) return false;
+    if (batchKeyError || apiCallsUsed >= maxApiCalls) return false;
 
     // If no high-reach creators are queued yet, discover via `/v1/instagram/search/profiles`
     if (snowballQueue.length === 0 && !profileSearchAttempted && apiCallsUsed < maxApiCalls) {
@@ -3631,7 +3660,7 @@ export async function runHighViewNicheDiscoveryBatch(
       }
 
       for (const profileQuery of candidateProfileQueries) {
-        if (snowballQueue.length > 0 || apiCallsUsed >= maxApiCalls) break;
+        if (batchKeyError || snowballQueue.length > 0 || apiCallsUsed >= maxApiCalls) break;
         apiCallsUsed += 1;
         try {
           const profileSearchPayload = await fetchScrapeCreatorsJson(
@@ -3647,6 +3676,10 @@ export async function runHighViewNicheDiscoveryBatch(
             enqueueSnowballHandle(h);
           }
         } catch (err) {
+          if (isScrapeCreatorsKeyOrConfigError(err)) {
+            batchKeyError = err;
+            return false;
+          }
           const errMsg = err instanceof Error ? err.message : String(err);
           if (!/\(404\)|no profiles found/i.test(errMsg)) {
             console.warn(
@@ -3658,7 +3691,7 @@ export async function runHighViewNicheDiscoveryBatch(
       }
     }
 
-    if (apiCallsUsed >= maxApiCalls) return false;
+    if (batchKeyError || apiCallsUsed >= maxApiCalls) return false;
     const nextHandle = snowballQueue.shift();
     if (!nextHandle) return false;
 
@@ -3728,6 +3761,10 @@ export async function runHighViewNicheDiscoveryBatch(
             enqueueSnowballHandle(relatedHandle);
           }
         } catch (err) {
+          if (isScrapeCreatorsKeyOrConfigError(err)) {
+            batchKeyError = err;
+            return addedFromCreator > 0;
+          }
           console.warn(
             `[ReelsSnowball] Related accounts profile fetch warning for @${nextHandle}:`,
             err instanceof Error ? err.message : err
@@ -3737,6 +3774,10 @@ export async function runHighViewNicheDiscoveryBatch(
 
       return addedFromCreator > 0 || isTopPerformingCreator;
     } catch (err) {
+      if (isScrapeCreatorsKeyOrConfigError(err)) {
+        batchKeyError = err;
+        return false;
+      }
       console.warn(
         `[ReelsSnowball] User reels sync warning for @${nextHandle}:`,
         err instanceof Error ? err.message : err
@@ -3753,6 +3794,7 @@ export async function runHighViewNicheDiscoveryBatch(
   // Immediately convert up to 2–3 queued 0-view Popular Search creator leads into
   // verified creator Reel syncs (`/v1/instagram/user/reels?user_id=...&require_play_counts=true`)
   while (
+    !batchKeyError &&
     creatorsToSync.length > 0 &&
     zeroViewCreatorsSynced < MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH &&
     apiCallsUsed < maxApiCalls
@@ -3765,14 +3807,14 @@ export async function runHighViewNicheDiscoveryBatch(
   // and High-Reach Creator Snowballing until we collect >= 12 qualifying Reels
   // (strictly capped at max 4 API calls per batch so credits stay protected)
   // =========================================================================
-  while (qualifyingByCode.size < targetFill && apiCallsUsed < maxApiCalls) {
+  while (!batchKeyError && qualifyingByCode.size < targetFill && apiCallsUsed < maxApiCalls) {
     // If any 0-view Popular Search creator leads are queued, sync them first
     if (
       creatorsToSync.length > 0 &&
       zeroViewCreatorsSynced < MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH
     ) {
       await executeZeroViewCreatorSyncStep();
-      if (qualifyingByCode.size >= targetFill || apiCallsUsed >= maxApiCalls) break;
+      if (batchKeyError || qualifyingByCode.size >= targetFill || apiCallsUsed >= maxApiCalls) break;
       continue;
     }
 
@@ -3790,12 +3832,13 @@ export async function runHighViewNicheDiscoveryBatch(
     // Prefer High-Reach Creator Snowballing if we have high-reach creators ready or haven't snowball-expanded yet
     if (snowballQueue.length > 0 || !profileSearchAttempted) {
       const snowballed = await executeCreatorSnowballStep();
-      if (qualifyingByCode.size >= targetFill || apiCallsUsed >= maxApiCalls) break;
+      if (batchKeyError || qualifyingByCode.size >= targetFill || apiCallsUsed >= maxApiCalls) break;
       if (snowballed) continue;
     }
 
     // Otherwise advance to the next Popular Search `cursor` or harvested `suggested_term`
     const advancedPopular = await executePopularSearchStep();
+    if (batchKeyError) break;
     if (!advancedPopular && snowballQueue.length === 0 && creatorsToSync.length === 0) {
       break;
     }
@@ -3805,7 +3848,11 @@ export async function runHighViewNicheDiscoveryBatch(
   // STEP 3 (Fallback Only): `/v2/instagram/reels/search`
   // Only invoked if Popular Search + Creator Snowballing yielded fewer than 8 qualifying Reels!
   // =========================================================================
-  if (qualifyingByCode.size < DISCOVERY_FALLBACK_THRESHOLD && apiCallsUsed < maxApiCalls) {
+  if (
+    !batchKeyError &&
+    qualifyingByCode.size < DISCOVERY_FALLBACK_THRESHOLD &&
+    apiCallsUsed < maxApiCalls
+  ) {
     const fallbackQuery =
       suggestedTermsList.find((t) => !usedQueriesSet.has(t.toLowerCase())) ||
       baseKeywords.find((k) => !usedQueriesSet.has(k.toLowerCase())) ||
@@ -3840,10 +3887,14 @@ export async function runHighViewNicheDiscoveryBatch(
           addQualifyingReel(item, fallbackQuery, 'niche_trend');
         }
       } catch (err) {
-        console.warn(
-          `[ReelsDiscoveryFallback] Fallback /v2/instagram/reels/search warning for "${fallbackQuery}":`,
-          err instanceof Error ? err.message : err
-        );
+        if (isScrapeCreatorsKeyOrConfigError(err)) {
+          batchKeyError = err;
+        } else {
+          console.warn(
+            `[ReelsDiscoveryFallback] Fallback /v2/instagram/reels/search warning for "${fallbackQuery}":`,
+            err instanceof Error ? err.message : err
+          );
+        }
       }
     }
   }
@@ -3862,6 +3913,10 @@ export async function runHighViewNicheDiscoveryBatch(
     if (v <= 0 || v < effectiveMinViews) return false;
     return evaluateParsedReelQuality(entry.parsed, effectiveTargetLanguage).allowed;
   });
+
+  if (qualifyingList.length === 0 && batchKeyError) {
+    throw batchKeyError;
+  }
 
   let savedReels: GlobalReelRow[] = [];
 
@@ -5913,7 +5968,7 @@ export async function resolveReelThumbSource(
     }
   }
 
-  if (!getScrapeCreatorsApiKey(env)) {
+  if (!hasAnyScrapeCreatorsKey(env)) {
     return null;
   }
 
@@ -6077,7 +6132,7 @@ export async function repairMissingThumbnails(
     return { attemptedCount: 0, repairedCount: 0, reels: [], unavailableShortcodes: [] };
   }
 
-  if (!getR2Config(env).configured || !getScrapeCreatorsApiKey(env)) {
+  if (!getR2Config(env).configured || !hasAnyScrapeCreatorsKey(env)) {
     return { attemptedCount: 0, repairedCount: 0, reels: [], unavailableShortcodes: [] };
   }
 
@@ -6185,7 +6240,7 @@ export function scheduleMissingThumbnailsBackfill(
 ): string[] {
   if (deps?.skipBackgroundWorkers) return [];
   const env = deps?.env ?? process.env;
-  if (!getR2Config(env).configured || !getScrapeCreatorsApiKey(env)) return [];
+  if (!getR2Config(env).configured || !hasAnyScrapeCreatorsKey(env)) return [];
 
   const nowMs = (deps?.nowMs ?? Date.now)();
   const missingCodes: string[] = [];
@@ -6969,7 +7024,7 @@ export async function queryReelsFeed(
     (params.sortBy === 'fresh_mix' || isForYouPerspective) &&
     effectiveTab === 'all' &&
     unseenRemaining < 12 &&
-    getScrapeCreatorsApiKey(deps?.env ?? process.env)
+    hasAnyScrapeCreatorsKey(deps?.env ?? process.env)
   ) {
     const rotationScopeSuffix =
       resolvedNicheSignature || canonicalNicheKey || 'global_discovery';
@@ -7345,16 +7400,8 @@ export async function loadMoreReelsFromApi(
     const nowIso = new Date(nowMs).toISOString();
     const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
 
-    if (!getScrapeCreatorsApiKey(env)) {
-      return {
-        reels: [],
-        addedCount: 0,
-        newly_added_count: 0,
-        exhausted: true,
-        page: rawPage,
-        nextPage: null,
-        creditsUsed: 0,
-      };
+    if (!hasAnyScrapeCreatorsKey(env)) {
+      throw new ScrapeCreatorsNotConfiguredError();
     }
 
     const userId = String(params.userId || '').trim();
@@ -7384,6 +7431,7 @@ export async function loadMoreReelsFromApi(
       let creditsUsed = 0;
       const newReelsAcc: GlobalReelRow[] = [];
       let anyHandleHasMore = false;
+      let trackedKeyError: AllScrapeCreatorsKeysExhaustedError | ScrapeCreatorsNotConfiguredError | null = null;
 
       for (const handle of targetHandles) {
         const cursorState = creatorPaginationCursors.get(handle) || {
@@ -7514,11 +7562,19 @@ export async function loadMoreReelsFromApi(
             });
           }
         } catch (err) {
+          if (isScrapeCreatorsKeyOrConfigError(err)) {
+            trackedKeyError = err;
+            break;
+          }
           console.warn(
             `[ReelsLoadMore] Channel load-more warning for @${handle}:`,
             err instanceof Error ? err.message : err
           );
         }
+      }
+
+      if (newReelsAcc.length === 0 && trackedKeyError) {
+        throw trackedKeyError;
       }
 
       const exhausted = newReelsAcc.length === 0 || !anyHandleHasMore || rawPage >= 11;
@@ -7675,7 +7731,7 @@ export async function analyzeReelWithAi(
   }
 
   // Self-heal missing/zero stats from `/v1/instagram/post?include_play_count=true` before running AI analysis
-  if ((reel.views === null || reel.views <= 0) && getScrapeCreatorsApiKey(env)) {
+  if ((reel.views === null || reel.views <= 0) && hasAnyScrapeCreatorsKey(env)) {
     try {
       const permalink = reel.permalink || buildCanonicalReelPermalink(shortcode);
       const postPayload = await fetchScrapeCreatorsJson(
@@ -7701,7 +7757,7 @@ export async function analyzeReelWithAi(
 
   // Gather transcript if missing (best-effort; never fail analysis if transcript endpoint is unavailable)
   let transcriptText = (reel.transcript || '').trim();
-  if (!transcriptText && getScrapeCreatorsApiKey(env)) {
+  if (!transcriptText && hasAnyScrapeCreatorsKey(env)) {
     try {
       const trRes = await ensureReelTranscript(shortcode, deps);
       transcriptText = trRes.transcript || '';
@@ -9216,6 +9272,9 @@ export interface UniversalReelSearchResult {
   newly_added_shortcodes: string[];
   liveFetched: boolean;
   creditsUsed: number;
+  keyExhausted?: boolean;
+  rateLimited?: boolean;
+  keyError?: string | null;
   telemetry: ScrapeCreatorsTelemetrySnapshot;
 }
 
@@ -9482,7 +9541,7 @@ export async function runUniversalReelSearch(
   }
 
   const cachedCount = localMatches.length;
-  const hasScrapeKey = Boolean(getScrapeCreatorsApiKey(env));
+  const hasScrapeKey = hasAnyScrapeCreatorsKey(env);
   const explicitLocalOnly =
     params.localOnly === true || params.live === false || params.forceLive === false;
 
@@ -9594,6 +9653,8 @@ export async function runUniversalReelSearch(
 
   const TARGET_NEW_LIVE_REELS = 14;
   let creditsUsed = 0;
+  let liveKeyError: AllScrapeCreatorsKeysExhaustedError | ScrapeCreatorsNotConfiguredError | null =
+    null;
   const discoveredParsedReels = new Map<string, ParsedScrapeCreatorsReel>();
   const liveCreatorsMap = new Map<string, UniversalSearchCreatorMatch>(
     localCreatorMatches.map((c) => [c.handle.toLowerCase(), c])
@@ -9649,7 +9710,9 @@ export async function runUniversalReelSearch(
 
   const fetchProfilesAndPopulateQueue = async () => {
     const profileQuery = parsedIntent.handle || safePostgrestTerm || cleanQuery;
-    if (!profileQuery || creditsUsed >= maxApiCalls || Date.now() >= searchDeadlineMs) return;
+    if (!profileQuery || liveKeyError || creditsUsed >= maxApiCalls || Date.now() >= searchDeadlineMs) {
+      return;
+    }
     laneState.profiles_fetched = true;
     creditsUsed += 1;
     try {
@@ -9707,7 +9770,12 @@ export async function runUniversalReelSearch(
           })
           .catch(() => undefined);
       }
-    } catch {
+    } catch (err) {
+      if (isScrapeCreatorsKeyOrConfigError(err)) {
+        laneState.profiles_fetched = false;
+        liveKeyError = err;
+        return;
+      }
       // Non-fatal: continue advancing waterfall
     }
   };
@@ -9717,6 +9785,7 @@ export async function runUniversalReelSearch(
   let safetyIterations = 0;
 
   while (
+    !liveKeyError &&
     creditsUsed < maxApiCalls &&
     discoveredParsedReels.size < TARGET_NEW_LIVE_REELS &&
     !exhaustedAllLanes &&
@@ -9735,7 +9804,11 @@ export async function runUniversalReelSearch(
         );
         rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(audioPayload));
         addParsedReels(parseScrapeCreatorsUserReelsPayload(audioPayload, '', { strictVideoOnly: true }));
-      } catch {
+      } catch (err) {
+        if (isScrapeCreatorsKeyOrConfigError(err)) {
+          liveKeyError = err;
+          break;
+        }
         // Continue to remaining lanes
       }
       laneState.lane = (laneState.creator_queue?.length ?? 0) > 0 ? 'creator_snowball' : 'popular';
@@ -9771,7 +9844,11 @@ export async function runUniversalReelSearch(
           laneState.popular_cursor = null;
           laneState.lane = 'reels_search';
         }
-      } catch {
+      } catch (err) {
+        if (isScrapeCreatorsKeyOrConfigError(err)) {
+          liveKeyError = err;
+          break;
+        }
         laneState.popular_cursor = null;
         laneState.lane = 'reels_search';
       }
@@ -9809,7 +9886,11 @@ export async function runUniversalReelSearch(
         if (parsed.length === 0 || addedThisCall === 0 || laneState.reels_page > 11) {
           laneState.lane = 'hashtag';
         }
-      } catch {
+      } catch (err) {
+        if (isScrapeCreatorsKeyOrConfigError(err)) {
+          liveKeyError = err;
+          break;
+        }
         laneState.reels_page = safePage + 1;
         laneState.lane = 'hashtag';
       }
@@ -9852,7 +9933,11 @@ export async function runUniversalReelSearch(
         ) {
           laneState.lane = 'creator_snowball';
         }
-      } catch {
+      } catch (err) {
+        if (isScrapeCreatorsKeyOrConfigError(err)) {
+          liveKeyError = err;
+          break;
+        }
         laneState.hashtag_page = safeTagPage + 1;
         laneState.lane = 'creator_snowball';
       }
@@ -9866,7 +9951,7 @@ export async function runUniversalReelSearch(
       const queueBefore = laneState.creator_queue || [];
       if (queueBefore.length < 3 && !laneState.profiles_fetched) {
         await fetchProfilesAndPopulateQueue();
-        if (creditsUsed >= maxApiCalls || Date.now() >= searchDeadlineMs) break;
+        if (liveKeyError || creditsUsed >= maxApiCalls || Date.now() >= searchDeadlineMs) break;
       }
 
       const queue = laneState.creator_queue || [];
@@ -9901,7 +9986,11 @@ export async function runUniversalReelSearch(
             laneState.lane = 'suggested_terms';
           }
         }
-      } catch {
+      } catch (err) {
+        if (isScrapeCreatorsKeyOrConfigError(err)) {
+          liveKeyError = err;
+          break;
+        }
         laneState.creator_cursor = null;
         laneState.creator_index = cIdx + 1;
         if (laneState.creator_index >= queue.length) {
@@ -9920,6 +10009,8 @@ export async function runUniversalReelSearch(
       break;
     }
     const nextTerm = expandedTerms[sIdx];
+    const prevPopularCursor = laneState.popular_cursor ?? null;
+    const prevReelsPage = laneState.reels_page ?? 1;
     laneState.popular_cursor = null;
     laneState.reels_page = 1;
     laneState.suggested_index = sIdx + 1;
@@ -9944,11 +10035,19 @@ export async function runUniversalReelSearch(
       const beforeCount = discoveredParsedReels.size;
       addParsedReels([...pop.reels, ...fallback]);
       foundOnTerm = discoveredParsedReels.size - beforeCount;
-    } catch {
+    } catch (err) {
+      if (isScrapeCreatorsKeyOrConfigError(err)) {
+        laneState.popular_cursor = prevPopularCursor;
+        laneState.reels_page = prevReelsPage;
+        laneState.suggested_index = sIdx;
+        liveKeyError = err;
+        break;
+      }
       // Fallback to reels_search on expanded term below
     }
 
     if (
+      !liveKeyError &&
       foundOnTerm < 4 &&
       creditsUsed < maxApiCalls &&
       discoveredParsedReels.size < TARGET_NEW_LIVE_REELS &&
@@ -9964,7 +10063,14 @@ export async function runUniversalReelSearch(
         addParsedReels(
           parseScrapeCreatorsUserReelsPayload(expSearchPayload, '', { strictVideoOnly: true })
         );
-      } catch {
+      } catch (err) {
+        if (isScrapeCreatorsKeyOrConfigError(err)) {
+          laneState.popular_cursor = prevPopularCursor;
+          laneState.reels_page = prevReelsPage;
+          laneState.suggested_index = sIdx;
+          liveKeyError = err;
+          break;
+        }
         // Continue to next expanded term
       }
     }
@@ -10103,6 +10209,10 @@ export async function runUniversalReelSearch(
   const nextLivePage = clampScrapeCreatorsPageOrCursor(laneState.reels_page, livePage + 1);
   const hasLiveResults = selectedLiveReels.length > 0;
 
+  if (liveKeyError && !hasLiveResults && (localFillerReels.length === 0 || excludedSet.size > 0)) {
+    throw liveKeyError;
+  }
+
   return {
     mode: hasLiveResults ? 'live' : 'local',
     source: hasLiveResults ? 'live_instagram' : 'local_cache',
@@ -10127,6 +10237,13 @@ export async function runUniversalReelSearch(
     newly_added_shortcodes: newlyAddedShortcodes,
     liveFetched: hasLiveResults || creditsUsed > 0,
     creditsUsed,
+    ...(liveKeyError && !hasLiveResults
+      ? {
+          keyExhausted: !(liveKeyError instanceof AllScrapeCreatorsKeysRateLimitedError),
+          rateLimited: liveKeyError instanceof AllScrapeCreatorsKeysRateLimitedError,
+          keyError: liveKeyError.message,
+        }
+      : {}),
     telemetry: getScrapeCreatorsTelemetrySnapshot(),
   };
 }

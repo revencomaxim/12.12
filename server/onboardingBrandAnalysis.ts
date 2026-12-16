@@ -1,6 +1,5 @@
 import { Router, type Response } from 'express';
 import { Type } from '@google/genai';
-import { eq } from 'drizzle-orm';
 import { scrapeCreatorsFetch } from './scrapeCreatorsPool.ts';
 import {
   requireVerifiedUserOrGuest,
@@ -42,9 +41,11 @@ import {
   enqueueNicheLearningJob,
   type NicheLearnerCreatorDnaSnapshot,
 } from './nicheLearner.ts';
-import { db, isCloudSqlConfigured, withTransientDbRetry } from '../src/db/index.ts';
-import { workspaceSettings } from '../src/db/schema.ts';
-import { upsertWorkspaceSettings } from '../src/db/studioSyncRepo.ts';
+import { isStudioSyncBackendConfigured } from '../src/db/index.ts';
+import {
+  getWorkspaceSettingsPayload,
+  upsertWorkspaceSettings,
+} from '../src/db/studioSyncRepo.ts';
 import {
   invalidateUserProfileCache,
   upsertUserProfile,
@@ -877,25 +878,17 @@ async function persistConfirmedOnboardingProfileToStudioSync(params: {
   dna: RequiredNormalizedConfirmedDna;
   nowIso: string;
 }): Promise<void> {
-  if (!isCloudSqlConfigured() || !params.userId || params.userId === 'guest') {
+  if (!isStudioSyncBackendConfigured() || !params.userId || params.userId === 'guest') {
     return;
   }
 
   const { userId, profileId, dna, nowIso } = params;
   const allNiches = [dna.primaryNiche, ...dna.secondaryNiches];
-  const existingRows = await withTransientDbRetry(
-    () =>
-      db
-        .select({ payload: workspaceSettings.payload })
-        .from(workspaceSettings)
-        .where(eq(workspaceSettings.userUid, userId))
-        .limit(1),
-    'onboardingConfirm:loadWorkspaceSettings'
-  ).catch(() => []);
+  const storedSettings = await getWorkspaceSettingsPayload(userId).catch(() => null);
 
   const currentSettings =
-    existingRows[0]?.payload && typeof existingRows[0].payload === 'object'
-      ? ({ ...(existingRows[0].payload as Record<string, unknown>) } as Record<string, unknown>)
+    storedSettings?.payload && typeof storedSettings.payload === 'object'
+      ? ({ ...storedSettings.payload } as Record<string, unknown>)
       : {};
 
   const existingCollection =

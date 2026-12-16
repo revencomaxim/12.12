@@ -2913,10 +2913,12 @@ export default function App() {
     health: systemHealth,
     loading: systemHealthLoading,
     syncingKeys: systemHealthSyncingKeys,
+    checkingKeys: systemHealthCheckingKeys,
     error: systemHealthError,
     status: systemStatus,
     refresh: refreshSystemHealth,
     syncScrapeCreatorsKeys,
+    checkScrapeCreatorsKeys,
   } = useSystemHealth(60_000, canProbeSystemHealth);
 
   const isAdmin = useMemo(() => isAdminUser(googleUser?.email), [googleUser?.email]);
@@ -3397,6 +3399,25 @@ export default function App() {
     setPendingCloudSyncCount(count);
   };
 
+  const pruneSettledUnsyncedIds = (
+    collectionKey: SyncCollectionKey,
+    queuedIdsToUpload: string[]
+  ) => {
+    const unsyncedSet = unsyncedLocalIdsRef.current[collectionKey];
+    if (unsyncedSet.size === 0) return;
+    const keepSet = new Set(queuedIdsToUpload);
+    let changed = false;
+    for (const id of Array.from(unsyncedSet)) {
+      if (!keepSet.has(id)) {
+        unsyncedSet.delete(id);
+        changed = true;
+      }
+    }
+    if (changed) {
+      syncPendingQueueToStorage();
+    }
+  };
+
   const pendingUploadCountsRef = useRef<Record<SyncCollectionKey, Map<string, number>>>(
     makeCollectionCountMap()
   );
@@ -3784,7 +3805,7 @@ export default function App() {
     };
   }, []);
 
-  // Real-time Cloud SQL (PostgreSQL + WebSocket) Sync whenever user is authenticated & verified
+  // Real-time Cloud Sync (Database + WebSocket) whenever user is authenticated & verified
   const syncedUid = googleUser?.emailVerified ? googleUser.uid : null;
   useEffect(() => {
     const uid = syncedUid || googleUser?.uid || 'guest';
@@ -3882,7 +3903,7 @@ export default function App() {
 
     setCloudError(null);
     syncUserProfile(currentUser).catch((err) => {
-      setCloudError(err instanceof Error ? err.message : 'Cloud SQL profile sync error.');
+      setCloudError(err instanceof Error ? err.message : 'Cloud profile sync error.');
     });
 
     const unsub = subscribeToUserCloudData(uid, {
@@ -3901,6 +3922,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.scripts,
             }
           );
+          pruneSettledUnsyncedIds('scripts', toUpload.map((x) => x.id));
           for (const localScript of toUpload) {
             trackCloudWrite(
               'scripts',
@@ -3943,6 +3965,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.styles,
             }
           );
+          pruneSettledUnsyncedIds('styles', toUpload.map((x) => x.id));
           for (const localStyle of toUpload) {
             trackCloudWrite(
               'styles',
@@ -3977,6 +4000,7 @@ export default function App() {
             cloudSessions,
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.brainstorms }
           );
+          pruneSettledUnsyncedIds('brainstorms', toUpload.map((x) => x.id));
           for (const localSession of toUpload) {
             trackCloudWrite(
               'brainstorms',
@@ -4008,6 +4032,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.chats,
             }
           );
+          pruneSettledUnsyncedIds('chats', toUpload.map((x) => x.id));
           for (const localThread of toUpload) {
             trackCloudWrite(
               'chats',
@@ -4041,6 +4066,7 @@ export default function App() {
             cloudTracks,
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.tracks }
           );
+          pruneSettledUnsyncedIds('tracks', toUpload.map((x) => x.id));
           for (const localTrack of toUpload) {
             trackCloudWrite(
               'tracks',
@@ -4074,6 +4100,7 @@ export default function App() {
             cloudAnalyses.map((a) => ({ ...a, updatedAt: a.analyzedAt })),
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.analyses }
           );
+          pruneSettledUnsyncedIds('analyses', toUpload.map((x) => x.id));
           for (const localAnalysis of toUpload) {
             trackCloudWrite(
               'analyses',
@@ -4104,6 +4131,7 @@ export default function App() {
             cloudNotes,
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.notes }
           );
+          pruneSettledUnsyncedIds('notes', toUpload.map((x) => x.id));
           for (const localNote of toUpload) {
             trackCloudWrite(
               'notes',
@@ -4136,6 +4164,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.calendarTasks,
             }
           );
+          pruneSettledUnsyncedIds('calendarTasks', toUpload.map((x) => x.id));
           for (const localTask of toUpload) {
             trackCloudWrite(
               'calendarTasks',
@@ -4167,6 +4196,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.carousels,
             }
           );
+          pruneSettledUnsyncedIds('carousels', toUpload.map((x) => x.id));
           for (const localDeck of toUpload) {
             trackCloudWrite(
               'carousels',
@@ -4198,6 +4228,7 @@ export default function App() {
             cloudBlueprints.map((b) => ({ ...b, updatedAt: b.createdAt })),
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.carouselBlueprints }
           );
+          pruneSettledUnsyncedIds('carouselBlueprints', toUpload.map((x) => x.id));
           for (const localBp of toUpload) {
             trackCloudWrite(
               'carouselBlueprints',
@@ -4225,6 +4256,7 @@ export default function App() {
             cloudRefs.map((r) => ({ ...r, updatedAt: r.createdAt })),
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.carouselStyleRefs }
           );
+          pruneSettledUnsyncedIds('carouselStyleRefs', toUpload.map((x) => x.id));
           for (const localRef of toUpload) {
             trackCloudWrite(
               'carouselStyleRefs',
@@ -4252,6 +4284,7 @@ export default function App() {
             cloudSprints.map((s) => ({ ...s, updatedAt: s.completedAt })),
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.sprints }
           );
+          pruneSettledUnsyncedIds('sprints', toUpload.map((x) => x.id));
           for (const localSprint of toUpload) {
             trackCloudWrite(
               'sprints',
@@ -4279,6 +4312,7 @@ export default function App() {
             cloudLearnings,
             { unsyncedLocalIds: unsyncedLocalIdsRef.current.scriptLearnings }
           );
+          pruneSettledUnsyncedIds('scriptLearnings', toUpload.map((x) => x.id));
           for (const localLearning of toUpload) {
             trackCloudWrite(
               'scriptLearnings',
@@ -4312,6 +4346,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.productionBoards,
             }
           );
+          pruneSettledUnsyncedIds('productionBoards', toUpload.map((x) => x.id));
           for (const localBoard of toUpload) {
             trackCloudWrite(
               'productionBoards',
@@ -4348,6 +4383,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.sceneLocations,
             }
           );
+          pruneSettledUnsyncedIds('sceneLocations', toUpload.map((x) => x.id));
           for (const localLoc of toUpload) {
             trackCloudWrite(
               'sceneLocations',
@@ -4386,6 +4422,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.scenePlans,
             }
           );
+          pruneSettledUnsyncedIds('scenePlans', toUpload.map((x) => x.id));
           for (const localPlan of toUpload) {
             trackCloudWrite(
               'scenePlans',
@@ -4425,6 +4462,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.brandProfiles,
             }
           );
+          pruneSettledUnsyncedIds('brandProfiles', toUpload.map((x) => x.id));
           for (const localBrand of toUpload) {
             trackCloudWrite(
               'brandProfiles',
@@ -4461,6 +4499,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.aiBoards,
             }
           );
+          pruneSettledUnsyncedIds('aiBoards', toUpload.map((x) => x.id));
           for (const localBoard of toUpload) {
             trackCloudWrite(
               'aiBoards',
@@ -4498,6 +4537,7 @@ export default function App() {
               unsyncedLocalIds: unsyncedLocalIdsRef.current.vaultItems,
             }
           );
+          pruneSettledUnsyncedIds('vaultItems', toUpload.map((x) => x.id));
           for (const localVault of toUpload) {
             trackCloudWrite(
               'vaultItems',
@@ -4537,6 +4577,10 @@ export default function App() {
           if (localSettingsNewer) {
             persistWorkspaceDebounced(undefined, true);
             return;
+          }
+          if (unsyncedLocalIdsRef.current.settings.has('workspace')) {
+            unsyncedLocalIdsRef.current.settings.delete('workspace');
+            syncPendingQueueToStorage();
           }
           setProductionSettings(cloudSettings.productionSettings);
           const resolvedInitialLevel = resolveCloudReasoningLevel(
@@ -10490,7 +10534,7 @@ export default function App() {
     }
     setIgPulseState((prev) => applyReelContextToPulseState(prev, record));
 
-    // 2. Persist attached Reel context to Cloud SQL
+    // 2. Persist attached Reel context to cloud sync
     const signedInUid = googleUserRef.current?.emailVerified ? googleUserRef.current.uid : null;
     if (signedInUid) {
       saveInstagramReelContextToCloud(signedInUid, record).catch((err) => {
@@ -13265,7 +13309,7 @@ export default function App() {
       }
     : { isGuest: true };
 
-  // Prevent flashing the uncalibrated dashboard while Cloud SQL creator profile hydration is still in flight
+  // Prevent flashing the uncalibrated dashboard while cloud creator profile hydration is still in flight
   if (
     googleUser &&
     !isGuestActive &&
@@ -15769,10 +15813,12 @@ export default function App() {
               health={systemHealth}
               loading={systemHealthLoading}
               syncingKeys={systemHealthSyncingKeys}
+              checkingKeys={systemHealthCheckingKeys}
               error={systemHealthError}
               status={systemStatus}
               onRefresh={() => void refreshSystemHealth()}
               onSyncScrapeCreatorsKeys={syncScrapeCreatorsKeys}
+              onCheckScrapeCreatorsKeys={checkScrapeCreatorsKeys}
               activeProfileId={activeCreatorProfileRecord?.id || 'profile-primary'}
               defaultNiche={activeCreatorProfileRecord?.niche || defaultNicheLabel}
             />
@@ -16045,6 +16091,7 @@ export default function App() {
         isOpen={Boolean(scriptBriefModalState?.isOpen)}
         mode={scriptBriefModalState?.mode || 'adapt_reference'}
         profileId={activeCreatorProfileRecord?.id || 'default'}
+        userId={syncedUid || googleUser?.uid || 'local-user'}
         referenceReel={scriptBriefModalState?.referenceReel || null}
         onClose={() => setScriptBriefModalState(null)}
         onScriptGenerated={handleBriefModalScriptGenerated}

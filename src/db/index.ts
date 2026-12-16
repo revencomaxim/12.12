@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from './schema.ts';
+import { isSupabaseStudioConfigured } from './supabaseStudioStore.ts';
 
 declare global {
   var _postgresPool: Pool | undefined;
@@ -13,6 +14,10 @@ export function isCloudSqlConfigured(): boolean {
       process.env.SQL_PASSWORD &&
       process.env.SQL_DB_NAME
   );
+}
+
+export function isStudioSyncBackendConfigured(): boolean {
+  return isCloudSqlConfigured() || isSupabaseStudioConfigured();
 }
 
 function createMockPool(): Pool {
@@ -108,14 +113,16 @@ export const createPool = () => {
 let db: ReturnType<typeof drizzle<typeof schema>>;
 try {
   if (!isCloudSqlConfigured()) {
-    console.warn('[AI Studio] Cloud SQL not configured — using mock database');
+    if (!isSupabaseStudioConfigured()) {
+      console.warn('[db] Studio cloud database not configured — using in-memory fallback');
+    }
     db = createMockDrizzleDb();
   } else {
     const pool = createPool();
     db = drizzle(pool, { schema });
   }
 } catch {
-  console.warn('[AI Studio] Database not connected — using mock');
+  console.warn('[db] Database not connected — using fallback');
   db = createMockDrizzleDb();
 }
 const pool = createPool();
@@ -222,7 +229,7 @@ export async function closeDatabasePool(): Promise<void> {
 }
 
 // ============================================================================
-// "Send to @YouTuMax" Instagram DM Bot — Multi-Tenant Storage & Cloud SQL Sync
+// "Send to @YouTuMax" Instagram DM Bot — Multi-Tenant Storage & Database Sync
 // ============================================================================
 
 import crypto from 'node:crypto';
@@ -613,7 +620,7 @@ async function ensureInstagramBotSqlTables(): Promise<boolean> {
     const missing = INSTAGRAM_BOT_REQUIRED_TABLES.filter((t) => !present.has(t));
     if (missing.length > 0) {
       console.warn(
-        `Cloud SQL instagram tables missing (${missing.join(', ')}); push Drizzle schema via UpdateSchema.`
+        `PostgreSQL instagram tables missing (${missing.join(', ')}); push Drizzle schema via UpdateSchema.`
       );
       igTablesRetryAfterMs = Date.now() + 15_000;
       return false;
@@ -626,7 +633,7 @@ async function ensureInstagramBotSqlTables(): Promise<boolean> {
     igTablesRetryAfterMs = 0;
     return true;
   } catch (err) {
-    console.warn(`Cloud SQL instagram tables unavailable (will retry in 15s): ${formatPgErrorMessage(err)}`);
+    console.warn(`PostgreSQL instagram tables unavailable (will retry in 15s): ${formatPgErrorMessage(err)}`);
     igTablesRetryAfterMs = Date.now() + 15_000;
     return false;
   }
@@ -1130,7 +1137,7 @@ export async function saveInstagramBotConfig(
         ]
       );
     } catch (err) {
-      console.warn('Could not persist instagram_bot_config to Cloud SQL:', err);
+      console.warn('Could not persist instagram_bot_config to PostgreSQL:', err);
     }
   }
 
@@ -1173,7 +1180,7 @@ export async function createInstagramPairingCode(
         [cleanUserId]
       );
     } catch (err) {
-      console.warn('Could not invalidate prior instagram_pairing_codes in Cloud SQL:', err);
+      console.warn('Could not invalidate prior instagram_pairing_codes in PostgreSQL:', err);
     }
   }
   await deleteUnusedPairingCodesForUserInSupabase(cleanUserId);
@@ -1202,11 +1209,11 @@ export async function createInstagramPairingCode(
           [candidate, cleanUserId, expiresAt, nowMs]
         );
         if (res.rowCount === 0) {
-          // Collided with another user's active unexpired code in Cloud SQL; retry
+          // Collided with another user's active unexpired code in PostgreSQL; retry
           continue;
         }
       } catch (err) {
-        console.warn('Could not persist instagram_pairing_codes to Cloud SQL:', err);
+        console.warn('Could not persist instagram_pairing_codes to PostgreSQL:', err);
       }
     }
 
@@ -1298,7 +1305,7 @@ export async function getActiveInstagramPairingCodeForUser(
 }
 
 /**
- * Looks up a pairing code across Cloud SQL, Supabase Service Role (multi-instance stores), and memory.
+ * Looks up a pairing code across PostgreSQL, Supabase Service Role (multi-instance stores), and memory.
  */
 export async function lookupInstagramPairingCode(
   code: string
@@ -1377,7 +1384,7 @@ export async function consumeInstagramPairingCode(params: {
         return { ok: false, reason: 'already_used' };
       }
     } catch (err) {
-      console.warn('Could not mark instagram_pairing_codes used in Cloud SQL:', err);
+      console.warn('Could not mark instagram_pairing_codes used in PostgreSQL:', err);
     }
   }
 
@@ -1451,7 +1458,7 @@ export async function upsertInstagramUserLink(params: {
         ]
       );
     } catch (err) {
-      console.warn('Could not persist instagram_user_links to Cloud SQL:', err);
+      console.warn('Could not persist instagram_user_links to PostgreSQL:', err);
     }
   }
 
@@ -1768,7 +1775,7 @@ export async function createInstagramDmInboxItem(input: {
         ]
       );
     } catch (err) {
-      console.warn('Could not insert instagram_dm_inbox row into Cloud SQL:', err);
+      console.warn('Could not insert instagram_dm_inbox row into PostgreSQL:', err);
     }
   }
 
@@ -1870,7 +1877,7 @@ export async function updateInstagramDmInboxItemSystem(
         ]
       );
     } catch (err) {
-      console.warn('Could not update instagram_dm_inbox row in Cloud SQL:', err);
+      console.warn('Could not update instagram_dm_inbox row in PostgreSQL:', err);
     }
   }
 

@@ -21,16 +21,17 @@ import {
   type SfxCategoryId,
   type SfxLibraryRow,
 } from '../types/sfxLibrary';
+import {
+  computeSeekTimeSec,
+  formatAuthoritativeSfxDuration,
+  isValidAudioDuration,
+  SfxTimelineSessionController,
+  type SfxTimelineState,
+} from '../utils/sfxTimelineUtils';
 import { AdminSfxImporterModal } from './AdminSfxImporterModal';
 
 export interface SfxVaultViewProps {
   onBackToSoundsLibrary?: () => void;
-}
-
-function formatSfxDuration(ms: number | null | undefined): string {
-  if (!ms || !Number.isFinite(ms) || ms <= 0) return '—';
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  return `${(ms / 1000).toFixed(1)}s`;
 }
 
 function resolveSafeDirectAudioUrl(item: SfxLibraryRow): string | null {
@@ -82,15 +83,38 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
   const [importerOpen, setImporterOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Single-instance shared HTMLAudioElement + session Blob cache + smooth RAF progress
+  // Single-instance shared HTMLAudioElement + session Blob cache + authoritative 60fps RAF timeline controller
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
   const blobCacheRef = useRef<Map<string, string>>(new Map());
-  const rafRef = useRef<number | null>(null);
-  const playSeqRef = useRef<number>(0);
-  const [playingId, setPlayingId] = useState<string | null>(null);
-  const [loadingAudioId, setLoadingAudioId] = useState<string | null>(null);
-  const [playProgress, setPlayProgress] = useState<number>(0);
+  const endedResetTimerRef = useRef<number | null>(null);
+  const pendingSeekRatioRef = useRef<number | null>(null);
+  const timelineControllerRef = useRef<SfxTimelineSessionController | null>(null);
+  const [timelineState, setTimelineState] = useState<SfxTimelineState>({
+    sessionId: 0,
+    activeTrackId: null,
+    status: 'idle',
+    progress: 0,
+    effectiveDurationSec: null,
+    hasAuthoritativeDuration: false,
+  });
+  const [measuredDurations, setMeasuredDurations] = useState<Record<string, number>>({});
   const [playbackErrors, setPlaybackErrors] = useState<Record<string, string>>({});
+
+  if (!timelineControllerRef.current) {
+    timelineControllerRef.current = new SfxTimelineSessionController({
+      onStateChange: (next) => {
+        setTimelineState(next);
+      },
+    });
+  }
+
+  const activeTrackId = timelineState.activeTrackId;
+  const playingId = timelineState.status === 'playing' ? activeTrackId : null;
+  const loadingAudioId = timelineState.status === 'loading' ? activeTrackId : null;
+  const pausedId = timelineState.status === 'paused' ? activeTrackId : null;
+  const endedId = timelineState.status === 'ended' ? activeTrackId : null;
+  const playProgress = timelineState.progress * 100;
 
   const fetchCatalog = useCallback(
     async (opts?: { category?: 'all' | SfxCategoryId; q?: string; silent?: boolean }) => {
@@ -209,11 +233,23 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
     return undefined;
   }, [isBootstrapping, fetchCatalog]);
 
-  const stopProgressLoop = useCallback(() => {
-    if (rafRef.current !== null && typeof window !== 'undefined') {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+  const clearEndedResetTimer = useCallback(() => {
+    if (endedResetTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(endedResetTimerRef.current);
+      endedResetTimerRef.current = null;
     }
+  }, []);
+
+  const detachAudioHandlers = useCallback((audio: HTMLAudioElement | null) => {
+    if (!audio) return;
+    audio.onloadedmetadata = null;
+    audio.ondurationchange = null;
+    audio.onplay = null;
+    audio.onplaying = null;
+    audio.onpause = null;
+    audio.onended = null;
+    audio.onerror = null;
+    audio.ontimeupdate = null;
   }, []);
 
   const getSharedAudioElement = useCallback((): HTMLAudioElement => {
@@ -229,11 +265,11 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
   }, []);
 
   const stopActivePlayback = useCallback(() => {
-    stopProgressLoop();
+    clearEndedResetTimer();
+    pendingSeekRatioRef.current = null;
+    timelineControllerRef.current?.reset();
     if (audioRef.current) {
-      audioRef.current.onended = null;
-      audioRef.current.onerror = null;
-      audioRef.current.ontimeupdate = null;
+      detachAudioHandlers(audioRef.current);
       audioRef.current.pause();
       try {
         audioRef.current.currentTime = 0;
@@ -241,21 +277,16 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
         // ignore if metadata not loaded yet
       }
     }
-    setPlayingId(null);
-    setLoadingAudioId(null);
-    setPlayProgress(0);
-  }, [stopProgressLoop]);
+  }, [clearEndedResetTimer, detachAudioHandlers]);
 
-  // Clean up shared audio element, RAF loop, and ALL cached blob: URLs on unmount
+  // Clean up shared audio element, RAF loop, AudioContext, and ALL cached blob: URLs on unmount
   useEffect(() => {
     const cacheMap = blobCacheRef.current;
     return () => {
-      playSeqRef.current += 1;
-      stopProgressLoop();
+      clearEndedResetTimer();
+      timelineControllerRef.current?.reset();
       if (audioRef.current) {
-        audioRef.current.onended = null;
-        audioRef.current.onerror = null;
-        audioRef.current.ontimeupdate = null;
+        detachAudioHandlers(audioRef.current);
         audioRef.current.pause();
         audioRef.current.removeAttribute('src');
         audioRef.current.load();
@@ -269,35 +300,77 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
         }
       }
       cacheMap.clear();
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => undefined);
+        audioCtxRef.current = null;
+      }
     };
-  }, [stopProgressLoop]);
+  }, [clearEndedResetTimer, detachAudioHandlers]);
 
-  const startProgressTracking = useCallback(
-    (audio: HTMLAudioElement, item: SfxLibraryRow, seq: number) => {
-      stopProgressLoop();
-      const updateBar = () => {
-        if (playSeqRef.current !== seq) return;
-        const duration =
-          audio.duration && Number.isFinite(audio.duration) && audio.duration > 0
-            ? audio.duration
-            : item.duration_ms && item.duration_ms > 0
-              ? item.duration_ms / 1000
-              : 0;
-        if (duration > 0) {
-          setPlayProgress(Math.min(100, Math.max(0, (audio.currentTime / duration) * 100)));
-        }
-      };
-
-      audio.ontimeupdate = updateBar;
-      const tick = () => {
-        if (playSeqRef.current !== seq || audio.paused || audio.ended) return;
-        updateBar();
-        rafRef.current = window.requestAnimationFrame(tick);
-      };
-      rafRef.current = window.requestAnimationFrame(tick);
+  const recordMeasuredDuration = useCallback(
+    (
+      itemId: string,
+      seq: number,
+      durationSec: number,
+      opts?: { source?: 'media' | 'decoded'; currentTimeSec?: number; ended?: boolean }
+    ) => {
+      if (!isValidAudioDuration(durationSec)) return;
+      const controller = timelineControllerRef.current;
+      if (!controller) return;
+      const updated = controller.recordDuration(seq, durationSec, opts);
+      if (!updated) return;
+      const authoritative = controller.getMeasuredDurationSec(itemId);
+      if (isValidAudioDuration(authoritative)) {
+        setMeasuredDurations((prev) =>
+          prev[itemId] !== undefined && Math.abs(prev[itemId] - authoritative) < 0.005
+            ? prev
+            : { ...prev, [itemId]: authoritative }
+        );
+      }
     },
-    [stopProgressLoop]
+    []
   );
+
+  const decodeBlobDurationInBackground = useCallback(
+    async (blob: Blob, itemId: string, seq: number) => {
+      if (typeof window === 'undefined') return;
+      const AudioCtxCtor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtxCtor) return;
+      try {
+        const arrBuf = await blob.arrayBuffer();
+        if (timelineControllerRef.current?.getState().sessionId !== seq) return;
+        if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+          audioCtxRef.current = new AudioCtxCtor();
+        }
+        const decoded = await audioCtxRef.current.decodeAudioData(arrBuf.slice(0));
+        if (timelineControllerRef.current?.getState().sessionId !== seq) return;
+        if (isValidAudioDuration(decoded.duration)) {
+          const audio = audioRef.current;
+          recordMeasuredDuration(itemId, seq, decoded.duration, {
+            source: 'decoded',
+            currentTimeSec: audio ? audio.currentTime : 0,
+            ended: audio ? audio.ended : false,
+          });
+        }
+      } catch {
+        // Non-fatal: HTMLAudioElement loadedmetadata/durationchange still provides real duration
+      }
+    },
+    [recordMeasuredDuration]
+  );
+
+  const startActiveRafLoop = useCallback((audio: HTMLAudioElement, seq: number) => {
+    const controller = timelineControllerRef.current;
+    if (!controller) return;
+    controller.startLoop(seq, () => ({
+      currentTimeSec: audio.currentTime,
+      mediaDurationSec: audio.duration,
+      paused: audio.paused,
+      ended: audio.ended,
+    }));
+  }, []);
 
   const playFromSrc = useCallback(
     (
@@ -307,20 +380,85 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
       seq: number,
       onFail: (reason: string) => void
     ) => {
+      const controller = timelineControllerRef.current;
+      if (!controller || controller.getState().sessionId !== seq) return;
+
       let failed = false;
       const handleFailure = (reason: string) => {
-        if (failed || playSeqRef.current !== seq) return;
+        if (failed || timelineControllerRef.current?.getState().sessionId !== seq) return;
         failed = true;
-        stopProgressLoop();
+        controller.cancelLoop();
         onFail(reason);
       };
 
+      const syncDurationAndPendingSeek = () => {
+        if (timelineControllerRef.current?.getState().sessionId !== seq) return;
+        if (isValidAudioDuration(audio.duration)) {
+          recordMeasuredDuration(item.id, seq, audio.duration, {
+            source: 'media',
+            currentTimeSec: audio.currentTime,
+            ended: audio.ended,
+          });
+        }
+        if (pendingSeekRatioRef.current !== null) {
+          const effective = controller.getState().effectiveDurationSec;
+          const targetSec = computeSeekTimeSec(pendingSeekRatioRef.current, effective);
+          if (targetSec !== null && audio.readyState >= 1) {
+            pendingSeekRatioRef.current = null;
+            try {
+              audio.currentTime = targetSec;
+              controller.seekToRatio(targetSec / effective!);
+            } catch {
+              // ignore if browser rejects early seek
+            }
+          }
+        }
+      };
+
+      clearEndedResetTimer();
+      detachAudioHandlers(audio);
+
+      audio.onloadedmetadata = syncDurationAndPendingSeek;
+      audio.ondurationchange = syncDurationAndPendingSeek;
+      audio.onplay = () => {
+        if (timelineControllerRef.current?.getState().sessionId !== seq) return;
+        clearEndedResetTimer();
+        syncDurationAndPendingSeek();
+        startActiveRafLoop(audio, seq);
+      };
+      audio.onplaying = () => {
+        if (timelineControllerRef.current?.getState().sessionId !== seq) return;
+        clearEndedResetTimer();
+        syncDurationAndPendingSeek();
+        startActiveRafLoop(audio, seq);
+      };
+      audio.onpause = () => {
+        if (timelineControllerRef.current?.getState().sessionId !== seq) return;
+        if (audio.ended) return;
+        controller.pause(seq, audio.currentTime);
+      };
       audio.onended = () => {
-        if (playSeqRef.current !== seq) return;
-        stopProgressLoop();
-        setPlayingId(null);
-        setLoadingAudioId(null);
-        setPlayProgress(0);
+        if (timelineControllerRef.current?.getState().sessionId !== seq) return;
+        const finalDuration = isValidAudioDuration(audio.duration)
+          ? audio.duration
+          : isValidAudioDuration(audio.currentTime)
+            ? audio.currentTime
+            : undefined;
+        if (finalDuration !== undefined) {
+          recordMeasuredDuration(item.id, seq, finalDuration, {
+            source: 'media',
+            currentTimeSec: finalDuration,
+            ended: true,
+          });
+        }
+        controller.end(seq, finalDuration);
+        clearEndedResetTimer();
+        endedResetTimerRef.current = window.setTimeout(() => {
+          if (timelineControllerRef.current?.getState().sessionId === seq) {
+            timelineControllerRef.current.reset();
+          }
+          endedResetTimerRef.current = null;
+        }, 220);
       };
       audio.onerror = () => {
         handleFailure(describeMediaError(audio));
@@ -334,34 +472,37 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
       } catch {
         // ignore before metadata
       }
-      setPlayingId(item.id);
-      setLoadingAudioId(null);
-      setPlayProgress(0);
-      startProgressTracking(audio, item, seq);
 
-      void audio.play().catch((err: unknown) => {
-        if (playSeqRef.current !== seq) return;
-        // AbortError happens when the user rapidly switches tracks; ignore if superseded
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        const msg = err instanceof Error ? err.message : String(err || 'Browser blocked playback');
-        handleFailure(msg);
-      });
+      void audio
+        .play()
+        .then(() => {
+          if (timelineControllerRef.current?.getState().sessionId !== seq) return;
+          syncDurationAndPendingSeek();
+          if (!audio.paused && !audio.ended) {
+            startActiveRafLoop(audio, seq);
+          }
+        })
+        .catch((err: unknown) => {
+          if (timelineControllerRef.current?.getState().sessionId !== seq) return;
+          // AbortError happens when the user rapidly switches tracks; ignore if superseded
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+          const msg = err instanceof Error ? err.message : String(err || 'Browser blocked playback');
+          handleFailure(msg);
+        });
     },
-    [startProgressTracking, stopProgressLoop]
+    [clearEndedResetTimer, detachAudioHandlers, recordMeasuredDuration, startActiveRafLoop]
   );
 
   const playViaAuthenticatedPreview = useCallback(
     async (item: SfxLibraryRow, seq: number, priorReason?: string) => {
-      if (playSeqRef.current !== seq) return;
-      setLoadingAudioId(item.id);
-      setPlayingId(null);
-      setPlayProgress(0);
+      const controller = timelineControllerRef.current;
+      if (!controller || controller.getState().sessionId !== seq) return;
 
       try {
         const resp = await aiFetch(`/api/sfx/${encodeURIComponent(item.id)}/preview`, {
           method: 'GET',
         });
-        if (playSeqRef.current !== seq) return;
+        if (timelineControllerRef.current?.getState().sessionId !== seq) return;
 
         if (!resp.ok) {
           let detail = `HTTP ${resp.status}`;
@@ -375,10 +516,13 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
         }
 
         const blob = await resp.blob();
-        if (playSeqRef.current !== seq) return;
+        if (timelineControllerRef.current?.getState().sessionId !== seq) return;
         if (!blob || blob.size === 0) {
           throw new Error('Empty audio preview stream');
         }
+
+        // Measure exact sample-accurate AudioBuffer duration in background (handles VBR MP3s)
+        void decodeBlobDurationInBackground(blob, item.id, seq);
 
         const existingCached = blobCacheRef.current.get(item.id);
         if (existingCached) {
@@ -393,75 +537,164 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
 
         const audio = getSharedAudioElement();
         playFromSrc(audio, blobUrl, item, seq, (blobErr) => {
-          setPlayingId(null);
-          setLoadingAudioId(null);
-          setPlayProgress(0);
+          timelineControllerRef.current?.reset();
           setPlaybackErrors((prev) => ({
             ...prev,
             [item.id]: `Playback failed: ${blobErr}`,
           }));
         });
       } catch (err) {
-        if (playSeqRef.current !== seq) return;
+        if (timelineControllerRef.current?.getState().sessionId !== seq) return;
         const reason = err instanceof Error ? err.message : priorReason || 'Preview stream unavailable';
-        setPlayingId(null);
-        setLoadingAudioId(null);
-        setPlayProgress(0);
+        timelineControllerRef.current?.reset();
         setPlaybackErrors((prev) => ({
           ...prev,
           [item.id]: `Playback failed: ${reason}`,
         }));
       }
     },
-    [getSharedAudioElement, playFromSrc]
+    [decodeBlobDurationInBackground, getSharedAudioElement, playFromSrc]
+  );
+
+  const startNewTrackPlayback = useCallback(
+    (item: SfxLibraryRow, initialSeekRatio?: number) => {
+      clearEndedResetTimer();
+      const controller = timelineControllerRef.current;
+      if (!controller) return;
+
+      if (audioRef.current) {
+        detachAudioHandlers(audioRef.current);
+        audioRef.current.pause();
+        try {
+          audioRef.current.currentTime = 0;
+        } catch {
+          // ignore before metadata
+        }
+      }
+
+      pendingSeekRatioRef.current =
+        typeof initialSeekRatio === 'number' && Number.isFinite(initialSeekRatio)
+          ? Math.min(1, Math.max(0, initialSeekRatio))
+          : null;
+
+      const seq = controller.beginTrack(item.id, item.duration_ms, 'loading');
+      setPlaybackErrors((prev) => {
+        if (!(item.id in prev)) return prev;
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+
+      const audio = getSharedAudioElement();
+
+      // 1. Instant playback from session Blob cache if already fetched
+      const cachedBlobUrl = blobCacheRef.current.get(item.id);
+      if (cachedBlobUrl) {
+        playFromSrc(audio, cachedBlobUrl, item, seq, (errReason) => {
+          blobCacheRef.current.delete(item.id);
+          try {
+            URL.revokeObjectURL(cachedBlobUrl);
+          } catch {
+            // ignore
+          }
+          void playViaAuthenticatedPreview(item, seq, errReason);
+        });
+        return;
+      }
+
+      // 2. Direct playback of normalized HTTPS R2 URL, with automatic authenticated /preview fallback
+      const directUrl = resolveSafeDirectAudioUrl(item);
+      if (directUrl) {
+        playFromSrc(audio, directUrl, item, seq, (directErr) => {
+          void playViaAuthenticatedPreview(item, seq, directErr);
+        });
+        return;
+      }
+
+      // 3. No valid direct URL -> go straight to authenticated /preview stream
+      void playViaAuthenticatedPreview(item, seq);
+    },
+    [clearEndedResetTimer, detachAudioHandlers, getSharedAudioElement, playFromSrc, playViaAuthenticatedPreview]
   );
 
   const handleTogglePlay = (item: SfxLibraryRow) => {
-    // Clicking the currently playing/loading card pauses & resets cleanly
-    if (playingId === item.id || loadingAudioId === item.id) {
-      playSeqRef.current += 1;
+    const controller = timelineControllerRef.current;
+    const state = controller?.getState();
+    const audio = audioRef.current;
+
+    // Clicking while loading cancels cleanly
+    if (state && state.activeTrackId === item.id && state.status === 'loading') {
       stopActivePlayback();
       return;
     }
 
-    const seq = playSeqRef.current + 1;
-    playSeqRef.current = seq;
-    stopActivePlayback();
-    setPlaybackErrors((prev) => {
-      if (!(item.id in prev)) return prev;
-      const next = { ...prev };
-      delete next[item.id];
-      return next;
-    });
+    // Clicking Pause on currently playing sound pauses in place
+    if (state && state.activeTrackId === item.id && state.status === 'playing' && audio) {
+      audio.pause();
+      controller?.pause(state.sessionId, audio.currentTime);
+      return;
+    }
 
-    const audio = getSharedAudioElement();
+    // Clicking Play on currently paused sound resumes smoothly from paused timestamp
+    if (
+      state &&
+      state.activeTrackId === item.id &&
+      state.status === 'paused' &&
+      audio &&
+      audio.getAttribute('src')
+    ) {
+      clearEndedResetTimer();
+      const seq = state.sessionId;
+      void audio
+        .play()
+        .then(() => {
+          if (timelineControllerRef.current?.getState().sessionId !== seq) return;
+          if (!audio.paused && !audio.ended) {
+            startActiveRafLoop(audio, seq);
+          }
+        })
+        .catch(() => {
+          startNewTrackPlayback(item);
+        });
+      return;
+    }
 
-    // 1. Instant playback from session Blob cache if already fetched
-    const cachedBlobUrl = blobCacheRef.current.get(item.id);
-    if (cachedBlobUrl) {
-      playFromSrc(audio, cachedBlobUrl, item, seq, (errReason) => {
-        blobCacheRef.current.delete(item.id);
+    // Switching tracks or replaying after end starts cleanly from 0%
+    startNewTrackPlayback(item);
+  };
+
+  const handleTimelineSeek = (
+    item: SfxLibraryRow,
+    event: React.MouseEvent<HTMLDivElement>
+  ) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const controller = timelineControllerRef.current;
+    const state = controller?.getState();
+    const audio = audioRef.current;
+
+    if (
+      controller &&
+      state &&
+      state.activeTrackId === item.id &&
+      (state.status === 'playing' || state.status === 'paused') &&
+      audio &&
+      audio.readyState >= 1
+    ) {
+      const seek = controller.seekToRatio(ratio);
+      if (seek) {
         try {
-          URL.revokeObjectURL(cachedBlobUrl);
+          audio.currentTime = seek.targetSec;
         } catch {
-          // ignore
+          // ignore unseekable edge case
         }
-        void playViaAuthenticatedPreview(item, seq, errReason);
-      });
+      }
       return;
     }
 
-    // 2. Direct playback of normalized HTTPS R2 URL, with automatic authenticated /preview fallback
-    const directUrl = resolveSafeDirectAudioUrl(item);
-    if (directUrl) {
-      playFromSrc(audio, directUrl, item, seq, (directErr) => {
-        void playViaAuthenticatedPreview(item, seq, directErr);
-      });
-      return;
-    }
-
-    // 3. No valid direct URL -> go straight to authenticated /preview stream
-    void playViaAuthenticatedPreview(item, seq);
+    // Clicking timeline on an inactive/ended card starts it cleanly at the clicked ratio
+    startNewTrackPlayback(item, ratio);
   };
 
   const handleDownload = async (item: SfxLibraryRow) => {
@@ -492,10 +725,16 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
         method: 'DELETE',
       });
       if (resp.ok) {
-        if (playingId === id || loadingAudioId === id) {
-          playSeqRef.current += 1;
+        if (activeTrackId === id) {
           stopActivePlayback();
         }
+        timelineControllerRef.current?.forgetTrack(id);
+        setMeasuredDurations((prev) => {
+          if (!(id in prev)) return prev;
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
         const cached = blobCacheRef.current.get(id);
         if (cached) {
           blobCacheRef.current.delete(id);
@@ -807,13 +1046,18 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {items.map((item) => {
             const isPlaying = playingId === item.id;
+            const isPaused = pausedId === item.id;
+            const isEnded = endedId === item.id;
             const isLoadingAudio = loadingAudioId === item.id;
+            const isTimelineActive = isPlaying || isPaused || isEnded;
+            const cardProgressPct = isTimelineActive ? playProgress : 0;
+            const authoritativeDurationSec = measuredDurations[item.id] ?? null;
             const cardPlaybackError = playbackErrors[item.id];
             return (
               <div
                 key={item.id}
                 className={`p-4 rounded-xl bg-[#111419]/90 border transition-colors flex flex-col justify-between gap-3 ${
-                  isPlaying
+                  isPlaying || isPaused
                     ? 'border-[#F59E0B]/50 shadow-[0_0_24px_rgba(245,158,11,0.08)]'
                     : cardPlaybackError
                       ? 'border-rose-500/40'
@@ -824,7 +1068,13 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                   <button
                     type="button"
                     onClick={() => handleTogglePlay(item)}
-                    aria-label={isPlaying ? `Pause ${item.title}` : `Play ${item.title}`}
+                    aria-label={
+                      isPlaying
+                        ? `Pause ${item.title}`
+                        : isPaused
+                          ? `Resume ${item.title}`
+                          : `Play ${item.title}`
+                    }
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                       isPlaying
                         ? 'bg-[#F59E0B] text-[#0B0D10]'
@@ -845,8 +1095,11 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                       <h3 className="text-sm font-semibold text-[#F8FAFC] truncate" title={item.title}>
                         {item.title}
                       </h3>
-                      <span className="text-[11px] font-mono text-[#94A3B8] shrink-0">
-                        {formatSfxDuration(item.duration_ms)}
+                      <span
+                        data-testid={`sfx-duration-${item.id}`}
+                        className="text-[11px] font-mono text-[#94A3B8] shrink-0"
+                      >
+                        {formatAuthoritativeSfxDuration(authoritativeDurationSec, item.duration_ms)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 mt-1 text-[11px] text-[#94A3B8]">
@@ -859,12 +1112,48 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
                   </div>
                 </div>
 
-                {/* Progress bar */}
-                <div className="w-full h-1 rounded-full bg-white/[0.06] overflow-hidden">
-                  <div
-                    className="h-full bg-[#F59E0B] transition-[width] duration-75"
-                    style={{ width: isPlaying ? `${playProgress}%` : '0%' }}
-                  />
+                {/* Seekable frame-accurate 60fps progress timeline (no CSS lag) */}
+                <div
+                  role="slider"
+                  tabIndex={0}
+                  aria-label={`Timeline for ${item.title}`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(cardProgressPct)}
+                  onClick={(e) => handleTimelineSeek(item, e)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                      e.preventDefault();
+                      const controller = timelineControllerRef.current;
+                      const state = controller?.getState();
+                      const audio = audioRef.current;
+                      if (
+                        controller &&
+                        state?.activeTrackId === item.id &&
+                        audio &&
+                        audio.readyState >= 1
+                      ) {
+                        const delta = e.key === 'ArrowRight' ? 0.1 : -0.1;
+                        const seek = controller.seekToRatio(state.progress + delta);
+                        if (seek) {
+                          try {
+                            audio.currentTime = seek.targetSec;
+                          } catch {
+                            // ignore
+                          }
+                        }
+                      }
+                    }
+                  }}
+                  className="w-full py-1.5 -my-1.5 cursor-pointer group"
+                >
+                  <div className="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                    <div
+                      data-testid={`sfx-progress-fill-${item.id}`}
+                      className="h-full bg-[#F59E0B] will-change-[width]"
+                      style={{ width: `${cardProgressPct}%` }}
+                    />
+                  </div>
                 </div>
 
                 {cardPlaybackError && (

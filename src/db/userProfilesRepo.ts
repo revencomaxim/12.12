@@ -1,7 +1,17 @@
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
-import { db, isCloudSqlConfigured, withTransientDbRetry } from './index.ts';
+import {
+  db,
+  isCloudSqlConfigured,
+  isStudioSyncBackendConfigured,
+  withTransientDbRetry,
+} from './index.ts';
 import { userProfiles, users } from './schema.ts';
+import {
+  isSupabaseStudioConfigured,
+  sbGetUserProfile,
+  sbUpsertUserProfile,
+} from './supabaseStudioStore.ts';
 import { verifySupabaseToken } from '../lib/supabaseAdmin.ts';
 import {
   buildGlobalCreatorContextBlock,
@@ -90,7 +100,7 @@ export function invalidateUserProfileCache(userUid: string): void {
 }
 
 export async function getUserProfile(userUid: string): Promise<CreatorProfile | null> {
-  if (!userUid || !isCloudSqlConfigured()) return null;
+  if (!userUid || !isStudioSyncBackendConfigured()) return null;
 
   const cached = profileCacheByUid.get(userUid);
   if (cached && cached.expiresAt > Date.now()) {
@@ -98,6 +108,15 @@ export async function getUserProfile(userUid: string): Promise<CreatorProfile | 
   }
 
   try {
+    if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+      const profile = await sbGetUserProfile(userUid);
+      profileCacheByUid.set(userUid, {
+        profile,
+        expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
+      });
+      return profile;
+    }
+
     const rows = await withTransientDbRetry(
       () =>
         db
@@ -135,6 +154,22 @@ export async function upsertUserProfile(
   rawPayload: unknown,
   userMeta?: { email?: string | null; displayName?: string | null }
 ): Promise<CreatorProfile> {
+  if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+    try {
+      const saved = await sbUpsertUserProfile(userUid, rawPayload, userMeta);
+      profileCacheByUid.set(userUid, {
+        profile: saved,
+        expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
+      });
+      return saved;
+    } catch (error) {
+      console.error('Supabase studio upsert failed in upsertUserProfile:', error);
+      throw new Error('Could not save creator profile to database. Please try again.', {
+        cause: error,
+      });
+    }
+  }
+
   const sanitized = sanitizeCreatorProfilePayload({
     ...(rawPayload && typeof rawPayload === 'object' ? (rawPayload as Record<string, unknown>) : {}),
     userUid,
@@ -242,7 +277,7 @@ export interface ResolvedCreatorAIContext {
 
 /**
  * Resolves the calibrated Creator AI Context for any backend Gemini route:
- * 1) Verified Firebase ID token -> loads persisted `user_profiles.ai_context` from Cloud SQL
+ * 1) Verified auth token -> loads persisted `user_profiles.ai_context` from Supabase / database
  * 2) Guest Preview / immediate client calibration -> decodes validated `X-Creator-Profile-Context` header
  * 3) Explicit `aiContext` / `creatorProfile` in request body as fallback
  */
@@ -327,7 +362,7 @@ export async function resolveUserAIContext(req: Request): Promise<ResolvedCreato
   const voiceDnaBlock = buildVoiceDnaPrompt(voiceDna);
   const voiceCacheSig = buildVoiceDnaCacheSignature(voiceDna);
 
-  // Resolve Creator Brain Memory (header > request body > Cloud SQL profile)
+  // Resolve Creator Brain Memory (header > request body > synced profile)
   const rawMemoryHeader =
     req.header(CREATOR_MEMORY_HEADER) || req.header(CREATOR_MEMORY_HEADER.toLowerCase());
   const headerMemory = decodeCreatorMemoryHeader(rawMemoryHeader);

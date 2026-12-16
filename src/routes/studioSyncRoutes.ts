@@ -5,7 +5,10 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { verifySupabaseToken } from '../lib/supabaseAdmin.ts';
 import { requireAuth, type AuthRequest } from '../middleware/auth.ts';
 import { getOrCreateUser } from '../db/users.ts';
-import { isCloudSqlConfigured } from '../db/index.ts';
+import {
+  isCloudSqlConfigured,
+  isStudioSyncBackendConfigured,
+} from '../db/index.ts';
 import {
   deleteStudioMedia,
   deleteStudioRecord,
@@ -74,9 +77,9 @@ export function createStudioSyncRouter() {
   const router = Router();
 
   router.use((_req, res, next) => {
-    if (!isCloudSqlConfigured()) {
+    if (!isStudioSyncBackendConfigured()) {
       return res.status(503).json({
-        error: 'Cloud SQL database environment is not configured on this server.',
+        error: 'Cloud sync database is not configured on this server.',
       });
     }
     next();
@@ -124,12 +127,12 @@ export function createStudioSyncRouter() {
       const snapshot = await getAllUserStudioData(user.uid);
       return res.json({
         ok: true,
-        backend: 'cloudsql',
+        backend: isCloudSqlConfigured() ? 'cloudsql' : 'supabase',
         ...snapshot,
       });
     } catch (err) {
       console.error('bootstrap error:', err);
-      return res.status(500).json({ error: 'Failed to load workspace data from Cloud SQL.' });
+      return res.status(500).json({ error: 'Failed to load workspace data from cloud sync.' });
     }
   });
 
@@ -188,7 +191,7 @@ export function createStudioSyncRouter() {
       return res.json({ ok: true, ...saved });
     } catch (err) {
       console.error('record upsert error:', err);
-      return res.status(500).json({ error: 'Failed to save studio item to Cloud SQL.' });
+      return res.status(500).json({ error: 'Failed to save studio item to cloud sync.' });
     }
   });
 
@@ -223,7 +226,7 @@ export function createStudioSyncRouter() {
       return res.json({ ok: true });
     } catch (err) {
       console.error('record delete error:', err);
-      return res.status(500).json({ error: 'Failed to delete studio item from Cloud SQL.' });
+      return res.status(500).json({ error: 'Failed to delete studio item from cloud sync.' });
     }
   });
 
@@ -264,7 +267,7 @@ export function createStudioSyncRouter() {
       return res.json({ ok: true, ...saved });
     } catch (err) {
       console.error('settings upsert error:', err);
-      return res.status(500).json({ error: 'Failed to save studio settings to Cloud SQL.' });
+      return res.status(500).json({ error: 'Failed to save studio settings to cloud sync.' });
     }
   });
 
@@ -279,7 +282,7 @@ export function createStudioSyncRouter() {
       return res.json({ ok: true, profile });
     } catch (err) {
       console.error('profile get error:', err);
-      return res.status(500).json({ error: 'Failed to load creator profile from Cloud SQL.' });
+      return res.status(500).json({ error: 'Failed to load creator profile from cloud sync.' });
     }
   });
 
@@ -322,7 +325,7 @@ export function createStudioSyncRouter() {
       return res.json({ ok: true, profile: saved });
     } catch (err) {
       console.error('profile upsert error:', err);
-      return res.status(500).json({ error: 'Failed to save creator profile to Cloud SQL.' });
+      return res.status(500).json({ error: 'Failed to save creator profile to cloud sync.' });
     }
   });
 
@@ -417,11 +420,11 @@ export function createStudioSyncRouter() {
       return res.json({ ok: true, savedCount });
     } catch (err) {
       console.error('batch-upsert error:', err);
-      return res.status(500).json({ error: 'Failed to migrate batch records to Cloud SQL.' });
+      return res.status(500).json({ error: 'Failed to migrate batch records to cloud sync.' });
     }
   });
 
-  // Upload or update stored media asset (images / audio) in Cloud SQL studio_media
+  // Upload or update stored media asset (images / audio) in cloud studio_media
   router.put('/media/:mediaId', async (req: AuthRequest, res) => {
     try {
       const user = req.user;

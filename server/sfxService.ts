@@ -3345,6 +3345,57 @@ const singleSoundsDiskUpload = multer({
 // PUBLIC / USER SFX CATALOG ROUTER (`/api/sfx`)
 // ============================================================================
 
+export type ParsedHttpByteRange =
+  | { satisfiable: true; start: number; end: number }
+  | { satisfiable: false };
+
+/**
+ * Parses an RFC 7233 single byte range (`bytes=start-end`, `bytes=start-`, or suffix `bytes=-N`)
+ * against `totalBytes`. Supports audio metadata probes and browser timeline seeking cleanly.
+ */
+export function parseHttpByteRange(
+  rangeHeader: string,
+  totalBytes: number
+): ParsedHttpByteRange {
+  if (!Number.isInteger(totalBytes) || totalBytes <= 0) {
+    return { satisfiable: false };
+  }
+  const trimmed = String(rangeHeader || '').trim();
+  if (!/^bytes=/i.test(trimmed)) {
+    return { satisfiable: false };
+  }
+  const firstSpec = trimmed.slice(6).split(',')[0]?.trim() || '';
+  const match = firstSpec.match(/^(\d*)-(\d*)$/);
+  if (!match) return { satisfiable: false };
+
+  const [, rawStart, rawEnd] = match;
+  if (!rawStart && !rawEnd) return { satisfiable: false };
+
+  // Suffix range: bytes=-N (last N bytes)
+  if (!rawStart && rawEnd) {
+    const suffixLength = Number.parseInt(rawEnd, 10);
+    if (!Number.isFinite(suffixLength) || suffixLength <= 0) {
+      return { satisfiable: false };
+    }
+    const start = Math.max(0, totalBytes - suffixLength);
+    return { satisfiable: true, start, end: totalBytes - 1 };
+  }
+
+  const start = Number.parseInt(rawStart, 10);
+  const parsedEnd = rawEnd ? Number.parseInt(rawEnd, 10) : totalBytes - 1;
+  if (!Number.isFinite(start) || !Number.isFinite(parsedEnd)) {
+    return { satisfiable: false };
+  }
+  if (start < 0 || start >= totalBytes) {
+    return { satisfiable: false };
+  }
+  const end = Math.min(totalBytes - 1, parsedEnd);
+  if (end < start) {
+    return { satisfiable: false };
+  }
+  return { satisfiable: true, start, end };
+}
+
 export interface ReadSfxAudioObjectResult {
   ok: boolean;
   buffer: Buffer | null;
@@ -3715,15 +3766,13 @@ export function createSfxRouter(
       res.setHeader('Cache-Control', 'private, max-age=3600');
 
       const rangeHeader = String(req.headers.range || '').trim();
-      if (rangeHeader.startsWith('bytes=')) {
+      if (rangeHeader.toLowerCase().startsWith('bytes=')) {
         const total = audioBuf.byteLength;
-        const [rawStart, rawEnd] = rangeHeader.slice(6).split('-');
-        const start = rawStart ? Number.parseInt(rawStart, 10) : 0;
-        const end = rawEnd ? Math.min(total - 1, Number.parseInt(rawEnd, 10)) : total - 1;
-        if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && start < total) {
-          const slice = audioBuf.subarray(start, end + 1);
+        const parsedRange = parseHttpByteRange(rangeHeader, total);
+        if (parsedRange.satisfiable) {
+          const slice = audioBuf.subarray(parsedRange.start, parsedRange.end + 1);
           res.status(206);
-          res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+          res.setHeader('Content-Range', `bytes ${parsedRange.start}-${parsedRange.end}/${total}`);
           res.setHeader('Content-Length', String(slice.byteLength));
           return res.end(slice);
         }

@@ -358,6 +358,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
   const [isAdaptingNiche, setIsAdaptingNiche] = useState<boolean>(false);
   const [feedError, setFeedError] = useState<string | null>(null);
+  const [liveFetchError, setLiveFetchError] = useState<{
+    kind: 'exhausted' | 'rate_limited' | 'error';
+    message: string;
+  } | null>(null);
   const [backendUnconfigured, setBackendUnconfigured] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [addedToBoardCodes, setAddedToBoardCodes] = useState<Record<string, boolean>>({});
@@ -668,6 +672,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     setPlayingReelId(null);
     setRadarStatus(null);
     setFeedError(null);
+    setLiveFetchError(null);
     setMatchedCreators([]);
     setActiveSearchQuery(null);
     setActiveSearchMeta(null);
@@ -968,6 +973,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         setIsLoadingInitial(true);
       }
       setFeedError(null);
+      setLiveFetchError(null);
       setBackendUnconfigured(false);
       consecutiveEmptyLiveRef.current = 0;
       setLivePage(2);
@@ -1085,6 +1091,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
       setLocalPreview(null);
       setFeedError(null);
+      setLiveFetchError(null);
       consecutiveEmptyLiveRef.current = 0;
       hasAutoRetriedEmptyRef.current = false;
       setSearchEmptyNeedsClick(false);
@@ -1124,7 +1131,28 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         const data = await res.json().catch(() => ({}));
         if (controller.signal.aborted || searchRequestIdRef.current !== reqId) return;
         if (!res.ok) {
-          throw new Error(data.error || 'Universal search failed.');
+          const isExhausted =
+            res.status === 402 ||
+            Boolean(data.keyExhausted) ||
+            data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+          const isRateLimited =
+            res.status === 429 ||
+            Boolean(data.rateLimited) ||
+            data.code === 'ALL_SCRAPECREATORS_KEYS_RATE_LIMITED';
+          const errMsg =
+            data.error ||
+            (isExhausted
+              ? 'All ScrapeCreators API keys are out of credits. Add credits or click Sync Keys in Admin -> System Status.'
+              : isRateLimited
+                ? 'Live Instagram search is temporarily rate-limited across active keys. Wait a few seconds and click Try Fresh Pull.'
+                : 'Universal search failed.');
+          setLiveFetchError({
+            kind: isExhausted ? 'exhausted' : isRateLimited ? 'rate_limited' : 'error',
+            message: errMsg,
+          });
+          setHasMoreSearch(false);
+          setCanFetchMoreLive(false);
+          throw new Error(errMsg);
         }
         const foundReels = Array.isArray(data.reels)
           ? (data.reels as GlobalReelItem[])
@@ -1203,12 +1231,26 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 ? data.intent
                 : 'topic',
         });
+        if (data.keyExhausted || data.rateLimited) {
+          const isRateLimited = Boolean(data.rateLimited);
+          setLiveFetchError({
+            kind: isRateLimited ? 'rate_limited' : 'exhausted',
+            message:
+              typeof data.keyError === 'string' && data.keyError.trim()
+                ? data.keyError
+                : isRateLimited
+                  ? 'Live Instagram search hit a temporary rate limit across active keys. Wait a few seconds and click Try Fresh Pull.'
+                  : 'All ScrapeCreators API keys are out of credits. Add credits or click Sync Keys in Admin -> System Status.',
+          });
+        }
         setLocalPreview(null);
       } catch (err) {
         if ((err as { name?: string })?.name === 'AbortError' || searchRequestIdRef.current !== reqId) {
           return;
         }
-        showToast(err instanceof Error ? err.message : 'Universal search failed.');
+        const msg = err instanceof Error ? err.message : 'Universal search failed.';
+        setLiveFetchError((prev) => prev ?? { kind: 'error', message: msg });
+        showToast(msg);
       } finally {
         if (searchRequestIdRef.current === reqId) {
           setIsLoadingInitial(false);
@@ -1238,12 +1280,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }, [activeMode, activeSearchQuery, universalScope, sortBy, minViews, executeUniversalSearch, fetchFeed]);
 
   const loadMore = useCallback(
-    async (opts?: { manual?: boolean }) => {
+    async (opts?: { manual?: boolean; pageOverride?: number }) => {
       if (isLoadingInitial || isLoadingMoreRef.current) return;
+
+      if (opts?.manual) {
+        setLiveFetchError(null);
+      }
 
       if (activeMode === 'search' && activeSearchQuery) {
         if (searchOriginRef.current !== 'universal') return;
-        if (!hasMoreSearch) return;
+        if (!hasMoreSearch && !opts?.manual) return;
         if (opts?.manual) {
           hasAutoRetriedEmptyRef.current = false;
           setSearchEmptyNeedsClick(false);
@@ -1277,6 +1323,27 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
+            const isExhausted =
+              res.status === 402 ||
+              Boolean(data.keyExhausted) ||
+              data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+            const isRateLimited =
+              res.status === 429 ||
+              Boolean(data.rateLimited) ||
+              data.code === 'ALL_SCRAPECREATORS_KEYS_RATE_LIMITED';
+            const errMsg =
+              data.error ||
+              (isExhausted
+                ? 'All ScrapeCreators API keys are out of credits. Add credits or click Sync Keys in Admin -> System Status.'
+                : isRateLimited
+                  ? 'Live Instagram rate limit reached across active keys. Wait a few seconds and click Try Fresh Pull.'
+                  : 'Could not pull more Reels from Instagram.');
+            setLiveFetchError({
+              kind: isExhausted ? 'exhausted' : isRateLimited ? 'rate_limited' : 'error',
+              message: errMsg,
+            });
+            setHasMoreSearch(false);
+            setCanFetchMoreLive(false);
             setSearchEmptyNeedsClick(true);
             return;
           }
@@ -1375,7 +1442,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           } else {
             setSearchEmptyNeedsClick(false);
           }
-        } catch {
+        } catch (err) {
+          setLiveFetchError({
+            kind: 'error',
+            message:
+              err instanceof Error ? err.message : 'Could not pull more Reels from Instagram.',
+          });
           setSearchEmptyNeedsClick(true);
         } finally {
           isLoadingMoreRef.current = false;
@@ -1391,12 +1463,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
     // Feed Mode two-stage infinite scroll
     const canFeedStageA = hasMoreLocal;
+    const forceManualLive = Boolean(opts?.manual) && activeTab !== 'vault' && !canFeedStageA;
+    if (forceManualLive) {
+      consecutiveEmptyLiveRef.current = 0;
+    }
     const canFeedStageB =
       !hasMoreLocal &&
       activeTab !== 'vault' &&
-      canFetchMoreLive &&
-      livePage <= 11 &&
-      consecutiveEmptyLiveRef.current < 2;
+      (forceManualLive ||
+        (canFetchMoreLive && livePage <= 11 && consecutiveEmptyLiveRef.current < 2));
     if (!canFeedStageA && !canFeedStageB) return;
 
     isLoadingMoreRef.current = true;
@@ -1437,6 +1512,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       const effectiveNiche =
         activeNicheLabel.trim() || radarStatus?.nicheLabel || defaultNicheLabel || '';
       const effectiveDiscoveryMinViews = parseNumericMinViews(minViews);
+      const requestPage =
+        typeof opts?.pageOverride === 'number'
+          ? opts.pageOverride
+          : opts?.manual && livePage > 11
+            ? 2
+            : livePage;
       const res = await aiFetch('/api/reels/load-more', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1445,17 +1526,41 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           nicheLabel: effectiveNiche,
           nicheKey: normalizeNicheKey(effectiveNiche),
           channels: selectedChannels.length > 0 ? selectedChannels : undefined,
-          page: livePage,
+          page: requestPage,
           minViews: effectiveDiscoveryMinViews,
           language: effectiveTargetLanguage,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        consecutiveEmptyLiveRef.current += 1;
-        if (consecutiveEmptyLiveRef.current >= 2) setCanFetchMoreLive(false);
+        const isExhausted =
+          res.status === 402 ||
+          Boolean(data.keyExhausted) ||
+          data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+        const isRateLimited =
+          res.status === 429 ||
+          Boolean(data.rateLimited) ||
+          data.code === 'ALL_SCRAPECREATORS_KEYS_RATE_LIMITED';
+        const errMsg =
+          data.error ||
+          (isExhausted
+            ? 'All ScrapeCreators API keys are out of credits. Add credits or click Sync Keys in Admin -> System Status.'
+            : isRateLimited
+              ? 'Live Instagram rate limit reached across active keys. Wait a few seconds and click Try Fresh Pull.'
+              : 'Could not pull more Reels from Instagram.');
+        setLiveFetchError({
+          kind: isExhausted ? 'exhausted' : isRateLimited ? 'rate_limited' : 'error',
+          message: errMsg,
+        });
+        if (isExhausted || isRateLimited) {
+          setCanFetchMoreLive(false);
+        } else {
+          consecutiveEmptyLiveRef.current += 1;
+          if (consecutiveEmptyLiveRef.current >= 2) setCanFetchMoreLive(false);
+        }
         return;
       }
+      setLiveFetchError(null);
       const newlyAdded = Array.isArray(data.reels) ? (data.reels as GlobalReelItem[]) : [];
       let actuallyAdded = 0;
       if (newlyAdded.length > 0) {
@@ -1472,7 +1577,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         });
       }
 
-      const nextP = Number(data.nextPage || livePage + 1);
+      const nextP = Number(data.nextPage || requestPage + 1);
       setLivePage(nextP);
       const serverExhausted = Boolean(data.exhausted) || nextP > 11;
       if (actuallyAdded === 0) {
@@ -1485,8 +1590,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       const stillHasLive =
         !serverExhausted && nextP <= 11 && consecutiveEmptyLiveRef.current < 2;
       setCanFetchMoreLive(stillHasLive);
-    } catch {
+    } catch (err) {
       if (!canFeedStageA) {
+        setLiveFetchError({
+          kind: 'error',
+          message:
+            err instanceof Error ? err.message : 'Could not pull more Reels from Instagram.',
+        });
         consecutiveEmptyLiveRef.current += 1;
         if (consecutiveEmptyLiveRef.current >= 2) setCanFetchMoreLive(false);
       }
@@ -1625,6 +1735,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     setLocalPreview(null);
     setHasMoreSearch(true);
     setSearchEmptyNeedsClick(false);
+    setLiveFetchError(null);
     hasAutoRetriedEmptyRef.current = false;
     consecutiveEmptyLiveRef.current = 0;
   }, []);
@@ -1643,6 +1754,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setNewShortcodes({});
       setHasMoreSearch(true);
       setSearchEmptyNeedsClick(false);
+      setLiveFetchError(null);
       hasAutoRetriedEmptyRef.current = false;
       consecutiveEmptyLiveRef.current = 0;
 
@@ -1758,8 +1870,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }, [activeMode, activeSearchQuery, universalScope, resetSearchWaterfallState, showToast]);
 
   const handleFreshPullRetry = useCallback(() => {
+    setLiveFetchError(null);
     consecutiveEmptyLiveRef.current = 0;
     if (activeMode === 'search' && activeSearchQuery) {
+      setHasMoreSearch(true);
       const freshLane = resetSearchWaterfallState(activeSearchQuery, universalScope);
       void executeUniversalSearch(activeSearchQuery, universalScope, {
         live: true,
@@ -1770,13 +1884,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       });
       return;
     }
+    const nextPage = livePage > 11 ? 2 : livePage;
     setCanFetchMoreLive(true);
-    setLivePage((prev) => (prev > 11 ? 2 : prev));
-    void loadMore({ manual: true });
+    setLivePage(nextPage);
+    void loadMore({ manual: true, pageOverride: nextPage });
   }, [
     activeMode,
     activeSearchQuery,
     universalScope,
+    livePage,
     resetSearchWaterfallState,
     executeUniversalSearch,
     loadMore,
@@ -3898,6 +4014,31 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       ? 'Pulling next batch from Instagram...'
                       : 'Loading more videos...'}
                   </span>
+                </div>
+              ) : liveFetchError && !hasMoreWindowed && !hasMoreLocal ? (
+                <div
+                  data-testid="videoradar-live-fetch-error"
+                  className={`inline-flex flex-wrap items-center justify-center gap-3 rounded-[8px] border px-4 py-2.5 text-left ${
+                    liveFetchError.kind === 'exhausted'
+                      ? 'border-[#E04F4F]/40 bg-[#E04F4F]/10 text-[#FCA5A5]'
+                      : liveFetchError.kind === 'rate_limited'
+                        ? 'border-[#E89D3C]/40 bg-[#E89D3C]/10 text-[#FDE3C2]'
+                        : 'border-[#222B35] bg-[#13181E] text-[#CBD5E1]'
+                  }`}
+                >
+                  <span className="font-body text-[12px] leading-snug max-w-xl">
+                    {liveFetchError.message}
+                  </span>
+                  {activeTab !== 'vault' && (
+                    <button
+                      type="button"
+                      data-testid="videoradar-try-fresh-pull-btn"
+                      onClick={handleFreshPullRetry}
+                      className="inline-flex items-center gap-1 rounded-[6px] border border-[#222B35] bg-[#13181E] hover:border-[#E89D3C] px-3 py-1 font-body text-[11px] font-medium text-[#E89D3C] transition-colors cursor-pointer shrink-0"
+                    >
+                      ↻ Try Fresh Pull
+                    </button>
+                  )}
                 </div>
               ) : hasMoreWindowed ||
                 (activeMode === 'search' ? hasMoreSearch : hasMoreLocal || canFetchMoreLive) ? (

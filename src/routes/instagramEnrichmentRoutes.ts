@@ -1,8 +1,11 @@
 import { Router, type Request } from 'express';
-import { and, eq, inArray } from 'drizzle-orm';
 import { verifySupabaseToken } from '../lib/supabaseAdmin.ts';
-import { db, isCloudSqlConfigured } from '../db/index.ts';
-import { studioRecords } from '../db/schema.ts';
+import { isStudioSyncBackendConfigured } from '../db/index.ts';
+import {
+  getStudioRecordPayload,
+  listStudioRecordsByCollections,
+  upsertStudioRecord,
+} from '../db/studioSyncRepo.ts';
 import { getOrCreateUser } from '../db/users.ts';
 import {
   DEFAULT_IG_METRICS_CACHE_TTL_MS,
@@ -36,7 +39,7 @@ const SHARED_PUBLIC_BUCKET_UID = '__public_ig_metrics__';
 const SCHEDULER_INTERVAL_MS = 15 * 60 * 1000; // Check stale (>24h) cached records every 15m
 export const MAX_IG_MEMORY_STORE_ENTRIES = 500;
 
-// Bounded process-level LRU cache (also used when Cloud SQL is offline or user is unauthenticated)
+// Bounded process-level LRU cache (also used when PostgreSQL is offline or user is unauthenticated)
 const memoryStore = new Map<string, InstagramEnrichedVideoRecord>();
 
 function setMemoryStoreLru(key: string, value: InstagramEnrichedVideoRecord): void {
@@ -132,20 +135,13 @@ async function readRecordFromStore(
     return preferValidViewsRecord(inMem, sharedMem);
   }
 
-  if (isCloudSqlConfigured() && bucketUid !== SHARED_PUBLIC_BUCKET_UID) {
+  if (isStudioSyncBackendConfigured() && bucketUid !== SHARED_PUBLIC_BUCKET_UID) {
     try {
-      const rows = await db
-        .select()
-        .from(studioRecords)
-        .where(
-          and(
-            eq(studioRecords.userUid, bucketUid),
-            eq(studioRecords.collection, IG_VIDEO_METRICS_COLLECTION),
-            eq(studioRecords.recordId, shortcode)
-          )
-        )
-        .limit(1);
-      const payload = rows[0]?.payload as unknown as InstagramEnrichedVideoRecord | undefined;
+      const payload = (await getStudioRecordPayload(
+        bucketUid,
+        IG_VIDEO_METRICS_COLLECTION,
+        shortcode
+      )) as InstagramEnrichedVideoRecord | null;
       if (payload && typeof payload.shortcode === 'string') {
         const normalized: InstagramEnrichedVideoRecord = {
           ...payload,
@@ -202,18 +198,13 @@ export async function readCachedInstagramPostsByUsername(
     if (belongsToBucket) consider(rec, isShared);
   }
 
-  if (byShortcode.size < limit && isCloudSqlConfigured() && bucketUid !== SHARED_PUBLIC_BUCKET_UID) {
+  if (byShortcode.size < limit && isStudioSyncBackendConfigured() && bucketUid !== SHARED_PUBLIC_BUCKET_UID) {
     try {
-      const rows = await db
-        .select()
-        .from(studioRecords)
-        .where(
-          and(
-            eq(studioRecords.userUid, bucketUid),
-            eq(studioRecords.collection, IG_VIDEO_METRICS_COLLECTION)
-          )
-        )
-        .limit(80);
+      const rows = await listStudioRecordsByCollections(
+        bucketUid,
+        [IG_VIDEO_METRICS_COLLECTION],
+        80
+      );
       for (const row of rows) {
         const rec = row.payload as unknown as InstagramEnrichedVideoRecord;
         if (rec && typeof rec.shortcode === 'string') {
@@ -337,21 +328,17 @@ async function readManyRecordsFromStore(
     }
   }
 
-  if (missing.length > 0 && isCloudSqlConfigured() && bucketUid !== SHARED_PUBLIC_BUCKET_UID) {
+  if (missing.length > 0 && isStudioSyncBackendConfigured() && bucketUid !== SHARED_PUBLIC_BUCKET_UID) {
     try {
-      const rows = await db
-        .select()
-        .from(studioRecords)
-        .where(
-          and(
-            eq(studioRecords.userUid, bucketUid),
-            eq(studioRecords.collection, IG_VIDEO_METRICS_COLLECTION),
-            inArray(studioRecords.recordId, missing)
-          )
-        );
+      const missingSet = new Set(missing);
+      const rows = await listStudioRecordsByCollections(
+        bucketUid,
+        [IG_VIDEO_METRICS_COLLECTION],
+        200
+      );
       for (const row of rows) {
         const rec = row.payload as unknown as InstagramEnrichedVideoRecord;
-        if (rec && typeof rec.shortcode === 'string') {
+        if (rec && typeof rec.shortcode === 'string' && missingSet.has(rec.shortcode)) {
           const normalized: InstagramEnrichedVideoRecord = {
             ...rec,
             views_updated_at: rec.views_updated_at ?? rec.viewsFetchedAt ?? null,
@@ -388,30 +375,17 @@ async function persistRecordToStore(
     setMemoryStoreLru(makeStoreKey(SHARED_PUBLIC_BUCKET_UID, synced.shortcode), synced);
   }
 
-  if (!isCloudSqlConfigured() || bucketUid === SHARED_PUBLIC_BUCKET_UID) {
+  if (!isStudioSyncBackendConfigured() || bucketUid === SHARED_PUBLIC_BUCKET_UID) {
     return;
   }
 
   try {
     await getOrCreateUser(bucketUid, `${bucketUid}@users.local`);
     const nowIso = synced.updatedAt || new Date().toISOString();
-    await db
-      .insert(studioRecords)
-      .values({
-        userUid: bucketUid,
-        collection: IG_VIDEO_METRICS_COLLECTION,
-        recordId: synced.shortcode,
-        payload: synced as unknown as Record<string, unknown>,
-        clientUpdatedAt: nowIso,
-      })
-      .onConflictDoUpdate({
-        target: [studioRecords.userUid, studioRecords.collection, studioRecords.recordId],
-        set: {
-          payload: synced as unknown as Record<string, unknown>,
-          clientUpdatedAt: nowIso,
-          updatedAt: new Date(),
-        },
-      });
+    await upsertStudioRecord(bucketUid, IG_VIDEO_METRICS_COLLECTION, synced.shortcode, {
+      ...(synced as unknown as Record<string, unknown>),
+      updatedAt: nowIso,
+    });
   } catch {
     // non-fatal: memory cache remains updated
   }

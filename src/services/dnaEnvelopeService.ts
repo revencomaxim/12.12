@@ -165,7 +165,7 @@ async function fetchSupabaseProfileDna(
 
 /**
  * Shared server-side helper ("The Immune System"):
- * Loads the user's saved Profile & Brand DNA from Supabase (or Cloud SQL / request fallback),
+ * Loads the user's saved Profile & Brand DNA from Supabase (or PostgreSQL / request fallback),
  * caches briefly per userId, and returns the exact TIER 3 Anti-Drift Brand DNA Envelope.
  */
 export async function buildDnaEnvelope(

@@ -22,10 +22,12 @@ interface SystemStatusViewProps {
   health: SystemHealthSnapshot | null;
   loading: boolean;
   syncingKeys?: boolean;
+  checkingKeys?: boolean;
   error: string | null;
   status: OverallSystemStatus;
   onRefresh: () => void;
   onSyncScrapeCreatorsKeys?: () => Promise<ScrapeCreatorsSyncResult> | void;
+  onCheckScrapeCreatorsKeys?: () => Promise<ScrapeCreatorsSyncResult> | void;
   activeProfileId?: string;
   defaultNiche?: string;
 }
@@ -43,9 +45,11 @@ function formatPoolCountsSummary(
   pool: NonNullable<SystemHealthSnapshot['scrapeCreatorsPool']>
 ): string {
   if (pool.totalKeys === 0) return '0 keys configured';
+  const coolingDown = pool.coolingDownKeys ?? pool.rateLimitedKeys;
+  const skippedExhausted = pool.skippedExhaustedKeys ?? pool.exhaustedKeys;
   const parts: string[] = [`${pool.activeKeys}/${pool.totalKeys} keys active`];
-  if (pool.rateLimitedKeys > 0) parts.push(`${pool.rateLimitedKeys} rate limited`);
-  if (pool.exhaustedKeys > 0) parts.push(`${pool.exhaustedKeys} exhausted`);
+  if (coolingDown > 0) parts.push(`${coolingDown} cooling down`);
+  if (skippedExhausted > 0) parts.push(`${skippedExhausted} skipped/exhausted`);
   return parts.join(' · ');
 }
 
@@ -65,13 +69,13 @@ function getKeyBadgeStyle(status: MaskedScrapeCreatorsKeyMetrics['status']): {
     return {
       container: 'bg-[#261D12] border-[#E89D3C]/45 text-[#E89D3C]',
       dot: 'bg-[#E89D3C]',
-      label: 'Rate Limited',
+      label: 'Cooling Down',
     };
   }
   return {
     container: 'bg-[#2A1416] border-[#E04F4F]/45 text-[#E04F4F]',
     dot: 'bg-[#E04F4F]',
-    label: 'Exhausted',
+    label: 'Skipped / Exhausted',
   };
 }
 
@@ -79,10 +83,12 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
   health,
   loading,
   syncingKeys = false,
+  checkingKeys = false,
   error,
   status,
   onRefresh,
   onSyncScrapeCreatorsKeys,
+  onCheckScrapeCreatorsKeys,
   activeProfileId,
   defaultNiche,
 }) => {
@@ -94,7 +100,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
   const pool = health?.scrapeCreatorsPool ?? null;
 
   const handleSyncKeysClick = async () => {
-    if (!onSyncScrapeCreatorsKeys || syncingKeys) return;
+    if (!onSyncScrapeCreatorsKeys || syncingKeys || checkingKeys) return;
     setSyncNotice(null);
     const result = await onSyncScrapeCreatorsKeys();
     if (!result) return;
@@ -125,6 +131,33 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
     setSyncNotice({
       tone: 'success',
       text: `${result.syncedFromDoppler ? 'Doppler synced' : 'Env synced'} · ${summaryText}${suffix}`,
+    });
+  };
+
+  const handleCheckKeysClick = async () => {
+    if (!onCheckScrapeCreatorsKeys || checkingKeys || syncingKeys) return;
+    setSyncNotice(null);
+    const result = await onCheckScrapeCreatorsKeys();
+    if (!result) return;
+    if (!result.ok) {
+      setSyncNotice({
+        tone: 'error',
+        text: result.error || 'Could not verify ScrapeCreators keys.',
+      });
+      return;
+    }
+    const summaryText = result.summary
+      ? formatPoolCountsSummary(result.summary)
+      : 'Keys checked';
+    const recoveredNote = result.resetCount > 0 ? ` (${result.resetCount} recovered)` : '';
+    const hasHealthy = Boolean(
+      result.summary &&
+        result.summary.totalKeys > 0 &&
+        (result.summary.activeKeys > 0 || result.summary.rateLimitedKeys > 0)
+    );
+    setSyncNotice({
+      tone: result.error ? 'warn' : hasHealthy ? 'success' : 'error',
+      text: `Live check complete · ${summaryText}${recoveredNote}${result.error ? ` · Doppler: ${result.error}` : ''}`,
     });
   };
 
@@ -294,7 +327,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                     <button
                       type="button"
                       data-testid="system-status-sync-keys-btn"
-                      disabled={syncingKeys || status === 'auth-required'}
+                      disabled={syncingKeys || checkingKeys || status === 'auth-required'}
                       onClick={() => void handleSyncKeysClick()}
                       title="Re-poll Doppler for new SCRAPECREATORS_API_KEY_* keys and reset exhausted cooldowns"
                       className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[#E89D3C]/45 bg-[#261D12]/80 text-[#E89D3C] hover:bg-[#E89D3C] hover:text-[#0B0E11] font-mono text-[11px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
@@ -304,20 +337,44 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                     </button>
                   )}
 
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border font-mono text-[11px] shrink-0 ${
-                      card.ok
-                        ? 'bg-[#123138] border-[#1D4D57] text-[#38B27A]'
-                        : 'bg-[#2A1416] border-[#E04F4F]/45 text-[#E04F4F]'
-                    }`}
-                  >
-                    {card.ok ? (
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                    ) : (
-                      <XCircle className="w-3.5 h-3.5" />
-                    )}
-                    <span>{card.ok ? 'ONLINE' : 'CHECK'}</span>
-                  </span>
+                  {isScrapeCreatorsCard && onCheckScrapeCreatorsKeys ? (
+                    <button
+                      type="button"
+                      data-testid="system-status-check-keys-btn"
+                      disabled={checkingKeys || syncingKeys || status === 'auth-required'}
+                      onClick={() => void handleCheckKeysClick()}
+                      title="Probe every ScrapeCreators key against the credit-balance API and sync Doppler"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border font-mono text-[11px] shrink-0 transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer ${
+                        card.ok
+                          ? 'bg-[#123138] border-[#1D4D57] text-[#38B27A]'
+                          : 'bg-[#2A1416] border-[#E04F4F]/45 text-[#E04F4F]'
+                      }`}
+                    >
+                      {checkingKeys ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : card.ok ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5" />
+                      )}
+                      <span>{checkingKeys ? 'CHECKING...' : card.ok ? 'ONLINE' : 'CHECK'}</span>
+                    </button>
+                  ) : (
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border font-mono text-[11px] shrink-0 ${
+                        card.ok
+                          ? 'bg-[#123138] border-[#1D4D57] text-[#38B27A]'
+                          : 'bg-[#2A1416] border-[#E04F4F]/45 text-[#E04F4F]'
+                      }`}
+                    >
+                      {card.ok ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5" />
+                      )}
+                      <span>{card.ok ? 'ONLINE' : 'CHECK'}</span>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -371,6 +428,37 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                   ) : (
                     <div className="text-[11px] font-mono text-[#E89D3C]/90">
                       Add SCRAPECREATORS_API_KEY_1, _2, etc. in Doppler then click Sync Keys.
+                    </div>
+                  )}
+
+                  {((pool.matchedEnvVarNames && pool.matchedEnvVarNames.length > 0) ||
+                    pool.dopplerSync) && (
+                    <div
+                      data-testid="scrapecreators-pool-diagnostics"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#7C8896]"
+                    >
+                      {pool.matchedEnvVarNames && pool.matchedEnvVarNames.length > 0 && (
+                        <span>Env vars: {pool.matchedEnvVarNames.join(', ')}</span>
+                      )}
+                      {pool.dopplerSync && (
+                        <span
+                          className={
+                            pool.dopplerSync.ok
+                              ? 'text-[#38B27A]'
+                              : pool.dopplerSync.attempted
+                                ? 'text-[#E89D3C]'
+                                : 'text-[#7C8896]'
+                          }
+                        >
+                          {pool.dopplerSync.ok
+                            ? 'Doppler sync: OK'
+                            : pool.dopplerSync.attempted
+                              ? `Doppler sync failed: ${pool.dopplerSync.reason || 'Error'}`
+                              : pool.dopplerSync.reason
+                                ? `Doppler: ${pool.dopplerSync.reason}`
+                                : 'Doppler: Pending'}
+                        </span>
+                      )}
                     </div>
                   )}
 

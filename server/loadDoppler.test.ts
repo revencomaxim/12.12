@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   alignSupabaseEnvAliases,
+  buildDopplerDownloadUrl,
   loadDopplerSecrets,
   parseAndApplyDotEnvFile,
 } from './loadDoppler.ts';
@@ -218,4 +219,55 @@ test('loadDopplerSecrets replaces MY_GEMINI_API_KEY placeholder with real Dopple
   assert.equal(env.GEMINI_API_KEY, 'AIzaSyRealKeyFromDoppler123456');
 });
 
+test('buildDopplerDownloadUrl omits project/config unless both DOPPLER_PROJECT and DOPPLER_CONFIG are non-empty', () => {
+  assert.equal(
+    buildDopplerDownloadUrl({}),
+    'https://api.doppler.com/v3/configs/config/secrets/download?format=json'
+  );
+  assert.equal(
+    buildDopplerDownloadUrl({ DOPPLER_PROJECT: 'youtumax' }),
+    'https://api.doppler.com/v3/configs/config/secrets/download?format=json'
+  );
+  assert.equal(
+    buildDopplerDownloadUrl({ DOPPLER_CONFIG: 'prd' }),
+    'https://api.doppler.com/v3/configs/config/secrets/download?format=json'
+  );
+  assert.equal(
+    buildDopplerDownloadUrl({ DOPPLER_PROJECT: 'youtumax', DOPPLER_CONFIG: 'prd' }),
+    'https://api.doppler.com/v3/configs/config/secrets/download?format=json&project=youtumax&config=prd'
+  );
+});
 
+test('loadDopplerSecrets strips outer quotes and replaces VALUE / ${{...}} placeholders cleanly', async () => {
+  const env: Record<string, string | undefined> = {
+    DOPPLER_TOKEN: 'fake_placeholder_variants_token',
+    SCRAPECREATORS_API_KEY_1: 'VALUE',
+    SCRAPECREATORS_API_KEY_2: 'VALUE or ${{REF}}',
+    SCRAPECREATORS_API_KEY_3: '${SCRAPE_REF}',
+    SCRAPECREATORS_API_KEY_4: '${{SCRAPE_REF_2}}',
+  };
+
+  const res = await loadDopplerSecrets({
+    env,
+    dotEnvPath: null,
+    silent: true,
+    fetchFn: (async () =>
+      new Response(
+        JSON.stringify({
+          SCRAPECREATORS_API_KEY_1: '"sc_unquoted_1111"',
+          SCRAPECREATORS_API_KEY_2: "'sc_unquoted_2222'",
+          SCRAPECREATORS_API_KEY_3: 'VALUE',
+          SCRAPECREATORS_API_KEY_4: 'sc_real_4444',
+          SCRAPECREATORS_API_KEY_5: 'REPLACE_ME',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch,
+  });
+
+  assert.deepEqual(res, { status: 'loaded', loadedCount: 3 });
+  assert.equal(env.SCRAPECREATORS_API_KEY_1, 'sc_unquoted_1111');
+  assert.equal(env.SCRAPECREATORS_API_KEY_2, 'sc_unquoted_2222');
+  assert.equal(env.SCRAPECREATORS_API_KEY_3, '${SCRAPE_REF}');
+  assert.equal(env.SCRAPECREATORS_API_KEY_4, 'sc_real_4444');
+  assert.equal(env.SCRAPECREATORS_API_KEY_5, undefined);
+});

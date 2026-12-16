@@ -37,7 +37,7 @@ export function isInlineImageDataUrl(value: unknown): value is string {
 /**
  * Extracts all inline base64 scene thumbnails from a VideoAnalysisResult
  * and returns both the extracted entries (for IndexedDB storage) and a
- * lightweight clone safe for localStorage and Cloud SQL persistence.
+ * lightweight clone safe for localStorage and cloud sync persistence.
  */
 export function stripVideoAnalysisThumbnailsForStorage(
   analysis: VideoAnalysisResult
@@ -92,7 +92,7 @@ export function stripVideoAnalysisThumbnailsForStorage(
 
 /**
  * Strips inline base64 scene thumbnails from any VisualBlueprint cards inside an AiBoard,
- * returning extracted entries for IndexedDB and a lightweight board safe for localStorage/Cloud SQL.
+ * returning extracted entries for IndexedDB and a lightweight board safe for localStorage/cloud sync.
  */
 export function stripAiBoardBlueprintThumbnailsForStorage(board: AiBoard): {
   stripped: AiBoard;

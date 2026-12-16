@@ -80,9 +80,12 @@ import {
 } from '../../server/reelMediaResolver.ts';
 import {
   AllScrapeCreatorsKeysExhaustedError,
+  AllScrapeCreatorsKeysRateLimitedError,
+  checkAllScrapeCreatorsKeys,
   ensureScrapeCreatorsPoolSynced,
   getScrapeCreatorsPoolSummary,
   hasAnyScrapeCreatorsKey,
+  ScrapeCreatorsNotConfiguredError,
   syncScrapeCreatorsKeysFromDoppler,
 } from '../../server/scrapeCreatorsPool.ts';
 
@@ -184,12 +187,38 @@ function parseFeedTab(rawTab: unknown, vaultOnlyRaw: unknown): ReelsFeedTab {
   return 'all';
 }
 
-function classifyReelsRouteError(err: unknown): { status: number; error: string; code: string } {
+function classifyReelsRouteError(err: unknown): {
+  status: number;
+  error: string;
+  code: string;
+  keyExhausted?: boolean;
+  rateLimited?: boolean;
+} {
+  if (err instanceof AllScrapeCreatorsKeysRateLimitedError) {
+    return {
+      status: 429,
+      error: err.message,
+      code: err.code,
+      keyExhausted: false,
+      rateLimited: true,
+    };
+  }
   if (err instanceof AllScrapeCreatorsKeysExhaustedError) {
     return {
       status: 402,
       error: err.message,
       code: err.code,
+      keyExhausted: true,
+      rateLimited: false,
+    };
+  }
+  if (err instanceof ScrapeCreatorsNotConfiguredError) {
+    return {
+      status: 503,
+      error: err.message,
+      code: err.code,
+      keyExhausted: false,
+      rateLimited: false,
     };
   }
   const raw = err instanceof Error ? err.message : String(err || 'Unexpected server error.');
@@ -215,6 +244,7 @@ function classifyReelsRouteError(err: unknown): { status: number; error: string;
       status: 429,
       error: 'ScrapeCreators rate limit reached. Please wait a moment and try again.',
       code: 'RATE_LIMITED',
+      rateLimited: true,
     };
   }
   if (lower.includes('r2 mp4 upload failed') || lower.includes('could not download instagram mp4')) {
@@ -313,6 +343,39 @@ export function createReelsFeedRouter() {
         return res.status(500).json({
           ok: false,
           error: err instanceof Error ? err.message : 'Failed to sync ScrapeCreators keys.',
+          scrapeCreatorsPool: getScrapeCreatorsPoolSummary(),
+        });
+      }
+    }
+  );
+
+  /**
+   * POST /api/system/scrapecreators/check-keys
+   * Syncs Doppler (if configured) and probes EVERY key in the pool (including exhausted keys)
+   * against ScrapeCreators' credit-balance endpoint so refilled/replaced keys recover cleanly.
+   */
+  router.post(
+    '/api/system/scrapecreators/check-keys',
+    requireVerifiedUserOrGuest,
+    async (_req: AuthRequest, res: Response) => {
+      try {
+        const result = await checkAllScrapeCreatorsKeys();
+        return res.json({
+          ok: true,
+          syncedFromDoppler: result.syncedFromDoppler,
+          addedCount: result.addedCount,
+          prunedCount: result.prunedCount,
+          resetCount: result.resetCount,
+          error: result.error,
+          scrapeCreatorsOk:
+            result.summary.totalKeys > 0 &&
+            (result.summary.activeKeys > 0 || result.summary.rateLimitedKeys > 0),
+          scrapeCreatorsPool: result.summary,
+        });
+      } catch (err) {
+        return res.status(500).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to verify ScrapeCreators keys.',
           scrapeCreatorsPool: getScrapeCreatorsPoolSummary(),
         });
       }
@@ -625,8 +688,13 @@ export function createReelsFeedRouter() {
         }
         return res.json(result);
       } catch (err) {
-        const { status, error, code } = classifyReelsRouteError(err);
-        return res.status(status).json({ error, code });
+        const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
+        return res.status(status).json({
+          error,
+          code,
+          ...(keyExhausted ? { keyExhausted: true } : {}),
+          ...(rateLimited ? { rateLimited: true } : {}),
+        });
       }
     }
   );
@@ -719,8 +787,13 @@ export function createReelsFeedRouter() {
         }
         return res.json(result);
       } catch (err) {
-        const { status, error, code } = classifyReelsRouteError(err);
-        return res.status(status).json({ error, code });
+        const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
+        return res.status(status).json({
+          error,
+          code,
+          ...(keyExhausted ? { keyExhausted: true } : {}),
+          ...(rateLimited ? { rateLimited: true } : {}),
+        });
       }
     }
   );

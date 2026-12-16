@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { and, desc, eq, inArray } from 'drizzle-orm';
-import { db, formatPgErrorMessage, isCloudSqlConfigured, withTransientDbRetry } from '../src/db/index.ts';
-import { studioRecords, workspaceSettings } from '../src/db/schema.ts';
+import { formatPgErrorMessage, isStudioSyncBackendConfigured } from '../src/db/index.ts';
+import {
+  getWorkspaceSettingsPayload,
+  listStudioRecordsByCollections,
+} from '../src/db/studioSyncRepo.ts';
 import { getUserProfile } from '../src/db/userProfilesRepo.ts';
 import {
   buildAntiFabricationAndGroundingPrompt,
@@ -540,23 +542,15 @@ async function loadServerProfileDnaSnapshot(
   userId: string,
   profileId: string
 ): Promise<Record<string, unknown> | null> {
-  if (!userId || !isCloudSqlConfigured()) return null;
+  if (!userId || !isStudioSyncBackendConfigured()) return null;
 
   try {
-    const [settingsRows, userProfile] = await Promise.all([
-      withTransientDbRetry(
-        () =>
-          db
-            .select({ payload: workspaceSettings.payload })
-            .from(workspaceSettings)
-            .where(eq(workspaceSettings.userUid, userId))
-            .limit(1),
-        'creatorBrain:loadSettings'
-      ).catch(() => []),
+    const [storedSettings, userProfile] = await Promise.all([
+      getWorkspaceSettingsPayload(userId).catch(() => null),
       getUserProfile(userId).catch(() => null),
     ]);
 
-    const settingsPayload = asRecord(settingsRows[0]?.payload);
+    const settingsPayload = asRecord(storedSettings?.payload);
     const profilesCollection = asRecord(settingsPayload?.creatorProfiles);
     const rawProfiles = Array.isArray(profilesCollection?.profiles)
       ? profilesCollection.profiles
@@ -635,27 +629,13 @@ async function loadServerWorkspaceSummary(
   userId: string,
   profileId: string
 ): Promise<CreatorBrainWorkspaceSummary | null> {
-  if (!userId || !isCloudSqlConfigured()) return null;
+  if (!userId || !isStudioSyncBackendConfigured()) return null;
 
   try {
-    const rows = await withTransientDbRetry(
-      () =>
-        db
-          .select({
-            collection: studioRecords.collection,
-            payload: studioRecords.payload,
-            clientUpdatedAt: studioRecords.clientUpdatedAt,
-          })
-          .from(studioRecords)
-          .where(
-            and(
-              eq(studioRecords.userUid, userId),
-              inArray(studioRecords.collection, ['scripts', 'notes', 'calendarTasks'])
-            )
-          )
-          .orderBy(desc(studioRecords.clientUpdatedAt))
-          .limit(120),
-      'creatorBrain:loadWorkspace'
+    const rows = await listStudioRecordsByCollections(
+      userId,
+      ['scripts', 'notes', 'calendarTasks'],
+      120
     );
 
     if (!rows || rows.length === 0) return null;

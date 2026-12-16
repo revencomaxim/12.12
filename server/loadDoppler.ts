@@ -18,6 +18,22 @@ export interface LoadDopplerOptions {
 const DOPPLER_DOWNLOAD_URL =
   'https://api.doppler.com/v3/configs/config/secrets/download?format=json';
 
+export function buildDopplerDownloadUrl(
+  targetEnv: Record<string, string | undefined> = process.env
+): string {
+  const project = targetEnv.DOPPLER_PROJECT?.trim() || '';
+  const config = targetEnv.DOPPLER_CONFIG?.trim() || '';
+  if (project && config) {
+    const params = new URLSearchParams({
+      format: 'json',
+      project,
+      config,
+    });
+    return `https://api.doppler.com/v3/configs/config/secrets/download?${params.toString()}`;
+  }
+  return DOPPLER_DOWNLOAD_URL;
+}
+
 const DOPPLER_METADATA_KEYS = new Set([
   'DOPPLER_PROJECT',
   'DOPPLER_ENVIRONMENT',
@@ -39,11 +55,33 @@ export function getDopplerSecret(key: string): string | undefined {
   return latestDopplerSecrets.get(key);
 }
 
+function stripOuterQuotes(raw: string): string {
+  const trimmed = raw.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function isPlaceholderEnvValue(raw: string | undefined): boolean {
   if (!raw) return true;
-  const trimmed = raw.trim();
+  const trimmed = stripOuterQuotes(raw);
   if (!trimmed) return true;
-  if (/^(MY_GEMINI_API_KEY|YOUR_GEMINI_API_KEY|YOUR_API_KEY|REPLACE_ME|CHANGE_ME|PLACEHOLDER)$/i.test(trimmed)) {
+  if (
+    /^(MY_GEMINI_API_KEY|YOUR_GEMINI_API_KEY|YOUR_API_KEY|REPLACE_ME|CHANGE_ME|PLACEHOLDER|NONE|NULL|UNDEFINED|VALUE)$/i.test(
+      trimmed
+    )
+  ) {
+    return true;
+  }
+  if (/^VALUE\s+or\s+\$\{\{[^}]+\}\}$/i.test(trimmed)) {
+    return true;
+  }
+  if (/^\$\{\{?[^}]+\}?\}$/.test(trimmed)) {
     return true;
   }
   return /^<[^>]+>$/.test(trimmed);
@@ -162,9 +200,10 @@ export async function loadDopplerSecrets(
   }
 
   const fetchImpl = options?.fetchFn ?? fetch;
+  const dopplerUrl = buildDopplerDownloadUrl(targetEnv);
 
   try {
-    const response = await fetchImpl(DOPPLER_DOWNLOAD_URL, {
+    const response = await fetchImpl(dopplerUrl, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -211,7 +250,8 @@ export async function loadDopplerSecrets(
       ) {
         continue;
       }
-      const value = String(rawValue);
+      const value = stripOuterQuotes(String(rawValue));
+      if (!value || isPlaceholderEnvValue(value)) continue;
       if (useDefaultEnv) {
         latestDopplerSecrets.set(key, value);
       }
@@ -298,8 +338,10 @@ export async function refreshDopplerSecrets(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+  const dopplerUrl = buildDopplerDownloadUrl(targetEnv);
+
   try {
-    const response = await fetchImpl(DOPPLER_DOWNLOAD_URL, {
+    const response = await fetchImpl(dopplerUrl, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -347,7 +389,7 @@ export async function refreshDopplerSecrets(
       ) {
         continue;
       }
-      const value = String(rawValue).trim();
+      const value = stripOuterQuotes(String(rawValue));
       if (!value || isPlaceholderEnvValue(value)) continue;
       if (useDefaultEnv) {
         latestDopplerSecrets.set(key, value);

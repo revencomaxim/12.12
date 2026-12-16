@@ -1,8 +1,20 @@
-import { and, desc, eq } from 'drizzle-orm';
-import { db, withTransientDbRetry } from './index.ts';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { db, isCloudSqlConfigured, withTransientDbRetry } from './index.ts';
 import { studioMedia, studioRecords, workspaceSettings } from './schema.ts';
 import { getUserProfile } from './userProfilesRepo.ts';
 import type { CreatorProfile } from '../utils/onboardingUtils.ts';
+import {
+  isSupabaseStudioConfigured,
+  sbDeleteStudioMedia,
+  sbDeleteStudioRecord,
+  sbGetAllUserStudioData,
+  sbGetStudioRecordPayload,
+  sbGetWorkspaceSettingsPayload,
+  sbListStudioRecordsByCollections,
+  sbUpsertStudioMedia,
+  sbUpsertStudioRecord,
+  sbUpsertWorkspaceSettings,
+} from './supabaseStudioStore.ts';
 
 export const ALLOWED_STUDIO_COLLECTIONS = [
   'scripts',
@@ -111,6 +123,9 @@ function createEmptyCollectionsMap(): Record<StudioCollectionName, Array<Record<
 
 export async function getAllUserStudioData(userUid: string): Promise<FullUserStudioSnapshot> {
   try {
+    if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+      return await sbGetAllUserStudioData(userUid);
+    }
     const [records, settingsRows, mediaRows, userProfile] = await Promise.all([
       withTransientDbRetry(
         () =>
@@ -247,13 +262,121 @@ export function normalizeNoteRecordPayload(
   return next;
 }
 
+export async function getWorkspaceSettingsPayload(
+  userUid: string
+): Promise<{ payload: Record<string, unknown>; clientUpdatedAt: string } | null> {
+  if (!userUid) return null;
+  if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+    return sbGetWorkspaceSettingsPayload(userUid);
+  }
+  if (!isCloudSqlConfigured()) return null;
+  const rows = await withTransientDbRetry(
+    () =>
+      db
+        .select({
+          payload: workspaceSettings.payload,
+          clientUpdatedAt: workspaceSettings.clientUpdatedAt,
+        })
+        .from(workspaceSettings)
+        .where(eq(workspaceSettings.userUid, userUid))
+        .limit(1),
+    'getWorkspaceSettingsPayload'
+  );
+  const row = rows[0];
+  if (!row || !row.payload || typeof row.payload !== 'object') return null;
+  return {
+    payload: row.payload as Record<string, unknown>,
+    clientUpdatedAt: row.clientUpdatedAt,
+  };
+}
+
+export async function getStudioRecordPayload(
+  userUid: string,
+  collection: string,
+  recordId: string
+): Promise<Record<string, unknown> | null> {
+  if (!userUid || !collection || !recordId) return null;
+  const safeId = sanitizeRecordId(recordId, collection);
+  if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+    return sbGetStudioRecordPayload(userUid, collection, safeId);
+  }
+  if (!isCloudSqlConfigured()) return null;
+  const rows = await withTransientDbRetry(
+    () =>
+      db
+        .select({ payload: studioRecords.payload })
+        .from(studioRecords)
+        .where(
+          and(
+            eq(studioRecords.userUid, userUid),
+            eq(studioRecords.collection, collection),
+            eq(studioRecords.recordId, safeId)
+          )
+        )
+        .limit(1),
+    'getStudioRecordPayload'
+  );
+  const payload = rows[0]?.payload;
+  return payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+}
+
+export async function listStudioRecordsByCollections(
+  userUid: string,
+  collections: string[],
+  limit = 120
+): Promise<
+  Array<{
+    collection: string;
+    recordId: string;
+    payload: Record<string, unknown>;
+    clientUpdatedAt: string;
+  }>
+> {
+  if (!userUid || collections.length === 0) return [];
+  if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+    return sbListStudioRecordsByCollections(userUid, collections, limit);
+  }
+  if (!isCloudSqlConfigured()) return [];
+  const rows = await withTransientDbRetry(
+    () =>
+      db
+        .select({
+          collection: studioRecords.collection,
+          recordId: studioRecords.recordId,
+          payload: studioRecords.payload,
+          clientUpdatedAt: studioRecords.clientUpdatedAt,
+        })
+        .from(studioRecords)
+        .where(
+          and(
+            eq(studioRecords.userUid, userUid),
+            inArray(studioRecords.collection, collections)
+          )
+        )
+        .orderBy(desc(studioRecords.clientUpdatedAt))
+        .limit(limit),
+    'listStudioRecordsByCollections'
+  );
+  return rows
+    .filter((r) => r.payload && typeof r.payload === 'object')
+    .map((r) => ({
+      collection: r.collection,
+      recordId: r.recordId,
+      payload: r.payload as Record<string, unknown>,
+      clientUpdatedAt: r.clientUpdatedAt,
+    }));
+}
+
 export async function upsertStudioRecord(
   userUid: string,
-  collection: StudioCollectionName,
+  collection: StudioCollectionName | string,
   recordId: string,
   payload: Record<string, unknown>
 ): Promise<{ recordId: string; clientUpdatedAt: string }> {
   try {
+    if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+      return await sbUpsertStudioRecord(userUid, collection, recordId, payload);
+    }
     const safeId = sanitizeRecordId(recordId, collection);
     const clientUpdatedAt = extractClientUpdatedAt(payload);
     let effectivePayload = payload;
@@ -320,12 +443,15 @@ export async function upsertStudioRecord(
 
 export async function deleteStudioRecord(
   userUid: string,
-  collection: StudioCollectionName,
+  collection: StudioCollectionName | string,
   recordId: string
-): Promise<void> {
+): Promise<boolean> {
   try {
+    if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+      return await sbDeleteStudioRecord(userUid, collection, recordId);
+    }
     const safeId = sanitizeRecordId(recordId, collection);
-    await withTransientDbRetry(
+    const deleted = await withTransientDbRetry(
       () =>
         db
           .delete(studioRecords)
@@ -335,9 +461,11 @@ export async function deleteStudioRecord(
               eq(studioRecords.collection, collection),
               eq(studioRecords.recordId, safeId)
             )
-          ),
+          )
+          .returning({ recordId: studioRecords.recordId }),
       'deleteStudioRecord'
     );
+    return deleted.length > 0;
   } catch (error) {
     console.error('Database delete failed in deleteStudioRecord:', error);
     throw new Error('Could not delete item from database. Please try again.', {
@@ -351,6 +479,9 @@ export async function upsertWorkspaceSettings(
   payload: Record<string, unknown>
 ): Promise<{ clientUpdatedAt: string }> {
   try {
+    if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+      return await sbUpsertWorkspaceSettings(userUid, payload);
+    }
     const clientUpdatedAt = extractClientUpdatedAt(payload);
     const normalized = { ...payload, updatedAt: clientUpdatedAt };
 
@@ -400,6 +531,9 @@ export async function upsertStudioMedia(
   input: StudioMediaInput
 ): Promise<StudioMediaRow> {
   try {
+    if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+      return await sbUpsertStudioMedia(userUid, input);
+    }
     const safeId = sanitizeRecordId(input.photoId, 'media');
     const safeMime = ALLOWED_MEDIA_MIMES.has(input.mimeType)
       ? input.mimeType
@@ -482,6 +616,10 @@ export async function upsertStudioMedia(
 
 export async function deleteStudioMedia(userUid: string, mediaId: string): Promise<void> {
   try {
+    if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
+      await sbDeleteStudioMedia(userUid, mediaId);
+      return;
+    }
     const safeId = sanitizeRecordId(mediaId, 'media');
     await withTransientDbRetry(
       () =>

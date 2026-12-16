@@ -91,7 +91,7 @@ export async function loadPersistedServerAiProvider(): Promise<AiProviderMode> {
 }
 
 /**
- * Refreshes activeServerAiProvider and vertexPowerMode from Cloud SQL at most once
+ * Refreshes activeServerAiProvider and vertexPowerMode from PostgreSQL at most once
  * every 30 seconds so Admin provider switches propagate across all Cloud Run instances.
  */
 export async function refreshServerAiProviderIfStale(

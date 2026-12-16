@@ -197,7 +197,7 @@ async function cloudSqlFetch<T>(
     throw new CloudSyncUnauthorizedError(reason);
   }
   if (!res.ok) {
-    throw new Error(data?.error || `Cloud SQL sync failed (${res.status}).`);
+    throw new Error(data?.error || `Cloud sync failed (${res.status}).`);
   }
   return data;
 }

@@ -20,6 +20,7 @@ export interface ScriptSectionItem {
   spoken_line: string;
   visual_cue?: string;
   delivery_note?: string;
+  referenceBeatLabel?: string;
 }
 
 export interface TimelineBeat {
@@ -45,6 +46,8 @@ export interface TimelineBeat {
   rhythmPhrases?: string[];
   /** Subtle optional delivery cue for Talking Head / teleprompter mode (e.g. [pause], [lean in]) */
   deliveryNote?: string;
+  /** Optional reference video beat label this generated beat maps back to */
+  referenceBeatLabel?: string;
 }
 
 export type GravityPacingPreset =
