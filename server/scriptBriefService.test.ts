@@ -870,3 +870,245 @@ test('generateBriefQuestions forwards avoidRecentAngles, filters repeated sparks
   assert.ok(subjectQ.quickOptions.includes('Why our cafe switched to 92C bloom water'));
 });
 
+test('generateBriefQuestions uses fast minimal thinking without nested responseSchema, injects Creator DNA, and returns additionalQuestions', async () => {
+  const { resolveTaskTierAndCascade, TIER_2_CREATIVE_MODEL } = await import(
+    '../src/services/aiRouter.ts'
+  );
+  const { BRIEF_QUESTIONS_TIMEOUT_MS, buildBriefCreatorDnaPayload } = await import(
+    '../src/utils/scriptBriefModalUtils.ts'
+  );
+
+  // 1. Verify frontend timeout is >= 45s and buildBriefCreatorDnaPayload extracts live Creator DNA
+  assert.ok(
+    BRIEF_QUESTIONS_TIMEOUT_MS >= 45_000,
+    `Expected >= 45000ms frontend timeout, got ${BRIEF_QUESTIONS_TIMEOUT_MS}`
+  );
+  const clientDna = buildBriefCreatorDnaPayload({
+    propCreatorDna: {
+      brandName: 'Roast Craft Studio',
+      handle: '@roastcraft',
+      primaryNiche: 'Specialty Coffee',
+      secondaryNiches: ['Home Barista Gear'],
+      toneOfVoice: 'Calm, tactile craft without hype',
+      gearFormat: 'Sony ZV-E10 24mm + natural daylight',
+      coreOffers: 'Home Barista Calibration Guide',
+      tabooWords: ['game-changer', 'secret sauce'],
+    },
+    aiContext: {
+      avoidList: ['hustle'],
+      visualFramingGuidance: 'Warm moody espresso bar macro shots',
+    },
+    creatorMemory: {
+      rules: [{ text: 'Always show the real espresso shot timer on screen', active: true }],
+    },
+  });
+  assert.equal(clientDna.primaryNiche, 'Specialty Coffee');
+  assert.equal(clientDna.toneOfVoice, 'Calm, tactile craft without hype');
+  assert.equal(clientDna.gearFormat, 'Sony ZV-E10 24mm + natural daylight');
+  assert.ok(Array.isArray(clientDna.tabooWords));
+  assert.ok((clientDna.tabooWords as string[]).includes('game-changer'));
+  assert.ok((clientDna.tabooWords as string[]).includes('hustle'));
+
+  // 2. Verify AI router fast interactive path routes to Flash + minimal even on vertex_power
+  const fastRoute = resolveTaskTierAndCascade('questions', {
+    routingProfile: 'vertex_power',
+    reasoningOverride: 'minimal',
+  });
+  assert.equal(fastRoute.primaryModel, TIER_2_CREATIVE_MODEL);
+  assert.equal(fastRoute.primaryThinking, 'minimal');
+
+  // 3. Verify generateBriefQuestions injects creatorDna, omits nested responseSchema, uses minimal thinking + 45s timeout, and returns additionalQuestions
+  let capturedBrainCreatorDna: Record<string, unknown> | null | undefined;
+  let capturedCallArgs: {
+    task?: string;
+    reasoningOverride?: string;
+    responseSchema?: Record<string, unknown>;
+    timeoutMs?: number;
+    prompt?: string;
+  } = {};
+
+  const res = await generateBriefQuestions(
+    {
+      userId: 'user-verified-1',
+      profileId: 'prof-cafe-1',
+      mode: 'adapt_reference',
+      creatorDna: clientDna,
+      referenceReel: {
+        shortcode: 'FAST01',
+        creatorHandle: 'ref_storyteller',
+        caption: 'I moved cities with one backpack and rebuilt my studio from scratch.',
+        transcript:
+          'Two years ago I quit my agency job, moved to Lisbon with one camera, and landed my first three clients in 30 days.',
+        durationSec: 40,
+        views: 420000,
+      },
+    },
+    {
+      buildBrainContextFn: async (args) => {
+        capturedBrainCreatorDna = args.creatorDna;
+        return buildMockBrainContext({
+          primaryNiche: String(args.creatorDna?.primaryNiche || 'Specialty Coffee'),
+          toneOfVoice: String(args.creatorDna?.toneOfVoice || 'Calm, tactile craft without hype'),
+          gearFormat: String(args.creatorDna?.gearFormat || 'Sony ZV-E10 24mm'),
+        });
+      },
+      lookupReferenceSignalsFn: async () => ({
+        caption: 'I moved cities with one backpack and rebuilt my studio from scratch.',
+        transcript:
+          'Two years ago I quit my agency job, moved to Lisbon with one camera, and landed my first three clients in 30 days.',
+        aiBreakdown: null,
+        viralPatternMechanics: null,
+        durationSec: 40,
+        views: 420000,
+        likes: null,
+        comments: null,
+        outlierMultiplier: 5.4,
+        creatorHandle: 'ref_storyteller',
+        title: 'Rebuilding from scratch',
+        shortcode: 'FAST01',
+        videoUrl: 'https://pub-example.r2.dev/videos/FAST01.mp4',
+        hasDissection: true,
+      }),
+      callStructuredAiFn: async (args) => {
+        capturedCallArgs = args;
+        return {
+          referenceBlueprint: {
+            analysisDepth: 'transcript_only',
+            whyItWorked: 'Opens with a high-stakes personal pivot and concrete 30-day payoff.',
+            hookMechanic: 'Personal Turning-Point Confessional',
+            beatRhythm: ['Turning Point Hook', 'Old Struggle', 'Single Constraint Shift', '30-Day Payoff'],
+            recommendedDurationSec: 45,
+            spokenTranscript:
+              'Two years ago I quit my agency job, moved to Lisbon with one camera, and landed my first three clients in 30 days.',
+            hook: {
+              openingLine: 'Two years ago I quit my agency job...',
+              visualHook: 'Single-bag desk setup reveal',
+              mechanicType: 'Personal Turning-Point Confessional',
+              firstThreeSecondsAction: 'States exact pivot + constraint within 3 seconds',
+              whyItStopsScroll: 'Specific stakes and constraint curiosity',
+            },
+            beatSkeleton: [
+              {
+                index: 1,
+                label: 'Turning Point Hook',
+                purpose: 'Name the exact personal leap and constraint',
+                durationRatio: 0.2,
+                wordRatio: 0.2,
+                emotionalShift: 'Scroll -> intrigue',
+              },
+              {
+                index: 2,
+                label: 'Old Struggle',
+                purpose: 'Reveal what broke before the change',
+                durationRatio: 0.25,
+                wordRatio: 0.25,
+                emotionalShift: 'Intrigue -> empathy',
+                requiredCreatorSlot: 'Creator personal past mistake or pivot location',
+              },
+              {
+                index: 3,
+                label: 'Single Constraint Shift',
+                purpose: 'Explain the focused rule that changed results',
+                durationRatio: 0.35,
+                wordRatio: 0.35,
+                emotionalShift: 'Empathy -> clarity',
+              },
+              {
+                index: 4,
+                label: '30-Day Payoff',
+                purpose: 'Land concrete outcome and save CTA',
+                durationRatio: 0.2,
+                wordRatio: 0.2,
+                emotionalShift: 'Clarity -> inspiration',
+              },
+            ],
+            storytellingAndRetention: {
+              techniques: ['Time-anchored confessional', 'Constraint-driven turnaround'],
+              openLoops: ['How did one simple setup turn around the business?'],
+              patternInterrupts: ['Cut from chaotic old bar to calm 1-machine workflow'],
+              pacingRhythm: 'Measured storytelling beats',
+              tonalRegister: 'Grounded candid reflection',
+            },
+            visualGrammar: {
+              framingAndBalance: 'Warm daylight chest-up A-cam + tactile espresso B-roll',
+              cutRhythm: 'Cut cleanly on story milestones',
+              onScreenTextUsage: 'Short timeline stamps (DAY 1, DAY 30)',
+              lightingAndEnvironment: 'Natural morning window light',
+              audioSfxMusicCues: 'Subtle café ambience bed',
+            },
+            cta: {
+              type: 'Story reflection comment prompt',
+              wordingPattern: 'Comment where you are rebuilding your morning workflow right now.',
+            },
+          },
+          questions: [
+            {
+              id: 'subject',
+              label: 'Exact Subject / Takeaway',
+              prompt: 'Which real coffee craft turning point fits this story arc?',
+              required: true,
+              selectionMode: 'text_with_chips',
+              quickOptions: [
+                'How cutting our espresso menu to 3 drinks saved our morning rush',
+                'The week I rebuilt my home espresso bar with just a ZV-E10 and one grinder',
+                'Why ditching dark roasts doubled repeat local regulars in 30 days',
+                'Behind the scenes: the 6 AM calibration mistake that cost us 20 ruined shots',
+              ],
+            },
+            {
+              id: 'hook_angle',
+              label: 'Opening Hook Angle',
+              prompt: 'Pick a hook tailored to your Roast Craft voice',
+              required: false,
+              selectionMode: 'text_with_chips',
+              quickOptions: [
+                'Two years ago I pulled the worst espresso shot of my career in front of a regular',
+                'I stripped my entire morning bar down to one grinder and one recipe',
+                'Most home baristas spend $2,000 on gear before fixing this one 5-second habit',
+              ],
+            },
+          ],
+          additionalQuestions: [
+            {
+              id: 'personal_turning_point_place',
+              label: 'Where Did This Turning Point Happen?',
+              question:
+                'Which specific cafe bar, kitchen counter, or milestone moment sparked this shift in your coffee workflow?',
+              whyNeeded:
+                'Beat 2 ("Old Struggle") requires a real personal setting so the story feels lived-in instead of generic.',
+              targetBeatIndex: 2,
+              targetBeatLabel: 'Old Struggle',
+              quickOptions: [
+                'My tiny apartment counter with a single-boiler machine',
+                'Opening week at our first specialty bar',
+              ],
+            },
+          ],
+        };
+      },
+    }
+  );
+
+  assert.equal(capturedBrainCreatorDna?.primaryNiche, 'Specialty Coffee');
+  assert.equal(capturedCallArgs.task, 'questions');
+  assert.equal(capturedCallArgs.reasoningOverride, 'minimal');
+  assert.equal(
+    capturedCallArgs.responseSchema,
+    undefined,
+    'Interactive brief-questions call must omit nested responseSchema to avoid constrained-decoding latency'
+  );
+  assert.ok((capturedCallArgs.timeoutMs || 0) >= 45_000);
+  assert.ok(capturedCallArgs.prompt?.includes('Specialty Coffee'));
+  assert.ok(capturedCallArgs.prompt?.includes('Sony ZV-E10 24mm'));
+  assert.ok(capturedCallArgs.prompt?.includes('additionalQuestions'));
+
+  assert.equal(res.ok, true);
+  assert.equal(res.additionalQuestions?.length, 1);
+  assert.equal(res.dynamicQuestions?.length, 1);
+  assert.equal(res.additionalQuestions?.[0].id, 'personal_turning_point_place');
+  assert.ok(res.additionalQuestions?.[0].whyNeeded.includes('Old Struggle'));
+  const q1 = res.questions.find((q) => q.id === 'subject');
+  assert.ok(q1?.quickOptions.some((o) => o.toLowerCase().includes('espresso')));
+});
+
+

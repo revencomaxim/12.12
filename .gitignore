@@ -16,3 +16,6 @@ server.js
 tmp/
 .tmp/
 .cache/
+bun.lock
+bun.lockb
+

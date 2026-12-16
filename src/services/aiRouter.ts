@@ -343,6 +343,30 @@ export function resolveTaskTierAndCascade(
       vertexPowerMode: options.vertexPowerMode,
     });
 
+  const requestedOverride = options.reasoningOverride
+    ? normalizeThinkingInput(options.reasoningOverride, 'low')
+    : null;
+
+  // Explicit fast interactive path (`reasoningOverride: 'minimal'`):
+  // Always prioritize Flash at ThinkingLevel.MINIMAL regardless of vertex_power vs lean
+  // so interactive UI modals respond in seconds instead of stalling on heavy reasoning.
+  if (requestedOverride === 'minimal' && !TIER_1_HEAVY_TASKS.has(task)) {
+    const cascade: CascadeStep[] = [
+      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'minimal' },
+      { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
+      { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+    ];
+    return {
+      task,
+      tier: 'creative',
+      routingProfile,
+      creativeFast: true,
+      primaryModel: TIER_2_CREATIVE_MODEL,
+      primaryThinking: 'minimal',
+      cascade,
+    };
+  }
+
   if (routingProfile === 'vertex_power') {
     if (TIER_1_HEAVY_TASKS.has(task)) {
       const cascade: CascadeStep[] = [
@@ -1106,6 +1130,7 @@ export interface ExecuteRoutedGenerateContentOptions {
   singleModelProbe?: CascadeStep;
   byokApiKey?: string;
   deepReasoning?: boolean;
+  reasoningOverride?: AiThinkingLevelInput;
   highDetailVideo?: boolean;
   cooldownTracker?: ModelCooldownTracker;
   backoffDelayMs?: number;
@@ -1908,6 +1933,7 @@ export async function executeRoutedGenerateContent<T = any>(
 
   const route = resolveTaskTierAndCascade(task, {
     deepReasoning,
+    reasoningOverride: options.reasoningOverride,
     routingProfile,
     provider: effectiveProvider,
     byokApiKey: byokKey,
@@ -2383,7 +2409,7 @@ export interface SafeStructuredCallOptions<T> {
   task: AiRouterTask;
   contents: any;
   systemInstruction?: string;
-  responseSchema: Record<string, unknown>;
+  responseSchema?: Record<string, unknown>;
   validate?: (parsed: unknown) => SafeStructuredValidationResult;
   buildFallback: (reason: string) => T;
   provider?: AiProviderMode;
@@ -2391,8 +2417,10 @@ export interface SafeStructuredCallOptions<T> {
   routingProfile?: AiRoutingProfile;
   byokApiKey?: string;
   deepReasoning?: boolean;
+  reasoningOverride?: AiThinkingLevelInput;
   highDetailVideo?: boolean;
   maxOutputTokens?: number;
+  timeoutMs?: number;
   skipCreatorContext?: boolean;
   throwOnQuotaOrAuthError?: boolean;
   cooldownTracker?: ModelCooldownTracker;
@@ -2507,29 +2535,59 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
   let primaryRoutingProfile: AiRoutingProfile = fallbackProfile;
   let primaryErrors: string[] = [];
 
+  const timeoutMs =
+    typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? Math.max(1000, Math.round(options.timeoutMs))
+      : 0;
+  const deadlineMs = timeoutMs > 0 ? Date.now() + timeoutMs : 0;
+
+  const raceWithDeadline = async <R>(promise: Promise<R>): Promise<R> => {
+    if (!deadlineMs) return promise;
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 0) {
+      throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`);
+    }
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<never>((_, reject) => {
+          timerId = setTimeout(() => {
+            reject(new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`));
+          }, remainingMs);
+        }),
+      ]);
+    } finally {
+      if (timerId !== null) clearTimeout(timerId);
+    }
+  };
+
   try {
-    const routed = await executeRoutedGenerateContent({
-      task: options.task,
-      provider: options.provider,
-      vertexPowerMode: options.vertexPowerMode,
-      routingProfile: options.routingProfile,
-      byokApiKey: effectiveByok,
-      deepReasoning: options.deepReasoning,
-      highDetailVideo: options.highDetailVideo,
-      cooldownTracker: options.cooldownTracker,
-      backoffDelayMs: options.backoffDelayMs,
-      invokeModelFn: options.invokeModelFn,
-      params: {
-        contents: options.contents,
-        config: {
-          ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
-          ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
-          ...(options.skipCreatorContext ? { __skipCreatorContext: true } : {}),
-          responseMimeType: 'application/json',
-          responseSchema: options.responseSchema,
+    const routed = await raceWithDeadline(
+      executeRoutedGenerateContent({
+        task: options.task,
+        provider: options.provider,
+        vertexPowerMode: options.vertexPowerMode,
+        routingProfile: options.routingProfile,
+        byokApiKey: effectiveByok,
+        deepReasoning: options.deepReasoning,
+        reasoningOverride: options.reasoningOverride,
+        highDetailVideo: options.highDetailVideo,
+        cooldownTracker: options.cooldownTracker,
+        backoffDelayMs: options.backoffDelayMs,
+        invokeModelFn: options.invokeModelFn,
+        params: {
+          contents: options.contents,
+          config: {
+            ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+            ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
+            ...(options.skipCreatorContext ? { __skipCreatorContext: true } : {}),
+            responseMimeType: 'application/json',
+            ...(options.responseSchema ? { responseSchema: options.responseSchema } : {}),
+          },
         },
-      },
-    });
+      })
+    );
 
     primaryModelUsed = routed.modelUsed;
     primaryRoutingProfile = routed.routingProfile;
@@ -2590,41 +2648,45 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
     };
   }
 
-  // Invisible 1-shot self-repair pass on `json-cleanup`: send ONLY malformed payload + errors + schema
+  // Invisible 1-shot self-repair pass on `json-cleanup`: send ONLY malformed payload + errors (+ schema if set)
   const repairPrompt = [
-    'Repair this malformed or clipped JSON response so it strictly validates against the target JSON schema.',
+    'Repair this malformed or clipped JSON response so it is strictly valid JSON.',
     'Do not add commentary or markdown fences. Return ONLY valid JSON matching every required field.',
     `VALIDATION ERRORS: ${primaryErrors.join(' | ')}`,
-    `TARGET JSON SCHEMA: ${JSON.stringify(options.responseSchema)}`,
+    ...(options.responseSchema
+      ? [`TARGET JSON SCHEMA: ${JSON.stringify(options.responseSchema)}`]
+      : []),
     'MALFORMED / CLIPPED PAYLOAD:',
     primaryRawText.slice(0, 14000) || '(empty)',
   ].join('\n\n');
 
   try {
-    const repairResult = await executeRoutedGenerateContent({
-      task: 'json-cleanup',
-      provider: options.provider,
-      vertexPowerMode: options.vertexPowerMode,
-      routingProfile: options.routingProfile,
-      byokApiKey: effectiveByok,
-      cooldownTracker: options.cooldownTracker,
-      backoffDelayMs: options.backoffDelayMs,
-      invokeModelFn: options.invokeModelFn,
-      params: {
-        contents: repairPrompt,
-        config: {
-          __skipCreatorContext: true,
-          maxOutputTokens: Math.max(
-            options.maxOutputTokens || 0,
-            resolveMaxOutputTokensForTask(options.task, primaryRoutingProfile),
-            resolveMaxOutputTokensForTask('json-cleanup', primaryRoutingProfile),
-            4096
-          ),
-          responseMimeType: 'application/json',
-          responseSchema: options.responseSchema,
+    const repairResult = await raceWithDeadline(
+      executeRoutedGenerateContent({
+        task: 'json-cleanup',
+        provider: options.provider,
+        vertexPowerMode: options.vertexPowerMode,
+        routingProfile: options.routingProfile,
+        byokApiKey: effectiveByok,
+        cooldownTracker: options.cooldownTracker,
+        backoffDelayMs: options.backoffDelayMs,
+        invokeModelFn: options.invokeModelFn,
+        params: {
+          contents: repairPrompt,
+          config: {
+            __skipCreatorContext: true,
+            maxOutputTokens: Math.max(
+              options.maxOutputTokens || 0,
+              resolveMaxOutputTokensForTask(options.task, primaryRoutingProfile),
+              resolveMaxOutputTokensForTask('json-cleanup', primaryRoutingProfile),
+              4096
+            ),
+            responseMimeType: 'application/json',
+            ...(options.responseSchema ? { responseSchema: options.responseSchema } : {}),
+          },
         },
-      },
-    });
+      })
+    );
 
     const repairRawText = extractResponseTextFromRouted(repairResult.response);
     const repairFinishReason = extractFinishReasonFromRouted(repairResult.response);

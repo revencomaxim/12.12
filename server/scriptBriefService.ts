@@ -45,6 +45,7 @@ import type {
 export const ALLOWED_BRIEF_DURATIONS = [20, 35, 45, 60, 90] as const;
 export const DEFAULT_BRIEF_DURATION_SEC: BriefDurationSec = 35;
 export const MAX_DYNAMIC_QUESTIONS = 3;
+export const BRIEF_QUESTIONS_BACKEND_TIMEOUT_MS = 45_000;
 const MAX_AVOID_RECENT_ANGLES = 35;
 const MAX_VIDEO_INLINE_BYTES = 12 * 1024 * 1024;
 const BLUEPRINT_CACHE_MAX = 80;
@@ -149,6 +150,7 @@ export interface GenerateBriefQuestionsParams {
   avoidRecentAngles?: string[];
   existingBlueprint?: BriefReferenceBlueprint | null;
   refreshSparksOnly?: boolean;
+  creatorDna?: Record<string, unknown> | null;
 }
 
 export interface GenerateScriptFromBriefParams {
@@ -160,11 +162,13 @@ export interface GenerateScriptFromBriefParams {
   answers: Record<string, string | string[]>;
   hookSelectionMode?: HookSelectionMode;
   selectedHookBankItem?: SelectedHookBankItem | null;
+  additionalQuestions?: BriefDynamicQuestion[];
   dynamicQuestions?: BriefDynamicQuestion[];
   dynamicAnswers?: Record<string, string>;
   targetDurationSec: BriefDurationSec;
   shootStyle?: string;
   extraDirection?: string;
+  creatorDna?: Record<string, unknown> | null;
 }
 
 export interface ResolvedHookSelection {
@@ -203,6 +207,7 @@ export interface ScriptBriefServiceDeps {
     topicHint?: string;
     formatHint?: string;
     goalHint?: string;
+    creatorDna?: Record<string, unknown> | null;
   }) => Promise<CreatorBrainContext>;
   lookupReferenceSignalsFn?: (params: {
     userId: string;
@@ -215,8 +220,10 @@ export interface ScriptBriefServiceDeps {
     prompt: string;
     systemInstruction?: string;
     mediaParts?: StructuredAiMediaPart[];
-    responseSchema: Record<string, unknown>;
+    responseSchema?: Record<string, unknown>;
+    reasoningOverride?: 'minimal' | 'low' | 'medium' | 'high';
     maxOutputTokens?: number;
+    timeoutMs?: number;
   }) => Promise<Record<string, unknown>>;
 }
 
@@ -987,8 +994,10 @@ async function defaultCallStructuredAi(params: {
   prompt: string;
   systemInstruction?: string;
   mediaParts?: StructuredAiMediaPart[];
-  responseSchema: Record<string, unknown>;
+  responseSchema?: Record<string, unknown>;
+  reasoningOverride?: 'minimal' | 'low' | 'medium' | 'high';
   maxOutputTokens?: number;
+  timeoutMs?: number;
 }): Promise<Record<string, unknown>> {
   const hasMedia = Array.isArray(params.mediaParts) && params.mediaParts.length > 0;
   // Critical Gemini multimodal rule: place video/audio media parts BEFORE the text prompt
@@ -1005,8 +1014,10 @@ async function defaultCallStructuredAi(params: {
     task: hasMedia ? 'video-analyze' : params.task,
     contents,
     ...(params.systemInstruction ? { systemInstruction: params.systemInstruction } : {}),
-    responseSchema: params.responseSchema,
+    ...(params.responseSchema ? { responseSchema: params.responseSchema } : {}),
+    ...(params.reasoningOverride ? { reasoningOverride: params.reasoningOverride } : {}),
     ...(params.maxOutputTokens ? { maxOutputTokens: params.maxOutputTokens } : {}),
+    ...(params.timeoutMs ? { timeoutMs: params.timeoutMs } : {}),
     skipCreatorContext: true,
     throwOnQuotaOrAuthError: true,
     buildFallback: () => ({}),
@@ -1024,6 +1035,52 @@ async function defaultCallStructuredAi(params: {
     );
   }
   return result.data;
+}
+
+/**
+ * Compact, high-signal Creator DNA block for fast interactive brief/spark generation.
+ * Keeps input tokens lean while guaranteeing niche, tone, storytelling/visual style,
+ * gear, core offers, memory rules, and avoid-list are always front-and-center.
+ */
+export function buildCompactBriefDnaBlock(brainCtx: CreatorBrainContext): string {
+  const { dna } = brainCtx;
+  const lines: string[] = ['ACTIVE CREATOR DNA (TAILOR EVERY SPARK, HOOK, AND QUESTION TO THIS CREATOR):'];
+  if (dna.brandName || dna.handle) {
+    lines.push(
+      `- Brand / Creator: ${[dna.brandName, dna.handle ? `@${dna.handle.replace(/^@+/, '')}` : ''].filter(Boolean).join(' ')}`
+    );
+  }
+  lines.push(`- Primary Niche: ${dna.primaryNiche || 'Creator Content'}`);
+  if (dna.secondaryNiches.length > 0) {
+    lines.push(`- Secondary Niches: ${dna.secondaryNiches.slice(0, 4).join(', ')}`);
+  }
+  if (dna.subNiches.length > 0) {
+    lines.push(`- Sub-Niches: ${dna.subNiches.slice(0, 4).join(', ')}`);
+  }
+  if (dna.targetAudience) {
+    lines.push(`- Target Audience: ${cleanText(dna.targetAudience, 220)}`);
+  }
+  if (dna.coreOffers) {
+    lines.push(`- Core Offers / Focus: ${cleanText(dna.coreOffers, 220)}`);
+  }
+  lines.push(`- Tone & Storytelling Voice: ${cleanText(dna.toneOfVoice, 220) || 'Direct, practical, conversational'}`);
+  if (dna.visualVibe) {
+    lines.push(`- Visual / Storytelling Vibe: ${cleanText(dna.visualVibe, 180)}`);
+  }
+  lines.push(`- Filming Style & Gear: ${cleanText(dna.gearFormat, 180) || 'Smartphone + natural lighting'}`);
+  lines.push(`- Output Language: ${dna.contentOutputLanguage || 'English'}`);
+  if (dna.creatorMemoryRules.length > 0) {
+    lines.push(`- Creator Rules: ${dna.creatorMemoryRules.slice(0, 6).map((r) => cleanText(r, 100)).join(' | ')}`);
+  }
+  const avoidItems = [
+    ...dna.tabooWords,
+    ...dna.dislikedFormats,
+    ...dna.dislikedStyles,
+  ].filter(Boolean);
+  if (avoidItems.length > 0) {
+    lines.push(`- Avoid-List / Taboo Words (NEVER USE): ${avoidItems.slice(0, 15).join(', ')}`);
+  }
+  return lines.join('\n');
 }
 
 function buildDnaSnapshot(brainCtx: CreatorBrainContext): BriefDnaSnapshot {
@@ -1661,63 +1718,61 @@ function sanitizeQuestionsList(
 
 function formatReferenceSignalsBlock(
   signals: CachedReferenceSignals,
-  hasAttachedVideoMedia = false
+  hasAttachedVideoMedia = false,
+  compact = false
 ): string {
   const analysisDepth = resolveHonestAnalysisDepth(signals, hasAttachedVideoMedia);
+  const captionLimit = compact ? 800 : 2200;
+  const transcriptLimit = compact ? 1800 : 4500;
   const lines: string[] = [
-    `VERIFIED REFERENCE SIGNALS (HONEST DEPTH: "${analysisDepth}" — ONLY USE REAL FACTS OBSERVED OR LISTED HERE):`,
+    `VERIFIED REFERENCE SIGNALS (HONEST DEPTH: "${analysisDepth}" — ONLY USE REAL FACTS LISTED HERE):`,
   ];
-  if (hasAttachedVideoMedia) {
-    lines.push(
-      '- MULTIMODAL VIDEO ATTACHED: The actual reference video is attached BEFORE this prompt. Inspect the exact spoken words, opening 3 seconds, shot framing, cut rhythm, on-screen text, lighting, audio/SFX cues, and CTA directly from the video!'
-    );
-  }
   if (signals.creatorHandle) {
     lines.push(`- Reference Handle (NEVER mention in output): @${signals.creatorHandle}`);
   }
-  if (signals.title) lines.push(`- Title: ${signals.title}`);
+  if (signals.title) lines.push(`- Title: ${cleanText(signals.title, 180)}`);
   if (signals.views !== null) lines.push(`- Views: ${signals.views.toLocaleString()}`);
-  if (signals.likes !== null) lines.push(`- Likes: ${signals.likes.toLocaleString()}`);
-  if (signals.comments !== null) lines.push(`- Comments: ${signals.comments.toLocaleString()}`);
   if (signals.outlierMultiplier !== null) {
     lines.push(`- Outlier Multiplier: ${signals.outlierMultiplier.toFixed(1)}x`);
   }
   if (signals.durationSec !== null) lines.push(`- Duration: ~${signals.durationSec}s`);
-  if (signals.caption) lines.push(`- Reference Caption: """${signals.caption}"""`);
+  if (signals.caption) {
+    lines.push(`- Reference Caption: """${cleanText(signals.caption, captionLimit)}"""`);
+  }
   if (signals.transcript) {
-    lines.push(`- Reference Spoken Transcript: """${signals.transcript}"""`);
+    lines.push(`- Reference Spoken Transcript: """${cleanText(signals.transcript, transcriptLimit)}"""`);
   } else if (!hasAttachedVideoMedia) {
     lines.push('- Reference Spoken Transcript: NOT AVAILABLE');
   }
   if (signals.aiBreakdown) {
-    lines.push(`- Hook Mechanics: ${signals.aiBreakdown.hookMechanics || '(none)'}`);
+    lines.push(`- Hook Mechanics: ${cleanText(signals.aiBreakdown.hookMechanics, 260) || '(none)'}`);
     if (signals.aiBreakdown.storyStructure) {
-      lines.push(`- Story Structure: ${signals.aiBreakdown.storyStructure}`);
+      lines.push(`- Story Structure: ${cleanText(signals.aiBreakdown.storyStructure, 300)}`);
     }
     if (signals.aiBreakdown.whyItOutperformed) {
-      lines.push(`- Why It Worked: ${signals.aiBreakdown.whyItOutperformed}`);
+      lines.push(`- Why It Worked: ${cleanText(signals.aiBreakdown.whyItOutperformed, 300)}`);
     }
     if (signals.aiBreakdown.pacingAndRetentionBeats.length > 0) {
       lines.push(
-        `- Retention Beats: ${signals.aiBreakdown.pacingAndRetentionBeats.join(' | ')}`
+        `- Retention Beats: ${signals.aiBreakdown.pacingAndRetentionBeats.slice(0, 6).join(' | ')}`
       );
     }
   } else if (signals.viralPatternMechanics) {
     const vp = signals.viralPatternMechanics;
     if (typeof vp.why_it_worked === 'string' && vp.why_it_worked) {
-      lines.push(`- Dissected Why It Worked: ${vp.why_it_worked}`);
+      lines.push(`- Dissected Why It Worked: ${cleanText(vp.why_it_worked, 300)}`);
     }
     if (typeof vp.hook_type === 'string' && vp.hook_type) {
-      lines.push(`- Hook Type: ${vp.hook_type}`);
+      lines.push(`- Hook Type: ${cleanText(vp.hook_type, 160)}`);
     }
   }
   if (analysisDepth === 'metadata_only') {
     lines.push(
-      '- HONEST EXTRACTION GUARDRAIL: Video media and audio transcript are NOT available. Set analysisDepth="metadata_only". DO NOT fabricate fake spoken quotes or pretend you saw camera shots; infer structural beats honestly from the caption, title, and metrics.'
+      '- HONEST EXTRACTION GUARDRAIL: No transcript/video frames available. Set analysisDepth="metadata_only" and infer structure honestly from caption/metrics without fabricating quotes.'
     );
   } else if (analysisDepth === 'transcript_only') {
     lines.push(
-      '- HONEST EXTRACTION GUARDRAIL: Transcript is available, video frames are NOT attached. Set analysisDepth="transcript_only". Extract exact verbal hook, beats, loops, and CTA from the transcript without inventing unseen visual camera moves.'
+      '- HONEST EXTRACTION GUARDRAIL: Transcript available, no video frames attached. Set analysisDepth="transcript_only" and extract beats from the transcript.'
     );
   }
   return lines.join('\n');
@@ -1735,6 +1790,10 @@ export async function generateBriefQuestions(
   const initialIdea = cleanText(params.initialIdea || '', 400);
   const avoidRecentAngles = sanitizeAvoidRecentAngles(params.avoidRecentAngles);
   const refreshSparksOnly = Boolean(params.refreshSparksOnly);
+  const creatorDnaInput =
+    params.creatorDna && typeof params.creatorDna === 'object' && !Array.isArray(params.creatorDna)
+      ? params.creatorDna
+      : null;
 
   const brainCtx = deps.buildBrainContextFn
     ? await deps.buildBrainContextFn({
@@ -1742,6 +1801,7 @@ export async function generateBriefQuestions(
         profileId,
         topicHint: initialIdea || cleanText(params.referenceReel?.title || '', 120),
         goalHint: initialIdea,
+        creatorDna: creatorDnaInput,
       })
     : await buildBrainContext({
         userId,
@@ -1749,16 +1809,16 @@ export async function generateBriefQuestions(
         taskType: 'script_studio',
         topicHint: initialIdea || cleanText(params.referenceReel?.title || '', 120),
         goalHint: initialIdea,
+        creatorDna: creatorDnaInput,
       });
 
   const dnaSnapshot = buildDnaSnapshot(brainCtx);
-  const compiledBrainBlock = compileBrainPromptBlock(brainCtx);
+  const compactDnaBlock = buildCompactBriefDnaBlock(brainCtx);
   const isAdaptMode = params.mode === 'adapt_reference';
   const callAi = deps.callStructuredAiFn || defaultCallStructuredAi;
 
   let refSignals: CachedReferenceSignals | null = null;
   let cachedOrProvidedBlueprint: ReferenceVideoBlueprint | null = null;
-  let mediaParts: StructuredAiMediaPart[] = [];
   let blueprintCacheKey = '';
 
   if (isAdaptMode && params.referenceReel) {
@@ -1791,27 +1851,15 @@ export async function generateBriefQuestions(
           cachedOrProvidedBlueprint = cacheHit;
         }
       }
-
-      // If no cached full blueprint yet AND videoUrl is available, try safe multimodal media fetch
-      if (
-        !cachedOrProvidedBlueprint &&
-        refSignals.videoUrl &&
-        !refSignals.aiBreakdown &&
-        !refSignals.viralPatternMechanics
-      ) {
-        const fetchMedia = deps.fetchReferenceMediaFn || defaultFetchReferenceMedia;
-        const part = await fetchMedia(refSignals.videoUrl).catch(() => null);
-        if (part) {
-          mediaParts = [part];
-        }
-      }
+      // NOTE: Intentionally keep interactive brief question generation strictly fast text/metadata/
+      // transcript/cached-breakdown based (NO blocking 12MB video download or heavy video-analyze escalation).
     }
   }
 
   const avoidBlock =
     avoidRecentAngles.length > 0
       ? [
-          'ANTI-REPETITION BLACKLIST (DO NOT REPEAT, RECYCLE, OR THINLY PARAPHRASE ANY OF THESE RECENT ANGLES / HOOKS):',
+          'ANTI-REPETITION BLACKLIST (DO NOT REPEAT OR PARAPHRASE THESE RECENT ANGLES / HOOKS):',
           ...avoidRecentAngles.map((a, i) => `${i + 1}. ${a}`),
         ].join('\n')
       : '';
@@ -1819,248 +1867,106 @@ export async function generateBriefQuestions(
   const needsBlueprintExtraction = isAdaptMode && !cachedOrProvidedBlueprint;
   const blueprintSummaryForPrompt = cachedOrProvidedBlueprint
     ? [
-        'EXTRACTED REFERENCE VIDEO BLUEPRINT (ALREADY ANALYZED — USE THIS TO TAILOR SPARKS & MISSING-CONTEXT QUESTIONS):',
+        'EXTRACTED REFERENCE VIDEO BLUEPRINT (USE THIS TO TAILOR SPARKS & ADDITIONAL PERSONAL QUESTIONS):',
         `- Analysis Depth: ${cachedOrProvidedBlueprint.analysisDepth}`,
         `- Hook Mechanic: ${cachedOrProvidedBlueprint.hook.mechanicType} (${cachedOrProvidedBlueprint.hook.whyItStopsScroll})`,
         `- Beat Skeleton: ${cachedOrProvidedBlueprint.beatSkeleton
           .map(
             (b) =>
               `[${b.index}] ${b.label}: ${b.purpose}${
-                b.requiredCreatorSlot ? ` (Needs creator slot: ${b.requiredCreatorSlot})` : ''
+                b.requiredCreatorSlot ? ` (Needs creator detail: ${b.requiredCreatorSlot})` : ''
               }`
           )
           .join(' | ')}`,
         `- Storytelling & Retention: ${cachedOrProvidedBlueprint.storytellingAndRetention.techniques.join(', ')} | Tone: ${cachedOrProvidedBlueprint.storytellingAndRetention.tonalRegister}`,
-        `- CTA Pattern: ${cachedOrProvidedBlueprint.cta.type} (${cachedOrProvidedBlueprint.cta.wordingPattern})`,
+        `- CTA Pattern: ${cachedOrProvidedBlueprint.cta.type}`,
       ].join('\n')
     : '';
 
   const refBlock = refSignals
-    ? formatReferenceSignalsBlock(refSignals, mediaParts.length > 0)
+    ? formatReferenceSignalsBlock(refSignals, false, true)
     : '';
 
-  const prompt = `You are a sharp Creative Director preparing a fast, high-leverage Interactive Creative Brief for a creator before scripting.
+  const jsonShapeExample = needsBlueprintExtraction
+    ? `{
+  "referenceBlueprint": {
+    "analysisDepth": "full_multimodal" | "transcript_only" | "metadata_only",
+    "whyItWorked": "1-2 crisp sentences",
+    "hookMechanic": "short hook mechanic name",
+    "beatRhythm": ["Beat 1", "Beat 2", "Beat 3", "Beat 4"],
+    "recommendedDurationSec": 35,
+    "spokenTranscript": "real transcript excerpt or empty string",
+    "hook": { "openingLine": "", "visualHook": "", "mechanicType": "", "firstThreeSecondsAction": "", "whyItStopsScroll": "" },
+    "beatSkeleton": [{ "index": 1, "label": "", "purpose": "", "durationRatio": 0.2, "wordRatio": 0.2, "emotionalShift": "", "requiredCreatorSlot": "" }],
+    "storytellingAndRetention": { "techniques": [""], "openLoops": [""], "patternInterrupts": [""], "pacingRhythm": "", "tonalRegister": "" },
+    "visualGrammar": { "framingAndBalance": "", "cutRhythm": "", "onScreenTextUsage": "", "lightingAndEnvironment": "", "audioSfxMusicCues": "" },
+    "cta": { "type": "", "wordingPattern": "" }
+  },
+  "questions": [
+    { "id": "subject", "label": "...", "prompt": "...", "helperText": "...", "required": true, "selectionMode": "text_with_chips", "quickOptions": ["4-5 DNA-tailored sparks"], "placeholder": "..." },
+    { "id": "video_goal", "label": "...", "prompt": "...", "required": false, "selectionMode": "single", "quickOptions": ${JSON.stringify(VIDEO_GOAL_OPTIONS)} },
+    { "id": "personal_proof", "label": "...", "prompt": "...", "helperText": "...", "required": false, "selectionMode": "text_with_chips", "quickOptions": ["3 DNA-grounded proof chips"], "placeholder": "..." },
+    { "id": "hook_angle", "label": "...", "prompt": "...", "helperText": "...", "required": false, "selectionMode": "text_with_chips", "quickOptions": ["4-5 DNA-tailored hook angles"], "placeholder": "..." },
+    { "id": "shoot_style", "label": "...", "prompt": "...", "required": false, "selectionMode": "single", "quickOptions": ${JSON.stringify(SHOOT_STYLE_OPTIONS)} }
+  ],
+  "additionalQuestions": [
+    { "id": "unique_snake_case_id", "label": "Short title", "question": "Specific personal/background/story/location/proof question needed by a reference beat", "whyNeeded": "1 crisp sentence explaining why this script structure needs this creator detail", "targetBeatIndex": 2, "targetBeatLabel": "Beat label", "quickOptions": ["2-3 concise creator-DNA quick options"], "placeholder": "..." }
+  ]
+}`
+    : `{
+  "questions": [
+    { "id": "subject", "label": "...", "prompt": "...", "helperText": "...", "required": true, "selectionMode": "text_with_chips", "quickOptions": ["4-5 fresh DNA-tailored sparks"], "placeholder": "..." },
+    { "id": "video_goal", "label": "...", "prompt": "...", "required": false, "selectionMode": "single", "quickOptions": ${JSON.stringify(VIDEO_GOAL_OPTIONS)} },
+    { "id": "personal_proof", "label": "...", "prompt": "...", "helperText": "...", "required": false, "selectionMode": "text_with_chips", "quickOptions": ["3 DNA-grounded proof chips"], "placeholder": "..." },
+    { "id": "hook_angle", "label": "...", "prompt": "...", "helperText": "...", "required": false, "selectionMode": "text_with_chips", "quickOptions": ["4-5 fresh DNA-tailored hook angles"], "placeholder": "..." },
+    { "id": "shoot_style", "label": "...", "prompt": "...", "required": false, "selectionMode": "single", "quickOptions": ${JSON.stringify(SHOOT_STYLE_OPTIONS)} }
+  ],
+  "additionalQuestions": [
+    { "id": "unique_snake_case_id", "label": "Short title", "question": "...", "whyNeeded": "...", "targetBeatIndex": 2, "targetBeatLabel": "...", "quickOptions": ["2-3 concise options"], "placeholder": "..." }
+  ]
+}`;
 
-${compiledBrainBlock}
+  const prompt = `You are a sharp Creative Director generating a fast, DNA-tailored Creative Brief in JSON.
+
+${compactDnaBlock}
 
 MODE: ${
     refreshSparksOnly
       ? 'REFRESH IDEA SPARKS & HOOK ANGLES ONLY (FRESH NON-OVERLAPPING BATCH)'
       : isAdaptMode
-        ? 'DEEP REFERENCE BLUEPRINT EXTRACTION + DNA-TAILORED INTERVIEW'
+        ? 'REFERENCE BLUEPRINT + CREATOR-DNA INTERVIEW + PERSONAL MISSING-CONTEXT QUESTIONS'
         : 'NEW ORIGINAL SCRIPT FROM SCRATCH'
   }
-${initialIdea ? `INITIAL CREATOR IDEA / SEED: "${initialIdea}"` : ''}
+${initialIdea ? `INITIAL CREATOR IDEA: "${initialIdea}"` : ''}
 ${refBlock}
 ${blueprintSummaryForPrompt}
 ${avoidBlock}
 
 CRITICAL RULES:
-1. NEVER ask questions whose answers already exist in ACTIVE CREATOR DNA above (do NOT ask what their niche, tone, camera gear, or language is).
-2. Write every question, prompt, Idea Spark, hook angle, and dynamic question strictly in "${brainCtx.dna.contentOutputLanguage}" and grounded in their niche (${brainCtx.dna.primaryNiche || 'their field'}), Core Offers (${brainCtx.dna.coreOffers || 'their content'}), and Tone (${brainCtx.dna.toneOfVoice || 'direct & human'}).
-3. ${
-    needsBlueprintExtraction
-      ? `Extract a comprehensive, honest referenceBlueprint capturing:
-   - analysisDepth ("full_multimodal" | "transcript_only" | "metadata_only" — strictly match real observed evidence, NEVER fabricate spoken quotes or unseen shots)
-   - spokenTranscript (full spoken transcript if video/transcript available, else empty string)
-   - hook: openingLine, visualHook, mechanicType, firstThreeSecondsAction, whyItStopsScroll
-   - beatSkeleton: 4–6 ordered beats with index, label, purpose, durationRatio (0..1), wordRatio (0..1), emotionalShift, and optional requiredCreatorSlot (only if that beat depends on a creator-specific input like a before/after transformation, product/tool name, personal failure story, or concrete metric)
-   - storytellingAndRetention: techniques, openLoops, patternInterrupts, pacingRhythm, tonalRegister
-   - visualGrammar: framingAndBalance, cutRhythm, onScreenTextUsage, lightingAndEnvironment, audioSfxMusicCues
-   - cta: type, wordingPattern
-   - summary fields: whyItWorked, hookMechanic, beatRhythm, recommendedDurationSec.
-   NEVER copy the reference creator's @handle or niche nouns into the user's chips.`
-      : isAdaptMode
-        ? 'Use the existing extracted referenceBlueprint above to tailor fresh, non-repeating Creator DNA Idea Sparks and Hook Angles.'
-        : 'Mode is from_scratch (no reference blueprint needed).'
-  }
-4. Produce EXACTLY 5 core brief questions in this exact id order:
-   - id: "subject" (required: true, selectionMode: "text_with_chips"): generate 4 to 5 fresh, concise, thought-provoking "Idea Sparks" in quickOptions at the intersection of this creator's DNA and the reference mechanic. Prompt the creator's OWN real experiences across diverse lenses: (a) personal story / turning point, (b) contrarian perspective, (c) behind-the-scenes / visual moment, (d) practical lesson / real workflow fix. NEVER repeat anything in the Anti-Repetition Blacklist.
-   - id: "video_goal" (required: false, selectionMode: "single", quickOptions MUST be: ${JSON.stringify(VIDEO_GOAL_OPTIONS)})
-   - id: "personal_proof" (required: false, selectionMode: "text_with_chips", 3 grounded proof chips realistic for this creator's real workflow + DNA-aware placeholder)
-   - id: "hook_angle" (required: false, selectionMode: "text_with_chips"): generate 4 to 5 fresh, distinct, Creator-DNA-tailored hook angle ideas in quickOptions (also respecting the Anti-Repetition Blacklist — ZERO generic AI clichés).
-   - id: "shoot_style" (required: false, selectionMode: "single", quickOptions MUST be: ${JSON.stringify(SHOOT_STYLE_OPTIONS)})
-5. ${
+1. NEVER ask for niche, tone, gear, or language (already in ACTIVE CREATOR DNA).
+2. Write EVERY field strictly in "${brainCtx.dna.contentOutputLanguage}" deeply rooted in this creator's actual Niche (${brainCtx.dna.primaryNiche || 'their field'}), Tone (${brainCtx.dna.toneOfVoice || 'direct'}), Offers (${brainCtx.dna.coreOffers || 'their work'}), and Filming Style (${brainCtx.dna.gearFormat || 'their setup'}).
+3. Q1 ("subject") quickOptions (4–5 Idea Sparks) and Q4 ("hook_angle") quickOptions (4–5 hook angles) MUST fuse the creator's exact Creator DNA with the reference video's structural mechanic — concrete, niche-native, personal angles (story/turning point, contrarian take, behind-the-scenes moment, practical workflow fix). NEVER output generic beginner/productivity clichés ("Biggest beginner mistake to stop doing", "3-step workflow breakdown I use daily") and NEVER repeat anything in the Anti-Repetition Blacklist or copy the reference @handle.
+4. ${
     isAdaptMode && !refreshSparksOnly
-      ? `ADAPTIVE MISSING-CONTEXT AUDIT (dynamicQuestions):
-   Audit the reference video's beatSkeleton against the 5 base questions above (subject, video_goal, personal_proof, hook_angle, shoot_style).
-   - Generate 0 to 3 targeted extra questions ONLY for genuine creator-specific slots the 5 base questions do NOT capture (for example: a concrete before/after pair, a specific tool/product/location featured in Beat 3, a personal mistake or turning-point moment, a client objection, or a real metric/timeline).
-   - If the 5 base questions already cover every beat cleanly, return an EMPTY array [] — NEVER pad with filler or repeat Q1–Q5!
-   - Each dynamic question MUST include: id, label, question, whyNeeded (1 crisp sentence explaining why this script structure needs it), targetBeatIndex (1-based), targetBeatLabel, and 2–3 concise DNA-tailored quickOptions.`
-      : 'Return dynamicQuestions as an empty array [].'
+      ? `ADDITIONAL PERSONAL / MISSING-CONTEXT QUESTIONS ("additionalQuestions"):
+   Inspect the reference video's beats against Q1–Q5. Whenever the reference structure depends on personal background, past experiences, specific locations/gear, before/after contrast, client objections, or story details that Q1–Q5 do NOT cover, return 1 to 3 targeted items in "additionalQuestions" (each with id, label, question, whyNeeded, targetBeatIndex, targetBeatLabel, quickOptions). Return [] ONLY if Q1–Q5 genuinely cover every single beat cleanly.`
+      : 'Return "additionalQuestions": [].'
   }
-6. ZERO taboo words anywhere in labels, prompts, sparks, or dynamic questions${
+5. ZERO taboo words anywhere${
     brainCtx.dna.tabooWords.length > 0
       ? ` (Banned: ${brainCtx.dna.tabooWords.join(', ')})`
       : ''
-  }.`;
+  }.
 
-  const responseSchema: Record<string, unknown> = {
-    type: Type.OBJECT,
-    properties: {
-      ...(needsBlueprintExtraction
-        ? {
-            referenceBlueprint: {
-              type: Type.OBJECT,
-              properties: {
-                analysisDepth: { type: Type.STRING },
-                whyItWorked: { type: Type.STRING },
-                hookMechanic: { type: Type.STRING },
-                beatRhythm: { type: Type.ARRAY, items: { type: Type.STRING } },
-                recommendedDurationSec: { type: Type.INTEGER },
-                spokenTranscript: { type: Type.STRING },
-                hook: {
-                  type: Type.OBJECT,
-                  properties: {
-                    openingLine: { type: Type.STRING },
-                    visualHook: { type: Type.STRING },
-                    mechanicType: { type: Type.STRING },
-                    firstThreeSecondsAction: { type: Type.STRING },
-                    whyItStopsScroll: { type: Type.STRING },
-                  },
-                  required: [
-                    'openingLine',
-                    'visualHook',
-                    'mechanicType',
-                    'firstThreeSecondsAction',
-                    'whyItStopsScroll',
-                  ],
-                },
-                beatSkeleton: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      index: { type: Type.INTEGER },
-                      label: { type: Type.STRING },
-                      purpose: { type: Type.STRING },
-                      durationRatio: { type: Type.NUMBER },
-                      wordRatio: { type: Type.NUMBER },
-                      emotionalShift: { type: Type.STRING },
-                      requiredCreatorSlot: { type: Type.STRING },
-                    },
-                    required: [
-                      'index',
-                      'label',
-                      'purpose',
-                      'durationRatio',
-                      'wordRatio',
-                      'emotionalShift',
-                    ],
-                  },
-                },
-                storytellingAndRetention: {
-                  type: Type.OBJECT,
-                  properties: {
-                    techniques: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    openLoops: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    patternInterrupts: { type: Type.ARRAY, items: { type: Type.STRING } },
-                    pacingRhythm: { type: Type.STRING },
-                    tonalRegister: { type: Type.STRING },
-                  },
-                  required: [
-                    'techniques',
-                    'openLoops',
-                    'patternInterrupts',
-                    'pacingRhythm',
-                    'tonalRegister',
-                  ],
-                },
-                visualGrammar: {
-                  type: Type.OBJECT,
-                  properties: {
-                    framingAndBalance: { type: Type.STRING },
-                    cutRhythm: { type: Type.STRING },
-                    onScreenTextUsage: { type: Type.STRING },
-                    lightingAndEnvironment: { type: Type.STRING },
-                    audioSfxMusicCues: { type: Type.STRING },
-                  },
-                  required: [
-                    'framingAndBalance',
-                    'cutRhythm',
-                    'onScreenTextUsage',
-                    'lightingAndEnvironment',
-                    'audioSfxMusicCues',
-                  ],
-                },
-                cta: {
-                  type: Type.OBJECT,
-                  properties: {
-                    type: { type: Type.STRING },
-                    wordingPattern: { type: Type.STRING },
-                  },
-                  required: ['type', 'wordingPattern'],
-                },
-              },
-              required: [
-                'analysisDepth',
-                'whyItWorked',
-                'hookMechanic',
-                'beatRhythm',
-                'recommendedDurationSec',
-                'hook',
-                'beatSkeleton',
-                'storytellingAndRetention',
-                'visualGrammar',
-                'cta',
-              ],
-            },
-          }
-        : {}),
-      questions: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            id: { type: Type.STRING },
-            label: { type: Type.STRING },
-            prompt: { type: Type.STRING },
-            helperText: { type: Type.STRING },
-            required: { type: Type.BOOLEAN },
-            selectionMode: { type: Type.STRING },
-            quickOptions: { type: Type.ARRAY, items: { type: Type.STRING } },
-            placeholder: { type: Type.STRING },
-          },
-          required: ['id', 'label', 'prompt', 'required', 'selectionMode', 'quickOptions'],
-        },
-      },
-      dynamicQuestions: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            id: { type: Type.STRING },
-            label: { type: Type.STRING },
-            question: { type: Type.STRING },
-            whyNeeded: { type: Type.STRING },
-            targetBeatIndex: { type: Type.INTEGER },
-            targetBeatLabel: { type: Type.STRING },
-            quickOptions: { type: Type.ARRAY, items: { type: Type.STRING } },
-            placeholder: { type: Type.STRING },
-          },
-          required: [
-            'id',
-            'label',
-            'question',
-            'whyNeeded',
-            'targetBeatIndex',
-            'targetBeatLabel',
-            'quickOptions',
-          ],
-        },
-      },
-    },
-    required: needsBlueprintExtraction
-      ? ['referenceBlueprint', 'questions', 'dynamicQuestions']
-      : ['questions'],
-  };
+Return ONLY valid JSON matching this exact shape (no markdown fences, no commentary):
+${jsonShapeExample}`;
 
   const aiResult = await callAi({
-    task: mediaParts.length > 0 ? 'video-analyze' : 'questions',
+    task: 'questions',
     prompt,
-    ...(mediaParts.length > 0 ? { mediaParts } : {}),
-    responseSchema,
-    maxOutputTokens: 8192,
+    reasoningOverride: 'minimal',
+    maxOutputTokens: needsBlueprintExtraction ? 3400 : 2200,
+    timeoutMs: BRIEF_QUESTIONS_BACKEND_TIMEOUT_MS,
   });
 
   let referenceBlueprint: BriefReferenceBlueprint | null = null;
@@ -2070,7 +1976,7 @@ CRITICAL RULES:
     } else {
       referenceBlueprint = normalizeReferenceVideoBlueprint(aiResult.referenceBlueprint, {
         signals: refSignals,
-        hasAttachedVideoMedia: mediaParts.length > 0,
+        hasAttachedVideoMedia: false,
       });
       if (blueprintCacheKey) {
         setCachedBlueprint(blueprintCacheKey, referenceBlueprint);
@@ -2088,10 +1994,14 @@ CRITICAL RULES:
     }
   );
 
-  const dynamicQuestions =
+  const rawAdditionalQuestions = Array.isArray(aiResult.additionalQuestions)
+    ? aiResult.additionalQuestions
+    : aiResult.dynamicQuestions;
+
+  const additionalQuestions =
     isAdaptMode && !refreshSparksOnly
       ? sanitizeDynamicQuestions(
-          aiResult.dynamicQuestions,
+          rawAdditionalQuestions,
           referenceBlueprint,
           brainCtx.dna.tabooWords
         )
@@ -2101,7 +2011,8 @@ CRITICAL RULES:
     ok: true,
     referenceBlueprint,
     questions,
-    dynamicQuestions,
+    additionalQuestions,
+    dynamicQuestions: additionalQuestions,
     dnaSnapshot,
   };
 }
@@ -2583,7 +2494,9 @@ function normalizeAndPackScriptFromAi(params: {
     answers,
     ...(hookSelectionMode ? { hookSelectionMode } : {}),
     ...(selectedHookBankItem ? { selectedHookBankItem } : {}),
-    ...(dynamicQuestions && dynamicQuestions.length > 0 ? { dynamicQuestions } : {}),
+    ...(dynamicQuestions && dynamicQuestions.length > 0
+      ? { additionalQuestions: dynamicQuestions, dynamicQuestions }
+      : {}),
     ...(dynamicAnswers && Object.keys(dynamicAnswers).length > 0 ? { dynamicAnswers } : {}),
     targetDurationSec,
     ...(shootStyle ? { shootStyle } : {}),
@@ -2648,6 +2561,11 @@ export async function generateScriptFromBrief(
   const extraDirection = cleanText(params.extraDirection || '', 600);
   const videoGoal = extractAnswerString(params.answers, 'video_goal');
 
+  const creatorDnaInput =
+    params.creatorDna && typeof params.creatorDna === 'object' && !Array.isArray(params.creatorDna)
+      ? params.creatorDna
+      : null;
+
   const brainCtx = deps.buildBrainContextFn
     ? await deps.buildBrainContextFn({
         userId,
@@ -2655,6 +2573,7 @@ export async function generateScriptFromBrief(
         topicHint: subject,
         goalHint: videoGoal || subject,
         formatHint: shootStyle,
+        creatorDna: creatorDnaInput,
       })
     : await buildBrainContext({
         userId,
@@ -2663,6 +2582,7 @@ export async function generateScriptFromBrief(
         topicHint: subject,
         goalHint: videoGoal || subject,
         formatHint: shootStyle,
+        creatorDna: creatorDnaInput,
       });
 
   const callAi = deps.callStructuredAiFn || defaultCallStructuredAi;
@@ -2680,8 +2600,13 @@ export async function generateScriptFromBrief(
     selectedHookBankItem: params.selectedHookBankItem,
   });
 
+  const incomingExtraQuestions =
+    Array.isArray(params.additionalQuestions) && params.additionalQuestions.length > 0
+      ? params.additionalQuestions
+      : params.dynamicQuestions || [];
+
   const sanitizedDynamicQuestions = sanitizeDynamicQuestions(
-    params.dynamicQuestions || [],
+    incomingExtraQuestions,
     normalizedBlueprint,
     brainCtx.dna.tabooWords
   );

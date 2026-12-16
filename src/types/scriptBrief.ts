@@ -131,6 +131,7 @@ export interface BriefQuestionsResponse {
   ok: boolean;
   referenceBlueprint?: BriefReferenceBlueprint | null;
   questions: BriefInterviewQuestion[];
+  additionalQuestions?: BriefDynamicQuestion[];
   dynamicQuestions?: BriefDynamicQuestion[];
   dnaSnapshot: BriefDnaSnapshot;
   fallbackUsed?: boolean;
@@ -152,10 +153,58 @@ export interface ScriptCreativeBrief {
   answers: Record<string, string | string[]>;
   hookSelectionMode?: HookSelectionMode;
   selectedHookBankItem?: SelectedHookBankItem | null;
+  additionalQuestions?: BriefDynamicQuestion[];
   dynamicQuestions?: BriefDynamicQuestion[];
   dynamicAnswers?: Record<string, string>;
   targetDurationSec: BriefDurationSec;
   shootStyle?: string;
   extraDirection?: string;
   generatedAt: string;
+}
+
+export interface CompactHookBankCandidate {
+  id: string;
+  text: string;
+  category?: string;
+  psychologyTag?: string;
+  isCustom?: boolean;
+  isSaved?: boolean;
+}
+
+export interface RankedHookBankMatch {
+  hookId: string;
+  reason: string;
+  fitScore?: number;
+}
+
+export interface HookBankReferenceSummary {
+  creatorHandle?: string;
+  title?: string;
+  caption?: string;
+  hookMechanic?: string;
+  whyItWorked?: string;
+  beatRhythm?: string[];
+}
+
+export interface RankHookBankRequest {
+  profileId?: string;
+  mode?: ScriptBriefMode;
+  subject?: string;
+  videoGoal?: string;
+  personalProof?: string;
+  currentHookDraft?: string;
+  shootStyle?: string;
+  referenceSummary?: HookBankReferenceSummary | null;
+  creatorDna?: Record<string, unknown> | null;
+  hooks: CompactHookBankCandidate[];
+  maxResults?: number;
+}
+
+export interface RankHookBankResponse {
+  ok: boolean;
+  matches: RankedHookBankMatch[];
+  usedFallback: boolean;
+  hasSubjectContext: boolean;
+  evaluatedCount: number;
+  notice?: string;
 }

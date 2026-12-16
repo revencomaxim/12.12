@@ -438,10 +438,13 @@ import {
   generateScriptFromBrief,
   normalizeBriefDurationSec,
 } from './server/scriptBriefService.ts';
+import { rankHookBankForBrief } from './server/hookBankRankService.ts';
 import type {
   BriefDynamicQuestion,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
+  CompactHookBankCandidate,
+  HookBankReferenceSummary,
   HookSelectionMode,
   ScriptBriefMode,
   SelectedHookBankItem,
@@ -4689,16 +4692,92 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
           ? (body.existingBlueprint as BriefReferenceBlueprint)
           : null;
       const refreshSparksOnly = body.refreshSparksOnly === true;
+      const brainIdentity = resolveBrainRequestIdentity(req);
+      const resolvedProfileId =
+        profileId && profileId !== 'default'
+          ? profileId
+          : brainIdentity.profileId || profileId;
+      const creatorDna = buildBrainDnaInputFromRequest(req);
 
       const result = await generateBriefQuestions({
         userId: verifiedUserId,
-        profileId,
+        profileId: resolvedProfileId,
         mode: rawMode as ScriptBriefMode,
         referenceReel,
         initialIdea,
         avoidRecentAngles,
         existingBlueprint,
         refreshSparksOnly,
+        creatorDna,
+      });
+
+      return res.json(result);
+    } catch (err) {
+      const { status, message, code } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message, code, retryable: true });
+    }
+  });
+
+  // 3-brief-hook-rank. Real-time context-aware Hook Bank ranking for Q4 ("Opening Hook Angle")
+  app.post('/api/scripts/rank-hook-bank', async (req: AuthRequest, res) => {
+    try {
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+
+      const rawHooks = Array.isArray(body.hooks)
+        ? (body.hooks as CompactHookBankCandidate[])
+        : [];
+      if (rawHooks.length === 0) {
+        return res.status(400).json({
+          ok: false,
+          error: 'hooks array is required to rank Hook Bank matches.',
+        });
+      }
+
+      const brainIdentity = resolveBrainRequestIdentity(req);
+      const bodyProfileId =
+        typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+      const resolvedProfileId =
+        bodyProfileId && bodyProfileId !== 'default'
+          ? bodyProfileId
+          : brainIdentity.profileId || bodyProfileId || 'default';
+      const verifiedUserId =
+        String(
+          req.verifiedActor?.uid ||
+            req.verifiedActor?.id ||
+            req.user?.uid ||
+            brainIdentity.userId ||
+            'local-user'
+        ).trim() || 'local-user';
+
+      const creatorDna = buildBrainDnaInputFromRequest(req);
+      const rawMode = typeof body.mode === 'string' ? body.mode.trim() : '';
+      const mode: ScriptBriefMode | undefined =
+        rawMode === 'adapt_reference' || rawMode === 'from_scratch' ? rawMode : undefined;
+
+      const referenceSummary =
+        body.referenceSummary &&
+        typeof body.referenceSummary === 'object' &&
+        !Array.isArray(body.referenceSummary)
+          ? (body.referenceSummary as HookBankReferenceSummary)
+          : null;
+
+      const result = await rankHookBankForBrief({
+        userId: verifiedUserId,
+        profileId: resolvedProfileId,
+        mode,
+        subject: typeof body.subject === 'string' ? body.subject : undefined,
+        videoGoal: typeof body.videoGoal === 'string' ? body.videoGoal : undefined,
+        personalProof: typeof body.personalProof === 'string' ? body.personalProof : undefined,
+        currentHookDraft:
+          typeof body.currentHookDraft === 'string' ? body.currentHookDraft : undefined,
+        shootStyle: typeof body.shootStyle === 'string' ? body.shootStyle : undefined,
+        referenceSummary,
+        creatorDna,
+        hooks: rawHooks,
+        maxResults: typeof body.maxResults === 'number' ? body.maxResults : undefined,
       });
 
       return res.json(result);
@@ -4794,9 +4873,11 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         typeof (body.selectedHookBankItem as Record<string, unknown>).text === 'string'
           ? (body.selectedHookBankItem as SelectedHookBankItem)
           : null;
-      const dynamicQuestions = Array.isArray(body.dynamicQuestions)
-        ? (body.dynamicQuestions.slice(0, 3) as BriefDynamicQuestion[])
-        : undefined;
+      const rawAdditionalQuestions = Array.isArray(body.additionalQuestions)
+        ? (body.additionalQuestions.slice(0, 3) as BriefDynamicQuestion[])
+        : Array.isArray(body.dynamicQuestions)
+          ? (body.dynamicQuestions.slice(0, 3) as BriefDynamicQuestion[])
+          : undefined;
       const dynamicAnswers: Record<string, string> | undefined =
         body.dynamicAnswers &&
         typeof body.dynamicAnswers === 'object' &&
@@ -4808,20 +4889,29 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
             )
           : undefined;
 
+      const brainIdentity = resolveBrainRequestIdentity(req);
+      const resolvedProfileId =
+        profileId && profileId !== 'default'
+          ? profileId
+          : brainIdentity.profileId || profileId;
+      const creatorDna = buildBrainDnaInputFromRequest(req);
+
       const outcome = await generateScriptFromBrief({
         userId: verifiedUserId,
-        profileId,
+        profileId: resolvedProfileId,
         mode: rawMode as ScriptBriefMode,
         referenceReel,
         referenceBlueprint,
         answers,
         hookSelectionMode,
         selectedHookBankItem,
-        dynamicQuestions,
+        additionalQuestions: rawAdditionalQuestions,
+        dynamicQuestions: rawAdditionalQuestions,
         dynamicAnswers,
         targetDurationSec,
         shootStyle,
         extraDirection,
+        creatorDna,
       });
 
       return res.json({

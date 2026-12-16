@@ -14,7 +14,13 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { aiFetch, getActiveAuthToken } from '../utils/aiClientUtils';
+import {
+  aiFetch,
+  getActiveAuthToken,
+  getActiveCreatorAIContext,
+  getActiveCreatorMemory,
+  getActiveVoiceDna,
+} from '../utils/aiClientUtils';
 import { OverlayPortal } from './OverlayPortal';
 import { BriefHookBankPickerModal } from './BriefHookBankPickerModal';
 import type {
@@ -32,6 +38,8 @@ import type {
 } from '../types/scriptBrief';
 import {
   BRIEF_DURATION_OPTIONS,
+  BRIEF_QUESTIONS_TIMEOUT_MS,
+  buildBriefCreatorDnaPayload,
   buildDefaultBriefQuestions,
   deriveHookSelectionMode,
   resolveInitialBriefState,
@@ -48,6 +56,7 @@ export interface ScriptBriefInterviewModalProps {
   mode: ScriptBriefMode;
   profileId: string;
   userId?: string;
+  creatorDna?: Record<string, unknown> | null;
   referenceReel?: BriefReferenceReelInput | null;
   initialBrief?: {
     answers?: Record<string, string | string[]>;
@@ -56,6 +65,7 @@ export interface ScriptBriefInterviewModalProps {
     referenceBlueprint?: BriefReferenceBlueprint | null;
     hookSelectionMode?: HookSelectionMode;
     selectedHookBankItem?: SelectedHookBankItem | null;
+    additionalQuestions?: BriefDynamicQuestion[];
     dynamicQuestions?: BriefDynamicQuestion[];
     dynamicAnswers?: Record<string, string>;
   } | null;
@@ -111,6 +121,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   mode,
   profileId,
   userId = 'local-user',
+  creatorDna = null,
   referenceReel = null,
   initialBrief = null,
   onClose,
@@ -120,7 +131,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     buildDefaultBriefQuestions(mode, referenceReel)
   );
   const [dynamicQuestions, setDynamicQuestions] = useState<BriefDynamicQuestion[]>(
-    () => initialBrief?.dynamicQuestions?.slice(0, 3) ?? []
+    () =>
+      (initialBrief?.additionalQuestions ?? initialBrief?.dynamicQuestions)?.slice(0, 3) ?? []
   );
   const [dynamicAnswers, setDynamicAnswers] = useState<Record<string, string>>(
     () => initialBrief?.dynamicAnswers ?? {}
@@ -143,7 +155,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
   const [isLoadingQuestions, setIsLoadingQuestions] = useState(false);
   const [isRefreshingQuestions, setIsRefreshingQuestions] = useState(false);
-  const [questionsNotice, setQuestionsNotice] = useState<string | null>(null);
+  const [questionsError, setQuestionsError] = useState<{
+    message: string;
+    wasRefresh: boolean;
+  } | null>(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateStageIndex, setGenerateStageIndex] = useState<0 | 1>(0);
@@ -153,8 +168,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const generateAbortRef = useRef<AbortController | null>(null);
   const durationTouchedRef = useRef(false);
   const activeSessionKeyRef = useRef('');
-  const latestOpenParamsRef = useRef({ referenceReel, initialBrief });
-  latestOpenParamsRef.current = { referenceReel, initialBrief };
+  const latestOpenParamsRef = useRef({ referenceReel, initialBrief, creatorDna });
+  latestOpenParamsRef.current = { referenceReel, initialBrief, creatorDna };
   const latestQuestionsRef = useRef(questions);
   latestQuestionsRef.current = questions;
   const latestBlueprintRef = useRef(referenceBlueprint);
@@ -167,8 +182,17 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     [initialBrief?.answers]
   );
 
+  const resolveLiveCreatorDnaPayload = useCallback(() => {
+    return buildBriefCreatorDnaPayload({
+      propCreatorDna: latestOpenParamsRef.current.creatorDna,
+      aiContext: getActiveCreatorAIContext() as Record<string, unknown> | null,
+      voiceDna: getActiveVoiceDna() as Record<string, unknown> | null,
+      creatorMemory: getActiveCreatorMemory() as Record<string, unknown> | null,
+    });
+  }, []);
+
   const fetchBriefQuestions = useCallback(
-    async (opts: { isRefresh?: boolean; refreshSparksOnly?: boolean } = {}) => {
+    async (opts: { isRefresh?: boolean; refreshSparksOnly?: boolean; seedIdeaOverride?: string } = {}) => {
       const isRefresh = Boolean(opts.isRefresh);
       const refreshSparksOnly = Boolean(opts.refreshSparksOnly);
       if (questionsAbortRef.current) {
@@ -176,14 +200,18 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       }
       const controller = new AbortController();
       questionsAbortRef.current = controller;
-      const timeoutId = window.setTimeout(() => controller.abort(), 30_000);
+      let didTimeout = false;
+      const timeoutId = window.setTimeout(() => {
+        didTimeout = true;
+        controller.abort();
+      }, BRIEF_QUESTIONS_TIMEOUT_MS);
 
       if (isRefresh) {
         setIsRefreshingQuestions(true);
       } else {
         setIsLoadingQuestions(true);
       }
-      setQuestionsNotice(null);
+      setQuestionsError(null);
 
       const { referenceReel: activeRefReel, initialBrief: activeInitBrief } =
         latestOpenParamsRef.current;
@@ -208,9 +236,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         }
 
         const initialIdea =
-          typeof answers.subject === 'string' && answers.subject.trim()
-            ? answers.subject.trim().slice(0, 300)
-            : undefined;
+          typeof opts.seedIdeaOverride === 'string' && opts.seedIdeaOverride.trim()
+            ? opts.seedIdeaOverride.trim().slice(0, 300)
+            : typeof answers.subject === 'string' && answers.subject.trim()
+              ? answers.subject.trim().slice(0, 300)
+              : undefined;
+
+        const liveCreatorDna = resolveLiveCreatorDnaPayload();
 
         const res = await aiFetch('/api/scripts/brief-questions', {
           method: 'POST',
@@ -220,6 +252,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             profileId: profileId || 'default',
             mode,
             referenceReel: mode === 'adapt_reference' ? activeRefReel : null,
+            ...(Object.keys(liveCreatorDna).length > 0 ? { creatorDna: liveCreatorDna } : {}),
             ...(initialIdea ? { initialIdea } : {}),
             ...(avoidRecentAngles.length > 0 ? { avoidRecentAngles } : {}),
             ...(refreshSparksOnly && latestBlueprintRef.current
@@ -235,19 +268,24 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           error?: string;
         };
 
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted && !didTimeout) return;
 
         if (!res.ok || !Array.isArray(payload.questions) || payload.questions.length === 0) {
           throw new Error(
-            payload.error || 'Could not customize brief questions right now.'
+            payload.error || `Brief API returned HTTP ${res.status}.`
           );
         }
 
         setQuestions(payload.questions);
         recordShownSparkAngles(profileId, collectSparkOptionsFromQuestions(payload.questions));
 
-        if (!refreshSparksOnly && Array.isArray(payload.dynamicQuestions)) {
-          setDynamicQuestions(payload.dynamicQuestions.slice(0, 3));
+        if (!refreshSparksOnly) {
+          const extraQs = Array.isArray(payload.additionalQuestions)
+            ? payload.additionalQuestions
+            : Array.isArray(payload.dynamicQuestions)
+              ? payload.dynamicQuestions
+              : [];
+          setDynamicQuestions(extraQs.slice(0, 3));
         }
         if (payload.dnaSnapshot) {
           setDnaSnapshot(payload.dnaSnapshot);
@@ -263,27 +301,30 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           setReferenceBlueprint(null);
         }
       } catch (err) {
-        if (controller.signal.aborted && err instanceof DOMException && err.name === 'AbortError') {
-          if (isRefresh) {
-            setQuestionsNotice(
-              'Spark refresh timed out — showing your current structured questions.'
-            );
-          } else {
+        if (didTimeout) {
+          if (!isRefresh) {
             setQuestions(buildDefaultBriefQuestions(mode, activeRefReel));
-            setQuestionsNotice(
-              'Brief customization timed out — using structured Creator DNA prompts so you can continue.'
-            );
           }
+          setQuestionsError({
+            message: `Request timed out after ${Math.round(BRIEF_QUESTIONS_TIMEOUT_MS / 1000)}s.`,
+            wasRefresh: isRefresh,
+          });
+          return;
+        }
+        if (controller.signal.aborted) {
           return;
         }
         if (!isRefresh) {
           setQuestions(buildDefaultBriefQuestions(mode, activeRefReel));
         }
-        setQuestionsNotice(
-          isRefresh
-            ? 'Could not refresh sparks right now — keeping your current ideas.'
-            : 'Live angle suggestions were unavailable — using structured brief questions so you can continue.'
-        );
+        const shortReason =
+          err instanceof Error && err.message.trim()
+            ? err.message.trim().slice(0, 180)
+            : 'Could not load Creator DNA sparks right now.';
+        setQuestionsError({
+          message: shortReason,
+          wasRefresh: isRefresh,
+        });
       } finally {
         window.clearTimeout(timeoutId);
         if (questionsAbortRef.current === controller) {
@@ -293,8 +334,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         setIsRefreshingQuestions(false);
       }
     },
-    [mode, profileId, answers.subject]
+    [mode, profileId, answers.subject, resolveLiveCreatorDnaPayload]
   );
+
+  const latestFetchQuestionsRef = useRef(fetchBriefQuestions);
+  latestFetchQuestionsRef.current = fetchBriefQuestions;
 
   // Reset state & fetch tailored questions + deep blueprint whenever modal opens or target Reel/mode switches
   useEffect(() => {
@@ -306,6 +350,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setIsRefreshingQuestions(false);
       setIsGenerating(false);
       setGenerateError(null);
+      setQuestionsError(null);
       setHookBankOpen(false);
       setShowBlueprintInspector(false);
       return;
@@ -338,96 +383,24 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setHookBankOpen(false);
     setDnaSnapshot(null);
     setQuestions(buildDefaultBriefQuestions(mode, activeRefReel));
-    setQuestionsNotice(null);
+    setQuestionsError(null);
     setGenerateError(null);
     setIsGenerating(false);
     setGenerateStageIndex(0);
 
-    // Fetch live DNA-tailored questions + deep ReferenceVideoBlueprint on open
-    const controller = new AbortController();
-    questionsAbortRef.current?.abort();
-    questionsAbortRef.current = controller;
-    const timeoutId = window.setTimeout(() => controller.abort(), 32_000);
-    setIsLoadingQuestions(true);
+    const seedIdea =
+      typeof initialState.answers.subject === 'string' && initialState.answers.subject.trim()
+        ? initialState.answers.subject.trim().slice(0, 300)
+        : undefined;
 
-    void (async () => {
-      try {
-        const token = await getActiveAuthToken();
-        const headers: Record<string, string> = {
-          'Content-Type': 'application/json',
-        };
-        if (token) {
-          headers['Authorization'] = `Bearer ${token}`;
-        }
-        const seedIdea =
-          typeof initialState.answers.subject === 'string' && initialState.answers.subject.trim()
-            ? initialState.answers.subject.trim().slice(0, 300)
-            : undefined;
-        const avoidRecentAngles = buildAvoidRecentAngles(profileId);
-
-        const res = await aiFetch('/api/scripts/brief-questions', {
-          method: 'POST',
-          headers,
-          signal: controller.signal,
-          body: JSON.stringify({
-            profileId: profileId || 'default',
-            mode,
-            referenceReel: mode === 'adapt_reference' ? activeRefReel : null,
-            ...(seedIdea ? { initialIdea: seedIdea } : {}),
-            ...(avoidRecentAngles.length > 0 ? { avoidRecentAngles } : {}),
-          }),
-        });
-
-        const payload = (await res.json().catch(() => ({}))) as Partial<BriefQuestionsResponse> & {
-          error?: string;
-        };
-
-        if (controller.signal.aborted) return;
-
-        if (!res.ok || !Array.isArray(payload.questions) || payload.questions.length === 0) {
-          throw new Error(
-            payload.error || 'Could not load custom brief questions.'
-          );
-        }
-
-        setQuestions(payload.questions);
-        recordShownSparkAngles(profileId, collectSparkOptionsFromQuestions(payload.questions));
-
-        if (Array.isArray(payload.dynamicQuestions)) {
-          setDynamicQuestions(payload.dynamicQuestions.slice(0, 3));
-        } else {
-          setDynamicQuestions([]);
-        }
-        if (payload.dnaSnapshot) {
-          setDnaSnapshot(payload.dnaSnapshot);
-        }
-        if (mode === 'adapt_reference' && payload.referenceBlueprint) {
-          setReferenceBlueprint(payload.referenceBlueprint);
-          if (!activeInitBrief?.targetDurationSec && !durationTouchedRef.current) {
-            setTargetDurationSec(
-              snapBriefDurationSec(payload.referenceBlueprint.recommendedDurationSec)
-            );
-          }
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setQuestions(buildDefaultBriefQuestions(mode, activeRefReel));
-          setQuestionsNotice(
-            'Live angle suggestions were unavailable — using structured brief questions so you can continue.'
-          );
-        }
-      } finally {
-        window.clearTimeout(timeoutId);
-        if (questionsAbortRef.current === controller) {
-          questionsAbortRef.current = null;
-        }
-        setIsLoadingQuestions(false);
-      }
-    })();
+    void latestFetchQuestionsRef.current({
+      isRefresh: false,
+      refreshSparksOnly: false,
+      seedIdeaOverride: seedIdea,
+    });
 
     return () => {
-      window.clearTimeout(timeoutId);
-      controller.abort();
+      questionsAbortRef.current?.abort();
     };
   }, [isOpen, mode, profileId, referenceKey, initialBriefAnswersKey]);
 
@@ -563,6 +536,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         if (trimmed) cleanDynamicAnswers[k] = trimmed;
       }
 
+      const liveCreatorDna = resolveLiveCreatorDnaPayload();
+
       const res = await aiFetch('/api/scripts/generate-from-brief', {
         method: 'POST',
         headers,
@@ -572,10 +547,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           mode,
           referenceReel: mode === 'adapt_reference' ? referenceReel : null,
           referenceBlueprint: mode === 'adapt_reference' ? referenceBlueprint : null,
+          ...(Object.keys(liveCreatorDna).length > 0 ? { creatorDna: liveCreatorDna } : {}),
           answers: cleanAnswers,
           hookSelectionMode: effectiveHookMode,
           selectedHookBankItem:
             effectiveHookMode === 'hook_bank' ? selectedHookBankItem : null,
+          additionalQuestions: dynamicQuestions.slice(0, 3),
           dynamicQuestions: dynamicQuestions.slice(0, 3),
           dynamicAnswers: cleanDynamicAnswers,
           targetDurationSec,
@@ -873,43 +850,46 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 </section>
               )}
 
-              {/* Inline Question Notice (graceful fallback when needed) */}
-              {questionsNotice && (
+              {/* Inline Error Notice with actual short reason + one-click Retry */}
+              {questionsError && (
                 <div
                   role="status"
                   data-testid="brief-questions-fallback-notice"
-                  className="rounded-lg border border-[#F28C28]/35 bg-[#1B150C] px-3.5 py-2.5 text-xs text-[#FDE68A]"
+                  className="rounded-lg border border-[#F28C28]/40 bg-[#1B150C] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs text-[#FDE68A]"
                 >
-                  {questionsNotice}
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertCircle className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+                    <span className="break-words">{questionsError.message}</span>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="brief-questions-retry-btn"
+                    disabled={isLoadingQuestions || isRefreshingQuestions || isGenerating}
+                    onClick={() =>
+                      void fetchBriefQuestions({
+                        isRefresh: questionsError.wasRefresh,
+                        refreshSparksOnly: questionsError.wasRefresh && Boolean(referenceBlueprint),
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#F28C28]/50 bg-[#2A1E0E] hover:bg-[#3A2912] text-[11px] font-semibold text-[#FEF3C7] transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    <RefreshCw
+                      className={`w-3 h-3 ${
+                        isLoadingQuestions || isRefreshingQuestions ? 'animate-spin' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>Retry</span>
+                  </button>
                 </div>
               )}
 
-              {/* Questions Section Header + Refresh Angle Ideas */}
+              {/* Questions Section Header (single Refresh Sparks button lives inside Q1 below) */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-medium text-[#A2B3BC]">
                   <SlidersHorizontal className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
                   <span>Answer briefly — Idea Sparks adapt to your Creator DNA without repeating</span>
                 </div>
-
-                <button
-                  type="button"
-                  data-testid="brief-refresh-angles-btn"
-                  disabled={isLoadingQuestions || isRefreshingQuestions || isGenerating}
-                  onClick={() =>
-                    void fetchBriefQuestions({ isRefresh: true, refreshSparksOnly: true })
-                  }
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#22323C] bg-[#10181E] hover:border-[#2BB3C0]/60 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
-                >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 text-[#2BB3C0] ${
-                      isRefreshingQuestions ? 'animate-spin' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {isRefreshingQuestions ? 'Refreshing Sparks...' : 'Refresh Angle Ideas'}
-                  </span>
-                </button>
               </div>
 
               {/* Loading Skeleton vs Interactive Questions Stack */}
@@ -966,12 +946,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             )}
                           </label>
 
-                          {/* Q1: Dedicated Refresh Sparks trigger */}
+                          {/* Q1: Single unified Refresh Sparks trigger */}
                           {isSubject && (
                             <button
                               type="button"
                               data-testid="brief-refresh-sparks-btn"
-                              disabled={isRefreshingQuestions || isGenerating}
+                              disabled={isLoadingQuestions || isRefreshingQuestions || isGenerating}
                               onClick={() =>
                                 void fetchBriefQuestions({
                                   isRefresh: true,
@@ -980,12 +960,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                               }
                               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#22323C] bg-[#0A1116] hover:border-[#2BB3C0]/60 text-[11px] font-medium text-[#7DE3ED] hover:text-[#E6FAFC] transition-colors cursor-pointer disabled:opacity-50"
                             >
-                              <Sparkles
+                              <RefreshCw
                                 className={`w-3 h-3 ${isRefreshingQuestions ? 'animate-spin' : ''}`}
                                 aria-hidden="true"
                               />
                               <span>
-                                {isRefreshingQuestions ? 'Refreshing...' : 'Refresh Sparks'}
+                                {isRefreshingQuestions ? 'Refreshing Sparks...' : 'Refresh Sparks'}
                               </span>
                             </button>
                           )}
@@ -1338,13 +1318,27 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         </div>
       </OverlayPortal>
 
-      {/* In-Place Hook Bank Picker Modal (preserves all Q1–Q3 & dynamic answers) */}
+      {/* In-Place Smart Hook Bank Picker Modal (analyzes live Q1–Q4 + Reference + DNA; preserves all answers) */}
       <BriefHookBankPickerModal
         isOpen={hookBankOpen}
         userId={userId}
+        profileId={profileId}
+        mode={mode}
         selectedHookId={selectedHookBankItem?.id ?? null}
+        hookSelectionMode={effectiveHookMode}
+        briefContext={{
+          subject: answers.subject || '',
+          videoGoal: answers.video_goal || '',
+          personalProof: answers.personal_proof || '',
+          currentHookDraft: answers.hook_angle || '',
+          shootStyle: answers.shoot_style || shootStyle,
+        }}
+        referenceReel={mode === 'adapt_reference' ? referenceReel : null}
+        referenceBlueprint={mode === 'adapt_reference' ? referenceBlueprint : null}
+        creatorDna={resolveLiveCreatorDnaPayload()}
         onClose={() => setHookBankOpen(false)}
         onSelectHook={handleSelectFromHookBank}
+        onUseReferenceHook={mode === 'adapt_reference' ? handleResetToReferenceHook : undefined}
       />
     </>
   );

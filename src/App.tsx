@@ -16092,6 +16092,60 @@ export default function App() {
         mode={scriptBriefModalState?.mode || 'adapt_reference'}
         profileId={activeCreatorProfileRecord?.id || 'default'}
         userId={syncedUid || googleUser?.uid || 'local-user'}
+        creatorDna={{
+          brandName:
+            activeCreatorProfileRecord?.brandIdentity?.brandName ||
+            activeCreatorProfileRecord?.name ||
+            creatorNervousSystemCtx.brandName ||
+            '',
+          handle:
+            activeCreatorProfileRecord?.instagramHandle ||
+            creatorNervousSystemCtx.creatorHandle ||
+            creatorProfile?.instagramHandle ||
+            '',
+          primaryNiche:
+            activeCreatorProfileRecord?.niche ||
+            creatorNervousSystemCtx.niche ||
+            '',
+          secondaryNiches: activeCreatorProfileRecord?.secondaryNiches || [],
+          targetAudience:
+            activeCreatorProfileRecord?.brandIdentity?.targetAudience ||
+            creatorNervousSystemCtx.targetAudience ||
+            '',
+          coreOffers:
+            activeCreatorProfileRecord?.brandIdentity?.coreOffers ||
+            creatorNervousSystemCtx.offer ||
+            '',
+          toneOfVoice:
+            activeCreatorProfileRecord?.brandIdentity?.toneOfVoice ||
+            creatorNervousSystemCtx.voiceAndTone ||
+            '',
+          visualVibe:
+            activeCreatorProfileRecord?.brandIdentity?.visualVibe ||
+            activeCreatorProfileRecord?.brandIdentity?.positioning ||
+            '',
+          gearFormat:
+            creatorNervousSystemCtx.gearSummary ||
+            [
+              activePersonalization?.gearFormat?.cameraBody,
+              activePersonalization?.gearFormat?.primaryLens,
+              activePersonalization?.gearFormat?.lightingStyle,
+              activePersonalization?.gearFormat?.primaryFormat,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          contentOutputLanguage:
+            activePersonalization?.identityVoice?.contentOutputLanguage ||
+            creatorNervousSystemCtx.contentOutputLanguage ||
+            'English',
+          tabooWords:
+            activePersonalization?.identityVoice?.tabooWords ||
+            creatorNervousSystemCtx.tabooWords ||
+            [],
+          dislikedFormats: activeCreatorProfileRecord?.dislikedFormats || [],
+          dislikedStyles: activeCreatorProfileRecord?.dislikedStyles || [],
+          dislikedArchetypes: activeCreatorProfileRecord?.dislikedArchetypes || [],
+        }}
         referenceReel={scriptBriefModalState?.referenceReel || null}
         onClose={() => setScriptBriefModalState(null)}
         onScriptGenerated={handleBriefModalScriptGenerated}

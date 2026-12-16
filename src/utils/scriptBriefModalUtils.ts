@@ -14,6 +14,180 @@ import type {
 } from '../types/scriptBrief';
 
 export const BRIEF_DURATION_OPTIONS: readonly BriefDurationSec[] = [20, 35, 45, 60, 90];
+export const BRIEF_QUESTIONS_TIMEOUT_MS = 45_000;
+
+function readNonEmptyString(val: unknown, maxLen = 300): string {
+  return typeof val === 'string' ? val.trim().slice(0, maxLen) : '';
+}
+
+function collectCleanStrings(sources: unknown[], maxItems = 15, maxLen = 120): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const src of sources) {
+    if (!Array.isArray(src)) continue;
+    for (const item of src) {
+      const text =
+        typeof item === 'string'
+          ? item.trim().slice(0, maxLen)
+          : item && typeof item === 'object' && typeof (item as Record<string, unknown>).text === 'string'
+            ? String((item as Record<string, unknown>).text).trim().slice(0, maxLen)
+            : '';
+      if (!text) continue;
+      const key = text.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(text);
+      if (out.length >= maxItems) return out;
+    }
+  }
+  return out;
+}
+
+/**
+ * Pure helper that assembles a compact, non-empty Creator DNA payload for
+ * `/api/scripts/brief-questions` and `/api/scripts/generate-from-brief` from
+ * live frontend profile/store context (propCreatorDna + CompiledAIContext + VoiceDna + CreatorMemory).
+ */
+export function buildBriefCreatorDnaPayload(params: {
+  propCreatorDna?: Record<string, unknown> | null;
+  aiContext?: Record<string, unknown> | null;
+  voiceDna?: Record<string, unknown> | null;
+  creatorMemory?: Record<string, unknown> | null;
+}): Record<string, unknown> {
+  const prop =
+    params.propCreatorDna && typeof params.propCreatorDna === 'object'
+      ? params.propCreatorDna
+      : {};
+  const ai =
+    params.aiContext && typeof params.aiContext === 'object' ? params.aiContext : {};
+  const aiBrand =
+    ai.brandIdentity && typeof ai.brandIdentity === 'object'
+      ? (ai.brandIdentity as Record<string, unknown>)
+      : {};
+  const aiDm =
+    ai.dmPersonalization && typeof ai.dmPersonalization === 'object'
+      ? (ai.dmPersonalization as Record<string, unknown>)
+      : {};
+  const voice =
+    params.voiceDna && typeof params.voiceDna === 'object'
+      ? params.voiceDna
+      : ai.voiceDna && typeof ai.voiceDna === 'object'
+        ? (ai.voiceDna as Record<string, unknown>)
+        : {};
+  const memory =
+    params.creatorMemory && typeof params.creatorMemory === 'object'
+      ? params.creatorMemory
+      : ai.creatorMemory && typeof ai.creatorMemory === 'object'
+        ? (ai.creatorMemory as Record<string, unknown>)
+        : {};
+
+  const brandName =
+    readNonEmptyString(prop.brandName, 120) ||
+    readNonEmptyString(prop.name, 120) ||
+    readNonEmptyString(aiBrand.brandName, 120);
+
+  const handle = (
+    readNonEmptyString(prop.handle, 80) ||
+    readNonEmptyString(prop.instagramHandle, 80) ||
+    readNonEmptyString(ai.creatorHandle, 80)
+  ).replace(/^@+/, '');
+
+  const aiSelectedNiches = Array.isArray(ai.selectedNiches)
+    ? ai.selectedNiches.filter((n): n is string => typeof n === 'string' && n.trim().length > 0)
+    : [];
+
+  const primaryNiche =
+    readNonEmptyString(prop.primaryNiche, 120) ||
+    readNonEmptyString(prop.niche, 120) ||
+    readNonEmptyString(ai.nicheLabel, 120) ||
+    readNonEmptyString(aiSelectedNiches[0], 120);
+
+  const secondaryNiches = collectCleanStrings(
+    [prop.secondaryNiches, aiSelectedNiches.slice(1), ai.customNiches],
+    6,
+    80
+  ).filter((n) => n.toLowerCase() !== primaryNiche.toLowerCase());
+
+  const targetAudience =
+    readNonEmptyString(prop.targetAudience, 240) ||
+    readNonEmptyString(prop.audience, 240) ||
+    readNonEmptyString(aiBrand.targetAudience, 240) ||
+    readNonEmptyString(ai.positioningStatement, 240);
+
+  const coreOffers =
+    readNonEmptyString(prop.coreOffers, 240) ||
+    readNonEmptyString(prop.offer, 240) ||
+    readNonEmptyString(aiBrand.coreOffer, 240) ||
+    readNonEmptyString(aiBrand.coreOffers, 240) ||
+    readNonEmptyString(ai.businessTypeLabel, 180);
+
+  const aiBrandVoices = Array.isArray(ai.brandVoices)
+    ? ai.brandVoices.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).join(', ')
+    : '';
+
+  const toneOfVoice =
+    readNonEmptyString(prop.toneOfVoice, 240) ||
+    readNonEmptyString(prop.voiceTone, 240) ||
+    readNonEmptyString(ai.voiceDnaSummary, 240) ||
+    readNonEmptyString(voice.toneSummary, 240) ||
+    readNonEmptyString(voice.styleSummary, 240) ||
+    readNonEmptyString(aiBrandVoices, 180);
+
+  const visualVibe =
+    readNonEmptyString(prop.visualVibe, 220) ||
+    readNonEmptyString(prop.storytellingStyle, 220) ||
+    readNonEmptyString(ai.visualFramingGuidance, 220) ||
+    readNonEmptyString(aiBrand.visualVibe, 220);
+
+  const gearFormat =
+    readNonEmptyString(prop.gearFormat, 220) ||
+    readNonEmptyString(prop.filmingStyle, 220) ||
+    readNonEmptyString(prop.gear, 220) ||
+    readNonEmptyString(prop.cameraGear, 220);
+
+  const contentOutputLanguage =
+    readNonEmptyString(prop.contentOutputLanguage, 60) ||
+    readNonEmptyString(aiDm.contentOutputLanguage, 60);
+
+  const tabooWords = collectCleanStrings(
+    [prop.tabooWords, prop.avoidList, ai.avoidList, aiDm.tabooWords, voice.wordsToAvoid],
+    20,
+    80
+  );
+
+  const activeMemoryRules = Array.isArray(memory.rules)
+    ? memory.rules.filter(
+        (r) => r && typeof r === 'object' && (r as Record<string, unknown>).active !== false
+      )
+    : [];
+  const creatorMemoryRules = collectCleanStrings(
+    [prop.creatorMemoryRules, activeMemoryRules],
+    10,
+    140
+  );
+
+  const dislikedFormats = collectCleanStrings([prop.dislikedFormats], 8, 80);
+  const dislikedStyles = collectCleanStrings([prop.dislikedStyles], 8, 80);
+  const dislikedArchetypes = collectCleanStrings([prop.dislikedArchetypes], 8, 80);
+
+  const out: Record<string, unknown> = {};
+  if (brandName) out.brandName = brandName;
+  if (handle) out.handle = handle;
+  if (primaryNiche) out.primaryNiche = primaryNiche;
+  if (secondaryNiches.length > 0) out.secondaryNiches = secondaryNiches;
+  if (targetAudience) out.targetAudience = targetAudience;
+  if (coreOffers) out.coreOffers = coreOffers;
+  if (toneOfVoice) out.toneOfVoice = toneOfVoice;
+  if (visualVibe) out.visualVibe = visualVibe;
+  if (gearFormat) out.gearFormat = gearFormat;
+  if (contentOutputLanguage) out.contentOutputLanguage = contentOutputLanguage;
+  if (tabooWords.length > 0) out.tabooWords = tabooWords;
+  if (creatorMemoryRules.length > 0) out.creatorMemoryRules = creatorMemoryRules;
+  if (dislikedFormats.length > 0) out.dislikedFormats = dislikedFormats;
+  if (dislikedStyles.length > 0) out.dislikedStyles = dislikedStyles;
+  if (dislikedArchetypes.length > 0) out.dislikedArchetypes = dislikedArchetypes;
+  return out;
+}
 
 export function snapBriefDurationSec(raw: unknown): BriefDurationSec {
   const num = Number(raw);
@@ -185,6 +359,7 @@ export function resolveInitialBriefState(params: {
     referenceBlueprint?: BriefReferenceBlueprint | null;
     hookSelectionMode?: HookSelectionMode;
     selectedHookBankItem?: SelectedHookBankItem | null;
+    additionalQuestions?: BriefDynamicQuestion[];
     dynamicQuestions?: BriefDynamicQuestion[];
     dynamicAnswers?: Record<string, string>;
   } | null;
@@ -228,9 +403,12 @@ export function resolveInitialBriefState(params: {
     selectedHookBankItem,
   });
 
-  const dynamicQuestions = Array.isArray(params.initialBrief?.dynamicQuestions)
-    ? params.initialBrief.dynamicQuestions.slice(0, 3)
-    : [];
+  const rawExtraQs = Array.isArray(params.initialBrief?.additionalQuestions)
+    ? params.initialBrief.additionalQuestions
+    : Array.isArray(params.initialBrief?.dynamicQuestions)
+      ? params.initialBrief.dynamicQuestions
+      : [];
+  const dynamicQuestions = rawExtraQs.slice(0, 3);
 
   const dynamicAnswers: Record<string, string> = {};
   if (params.initialBrief?.dynamicAnswers && typeof params.initialBrief.dynamicAnswers === 'object') {
