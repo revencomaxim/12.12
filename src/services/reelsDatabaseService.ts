@@ -72,6 +72,8 @@ import {
   reelMatchesVideoFormat,
   type VideoRadarFormatFilter,
   type VideoRadarFormatId,
+  type VideoRadarFormatSource,
+  type VideoRadarStoredFormat,
 } from '../utils/videoRadarFormats.ts';
 import {
   appendUpstreamNegativeExclusions,
@@ -237,11 +239,17 @@ export interface GlobalReelRow {
   niche_tags?: string[] | null;
   trend_keywords?: string[] | null;
   search_tags?: string[] | null;
-  video_format?: VideoRadarFormatId | null;
+  video_format?: VideoRadarStoredFormat | null;
   video_format_secondary?: VideoRadarFormatId | null;
+  format_source?: VideoRadarFormatSource | null;
+  format_confidence?: number | null;
   transcript?: string | null;
   ai_breakdown?: ReelAiBreakdown | Record<string, unknown> | string | null;
   audio_id?: string | null;
+  audio_title?: string | null;
+  audio_artist?: string | null;
+  audio_is_original?: boolean | null;
+  duration_sec?: number | null;
   vault_saved?: boolean;
   saved_from?: string | null;
   updated_at?: string | null;
@@ -1427,6 +1435,9 @@ export interface ParsedScrapeCreatorsReel {
   engagementRate: number;
   postedAt: string | null;
   audioId?: string | null;
+  audioTitle?: string | null;
+  audioArtist?: string | null;
+  isOriginalAudio?: boolean | null;
   durationSec?: number | null;
   locationName?: string | null;
 }
@@ -2008,6 +2019,11 @@ export function parseSingleReelObject(
     engagementRate,
     postedAt,
     ...(audioCandidate?.audio_id ? { audioId: audioCandidate.audio_id } : {}),
+    ...(audioCandidate?.title ? { audioTitle: audioCandidate.title } : {}),
+    ...(audioCandidate?.artist ? { audioArtist: audioCandidate.artist } : {}),
+    ...(typeof audioCandidate?.is_original === 'boolean'
+      ? { isOriginalAudio: audioCandidate.is_original }
+      : {}),
     ...(durationSec !== null ? { durationSec } : {}),
     ...(locationName ? { locationName } : {}),
   };
@@ -8683,13 +8699,17 @@ export async function queryReelsFeed(
     return {
       ...r,
       video_format: cls.primaryFormat,
+      format_source: cls.formatSource,
+      format_confidence: cls.numericConfidence,
       ...(cls.secondaryFormat ? { video_format_secondary: cls.secondaryFormat } : {}),
     };
   });
 
-  // Apply Video Format Filter on BOTH For You and Discover (and Tracked/Vault)
+  // Apply strict Video Format Filter on BOTH For You and Discover (and Tracked/Vault)
   if (selectedVideoFormat !== 'all') {
-    reels = reels.filter((r) => reelMatchesVideoFormat(r, selectedVideoFormat));
+    reels = reels.filter((r) =>
+      reelMatchesVideoFormat(r, selectedVideoFormat, { strictConfidence: true, allowSecondary: false })
+    );
   }
   classifyMs += performance.now() - classifyStart;
 

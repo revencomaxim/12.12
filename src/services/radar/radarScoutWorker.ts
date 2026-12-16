@@ -11,11 +11,16 @@ import {
 import { SCRAPECREATORS_SEARCH_MAX_PAGE } from '../../../server/services/videoRadarQueryPlanner.ts';
 import {
   attachCachedFormatsToSearchTags,
-  classifyReelVideoFormat,
   normalizeVideoRadarFormat,
   type VideoRadarFormatFilter,
-  type VideoRadarFormatId,
+  type VideoRadarStoredFormat,
 } from '../../utils/videoRadarFormats.ts';
+import {
+  classifyReelFormatDeterministic,
+  triggerBackgroundFormatBackfill,
+  triggerBackgroundFormatClassification,
+  type VisionClassifierDependencies,
+} from './formatClassifier.ts';
 import { setBoundedMapEntry, touchBoundedMapEntry } from '../../utils/boundedMap.ts';
 import {
   buildCanonicalReelPermalink,
@@ -55,6 +60,9 @@ export interface RadarScoutDependencies {
   fetchImpl?: typeof fetch;
   env?: NodeJS.ProcessEnv;
   skipR2Mirror?: boolean;
+  /** Skip async Vertex AI Vision classification (useful in isolated unit tests) */
+  skipVisionClassification?: boolean;
+  visionDeps?: VisionClassifierDependencies;
   /** Override ScrapeCreators HTTP JSON fetcher for deterministic unit tests */
   scrapeJsonImpl?: (pathAndQuery: string, opts: { signal?: AbortSignal; timeoutMs: number }) => Promise<unknown>;
 }
@@ -106,6 +114,12 @@ const OPTIONAL_V2_REEL_COLUMNS = [
   'scout_channel',
   'video_format',
   'video_format_secondary',
+  'format_source',
+  'format_confidence',
+  'duration_sec',
+  'audio_title',
+  'audio_artist',
+  'audio_is_original',
   'is_low_craft',
   'serve_count',
   'last_served_at',
@@ -286,10 +300,14 @@ export function filterAndNormalizeScoutedReel(params: {
   const engagementRate = computeEngagementRate(views, likes, comments);
   const title = deriveHumanReadableReelTitle(parsed.caption || parsed.title, handle, shortcode);
 
-  const fmt = classifyReelVideoFormat({
+  const fmt = classifyReelFormatDeterministic({
     title,
     caption: parsed.caption,
     search_tags: params.queryTag ? [params.queryTag] : [],
+    audio_title: parsed.audioTitle ?? null,
+    audio_artist: parsed.audioArtist ?? null,
+    audio_is_original: parsed.isOriginalAudio ?? null,
+    duration_sec: parsed.durationSec ?? null,
   });
 
   const searchTags = attachCachedFormatsToSearchTags(
@@ -299,7 +317,10 @@ export function filterAndNormalizeScoutedReel(params: {
       `ch:${scoutChannel}`,
       `lang:${plan.targetLanguageCode}`,
     ],
-    fmt
+    {
+      primaryFormat: fmt.format,
+      secondaryFormat: fmt.secondaryFormat,
+    }
   );
 
   rememberEphemeralMediaUrls(shortcode, {
@@ -331,8 +352,17 @@ export function filterAndNormalizeScoutedReel(params: {
     niche_clusters: clusters,
     trend_keywords: params.queryTag ? [params.queryTag] : clusters,
     search_tags: searchTags,
-    video_format: fmt.primaryFormat as VideoRadarFormatId,
+    video_format: fmt.format as VideoRadarStoredFormat,
     video_format_secondary: fmt.secondaryFormat ?? null,
+    format_source: fmt.source,
+    format_confidence: fmt.confidence,
+    ...(parsed.audioId ? { audio_id: parsed.audioId } : {}),
+    ...(parsed.audioTitle ? { audio_title: parsed.audioTitle } : {}),
+    ...(parsed.audioArtist ? { audio_artist: parsed.audioArtist } : {}),
+    ...(typeof parsed.isOriginalAudio === 'boolean'
+      ? { audio_is_original: parsed.isOriginalAudio }
+      : {}),
+    ...(typeof parsed.durationSec === 'number' ? { duration_sec: parsed.durationSec } : {}),
     language: plan.targetLanguageCode,
     scout_channel: scoutChannel,
     is_low_craft: false,
@@ -435,8 +465,17 @@ async function bulkUpsertScoutedReels(
       niche_clusters: r.niche_clusters || r.niche_tags || [],
       trend_keywords: r.trend_keywords || [],
       search_tags: r.search_tags || [],
-      video_format: r.video_format || null,
+      video_format: r.video_format || 'unclassified',
       video_format_secondary: r.video_format_secondary || null,
+      format_source: r.format_source || 'heuristic',
+      format_confidence: typeof r.format_confidence === 'number' ? r.format_confidence : 0.2,
+      ...(typeof r.duration_sec === 'number' ? { duration_sec: r.duration_sec } : {}),
+      ...(r.audio_id ? { audio_id: r.audio_id } : {}),
+      ...(r.audio_title ? { audio_title: r.audio_title } : {}),
+      ...(r.audio_artist ? { audio_artist: r.audio_artist } : {}),
+      ...(typeof r.audio_is_original === 'boolean'
+        ? { audio_is_original: r.audio_is_original }
+        : {}),
       language: r.language || 'en',
       scout_channel: r.scout_channel || 'open_discovery',
       is_low_craft: false,
@@ -956,6 +995,23 @@ export async function executeHybridRadarScout(params: {
           resolveIfMissing: false,
         });
       }
+      // Tier B: strictly asynchronous Vertex AI Vision classification (NEVER blocks feed reads)
+      if (!deps?.skipVisionClassification) {
+        triggerBackgroundFormatClassification(allSaved, {
+          ...deps?.visionDeps,
+          supabase,
+          fetchImpl: deps?.visionDeps?.fetchImpl ?? deps?.fetchImpl,
+        });
+      }
+    }
+
+    // Bounded background backfill for older heuristic/unclassified rows on routine background cycles
+    if (mode === 'background_refill' && !deps?.skipVisionClassification) {
+      triggerBackgroundFormatBackfill({
+        ...deps?.visionDeps,
+        supabase,
+        fetchImpl: deps?.visionDeps?.fetchImpl ?? deps?.fetchImpl,
+      });
     }
 
     return {

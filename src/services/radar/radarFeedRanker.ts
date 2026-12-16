@@ -6,10 +6,12 @@ import {
 import type { CreatorDnaRadarInput } from '../../../server/services/videoRadarQueryPlanner.ts';
 import {
   classifyReelVideoFormat,
+  getVideoRadarFormatMeta,
+  normalizeStoredVideoFormat,
   normalizeVideoRadarFormat,
   reelMatchesVideoFormat,
   type VideoRadarFormatFilter,
-  type VideoRadarFormatId,
+  type VideoRadarStoredFormat,
 } from '../../utils/videoRadarFormats.ts';
 import { setBoundedMapEntry, touchBoundedMapEntry } from '../../utils/boundedMap.ts';
 import {
@@ -69,11 +71,144 @@ export function buildUserFeedLockKey(params: {
   profileId?: string | null;
   scope: VideoRadarScope;
   formatFilter: VideoRadarFormatFilter;
+  minViews?: number;
+  sortBy?: ReelsFeedSortBy;
+  postedWithinDays?: number;
+  keyword?: string;
   freshPull?: boolean;
 }): string {
   const uid = String(params.userId || 'anon').trim() || 'anon';
   const pid = String(params.profileId || 'default').trim() || 'default';
-  return `${uid}:${pid}:${params.scope}:${params.formatFilter}:${params.freshPull ? 'fresh' : 'warm'}`;
+  const minViewsKey =
+    typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews > 0
+      ? Math.round(params.minViews)
+      : 0;
+  const sortKey = params.sortBy || 'fresh_mix';
+  const daysKey =
+    typeof params.postedWithinDays === 'number' &&
+    Number.isFinite(params.postedWithinDays) &&
+    params.postedWithinDays > 0
+      ? Math.round(params.postedWithinDays)
+      : 0;
+  const kwKey = String(params.keyword || '').trim().toLowerCase();
+  return `${uid}:${pid}:${params.scope}:${params.formatFilter}:v${minViewsKey}:${sortKey}:d${daysKey}:k${kwKey}:${params.freshPull ? 'fresh' : 'warm'}`;
+}
+
+export interface StrictRadarFilterCriteria {
+  minViews?: number;
+  formatFilter?: VideoRadarFormatFilter | string | null;
+  postedWithinDays?: number;
+  keyword?: string;
+  nowMs?: number;
+}
+
+/**
+ * Hard, unbreakable filter enforcement shared across DB post-read, cold-start scout merge,
+ * and final pre-response assertion. NEVER relaxes or pads off-filter reels.
+ */
+export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
+  rows: T[],
+  criteria: StrictRadarFilterCriteria
+): T[] {
+  const minViews =
+    typeof criteria.minViews === 'number' && Number.isFinite(criteria.minViews) && criteria.minViews > 0
+      ? Math.round(criteria.minViews)
+      : 0;
+  const canonicalFormat = normalizeVideoRadarFormat(criteria.formatFilter);
+  const postedWithinDays =
+    typeof criteria.postedWithinDays === 'number' &&
+    Number.isFinite(criteria.postedWithinDays) &&
+    criteria.postedWithinDays > 0
+      ? criteria.postedWithinDays
+      : 0;
+  const cutoffMs =
+    postedWithinDays > 0 ? (criteria.nowMs ?? Date.now()) - postedWithinDays * 24 * 60 * 60 * 1000 : 0;
+  const kw = String(criteria.keyword || '').trim().toLowerCase();
+
+  return rows.filter((row) => {
+    if (row.media_unavailable === true) return false;
+    if (row.is_low_craft === true) return false;
+
+    // 1. Hard minimum views check (rejects null / 0 / below-threshold rows)
+    if (minViews > 0) {
+      const viewsNum = typeof row.views === 'number' ? row.views : Number(row.views);
+      if (!Number.isFinite(viewsNum) || viewsNum < minViews) {
+        return false;
+      }
+    }
+
+    // 2. Hard canonical video format check (strict primary format + confidence threshold)
+    if (canonicalFormat !== 'all') {
+      if (
+        !reelMatchesVideoFormat(row, canonicalFormat, {
+          strictConfidence: true,
+          allowSecondary: false,
+        })
+      ) {
+        return false;
+      }
+    }
+
+    // 3. Hard postedWithinDays recency check
+    if (cutoffMs > 0) {
+      const postedMs = row.posted_at ? Date.parse(row.posted_at) : NaN;
+      if (!Number.isFinite(postedMs) || postedMs < cutoffMs) {
+        return false;
+      }
+    }
+
+    // 4. Hard keyword check
+    if (kw) {
+      const hay = `${row.title || ''} ${row.caption || ''} ${row.creator_handle || ''}`.toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+
+    return true;
+  });
+}
+
+function formatCompactViewsLabel(minViews: number): string {
+  if (minViews >= 1_000_000) return `${(minViews / 1_000_000).toFixed(1).replace(/\.0$/, '')}M+`;
+  if (minViews >= 1_000) return `${Math.round(minViews / 1_000)}K+`;
+  return `${minViews}+`;
+}
+
+function buildFilterEmptyReason(params: {
+  formatFilter: VideoRadarFormatFilter;
+  minViews: number;
+  postedWithinDays?: number;
+  keyword?: string;
+  backgroundScoutTriggered: boolean;
+}): string | null {
+  const parts: string[] = [];
+  const fmtMeta = params.formatFilter !== 'all' ? getVideoRadarFormatMeta(params.formatFilter) : null;
+  if (fmtMeta) parts.push(fmtMeta.shortLabel);
+  if (params.minViews > 0) parts.push(`${formatCompactViewsLabel(params.minViews)} views`);
+  if (params.postedWithinDays && params.postedWithinDays > 0) {
+    parts.push(`last ${params.postedWithinDays}d`);
+  }
+  if (params.keyword && params.keyword.trim()) {
+    parts.push(`"${params.keyword.trim()}"`);
+  }
+
+  if (parts.length === 0) return null;
+
+  const descriptor = fmtMeta
+    ? `${fmtMeta.shortLabel} reels${params.minViews > 0 ? ` with ${formatCompactViewsLabel(params.minViews)} views` : ''}`
+    : `reels matching ${parts.join(' · ')}`;
+
+  const relaxHint =
+    fmtMeta && params.minViews > 0
+      ? 'relax Minimum Views or Video Format'
+      : fmtMeta
+        ? 'switch to All Formats'
+        : params.minViews > 0
+          ? 'lower Minimum Views'
+          : 'broaden your filters';
+
+  return params.backgroundScoutTriggered
+    ? `Scouting more ${descriptor} in the background — check back shortly or ${relaxHint}.`
+    : `No unseen ${descriptor} available right now — try again shortly or ${relaxHint}.`;
 }
 
 export interface VideoRadarV2Timings {
@@ -114,6 +249,7 @@ export interface VideoRadarV2Composition {
   filteredMemeSpamCount: number;
   firstSlotSource: 'live_new' | 'db_fallback';
   queriesUsed: string[];
+  filterEmptyReason?: string | null;
 }
 
 export interface VideoRadarV2FeedResult {
@@ -125,6 +261,7 @@ export interface VideoRadarV2FeedResult {
   coldStartSeeding: boolean;
   keysExhausted: boolean;
   rateLimited: boolean;
+  filterEmptyReason?: string | null;
   plan: {
     dnaSignature: string;
     primaryNiche: string;
@@ -211,18 +348,36 @@ function getRowClusters(row: RadarScoutReelRow): string[] {
   );
 }
 
+function getMetricSortValue(reel: RadarScoutReelRow, sortBy: Exclude<ReelsFeedSortBy, 'fresh_mix'>): number {
+  if (sortBy === 'views') {
+    const v = Number(reel.views || 0);
+    return Number.isFinite(v) ? v : 0;
+  }
+  if (sortBy === 'outlier_score') {
+    const o = Number(reel.outlier_score || 0);
+    return Number.isFinite(o) ? o : 0;
+  }
+  if (sortBy === 'posted_at') {
+    const ts = reel.posted_at ? Date.parse(reel.posted_at) : NaN;
+    return Number.isFinite(ts) ? ts : 0;
+  }
+  const e = Number(reel.engagement_rate || 0);
+  return Number.isFinite(e) ? e : 0;
+}
+
 /**
  * Pure hybrid diversity re-ranker.
  *
  * Enforces:
- * 1. Scoring: `dnaClusterOverlapBoost + outlierBoost + recencyScore - globalExposurePenalty(serve_count, last_served_at) + smallControlledJitter`
- * 2. Hard Creator-Match Cap: max 40–45% `creator_match` per batch (`Math.floor(batchSize * 0.45)`),
- *    filling at least 55–60% with `open_discovery` from diverse/untracked creators (only relaxed
- *    temporarily when one channel has 0 unseen reels left).
- * 3. Hard Creator Diversity Cap: max 1 reel per `@creator_handle` per batch, and skips/penalizes
- *    any `@creator_handle` shown in the immediately preceding batch.
- * 4. Format Balance: on `All Formats`, caps any single format (especially `cinematic_broll`) at
- *    max 35% of the batch whenever other formats exist.
+ * 1. On `fresh_mix`:
+ *    - Scoring: `dnaClusterOverlapBoost + outlierBoost + recencyScore + aiVisionFormatBoost - globalExposurePenalty + smallControlledJitter`
+ *    - Hard Creator-Match Cap: max 40–45% `creator_match` per batch (`Math.floor(batchSize * 0.45)`),
+ *      filling at least 55–60% with `open_discovery` from diverse/untracked creators.
+ *    - Hard Creator Diversity Cap: max 1 reel per `@creator_handle` per batch, penalizing recent creators.
+ *    - Format Balance: on `All Formats`, caps any single format at max 35% whenever other formats exist.
+ *    - When a strict `formatFilter` is active, prioritizes `format_source === 'ai_vision'` ahead of `'heuristic'`.
+ * 2. On explicit metric sorts (`views`, `outlier_score`, `posted_at`, `engagement_rate`):
+ *    - Strictly orders candidates descending by that exact metric while preserving max 1 reel per `@creator_handle`.
  */
 export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   candidates: T[];
@@ -258,6 +413,65 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     nowMs = Date.now(),
   } = params;
 
+  // Explicit metric sorts (`views`, `outlier_score`, `posted_at`, `engagement_rate`):
+  // Honor strict descending order by the chosen metric + max 1 reel per @creator_handle
+  if (sortBy !== 'fresh_mix') {
+    const ordered = [...candidates].sort((a, b) => {
+      const diff = getMetricSortValue(b, sortBy) - getMetricSortValue(a, sortBy);
+      if (diff !== 0) return diff;
+      // Tie-breaker: verified AI Vision format first when a format filter is active
+      if (formatFilter !== 'all') {
+        const aiA = a.format_source === 'ai_vision' ? 1 : 0;
+        const aiB = b.format_source === 'ai_vision' ? 1 : 0;
+        if (aiB !== aiA) return aiB - aiA;
+      }
+      const viewsDiff = Number(b.views || 0) - Number(a.views || 0);
+      if (viewsDiff !== 0) return viewsDiff;
+      return String(a.shortcode || '').localeCompare(String(b.shortcode || ''));
+    });
+
+    const selectedRows: T[] = [];
+    const usedShortcodes = new Set<string>();
+    const usedCreators = new Set<string>();
+    let creatorMatchCount = 0;
+    let openDiscoveryCount = 0;
+    let adjacentCraftCount = 0;
+
+    for (const row of ordered) {
+      if (selectedRows.length >= batchSize) break;
+      if (usedShortcodes.has(row.shortcode)) continue;
+      const creator = normalizeInstagramHandle(row.creator_handle || '');
+      if (creator && usedCreators.has(creator)) continue;
+
+      usedShortcodes.add(row.shortcode);
+      if (creator) usedCreators.add(creator);
+      selectedRows.push(row);
+
+      const channel = resolveScoutChannel(row);
+      if (channel === 'creator_match') creatorMatchCount += 1;
+      else if (channel === 'adjacent_craft') adjacentCraftCount += 1;
+      else openDiscoveryCount += 1;
+    }
+
+    const remaining = ordered.filter((r) => !usedShortcodes.has(r.shortcode));
+    const remainingCreatorMatchCount = remaining.filter(
+      (r) => resolveScoutChannel(r) === 'creator_match'
+    ).length;
+    const remainingOpenDiscoveryCount = remaining.length - remainingCreatorMatchCount;
+
+    return {
+      selected: selectedRows,
+      creatorMatchCount,
+      openDiscoveryCount,
+      adjacentCraftCount,
+      uniqueCreatorsCount: usedCreators.size,
+      remainingCreatorMatchCount,
+      remainingOpenDiscoveryCount,
+      tasteGuidedCount: 0,
+      explorationCount: selectedRows.length,
+    };
+  }
+
   const hasActiveTaste = Boolean(tasteProfile && tasteProfile.signalCount > 0);
   const targetClusterSet = new Set(targetClusters.map((c) => c.toLowerCase()));
   const recentCreatorSet = new Set(
@@ -266,12 +480,12 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       .filter(Boolean)
   );
 
-  // Score every candidate cleanly (storing both neutral baseScore and taste-blended tasteScore)
   interface ScoredCandidate {
     reel: T;
     channel: RadarScoutChannel;
     creator: string;
-    format: VideoRadarFormatId;
+    format: VideoRadarStoredFormat;
+    isAiVisionFormat: boolean;
     baseScore: number;
     tasteScore: number;
     wasRecentCreator: boolean;
@@ -281,6 +495,7 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     const channel = resolveScoutChannel(reel);
     const creator = normalizeInstagramHandle(reel.creator_handle || '');
     const format = classifyReelVideoFormat(reel).primaryFormat;
+    const isAiVisionFormat = reel.format_source === 'ai_vision';
     const wasRecentCreator = Boolean(creator && recentCreatorSet.has(creator));
 
     // DNA cluster overlap boost
@@ -313,37 +528,31 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     const lastServedTs = reel.last_served_at ? Date.parse(reel.last_served_at) : NaN;
     const recentlyServedPenalty =
       Number.isFinite(lastServedTs) && nowMs - lastServedTs < 6 * 60 * 60 * 1000 ? 6 : 0;
-    const globalExposurePenalty = Math.min(28, Math.log2(serveCount + 1) * 7) + recentlyServedPenalty;
+    const globalExposurePenalty =
+      Math.min(28, Math.log2(serveCount + 1) * 7) + recentlyServedPenalty;
 
     // Penalize creators shown in the immediately preceding batch
     const recentCreatorPenalty = wasRecentCreator ? 24 : 0;
 
+    // Prioritize AI-Vision verified reels when a specific format filter is active
+    const aiVisionPriorityBoost = formatFilter !== 'all' && isAiVisionFormat ? 32 : 0;
+
     // Small controlled jitter so refreshes feel fresh without chaos
     const jitter = deterministicUnitJitter(sessionSeed, reel.shortcode) * 5.5;
 
-    let baseScore =
+    const baseScore =
       dnaClusterOverlapBoost +
       outlierBoost +
-      recencyScore -
+      recencyScore +
+      aiVisionPriorityBoost -
       globalExposurePenalty -
       recentCreatorPenalty +
       jitter;
 
-    if (sortBy === 'views') {
-      baseScore = Math.log10(Math.max(1, views)) * 30 - recentCreatorPenalty + jitter * 0.2;
-    } else if (sortBy === 'outlier_score') {
-      baseScore = outlier * 10 + outlierBoost - recentCreatorPenalty + jitter * 0.2;
-    } else if (sortBy === 'posted_at') {
-      baseScore =
-        (Number.isFinite(postedTs) ? postedTs / 1e9 : 0) - recentCreatorPenalty + jitter * 0.1;
-    } else if (sortBy === 'engagement_rate') {
-      baseScore = Number(reel.engagement_rate || 0) * 12 - recentCreatorPenalty + jitter * 0.2;
-    }
-
     let tasteScore = baseScore;
     if (hasActiveTaste) {
       const affinity = computeTasteAffinityScore(reel, tasteProfile, 28);
-      let effectiveBoost = sortBy === 'fresh_mix' ? affinity.totalBoost : affinity.totalBoost * 0.25;
+      let effectiveBoost = affinity.totalBoost;
       // Strict cap: positive taste boost never exceeds ~34% of combined score (max 30-35% cap)
       if (effectiveBoost > 0 && baseScore > 0) {
         effectiveBoost = Math.min(effectiveBoost, baseScore * 0.52);
@@ -356,15 +565,24 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       channel,
       creator,
       format,
+      isAiVisionFormat,
       baseScore,
       tasteScore,
       wasRecentCreator,
     };
   });
 
-  const byExploreScore = [...scored].sort((a, b) => b.baseScore - a.baseScore);
+  const compareScored = (a: ScoredCandidate, b: ScoredCandidate, useTaste: boolean): number => {
+    // When a specific format filter is active, strictly prioritize `ai_vision` verified reels ahead of `heuristic`
+    if (formatFilter !== 'all' && a.isAiVisionFormat !== b.isAiVisionFormat) {
+      return a.isAiVisionFormat ? -1 : 1;
+    }
+    return useTaste ? b.tasteScore - a.tasteScore : b.baseScore - a.baseScore;
+  };
+
+  const byExploreScore = [...scored].sort((a, b) => compareScored(a, b, false));
   const byTasteScore = hasActiveTaste
-    ? [...scored].sort((a, b) => b.tasteScore - a.tasteScore)
+    ? [...scored].sort((a, b) => compareScored(a, b, true))
     : byExploreScore;
 
   const creatorMatchExplorePool = byExploreScore.filter((c) => c.channel === 'creator_match');
@@ -389,7 +607,7 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   const selected: ScoredCandidate[] = [];
   const usedShortcodes = new Set<string>();
   const usedCreators = new Set<string>();
-  const formatCounts = new Map<VideoRadarFormatId, number>();
+  const formatCounts = new Map<VideoRadarStoredFormat, number>();
 
   const canPick = (
     cand: ScoredCandidate,
@@ -530,7 +748,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
 /**
  * Fast, indexed Supabase query against `public.global_reels` using `niche_clusters` GIN overlap
  * (gracefully falling back to `niche_tags` if an unmigrated DB lacks `niche_clusters`),
- * `language`, `is_low_craft = false`, `media_unavailable IS NOT TRUE`, and optional `video_format`.
+ * `language`, `is_low_craft = false`, `media_unavailable IS NOT TRUE`, strict `views >= minViews`,
+ * and strict canonical `video_format`.
  */
 async function queryIndexedRadarCandidates(params: {
   supabase: SupabaseClient | null;
@@ -540,12 +759,13 @@ async function queryIndexedRadarCandidates(params: {
   minViews?: number;
   postedWithinDays?: number;
   keyword?: string;
+  sortBy?: ReelsFeedSortBy;
   limit?: number;
 }): Promise<RadarScoutReelRow[]> {
   const { supabase, targetClusters, languageCode, formatFilter } = params;
   if (!supabase) return [];
 
-  const fetchLimit = Math.max(40, Math.min(180, params.limit ?? 140));
+  const fetchLimit = Math.max(40, Math.min(200, params.limit ?? 150));
   const minViews =
     typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews > 0
       ? Math.round(params.minViews)
@@ -555,7 +775,16 @@ async function queryIndexedRadarCandidates(params: {
       ? new Date(Date.now() - params.postedWithinDays * 24 * 60 * 60 * 1000).toISOString()
       : null;
 
-  // Attempt 1: Full V2 indexed query (`niche_clusters` GIN overlap + `language` + `is_low_craft` + `video_format`)
+  const dbOrderColumn =
+    params.sortBy === 'views'
+      ? 'views'
+      : params.sortBy === 'outlier_score'
+        ? 'outlier_score'
+        : params.sortBy === 'engagement_rate'
+          ? 'engagement_rate'
+          : 'posted_at';
+
+  // Attempt 1: Full V2 indexed query (`niche_clusters` GIN overlap + `language` + `is_low_craft` + `video_format` + `views`)
   try {
     let q = supabase
       .from('global_reels')
@@ -578,11 +807,16 @@ async function queryIndexedRadarCandidates(params: {
     }
 
     const { data, error } = await q
-      .order('posted_at', { ascending: false, nullsFirst: false })
+      .order(dbOrderColumn, { ascending: false, nullsFirst: false })
       .limit(fetchLimit);
 
     if (!error && Array.isArray(data)) {
-      return applyInMemoryKeywordFilter(data as RadarScoutReelRow[], params.keyword);
+      return applyStrictRadarFilters(data as RadarScoutReelRow[], {
+        minViews,
+        formatFilter,
+        postedWithinDays: params.postedWithinDays,
+        keyword: params.keyword,
+      });
     }
 
     // If V2 columns aren't migrated yet, fall back cleanly to legacy indexed columns
@@ -602,7 +836,7 @@ async function queryIndexedRadarCandidates(params: {
     );
   }
 
-  // Attempt 2: Legacy-schema-compatible fallback (`niche_tags` overlap, in-memory format check)
+  // Attempt 2: Legacy-schema-compatible fallback (`niche_tags` overlap + strict post-filter)
   try {
     let q = supabase
       .from('global_reels')
@@ -620,35 +854,26 @@ async function queryIndexedRadarCandidates(params: {
     }
 
     const { data, error } = await q
-      .order('posted_at', { ascending: false, nullsFirst: false })
+      .order(dbOrderColumn, { ascending: false, nullsFirst: false })
       .limit(fetchLimit);
 
     if (!error && Array.isArray(data)) {
-      const rows = (data as RadarScoutReelRow[]).filter((row) => {
-        if (row.is_low_craft === true) return false;
+      const langFiltered = (data as RadarScoutReelRow[]).filter((row) => {
         if (row.language && String(row.language).toLowerCase() !== languageCode) return false;
-        if (formatFilter !== 'all' && !reelMatchesVideoFormat(row, formatFilter)) return false;
         return true;
       });
-      return applyInMemoryKeywordFilter(rows, params.keyword);
+      return applyStrictRadarFilters(langFiltered, {
+        minViews,
+        formatFilter,
+        postedWithinDays: params.postedWithinDays,
+        keyword: params.keyword,
+      });
     }
   } catch {
     // Return empty so cold-start scout can populate
   }
 
   return [];
-}
-
-function applyInMemoryKeywordFilter(
-  rows: RadarScoutReelRow[],
-  keyword?: string
-): RadarScoutReelRow[] {
-  const kw = String(keyword || '').trim().toLowerCase();
-  if (!kw) return rows;
-  return rows.filter((r) => {
-    const hay = `${r.title || ''} ${r.caption || ''} ${r.creator_handle || ''}`.toLowerCase();
-    return hay.includes(kw);
-  });
 }
 
 async function incrementServeCountersAsync(
@@ -671,21 +896,32 @@ async function incrementServeCountersAsync(
 
 function sanitizeReelForClient(row: RadarScoutReelRow): GlobalReelRow {
   const fmt = classifyReelVideoFormat(row);
+  const storedFormat: VideoRadarStoredFormat =
+    row.video_format && row.video_format !== 'unclassified'
+      ? normalizeStoredVideoFormat(row.video_format)
+      : fmt.primaryFormat;
   return {
     ...row,
     thumb_proxy_url:
       row.thumb_proxy_url || `/api/reels/${encodeURIComponent(row.shortcode)}/thumb`,
-    video_format: row.video_format || fmt.primaryFormat,
+    video_format: storedFormat,
     video_format_secondary: row.video_format_secondary ?? fmt.secondaryFormat ?? null,
+    format_source: row.format_source === 'ai_vision' ? 'ai_vision' : fmt.formatSource,
+    format_confidence:
+      typeof row.format_confidence === 'number' && Number.isFinite(row.format_confidence)
+        ? row.format_confidence
+        : fmt.numericConfidence,
   };
 }
 
 /**
  * Primary VideoRadar V2 read path (handles Page 1, `load-more`, and `Try Fresh Pull`):
- * - Per-user+profile single-flight lock (zero cross-user lock collision).
- * - Fast indexed Supabase read + `user_seen_videos` exclusion (~150–400ms on warm pools).
- * - Strict hybrid sourcing ratio (max 40–45% `creator_match`, min 55–60% `open_discovery`),
- *   hard creator diversity cap (max 1 per handle per batch), and format balancing.
+ * - Per-user+profile+filter single-flight lock (zero cross-user or cross-filter lock collision).
+ * - Fast indexed Supabase read + `user_seen_videos` exclusion (<400ms on warm pools, ZERO synchronous Vertex AI calls).
+ * - Unbreakable strict filter enforcement (`minViews`, `videoFormat`, `postedWithinDays`, `keyword`)
+ *   with ZERO silent relaxation or off-filter padding.
+ * - Strict hybrid sourcing ratio (max 40–45% `creator_match`, min 55–60% `open_discovery`) on `fresh_mix`,
+ *   or exact descending sort on `views`, `outlier_score`, `posted_at`, `engagement_rate`.
  * - Non-blocking background replenishment via `radarScoutWorker` whenever unseen buffer < 25
  *   or either channel < 10.
  * - Bounded Wave 1 cold scout ONLY on true cold start (< 6 unseen reels) or explicit `freshPull`.
@@ -697,12 +933,21 @@ export async function serveVideoRadarV2Feed(
 ): Promise<VideoRadarV2FeedResult> {
   const scope = normalizeVideoRadarScope(params.scope);
   const formatFilter = normalizeVideoRadarFormat(params.formatFilter);
+  const minViews =
+    typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews > 0
+      ? Math.round(params.minViews)
+      : 0;
+  const sortBy: ReelsFeedSortBy = params.sortBy || 'fresh_mix';
   const freshPull = Boolean(params.freshPull);
   const lockKey = buildUserFeedLockKey({
     userId: params.userId,
     profileId: params.profileId,
     scope,
     formatFilter,
+    minViews,
+    sortBy,
+    postedWithinDays: params.postedWithinDays,
+    keyword: params.keyword,
     freshPull,
   });
 
@@ -712,7 +957,7 @@ export async function serveVideoRadarV2Feed(
   }
 
   const runPromise = executeServeVideoRadarV2Feed(
-    { ...params, scope, formatFilter, freshPull },
+    { ...params, scope, formatFilter, minViews, sortBy, freshPull },
     deps
   ).finally(() => {
     inFlightFeedByUserLock.delete(lockKey);
@@ -726,6 +971,8 @@ async function executeServeVideoRadarV2Feed(
   params: VideoRadarV2FeedParams & {
     scope: VideoRadarScope;
     formatFilter: VideoRadarFormatFilter;
+    minViews: number;
+    sortBy: ReelsFeedSortBy;
     freshPull: boolean;
   },
   deps?: RadarFeedRankerDependencies
@@ -736,6 +983,13 @@ async function executeServeVideoRadarV2Feed(
   const batchSize = Math.max(6, Math.min(24, Math.round(params.batchSize ?? V2_DEFAULT_BATCH_SIZE)));
   const currentPage = Math.max(1, Math.min(11, Math.round(params.page ?? 1)));
   const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient();
+
+  const strictFilterCriteria: StrictRadarFilterCriteria = {
+    minViews: params.minViews,
+    formatFilter: params.formatFilter,
+    postedWithinDays: params.postedWithinDays,
+    keyword: params.keyword,
+  };
 
   const plan: DnaRadarPlan = await resolveAndCacheDnaRadarPlan({
     userId,
@@ -764,6 +1018,7 @@ async function executeServeVideoRadarV2Feed(
       minViews: params.minViews,
       postedWithinDays: params.postedWithinDays,
       keyword: params.keyword,
+      sortBy: params.sortBy,
       limit: 150,
     }),
     loadUserSeenVideoIds({
@@ -779,7 +1034,9 @@ async function executeServeVideoRadarV2Feed(
   ]);
   const dbMs = Math.max(0, Math.round(performance.now() - dbStart));
 
-  const filterUnseen = (rows: RadarScoutReelRow[]): { unseen: RadarScoutReelRow[]; excludedCount: number } => {
+  const filterUnseen = (
+    rows: RadarScoutReelRow[]
+  ): { unseen: RadarScoutReelRow[]; excludedCount: number } => {
     const unseen: RadarScoutReelRow[] = [];
     const dedupe = new Set<string>();
     let excludedCount = 0;
@@ -798,7 +1055,8 @@ async function executeServeVideoRadarV2Feed(
     return { unseen, excludedCount };
   };
 
-  let { unseen: unseenCandidates, excludedCount: excludedSeenCount } = filterUnseen(rawCandidates);
+  const strictDbCandidates = applyStrictRadarFilters(rawCandidates, strictFilterCriteria);
+  let { unseen: unseenCandidates, excludedCount: excludedSeenCount } = filterUnseen(strictDbCandidates);
 
   // Step 2: Decide between instant DB read vs. bounded Wave 1 cold scout (ONLY if < 6 unseen or explicit freshPull)
   let coldScoutMs = 0;
@@ -832,27 +1090,37 @@ async function executeServeVideoRadarV2Feed(
     if (coldScoutResult.error) warning = coldScoutResult.error;
 
     if (coldScoutResult.savedReels.length > 0) {
-      const merged = filterUnseen([...coldScoutResult.savedReels, ...unseenCandidates]);
-      unseenCandidates = merged.unseen;
-      excludedSeenCount += merged.excludedCount;
+      // CRITICAL: Apply the exact same strict filter criteria to live cold-scout results so
+      // low-view or off-format scraped reels can NEVER bypass filters or pad the batch!
+      const strictColdReels = applyStrictRadarFilters(
+        coldScoutResult.savedReels,
+        strictFilterCriteria
+      );
+      if (strictColdReels.length > 0) {
+        const merged = filterUnseen([...strictColdReels, ...unseenCandidates]);
+        unseenCandidates = merged.unseen;
+        excludedSeenCount += merged.excludedCount;
+      }
     }
 
     // NEVER silently return HTTP 200 with [] when ScrapeCreators hit 429 or key exhaustion!
     if (unseenCandidates.length === 0) {
       if (rateLimited) {
         throw new AllScrapeCreatorsKeysRateLimitedError(
-          warning || 'All ScrapeCreators API keys are temporarily rate limited. Please wait a moment and try again.'
+          warning ||
+            'All ScrapeCreators API keys are temporarily rate limited. Please wait a moment and try again.'
         );
       }
       if (keysExhausted) {
         throw new AllScrapeCreatorsKeysExhaustedError(
-          warning || 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
+          warning ||
+            'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
         );
       }
     }
   }
 
-  // Step 3: Hybrid mix & diversity re-ranking
+  // Step 3: Hybrid mix & diversity re-ranking (or exact metric sort)
   const rankStart = performance.now();
   const recentKey = `${userId || 'anon'}:${profileId}:${params.scope}`;
   const recentCreators = touchBoundedMapEntry(recentCreatorsByUserScope, recentKey) || [];
@@ -870,7 +1138,9 @@ async function executeServeVideoRadarV2Feed(
   });
   const rankMs = Math.max(0, Math.round(performance.now() - rankStart));
 
-  const selectedReels = ranked.selected.map(sanitizeReelForClient);
+  // Hard final assertion: guarantee ZERO reels violating minViews / videoFormat / postedWithinDays / keyword ever leave the server
+  const strictlyVerifiedSelected = applyStrictRadarFilters(ranked.selected, strictFilterCriteria);
+  const selectedReels = strictlyVerifiedSelected.map(sanitizeReelForClient);
   const remainingUnseenBuffer = Math.max(0, unseenCandidates.length - selectedReels.length);
 
   // Update bounded recent-creator window for next batch diversity
@@ -891,7 +1161,7 @@ async function executeServeVideoRadarV2Feed(
       supabase,
       awaitDb: Boolean(deps?.awaitSeenWrite),
     });
-    void incrementServeCountersAsync(supabase, ranked.selected).catch(() => undefined);
+    void incrementServeCountersAsync(supabase, strictlyVerifiedSelected).catch(() => undefined);
     if (!deps?.skipR2Mirror) {
       enqueueReelsForBackgroundR2Mirror(selectedReels, {
         maxItems: Math.min(12, selectedReels.length),
@@ -927,21 +1197,41 @@ async function executeServeVideoRadarV2Feed(
     backgroundScoutTriggered = bgRes.triggered;
   }
 
+  const filterEmptyReason =
+    selectedReels.length === 0
+      ? buildFilterEmptyReason({
+          formatFilter: params.formatFilter,
+          minViews: params.minViews,
+          postedWithinDays: params.postedWithinDays,
+          keyword: params.keyword,
+          backgroundScoutTriggered,
+        })
+      : null;
+
   const totalMs = Math.max(0, Math.round(performance.now() - totalStart));
-  const freshLiveNewCount = coldScoutResult ? coldScoutResult.savedReels.length : 0;
-  const dbRecycledCount = Math.max(0, selectedReels.length - Math.min(selectedReels.length, freshLiveNewCount));
+  const freshLiveNewCount = coldScoutResult
+    ? applyStrictRadarFilters(coldScoutResult.savedReels, strictFilterCriteria).length
+    : 0;
+  const dbRecycledCount = Math.max(
+    0,
+    selectedReels.length - Math.min(selectedReels.length, freshLiveNewCount)
+  );
   const dbRatioPercent =
     selectedReels.length > 0 ? Math.round((dbRecycledCount / selectedReels.length) * 100) : 0;
 
   return {
     reels: selectedReels,
     total: unseenCandidates.length,
-    hasMore: !keysExhausted && (remainingUnseenBuffer > 0 || backgroundScoutTriggered || selectedReels.length > 0),
+    hasMore:
+      !keysExhausted &&
+      selectedReels.length > 0 &&
+      (remainingUnseenBuffer > 0 || backgroundScoutTriggered || selectedReels.length >= batchSize),
     nextPage: currentPage >= 11 ? 1 : currentPage + 1,
     unseenRemaining: remainingUnseenBuffer,
     coldStartSeeding: coldStartSeeding && selectedReels.length === 0,
     keysExhausted,
     rateLimited,
+    ...(filterEmptyReason ? { filterEmptyReason } : {}),
     plan: {
       dnaSignature: plan.dnaSignature,
       primaryNiche: plan.primaryNiche,
@@ -994,6 +1284,7 @@ async function executeServeVideoRadarV2Feed(
       filteredMemeSpamCount: coldScoutResult?.filteredMemeSpamCount ?? 0,
       firstSlotSource: coldScoutResult && freshLiveNewCount > 0 ? 'live_new' : 'db_fallback',
       queriesUsed: coldScoutResult?.queriesUsed ?? [],
+      ...(filterEmptyReason ? { filterEmptyReason } : {}),
     },
     ...(warning ? { warning } : {}),
   };

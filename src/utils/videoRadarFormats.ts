@@ -11,7 +11,13 @@ export type VideoRadarFormatId =
   | 'skit_character'
   | 'before_after';
 
+export type VideoRadarStoredFormat = VideoRadarFormatId | 'unclassified';
+
 export type VideoRadarFormatFilter = 'all' | VideoRadarFormatId;
+
+export type VideoRadarFormatSource = 'ai_vision' | 'heuristic';
+
+export const MIN_STRICT_HEURISTIC_FORMAT_CONFIDENCE = 0.55;
 
 export interface VideoRadarFormatMeta {
   id: VideoRadarFormatId;
@@ -28,7 +34,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Talking Head',
     shortLabel: 'Talking Head',
     description: 'Direct-to-camera commentary, hot takes, and spoken hooks',
-    queryModifiers: ['heres why', 'nobody talks about', 'unpopular opinion', 'stop doing this', 'the truth about'],
+    queryModifiers: ['direct to camera', 'unpopular opinion', 'hot take', 'stop doing this', 'truth about'],
     badgeClass: 'border-sky-400/35 bg-sky-500/12 text-sky-200',
   },
   {
@@ -44,7 +50,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Voiceover + B-Roll',
     shortLabel: 'Voiceover + B-Roll',
     description: 'Narrated voiceover layered over dynamic lifestyle or process footage',
-    queryModifiers: ['behind the scenes', 'things nobody tells you', 'note to self', 'creative process', 'quiet mornings'],
+    queryModifiers: ['behind the craft', 'how i shoot', 'note to self', 'creative process', 'quiet mornings'],
     badgeClass: 'border-violet-400/35 bg-violet-500/12 text-violet-200',
   },
   {
@@ -122,75 +128,142 @@ export const VIDEO_RADAR_FORMAT_BY_ID: Record<VideoRadarFormatId, VideoRadarForm
     {} as Record<VideoRadarFormatId, VideoRadarFormatMeta>
   );
 
-const FORMAT_ID_SET = new Set<string>(VIDEO_RADAR_FORMATS.map((f) => f.id));
+export const CANONICAL_VIDEO_RADAR_FORMAT_IDS: readonly VideoRadarFormatId[] =
+  VIDEO_RADAR_FORMATS.map((f) => f.id);
+
+const FORMAT_ID_SET = new Set<string>(CANONICAL_VIDEO_RADAR_FORMAT_IDS);
+
+function toFormatLookupKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/\bb[\s-]+roll\b/g, 'broll')
+    .replace(/\bmini[\s-]+doc(?:umentary)?\b/g, 'minidoc')
+    .replace(/\bsplit[\s-]+screen\b/g, 'split_screen')
+    .replace(/\bday[\s-]+in[\s-]+(?:the[\s-]+)?life\b/g, 'day_in_life')
+    .replace(/[&+/\\|—–-]+/g, '_')
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
 
 const FORMAT_ALIAS_MAP: Record<string, VideoRadarFormatId> = {
+  // talking_head
   talking_head: 'talking_head',
-  'talking-head': 'talking_head',
   talkinghead: 'talking_head',
+  direct_to_camera: 'talking_head',
+  face_to_camera: 'talking_head',
+  // cinematic_broll
   cinematic_broll: 'cinematic_broll',
-  'cinematic-broll': 'cinematic_broll',
+  cinematic_broll_visual_montage: 'cinematic_broll',
+  cinematic_visual_montage: 'cinematic_broll',
+  visual_montage: 'cinematic_broll',
   cinematic: 'cinematic_broll',
   broll: 'cinematic_broll',
+  music_broll: 'cinematic_broll',
+  // voiceover_broll
   voiceover_broll: 'voiceover_broll',
-  'voiceover-broll': 'voiceover_broll',
+  voice_over_broll: 'voiceover_broll',
+  vo_broll: 'voiceover_broll',
   voiceover: 'voiceover_broll',
+  voice_over: 'voiceover_broll',
+  // storytelling_minidoc
   storytelling_minidoc: 'storytelling_minidoc',
-  'storytelling-minidoc': 'storytelling_minidoc',
   storytelling: 'storytelling_minidoc',
   minidoc: 'storytelling_minidoc',
+  documentary: 'storytelling_minidoc',
+  // tutorial_breakdown
   tutorial_breakdown: 'tutorial_breakdown',
-  'tutorial-breakdown': 'tutorial_breakdown',
   tutorial: 'tutorial_breakdown',
   breakdown: 'tutorial_breakdown',
+  how_to: 'tutorial_breakdown',
+  walkthrough: 'tutorial_breakdown',
+  // pov_day_in_life
   pov_day_in_life: 'pov_day_in_life',
-  'pov-day-in-life': 'pov_day_in_life',
+  pov_day_in_the_life: 'pov_day_in_life',
   pov: 'pov_day_in_life',
   day_in_life: 'pov_day_in_life',
+  day_in_the_life: 'pov_day_in_life',
+  vlog: 'pov_day_in_life',
+  // split_screen_comparison
   split_screen_comparison: 'split_screen_comparison',
-  'split-screen-comparison': 'split_screen_comparison',
+  split_screen_reaction_comparison: 'split_screen_comparison',
+  split_screen_vs: 'split_screen_comparison',
   split_screen: 'split_screen_comparison',
+  splitscreen: 'split_screen_comparison',
   comparison: 'split_screen_comparison',
   reaction: 'split_screen_comparison',
+  // street_interview
   street_interview: 'street_interview',
-  'street-interview': 'street_interview',
+  street_interview_conversation: 'street_interview',
   interview: 'street_interview',
+  podcast_clip: 'street_interview',
+  // listicle_tips
   listicle_tips: 'listicle_tips',
-  'listicle-tips': 'listicle_tips',
+  listicle_rapid_tips: 'listicle_tips',
   listicle: 'listicle_tips',
+  rapid_tips: 'listicle_tips',
   tips: 'listicle_tips',
+  // skit_character
   skit_character: 'skit_character',
-  'skit-character': 'skit_character',
+  skit_character_hook: 'skit_character',
   skit: 'skit_character',
   comedy: 'skit_character',
+  character: 'skit_character',
+  // before_after
   before_after: 'before_after',
-  'before-after': 'before_after',
+  before_and_after: 'before_after',
+  before_after_transformation: 'before_after',
+  before_and_after_transformation: 'before_after',
   transformation: 'before_after',
 };
 
+/**
+ * Normalizes any frontend display label, short alias, or canonical slug into a
+ * canonical `VideoRadarFormatFilter` (`'all' | VideoRadarFormatId`).
+ * Handles `"Talking Head"`, `"Cinematic B-Roll"`, `"Voiceover + B-Roll"`,
+ * `"POV / Day-in-Life"`, `"Before & After"`, etc. deterministically.
+ */
 export function normalizeVideoRadarFormat(raw: unknown): VideoRadarFormatFilter {
   if (typeof raw !== 'string') return 'all';
-  const cleaned = raw.trim().toLowerCase().replace(/\s+/g, '_');
-  if (!cleaned || cleaned === 'all' || cleaned === 'all_formats') return 'all';
-  if (FORMAT_ID_SET.has(cleaned)) return cleaned as VideoRadarFormatId;
-  return FORMAT_ALIAS_MAP[cleaned] || 'all';
+  const key = toFormatLookupKey(raw);
+  if (!key || key === 'all' || key === 'all_formats' || key === 'unclassified' || key === 'unknown') {
+    return 'all';
+  }
+  if (FORMAT_ID_SET.has(key)) return key as VideoRadarFormatId;
+  return FORMAT_ALIAS_MAP[key] || 'all';
 }
 
-export function getVideoRadarFormatMeta(id: VideoRadarFormatId | string | null | undefined): VideoRadarFormatMeta | null {
+/**
+ * Normalizes any stored DB / classifier format string into a canonical
+ * `VideoRadarStoredFormat` (`VideoRadarFormatId | 'unclassified'`).
+ */
+export function normalizeStoredVideoFormat(raw: unknown): VideoRadarStoredFormat {
+  const norm = normalizeVideoRadarFormat(raw);
+  return norm === 'all' ? 'unclassified' : norm;
+}
+
+export function getVideoRadarFormatMeta(
+  id: VideoRadarStoredFormat | string | null | undefined
+): VideoRadarFormatMeta | null {
   const normalized = normalizeVideoRadarFormat(id);
   if (normalized === 'all') return null;
   return VIDEO_RADAR_FORMAT_BY_ID[normalized] || null;
 }
 
 export interface VideoFormatClassification {
-  primaryFormat: VideoRadarFormatId;
+  primaryFormat: VideoRadarStoredFormat;
   secondaryFormat?: VideoRadarFormatId;
-  confidence: 'cached' | 'high' | 'medium' | 'fallback';
+  confidence: 'cached' | 'high' | 'medium' | 'fallback' | 'unclassified';
+  numericConfidence: number;
+  formatSource: VideoRadarFormatSource;
 }
 
 export interface ClassifiableReelLike {
   video_format?: string | null;
   video_format_secondary?: string | null;
+  format_source?: VideoRadarFormatSource | string | null;
+  format_confidence?: number | null;
   title?: string | null;
   caption?: string | null;
   transcript?: string | null;
@@ -198,10 +271,20 @@ export interface ClassifiableReelLike {
   trend_keywords?: string[] | null;
   niche_key?: string | null;
   ai_breakdown?: unknown;
+  audio_title?: string | null;
+  audio_artist?: string | null;
+  audio_is_original?: boolean | null;
+  duration_sec?: number | null;
 }
 
 const CACHED_PRIMARY_PREFIX = 'fmt:';
 const CACHED_SECONDARY_PREFIX = 'fmt2:';
+
+function clampConfidence(value: unknown, fallback: number): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(0, Math.min(1, Math.round(num * 100) / 100));
+}
 
 export function extractCachedFormatsFromTags(
   tags?: string[] | null
@@ -224,7 +307,7 @@ export function extractCachedFormatsFromTags(
 
 /**
  * Persists classified format tags inside `search_tags` (`fmt:<primary>`, `fmt2:<secondary>`)
- * so Supabase caches video format classifications automatically with zero SQL schema changes.
+ * so Supabase caches video format classifications automatically alongside column metadata.
  */
 export function attachCachedFormatsToSearchTags(
   existingTags: string[] | null | undefined,
@@ -232,9 +315,15 @@ export function attachCachedFormatsToSearchTags(
 ): string[] {
   const cleaned = (Array.isArray(existingTags) ? existingTags : []).filter((tag) => {
     const lower = String(tag || '').trim().toLowerCase();
-    return lower.length > 0 && !lower.startsWith(CACHED_PRIMARY_PREFIX) && !lower.startsWith(CACHED_SECONDARY_PREFIX);
+    return (
+      lower.length > 0 &&
+      !lower.startsWith(CACHED_PRIMARY_PREFIX) &&
+      !lower.startsWith(CACHED_SECONDARY_PREFIX)
+    );
   });
-  cleaned.push(`${CACHED_PRIMARY_PREFIX}${classification.primaryFormat}`);
+  if (classification.primaryFormat && classification.primaryFormat !== 'unclassified') {
+    cleaned.push(`${CACHED_PRIMARY_PREFIX}${classification.primaryFormat}`);
+  }
   if (
     classification.secondaryFormat &&
     classification.secondaryFormat !== classification.primaryFormat
@@ -258,8 +347,9 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
       /\braw\s*(?:vs\.?|to|->)\s*(?:final|edited|graded)\b/i,
       /\btransformation\b|\bglow[\s-]?up\b|\bmakeover\b|\bday\s*1\s*(?:vs\.?|to)\s*day\s*\d+/i,
       /\bwait\s+for\s+the\s+(?:result|after|end|final)\b/i,
+      /\bunedited\s*(?:vs\.?|to)\s*edited\b|\blog\s*(?:vs\.?|to)\s*graded\b/i,
     ],
-    medium: [/\bafter\s+vs\b|\bunedited\b|\bcolor\s+grade\s+reveal\b|\bturned\s+this\s+into\b/i],
+    medium: [/\bafter\s+vs\b|\bunedited\b|\braw\s+footage\b|\bcolor\s+grade\s+reveal\b|\bturned\s+this\s+into\b/i],
   },
   {
     format: 'street_interview',
@@ -268,7 +358,7 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
       /\bpodcast\s+clip\b|\binterview(?:ing)?\s+(?:a|an|the|strangers|founders|people)\b/i,
       /\bmic(?:'d)?\s+up\b|\bpublic\s+interview\b|\bwhat\s+do\s+you\s+do\s+for\s+a\s+living\b|\bstrangers\s+answer\b/i,
     ],
-    medium: [/\bconversation\s+with\b|\basked\s+\d+\s+people\b|\bq\s*&\s*a\b|\bpodcast\b|\bhonest\s+advice\b/i],
+    medium: [/\bconversation\s+with\b|\basked\s+\d+\s+people\b|\bq\s*&\s*a\b|\bpodcast\b/i],
   },
   {
     format: 'split_screen_comparison',
@@ -277,7 +367,7 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
       /\bexpectation\s+vs\.?\s+reality\b|\bbeginner\s+vs\.?\s+(?:pro|expert)\b|\bamateur\s+vs\.?\s+pro\b/i,
       /\b\$\d+\s+vs\.?\s+\$\d+\b|\bcheap\s+vs\.?\s+expensive\b|\breact(?:ing|ion)\s+to\b|\bbefore\s+vs\.?\s+now\b/i,
     ],
-    medium: [/\bvs\.?\b|\bcompared\s+to\b|\bcomparison\b|\bduet\b|\bstitch\b|\byou\s+vs\.?\s+them\b/i],
+    medium: [/\bcompared\s+to\b|\bcomparison\b|\bduet\b|\bstitch\b|\byou\s+vs\.?\s+them\b/i],
   },
   {
     format: 'pov_day_in_life',
@@ -286,7 +376,7 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
       /\bday\s+in\s+(?:my|the)\s+life\b|\bspend\s+(?:the|a)\s+(?:day|morning|evening)\s+with\s+me\b/i,
       /\bmini\s+vlog\b|\bmorning\s+routine\b|\bnight\s+routine\b|\ba\s+realistic\s+(?:day|routine)\b/i,
     ],
-    medium: [/\bvlog\b|\broutine\b|\bcome\s+with\s+me\b|\bget\s+ready\s+with\s+me\b|\bgrwm\b|\bspend\s+the\s+day\b/i],
+    medium: [/\bvlog\b|\bcome\s+with\s+me\b|\bget\s+ready\s+with\s+me\b|\bgrwm\b|\bspend\s+the\s+day\b/i],
   },
   {
     format: 'skit_character',
@@ -296,7 +386,7 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
       /\bme\s*:\s*.*(?:client|boss|friend|brain|therapist)\s*:/i,
       /\bact(?:ing|ed)\s+out\b|\bcharacter\s+hook\b|\bevery\s+creator\s+knows\b/i,
     ],
-    medium: [/\bfunny\b|\bcomedy\b|\brelatable\b|\bmeme\b|\bme\s+(?:trying\s+to|explaining)\b|\blol\b|\bnobody\s+else\s+thinks\b/i],
+    medium: [/\bme\s+(?:trying\s+to|explaining)\b|\bcomedy\b/i],
   },
   {
     format: 'listicle_tips',
@@ -305,7 +395,7 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
       /\btop\s+(?:[3-9]|10)\b|\bstop\s+doing\s+these\s+\d+\b|\bthings\s+i\s+wish\b|\brules\s+i\s+live\s+by\b/i,
       /\brapid\s+tips\b|\bchecklist\b/i,
     ],
-    medium: [/\bnumber\s+one\b|\bnumber\s+1\b|\bfirst(?:ly)?,.*second(?:ly)?\b|\bmistakes\s+to\s+avoid\b|\bdaily\s+habits\b/i],
+    medium: [/\bnumber\s+one\b|\bnumber\s+1\b|\bfirst(?:ly)?,.*second(?:ly)?\b|\bmistakes\s+to\s+avoid\b/i],
   },
   {
     format: 'tutorial_breakdown',
@@ -313,8 +403,9 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
       /\btutorial\b|\bhow\s+to\s+[a-z]+\b|\bstep[\s-]?by[\s-]?step\b|\bwalkthrough\b/i,
       /\bbreakdown\b|\bworkflow\b|\bsettings?\s+(?:i\s+use|for)\b|\bhere'?s\s+how\s+(?:i|to)\b|\bsecret\s+trick\b/i,
       /\bdavinci\s+resolve\b|\bpremiere\s+pro\b|\bcapcut\b|\bafter\s+effects\b|\bblender\b|\bfigma\b/i,
+      /\blighting\s+breakdown\b|\bcamera\s+settings?\b|\bediting\s+tutorial\b/i,
     ],
-    medium: [/\bguide\b|\bsetup\b|\btips?\s+for\b|\bmasterclass\b|\blearn\s+how\b|\btechnique\b|\bmethod\b/i],
+    medium: [/\bguide\b|\btips?\s+for\b|\bmasterclass\b|\blearn\s+how\b|\btechnique\b/i],
   },
   {
     format: 'storytelling_minidoc',
@@ -324,15 +415,15 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
       /\bthe\s+(?:untold|real|crazy|wild|dark)\s+story\b|\bonce\s+upon\b|\bback\s+in\s+20\d\d\b/i,
       /\bdocumentary\b|\bstory\s+arc\b|\bplot\s+twist\b/i,
     ],
-    medium: [/\bstory\b|\bjourney\b|\bhow\s+i\s+(?:went|built|quit|started)\b|\bhistory\s+of\b|\bchapter\b/i],
+    medium: [/\bstory\b|\bjourney\b|\bhow\s+i\s+(?:went|built|quit|started)\b|\bhistory\s+of\b/i],
   },
   {
     format: 'voiceover_broll',
     strong: [
       /\bvoice[\s-]?over\b|\bnarrat(?:ed|ion)\b|\bvisual\s+essay\b|\bvo\s*\+\s*b[\s-]?roll\b/i,
-      /\bbehind\s+the\s+scenes\b|\bbts\b|\bprocess\s+video\b|\bmaking\s+of\b|\bnote\s+to\s+self\b|\bthings\s+nobody\s+tells\s+you\b/i,
+      /\bcommentary\s+over\b/i,
     ],
-    medium: [/\bwhile\s+i\s+(?:film|edit|cook|work|build|paint|shoot)\b|\bcommentary\s+over\b|\bsilent\s+film\b|\bcreative\s+process\b|\bquiet\s+mornings\b/i],
+    medium: [/\bwhile\s+i\s+(?:film|edit|cook|work|build|paint|shoot)\b|\bnote\s+to\s+self\b/i],
   },
   {
     format: 'cinematic_broll',
@@ -340,48 +431,106 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
       /\bcinematic\s+(?:b[\s-]?roll|montage|reel|shots?|sequence|footage|transitions?)\b/i,
       /\bvisual\s+montage\b|\baesthetic\s+(?:reel|shots?|edits?|vibes?)\b|\bcolor\s+grad(?:e|ing)\b/i,
       /\bspeed\s+ramp\b|\bmatch\s+cut\b|\bfpv\b|\bdrone\s+shots?\b|\bshot\s+on\s+(?:sony|fx3|red|arri|iphone|canon|fuji)\b|\bbehind\s+the\s+lens\b|\bmoody\s+edit\b/i,
+      /\bbehind\s+the\s+scenes\b|\bbts\b|\blighting\s+setup\b|\bcamera\s+setup\b|\bgear\s+setup\b|\bset\s+design\b|\bon\s+set\b/i,
+      /\bslow[\s-]?mo(?:tion)?\b|\btimelapse\b|\btime[\s-]?lapse\b|\bhyper[\s-]?lapse\b|\bb[\s-]?roll\b|\braw\s+footage\b|\bmaking\s+of\b/i,
     ],
-    medium: [/\bcinematic\b|\bb[\s-]?roll\b|\bfilmmak(?:er|ing)\b|\bvideograph(?:y|er)\b|\blut\b|\bcinematography\b|\bvisuals?\b/i],
+    medium: [/\bcinematic\b|\bfilmmak(?:er|ing)\b|\bvideograph(?:y|er)\b|\blut\b|\bcinematography\b|\bvisuals?\b|\bprocess\s+video\b|\bfilm\s+set\b/i],
   },
   {
     format: 'talking_head',
     strong: [
-      /\btalking[\s-]?head\b|\bdirect[\s-]?to[\s-]?camera\b|\bunpopular\s+opinion\b|\bhot\s+take\b/i,
-      /\bhere'?s\s+why\b|\bheres\s+why\b|\bnobody\s+talks\s+about\b|\bthe\s+truth\s+about\b|\bstop\s+(?:believing|doing\s+this)\b/i,
-      /\blet'?s\s+talk\s+about\b|\bhard\s+truth\b|\bexplained\b|\bmy\s+honest\s+take\b/i,
+      /\btalking[\s-]?head\b|\bdirect[\s-]?to[\s-]?camera\b|\bface[\s-]?to[\s-]?camera\b/i,
+      /\bsit[\s-]?down\s+(?:video|chat|talk)\b|\bmonologue\b|\bcamera\s+rant\b/i,
     ],
-    medium: [/\badvice\b|\bopinion\b|\bpsychology\b|\bmindset\b|\bwhy\s+most\s+people\b|\bsecret\s+to\b/i],
+    medium: [
+      /\bunpopular\s+opinion\b|\bhot\s+take\b|\bmy\s+honest\s+take\b|\blet'?s\s+talk\s+about\b/i,
+    ],
   },
 ];
 
-/**
- * Fast, deterministic video format classifier over caption, transcript, title,
- * AI breakdown, and search/trend tags. Uses cached `video_format` or `fmt:` tags
- * immediately if already present.
- */
-export function classifyReelVideoFormat(reel: ClassifiableReelLike): VideoFormatClassification {
-  const explicitPrimary = normalizeVideoRadarFormat(reel.video_format);
-  const explicitSecondary = normalizeVideoRadarFormat(reel.video_format_secondary);
-  if (explicitPrimary !== 'all') {
-    return {
-      primaryFormat: explicitPrimary,
-      ...(explicitSecondary !== 'all' && explicitSecondary !== explicitPrimary
-        ? { secondaryFormat: explicitSecondary }
-        : {}),
-      confidence: 'cached',
-    };
-  }
+const EXPLICIT_VISUAL_OR_BTS_RE =
+  /\b(b[\s-]?roll|bts|behind\s+the\s+scenes|behind\s+the\s+lens|lighting\s+setup|camera\s+setup|gear\s+setup|color\s+grad(?:e|ing)|moody\s+edit|speed\s+ramp|slow[\s-]?mo|timelapse|montage|cinematic|raw\s+footage|unedited|shot\s+on\s+(?:sony|fx3|red|arri|iphone|canon|fuji)|on\s+set|studio\s+tour|aesthetic\s+(?:shots?|edits?|vibes?))\b/i;
 
-  const cachedFromTags = extractCachedFormatsFromTags(reel.search_tags);
-  if (cachedFromTags.primaryFormat) {
-    return {
-      primaryFormat: cachedFromTags.primaryFormat,
-      ...(cachedFromTags.secondaryFormat &&
-      cachedFromTags.secondaryFormat !== cachedFromTags.primaryFormat
-        ? { secondaryFormat: cachedFromTags.secondaryFormat }
-        : {}),
-      confidence: 'cached',
-    };
+const EXPLICIT_TALKING_HEAD_RE =
+  /\b(talking[\s-]?head|direct[\s-]?to[\s-]?camera|face[\s-]?to[\s-]?camera|sit[\s-]?down\s+(?:video|chat|talk)|monologue|camera\s+rant)\b/i;
+
+const EXPLICIT_VOICEOVER_RE = /\b(voice[\s-]?over|narrat(?:ed|ion)|visual\s+essay|vo\s*\+\s*b[\s-]?roll|commentary\s+over)\b/i;
+
+const NON_ORIGINAL_MUSIC_TITLE_RE =
+  /\b(remix|sped\s+up|slowed|reverb|instrumental|lofi|lo-fi|beats?|soundtrack|ost|piano\s+cover|acoustic\s+cover|feat\.|ft\.|radio\s+edit|type\s+beat|phonk|synthwave)\b/i;
+
+function isLikelyLicensedMusicAudio(reel: ClassifiableReelLike): boolean {
+  if (reel.audio_is_original === false) return true;
+  if (reel.audio_is_original === true) return false;
+  const title = String(reel.audio_title || '').trim();
+  const artist = String(reel.audio_artist || '').trim();
+  if (!title && !artist) return false;
+  if (/^original\s+audio/i.test(title)) return false;
+  if (artist && !/^original/i.test(artist)) return true;
+  return NON_ORIGINAL_MUSIC_TITLE_RE.test(title);
+}
+
+/**
+ * Tier A — Fast, deterministic video format classifier over audio metadata, caption,
+ * transcript, title, AI breakdown, and tags.
+ *
+ * Key accuracy invariants:
+ * 1. Preserves verified `format_source === 'ai_vision'` labels immediately.
+ * 2. NEVER defaults unknown/ambiguous reels to `'talking_head'` — returns `'unclassified'`.
+ * 3. Uses audio metadata (`audio_is_original === false` / music track) + BTS/B-roll cues
+ *    to prevent pure B-roll + music or BTS clips from ever being mislabeled as `talking_head`.
+ * 4. Stops weak first-person caption phrases (`I`, `my`, `you`, `realised`, `advice`, `mindset`)
+ *    from classifying silent/music B-roll as `talking_head`.
+ */
+export function classifyReelVideoFormat(
+  reel: ClassifiableReelLike,
+  options?: { ignoreCachedFormat?: boolean }
+): VideoFormatClassification {
+  const rawSource: VideoRadarFormatSource =
+    reel.format_source === 'ai_vision' ? 'ai_vision' : 'heuristic';
+
+  if (!options?.ignoreCachedFormat) {
+    const rawStored = typeof reel.video_format === 'string' ? reel.video_format.trim().toLowerCase() : '';
+    if (rawStored === 'unclassified') {
+      return {
+        primaryFormat: 'unclassified',
+        confidence: 'unclassified',
+        numericConfidence: clampConfidence(reel.format_confidence, 0.2),
+        formatSource: rawSource,
+      };
+    }
+
+    const explicitPrimary = normalizeVideoRadarFormat(reel.video_format);
+    const explicitSecondary = normalizeVideoRadarFormat(reel.video_format_secondary);
+    if (explicitPrimary !== 'all') {
+      const numericConfidence = clampConfidence(
+        reel.format_confidence,
+        rawSource === 'ai_vision' ? 0.9 : 0.72
+      );
+      return {
+        primaryFormat: explicitPrimary,
+        ...(explicitSecondary !== 'all' && explicitSecondary !== explicitPrimary
+          ? { secondaryFormat: explicitSecondary }
+          : {}),
+        confidence: 'cached',
+        numericConfidence,
+        formatSource: rawSource,
+      };
+    }
+
+    const cachedFromTags = extractCachedFormatsFromTags(reel.search_tags);
+    if (cachedFromTags.primaryFormat) {
+      return {
+        primaryFormat: cachedFromTags.primaryFormat,
+        ...(cachedFromTags.secondaryFormat &&
+        cachedFromTags.secondaryFormat !== cachedFromTags.primaryFormat
+          ? { secondaryFormat: cachedFromTags.secondaryFormat }
+          : {}),
+        confidence: 'cached',
+        numericConfidence: clampConfidence(reel.format_confidence, 0.65),
+        formatSource: rawSource,
+      };
+    }
   }
 
   const titleText = String(reel.title || '').trim();
@@ -390,7 +539,9 @@ export function classifyReelVideoFormat(reel: ClassifiableReelLike): VideoFormat
   const tagsText = [
     ...(Array.isArray(reel.search_tags) ? reel.search_tags : []),
     ...(Array.isArray(reel.trend_keywords) ? reel.trend_keywords : []),
-  ].join(' ');
+  ]
+    .filter((tag) => !String(tag || '').trim().toLowerCase().startsWith('fmt'))
+    .join(' ');
   let breakdownText = '';
   if (typeof reel.ai_breakdown === 'string') {
     breakdownText = reel.ai_breakdown;
@@ -411,6 +562,12 @@ export function classifyReelVideoFormat(reel: ClassifiableReelLike): VideoFormat
   }
 
   const combined = `${titleText}\n${captionText}\n${transcriptText}\n${tagsText}\n${breakdownText}`;
+  const transcriptWords = transcriptText.split(/\s+/).filter(Boolean).length;
+  const isMusicTrack = isLikelyLicensedMusicAudio(reel);
+  const hasVisualOrBtsSignals = EXPLICIT_VISUAL_OR_BTS_RE.test(combined);
+  const hasExplicitTalkingHead = EXPLICIT_TALKING_HEAD_RE.test(combined);
+  const hasExplicitVoiceover = EXPLICIT_VOICEOVER_RE.test(combined);
+
   const scores = new Map<VideoRadarFormatId, number>();
 
   for (const rule of FORMAT_RULES) {
@@ -430,50 +587,136 @@ export function classifyReelVideoFormat(reel: ClassifiableReelLike): VideoFormat
     }
   }
 
-  // Structural speech/visual heuristics when text keywords are subtle:
-  const transcriptWords = transcriptText.split(/\s+/).filter(Boolean).length;
-  const hasVisualBrollSignals =
-    /\b(b-?roll|cinematic|shot|lighting|montage|color\s*grad|aesthetic|camera|lens|visual)\b/i.test(
-      combined
-    );
-  if (transcriptWords >= 28) {
-    if (hasVisualBrollSignals) {
-      scores.set('voiceover_broll', (scores.get('voiceover_broll') || 0) + 3);
-    } else {
-      scores.set('talking_head', (scores.get('talking_head') || 0) + 3);
+  // Audio & speech structural cues:
+  // 1. Licensed/trending music without a spoken transcript strongly favors visual formats & blocks talking_head
+  if (isMusicTrack && transcriptWords < 12 && !hasExplicitTalkingHead) {
+    scores.delete('talking_head');
+    if (!hasExplicitVoiceover) {
+      scores.delete('voiceover_broll');
     }
-  } else if (transcriptWords === 0 && hasVisualBrollSignals) {
-    scores.set('cinematic_broll', (scores.get('cinematic_broll') || 0) + 3);
+    if (hasVisualOrBtsSignals) {
+      scores.set('cinematic_broll', (scores.get('cinematic_broll') || 0) + 4);
+    }
+  }
+
+  // 2. Explicit BTS / visual montage without spoken transcript should not be tagged talking_head
+  if (hasVisualOrBtsSignals && transcriptWords < 15 && !hasExplicitTalkingHead) {
+    scores.delete('talking_head');
+    if (hasExplicitVoiceover) {
+      scores.set('voiceover_broll', (scores.get('voiceover_broll') || 0) + 3);
+    } else if (!scores.has('before_after') && !scores.has('tutorial_breakdown')) {
+      scores.set('cinematic_broll', (scores.get('cinematic_broll') || 0) + 3);
+    }
+  }
+
+  // 3. Explicit direct-to-camera / talking-head declarations outweigh generic topic nouns like "breakdown"
+  if (hasExplicitTalkingHead) {
+    scores.set('talking_head', (scores.get('talking_head') || 0) + 5);
+  }
+
+  // 4. Verified spoken transcript (real audio transcript, NOT just caption text!)
+  if (transcriptWords >= 24) {
+    if (hasVisualOrBtsSignals || hasExplicitVoiceover) {
+      scores.set('voiceover_broll', (scores.get('voiceover_broll') || 0) + 4);
+    } else if (!isMusicTrack) {
+      scores.set('talking_head', (scores.get('talking_head') || 0) + 4);
+    }
+  }
+
+  // 4. Require stronger signal for talking_head when only medium caption words matched (no transcript, no explicit cue)
+  const talkingHeadScore = scores.get('talking_head') || 0;
+  if (
+    talkingHeadScore > 0 &&
+    talkingHeadScore < 4 &&
+    !hasExplicitTalkingHead &&
+    transcriptWords < 18
+  ) {
+    scores.delete('talking_head');
   }
 
   const ranked = Array.from(scores.entries()).sort((a, b) => b[1] - a[1]);
   if (ranked.length === 0) {
-    // Clean default fallback: spoken transcript -> talking_head; short visual -> cinematic_broll
+    // NEVER default unknown/ambiguous reels to talking_head!
     return {
-      primaryFormat: transcriptWords >= 12 ? 'talking_head' : 'cinematic_broll',
-      confidence: 'fallback',
+      primaryFormat: 'unclassified',
+      confidence: 'unclassified',
+      numericConfidence: 0.2,
+      formatSource: 'heuristic',
     };
   }
 
   const [topFormat, topScore] = ranked[0];
+  // Weak single medium-signal hit (score < 3) is too ambiguous for confident classification
+  if (topScore < 3) {
+    return {
+      primaryFormat: 'unclassified',
+      confidence: 'unclassified',
+      numericConfidence: 0.3,
+      formatSource: 'heuristic',
+    };
+  }
+
   const secondEntry = ranked[1];
   const secondaryFormat =
-    secondEntry && secondEntry[1] >= 3 && secondEntry[1] >= Math.floor(topScore * 0.45)
+    secondEntry && secondEntry[1] >= 4 && secondEntry[1] >= Math.floor(topScore * 0.5)
       ? secondEntry[0]
       : undefined;
+
+  // Deterministic confidence calibrated in [0.5, 0.85] (AI Vision occupies 0.85..0.99)
+  const numericConfidence =
+    topScore >= 9
+      ? 0.82
+      : topScore >= 6
+        ? 0.72
+        : topScore >= 4
+          ? 0.62
+          : 0.52;
 
   return {
     primaryFormat: topFormat,
     ...(secondaryFormat ? { secondaryFormat } : {}),
-    confidence: topScore >= 5 ? 'high' : 'medium',
+    confidence: topScore >= 6 ? 'high' : 'medium',
+    numericConfidence,
+    formatSource: 'heuristic',
   };
 }
 
+/**
+ * Strictly checks whether a reel matches the selected VideoRadar format filter.
+ * - Normalizes both labels and slugs cleanly.
+ * - Matches ONLY `primaryFormat` by default (zero secondary-format leakage).
+ * - Excludes `'unclassified'` reels and low-confidence heuristic guesses
+ *   (`format_confidence < 0.55` when `format_source !== 'ai_vision'`) on strict filters.
+ */
 export function reelMatchesVideoFormat(
   reel: ClassifiableReelLike,
-  selectedFormat: VideoRadarFormatFilter
+  selectedFormat: VideoRadarFormatFilter | string | null | undefined,
+  options?: {
+    strictConfidence?: boolean;
+    allowSecondary?: boolean;
+  }
 ): boolean {
-  if (selectedFormat === 'all') return true;
+  const normalizedSelected = normalizeVideoRadarFormat(selectedFormat);
+  if (normalizedSelected === 'all') return true;
+
+  const strictConfidence = options?.strictConfidence !== false;
+  const allowSecondary = options?.allowSecondary === true;
   const cls = classifyReelVideoFormat(reel);
-  return cls.primaryFormat === selectedFormat || cls.secondaryFormat === selectedFormat;
+
+  if (cls.primaryFormat === 'unclassified') return false;
+
+  const matchesFormat =
+    cls.primaryFormat === normalizedSelected ||
+    (allowSecondary && cls.secondaryFormat === normalizedSelected);
+  if (!matchesFormat) return false;
+
+  if (
+    strictConfidence &&
+    cls.formatSource !== 'ai_vision' &&
+    cls.numericConfidence < MIN_STRICT_HEURISTIC_FORMAT_CONFIDENCE
+  ) {
+    return false;
+  }
+
+  return true;
 }

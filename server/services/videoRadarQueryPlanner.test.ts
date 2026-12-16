@@ -112,7 +112,17 @@ test('VideoRadar Format Filter exposes all 11 required formats with modifiers an
     'cached'
   );
   assert.equal(
+    reelMatchesVideoFormat({ title: 'Anything', search_tags: tagged }, 'storytelling_minidoc'),
+    true
+  );
+  assert.equal(
     reelMatchesVideoFormat({ title: 'Anything', search_tags: tagged }, 'voiceover_broll'),
+    false
+  );
+  assert.equal(
+    reelMatchesVideoFormat({ title: 'Anything', search_tags: tagged }, 'voiceover_broll', {
+      allowSecondary: true,
+    }),
     true
   );
 });

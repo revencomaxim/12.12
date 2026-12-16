@@ -1129,9 +1129,10 @@ export function composeDiscoverFeedOrder<T extends DiscoverRankableReel>(params:
     const windowSize = Math.min(8, pool.length);
     for (let i = 0; i < windowSize; i += 1) {
       const cand = pool[i];
-      const fmt = classifyReelVideoFormat(cand).primaryFormat;
+      const rawFmt = classifyReelVideoFormat(cand).primaryFormat;
+      const fmt: VideoRadarFormatId | null = rawFmt === 'unclassified' ? null : rawFmt;
       const creator = String(cand.creator_handle || '').toLowerCase();
-      if (fmt !== lastFormat && (!creator || creator !== lastCreator)) {
+      if ((fmt === null || fmt !== lastFormat) && (!creator || creator !== lastCreator)) {
         pool.splice(i, 1);
         lastFormat = fmt;
         lastCreator = creator;
@@ -1139,7 +1140,8 @@ export function composeDiscoverFeedOrder<T extends DiscoverRankableReel>(params:
       }
     }
     const picked = pool.shift()!;
-    lastFormat = classifyReelVideoFormat(picked).primaryFormat;
+    const pickedFmt = classifyReelVideoFormat(picked).primaryFormat;
+    lastFormat = pickedFmt === 'unclassified' ? null : pickedFmt;
     lastCreator = String(picked.creator_handle || '').toLowerCase();
     return picked;
   };

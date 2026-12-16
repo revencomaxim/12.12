@@ -112,6 +112,7 @@ import {
   areVideoRadarFiltersEqual,
   countActiveVideoRadarFilters,
   createDefaultVideoRadarFilterSnapshot,
+  DEFAULT_VIDEO_RADAR_MIN_VIEWS,
   hasNonDefaultVideoRadarFilters,
   RADAR_SCOPE_OPTIONS,
   type VideoRadarFilterSnapshot,
@@ -311,7 +312,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
   const [minOutlier, setMinOutlier] = useState<string>('');
   const [maxOutlier, setMaxOutlier] = useState<string>('');
-  const [minViews, setMinViews] = useState<string>('25000');
+  const [minViews, setMinViews] = useState<string>(DEFAULT_VIDEO_RADAR_MIN_VIEWS);
   const [maxViews, setMaxViews] = useState<string>('');
   const [minEngagement, setMinEngagement] = useState<string>('');
   const [maxEngagement, setMaxEngagement] = useState<string>('');
@@ -319,6 +320,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [postedWithinDays, setPostedWithinDays] = useState<number | ''>('');
   const [keywordInput, setKeywordInput] = useState<string>('');
   const [debouncedKeyword, setDebouncedKeyword] = useState<string>('');
+  const [filterEmptyReason, setFilterEmptyReason] = useState<string | null>(null);
   const [showFiltersPanel, setShowFiltersPanel] = useState(false);
 
   // Unified VideoRadar mode & Universal Search state
@@ -917,9 +919,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       if (minOutlier.trim()) qs.set('minOutlier', minOutlier.trim());
       if (maxOutlier.trim()) qs.set('maxOutlier', maxOutlier.trim());
       const isDiscoveryView = activeTab === 'all' && selectedChannels.length === 0;
-      if (minViews.trim() && (isDiscoveryView || minViews.trim() !== '25000')) {
+      if (minViews.trim()) {
         qs.set('minViews', minViews.trim());
-      } else if (isDiscoveryView && !minViews.trim()) {
+      } else if (isDiscoveryView) {
         qs.set('minViews', '0');
       }
       if (maxViews.trim()) qs.set('maxViews', maxViews.trim());
@@ -1085,6 +1087,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         activeNicheLabel.trim(),
         sortBy,
         minViews,
+        postedWithinDays === '' ? '' : String(postedWithinDays),
+        debouncedKeyword,
         selectedChannels.join(','),
         sessionSeed,
       ].join('|'),
@@ -1098,6 +1102,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       activeNicheLabel,
       sortBy,
       minViews,
+      postedWithinDays,
+      debouncedKeyword,
       selectedChannels,
       sessionSeed,
     ]
@@ -1171,6 +1177,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     radarNicheLabel: radarStatus?.nicheLabel || '',
     defaultNicheLabel,
     minViews,
+    postedWithinDays,
+    debouncedKeyword,
     sortBy,
     sessionSeed,
     effectiveTargetLanguage,
@@ -1192,6 +1200,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     radarNicheLabel: radarStatus?.nicheLabel || '',
     defaultNicheLabel,
     minViews,
+    postedWithinDays,
+    debouncedKeyword,
     sortBy,
     sessionSeed,
     effectiveTargetLanguage,
@@ -1244,6 +1254,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             batchSize: 10,
             sort: ctx.sortBy,
             minViews: parseNumericMinViews(ctx.minViews),
+            postedWithinDays:
+              ctx.postedWithinDays !== '' ? Number(ctx.postedWithinDays) : undefined,
+            keyword: ctx.debouncedKeyword || undefined,
             excludeIds: mergedExcludeIds,
             excludeShortcodes: mergedExcludeIds,
             sessionSeed: ctx.sessionSeed,
@@ -1403,6 +1416,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
       setFeedError(null);
       setLiveFetchError(null);
+      setFilterEmptyReason(null);
       setBackendUnconfigured(false);
       consecutiveEmptyLiveRef.current = 0;
       setLivePage(2);
@@ -1497,6 +1511,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               : [];
           reelsRef.current = loadedReels;
           setReels(loadedReels);
+          const nextFilterEmptyReason =
+            typeof data.filterEmptyReason === 'string' && data.filterEmptyReason.trim()
+              ? data.filterEmptyReason.trim()
+              : typeof data.composition?.filterEmptyReason === 'string' &&
+                  data.composition.filterEmptyReason.trim()
+                ? data.composition.filterEmptyReason.trim()
+                : null;
+          setFilterEmptyReason(loadedReels.length === 0 ? nextFilterEmptyReason : null);
           lastCompletedFeedRef.current = { key: requestKey, at: Date.now() };
 
           let nextBadges: Record<string, boolean> = {};
@@ -2333,6 +2355,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           batchSize: 10,
           sort: sortBy,
           minViews: effectiveDiscoveryMinViews,
+          postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
+          keyword: debouncedKeyword || undefined,
           excludeIds,
           excludeShortcodes: excludeIds,
           sessionSeed,
@@ -2669,6 +2693,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         nextNicheLabel,
         sortBy,
         minViews,
+        postedWithinDays === '' ? '' : String(postedWithinDays),
+        debouncedKeyword,
         selectedChannels.join(','),
         sessionSeed,
       ].join('|');
@@ -2780,6 +2806,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setNewShortcodes({});
       setLiveFetchError(null);
       setFeedError(null);
+      setFilterEmptyReason(null);
       setIsLoadingInitial(true);
       setLivePage(2);
       setCanFetchMoreLive(activeTab !== 'vault');
@@ -2791,26 +2818,66 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   const handleSortChange = useCallback(
     (nextSort: ReelsFeedSortOption) => {
+      if (nextSort === sortBy) return;
+      feedAbortControllerRef.current?.abort();
+      loadMoreAbortControllerRef.current?.abort();
+      prefetchControllerRef.current?.abortAndReset('');
+      feedRequestIdRef.current += 1;
+      inFlightFeedRef.current = null;
+      lastCompletedFeedRef.current = null;
+      skipNextAutoFetchScopeRef.current = null;
+      scopeCoordinatorRef.current.invalidateAll();
+      isLoadingMoreRef.current = false;
+      setIsLoadingMore(false);
+      setPlayingReelId(null);
       consecutiveEmptyLiveRef.current = 0;
       setNewShortcodes({});
+      setFilterEmptyReason(null);
       if (activeMode === 'search' && activeSearchQuery) {
         resetSearchWaterfallState(activeSearchQuery, universalScope);
+      } else {
+        reelsRef.current = [];
+        setReels([]);
+        setLoadedBatches([]);
+        setIsLoadingInitial(true);
+        setLivePage(2);
+        setCanFetchMoreLive(activeTab !== 'vault');
       }
       setSortBy(nextSort);
     },
-    [activeMode, activeSearchQuery, universalScope, resetSearchWaterfallState]
+    [sortBy, activeMode, activeSearchQuery, activeTab, universalScope, resetSearchWaterfallState]
   );
 
   const handleMinViewsChange = useCallback(
     (nextMinViews: string) => {
+      if (nextMinViews === minViews) return;
+      feedAbortControllerRef.current?.abort();
+      loadMoreAbortControllerRef.current?.abort();
+      prefetchControllerRef.current?.abortAndReset('');
+      feedRequestIdRef.current += 1;
+      inFlightFeedRef.current = null;
+      lastCompletedFeedRef.current = null;
+      skipNextAutoFetchScopeRef.current = null;
+      scopeCoordinatorRef.current.invalidateAll();
+      isLoadingMoreRef.current = false;
+      setIsLoadingMore(false);
+      setPlayingReelId(null);
       consecutiveEmptyLiveRef.current = 0;
       setNewShortcodes({});
+      setFilterEmptyReason(null);
       if (activeMode === 'search' && activeSearchQuery) {
         resetSearchWaterfallState(activeSearchQuery, universalScope);
+      } else {
+        reelsRef.current = [];
+        setReels([]);
+        setLoadedBatches([]);
+        setIsLoadingInitial(true);
+        setLivePage(2);
+        setCanFetchMoreLive(activeTab !== 'vault');
       }
       setMinViews(nextMinViews);
     },
-    [activeMode, activeSearchQuery, universalScope, resetSearchWaterfallState]
+    [minViews, activeMode, activeSearchQuery, activeTab, universalScope, resetSearchWaterfallState]
   );
 
   const handlePreviewCreatorReels = useCallback(
@@ -3428,6 +3495,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setNewShortcodes({});
       setLiveFetchError(null);
       setFeedError(null);
+      setFilterEmptyReason(null);
       setIsLoadingInitial(true);
       setLivePage(2);
       setCanFetchMoreLive(activeTab !== 'vault');
@@ -3471,6 +3539,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     reelsRef.current = [];
     setReels([]);
     setLoadedBatches([]);
+    setFilterEmptyReason(null);
     setIsLoadingInitial(true);
     activeScopeRef.current = defaults.radarScope;
     setRadarScope(defaults.radarScope);
@@ -5149,7 +5218,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             </div>
           </div>
         ) : filteredReels.length === 0 ? (
-          <div className="rounded-[10px] border border-dashed border-[#222B35] bg-[#13181E] p-10 text-center">
+          <div
+            data-testid="videoradar-filter-empty-state"
+            className="rounded-[10px] border border-dashed border-[#222B35] bg-[#13181E] p-10 text-center"
+          >
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#222B35] bg-[#0B0E11] text-[#8D99A6]">
               <Film className="h-5 w-5" />
             </div>
@@ -5164,9 +5236,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       ? 'Your Vault is empty'
                       : activeTab === 'tracked'
                         ? 'No tracked channels yet'
-                        : hasActiveFilters
-                          ? 'No Reels match those filters'
-                          : 'Start building your Reels research feed'}
+                        : filterEmptyReason
+                          ? 'Scouting more matching Reels'
+                          : hasActiveFilters
+                            ? 'No Reels match those filters'
+                            : 'Start building your Reels research feed'}
             </h3>
             <p className="mt-1.5 mx-auto max-w-md text-[13px] text-[#8D99A6]">
               {isSearchActive && matchedCreators.length > 0
@@ -5179,9 +5253,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       ? 'Save standout Reels from VideoRadar, paste an Instagram Reel link, or sync DMs from @youtumaxapp.'
                       : activeTab === 'tracked'
                         ? 'Track any public Instagram creator to automatically score every Reel against their channel median.'
-                        : hasActiveFilters
-                          ? 'Try lowering the view floor pill or resetting filters.'
-                          : 'Click Batch New Videos, add a new niche topic, or paste a single Reel URL.'}
+                        : filterEmptyReason
+                          ? filterEmptyReason
+                          : hasActiveFilters
+                            ? 'Try lowering the Minimum Views threshold, switching to All Formats, or resetting filters.'
+                            : 'Click Batch New Videos, add a new niche topic, or paste a single Reel URL.'}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               {universalQuery.trim() && !isSearchActive && (
@@ -5224,6 +5300,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Clear Search
+                </button>
+              )}
+              {selectedFormat !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => handleFormatChange('all')}
+                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                >
+                  All Formats
                 </button>
               )}
               {minViews !== '' && (

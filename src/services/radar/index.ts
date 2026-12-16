@@ -32,6 +32,7 @@ export {
 } from './radarScoutWorker.ts';
 
 export {
+  applyStrictRadarFilters,
   buildUserFeedLockKey,
   clearRadarFeedRankerCachesForTests,
   rankAndComposeHybridBatch,
@@ -43,6 +44,7 @@ export {
   V2_MAX_SINGLE_FORMAT_RATIO,
   V2_REPLENISH_BUFFER_THRESHOLD,
   type RadarFeedRankerDependencies,
+  type StrictRadarFilterCriteria,
   type VideoRadarV2Composition,
   type VideoRadarV2FeedParams,
   type VideoRadarV2FeedResult,
@@ -73,3 +75,23 @@ export {
   type RadarTasteVector,
   type ReelTasteMetadataInput,
 } from './radarTasteService.ts';
+
+export {
+  classifyReelFormatDeterministic,
+  classifyReelsFormatWithVision,
+  clearFormatClassifierStateForTests,
+  getFormatClassifierStateForTests,
+  triggerBackgroundFormatBackfill,
+  triggerBackgroundFormatClassification,
+  VISION_BACKFILL_MAX_PER_CYCLE,
+  VISION_CLASSIFIER_CONCURRENCY,
+  VISION_CLASSIFIER_MAX_PER_CYCLE,
+  VISION_CLASSIFIER_TIMEOUT_MS,
+  type DeterministicFormatResult,
+  type VisionClassifierDependencies,
+  type VisionClassifierInputReel,
+  type VisionFormatClassificationResult,
+  type VisionFormatRawResponse,
+  type VisionModelInvokeArgs,
+} from './formatClassifier.ts';
+

@@ -4,7 +4,7 @@ import type { UniversalSearchScope } from './universalSearchUtils';
 import type { VideoRadarScope } from './videoRadarFeedState';
 import type { VideoRadarFormatFilter } from './videoRadarFormats';
 
-export const DEFAULT_VIDEO_RADAR_MIN_VIEWS = '25000';
+export const DEFAULT_VIDEO_RADAR_MIN_VIEWS = '';
 
 export const RADAR_SCOPE_OPTIONS: ReadonlyArray<{
   id: VideoRadarScope;
@@ -146,7 +146,10 @@ export function countActiveVideoRadarFilters(
   ) {
     count += 1;
   }
-  if (snapshot.minViews.trim() !== DEFAULT_VIDEO_RADAR_MIN_VIEWS) count += 1;
+  const parsedMinViews = Number(snapshot.minViews.trim());
+  if (snapshot.minViews.trim() !== '' && Number.isFinite(parsedMinViews) && parsedMinViews > 0) {
+    count += 1;
+  }
   if (snapshot.universalScope !== 'auto') count += 1;
   if (snapshot.selectedChannels.length > 0) count += snapshot.selectedChannels.length;
   if (snapshot.minOutlier.trim() || snapshot.maxOutlier.trim()) count += 1;

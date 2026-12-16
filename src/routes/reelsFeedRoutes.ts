@@ -771,7 +771,9 @@ export function createReelsFeedRouter(routerOpts?: {
         const perspectiveRaw = String(body.perspective || '').trim().toLowerCase();
         const perspective: 'for_you' | 'discover' =
           perspectiveRaw === 'discover' ? 'discover' : 'for_you';
-        const videoFormat = normalizeVideoRadarFormat(body.format ?? body.videoFormat);
+        const videoFormat = normalizeVideoRadarFormat(
+          body.format ?? body.videoFormat ?? body.video_format
+        );
         const rawNicheLabel =
           typeof body.nicheLabel === 'string'
             ? body.nicheLabel.trim().slice(0, 120)
@@ -895,39 +897,43 @@ export function createReelsFeedRouter(routerOpts?: {
         }
 
         const scope = resolveScopeFromBody(body);
+        const rawMinViewsParam = body.minViews ?? body.min_views;
         const minViews =
-          String(body.minViews ?? '')
+          String(rawMinViewsParam ?? '')
             .trim()
             .toLowerCase() === 'all'
             ? 0
-            : parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ?? 0;
+            : parseOptionalNumber(rawMinViewsParam, { min: 0, max: 10_000_000_000 }) ?? 0;
 
-        const result = await serveVideoRadarV2Feed({
-          userId,
-          profileId,
-          scope,
-          formatFilter: videoFormat,
-          creatorDna,
-          primaryNiche: primaryNiche || rawNicheLabel,
-          secondaryNiches,
-          targetAudience,
-          dnaKeywords,
-          minViews,
-          postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
-          keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
-          sortBy: parseSortBy(body.sort ?? body.sortBy),
-          page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
-          batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 10,
-          excludeIds,
-          freshPull: isFreshPull,
-          sessionSeed:
-            typeof body.sessionSeed === 'string'
-              ? body.sessionSeed.trim().slice(0, 80)
-              : typeof body.seed === 'string'
-                ? body.seed.trim().slice(0, 80)
-                : undefined,
-          targetLanguage,
-        });
+        const result = await serveVideoRadarV2Feed(
+          {
+            userId,
+            profileId,
+            scope,
+            formatFilter: videoFormat,
+            creatorDna,
+            primaryNiche: primaryNiche || rawNicheLabel,
+            secondaryNiches,
+            targetAudience,
+            dnaKeywords,
+            minViews,
+            postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
+            keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
+            sortBy: parseSortBy(body.sort ?? body.sortBy),
+            page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
+            batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 10,
+            excludeIds,
+            freshPull: isFreshPull,
+            sessionSeed:
+              typeof body.sessionSeed === 'string'
+                ? body.sessionSeed.trim().slice(0, 80)
+                : typeof body.seed === 'string'
+                  ? body.seed.trim().slice(0, 80)
+                  : undefined,
+            targetLanguage,
+          },
+          routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+        );
 
         const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, result.timings.mode);
         logVideoRadarFeedTiming(
@@ -1396,7 +1402,9 @@ export function createReelsFeedRouter(routerOpts?: {
             : perspectiveRaw === 'for_you'
               ? ('for_you' as const)
               : undefined;
-        const videoFormat = normalizeVideoRadarFormat(body.format ?? body.videoFormat);
+        const videoFormat = normalizeVideoRadarFormat(
+          body.format ?? body.videoFormat ?? body.video_format
+        );
         const bodyDna =
           body.creatorDna && typeof body.creatorDna === 'object'
             ? (body.creatorDna as CreatorDnaRadarInput)
@@ -1501,35 +1509,42 @@ export function createReelsFeedRouter(routerOpts?: {
         const isDiscoveryV2 = tab === 'all' && (!channels || channels.length === 0);
         if (isDiscoveryV2) {
           const scope = resolveScopeFromBody(body);
-          const v2Result = await serveVideoRadarV2Feed({
-            userId,
-            profileId,
-            scope,
-            formatFilter: videoFormat,
-            creatorDna,
-            primaryNiche: primaryNiche || nicheLabel,
-            secondaryNiches,
-            targetAudience,
-            dnaKeywords,
-            minViews:
-              String(body.minViews ?? '')
-                .trim()
-                .toLowerCase() === 'all'
-                ? 0
-                : parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ?? 0,
-            sortBy: parseSortBy(body.sort ?? body.sortBy),
-            page: Math.max(1, Math.min(11, page)),
-            batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 10,
-            excludeIds,
-            freshPull: isFreshPull,
-            sessionSeed:
-              typeof body.sessionSeed === 'string'
-                ? body.sessionSeed.trim().slice(0, 80)
-                : typeof body.seed === 'string'
-                  ? body.seed.trim().slice(0, 80)
-                  : undefined,
-            targetLanguage,
-          });
+          const rawLoadMoreMinViews = body.minViews ?? body.min_views;
+          const loadMoreMinViews =
+            String(rawLoadMoreMinViews ?? '')
+              .trim()
+              .toLowerCase() === 'all'
+              ? 0
+              : parseOptionalNumber(rawLoadMoreMinViews, { min: 0, max: 10_000_000_000 }) ?? 0;
+          const v2Result = await serveVideoRadarV2Feed(
+            {
+              userId,
+              profileId,
+              scope,
+              formatFilter: videoFormat,
+              creatorDna,
+              primaryNiche: primaryNiche || nicheLabel,
+              secondaryNiches,
+              targetAudience,
+              dnaKeywords,
+              minViews: loadMoreMinViews,
+              postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
+              keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
+              sortBy: parseSortBy(body.sort ?? body.sortBy),
+              page: Math.max(1, Math.min(11, page)),
+              batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 10,
+              excludeIds,
+              freshPull: isFreshPull,
+              sessionSeed:
+                typeof body.sessionSeed === 'string'
+                  ? body.sessionSeed.trim().slice(0, 80)
+                  : typeof body.seed === 'string'
+                    ? body.seed.trim().slice(0, 80)
+                    : undefined,
+              targetLanguage,
+            },
+            routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+          );
           const timings = finalizeVideoRadarTimings(
             v2Result.timings,
             routeStartPerf,
@@ -1713,19 +1728,22 @@ export function createReelsFeedRouter(routerOpts?: {
           typeof body.profileId === 'string' && body.profileId.trim()
             ? body.profileId.trim().slice(0, 80)
             : 'default';
-        const v2Result = await serveVideoRadarV2Feed({
-          userId,
-          profileId,
-          scope,
-          formatFilter: videoFormat,
-          creatorDna,
-          primaryNiche: nicheLabel,
-          minViews,
-          excludeIds: excludeShortcodes,
-          freshPull: true,
-          batchSize: 12,
-          targetLanguage,
-        });
+        const v2Result = await serveVideoRadarV2Feed(
+          {
+            userId,
+            profileId,
+            scope,
+            formatFilter: videoFormat,
+            creatorDna,
+            primaryNiche: nicheLabel,
+            minViews,
+            excludeIds: excludeShortcodes,
+            freshPull: true,
+            batchSize: 12,
+            targetLanguage,
+          },
+          routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
+        );
         const timings = finalizeVideoRadarTimings(
           v2Result.timings,
           routeStartPerf,

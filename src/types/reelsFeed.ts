@@ -1,6 +1,16 @@
-import type { VideoRadarFormatFilter, VideoRadarFormatId } from '../utils/videoRadarFormats.ts';
+import type {
+  VideoRadarFormatFilter,
+  VideoRadarFormatId,
+  VideoRadarFormatSource,
+  VideoRadarStoredFormat,
+} from '../utils/videoRadarFormats.ts';
 export { normalizeNicheKey } from '../utils/nicheKeyUtils.ts';
-export type { VideoRadarFormatFilter, VideoRadarFormatId } from '../utils/videoRadarFormats.ts';
+export type {
+  VideoRadarFormatFilter,
+  VideoRadarFormatId,
+  VideoRadarFormatSource,
+  VideoRadarStoredFormat,
+} from '../utils/videoRadarFormats.ts';
 
 export type ReelsFeedSortOption =
   | 'fresh_mix'
@@ -57,8 +67,13 @@ export interface GlobalReelItem {
   niche_tags?: string[] | null;
   trend_keywords?: string[] | null;
   search_tags?: string[] | null;
-  video_format?: VideoRadarFormatId | null;
+  video_format?: VideoRadarStoredFormat | null;
   video_format_secondary?: VideoRadarFormatId | null;
+  format_source?: VideoRadarFormatSource | null;
+  format_confidence?: number | null;
+  duration_sec?: number | null;
+  audio_title?: string | null;
+  audio_is_original?: boolean | null;
   transcript?: string | null;
   ai_breakdown?: ReelAiBreakdown | Record<string, unknown> | string | null;
   vault_saved?: boolean;
@@ -335,6 +350,7 @@ export interface VideoRadarFeedComposition {
   filteredMemeSpamCount: number;
   firstSlotSource: 'live_new' | 'db_fallback';
   queriesUsed: string[];
+  filterEmptyReason?: string | null;
 }
 
 export interface RadarTasteSummary {
