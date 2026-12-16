@@ -967,6 +967,251 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(summary.coolingDownKeys, 1);
     assert.equal(summary.exhaustedKeys, 0);
   });
+
+  it('broadly discovers SCRAPE+(CREATOR|KEY) variants, excludes non-key config vars & placeholders, deduplicates, and reports matchedEnvVarNames safely', () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY: '"sc_primary_aaaa"',
+      SCRAPECREATORS_API_KEY_1: 'sc_num1_bbbb',
+      SCRAPECREATORS_API_KEY_2: 'sc_num2_cccc',
+      SCRAPE_API_KEY: 'sc_short_dddd',
+      MY_SCRAPECREATORS_KEY: 'sc_prefixed_eeee',
+      SCRAPECREATORS_TOKEN: 'sc_token_ffff',
+      SCRAPECREATORS_API_KEYS_BACKUP:
+        'sc_num1_bbbb, sc_list_gggg;sc_list_hhhh\n"sc_list_iiii"\nVALUE\n${{SCRAPECREATORS_KEY}}',
+      // Obvious non-key config vars MUST be excluded
+      SCRAPECREATORS_ENABLED: 'true',
+      SCRAPECREATORS_TIMEOUT_MS: '35000',
+      SCRAPECREATORS_BASE_URL: 'https://api.scrapecreators.com',
+      SCRAPECREATORS_MAX_RETRIES: '3',
+      SCRAPECREATORS_DEBUG: 'false',
+      SCRAPECREATORS_COOLDOWN_MS: '60000',
+      VITE_SCRAPECREATORS_KEY: 'should_never_load_frontend_var',
+      // Placeholders MUST be ignored
+      SCRAPECREATORS_API_KEY_BAD1: 'VALUE',
+      SCRAPECREATORS_API_KEY_BAD2: '${{DOPPLER_REF}}',
+      SCRAPECREATORS_API_KEY_BAD3: 'VALUE or ${{DOPPLER_REF}}',
+    };
+
+    const keys = discoverKeysFromEnv(env);
+    assert.equal(keys.length, 9);
+    assert.equal(keys[0]?.maskedKey, '****aaaa');
+    assert.deepEqual(
+      [...keys.map((k) => k.maskedKey)].sort(),
+      ['****aaaa', '****bbbb', '****cccc', '****dddd', '****eeee', '****ffff', '****gggg', '****hhhh', '****iiii']
+    );
+
+    const matched = getMatchedScrapeCreatorsEnvVarNames(env);
+    assert.ok(matched.includes('SCRAPECREATORS_API_KEY'));
+    assert.ok(matched.includes('SCRAPECREATORS_API_KEY_1'));
+    assert.ok(matched.includes('SCRAPECREATORS_API_KEY_2'));
+    assert.ok(matched.includes('SCRAPE_API_KEY'));
+    assert.ok(matched.includes('MY_SCRAPECREATORS_KEY'));
+    assert.ok(matched.includes('SCRAPECREATORS_TOKEN'));
+    assert.ok(matched.includes('SCRAPECREATORS_API_KEYS_BACKUP'));
+    assert.ok(!matched.includes('SCRAPECREATORS_ENABLED'));
+    assert.ok(!matched.includes('SCRAPECREATORS_TIMEOUT_MS'));
+    assert.ok(!matched.includes('SCRAPECREATORS_BASE_URL'));
+    assert.ok(!matched.includes('SCRAPECREATORS_MAX_RETRIES'));
+    assert.ok(!matched.includes('VITE_SCRAPECREATORS_KEY'));
+    assert.ok(!matched.includes('SCRAPECREATORS_API_KEY_BAD1'));
+    assert.ok(!matched.includes('SCRAPECREATORS_API_KEY_BAD2'));
+    assert.ok(!matched.includes('SCRAPECREATORS_API_KEY_BAD3'));
+
+    const pool = new ScrapeCreatorsKeyPool(env);
+    const summary = pool.getSummary(env);
+    assert.equal(summary.totalKeys, 9);
+    assert.equal(summary.activeKeys, 9);
+    assert.equal(summary.exhaustedKeys, 0);
+    assert.equal(summary.coolingDownKeys, 0);
+    assert.deepEqual(summary.matchedEnvVarNames, matched);
+    assert.equal(summary.dopplerSync.lastSyncedAt, null);
+    const json = JSON.stringify(summary);
+    assert.ok(!json.includes('sc_primary_aaaa'));
+    assert.ok(!json.includes('sc_list_iiii'));
+  });
+
+  it('NEVER marks a key permanently exhausted on HTTP 429 with "Rate limit exceeded" body — cools down and rotates immediately', async () => {
+    const pool = new ScrapeCreatorsKeyPool({
+      SCRAPECREATORS_API_KEY_1: 'sc_rate_limit_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_backup_good_2222',
+    });
+    let now = 1_700_000_000_000;
+    const seen: string[] = [];
+
+    const res = await pool.fetch('/v1/instagram/reels/search?query=cameras', {
+      nowMs: () => now,
+      fetchImpl: async (_input, init) => {
+        const key = new Headers(init?.headers).get('x-api-key') || '';
+        seen.push(key);
+        if (key === 'sc_rate_limit_1111') {
+          return jsonResponse(
+            { success: false, message: 'Rate limit exceeded. Please slow down.' },
+            429,
+            { 'retry-after': '15' }
+          );
+        }
+        return jsonResponse({ reels: [{ code: 'RotatedCleanly' }] }, 200);
+      },
+    });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(seen, ['sc_rate_limit_1111', 'sc_backup_good_2222']);
+    const mid = pool.getSummary(undefined, now);
+    assert.equal(mid.activeKeys, 1);
+    assert.equal(mid.coolingDownKeys, 1);
+    assert.equal(mid.exhaustedKeys, 0, 'HTTP 429 "Rate limit exceeded" must NEVER mark a key exhausted');
+
+    // Auto-recovers after 15s cooldown
+    now += 16_000;
+    const recovered = pool.getSummary(undefined, now);
+    assert.equal(recovered.activeKeys, 2);
+    assert.equal(recovered.coolingDownKeys, 0);
+    assert.equal(recovered.exhaustedKeys, 0);
+  });
+
+  it('preserves local process.env keys when Doppler returns 0 matching ScrapeCreators keys and exposes dopplerSync.lastSyncedAt diagnostics', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY: 'sc_local_env_7777',
+      DOPPLER_TOKEN: 'dp.st.prd.emptyScrapeConfig',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    const now = 1_700_000_123_000;
+
+    const syncRes = await pool.syncFromDoppler({
+      force: true,
+      nowMs: now,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.startsWith('https://api.doppler.com/')) {
+          return jsonResponse({ OTHER_SECRET: 'value_only' }, 200);
+        }
+        return jsonResponse({ success: true, creditCount: 300 }, 200);
+      },
+    });
+
+    assert.equal(syncRes.syncedFromDoppler, true);
+    assert.equal(syncRes.prunedCount, 0);
+    assert.equal(syncRes.summary.totalKeys, 1);
+    assert.equal(syncRes.summary.activeKeys, 1);
+    assert.equal(syncRes.summary.exhaustedKeys, 0);
+    assert.equal(syncRes.summary.dopplerSync.ok, true);
+    assert.equal(syncRes.summary.dopplerSync.lastSyncedAt, new Date(now).toISOString());
+    assert.ok(syncRes.summary.dopplerSync.reason?.includes('kept process.env keys'));
+
+    // normalizeSystemHealthSnapshot preserves dopplerSync.lastSyncedAt and matchedEnvVarNames
+    const normalized = normalizeSystemHealthSnapshot({
+      supabaseOk: true,
+      r2Ok: true,
+      scrapeCreatorsPool: syncRes.summary,
+    });
+    assert.equal(normalized.scrapeCreatorsOk, true);
+    assert.equal(normalized.scrapeCreatorsPool?.dopplerSync?.lastSyncedAt, new Date(now).toISOString());
+    assert.deepEqual(normalized.scrapeCreatorsPool?.matchedEnvVarNames, ['SCRAPECREATORS_API_KEY']);
+  });
+
+  it('prepareForFreshPull() re-syncs Doppler with debounce/dedup and recovers newly added or topped-up keys before retrying', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_1: 'sc_fresh_1111',
+      DOPPLER_TOKEN: 'dp.st.prd.freshPullToken',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    let now = 1_700_000_500_000;
+    let dopplerCalls = 0;
+    let key1ToppedUp = false;
+
+    // Exhaust key 1 first (while Doppler still only has key 1 with 0 credits)
+    await assert.rejects(
+      () =>
+        pool.fetch('/v1/instagram/user/reels?handle=test', {
+          nowMs: () => now,
+          fetchImpl: async (input) => {
+            const url = String(input);
+            if (url.startsWith('https://api.doppler.com/')) {
+              return jsonResponse({ SCRAPECREATORS_API_KEY_1: 'sc_fresh_1111' }, 200);
+            }
+            if (url.includes(SCRAPECREATORS_CREDIT_BALANCE_PATH)) {
+              return jsonResponse({ creditCount: 0 }, 200);
+            }
+            return jsonResponse({ message: 'Out of credits' }, 402);
+          },
+        }),
+      (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
+    );
+    assert.equal(pool.getSummary(undefined, now).exhaustedKeys, 1);
+    assert.equal(pool.getSummary(undefined, now).activeKeys, 0);
+
+    // User tops up key 1 and clicks Try Fresh Pull (even twice concurrently)
+    key1ToppedUp = true;
+    const mockFreshFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.startsWith('https://api.doppler.com/')) {
+        dopplerCalls += 1;
+        await new Promise((r) => setTimeout(r, 15));
+        return jsonResponse({ SCRAPECREATORS_API_KEY_1: 'sc_fresh_1111' }, 200);
+      }
+      if (url.includes(SCRAPECREATORS_CREDIT_BALANCE_PATH)) {
+        return jsonResponse({ creditCount: key1ToppedUp ? 900 : 0 }, 200);
+      }
+      return jsonResponse({ items: [{ code: 'FreshPullWorked' }] }, 200);
+    };
+
+    const [prepA, prepB] = await Promise.all([
+      pool.prepareForFreshPull({ env, fetchImpl: mockFreshFetch, nowMs: now }),
+      pool.prepareForFreshPull({ env, fetchImpl: mockFreshFetch, nowMs: now }),
+    ]);
+
+    assert.equal(dopplerCalls, 1, 'Concurrent Try Fresh Pull calls must share ONE Doppler sync');
+    assert.equal(prepA.activeKeys, 1);
+    assert.equal(prepB.activeKeys, 1);
+    assert.equal(prepA.exhaustedKeys, 0);
+    assert.equal(prepA.dopplerSync.ok, true);
+    assert.equal(prepA.dopplerSync.lastSyncedAt, new Date(now).toISOString());
+
+    // Immediate second Try Fresh Pull 5s later respects debounce (no redundant Doppler call)
+    now += 5_000;
+    await pool.prepareForFreshPull({ env, fetchImpl: mockFreshFetch, nowMs: now });
+    assert.equal(dopplerCalls, 1);
+  });
+
+  it('does NOT let fetch() lazy refresh baseline prevent ensureSynced() from syncing Doppler on first status check', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_1: 'sc_first_1111',
+      DOPPLER_TOKEN: 'dp.st.prd.firstSyncToken',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    const now = 1_700_000_900_000;
+
+    // 1. A normal fetch runs BEFORE ensureSynced()
+    const res = await pool.fetch('/v1/instagram/user/reels?handle=ok', {
+      nowMs: () => now,
+      fetchImpl: async () => jsonResponse({ items: [] }, 200),
+    });
+    assert.equal(res.status, 200);
+
+    // 2. Immediately afterward (1s later), Admin status calls ensureSynced() -> MUST sync Doppler and pick up Key 2!
+    const summary = await pool.ensureSynced({
+      nowMs: now + 1_000,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.startsWith('https://api.doppler.com/')) {
+          return jsonResponse(
+            {
+              SCRAPECREATORS_API_KEY_1: 'sc_first_1111',
+              SCRAPECREATORS_API_KEY_2: 'sc_second_from_doppler_2222',
+            },
+            200
+          );
+        }
+        return jsonResponse({ creditCount: 400 }, 200);
+      },
+    });
+
+    assert.equal(summary.totalKeys, 2);
+    assert.equal(summary.activeKeys, 2);
+    assert.equal(summary.dopplerSync.ok, true);
+    assert.ok(summary.dopplerSync.lastSyncedAt);
+  });
 });
+
 
 

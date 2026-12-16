@@ -1060,6 +1060,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         silent?: boolean;
         laneState?: UniversalSearchLaneState;
         excludeShortcodes?: string[];
+        freshPull?: boolean;
       }
     ) => {
       const q = (
@@ -1126,6 +1127,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             exclude_shortcodes: opts?.excludeShortcodes ?? [],
             lane_state: initialLaneState,
             language: effectiveTargetLanguage,
+            ...(opts?.freshPull ? { freshPull: true } : {}),
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -1280,7 +1282,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }, [activeMode, activeSearchQuery, universalScope, sortBy, minViews, executeUniversalSearch, fetchFeed]);
 
   const loadMore = useCallback(
-    async (opts?: { manual?: boolean; pageOverride?: number }) => {
+    async (opts?: { manual?: boolean; pageOverride?: number; freshPull?: boolean }) => {
       if (isLoadingInitial || isLoadingMoreRef.current) return;
 
       if (opts?.manual) {
@@ -1529,6 +1531,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           page: requestPage,
           minViews: effectiveDiscoveryMinViews,
           language: effectiveTargetLanguage,
+          ...(opts?.freshPull ? { freshPull: true } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -1881,13 +1884,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         livePage: 1,
         laneState: freshLane,
         excludeShortcodes: reelsRef.current.map((r) => r.shortcode),
+        freshPull: true,
       });
       return;
     }
     const nextPage = livePage > 11 ? 2 : livePage;
     setCanFetchMoreLive(true);
     setLivePage(nextPage);
-    void loadMore({ manual: true, pageOverride: nextPage });
+    void loadMore({ manual: true, pageOverride: nextPage, freshPull: true });
   }, [
     activeMode,
     activeSearchQuery,

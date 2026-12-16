@@ -21,6 +21,7 @@ export interface ScrapeCreatorsDopplerSyncDiagnostics {
   attempted: boolean;
   ok: boolean;
   reason?: string | null;
+  lastSyncedAt?: string | null;
 }
 
 export interface ScrapeCreatorsPoolSummary {
@@ -126,6 +127,11 @@ export function normalizeScrapeCreatorsPoolSummary(
       ? (obj.dopplerSync as Record<string, unknown>)
       : null;
 
+  const lastDopplerSyncAt =
+    typeof obj.lastDopplerSyncAt === 'string' && obj.lastDopplerSyncAt.trim()
+      ? obj.lastDopplerSyncAt
+      : null;
+
   const dopplerSync: ScrapeCreatorsDopplerSyncDiagnostics | null | undefined = rawDopplerSync
     ? {
         attempted: Boolean(rawDopplerSync.attempted),
@@ -134,6 +140,10 @@ export function normalizeScrapeCreatorsPoolSummary(
           typeof rawDopplerSync.reason === 'string' && rawDopplerSync.reason.trim()
             ? rawDopplerSync.reason.trim()
             : null,
+        lastSyncedAt:
+          typeof rawDopplerSync.lastSyncedAt === 'string' && rawDopplerSync.lastSyncedAt.trim()
+            ? rawDopplerSync.lastSyncedAt.trim()
+            : lastDopplerSyncAt,
       }
     : undefined;
 
@@ -144,10 +154,7 @@ export function normalizeScrapeCreatorsPoolSummary(
     coolingDownKeys,
     exhaustedKeys,
     skippedExhaustedKeys,
-    lastDopplerSyncAt:
-      typeof obj.lastDopplerSyncAt === 'string' && obj.lastDopplerSyncAt.trim()
-        ? obj.lastDopplerSyncAt
-        : null,
+    lastDopplerSyncAt,
     ...(matchedEnvVarNames ? { matchedEnvVarNames } : {}),
     ...(dopplerSync ? { dopplerSync } : {}),
     keys,

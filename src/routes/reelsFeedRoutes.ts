@@ -85,6 +85,7 @@ import {
   ensureScrapeCreatorsPoolSynced,
   getScrapeCreatorsPoolSummary,
   hasAnyScrapeCreatorsKey,
+  prepareScrapeCreatorsPoolForFreshPull,
   ScrapeCreatorsNotConfiguredError,
   syncScrapeCreatorsKeysFromDoppler,
 } from '../../server/scrapeCreatorsPool.ts';
@@ -334,16 +335,29 @@ export function createReelsFeedRouter() {
           prunedCount: result.prunedCount,
           resetCount: result.resetCount,
           error: result.error,
+          totalKeys: result.summary.totalKeys,
+          activeKeys: result.summary.activeKeys,
+          exhaustedKeys: result.summary.exhaustedKeys,
+          coolingDownKeys: result.summary.coolingDownKeys,
+          matchedEnvVarNames: result.summary.matchedEnvVarNames,
+          dopplerSync: result.summary.dopplerSync,
           scrapeCreatorsOk:
             result.summary.totalKeys > 0 &&
             (result.summary.activeKeys > 0 || result.summary.rateLimitedKeys > 0),
           scrapeCreatorsPool: result.summary,
         });
       } catch (err) {
+        const pool = getScrapeCreatorsPoolSummary();
         return res.status(500).json({
           ok: false,
           error: err instanceof Error ? err.message : 'Failed to sync ScrapeCreators keys.',
-          scrapeCreatorsPool: getScrapeCreatorsPoolSummary(),
+          totalKeys: pool.totalKeys,
+          activeKeys: pool.activeKeys,
+          exhaustedKeys: pool.exhaustedKeys,
+          coolingDownKeys: pool.coolingDownKeys,
+          matchedEnvVarNames: pool.matchedEnvVarNames,
+          dopplerSync: pool.dopplerSync,
+          scrapeCreatorsPool: pool,
         });
       }
     }
@@ -367,16 +381,29 @@ export function createReelsFeedRouter() {
           prunedCount: result.prunedCount,
           resetCount: result.resetCount,
           error: result.error,
+          totalKeys: result.summary.totalKeys,
+          activeKeys: result.summary.activeKeys,
+          exhaustedKeys: result.summary.exhaustedKeys,
+          coolingDownKeys: result.summary.coolingDownKeys,
+          matchedEnvVarNames: result.summary.matchedEnvVarNames,
+          dopplerSync: result.summary.dopplerSync,
           scrapeCreatorsOk:
             result.summary.totalKeys > 0 &&
             (result.summary.activeKeys > 0 || result.summary.rateLimitedKeys > 0),
           scrapeCreatorsPool: result.summary,
         });
       } catch (err) {
+        const pool = getScrapeCreatorsPoolSummary();
         return res.status(500).json({
           ok: false,
           error: err instanceof Error ? err.message : 'Failed to verify ScrapeCreators keys.',
-          scrapeCreatorsPool: getScrapeCreatorsPoolSummary(),
+          totalKeys: pool.totalKeys,
+          activeKeys: pool.activeKeys,
+          exhaustedKeys: pool.exhaustedKeys,
+          coolingDownKeys: pool.coolingDownKeys,
+          matchedEnvVarNames: pool.matchedEnvVarNames,
+          dopplerSync: pool.dopplerSync,
+          scrapeCreatorsPool: pool,
         });
       }
     }
@@ -395,6 +422,12 @@ export function createReelsFeedRouter() {
       supabaseConfigured: supabaseCfg.configured,
       scrapeCreatorsConfigured: scrapeConfigured,
       scrapeCreatorsOk: pool.totalKeys > 0 && (pool.activeKeys > 0 || pool.rateLimitedKeys > 0),
+      totalKeys: pool.totalKeys,
+      activeKeys: pool.activeKeys,
+      exhaustedKeys: pool.exhaustedKeys,
+      coolingDownKeys: pool.coolingDownKeys,
+      matchedEnvVarNames: pool.matchedEnvVarNames,
+      dopplerSync: pool.dopplerSync,
       scrapeCreatorsPool: pool,
       r2Configured: r2Cfg.configured,
       ready:
@@ -659,6 +692,13 @@ export function createReelsFeedRouter() {
           userId
         );
 
+        const isFreshPull = body.freshPull === true || body.fresh_pull === true;
+        if (isFreshPull) {
+          await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
+        } else if (!localOnly && !hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
+          await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
+        }
+
         const result = await runUniversalReelSearch({
           userId,
           query,
@@ -768,6 +808,13 @@ export function createReelsFeedRouter() {
           body.language ?? body.targetLanguage,
           userId
         );
+
+        const isFreshPull = body.freshPull === true || body.fresh_pull === true;
+        if (isFreshPull) {
+          await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
+        } else if (!hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
+          await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
+        }
 
         const result = await loadMoreReelsFromApi({
           userId,

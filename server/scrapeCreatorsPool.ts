@@ -14,11 +14,70 @@ export const DOPPLER_SYNC_TIMEOUT_MS = 5_000;
 export const CREDIT_CHECK_TIMEOUT_MS = 10_000;
 
 export const SCRAPECREATORS_LIST_ENV_KEY = 'SCRAPECREATORS_API_KEYS';
-export const SCRAPECREATORS_LIST_ENV_PATTERN = /^SCRAPE_?CREATORS?_.*KEYS$/i;
-export const SCRAPECREATORS_SINGLE_KEY_ENV_PATTERN = /^SCRAPE_?CREATORS?_.*KEY(?:[^S].*)?$/i;
+export const SCRAPECREATORS_LIST_ENV_PATTERN = /(?:^|_)KEYS(?:_|$)/i;
+export const SCRAPECREATORS_SINGLE_KEY_ENV_PATTERN = /SCRAPE.*(?:CREATOR|KEY)|(?:CREATOR|KEY).*SCRAPE/i;
+
+const NON_KEY_CONFIG_NAME_TOKENS = new Set([
+  'ENABLED',
+  'ENABLE',
+  'DISABLED',
+  'DISABLE',
+  'TIMEOUT',
+  'URL',
+  'URI',
+  'ENDPOINT',
+  'HOST',
+  'PORT',
+  'DEBUG',
+  'VERBOSE',
+  'MODE',
+  'LOG',
+  'LOGS',
+  'RETRIES',
+  'RETRY',
+  'CONCURRENCY',
+  'TTL',
+  'INTERVAL',
+  'COOLDOWN',
+  'DELAY',
+  'MS',
+  'SEC',
+  'SECONDS',
+  'PROXY',
+  'MOCK',
+  'DRY',
+  'AGENT',
+  'BUDGET',
+  'COST',
+  'STATUS',
+  'HEALTH',
+  'FLAG',
+  'FEATURE',
+  'VERSION',
+  'LIMIT',
+  'BATCH',
+  'WINDOW',
+  'EMAIL',
+  'PROJECT',
+  'CONFIG',
+  'ENVIRONMENT',
+  'ENV',
+  'PATH',
+  'DIR',
+  'COUNT',
+  'MAX',
+  'MIN',
+  'QUOTA',
+  'RATE',
+  'CACHE',
+  'WEBHOOK',
+  'ORIGIN',
+  'DOMAIN',
+  'REGION',
+]);
 
 const CREDIT_EXHAUSTION_TEXT_PATTERN =
-  /out of credits|no credits|zero credits|insufficient credits|credits?\s+exhausted|credit\s+limit|quota\s+exceeded|rate\s+quota|monthly\s+.*limit\s+exceeded|limit\s+exceeded|payment\s+required|invalid\s+(api\s*)?key|api\s*key.*(invalid|expired|revoked|missing|unauthorized)|unauthorized\s+api\s*key|account\s+suspended|subscription\s+expired|plan\s+expired/i;
+  /out of credits|no credits|zero credits|insufficient credits|credits?\s+exhausted|credit\s+limit|monthly\s+(?:credit|quota)\s+limit\s+exceeded|quota\s+(?:exceeded|exhausted|depleted)|balance\s+(?:exhausted|depleted|insufficient|empty)|zero\s+balance|insufficient\s+balance|payment\s+required|billing\s+required|invalid\s+(?:api\s*)?key|api\s*key.*(?:invalid|expired|revoked|missing|unauthorized)|unauthorized\s+api\s*key|account\s+suspended|subscription\s+expired|plan\s+expired/i;
 
 export type ScrapeCreatorsKeyStatus = 'active' | 'rate_limited' | 'exhausted';
 
@@ -44,6 +103,7 @@ export interface ScrapeCreatorsDopplerSyncDiagnostics {
   attempted: boolean;
   ok: boolean;
   reason?: string | null;
+  lastSyncedAt: string | null;
 }
 
 export interface ScrapeCreatorsPoolSummary {
@@ -134,10 +194,16 @@ function isPlaceholderSecretValue(raw: string | undefined): boolean {
   const trimmed = stripWrappingQuotes(raw);
   if (!trimmed) return true;
   if (
-    /^(YOUR_API_KEY|REPLACE_ME|CHANGE_ME|PLACEHOLDER|NONE|NULL|UNDEFINED|VALUE|SCRAPECREATORS_API_KEY)$/i.test(
+    /^(YOUR_API_KEY|REPLACE_ME|CHANGE_ME|PLACEHOLDER|NONE|NULL|UNDEFINED|VALUE|SCRAPECREATORS_API_KEY|TRUE|FALSE)$/i.test(
       trimmed
     )
   ) {
+    return true;
+  }
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    return true;
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
     return true;
   }
   if (/^VALUE\s+or\s+\$\{\{[^}]+\}\}$/i.test(trimmed)) {
@@ -150,10 +216,19 @@ function isPlaceholderSecretValue(raw: string | undefined): boolean {
 }
 
 export function isScrapeCreatorsEnvKeyName(envName: string): boolean {
-  return (
-    SCRAPECREATORS_LIST_ENV_PATTERN.test(envName) ||
-    SCRAPECREATORS_SINGLE_KEY_ENV_PATTERN.test(envName)
-  );
+  const upper = String(envName || '').trim().toUpperCase();
+  if (!upper) return false;
+  if (/^(VITE_|NEXT_PUBLIC_|PUBLIC_)/.test(upper)) return false;
+  if (!upper.includes('SCRAPE')) return false;
+  if (!upper.includes('CREATOR') && !upper.includes('KEY')) return false;
+
+  const tokens = upper.split(/[^A-Z0-9]+/).filter(Boolean);
+  for (const token of tokens) {
+    if (NON_KEY_CONFIG_NAME_TOKENS.has(token)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -226,11 +301,14 @@ export function discoverKeysFromEnv(
   const envNames = Object.keys(envObj).sort(compareEnvKeyNames);
 
   for (const name of envNames) {
+    if (!isScrapeCreatorsEnvKeyName(name)) continue;
     const rawVal = envObj[name];
     if (typeof rawVal !== 'string' || !rawVal.trim()) continue;
 
-    if (SCRAPECREATORS_LIST_ENV_PATTERN.test(name)) {
-      const upperName = name.toUpperCase();
+    const upperName = name.toUpperCase();
+    const isPluralListName = SCRAPECREATORS_LIST_ENV_PATTERN.test(upperName);
+
+    if (isPluralListName) {
       const parts = rawVal
         .split(/[,;\r\n]+/)
         .map((part) => stripWrappingQuotes(part))
@@ -246,34 +324,31 @@ export function discoverKeysFromEnv(
           maskedKey: maskScrapeCreatorsKey(part),
         });
       }
-    } else if (SCRAPECREATORS_SINGLE_KEY_ENV_PATTERN.test(name)) {
-      const upperName = name.toUpperCase();
-      if (/[,;\r\n]/.test(rawVal)) {
-        const parts = rawVal
-          .split(/[,;\r\n]+/)
-          .map((part) => stripWrappingQuotes(part))
-          .filter((part) => Boolean(part) && !isPlaceholderSecretValue(part));
-        let idx = 0;
-        for (const part of parts) {
-          idx += 1;
-          if (seenKeyValues.has(part)) continue;
-          seenKeyValues.add(part);
-          discovered.push({
-            label: parts.length === 1 ? upperName : `${upperName}_${idx}`,
-            key: part,
-            maskedKey: maskScrapeCreatorsKey(part),
-          });
-        }
-      } else {
-        const cleaned = stripWrappingQuotes(rawVal);
-        if (!cleaned || isPlaceholderSecretValue(cleaned) || seenKeyValues.has(cleaned)) continue;
-        seenKeyValues.add(cleaned);
+    } else if (/[,;\r\n]/.test(rawVal)) {
+      const parts = rawVal
+        .split(/[,;\r\n]+/)
+        .map((part) => stripWrappingQuotes(part))
+        .filter((part) => Boolean(part) && !isPlaceholderSecretValue(part));
+      let idx = 0;
+      for (const part of parts) {
+        idx += 1;
+        if (seenKeyValues.has(part)) continue;
+        seenKeyValues.add(part);
         discovered.push({
-          label: upperName,
-          key: cleaned,
-          maskedKey: maskScrapeCreatorsKey(cleaned),
+          label: parts.length === 1 ? upperName : `${upperName}_${idx}`,
+          key: part,
+          maskedKey: maskScrapeCreatorsKey(part),
         });
       }
+    } else {
+      const cleaned = stripWrappingQuotes(rawVal);
+      if (!cleaned || isPlaceholderSecretValue(cleaned) || seenKeyValues.has(cleaned)) continue;
+      seenKeyValues.add(cleaned);
+      discovered.push({
+        label: upperName,
+        key: cleaned,
+        maskedKey: maskScrapeCreatorsKey(cleaned),
+      });
     }
   }
 
@@ -462,13 +537,17 @@ export class ScrapeCreatorsKeyPool {
   private roundRobinCursor = 0;
   private lastDopplerSyncAt: string | null = null;
   private lastDopplerSyncAttemptMs = 0;
+  private lazyRefreshBaselineMs = 0;
   private boundEnv: Record<string, string | undefined> | null = null;
   private lastExhaustedDopplerCheckMs = 0;
+  private lastFreshPullCheckMs = 0;
   private inFlightDopplerSync: Promise<ScrapeCreatorsPoolSyncResult> | null = null;
+  private inFlightFreshPullPrep: Promise<ScrapeCreatorsPoolSummary> | null = null;
   private lastDopplerSyncDiagnostics: ScrapeCreatorsDopplerSyncDiagnostics = {
     attempted: false,
     ok: false,
     reason: null,
+    lastSyncedAt: null,
   };
 
   constructor(initialEnv?: Record<string, string | undefined>) {
@@ -602,7 +681,10 @@ export class ScrapeCreatorsKeyPool {
       skippedExhaustedKeys: exhaustedKeys,
       lastDopplerSyncAt: this.lastDopplerSyncAt,
       matchedEnvVarNames: getMatchedScrapeCreatorsEnvVarNames(resolvedEnv),
-      dopplerSync: { ...this.lastDopplerSyncDiagnostics },
+      dopplerSync: {
+        ...this.lastDopplerSyncDiagnostics,
+        lastSyncedAt: this.lastDopplerSyncAt,
+      },
       keys,
     };
   }
@@ -649,12 +731,14 @@ export class ScrapeCreatorsKeyPool {
 
     const runPromise = (async (): Promise<ScrapeCreatorsPoolSyncResult> => {
       this.lastDopplerSyncAttemptMs = nowMs;
+      this.lazyRefreshBaselineMs = nowMs;
       const dopplerToken = String(targetEnv.DOPPLER_TOKEN || '').trim();
       if (!dopplerToken) {
         this.lastDopplerSyncDiagnostics = {
           attempted: false,
           ok: false,
           reason: 'DOPPLER_TOKEN not configured',
+          lastSyncedAt: this.lastDopplerSyncAt,
         };
         const localDelta = this.syncFromEnv(targetEnv, { resetExhausted, nowMs });
         return {
@@ -682,6 +766,7 @@ export class ScrapeCreatorsKeyPool {
             attempted: true,
             ok: false,
             reason: dopplerResult.error ?? 'Doppler refresh failed',
+            lastSyncedAt: this.lastDopplerSyncAt,
           };
           const localDelta = this.syncFromEnv(targetEnv, { resetExhausted, nowMs });
           return {
@@ -692,15 +777,20 @@ export class ScrapeCreatorsKeyPool {
           };
         }
 
+        const dopplerMatchedCount = Object.keys(dopplerResult.secrets).length;
         this.lastDopplerSyncAt = new Date(nowMs).toISOString();
-        this.lastDopplerSyncDiagnostics = {
-          attempted: true,
-          ok: true,
-          reason: null,
-        };
 
         // Discover added/pruned keys first WITHOUT blindly resurrecting previously exhausted keys
         const preDelta = this.syncFromEnv(targetEnv, { resetExhausted: false, nowMs });
+        this.lastDopplerSyncDiagnostics = {
+          attempted: true,
+          ok: true,
+          reason:
+            dopplerMatchedCount === 0 && this.entries.length > 0
+              ? '0 ScrapeCreators keys in Doppler; kept process.env keys'
+              : null,
+          lastSyncedAt: this.lastDopplerSyncAt,
+        };
         let resetCount = 0;
 
         if (this.entries.length > 0) {
@@ -768,6 +858,7 @@ export class ScrapeCreatorsKeyPool {
           attempted: true,
           ok: false,
           reason: safeErr,
+          lastSyncedAt: this.lastDopplerSyncAt,
         };
         const localDelta = this.syncFromEnv(targetEnv, { resetExhausted, nowMs });
         return {
@@ -917,6 +1008,102 @@ export class ScrapeCreatorsKeyPool {
     return this.getSummary(undefined, nowMs);
   }
 
+  /**
+   * Used by VideoRadar "Try Fresh Pull" to re-sync Doppler (respecting debounce and single-flight
+   * in-flight deduplication) and probe exhausted keys if 0 active keys remain, so newly added or
+   * topped-up keys become usable immediately before retrying the pull.
+   */
+  async prepareForFreshPull(options?: {
+    env?: Record<string, string | undefined>;
+    fetchImpl?: typeof fetch;
+    nowMs?: number;
+  }): Promise<ScrapeCreatorsPoolSummary> {
+    if (this.inFlightFreshPullPrep) {
+      return this.inFlightFreshPullPrep;
+    }
+
+    const run = (async (): Promise<ScrapeCreatorsPoolSummary> => {
+      const targetEnv = this.resolveEnv(options?.env);
+      const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+      const nowMs = options?.nowMs ?? Date.now();
+
+      this.syncFromEnv(targetEnv, { nowMs });
+      this.refreshExpiredCooldowns(nowMs);
+
+      const dopplerToken = String(targetEnv.DOPPLER_TOKEN || '').trim();
+      const canRunFreshSync =
+        this.lastFreshPullCheckMs === 0 ||
+        nowMs - this.lastFreshPullCheckMs >= EXHAUSTED_DOPPLER_THROTTLE_MS;
+
+      if (dopplerToken) {
+        if (this.inFlightDopplerSync) {
+          await this.inFlightDopplerSync;
+        } else if (canRunFreshSync) {
+          this.lastFreshPullCheckMs = nowMs;
+          this.lastExhaustedDopplerCheckMs = nowMs;
+          await this.syncFromDoppler({
+            force: true,
+            resetExhausted: false,
+            verifyCredits: true,
+            env: targetEnv,
+            fetchImpl: fetchFn,
+            nowMs,
+          });
+        }
+      }
+
+      // If 0 active keys remain and some keys were previously exhausted, probe exhausted keys (debounced)
+      // so refilled keys recover on Try Fresh Pull without falsely reporting all keys exhausted.
+      const summaryAfterSync = this.getSummary(undefined, nowMs);
+      if (
+        summaryAfterSync.activeKeys === 0 &&
+        summaryAfterSync.exhaustedKeys > 0 &&
+        canRunFreshSync
+      ) {
+        this.lastFreshPullCheckMs = nowMs;
+        const allSecrets = [
+          ...this.entries.map((e) => e.key),
+          dopplerToken,
+        ];
+        const exhaustedEntries = this.entries.filter((e) => e.status === 'exhausted');
+        const probeResults = await Promise.all(
+          exhaustedEntries.map(async (entry) => ({
+            entry,
+            creditRes: await verifyKeyCreditsWithEndpoint(entry.key, fetchFn, allSecrets),
+          }))
+        );
+        for (const { entry, creditRes } of probeResults) {
+          if (!creditRes.hasCredits) {
+            entry.status = 'exhausted';
+            entry.exhaustedAt = entry.exhaustedAt ?? new Date(nowMs).toISOString();
+            entry.cooldownUntil = null;
+            entry.lastError = creditRes.reason || '0 remaining credits';
+          } else if (creditRes.rateLimited) {
+            entry.status = 'rate_limited';
+            entry.cooldownUntil = nowMs + (creditRes.cooldownMs ?? RATE_LIMIT_DEFAULT_COOLDOWN_MS);
+            entry.lastError = creditRes.reason || 'HTTP 429 rate limited';
+          } else {
+            entry.status = 'active';
+            entry.cooldownUntil = null;
+            entry.exhaustedAt = null;
+            entry.lastError = null;
+          }
+        }
+      }
+
+      return this.getSummary(undefined, nowMs);
+    })();
+
+    this.inFlightFreshPullPrep = run;
+    const clear = () => {
+      if (this.inFlightFreshPullPrep === run) {
+        this.inFlightFreshPullPrep = null;
+      }
+    };
+    run.then(clear, clear);
+    return run;
+  }
+
   private pickNextHealthyKey(
     nowMs: number,
     excludedKeys: Set<string>
@@ -945,12 +1132,14 @@ export class ScrapeCreatorsKeyPool {
 
     this.syncFromEnv(targetEnv, { nowMs });
 
-    // Background lazy 15-minute Doppler refresh when keys are already present (never blocks hot path).
-    // Seed the lazy TTL baseline on the first active request so unit-test pools don't trigger a redundant poll on call #1.
+    // Background lazy 5-minute Doppler refresh when keys are already present (never blocks hot path).
+    // Track lazyRefreshBaselineMs separately from lastDopplerSyncAttemptMs so ensureSynced() still runs
+    // its first sync cleanly instead of thinking a Doppler sync was already attempted.
     if (this.entries.length > 0 && targetEnv.DOPPLER_TOKEN) {
-      if (this.lastDopplerSyncAttemptMs === 0) {
-        this.lastDopplerSyncAttemptMs = nowMs;
-      } else if (nowMs - this.lastDopplerSyncAttemptMs >= SYNC_INTERVAL_MS) {
+      if (this.lazyRefreshBaselineMs === 0) {
+        this.lazyRefreshBaselineMs = nowMs;
+      } else if (nowMs - this.lazyRefreshBaselineMs >= SYNC_INTERVAL_MS) {
+        this.lazyRefreshBaselineMs = nowMs;
         void this.syncFromDoppler({
           force: false,
           env: targetEnv,
@@ -1038,6 +1227,9 @@ export class ScrapeCreatorsKeyPool {
         }
         if (lastTransientError) {
           throw lastTransientError;
+        }
+        if (this.entries.length === 0) {
+          throw new ScrapeCreatorsNotConfiguredError();
         }
         const rateLimitedCount = this.entries.filter((e) => e.status === 'rate_limited').length;
         if (rateLimitedCount > 0) {
@@ -1199,9 +1391,22 @@ export class ScrapeCreatorsKeyPool {
         .catch(() => '');
       const cleanPreview = redactSecretsFromText(bodyPreview, allSecretsForRedaction());
 
-      // 3. Credit Exhausted / Expired / Invalid key (401, 402, 403, or explicit credit/quota/invalid-key message)
-      // Note: NEVER treat 400 validation errors or 5xx upstream errors as exhausted just because the
-      // JSON envelope contains `credits_remaining: 799`.
+      // 3. Temporary Rate Limit (HTTP 429): ALWAYS cool down this key and immediately rotate to the next
+      // active key in the same request — NEVER permanently exhaust a valid key on 429 ("Rate limit exceeded").
+      if (status === 429) {
+        const failNow = getNowMs();
+        const cooldownMs = parseRetryAfterMs(response.headers.get('retry-after'), failNow);
+        candidate.failCount += 1;
+        candidate.status = 'rate_limited';
+        candidate.cooldownUntil = failNow + cooldownMs;
+        candidate.lastError = cleanPreview || `HTTP 429 rate limited (${Math.round(cooldownMs / 1000)}s cooldown)`;
+        await response.body?.cancel().catch(() => undefined);
+        continue;
+      }
+
+      // 4. Credit Exhausted / Expired / Invalid key (401, 402, 403, or explicit credit/quota/balance/invalid-key message)
+      // Note: NEVER treat 400 validation errors, 429 rate limits, or 5xx upstream errors as exhausted just because
+      // the JSON envelope contains `credits_remaining: 799` or generic "limit exceeded" text.
       if (
         status === 401 ||
         status === 402 ||
@@ -1218,22 +1423,10 @@ export class ScrapeCreatorsKeyPool {
         continue;
       }
 
-      // 4. Real 400 Bad Request (non-key validation error): return immediately without marking key dead or wasting another key
+      // 5. Real 400 Bad Request (non-key validation error): return immediately without marking key dead or wasting another key
       if (status === 400) {
         await cancelStaleTransientResponse();
         return response;
-      }
-
-      // 5. Temporary Rate Limit (HTTP 429): cool down this key and immediately retry on next active key
-      if (status === 429) {
-        const failNow = getNowMs();
-        const cooldownMs = parseRetryAfterMs(response.headers.get('retry-after'), failNow);
-        candidate.failCount += 1;
-        candidate.status = 'rate_limited';
-        candidate.cooldownUntil = failNow + cooldownMs;
-        candidate.lastError = cleanPreview || `HTTP 429 rate limited (${Math.round(cooldownMs / 1000)}s cooldown)`;
-        await response.body?.cancel().catch(() => undefined);
-        continue;
       }
 
       // 6. Transient Upstream 5xx (500/502/503/504): NEVER mark key exhausted; put key on short cooldown
@@ -1325,6 +1518,18 @@ export async function ensureScrapeCreatorsPoolSynced(options?: {
     return isolated.ensureSynced(options);
   }
   return defaultPool.ensureSynced(options);
+}
+
+export async function prepareScrapeCreatorsPoolForFreshPull(options?: {
+  env?: Record<string, string | undefined>;
+  fetchImpl?: typeof fetch;
+  nowMs?: number;
+}): Promise<ScrapeCreatorsPoolSummary> {
+  if (options?.env && options.env !== process.env) {
+    const isolated = new ScrapeCreatorsKeyPool(options.env);
+    return isolated.prepareForFreshPull(options);
+  }
+  return defaultPool.prepareForFreshPull(options);
 }
 
 let backgroundDopplerSyncTimer: ReturnType<typeof setInterval> | null = null;

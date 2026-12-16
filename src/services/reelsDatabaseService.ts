@@ -10239,7 +10239,9 @@ export async function runUniversalReelSearch(
     creditsUsed,
     ...(liveKeyError && !hasLiveResults
       ? {
-          keyExhausted: !(liveKeyError instanceof AllScrapeCreatorsKeysRateLimitedError),
+          keyExhausted:
+            liveKeyError instanceof AllScrapeCreatorsKeysExhaustedError &&
+            !(liveKeyError instanceof AllScrapeCreatorsKeysRateLimitedError),
           rateLimited: liveKeyError instanceof AllScrapeCreatorsKeysRateLimitedError,
           keyError: liveKeyError.message,
         }

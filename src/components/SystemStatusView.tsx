@@ -431,36 +431,42 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                     </div>
                   )}
 
-                  {((pool.matchedEnvVarNames && pool.matchedEnvVarNames.length > 0) ||
-                    pool.dopplerSync) && (
-                    <div
-                      data-testid="scrapecreators-pool-diagnostics"
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#7C8896]"
-                    >
-                      {pool.matchedEnvVarNames && pool.matchedEnvVarNames.length > 0 && (
-                        <span>Env vars: {pool.matchedEnvVarNames.join(', ')}</span>
-                      )}
-                      {pool.dopplerSync && (
-                        <span
-                          className={
-                            pool.dopplerSync.ok
-                              ? 'text-[#38B27A]'
-                              : pool.dopplerSync.attempted
-                                ? 'text-[#E89D3C]'
-                                : 'text-[#7C8896]'
-                          }
-                        >
-                          {pool.dopplerSync.ok
-                            ? 'Doppler sync: OK'
+                  <div
+                    data-testid="scrapecreators-pool-diagnostics"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#7C8896]"
+                  >
+                    <span>
+                      Vars:{' '}
+                      {pool.matchedEnvVarNames && pool.matchedEnvVarNames.length > 0
+                        ? pool.matchedEnvVarNames.join(', ')
+                        : 'none detected'}
+                    </span>
+                    {pool.dopplerSync && (
+                      <span
+                        className={
+                          pool.dopplerSync.ok
+                            ? 'text-[#38B27A]'
                             : pool.dopplerSync.attempted
-                              ? `Doppler sync failed: ${pool.dopplerSync.reason || 'Error'}`
-                              : pool.dopplerSync.reason
-                                ? `Doppler: ${pool.dopplerSync.reason}`
-                                : 'Doppler: Pending'}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                              ? 'text-[#E89D3C]'
+                              : 'text-[#7C8896]'
+                        }
+                      >
+                        {pool.dopplerSync.ok
+                          ? `Doppler: OK${pool.dopplerSync.reason ? ` (${pool.dopplerSync.reason})` : ''}${
+                              pool.dopplerSync.lastSyncedAt || pool.lastDopplerSyncAt
+                                ? ` · ${new Date(
+                                    (pool.dopplerSync.lastSyncedAt || pool.lastDopplerSyncAt) as string
+                                  ).toLocaleTimeString()}`
+                                : ''
+                            }`
+                          : pool.dopplerSync.attempted
+                            ? `Doppler failed: ${pool.dopplerSync.reason || 'Error'}`
+                            : pool.dopplerSync.reason
+                              ? `Doppler: ${pool.dopplerSync.reason}`
+                              : 'Doppler: Pending'}
+                      </span>
+                    )}
+                  </div>
 
                   {syncNotice && (
                     <div

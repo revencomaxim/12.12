@@ -701,6 +701,7 @@ describe('Fix 6: Defensive parser, real image Content-Type, in-flight dedupe & h
           attempted: false,
           ok: false,
           reason: null,
+          lastSyncedAt: null,
         },
         keys: [
           {
@@ -1548,6 +1549,7 @@ describe('Automated Onboarding -> DB-First VideoRadar Seeding -> Strict Zero-API
           attempted: false,
           ok: false,
           reason: null,
+          lastSyncedAt: null,
         },
         keys: [
           {

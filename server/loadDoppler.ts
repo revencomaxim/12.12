@@ -400,7 +400,8 @@ export async function refreshDopplerSecrets(
     }
 
     let prunedCount = 0;
-    if (options?.pruneMissingMatchingFilter && options?.keyFilter) {
+    const matchedSecretCount = Object.keys(secrets).length;
+    if (options?.pruneMissingMatchingFilter && options?.keyFilter && matchedSecretCount > 0) {
       for (const existingKey of Object.keys(targetEnv)) {
         if (!options.keyFilter(existingKey)) continue;
         if (!(existingKey in secrets)) {
