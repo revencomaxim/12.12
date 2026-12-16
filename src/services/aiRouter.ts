@@ -348,11 +348,12 @@ export function resolveTaskTierAndCascade(
     : null;
 
   // Explicit fast interactive path (`reasoningOverride: 'minimal'`):
-  // Always prioritize Flash at ThinkingLevel.MINIMAL regardless of vertex_power vs lean
-  // so interactive UI modals respond in seconds instead of stalling on heavy reasoning.
+  // Always prioritize Flash at its lowest supported thinking level ('low' on gemini-3.8-flash,
+  // since only gemini-3.5-flash-lite supports 'minimal') regardless of vertex_power vs lean
+  // so interactive UI modals respond in seconds without HTTP 400 INVALID_ARGUMENT errors.
   if (requestedOverride === 'minimal' && !TIER_1_HEAVY_TASKS.has(task)) {
     const cascade: CascadeStep[] = [
-      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'minimal' },
+      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
       { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
       { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
     ];
@@ -362,7 +363,7 @@ export function resolveTaskTierAndCascade(
       routingProfile,
       creativeFast: true,
       primaryModel: TIER_2_CREATIVE_MODEL,
-      primaryThinking: 'minimal',
+      primaryThinking: 'low',
       cascade,
     };
   }
@@ -487,26 +488,23 @@ export function resolveTaskTierAndCascade(
 
 /**
  * Maps normalized thinking level to the `@google/genai` `ThinkingLevel` enum value,
- * enforcing model-specific constraints (`gemini-4-hydrogen` does not support `MINIMAL`).
+ * enforcing strict model-specific constraints:
+ * ONLY `gemini-3.5-flash-lite` supports `ThinkingLevel.MINIMAL`.
+ * Both `gemini-4-hydrogen` and `gemini-3.8-flash` reject `MINIMAL` with HTTP 400 (`INVALID_ARGUMENT`)
+ * on Vertex AI and AI Studio, so `'minimal'` is clamped to `ThinkingLevel.LOW` for those models.
  */
 export function toSdkThinkingLevel(
   model: AiRouterModel | string,
   level: AiThinkingLevelInput
 ): ThinkingLevel {
-  if (model === TIER_1_HEAVY_MODEL) {
-    if (level === 'high') return ThinkingLevel.HIGH;
-    if (level === 'medium') return ThinkingLevel.MEDIUM;
-    return ThinkingLevel.LOW;
-  }
-
-  if (level === 'minimal') {
-    return ThinkingLevel.MINIMAL ?? ThinkingLevel.LOW;
-  }
   if (level === 'high') {
     return ThinkingLevel.HIGH;
   }
   if (level === 'medium') {
     return ThinkingLevel.MEDIUM;
+  }
+  if (level === 'minimal' && model === TIER_3_UTILITY_MODEL) {
+    return ThinkingLevel.MINIMAL ?? ThinkingLevel.LOW;
   }
   return ThinkingLevel.LOW;
 }
@@ -660,8 +658,8 @@ export function buildSanitizedModelConfig(
     thinkingLevel: toSdkThinkingLevel(options.model, options.thinkingLevel),
   };
 
-  // Strip custom sampling parameters for gemini-4-hydrogen
-  if (options.model === TIER_1_HEAVY_MODEL) {
+  // Strip custom sampling parameters for Gemini 4 models (gemini-4-* rejects temperature/topP/topK with HTTP 400)
+  if (options.model === TIER_1_HEAVY_MODEL || String(options.model).startsWith('gemini-4-')) {
     delete nextConfig.temperature;
     delete nextConfig.topP;
     delete nextConfig.topK;

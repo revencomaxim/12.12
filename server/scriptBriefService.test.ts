@@ -909,13 +909,13 @@ test('generateBriefQuestions uses fast minimal thinking without nested responseS
   assert.ok((clientDna.tabooWords as string[]).includes('game-changer'));
   assert.ok((clientDna.tabooWords as string[]).includes('hustle'));
 
-  // 2. Verify AI router fast interactive path routes to Flash + minimal even on vertex_power
+  // 2. Verify AI router fast interactive path routes to Flash + low (lowest supported level on 3.8-flash) even on vertex_power
   const fastRoute = resolveTaskTierAndCascade('questions', {
     routingProfile: 'vertex_power',
     reasoningOverride: 'minimal',
   });
   assert.equal(fastRoute.primaryModel, TIER_2_CREATIVE_MODEL);
-  assert.equal(fastRoute.primaryThinking, 'minimal');
+  assert.equal(fastRoute.primaryThinking, 'low');
 
   // 3. Verify generateBriefQuestions injects creatorDna, omits nested responseSchema, uses minimal thinking + 45s timeout, and returns additionalQuestions
   let capturedBrainCreatorDna: Record<string, unknown> | null | undefined;

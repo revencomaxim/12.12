@@ -6,7 +6,9 @@ export const SCRAPECREATORS_CREDIT_BALANCE_PATH = '/v1/account/credit-balance';
 export const SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5-minute automatic background Doppler refresh
 export const EXHAUSTED_DOPPLER_THROTTLE_MS = 30 * 1000; // Max 1 on-demand Doppler check per 30s when all keys are dead/cooling down
 export const EXHAUSTED_COOLDOWN_MS = 6 * 60 * 60 * 1000; // Legacy export retained; dead keys stay auto-skipped until CHECK or key rotation
-export const RATE_LIMIT_DEFAULT_COOLDOWN_MS = 60 * 1000; // 60s default transient cooldown
+export const RATE_LIMIT_DEFAULT_COOLDOWN_MS = 60 * 1000; // 60s default HTTP 429 cooldown
+export const TRANSIENT_FAILURE_COOLDOWN_MS = 10 * 1000; // 10s short cooldown for transient timeouts/network/5xx failover
+export const SINGLE_KEY_5XX_COOLDOWN_MS = 2 * 1000; // 2s micro-backoff when no backup key exists
 export const RATE_LIMIT_MIN_COOLDOWN_MS = 1 * 1000;
 export const RATE_LIMIT_MAX_COOLDOWN_MS = 300 * 1000;
 export const DEFAULT_SCRAPECREATORS_TIMEOUT_MS = 35 * 1000; // >= 35s client timeout so ScrapeCreators requests are not cut off prematurely
@@ -527,6 +529,8 @@ export interface ScrapeCreatorsPoolSyncResult {
 
 export interface ScrapeCreatorsFetchInit extends RequestInit {
   timeoutMs?: number;
+  /** When true, a client-side deadline timeout aborts the request without placing the key on cooldown. */
+  skipKeyCooldownOnTimeout?: boolean;
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   nowMs?: () => number;
@@ -1030,6 +1034,16 @@ export class ScrapeCreatorsKeyPool {
       this.syncFromEnv(targetEnv, { nowMs });
       this.refreshExpiredCooldowns(nowMs);
 
+      // Manual "Try Fresh Pull" should immediately lift temporary rate-limit/timeout cooldowns
+      // on non-exhausted keys so the user is never stuck waiting 60s after a transient blip.
+      for (const entry of this.entries) {
+        if (entry.status === 'rate_limited') {
+          entry.status = 'active';
+          entry.cooldownUntil = null;
+          entry.lastError = null;
+        }
+      }
+
       const dopplerToken = String(targetEnv.DOPPLER_TOKEN || '').trim();
       const canRunFreshSync =
         this.lastFreshPullCheckMs === 0 ||
@@ -1277,6 +1291,7 @@ export class ScrapeCreatorsKeyPool {
       try {
         const {
           timeoutMs: _omitTimeout,
+          skipKeyCooldownOnTimeout: _omitSkipCooldown,
           env: _omitEnv,
           fetchImpl: _omitFetch,
           nowMs: _omitNow,
@@ -1307,12 +1322,32 @@ export class ScrapeCreatorsKeyPool {
             })
           : networkErr;
 
-        // Transient network/timeout error: NEVER mark key exhausted; set temporary 60s cooldown
-        // and immediately fail over to the next healthy key in the SAME request.
         const failNow = getNowMs();
+        const hasAnotherHealthyKey = this.entries.some(
+          (entry) =>
+            entry.key !== candidate.key &&
+            !triedKeys.has(entry.key) &&
+            entry.status === 'active'
+        );
+        const isTightCallerDeadline =
+          timedOut &&
+          (Boolean(init?.skipKeyCooldownOnTimeout) ||
+            timeoutMs < DEFAULT_SCRAPECREATORS_TIMEOUT_MS);
+
+        // A tight caller-imposed deadline abort (e.g. search soft deadline) is NOT a broken or
+        // rate-limited API key. If no backup key exists (or caller explicitly opted out), keep the
+        // valid key active so video playback and subsequent pulls aren't locked out for 60s.
+        if (isTightCallerDeadline && (Boolean(init?.skipKeyCooldownOnTimeout) || !hasAnotherHealthyKey)) {
+          await cancelStaleTransientResponse();
+          throw safeErr;
+        }
+
+        // Transient network/timeout error: NEVER mark key exhausted; set a short cooldown
+        // and immediately fail over to the next healthy key in the SAME request.
         candidate.failCount += 1;
         candidate.status = 'rate_limited';
-        candidate.cooldownUntil = failNow + RATE_LIMIT_DEFAULT_COOLDOWN_MS;
+        candidate.cooldownUntil =
+          failNow + (hasAnotherHealthyKey ? TRANSIENT_FAILURE_COOLDOWN_MS : SINGLE_KEY_5XX_COOLDOWN_MS);
         candidate.lastError = redactSecretsFromText(
           safeErr instanceof Error ? safeErr.message : String(safeErr || 'Network error'),
           allSecretsForRedaction()
@@ -1430,10 +1465,22 @@ export class ScrapeCreatorsKeyPool {
       }
 
       // 6. Transient Upstream 5xx (500/502/503/504): NEVER mark key exhausted; put key on short cooldown
-      // (respecting Retry-After or 60s default) and immediately fail over to the next healthy key in the SAME request.
+      // (respecting Retry-After, or 10s multi-key failover / 2s single-key micro-backoff) and immediately
+      // fail over to the next healthy key in the SAME request.
       if (status >= 500) {
         const failNow = getNowMs();
-        const cooldownMs = parseRetryAfterMs(response.headers.get('retry-after'), failNow);
+        const retryAfterHeader = response.headers.get('retry-after');
+        const hasAnotherHealthyKey = this.entries.some(
+          (entry) =>
+            entry.key !== candidate.key &&
+            !triedKeys.has(entry.key) &&
+            entry.status === 'active'
+        );
+        const cooldownMs = retryAfterHeader
+          ? parseRetryAfterMs(retryAfterHeader, failNow)
+          : hasAnotherHealthyKey
+            ? TRANSIENT_FAILURE_COOLDOWN_MS
+            : SINGLE_KEY_5XX_COOLDOWN_MS;
         candidate.failCount += 1;
         candidate.status = 'rate_limited';
         candidate.cooldownUntil = failNow + cooldownMs;

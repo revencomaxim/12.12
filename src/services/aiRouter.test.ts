@@ -36,6 +36,7 @@ import {
   shouldAttachDirectorQualityGate,
   stripMarkdownCodeFences,
   testActiveAiProvider,
+  toSdkThinkingLevel,
   validateUserGeminiApiKey,
   validateVertexInlineMediaBytes,
 } from './aiRouter.ts';
@@ -1164,6 +1165,34 @@ test('Vertex AI 429 on rewrite-beat cascades silently without console.error and 
       process.env.GEMINI_API_KEY = originalKey;
     }
   }
+});
+
+test('Regression: ThinkingLevel.MINIMAL is strictly limited to gemini-3.5-flash-lite and clamped to LOW on gemini-3.8-flash and gemini-4-hydrogen', () => {
+  // Both Vertex AI and AI Studio reject THINKING_LEVEL_MINIMAL on gemini-3.8-flash and gemini-4-hydrogen with HTTP 400
+  assert.equal(toSdkThinkingLevel(TIER_3_UTILITY_MODEL, 'minimal'), ThinkingLevel.MINIMAL);
+  assert.equal(toSdkThinkingLevel(TIER_2_CREATIVE_MODEL, 'minimal'), ThinkingLevel.LOW);
+  assert.equal(toSdkThinkingLevel(TIER_1_HEAVY_MODEL, 'minimal'), ThinkingLevel.LOW);
+
+  // Fast interactive path (used by Studio Brief & Hook Bank ranking) routes to 3.8-flash at 'low' (never 'minimal')
+  const fastVertex = resolveTaskTierAndCascade('questions', {
+    routingProfile: 'vertex_power',
+    reasoningOverride: 'minimal',
+  });
+  assert.equal(fastVertex.primaryModel, TIER_2_CREATIVE_MODEL);
+  assert.equal(fastVertex.primaryThinking, 'low');
+  assert.deepEqual(fastVertex.cascade, [
+    { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+    { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
+    { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+  ]);
+
+  // Sanitized model config clamps even direct 'minimal' input on gemini-3.8-flash to ThinkingLevel.LOW
+  const cfg = buildSanitizedModelConfig({
+    model: TIER_2_CREATIVE_MODEL,
+    thinkingLevel: 'minimal',
+    task: 'questions',
+  });
+  assert.deepEqual(cfg.thinkingConfig, { thinkingLevel: ThinkingLevel.LOW });
 });
 
 

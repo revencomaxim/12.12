@@ -1321,6 +1321,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               exclude_shortcodes: excludeShortcodes,
               lane_state: laneStateRef.current,
               language: effectiveTargetLanguage,
+              ...(opts?.freshPull ? { freshPull: true } : {}),
             }),
           });
           const data = await res.json().catch(() => ({}));
@@ -2038,24 +2039,30 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     isSentinelIntersectingRef.current = false;
 
     const tryAutoLoadMore = () => {
-      if (visibleCountRef.current < reelsRef.current.length) {
-        setVisibleCount((prev) =>
-          Math.min(reelsRef.current.length, prev + WINDOW_INCREMENT_STEP)
-        );
-        return;
-      }
-      if (isLoadingMoreRef.current) return;
-      if (
-        !canAutoTriggerSearchLoadMore({
+      const canTriggerServerFetch =
+        !isLoadingMoreRef.current &&
+        canAutoTriggerSearchLoadMore({
           activeMode,
           hasMoreLocal,
           canFetchMoreLive,
           hasMoreSearch,
           pausedAfterEmpty: searchEmptyNeedsClick,
-        })
-      ) {
+        });
+
+      if (visibleCountRef.current < reelsRef.current.length) {
+        const nextVisible = Math.min(
+          reelsRef.current.length,
+          visibleCountRef.current + WINDOW_INCREMENT_STEP
+        );
+        setVisibleCount(nextVisible);
+        // Predictive prefetch: as soon as we reveal the final locally buffered cards,
+        // start pulling the next batch in the background so the user doesn't hit a spinner.
+        if (nextVisible >= reelsRef.current.length && canTriggerServerFetch) {
+          void loadMore({ manual: false });
+        }
         return;
       }
+      if (!canTriggerServerFetch) return;
       void loadMore({ manual: false });
     };
 
@@ -2067,7 +2074,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           tryAutoLoadMore();
         }
       },
-      { root: null, rootMargin: '600px 0px', threshold: 0 }
+      { root: null, rootMargin: '1400px 0px', threshold: 0 }
     );
     observer.observe(sentinel);
 

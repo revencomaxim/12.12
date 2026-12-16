@@ -491,6 +491,19 @@ export function classifyScrapeCreatorsLookupFailure(err: unknown): {
   const lower = detail.toLowerCase();
 
   if (
+    errCode === 'ALL_SCRAPECREATORS_KEYS_RATE_LIMITED' ||
+    errName === 'AllScrapeCreatorsKeysRateLimitedError' ||
+    lower.includes('temporarily rate limited')
+  ) {
+    return {
+      reason: 'UPSTREAM_TIMEOUT',
+      statusCode: 502,
+      shouldNegativeCache: false,
+      detail,
+    };
+  }
+
+  if (
     errCode === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED' ||
     errCode === 'SCRAPECREATORS_NOT_CONFIGURED' ||
     errName === 'AllScrapeCreatorsKeysExhaustedError' ||

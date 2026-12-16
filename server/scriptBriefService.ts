@@ -15,6 +15,7 @@ import {
   normalizeReelAiBreakdown,
   type ReelAiBreakdown,
 } from '../src/types/reelsFeed.ts';
+import { ensureReelTranscript } from '../src/services/reelsDatabaseService.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
 import type {
   AgentScriptFormat,
@@ -900,6 +901,28 @@ async function defaultLookupReferenceSignals(params: {
       }
     } catch {
       // Read-only enhancement lookup: never fail the flow if Supabase lookup throws
+    }
+  }
+
+  // Best-effort fast-bounded transcript hydration: if the user clicks "Adapt in Studio"
+  // on a VideoRadar reel that hasn't been transcribed yet, pull its spoken transcript
+  // (max 6.5s budget) so the AI analyzes the actual spoken video rather than caption-only metadata.
+  if (!transcript && shortcode && supabase) {
+    let transcriptTimer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const hydrated = await Promise.race([
+        ensureReelTranscript(shortcode).catch(() => null),
+        new Promise<null>((resolve) => {
+          transcriptTimer = setTimeout(() => resolve(null), 6500);
+        }),
+      ]);
+      if (hydrated && typeof hydrated.transcript === 'string' && hydrated.transcript.trim()) {
+        transcript = cleanText(hydrated.transcript, 4500);
+      }
+    } catch {
+      // Non-fatal: continue smoothly with caption/metrics if transcript is unavailable
+    } finally {
+      if (transcriptTimer !== null) clearTimeout(transcriptTimer);
     }
   }
 

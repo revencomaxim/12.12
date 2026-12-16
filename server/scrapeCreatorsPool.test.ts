@@ -14,6 +14,7 @@ import {
   SYNC_INTERVAL_MS,
 } from './scrapeCreatorsPool.ts';
 import { normalizeSystemHealthSnapshot } from '../src/utils/systemHealthUtils.ts';
+import { classifyScrapeCreatorsLookupFailure } from './reelMediaResolver.ts';
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -1210,6 +1211,77 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(summary.activeKeys, 2);
     assert.equal(summary.dopplerSync.ok, true);
     assert.ok(summary.dopplerSync.lastSyncedAt);
+  });
+
+  it('does NOT lock out a single healthy key for 60s when a tight caller deadline times out', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY: 'sc_only_valid_key_VYi1',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    const now = 1_700_001_000_000;
+
+    // 1. Simulate a slow lane aborted by a tight search timeout (120ms < 35s default)
+    await assert.rejects(
+      () =>
+        pool.fetch('/v1/instagram/search/popular?query=cinematography', {
+          timeoutMs: 120,
+          skipKeyCooldownOnTimeout: true,
+          nowMs: () => now,
+          fetchImpl: (_input, init) =>
+            new Promise((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () => {
+                reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+              });
+            }),
+        }),
+      (err: unknown) => err instanceof Error && err.name === 'TimeoutError'
+    );
+
+    // 2. Key MUST remain active (not rate_limited for 60s!) so video playback & next pull work immediately
+    const summary = pool.getSummary(env, now + 100);
+    assert.equal(summary.activeKeys, 1);
+    assert.equal(summary.coolingDownKeys, 0);
+    assert.equal(summary.rateLimitedKeys, 0);
+    assert.equal(summary.keys[0]?.status, 'active');
+
+    const immediateNext = await pool.fetch('/v1/instagram/post?url=test', {
+      nowMs: () => now + 200,
+      fetchImpl: async () => jsonResponse({ data: { video_url: 'https://cdn.example/v.mp4' } }, 200),
+    });
+    assert.equal(immediateNext.status, 200);
+  });
+
+  it('lifts temporary rate_limited cooldowns immediately on manual prepareForFreshPull() and classifies rate-limit as UPSTREAM_TIMEOUT (never SC_NO_VIDEO_URL)', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY: 'sc_valid_rate_limited_9999',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    const now = 1_700_001_100_000;
+
+    // 1. Real HTTP 429 puts the key into temporary cooldown
+    await assert.rejects(
+      () =>
+        pool.fetch('/v1/instagram/search/popular?query=editing', {
+          nowMs: () => now,
+          fetchImpl: async () => jsonResponse({ message: 'Rate limit exceeded' }, 429),
+        }),
+      (err: unknown) => err instanceof AllScrapeCreatorsKeysRateLimitedError
+    );
+
+    // Confirm classifyScrapeCreatorsLookupFailure NEVER maps AllScrapeCreatorsKeysRateLimitedError to SC_NO_VIDEO_URL
+    const classified = classifyScrapeCreatorsLookupFailure(
+      new AllScrapeCreatorsKeysRateLimitedError()
+    );
+    assert.equal(classified.reason, 'UPSTREAM_TIMEOUT');
+    assert.equal(classified.statusCode, 502);
+    assert.equal(classified.shouldNegativeCache, false);
+
+    assert.equal(pool.getSummary(env, now + 1_000).coolingDownKeys, 1);
+
+    // 2. Clicking Try Fresh Pull immediately lifts temporary rate_limited cooldown on non-exhausted keys
+    const afterFresh = await pool.prepareForFreshPull({ env, nowMs: now + 2_000 });
+    assert.equal(afterFresh.activeKeys, 1);
+    assert.equal(afterFresh.coolingDownKeys, 0);
   });
 });
 
