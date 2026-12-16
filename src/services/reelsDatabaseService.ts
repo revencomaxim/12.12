@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
+import { executeRoutedGenerateContent, inspectAiProviderReadiness } from './aiRouter.ts';
 import {
   getR2Config,
   getR2TlsCircuitStatus,
@@ -63,6 +64,22 @@ import {
   safeFetchPublicUrl,
   type DnsLookupFn,
 } from '../utils/ssrfGuard.ts';
+import {
+  attachCachedFormatsToSearchTags,
+  classifyReelVideoFormat,
+  normalizeVideoRadarFormat,
+  reelMatchesVideoFormat,
+  type VideoRadarFormatFilter,
+  type VideoRadarFormatId,
+} from '../utils/videoRadarFormats.ts';
+import {
+  buildDiscoverQueryPlan,
+  buildForYouQueryMatrix,
+  composeDiscoverFeedOrder,
+  extractFullCreatorDnaSignals,
+  pickNextMatrixQueryAndPage,
+  type CreatorDnaRadarInput,
+} from '../../server/services/videoRadarQueryPlanner.ts';
 import {
   normalizeReelAiBreakdown,
   type ReelAiBreakdown,
@@ -197,6 +214,8 @@ export interface GlobalReelRow {
   niche_tags?: string[] | null;
   trend_keywords?: string[] | null;
   search_tags?: string[] | null;
+  video_format?: VideoRadarFormatId | null;
+  video_format_secondary?: VideoRadarFormatId | null;
   transcript?: string | null;
   ai_breakdown?: ReelAiBreakdown | Record<string, unknown> | string | null;
   audio_id?: string | null;
@@ -299,6 +318,8 @@ export interface ReelsFeedQueryParams {
   bypassForYouCache?: boolean;
   tab?: ReelsFeedTab;
   perspective?: 'discover' | 'for_you';
+  videoFormat?: VideoRadarFormatFilter;
+  creatorDna?: CreatorDnaRadarInput | null;
   nicheKey?: string | null;
   dnaKeywords?: string[];
   includeAllNiches?: boolean;
@@ -2694,41 +2715,38 @@ async function generateNicheKeywordsWithGemini(
   ).slice(0, 3);
   const fallbackSubTags = unionDedupeTags(baseWords.slice(0, 4), [], nicheKey);
 
-  const apiKey = (env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) {
+  const readiness = inspectAiProviderReadiness(env as Record<string, string | undefined>);
+  if (!readiness.vertexAi.ready && !readiness.aiStudio.ready) {
     return { keywords: fallbackKeywords, subTags: fallbackSubTags };
   }
 
   try {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: { 'User-Agent': 'aistudio-build' },
-      },
-    });
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: `Given the creator niche "${cleanLabel}", return 3 concise Instagram Reels search queries (2-3 words each) that surface high-performing viral Reels in this niche, plus 4 short lowercase snake_case sub_tags.`,
-      config: {
-        ...(dnaEnvelopeBlock ? { systemInstruction: dnaEnvelopeBlock } : {}),
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            keywords: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
+    const routed = await executeRoutedGenerateContent({
+      task: 'query-extract',
+      reasoningOverride: 'minimal',
+      params: {
+        contents: `Given the creator niche "${cleanLabel}", return 3 concise Instagram Reels search queries (2-3 words each) that surface high-performing viral Reels in this niche, plus 4 short lowercase snake_case sub_tags.`,
+        config: {
+          ...(dnaEnvelopeBlock ? { systemInstruction: dnaEnvelopeBlock } : {}),
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              keywords: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              subTags: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
             },
-            subTags: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
+            required: ['keywords', 'subTags'],
           },
-          required: ['keywords', 'subTags'],
         },
       },
     });
-    const rawText = (response.text || '').trim();
+    const rawText = (routed.response?.text || '').trim();
     const parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
     const keywords = Array.isArray(parsed.keywords)
       ? parsed.keywords
@@ -3130,6 +3148,9 @@ export interface HighViewDiscoveryBatchParams {
   nicheLabel: string;
   nicheKey?: string;
   interestTags?: string[];
+  perspective?: 'discover' | 'for_you';
+  videoFormat?: VideoRadarFormatFilter;
+  creatorDna?: CreatorDnaRadarInput | null;
   minViews?: number;
   maxApiCalls?: number;
   targetFillReels?: number;
@@ -3310,6 +3331,14 @@ export async function runHighViewNicheDiscoveryBatch(
     nicheKey
   );
 
+  const selectedFormat = normalizeVideoRadarFormat(params.videoFormat);
+  const isDiscoverBatch = params.perspective === 'discover';
+  const normalizedDna = extractFullCreatorDnaSignals({
+    primaryNiche: nicheLabel,
+    interestTags: params.interestTags || [],
+    ...(params.creatorDna || {}),
+  });
+
   // Load discovery state (query_cursors, suggested_terms, used_queries, snowball_handles, synced_handles)
   const queryCursors: Record<string, string> = {
     ...(existingLog?.query_cursors && typeof existingLog.query_cursors === 'object'
@@ -3456,22 +3485,41 @@ export async function runHighViewNicheDiscoveryBatch(
     return results;
   };
 
+  const queryMatrixPlan = isDiscoverBatch
+    ? buildDiscoverQueryPlan({
+        dna: normalizedDna,
+        selectedFormat,
+        usedQueries: usedQueriesSet,
+        seed: `${nicheKey}:${nowMs >> 16}`,
+      }).queries
+    : buildForYouQueryMatrix({
+        dna: normalizedDna,
+        selectedFormat,
+        usedQueries: usedQueriesSet,
+        seed: `${nicheKey}:${nowMs >> 16}`,
+      }).queries;
+
   // Helper to pick the next Popular Search query + cursor without repeating exhausted used_queries
   const pickNextPopularQuery = (): { query: string; cursor: string | null } | null => {
-    // 1. Any query that already has an active pagination cursor from a previous call
-    for (const [qKey, cur] of Object.entries(queryCursors)) {
-      if (qKey.startsWith('v2_page:')) continue;
-      if (cur && typeof cur === 'string' && cur.trim()) {
-        return { query: qKey, cursor: cur.trim() };
+    // When a specific video format or Discover perspective is requested, lead with matrix-steered queries
+    // instead of resuming an old single-niche cursor.
+    if (selectedFormat === 'all' && !isDiscoverBatch) {
+      for (const [qKey, cur] of Object.entries(queryCursors)) {
+        if (qKey.startsWith('v2_page:')) continue;
+        if (cur && typeof cur === 'string' && cur.trim()) {
+          return { query: qKey, cursor: cur.trim() };
+        }
       }
     }
-    // 2. Unvisited base keywords, interest queries, or harvested suggested_terms not in used_queries
-    const rawCandidates = [
-      ...baseKeywords,
-      ...interestQueries,
-      ...suggestedTermsList,
-      nicheLabel,
-    ];
+    const rawCandidates = isDiscoverBatch
+      ? [...queryMatrixPlan, ...suggestedTermsList]
+      : [
+          ...queryMatrixPlan,
+          ...baseKeywords,
+          ...interestQueries,
+          ...suggestedTermsList,
+          nicheLabel,
+        ];
     for (const rawQ of rawCandidates) {
       for (const cleaned of expandPopularSearchCandidates(rawQ)) {
         const lower = cleaned.toLowerCase();
@@ -3479,12 +3527,53 @@ export async function runHighViewNicheDiscoveryBatch(
         return { query: cleaned, cursor: null };
       }
     }
+    // If all matrix queries have been visited, rotate cleanly to the first matrix query
+    if (queryMatrixPlan.length > 0) {
+      return { query: queryMatrixPlan[0], cursor: null };
+    }
     return null;
   };
 
   const rawAudioHarvestItems: Record<string, unknown>[] = [];
   let batchKeyError: AllScrapeCreatorsKeysExhaustedError | ScrapeCreatorsNotConfiguredError | null =
     null;
+
+  // Discover Mode optional Source 1: ScrapeCreators `/v1/instagram/reels/trending`
+  // Gracefully skipped on HTTP 503 or duplicate saturation, falling through to cross-niche search queries.
+  if (isDiscoverBatch && !batchKeyError && apiCallsUsed < maxApiCalls) {
+    apiCallsUsed += 1;
+    try {
+      const trendingPayload = await fetchScrapeCreatorsJson(
+        '/v1/instagram/reels/trending?cache_max_age=7d',
+        deps
+      );
+      rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(trendingPayload));
+      const parsedTrending = parseScrapeCreatorsUserReelsPayload(trendingPayload, '', {
+        strictVideoOnly: true,
+      });
+      for (const item of parsedTrending) {
+        if (selectedFormat !== 'all') {
+          const cls = classifyReelVideoFormat({
+            title: item.title,
+            caption: item.caption,
+          });
+          if (cls.primaryFormat !== selectedFormat && cls.secondaryFormat !== selectedFormat) {
+            continue;
+          }
+        }
+        addQualifyingReel(item, 'discover_trending', 'niche_trend');
+      }
+    } catch (err) {
+      if (isScrapeCreatorsKeyOrConfigError(err)) {
+        batchKeyError = err;
+      } else {
+        console.warn(
+          '[DiscoverTrending] /v1/instagram/reels/trending unavailable — falling back to cross-niche search pool:',
+          err instanceof Error ? err.message : err
+        );
+      }
+    }
+  }
 
   // Run one Popular Search API call (`/v1/instagram/search/popular`)
   const executePopularSearchStep = async (): Promise<boolean> => {
@@ -3963,57 +4052,71 @@ export async function runHighViewNicheDiscoveryBatch(
   }
 
   // =========================================================================
-  // STEP 3 (Fallback Only): `/v2/instagram/reels/search`
-  // Only invoked if Popular Search + Creator Snowballing yielded fewer than 8 qualifying Reels!
+  // STEP 3 (Fallback & Multi-Angle Matrix Rotation): `/v2/instagram/reels/search`
+  // Enforces ScrapeCreators' hard `page` limit (1..11) and rotates to the next
+  // unused DNA / Discover / format-steered query whenever a query hits depth or duplicates.
   // =========================================================================
-  if (
+  let lastSearchDuplicateRatio = 0;
+  while (
     !batchKeyError &&
     qualifyingByCode.size < DISCOVERY_FALLBACK_THRESHOLD &&
     apiCallsUsed < maxApiCalls
   ) {
-    const fallbackQuery =
-      suggestedTermsList.find((t) => !usedQueriesSet.has(t.toLowerCase())) ||
-      baseKeywords.find((k) => !usedQueriesSet.has(k.toLowerCase())) ||
-      baseKeywords[0] ||
-      nicheLabel;
-    const v2PageKey = `v2_page:${fallbackQuery.toLowerCase()}`;
-    const prevStoredPage = Number.parseInt(String(queryCursors[v2PageKey] || '0'), 10);
-    const requestedPage =
-      typeof params.page === 'number' && Number.isFinite(params.page)
-        ? Math.max(1, Math.min(11, Math.round(params.page)))
-        : 1;
-    const nextFallbackPage =
-      Number.isFinite(prevStoredPage) && prevStoredPage > 0
-        ? prevStoredPage + 1
-        : requestedPage;
+    const picked = pickNextMatrixQueryAndPage({
+      matrix: queryMatrixPlan.length > 0 ? queryMatrixPlan : [...suggestedTermsList, ...baseKeywords, nicheLabel],
+      queryCursors,
+      usedQueries: usedQueriesSet,
+      requestedPage: params.page,
+      maxPagesPerQuery: 3,
+      lastDuplicateRatio: lastSearchDuplicateRatio,
+    });
+    const fallbackQuery = picked.query;
+    const nextFallbackPage = picked.page;
+    const v2PageKey = picked.v2PageKey;
 
-    if (nextFallbackPage <= 11) {
-      apiCallsUsed += 1;
-      usedFallbackSearch = true;
-      try {
-        const fallbackPayload = await fetchScrapeCreatorsJson(
-          `/v2/instagram/reels/search?query=${encodeURIComponent(fallbackQuery)}&page=${nextFallbackPage}&cache_max_age=7d`,
-          deps
-        );
-        rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(fallbackPayload));
-        const parsedFallback = parseScrapeCreatorsUserReelsPayload(fallbackPayload, '', {
-          strictVideoOnly: true,
-        });
-        queryCursors[v2PageKey] = String(nextFallbackPage);
-        // Strictly enforce `views > 0 && views >= effectiveMinViews` on every fallback result
-        for (const item of parsedFallback) {
-          addQualifyingReel(item, fallbackQuery, 'niche_trend');
-        }
-      } catch (err) {
-        if (isScrapeCreatorsKeyOrConfigError(err)) {
-          batchKeyError = err;
-        } else {
-          console.warn(
-            `[ReelsDiscoveryFallback] Fallback /v2/instagram/reels/search warning for "${fallbackQuery}":`,
-            err instanceof Error ? err.message : err
-          );
+    if (nextFallbackPage > 11) {
+      break;
+    }
+
+    apiCallsUsed += 1;
+    usedFallbackSearch = true;
+    try {
+      const fallbackPayload = await fetchScrapeCreatorsJson(
+        `/v2/instagram/reels/search?query=${encodeURIComponent(fallbackQuery)}&page=${nextFallbackPage}&cache_max_age=7d`,
+        deps
+      );
+      rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(fallbackPayload));
+      const parsedFallback = parseScrapeCreatorsUserReelsPayload(fallbackPayload, '', {
+        strictVideoOnly: true,
+      });
+      queryCursors[v2PageKey] = String(nextFallbackPage);
+      usedQueriesSet.add(fallbackQuery.toLowerCase());
+
+      let addedFromThisCall = 0;
+      for (const item of parsedFallback) {
+        if (addQualifyingReel(item, fallbackQuery, 'niche_trend')) {
+          addedFromThisCall += 1;
         }
       }
+      lastSearchDuplicateRatio =
+        parsedFallback.length > 0
+          ? 1 - addedFromThisCall / parsedFallback.length
+          : 1;
+      if (parsedFallback.length === 0) {
+        // Force immediate rotation to next query on next iteration
+        queryCursors[v2PageKey] = '11';
+      }
+    } catch (err) {
+      if (isScrapeCreatorsKeyOrConfigError(err)) {
+        batchKeyError = err;
+        break;
+      }
+      console.warn(
+        `[ReelsDiscoveryFallback] Fallback /v2/instagram/reels/search warning for "${fallbackQuery}":`,
+        err instanceof Error ? err.message : err
+      );
+      usedQueriesSet.add(fallbackQuery.toLowerCase());
+      lastSearchDuplicateRatio = 1;
     }
   }
 
@@ -4145,6 +4248,17 @@ export async function runHighViewNicheDiscoveryBatch(
         });
         const engagementRate = computeEngagementRate(parsed.views, parsed.likes, parsed.comments);
 
+        const formatCls = classifyReelVideoFormat({
+          title: parsed.title,
+          caption: parsed.caption,
+          trend_keywords: Array.from(matchedKeywords),
+          search_tags: existingByCode.get(parsed.shortcode)?.search_tags,
+        });
+        const cachedSearchTags = attachCachedFormatsToSearchTags(
+          existingByCode.get(parsed.shortcode)?.search_tags,
+          formatCls
+        );
+
         return {
           shortcode: parsed.shortcode,
           permalink: buildCanonicalReelPermalink(parsed.shortcode),
@@ -4161,8 +4275,9 @@ export async function runHighViewNicheDiscoveryBatch(
           source_type: hasCreatorMedian ? 'channel_sync' : sourceType,
           posted_at: parsed.postedAt,
           last_stats_refresh_at: nowIso,
-          niche_tags: canonicalSubTags,
+          niche_tags: isDiscoverBatch ? ['discover_cross_niche'] : canonicalSubTags,
           trend_keywords: Array.from(matchedKeywords),
+          search_tags: cachedSearchTags,
           ...(parsed.audioId ? { audio_id: parsed.audioId } : {}),
           updated_at: nowIso,
         };
@@ -4374,6 +4489,9 @@ export async function batchMoreNicheReels(
     userId?: string | null;
     nicheLabel?: string | null;
     nicheKey?: string | null;
+    perspective?: 'discover' | 'for_you';
+    videoFormat?: VideoRadarFormatFilter;
+    creatorDna?: CreatorDnaRadarInput | null;
     minViews?: number;
     dnaEnvelopeBlock?: string | null;
     targetLanguage?: string;
@@ -4382,7 +4500,7 @@ export async function batchMoreNicheReels(
 ): Promise<HighViewDiscoveryBatchResult> {
   const userId = String(params.userId || '').trim();
   let profile: UserRadarProfileRow | null = null;
-  if (userId && !params.nicheLabel && !params.nicheKey) {
+  if (userId) {
     profile = await getUserRadarProfile(userId, deps);
   }
   const nicheLabel =
@@ -4392,7 +4510,10 @@ export async function batchMoreNicheReels(
   return runHighViewNicheDiscoveryBatch(
     {
       nicheLabel,
-      nicheKey,
+      nicheKey: params.perspective === 'discover' ? 'discover_cross_niche' : nicheKey,
+      perspective: params.perspective,
+      videoFormat: params.videoFormat,
+      creatorDna: params.creatorDna,
       interestTags: profile?.interest_tags || [],
       minViews: params.minViews,
       maxApiCalls: MAX_DISCOVERY_API_CALLS_PER_BATCH,
@@ -6705,10 +6826,13 @@ export async function queryReelsFeed(
     !isDiscoverPerspective &&
     params.includeAllNiches !== true &&
     Boolean(userRadarProfile?.niche_key);
-  const canonicalNicheKey =
-    explicitNicheKey ||
-    normalizeNicheKey(primaryNicheInput) ||
-    (usingProfilePersonalization ? userRadarProfile?.niche_key || '' : '');
+  const canonicalNicheKey = isDiscoverPerspective
+    ? params.includeAllNiches === true
+      ? ''
+      : explicitNicheKey
+    : explicitNicheKey ||
+      normalizeNicheKey(primaryNicheInput) ||
+      (usingProfilePersonalization ? userRadarProfile?.niche_key || '' : '');
 
   if (!resolvedNicheSignature && isForYouPerspective && (canonicalNicheKey || dnaKeywordHints.length > 0)) {
     resolvedNicheSignature = computeRadarNicheSignature({
@@ -7017,10 +7141,14 @@ export async function queryReelsFeed(
     });
 
   // Apply canonical niche_key (+ secondary niches & DNA keywords) matching
+  // NOTE: On Discover, NEVER filter the feed down to Creator DNA's primaryNiche/secondaryNiches;
+  // Discover uses fullDnaSignals in composeDiscoverFeedOrder to serve ~90% outside-DNA reels.
   const hasNicheFilterCriteria = Boolean(
-    canonicalNicheKey ||
-      secondaryNicheKeys.length > 0 ||
-      (isForYouPerspective && dnaKeywordHints.length > 0)
+    isDiscoverPerspective
+      ? explicitNicheKey && params.includeAllNiches !== true
+      : canonicalNicheKey ||
+          secondaryNicheKeys.length > 0 ||
+          (isForYouPerspective && dnaKeywordHints.length > 0)
   );
   if (hasNicheFilterCriteria && effectiveTab !== 'vault') {
     const tagSet = new Set(nicheMatchTags.map((t) => t.toLowerCase()));
@@ -7075,6 +7203,30 @@ export async function queryReelsFeed(
     }
   }
 
+  const selectedVideoFormat = normalizeVideoRadarFormat(params.videoFormat);
+  const fullDnaSignals = extractFullCreatorDnaSignals({
+    primaryNiche: primaryNicheInput || userRadarProfile?.niche_label || canonicalNicheKey || '',
+    secondaryNiches: secondaryNichesClean,
+    targetAudience: targetAudienceClean,
+    interestTags: [...profileInterestTags, ...dnaKeywordHints],
+    ...(params.creatorDna || {}),
+  });
+
+  // Classify every reel's video format deterministically (using cached fmt:* search_tags when present)
+  reels = reels.map((r) => {
+    const cls = classifyReelVideoFormat(r);
+    return {
+      ...r,
+      video_format: cls.primaryFormat,
+      ...(cls.secondaryFormat ? { video_format_secondary: cls.secondaryFormat } : {}),
+    };
+  });
+
+  // Apply Video Format Filter on BOTH For You and Discover (and Tracked/Vault)
+  if (selectedVideoFormat !== 'all') {
+    reels = reels.filter((r) => reelMatchesVideoFormat(r, selectedVideoFormat));
+  }
+
   let unseenRemaining = reels.length;
 
   if (effectiveTab !== 'vault') {
@@ -7085,6 +7237,10 @@ export async function queryReelsFeed(
           reels.map((r) => r.shortcode)
         )
       : new Map<string, ReelImpressionRecord>();
+
+    if (impressionsByShortcode.size > 0) {
+      reels = reels.filter((r) => impressionsByShortcode.get(r.shortcode)?.interaction !== 'skipped');
+    }
 
     if (params.sortBy === 'fresh_mix') {
       if (isForYouPerspective) {
@@ -7097,6 +7253,9 @@ export async function queryReelsFeed(
             ...nicheMatchTags,
             ...secondaryNichesClean,
             ...dnaKeywordHints,
+            ...fullDnaSignals.occupationsSkills,
+            ...fullDnaSignals.brandVoices,
+            ...fullDnaSignals.contentPillars,
           ],
           nicheKeywords: [
             ...nicheFallbackKeywords,
@@ -7105,6 +7264,9 @@ export async function queryReelsFeed(
             ...(targetAudienceClean ? [targetAudienceClean] : []),
             ...(userRadarProfile?.niche_label ? [userRadarProfile.niche_label] : []),
             ...(userRadarProfile?.voice_summary ? [userRadarProfile.voice_summary] : []),
+            ...fullDnaSignals.subNiches,
+            ...fullDnaSignals.businessModels,
+            ...fullDnaSignals.filmingStyle,
           ],
           trackedHandles: userTrackedSet,
           seed: params.seed || 'default-session',
@@ -7112,6 +7274,23 @@ export async function queryReelsFeed(
         });
         reels = forYouResult.orderedReels;
         unseenRemaining = forYouResult.unseenRemaining;
+      } else if (isDiscoverPerspective) {
+        const seenShortcodes = new Set<string>();
+        for (const [code, imp] of impressionsByShortcode.entries()) {
+          const lastMs = Date.parse(imp.last_seen_at);
+          if (Number.isFinite(lastMs) && nowMs - lastMs <= 14 * 24 * 60 * 60 * 1000) {
+            seenShortcodes.add(code);
+          }
+        }
+        const discoverResult = composeDiscoverFeedOrder({
+          reels,
+          dna: fullDnaSignals,
+          selectedFormat: selectedVideoFormat,
+          seenShortcodes,
+          seed: params.seed || 'default-session',
+        });
+        reels = discoverResult.ordered;
+        unseenRemaining = reels.filter((r) => !seenShortcodes.has(r.shortcode)).length;
       } else {
         const freshMixResult = buildFreshMixOrder({
           reels,
@@ -7122,15 +7301,24 @@ export async function queryReelsFeed(
         reels = freshMixResult.orderedReels;
         unseenRemaining = freshMixResult.unseenRemaining;
       }
-    } else if (impressionsByShortcode.size > 0) {
-      // Respect permanent Skip/Hide even on non-Fresh-Mix sorts
-      reels = reels.filter((r) => impressionsByShortcode.get(r.shortcode)?.interaction !== 'skipped');
-      unseenRemaining = reels.filter((r) => {
-        const imp = impressionsByShortcode.get(r.shortcode);
-        if (!imp) return true;
-        const lastMs = Date.parse(imp.last_seen_at);
-        return !Number.isFinite(lastMs) || nowMs - lastMs > 14 * 24 * 60 * 60 * 1000;
-      }).length;
+    } else {
+      if (isDiscoverPerspective) {
+        const discoverResult = composeDiscoverFeedOrder({
+          reels,
+          dna: fullDnaSignals,
+          selectedFormat: selectedVideoFormat,
+          seed: params.seed || 'default-session',
+        });
+        reels = discoverResult.ordered;
+      }
+      if (impressionsByShortcode.size > 0) {
+        unseenRemaining = reels.filter((r) => {
+          const imp = impressionsByShortcode.get(r.shortcode);
+          if (!imp) return true;
+          const lastMs = Date.parse(imp.last_seen_at);
+          return !Number.isFinite(lastMs) || nowMs - lastMs > 14 * 24 * 60 * 60 * 1000;
+        }).length;
+      }
     }
   }
 
@@ -7151,16 +7339,21 @@ export async function queryReelsFeed(
   if (
     params.allowBackgroundUnseenRotation === true &&
     !deps?.skipBackgroundWorkers &&
-    (params.sortBy === 'fresh_mix' || isForYouPerspective) &&
+    (params.sortBy === 'fresh_mix' || isForYouPerspective || isDiscoverPerspective) &&
     effectiveTab === 'all' &&
     unseenRemaining < 12 &&
     hasAnyScrapeCreatorsKey(deps?.env ?? process.env)
   ) {
-    const rotationScopeSuffix =
-      resolvedNicheSignature || canonicalNicheKey || 'global_discovery';
+    const rotationScopeSuffix = `${
+      isDiscoverPerspective
+        ? 'discover_cross_niche'
+        : resolvedNicheSignature || canonicalNicheKey || 'global_discovery'
+    }:${selectedVideoFormat}`;
     const rotationKey = `${profileId}:${rotationScopeSuffix}`;
     const lastTriggered = recentUnseenRotationTriggers.get(rotationKey) || 0;
-    const bootstrapLockKey = canonicalNicheKey || 'viral_reels';
+    const bootstrapLockKey = isDiscoverPerspective
+      ? `discover_cross_niche_${selectedVideoFormat}`
+      : `${canonicalNicheKey || 'viral_reels'}_${selectedVideoFormat}`;
     if (nowMs - lastTriggered > 5 * 60 * 1000 && !inFlightBootstraps.has(bootstrapLockKey)) {
       recentUnseenRotationTriggers.set(rotationKey, nowMs);
       adaptingPullTriggered = true;
@@ -7171,7 +7364,10 @@ export async function queryReelsFeed(
       void runHighViewNicheDiscoveryBatch(
         {
           nicheLabel: effectiveLabel,
-          nicheKey: bootstrapLockKey,
+          nicheKey: isDiscoverPerspective ? 'discover_cross_niche' : canonicalNicheKey || 'viral_reels',
+          perspective: params.perspective,
+          videoFormat: selectedVideoFormat,
+          creatorDna: params.creatorDna,
           interestTags: [
             ...(userRadarProfile?.interest_tags || []),
             ...secondaryNichesClean,
@@ -7462,6 +7658,9 @@ export async function loadMoreReelsFromApi(
   params: {
     userId?: string | null;
     tab?: ReelsFeedTab;
+    perspective?: 'discover' | 'for_you';
+    videoFormat?: VideoRadarFormatFilter;
+    creatorDna?: CreatorDnaRadarInput | null;
     nicheKey?: string | null;
     nicheLabel?: string | null;
     channels?: string[];
@@ -7498,6 +7697,8 @@ export async function loadMoreReelsFromApi(
   }
 
   const effectiveTab: ReelsFeedTab = params.tab === 'tracked' ? 'tracked' : 'all';
+  const selectedFormat = normalizeVideoRadarFormat(params.videoFormat);
+  const effectivePerspective = params.perspective === 'discover' ? 'discover' : 'for_you';
   const explicitChannels = Array.isArray(params.channels)
     ? params.channels.map((c) => normalizeInstagramHandle(c)).filter(Boolean)
     : [];
@@ -7508,7 +7709,7 @@ export async function loadMoreReelsFromApi(
       ? Math.max(0, Math.round(params.minViews))
       : DEFAULT_DISCOVERY_MIN_VIEWS;
 
-  const lockKey = `${effectiveTab}:${explicitNicheKey || 'global'}:${explicitChannels.join(',')}:${rawPage}:${effectiveMinViews}`;
+  const lockKey = `${effectiveTab}:${effectivePerspective}:${selectedFormat}:${explicitNicheKey || 'global'}:${explicitChannels.join(',')}:${rawPage}:${effectiveMinViews}`;
   const existingInFlight = inFlightLoadMore.get(lockKey);
   if (existingInFlight) {
     return existingInFlight as Promise<{
@@ -7735,20 +7936,25 @@ export async function loadMoreReelsFromApi(
       };
     }
 
-    // Branch B: High-View Niche Discovery Pagination (Popular Search -> Creator Snowball -> Fallback)
+    // Branch B: High-View Discovery Pagination (For You Full DNA Matrix OR Discover Cross-Niche + Format Steering)
     let profile: UserRadarProfileRow | null = null;
-    if (!explicitNicheKey && userId) {
+    if (userId) {
       profile = await getUserRadarProfile(userId, deps);
     }
     const effectiveNicheLabel =
       rawNicheLabel || profile?.niche_label || explicitNicheKey.replace(/_/g, ' ') || 'viral reels';
     const canonicalNicheKey =
-      explicitNicheKey || normalizeNicheKey(effectiveNicheLabel) || 'creator_content';
+      effectivePerspective === 'discover'
+        ? 'discover_cross_niche'
+        : explicitNicheKey || normalizeNicheKey(effectiveNicheLabel) || 'creator_content';
 
     const batchRes = await runHighViewNicheDiscoveryBatch(
       {
         nicheLabel: effectiveNicheLabel,
         nicheKey: canonicalNicheKey,
+        perspective: effectivePerspective,
+        videoFormat: selectedFormat,
+        creatorDna: params.creatorDna,
         interestTags: profile?.interest_tags || [],
         minViews: effectiveMinViews,
         maxApiCalls: 3,
@@ -7761,18 +7967,29 @@ export async function loadMoreReelsFromApi(
       deps
     );
 
-    const formattedReels = batchRes.reels.map((r) => ({
-      ...r,
-      ...(!r.thumb_r2_url
-        ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(r.shortcode)}/thumb` }
-        : {}),
-    }));
+    const formattedReels = batchRes.reels.map((r) => {
+      const cls = classifyReelVideoFormat(r);
+      return {
+        ...r,
+        video_format: cls.primaryFormat,
+        ...(cls.secondaryFormat ? { video_format_secondary: cls.secondaryFormat } : {}),
+        ...(!r.thumb_r2_url
+          ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(r.shortcode)}/thumb` }
+          : {}),
+      };
+    });
 
-    const exhausted = formattedReels.length === 0 || batchRes.exhausted || rawPage >= 11;
+    const filteredByFormat =
+      selectedFormat !== 'all'
+        ? formattedReels.filter((r) => reelMatchesVideoFormat(r, selectedFormat))
+        : formattedReels;
+    const finalReels = filteredByFormat.length > 0 ? filteredByFormat : formattedReels;
+
+    const exhausted = finalReels.length === 0 || batchRes.exhausted || rawPage >= 11;
     return {
-      reels: formattedReels,
-      addedCount: formattedReels.length,
-      newly_added_count: formattedReels.length,
+      reels: finalReels,
+      addedCount: finalReels.length,
+      newly_added_count: finalReels.length,
       exhausted,
       page: rawPage,
       nextPage: exhausted ? null : rawPage + 1,
@@ -7940,45 +8157,40 @@ export async function analyzeReelWithAi(
     const custom = await deps.analyzeReelBreakdown(analysisInput);
     breakdown = normalizeReelAiBreakdown({ ...custom, generatedAt: custom.generatedAt || nowIso }) || fallbackBreakdown;
   } else {
-    const apiKey = (env.GEMINI_API_KEY || '').trim();
-    if (apiKey) {
+    const readiness = inspectAiProviderReadiness(env as Record<string, string | undefined>);
+    if (readiness.vertexAi.ready || readiness.aiStudio.ready) {
       try {
-        const ai = new GoogleGenAI({
-          apiKey,
-          httpOptions: {
-            headers: { 'User-Agent': 'aistudio-build' },
-          },
-        });
-
-        const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: `Analyze this Instagram Reel and produce a tactical 6-part creator breakdown explaining why it worked and how to adapt its structure.\n\nReel Context:\n- Creator: @${analysisInput.creatorHandle}\n- Title / Hook: ${analysisInput.title}\n- Outlier Score: ${analysisInput.outlierScore !== null ? `${analysisInput.outlierScore}x` : 'Niche Winner'}\n- Views: ${analysisInput.views.toLocaleString()} | Likes: ${analysisInput.likes.toLocaleString()} | Comments: ${analysisInput.comments.toLocaleString()} | Engagement Rate: ${analysisInput.engagementRate}%\n- Spoken Transcript: ${analysisInput.transcript || '(No spoken transcript detected — analyze visual/caption hook & pacing)'}\n- Full Caption: ${analysisInput.caption || '(No caption)'}\n\nProvide concrete, specific observations for each field (2-3 sharp sentences per field). For reusableTakeaway and hook adaptation, keep only the winning pacing/structural mechanics and translate 100% of the angle directly into the creator's Brand DNA.`,
-          config: {
-            ...(opts?.dnaEnvelopeBlock ? { systemInstruction: opts.dnaEnvelopeBlock } : {}),
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                hookMechanics: { type: Type.STRING },
-                pacingAndRetentionBeats: { type: Type.STRING },
-                visualLightingEditingStyle: { type: Type.STRING },
-                storyStructure: { type: Type.STRING },
-                whyItOutperformed: { type: Type.STRING },
-                reusableTakeaway: { type: Type.STRING },
+        const routed = await executeRoutedGenerateContent({
+          task: 'director-audit',
+          params: {
+            contents: `Analyze this Instagram Reel and produce a tactical 6-part creator breakdown explaining why it worked and how to adapt its structure.\n\nReel Context:\n- Creator: @${analysisInput.creatorHandle}\n- Title / Hook: ${analysisInput.title}\n- Outlier Score: ${analysisInput.outlierScore !== null ? `${analysisInput.outlierScore}x` : 'Niche Winner'}\n- Views: ${analysisInput.views.toLocaleString()} | Likes: ${analysisInput.likes.toLocaleString()} | Comments: ${analysisInput.comments.toLocaleString()} | Engagement Rate: ${analysisInput.engagementRate}%\n- Spoken Transcript: ${analysisInput.transcript || '(No spoken transcript detected — analyze visual/caption hook & pacing)'}\n- Full Caption: ${analysisInput.caption || '(No caption)'}\n\nProvide concrete, specific observations for each field (2-3 sharp sentences per field). For reusableTakeaway and hook adaptation, keep only the winning pacing/structural mechanics and translate 100% of the angle directly into the creator's Brand DNA.`,
+            config: {
+              ...(opts?.dnaEnvelopeBlock ? { systemInstruction: opts.dnaEnvelopeBlock } : {}),
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  hookMechanics: { type: Type.STRING },
+                  pacingAndRetentionBeats: { type: Type.STRING },
+                  visualLightingEditingStyle: { type: Type.STRING },
+                  storyStructure: { type: Type.STRING },
+                  whyItOutperformed: { type: Type.STRING },
+                  reusableTakeaway: { type: Type.STRING },
+                },
+                required: [
+                  'hookMechanics',
+                  'pacingAndRetentionBeats',
+                  'visualLightingEditingStyle',
+                  'storyStructure',
+                  'whyItOutperformed',
+                  'reusableTakeaway',
+                ],
               },
-              required: [
-                'hookMechanics',
-                'pacingAndRetentionBeats',
-                'visualLightingEditingStyle',
-                'storyStructure',
-                'whyItOutperformed',
-                'reusableTakeaway',
-              ],
             },
           },
         });
 
-        const rawText = (response.text || '').trim();
+        const rawText = (routed.response?.text || '').trim();
         const parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
         const normalized = normalizeReelAiBreakdown({
           ...parsed,
@@ -8215,19 +8427,12 @@ export async function analyzeOnboardingRadarProfile(
   }
 
   const env = deps?.env ?? process.env;
-  const apiKey = (env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) {
+  const readiness = inspectAiProviderReadiness(env as Record<string, string | undefined>);
+  if (!readiness.vertexAi.ready && !readiness.aiStudio.ready) {
     return fallback;
   }
 
   try {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: { 'User-Agent': 'aistudio-build' },
-      },
-    });
-
     const summaryPayload = {
       niche: input.niche || '',
       niches: (input.niches || []).slice(0, 6),
@@ -8243,27 +8448,30 @@ export async function analyzeOnboardingRadarProfile(
       writingSample: (input.writingSample || '').slice(0, 360),
     };
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: `Analyze this creator onboarding profile and return clean structured VideoRadar metadata:\n${JSON.stringify(summaryPayload)}\n\nRules:\n- niche_label: 2 to 6 words, crisp human-readable niche (e.g., "Solo Filmmaking & Camera Lighting").\n- voice_summary: 1 to 2 concise sentences capturing their speaking tone, cadence, and Voice DNA.\n- interest_tags: 4 to 6 specific lowercase hyphenated topic slugs (e.g., "color-grading", "davinci-resolve", "sony-cameras", "cinematic-lighting") that match high-performing Instagram Reels sub-topics in their niche.`,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            niche_label: { type: Type.STRING },
-            voice_summary: { type: Type.STRING },
-            interest_tags: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
+    const routed = await executeRoutedGenerateContent({
+      task: 'style-analyze',
+      reasoningOverride: 'low',
+      params: {
+        contents: `Analyze this creator onboarding profile and return clean structured VideoRadar metadata:\n${JSON.stringify(summaryPayload)}\n\nRules:\n- niche_label: 2 to 6 words, crisp human-readable niche (e.g., "Solo Filmmaking & Camera Lighting").\n- voice_summary: 1 to 2 concise sentences capturing their speaking tone, cadence, and Voice DNA.\n- interest_tags: 4 to 6 specific lowercase hyphenated topic slugs (e.g., "color-grading", "davinci-resolve", "sony-cameras", "cinematic-lighting") that match high-performing Instagram Reels sub-topics in their niche.`,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              niche_label: { type: Type.STRING },
+              voice_summary: { type: Type.STRING },
+              interest_tags: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
             },
+            required: ['niche_label', 'voice_summary', 'interest_tags'],
           },
-          required: ['niche_label', 'voice_summary', 'interest_tags'],
         },
       },
     });
 
-    const rawText = (response.text || '').trim();
+    const rawText = (routed.response?.text || '').trim();
     const parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
     const niche_label =
       typeof parsed.niche_label === 'string' && parsed.niche_label.trim().length >= 3

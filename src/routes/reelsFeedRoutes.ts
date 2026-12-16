@@ -10,6 +10,9 @@ import {
 import { buildBrainContext } from '../../server/creatorBrain.ts';
 import { normalizeTargetLanguage } from '../../server/reelLanguageQualityFilter.ts';
 import { buildDnaEnvelope } from '../services/dnaEnvelopeService.ts';
+import { getUserProfile } from '../db/userProfilesRepo.ts';
+import { normalizeVideoRadarFormat } from '../utils/videoRadarFormats.ts';
+import type { CreatorDnaRadarInput } from '../../server/services/videoRadarQueryPlanner.ts';
 import {
   analyzeOnboardingRadarProfile,
   analyzeReelWithAi,
@@ -530,11 +533,63 @@ export function createReelsFeedRouter() {
               .slice(0, 16)
           : undefined;
 
-      const targetLanguage = await resolveRequestTargetLanguage(
-        q.language ?? q.targetLanguage,
-        userId,
-        profileId
-      );
+      const videoFormat = normalizeVideoRadarFormat(q.format ?? q.videoFormat);
+
+      const loadCreatorDna = async (): Promise<CreatorDnaRadarInput | null> => {
+        const profile = userId ? await getUserProfile(userId).catch(() => null) : null;
+        if (!profile && !primaryNiche && !secondaryNiches?.length && !dnaKeywords?.length) {
+          return null;
+        }
+        return {
+          primaryNiche: primaryNiche || profile?.niche || profile?.aiContext?.nicheLabel || undefined,
+          secondaryNiches: [
+            ...(secondaryNiches || []),
+            ...(profile?.niches || []),
+            ...(profile?.aiContext?.selectedNiches || []),
+          ],
+          subNiches: [
+            ...(profile?.customNiches || []),
+            ...(profile?.aiContext?.customNiches || []),
+          ],
+          occupationsSkills: profile?.occupationsSkills || [],
+          businessModels: [
+            ...(profile?.businessModels || []),
+            ...(profile?.businessType ? [profile.businessType] : []),
+          ],
+          coreOffers: [
+            ...(profile?.brandIdentity?.coreOffers
+              ? profile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
+              : []),
+            ...(profile?.brandVoiceStyle?.coreOffer ? [profile.brandVoiceStyle.coreOffer] : []),
+          ],
+          brandVoices: [
+            ...(profile?.brandVoices || []),
+            ...(profile?.aiContext?.brandVoices || []),
+            ...(profile?.brandVoiceStyle?.toneAttributes || []),
+          ],
+          toneOfVoice: profile?.brandIdentity?.toneOfVoice || undefined,
+          visualVibe:
+            profile?.brandIdentity?.visualVibe ||
+            profile?.aiContext?.visualFramingGuidance ||
+            undefined,
+          targetAudience:
+            targetAudience ||
+            profile?.brandIdentity?.targetAudience ||
+            profile?.brandVoiceStyle?.targetAudience ||
+            undefined,
+          primaryGrowthObjective: profile?.primaryGrowthObjective || undefined,
+          interestTags: dnaKeywords || [],
+          contentPillars: [
+            ...(profile?.viralVideoInsights?.winningTopics || []),
+            ...(profile?.aiContext?.audienceTriggers || []),
+          ],
+        };
+      };
+
+      const [targetLanguage, creatorDna] = await Promise.all([
+        resolveRequestTargetLanguage(q.language ?? q.targetLanguage, userId, profileId),
+        loadCreatorDna(),
+      ]);
 
       const params: ReelsFeedQueryParams = {
         userId,
@@ -544,9 +599,14 @@ export function createReelsFeedRouter() {
         secondaryNiches,
         targetAudience,
         bypassForYouCache:
-          q.bypassForYouCache === 'true' || q.bypassForYouCache === '1' || q.force === '1',
+          q.bypassForYouCache === 'true' ||
+          q.bypassForYouCache === '1' ||
+          q.force === '1' ||
+          videoFormat !== 'all',
         tab,
         perspective,
+        videoFormat,
+        creatorDna,
         nicheKey,
         dnaKeywords,
         includeAllNiches:
@@ -804,10 +864,93 @@ export function createReelsFeedRouter() {
           parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ??
           DEFAULT_DISCOVERY_MIN_VIEWS;
 
-        const targetLanguage = await resolveRequestTargetLanguage(
-          body.language ?? body.targetLanguage,
-          userId
-        );
+        const perspectiveRaw = String(body.perspective || '').trim().toLowerCase();
+        const perspective =
+          perspectiveRaw === 'discover'
+            ? ('discover' as const)
+            : perspectiveRaw === 'for_you'
+              ? ('for_you' as const)
+              : undefined;
+        const videoFormat = normalizeVideoRadarFormat(body.format ?? body.videoFormat);
+        const bodyDna =
+          body.creatorDna && typeof body.creatorDna === 'object'
+            ? (body.creatorDna as CreatorDnaRadarInput)
+            : null;
+
+        const [targetLanguage, userProfile] = await Promise.all([
+          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId),
+          userId ? getUserProfile(userId).catch(() => null) : Promise.resolve(null),
+        ]);
+        const creatorDna: CreatorDnaRadarInput | null =
+          userProfile || bodyDna
+            ? {
+                primaryNiche:
+                  bodyDna?.primaryNiche ||
+                  nicheLabel ||
+                  userProfile?.niche ||
+                  userProfile?.aiContext?.nicheLabel ||
+                  undefined,
+                secondaryNiches: [
+                  ...(bodyDna?.secondaryNiches || []),
+                  ...(userProfile?.niches || []),
+                  ...(userProfile?.aiContext?.selectedNiches || []),
+                ],
+                subNiches: [
+                  ...(bodyDna?.subNiches || []),
+                  ...(userProfile?.customNiches || []),
+                  ...(userProfile?.aiContext?.customNiches || []),
+                ],
+                occupationsSkills: [
+                  ...(bodyDna?.occupationsSkills || []),
+                  ...(userProfile?.occupationsSkills || []),
+                ],
+                businessModels: [
+                  ...(bodyDna?.businessModels || []),
+                  ...(userProfile?.businessModels || []),
+                  ...(userProfile?.businessType ? [userProfile.businessType] : []),
+                ],
+                coreOffers: [
+                  ...(bodyDna?.coreOffers || []),
+                  ...(userProfile?.brandIdentity?.coreOffers
+                    ? userProfile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
+                    : []),
+                  ...(userProfile?.brandVoiceStyle?.coreOffer
+                    ? [userProfile.brandVoiceStyle.coreOffer]
+                    : []),
+                ],
+                brandVoices: [
+                  ...(bodyDna?.brandVoices || []),
+                  ...(userProfile?.brandVoices || []),
+                  ...(userProfile?.aiContext?.brandVoices || []),
+                  ...(userProfile?.brandVoiceStyle?.toneAttributes || []),
+                ],
+                toneOfVoice:
+                  bodyDna?.toneOfVoice ||
+                  userProfile?.brandIdentity?.toneOfVoice ||
+                  undefined,
+                visualVibe:
+                  bodyDna?.visualVibe ||
+                  userProfile?.brandIdentity?.visualVibe ||
+                  userProfile?.aiContext?.visualFramingGuidance ||
+                  undefined,
+                gearFormat: bodyDna?.gearFormat || undefined,
+                targetAudience:
+                  bodyDna?.targetAudience ||
+                  userProfile?.brandIdentity?.targetAudience ||
+                  userProfile?.brandVoiceStyle?.targetAudience ||
+                  undefined,
+                primaryGrowthObjective:
+                  bodyDna?.primaryGrowthObjective ||
+                  userProfile?.primaryGrowthObjective ||
+                  undefined,
+                interestTags: bodyDna?.interestTags || [],
+                contentPillars: [
+                  ...(bodyDna?.contentPillars || []),
+                  ...(userProfile?.viralVideoInsights?.winningTopics || []),
+                  ...(userProfile?.aiContext?.audienceTriggers || []),
+                ],
+              }
+            : null;
 
         const isFreshPull = body.freshPull === true || body.fresh_pull === true;
         if (isFreshPull) {
@@ -819,6 +962,9 @@ export function createReelsFeedRouter() {
         const result = await loadMoreReelsFromApi({
           userId,
           tab,
+          perspective,
+          videoFormat,
+          creatorDna,
           nicheKey,
           nicheLabel,
           channels,
@@ -875,14 +1021,73 @@ export function createReelsFeedRouter() {
           parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ??
           DEFAULT_DISCOVERY_MIN_VIEWS;
 
-        const [dnaEnvelope, targetLanguage] = await Promise.all([
+        const perspectiveRaw = String(body.perspective || '').trim().toLowerCase();
+        const perspective =
+          perspectiveRaw === 'discover'
+            ? ('discover' as const)
+            : perspectiveRaw === 'for_you'
+              ? ('for_you' as const)
+              : undefined;
+        const videoFormat = normalizeVideoRadarFormat(body.format ?? body.videoFormat);
+
+        const [dnaEnvelope, targetLanguage, userProfile] = await Promise.all([
           buildDnaEnvelope(userId || 'guest').catch(() => null),
           resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId),
+          userId ? getUserProfile(userId).catch(() => null) : Promise.resolve(null),
         ]);
+        const creatorDna: CreatorDnaRadarInput | null = userProfile
+          ? {
+              primaryNiche: nicheLabel || userProfile.niche || userProfile.aiContext?.nicheLabel || undefined,
+              secondaryNiches: [
+                ...(userProfile.niches || []),
+                ...(userProfile.aiContext?.selectedNiches || []),
+              ],
+              subNiches: [
+                ...(userProfile.customNiches || []),
+                ...(userProfile.aiContext?.customNiches || []),
+              ],
+              occupationsSkills: userProfile.occupationsSkills || [],
+              businessModels: [
+                ...(userProfile.businessModels || []),
+                ...(userProfile.businessType ? [userProfile.businessType] : []),
+              ],
+              coreOffers: [
+                ...(userProfile.brandIdentity?.coreOffers
+                  ? userProfile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
+                  : []),
+                ...(userProfile.brandVoiceStyle?.coreOffer
+                  ? [userProfile.brandVoiceStyle.coreOffer]
+                  : []),
+              ],
+              brandVoices: [
+                ...(userProfile.brandVoices || []),
+                ...(userProfile.aiContext?.brandVoices || []),
+                ...(userProfile.brandVoiceStyle?.toneAttributes || []),
+              ],
+              toneOfVoice: userProfile.brandIdentity?.toneOfVoice || undefined,
+              visualVibe:
+                userProfile.brandIdentity?.visualVibe ||
+                userProfile.aiContext?.visualFramingGuidance ||
+                undefined,
+              targetAudience:
+                userProfile.brandIdentity?.targetAudience ||
+                userProfile.brandVoiceStyle?.targetAudience ||
+                undefined,
+              primaryGrowthObjective: userProfile.primaryGrowthObjective || undefined,
+              contentPillars: [
+                ...(userProfile.viralVideoInsights?.winningTopics || []),
+                ...(userProfile.aiContext?.audienceTriggers || []),
+              ],
+            }
+          : null;
+
         const result = await batchMoreNicheReels({
           userId,
           nicheLabel,
           nicheKey,
+          perspective,
+          videoFormat,
+          creatorDna,
           minViews,
           dnaEnvelopeBlock: dnaEnvelope?.promptBlock || undefined,
           targetLanguage,

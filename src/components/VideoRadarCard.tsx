@@ -30,6 +30,10 @@ import { releaseMediaElement } from '../utils/mediaCleanupUtils';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
 import { getCompactAdaptLabel } from '../utils/videoRadarStateUtils';
 import {
+  classifyReelVideoFormat,
+  getVideoRadarFormatMeta,
+} from '../utils/videoRadarFormats';
+import {
   cancelDesktopHoverPrewarm,
   releasePrewarmForReel,
   scheduleDesktopHoverPrewarm,
@@ -604,12 +608,28 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
 
         {/* Clean Dark Footer */}
         <div className="p-3 flex flex-col gap-2">
-          <h2
-            className="font-body text-[13px] leading-[18px] font-semibold text-[#F3F5F7] truncate"
-            title={reel.title}
-          >
-            {reel.title}
-          </h2>
+          <div className="flex items-start justify-between gap-2">
+            <h2
+              className="font-body text-[13px] leading-[18px] font-semibold text-[#F3F5F7] truncate min-w-0"
+              title={reel.title}
+            >
+              {reel.title}
+            </h2>
+            {(() => {
+              const fmtId = reel.video_format || classifyReelVideoFormat(reel).primaryFormat;
+              const fmtMeta = getVideoRadarFormatMeta(fmtId);
+              if (!fmtMeta) return null;
+              return (
+                <span
+                  data-testid={`videoradar-format-badge-${reel.shortcode}`}
+                  title={fmtMeta.label}
+                  className={`px-1.5 py-0.5 rounded-[5px] border font-mono text-[9.5px] font-semibold leading-none whitespace-nowrap shrink-0 ${fmtMeta.badgeClass}`}
+                >
+                  {fmtMeta.shortLabel}
+                </span>
+              );
+            })()}
+          </div>
 
           <div className="flex items-center justify-between gap-2">
             <span

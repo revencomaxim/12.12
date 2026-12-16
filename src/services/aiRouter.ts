@@ -326,6 +326,131 @@ export function resolveActiveAiRoutingProfile(options?: {
 
 registerAiCacheRoutingProfileResolver(() => resolveActiveAiRoutingProfile());
 
+export interface VertexModelCapability {
+  model: typeof TIER_1_HEAVY_MODEL | typeof TIER_2_CREATIVE_MODEL;
+  allowedThinkingLevels: ReadonlyArray<'low' | 'medium' | 'high'>;
+  defaultThinkingLevel: 'low' | 'medium' | 'high';
+  supportsThinkingBudget: boolean;
+  stripSamplingParams: boolean;
+  defaultLocation: string;
+}
+
+/**
+ * Single source of truth for Vertex AI model parameter capabilities.
+ * Both `gemini-3.8-flash` and `gemini-4-hydrogen` support ONLY `LOW | MEDIUM | HIGH`
+ * thinking levels (NEVER `MINIMAL`, NEVER `thinkingBudget`). `gemini-4-*` also rejects
+ * custom sampling params (`temperature`, `topP`, `topK`).
+ */
+export const VERTEX_MODEL_CAPABILITIES: Record<
+  typeof TIER_1_HEAVY_MODEL | typeof TIER_2_CREATIVE_MODEL,
+  VertexModelCapability
+> = {
+  [TIER_2_CREATIVE_MODEL]: {
+    model: TIER_2_CREATIVE_MODEL,
+    allowedThinkingLevels: ['low', 'medium', 'high'],
+    defaultThinkingLevel: 'low',
+    supportsThinkingBudget: false,
+    stripSamplingParams: false,
+    defaultLocation: 'global',
+  },
+  [TIER_1_HEAVY_MODEL]: {
+    model: TIER_1_HEAVY_MODEL,
+    allowedThinkingLevels: ['low', 'medium', 'high'],
+    defaultThinkingLevel: 'medium',
+    supportsThinkingBudget: false,
+    stripSamplingParams: true,
+    defaultLocation: 'global',
+  },
+};
+
+export interface SanitizedVertexRequestResult {
+  model: typeof TIER_1_HEAVY_MODEL | typeof TIER_2_CREATIVE_MODEL;
+  thinkingLevel: 'low' | 'medium' | 'high';
+  sdkThinkingLevel: ThinkingLevel;
+  location: string;
+  config: Record<string, unknown>;
+}
+
+/**
+ * Centralized Vertex AI request builder & sanitizer.
+ * Guarantees that EVERY Vertex AI call uses only allowed Vertex models (`gemini-3.8-flash`
+ * or `gemini-4-hydrogen`), clamps thinking levels to `LOW | MEDIUM | HIGH`, strips
+ * `thinkingBudget` / `thinking_budget`, strips unsupported sampling params on `gemini-4-*`,
+ * and defaults location to `'global'`.
+ */
+export function sanitizeVertexRequest(
+  rawModel: string,
+  rawConfig?: Record<string, unknown>,
+  options?: {
+    thinkingLevel?: AiThinkingLevelInput | string | null;
+    location?: string | null;
+  }
+): SanitizedVertexRequestResult {
+  // Never route Vertex AI calls to gemini-3.5-flash-lite or unknown model IDs
+  const model: typeof TIER_1_HEAVY_MODEL | typeof TIER_2_CREATIVE_MODEL =
+    rawModel === TIER_1_HEAVY_MODEL || String(rawModel).startsWith('gemini-4-')
+      ? TIER_1_HEAVY_MODEL
+      : TIER_2_CREATIVE_MODEL;
+  const capability = VERTEX_MODEL_CAPABILITIES[model];
+
+  const nextConfig: Record<string, unknown> = {
+    ...(rawConfig && typeof rawConfig === 'object' ? rawConfig : {}),
+  };
+
+  // Extract any caller-specified thinking level before rebuilding thinkingConfig
+  const existingThinkingConfig =
+    nextConfig.thinkingConfig && typeof nextConfig.thinkingConfig === 'object'
+      ? { ...(nextConfig.thinkingConfig as Record<string, unknown>) }
+      : {};
+
+  const rawRequestedLevel =
+    options?.thinkingLevel ??
+    (typeof existingThinkingConfig.thinkingLevel === 'string'
+      ? existingThinkingConfig.thinkingLevel
+      : undefined);
+  const normalizedInput = normalizeThinkingInput(rawRequestedLevel, capability.defaultThinkingLevel);
+  const clampedThinkingLevel: 'low' | 'medium' | 'high' =
+    normalizedInput === 'high'
+      ? 'high'
+      : normalizedInput === 'medium'
+        ? 'medium'
+        : 'low';
+
+  // Strictly forbid thinkingBudget / thinking_budget alongside or instead of thinkingLevel
+  delete nextConfig.thinking_budget;
+  delete nextConfig.thinkingBudget;
+  delete existingThinkingConfig.thinking_budget;
+  delete existingThinkingConfig.thinkingBudget;
+
+  const sdkThinkingLevel = toSdkThinkingLevel(model, clampedThinkingLevel);
+  nextConfig.thinkingConfig = {
+    ...existingThinkingConfig,
+    thinkingLevel: sdkThinkingLevel,
+  };
+
+  if (capability.stripSamplingParams) {
+    delete nextConfig.temperature;
+    delete nextConfig.topP;
+    delete nextConfig.topK;
+  }
+
+  delete nextConfig.__aiTask;
+  delete nextConfig.__highDetailVideo;
+
+  const resolvedLocation =
+    (typeof options?.location === 'string' ? options.location.trim() : '') ||
+    (process.env.GOOGLE_CLOUD_LOCATION || '').trim() ||
+    capability.defaultLocation;
+
+  return {
+    model,
+    thinkingLevel: clampedThinkingLevel,
+    sdkThinkingLevel,
+    location: resolvedLocation,
+    config: nextConfig,
+  };
+}
+
 /**
  * Resolves the 3-tier routing plan and fallback cascade for a given task and routing profile.
  */
@@ -335,6 +460,10 @@ export function resolveTaskTierAndCascade(
 ): TaskRouteResolution {
   const ctx = getActiveAiRouterContext();
   const deepReasoning = Boolean(options.deepReasoning ?? ctx.deepReasoning);
+  const { provider: effectiveProvider, usedByok } = resolveEffectiveProviderAndKey({
+    provider: options.provider,
+    byokApiKey: options.byokApiKey,
+  });
   const routingProfile: AiRoutingProfile =
     options.routingProfile ??
     resolveActiveAiRoutingProfile({
@@ -343,28 +472,30 @@ export function resolveTaskTierAndCascade(
       vertexPowerMode: options.vertexPowerMode,
     });
 
+  // Strictly enforce Vertex AI model policy whenever routing to Vertex AI (even when vertexPowerMode is toggled off):
+  // ONLY `gemini-3.8-flash` and `gemini-4-hydrogen` — NEVER `gemini-3.5-flash-lite`.
+  const isStrictVertexTarget =
+    routingProfile === 'vertex_power' || (!usedByok && effectiveProvider === 'vertex_ai');
+
   const requestedOverride = options.reasoningOverride
     ? normalizeThinkingInput(options.reasoningOverride, 'low')
     : null;
 
   // Explicit fast interactive path (`reasoningOverride: 'minimal'`):
-  // Always prioritize Flash at its lowest supported thinking level ('low' on gemini-3.8-flash,
-  // since only gemini-3.5-flash-lite supports 'minimal') so interactive UI modals respond quickly
-  // without HTTP 400 INVALID_ARGUMENT errors.
-  // On `vertex_power`, stay strictly on Vertex AI's high-quality models (`gemini-3.8-flash` -> `gemini-4-hydrogen`)
-  // and never downgrade to `gemini-3.5-flash-lite`.
+  // Always prioritize Flash at its lowest supported thinking level ('low' on gemini-3.8-flash)
+  // so interactive UI modals respond quickly without HTTP 400 INVALID_ARGUMENT errors.
+  // On Vertex AI, stay strictly on `gemini-3.8-flash` -> `gemini-4-hydrogen` and never use `gemini-3.5-flash-lite`.
   if (requestedOverride === 'minimal' && !TIER_1_HEAVY_TASKS.has(task)) {
-    const cascade: CascadeStep[] =
-      routingProfile === 'vertex_power'
-        ? [
-            { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
-            { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
-          ]
-        : [
-            { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
-            { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
-            { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
-          ];
+    const cascade: CascadeStep[] = isStrictVertexTarget
+      ? [
+          { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+          { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+        ]
+      : [
+          { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+          { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+          { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
+        ];
     return {
       task,
       tier: 'creative',
@@ -381,7 +512,6 @@ export function resolveTaskTierAndCascade(
       const cascade: CascadeStep[] = [
         { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'high' },
         { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'medium' },
-        { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'low' },
       ];
       return {
         task,
@@ -396,7 +526,7 @@ export function resolveTaskTierAndCascade(
     if (TIER_3_UTILITY_TASKS.has(task)) {
       const cascade: CascadeStep[] = [
         { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
-        { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'low' },
+        { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
       ];
       return {
         task,
@@ -412,8 +542,7 @@ export function resolveTaskTierAndCascade(
     const primaryThinking: AiThinkingLevelInput = isLightIdeation ? 'low' : 'medium';
     const cascade: CascadeStep[] = [
       { model: TIER_1_HEAVY_MODEL, thinkingLevel: primaryThinking },
-      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'medium' },
-      { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'low' },
+      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: primaryThinking },
     ];
     return {
       task,
@@ -426,7 +555,61 @@ export function resolveTaskTierAndCascade(
     };
   }
 
-  // Lean Prompt A routing (AI Studio / personal BYOK / Vertex Power OFF)
+  // Vertex AI with vertexPowerMode OFF still stays strictly on gemini-3.8-flash & gemini-4-hydrogen
+  if (isStrictVertexTarget) {
+    if (TIER_1_HEAVY_TASKS.has(task)) {
+      let primaryThinking: AiThinkingLevelInput = task === 'director-polish' ? 'medium' : 'low';
+      if (deepReasoning) {
+        const requested = normalizeThinkingInput(options.reasoningOverride, 'medium');
+        primaryThinking = requested === 'high' ? 'high' : 'medium';
+      }
+      const cascade: CascadeStep[] = [
+        { model: TIER_1_HEAVY_MODEL, thinkingLevel: primaryThinking },
+        { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'medium' },
+      ];
+      return {
+        task,
+        tier: 'heavy',
+        routingProfile,
+        primaryModel: TIER_1_HEAVY_MODEL,
+        primaryThinking,
+        cascade,
+      };
+    }
+
+    if (TIER_3_UTILITY_TASKS.has(task)) {
+      const cascade: CascadeStep[] = [
+        { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+        { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+      ];
+      return {
+        task,
+        tier: 'utility',
+        routingProfile,
+        primaryModel: TIER_2_CREATIVE_MODEL,
+        primaryThinking: 'low',
+        cascade,
+      };
+    }
+
+    const isLightIdeation = TIER_2_LIGHT_IDEATION_TASKS.has(task);
+    const primaryThinking: AiThinkingLevelInput = isLightIdeation ? 'low' : 'medium';
+    const cascade: CascadeStep[] = [
+      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: primaryThinking },
+      { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+    ];
+    return {
+      task,
+      tier: 'creative',
+      routingProfile,
+      creativeFast: isLightIdeation,
+      primaryModel: TIER_2_CREATIVE_MODEL,
+      primaryThinking,
+      cascade,
+    };
+  }
+
+  // Lean Prompt A routing (AI Studio / personal BYOK)
   if (TIER_1_HEAVY_TASKS.has(task)) {
     // Tier 1 (heavy -> primary gemini-4-hydrogen)
     // Explicitly 'low' by default (except 'director-polish' which runs 'medium' on lean);
@@ -646,31 +829,37 @@ export function resolveVideoSamplingStrategy(params: {
 export function buildSanitizedModelConfig(
   options: SanitizeModelConfigOptions
 ): Record<string, unknown> {
-  const nextConfig: Record<string, unknown> = {
-    ...(options.rawConfig || {}),
-  };
+  const isVertexManagedModel =
+    options.model === TIER_1_HEAVY_MODEL ||
+    options.model === TIER_2_CREATIVE_MODEL ||
+    String(options.model).startsWith('gemini-4-') ||
+    String(options.model).startsWith('gemini-3.8-');
 
-  // Strip any legacy thinking_budget / thinkingBudget fields
-  delete nextConfig.thinking_budget;
-  delete nextConfig.thinkingBudget;
+  let nextConfig: Record<string, unknown>;
+  if (isVertexManagedModel) {
+    const sanitized = sanitizeVertexRequest(options.model, options.rawConfig, {
+      thinkingLevel: options.thinkingLevel,
+    });
+    nextConfig = sanitized.config;
+  } else {
+    nextConfig = {
+      ...(options.rawConfig || {}),
+    };
+    // Strip any legacy thinking_budget / thinkingBudget fields
+    delete nextConfig.thinking_budget;
+    delete nextConfig.thinkingBudget;
 
-  const existingThinkingConfig =
-    nextConfig.thinkingConfig && typeof nextConfig.thinkingConfig === 'object'
-      ? { ...(nextConfig.thinkingConfig as Record<string, unknown>) }
-      : {};
-  delete existingThinkingConfig.thinking_budget;
-  delete existingThinkingConfig.thinkingBudget;
+    const existingThinkingConfig =
+      nextConfig.thinkingConfig && typeof nextConfig.thinkingConfig === 'object'
+        ? { ...(nextConfig.thinkingConfig as Record<string, unknown>) }
+        : {};
+    delete existingThinkingConfig.thinking_budget;
+    delete existingThinkingConfig.thinkingBudget;
 
-  nextConfig.thinkingConfig = {
-    ...existingThinkingConfig,
-    thinkingLevel: toSdkThinkingLevel(options.model, options.thinkingLevel),
-  };
-
-  // Strip custom sampling parameters for Gemini 4 models (gemini-4-* rejects temperature/topP/topK with HTTP 400)
-  if (options.model === TIER_1_HEAVY_MODEL || String(options.model).startsWith('gemini-4-')) {
-    delete nextConfig.temperature;
-    delete nextConfig.topP;
-    delete nextConfig.topK;
+    nextConfig.thinkingConfig = {
+      ...existingThinkingConfig,
+      thinkingLevel: toSdkThinkingLevel(options.model, options.thinkingLevel),
+    };
   }
 
   // Enforce per-task maxOutputTokens cap (generous on vertex_power so HIGH/MEDIUM thinking never truncates JSON/scripts)
@@ -1046,10 +1235,25 @@ export function formatAdminDiagnosticError(err: unknown): {
   };
 }
 
+export interface AttachedAiDiagnostic {
+  status: number | null;
+  model?: string;
+  location?: string;
+  provider?: AiProviderMode;
+  googleMessage?: string;
+}
+
+export function extractAttachedAiDiagnostic(err: unknown): AttachedAiDiagnostic | null {
+  if (!err || typeof err !== 'object') return null;
+  const diag = (err as Record<string, unknown>).__aiDiagnostic;
+  if (!diag || typeof diag !== 'object') return null;
+  return diag as AttachedAiDiagnostic;
+}
+
 /**
- * Sanitizes any AI error message for creator-facing responses so raw internal
- * strings like "Gemini 4 Hydrogen" or "switch Reasoning to LOW" never leak to the UI,
- * while ensuring auth/config errors (400/401/403/404) are NOT masked as "High traffic".
+ * Sanitizes any AI error message for creator-facing responses so credentials/secrets never leak,
+ * while surfacing actionable, safe diagnostics (HTTP status, model ID, location, short upstream message)
+ * for HTTP 400 / 404 errors instead of blind generic messages.
  */
 export function sanitizeAiErrorMessageForUi(err: unknown): string {
   if (err instanceof AllModelsExhaustedError) {
@@ -1060,17 +1264,40 @@ export function sanitizeAiErrorMessageForUi(err: unknown): string {
     return USER_FRIENDLY_EXHAUSTED_MESSAGE;
   }
   const info = extractUpstreamErrorInfo(err);
+  const attached = extractAttachedAiDiagnostic(err);
+  const statusLabel = attached?.status ?? info.statusCode;
+  const ctxParts = [
+    statusLabel ? `HTTP ${statusLabel}` : null,
+    attached?.model || null,
+    attached?.location ? `@ ${attached.location}` : null,
+  ].filter(Boolean);
+  const ctxTag = ctxParts.length > 0 ? ` (${ctxParts.join(', ')})` : '';
+  const safeReason = scrubSecretFragments(attached?.googleMessage || info.cleanSummary || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180);
+
   if (info.isAuthOrConfigError) {
-    if (info.statusCode === 401 || info.statusCode === 403 || /API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED|billing/i.test(info.rawMessage)) {
-      return 'AI authentication or billing permission failed. Check Settings > AI Engine & Quota.';
+    if (
+      info.statusCode === 401 ||
+      info.statusCode === 403 ||
+      /API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED|billing/i.test(info.rawMessage)
+    ) {
+      return `AI authentication or billing permission failed${ctxTag}. Check Settings > AI Engine & Quota.`;
     }
     if (info.statusCode === 404 || info.grpcStatus === 'NOT_FOUND') {
-      return 'The configured AI model or endpoint could not be found. Check Settings > AI Engine & Quota.';
+      return safeReason
+        ? `AI model or endpoint not found${ctxTag}: ${safeReason}`
+        : `The configured AI model or endpoint could not be found${ctxTag}. Check Settings > AI Engine & Quota.`;
     }
     if (info.statusCode === 400 || info.grpcStatus === 'INVALID_ARGUMENT') {
-      return 'The AI request parameters were rejected. Try simplifying your request.';
+      return safeReason
+        ? `AI request rejected${ctxTag}: ${safeReason}`
+        : `AI request parameters were rejected${ctxTag}.`;
     }
-    return 'AI configuration error. Check Settings > AI Engine & Quota.';
+    return safeReason
+      ? `AI configuration error${ctxTag}: ${safeReason}`
+      : 'AI configuration error. Check Settings > AI Engine & Quota.';
   }
   return info.cleanSummary
     .replace(/gemini-4-hydrogen|Gemini 4 Hydrogen/gi, 'AI engine')
@@ -1964,15 +2191,38 @@ export async function executeRoutedGenerateContent<T = any>(
       ? activeCascade
       : [route.cascade[route.cascade.length - 1]];
 
+  const vertexLocation =
+    effectiveProvider === 'vertex_ai'
+      ? (process.env.GOOGLE_CLOUD_LOCATION || DEFAULT_VERTEX_LOCATION).trim() ||
+        DEFAULT_VERTEX_LOCATION
+      : undefined;
+
   for (let stepIndex = 0; stepIndex < stepsToRun.length; stepIndex++) {
-    const step = stepsToRun[stepIndex];
+    const rawStep = stepsToRun[stepIndex];
     const hasMoreStepsInCascade = stepIndex < stepsToRun.length - 1;
+
+    // For Vertex AI, enforce final centralized sanitization on model + thinkingLevel + config
+    const vertexSanitizedStep =
+      effectiveProvider === 'vertex_ai'
+        ? sanitizeVertexRequest(rawStep.model, options.params?.config, {
+            thinkingLevel: rawStep.thinkingLevel,
+            location: vertexLocation,
+          })
+        : null;
+
+    const step: CascadeStep = vertexSanitizedStep
+      ? {
+          model: vertexSanitizedStep.model,
+          thinkingLevel: vertexSanitizedStep.thinkingLevel,
+        }
+      : rawStep;
+
     attemptedModels.push(step.model);
 
     const sanitizedConfig = buildSanitizedModelConfig({
       model: step.model,
       thinkingLevel: step.thinkingLevel,
-      rawConfig: options.params?.config,
+      rawConfig: vertexSanitizedStep ? vertexSanitizedStep.config : options.params?.config,
       task,
       routingProfile,
       highDetailVideo,
@@ -2020,6 +2270,7 @@ export async function executeRoutedGenerateContent<T = any>(
             })
           : await getGenAIClient({
               provider: effectiveProvider,
+              location: vertexLocation,
               apiKey: effectiveProvider === 'ai_studio' ? apiKey : undefined,
             }).models.generateContent(cleanParams as any);
 
@@ -2043,44 +2294,55 @@ export async function executeRoutedGenerateContent<T = any>(
           usedByok,
         };
       } catch (err) {
-        lastError = err;
         const diag = formatAdminDiagnosticError(err);
+        const upstreamInfo = extractUpstreamErrorInfo(err);
+        const enrichedErr =
+          err instanceof Error ? err : new Error(String(err || 'AI request failed.'));
+        (enrichedErr as unknown as Record<string, unknown>).__aiDiagnostic = {
+          status: diag.code,
+          model: step.model,
+          ...(vertexLocation ? { location: vertexLocation } : {}),
+          provider: effectiveProvider,
+          googleMessage: upstreamInfo.cleanSummary,
+        } satisfies AttachedAiDiagnostic;
+        lastError = enrichedErr;
+
         recordAiRouterError({
           keyScope,
           provider: effectiveProvider,
           model: step.model,
-          err,
+          err: enrichedErr,
         });
 
-        const classification = isRateLimitOrTransientOverloadError(err);
+        const classification = isRateLimitOrTransientOverloadError(enrichedErr);
         const isFallbackStepNotFound =
           stepIndex > 0 && hasMoreStepsInCascade && diag.code === 404;
 
         if (!classification.shouldCascade && !isFallbackStepNotFound) {
-          // Stop immediately on 400/401/403/404 or non-rate-limit errors instead of retrying all 3 models
+          // Stop immediately on 400/401/403/404 or non-rate-limit errors instead of retrying all models
           console.error(
-            `[aiRouter] Upstream error provider=${effectiveProvider} model=${step.model} task=${task} status=${diag.code ?? 'unknown'}: ${diag.summary}`
+            `[aiRouter] Upstream error provider=${effectiveProvider} model=${step.model}${vertexLocation ? ` location=${vertexLocation}` : ''} task=${task} status=${diag.code ?? 'unknown'}: ${diag.summary}`
           );
-          throw err;
+          throw enrichedErr;
         }
 
         if (isFallbackStepNotFound) {
           console.warn(
-            `[aiRouter] Fallback model unavailable (${diag.code}) provider=${effectiveProvider} model=${step.model} task=${task}; continuing cascade.`
+            `[aiRouter] Fallback model unavailable (${diag.code}) provider=${effectiveProvider} model=${step.model}${vertexLocation ? ` location=${vertexLocation}` : ''} task=${task}; continuing cascade.`
           );
           break;
         }
 
         if (isSingleModelProbe) {
           console.error(
-            `[aiRouter] Upstream error provider=${effectiveProvider} model=${step.model} task=${task} status=${diag.code ?? 'unknown'}: ${diag.summary}`
+            `[aiRouter] Upstream error provider=${effectiveProvider} model=${step.model}${vertexLocation ? ` location=${vertexLocation}` : ''} task=${task} status=${diag.code ?? 'unknown'}: ${diag.summary}`
           );
           break;
         }
 
         // Recoverable 429 / 503 during cascade: log as warning (not fatal error) while retrying or failing over
         console.warn(
-          `[aiRouter] Transient upstream ${diag.code ?? 'overload'} provider=${effectiveProvider} model=${step.model} task=${task} — retrying/cascading: ${diag.summary}`
+          `[aiRouter] Transient upstream ${diag.code ?? 'overload'} provider=${effectiveProvider} model=${step.model}${vertexLocation ? ` location=${vertexLocation}` : ''} task=${task} — retrying/cascading: ${diag.summary}`
         );
 
         if (classification.is429) {
@@ -2112,40 +2374,13 @@ export async function executeRoutedGenerateContent<T = any>(
     }
   }
 
-  // Only wrap as AllModelsExhaustedError when failure was genuinely rate-limit / 503 overload
+  // Only wrap as AllModelsExhaustedError when failure was genuinely rate-limit / 503 overload.
+  // Never silently switch Vertex AI calls to non-Vertex endpoints.
   const failureCheck = isRateLimitOrTransientOverloadError(lastError);
   if (failureCheck.shouldCascade) {
-    // Automatic cross-provider failover: if Vertex AI exhausts all cascade models on 429/503
-    // and the server also has an AI Studio key configured, seamlessly fail over once to AI Studio.
-    if (
-      effectiveProvider === 'vertex_ai' &&
-      !usedByok &&
-      !isSingleModelProbe &&
-      !options.disableCrossProviderFailover &&
-      inspectAiProviderReadiness().aiStudio.ready
-    ) {
-      console.warn(
-        `[aiRouter] Vertex AI exhausted (${attemptedModels.join(' -> ')}) on task=${task}; failing over automatically to ai_studio.`
-      );
-      try {
-        const failoverResult = await executeRoutedGenerateContent<T>({
-          ...options,
-          provider: 'ai_studio',
-          routingProfile: 'lean',
-          disableCrossProviderFailover: true,
-        });
-        return {
-          ...failoverResult,
-          attemptedModels: [...attemptedModels, ...failoverResult.attemptedModels],
-        };
-      } catch (failoverErr) {
-        lastError = failoverErr;
-      }
-    }
-
     const finalDiag = formatAdminDiagnosticError(lastError);
     console.error(
-      `[aiRouter] Exhausted all models provider=${effectiveProvider} task=${task} attempted=${attemptedModels.join(',')} status=${finalDiag.code ?? 429}: ${finalDiag.summary}`
+      `[aiRouter] Exhausted all models provider=${effectiveProvider}${vertexLocation ? ` location=${vertexLocation}` : ''} task=${task} attempted=${attemptedModels.join(',')} status=${finalDiag.code ?? 429}: ${finalDiag.summary}`
     );
     throw new AllModelsExhaustedError(attemptedModels, USER_FRIENDLY_EXHAUSTED_MESSAGE);
   }
@@ -2256,6 +2491,96 @@ export async function validateUserGeminiApiKey(
   }
 }
 
+export interface VertexAiModelDiagnosticCheck {
+  model: typeof TIER_2_CREATIVE_MODEL | typeof TIER_1_HEAVY_MODEL;
+  thinkingLevel: 'low';
+  location: string;
+  latencyMs: number;
+  status: 'ok' | 'error';
+  httpStatus?: number | null;
+  error?: string;
+}
+
+export interface VertexAiDiagnosticsResult {
+  ok: boolean;
+  provider: 'vertex_ai';
+  location: string;
+  projectConfigured: boolean;
+  authSource: 'service_account_json' | 'adc' | 'missing';
+  checks: VertexAiModelDiagnosticCheck[];
+}
+
+/**
+ * Live admin diagnostic verifying BOTH active Vertex AI models:
+ * - `gemini-3.8-flash` (`LOW`)
+ * - `gemini-4-hydrogen` (`LOW`)
+ * Never logs or returns credentials.
+ */
+export async function runVertexAiDiagnostics(options?: {
+  env?: Record<string, string | undefined>;
+  invokeModelFn?: ExecuteRoutedGenerateContentOptions['invokeModelFn'];
+}): Promise<VertexAiDiagnosticsResult> {
+  const env = options?.env ?? (process.env as Record<string, string | undefined>);
+  const readiness = inspectAiProviderReadiness(env);
+  const location = readiness.vertexAi.location;
+  const modelsToProbe: Array<typeof TIER_2_CREATIVE_MODEL | typeof TIER_1_HEAVY_MODEL> = [
+    TIER_2_CREATIVE_MODEL,
+    TIER_1_HEAVY_MODEL,
+  ];
+
+  const checks: VertexAiModelDiagnosticCheck[] = await Promise.all(
+    modelsToProbe.map(async (model): Promise<VertexAiModelDiagnosticCheck> => {
+      const startedAt = Date.now();
+      try {
+        await executeRoutedGenerateContent({
+          task: 'byok-validate',
+          provider: 'vertex_ai',
+          routingProfile: 'vertex_power',
+          vertexPowerMode: true,
+          singleModelProbe: { model, thinkingLevel: 'low' },
+          byokApiKey: '',
+          backoffDelayMs: 0,
+          invokeModelFn: options?.invokeModelFn,
+          params: {
+            contents: 'Reply with OK',
+            config: {
+              maxOutputTokens: 64,
+            },
+          },
+        });
+        return {
+          model,
+          thinkingLevel: 'low',
+          location,
+          latencyMs: Math.max(1, Date.now() - startedAt),
+          status: 'ok',
+          httpStatus: 200,
+        };
+      } catch (err) {
+        const diag = formatAdminDiagnosticError(err);
+        return {
+          model,
+          thinkingLevel: 'low',
+          location,
+          latencyMs: Math.max(1, Date.now() - startedAt),
+          status: 'error',
+          httpStatus: diag.code,
+          error: diag.summary,
+        };
+      }
+    })
+  );
+
+  return {
+    ok: checks.every((c) => c.status === 'ok'),
+    provider: 'vertex_ai',
+    location,
+    projectConfigured: readiness.vertexAi.projectConfigured,
+    authSource: readiness.vertexAi.authSource,
+    checks,
+  };
+}
+
 export interface TestActiveProviderResult {
   ok: boolean;
   provider: AiProviderMode;
@@ -2268,12 +2593,13 @@ export interface TestActiveProviderResult {
   latencyMs: number;
   errorCode?: number | null;
   error?: string;
+  checks?: VertexAiModelDiagnosticCheck[];
 }
 
 /**
  * Runs a lightweight diagnostic request against the active server provider:
- * - On `vertex_power`: pings `gemini-4-hydrogen` (`LOW`)
- * - On `lean` (`ai_studio` or lean Vertex): pings `gemini-3.5-flash-lite` (`MINIMAL`)
+ * - On `vertex_ai` (power ON or OFF): verifies `gemini-3.8-flash` (`LOW`) and `gemini-4-hydrogen` (`LOW`) — NEVER `gemini-3.5-flash-lite`
+ * - On `ai_studio`: pings `gemini-3.5-flash-lite` (`MINIMAL`)
  */
 export async function testActiveAiProvider(options?: {
   provider?: AiProviderMode;
@@ -2289,12 +2615,11 @@ export async function testActiveAiProvider(options?: {
     vertexPowerMode: options?.vertexPowerMode,
   });
   const activeRoutingProfileLabel =
-    routingProfile === 'vertex_power' ? 'Vertex Max Power' : 'AI Studio Lean';
-  const probeStep: CascadeStep =
     routingProfile === 'vertex_power'
-      ? { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' }
-      : { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' };
-  const probeMaxTokens = routingProfile === 'vertex_power' ? 64 : 16;
+      ? 'Vertex Max Power'
+      : targetProvider === 'vertex_ai'
+        ? 'Vertex Standard'
+        : 'AI Studio Lean';
 
   const vertexLocation =
     (env.GOOGLE_CLOUD_LOCATION || DEFAULT_VERTEX_LOCATION).trim() || DEFAULT_VERTEX_LOCATION;
@@ -2302,6 +2627,50 @@ export async function testActiveAiProvider(options?: {
     targetProvider === 'vertex_ai' ? `Vertex AI — ${vertexLocation}` : 'AI Studio';
   const startedAt = Date.now();
 
+  if (targetProvider === 'vertex_ai') {
+    const primaryProbeModel: typeof TIER_1_HEAVY_MODEL | typeof TIER_2_CREATIVE_MODEL =
+      routingProfile === 'vertex_power' ? TIER_1_HEAVY_MODEL : TIER_2_CREATIVE_MODEL;
+    const diagResult = await runVertexAiDiagnostics({
+      env,
+      invokeModelFn: options?.invokeModelFn,
+    });
+    const failedCheck = diagResult.checks.find((c) => c.status === 'error');
+    const primaryCheck =
+      diagResult.checks.find((c) => c.model === primaryProbeModel) || diagResult.checks[0];
+
+    if (diagResult.ok) {
+      return {
+        ok: true,
+        provider: 'vertex_ai',
+        routingProfile,
+        activeRoutingProfileLabel,
+        providerLabel,
+        location: vertexLocation,
+        modelResponded: primaryCheck.model,
+        status: 'Connected',
+        latencyMs: Math.max(1, Date.now() - startedAt),
+        errorCode: null,
+        checks: diagResult.checks,
+      };
+    }
+
+    return {
+      ok: false,
+      provider: 'vertex_ai',
+      routingProfile,
+      activeRoutingProfileLabel,
+      providerLabel,
+      location: vertexLocation,
+      modelResponded: failedCheck?.model ?? primaryProbeModel,
+      status: 'Error',
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      errorCode: failedCheck?.httpStatus ?? null,
+      error: failedCheck?.error || 'Vertex AI model probe failed.',
+      checks: diagResult.checks,
+    };
+  }
+
+  const probeStep: CascadeStep = { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' };
   try {
     const result = await executeRoutedGenerateContent({
       task: 'byok-validate',
@@ -2315,7 +2684,7 @@ export async function testActiveAiProvider(options?: {
       params: {
         contents: 'Reply with OK',
         config: {
-          maxOutputTokens: probeMaxTokens,
+          maxOutputTokens: 16,
         },
       },
     });
@@ -2326,7 +2695,6 @@ export async function testActiveAiProvider(options?: {
       routingProfile,
       activeRoutingProfileLabel,
       providerLabel,
-      ...(targetProvider === 'vertex_ai' ? { location: vertexLocation } : {}),
       modelResponded: result.modelUsed,
       status: 'Connected',
       latencyMs: Math.max(1, Date.now() - startedAt),
@@ -2340,7 +2708,6 @@ export async function testActiveAiProvider(options?: {
       routingProfile,
       activeRoutingProfileLabel,
       providerLabel,
-      ...(targetProvider === 'vertex_ai' ? { location: vertexLocation } : {}),
       modelResponded: probeStep.model,
       status: 'Error',
       latencyMs: Math.max(1, Date.now() - startedAt),

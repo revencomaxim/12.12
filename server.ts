@@ -348,6 +348,7 @@ import {
   recordAiRouterCacheHit,
   resolveActiveAiRoutingProfile,
   resolveEffectiveProviderAndKey,
+  runVertexAiDiagnostics,
   resolveVideoSamplingStrategy,
   safeStructuredCall,
   sanitizeAiErrorMessageForUi,
@@ -1854,7 +1855,7 @@ async function createServer() {
         provider: 'vertex_ai',
         providerLabel: `Vertex AI — ${readiness.vertexAi.location}`,
         location: readiness.vertexAi.location,
-        modelResponded: TIER_3_UTILITY_MODEL,
+        modelResponded: TIER_2_CREATIVE_MODEL,
         status: 'Error',
         latencyMs: 0,
         error: `Missing required environment configuration: ${readiness.vertexAi.missingEnvVars.join(', ')}.`,
@@ -1867,6 +1868,39 @@ async function createServer() {
     });
     return res.status(result.ok ? 200 : 502).json(result);
   });
+
+  const handleAdminVertexDiagnostics = async (req: express.Request, res: express.Response) => {
+    const adminCheck = await extractVerifiedAdminFromReq(req);
+    if (adminCheck.status === 'unauthenticated') {
+      return res.status(401).json({
+        error: 'Authentication required to run Vertex AI diagnostics.',
+      });
+    }
+    if (adminCheck.status === 'forbidden') {
+      return res.status(403).json({
+        error: 'Only verified studio administrators can run Vertex AI diagnostics.',
+      });
+    }
+
+    const readiness = inspectAiProviderReadiness();
+    if (!readiness.vertexAi.ready) {
+      return res.status(400).json({
+        ok: false,
+        provider: 'vertex_ai',
+        location: readiness.vertexAi.location,
+        projectConfigured: readiness.vertexAi.projectConfigured,
+        authSource: readiness.vertexAi.authSource,
+        checks: [],
+        error: `Missing required Vertex AI configuration: ${readiness.vertexAi.missingEnvVars.join(', ')}.`,
+      });
+    }
+
+    const diagnostics = await runVertexAiDiagnostics();
+    return res.status(diagnostics.ok ? 200 : 502).json(diagnostics);
+  };
+
+  app.get('/api/admin/ai/vertex-diagnostics', handleAdminVertexDiagnostics);
+  app.post('/api/admin/ai/vertex-diagnostics', handleAdminVertexDiagnostics);
 
   app.post('/api/ai-router/test-key', async (req, res) => {
     try {

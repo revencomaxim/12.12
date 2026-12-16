@@ -1,4 +1,6 @@
+import type { VideoRadarFormatId } from '../utils/videoRadarFormats.ts';
 export { normalizeNicheKey } from '../utils/nicheKeyUtils.ts';
+export type { VideoRadarFormatFilter, VideoRadarFormatId } from '../utils/videoRadarFormats.ts';
 
 export type ReelsFeedSortOption =
   | 'fresh_mix'
@@ -55,6 +57,8 @@ export interface GlobalReelItem {
   niche_tags?: string[] | null;
   trend_keywords?: string[] | null;
   search_tags?: string[] | null;
+  video_format?: VideoRadarFormatId | null;
+  video_format_secondary?: VideoRadarFormatId | null;
   transcript?: string | null;
   ai_breakdown?: ReelAiBreakdown | Record<string, unknown> | string | null;
   vault_saved?: boolean;

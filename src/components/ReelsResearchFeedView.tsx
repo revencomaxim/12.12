@@ -73,6 +73,10 @@ import {
   type ReelsFeedTabOption,
   type UserRadarStatusPayload,
 } from '../types/reelsFeed';
+import {
+  VIDEO_RADAR_FORMATS,
+  type VideoRadarFormatFilter,
+} from '../utils/videoRadarFormats';
 
 import { buildProfileStorageKey } from '../utils/scopedStorage';
 import { computeRadarNicheSignature } from '../utils/videoRadarNicheUtils';
@@ -320,6 +324,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [maxViews, setMaxViews] = useState<string>('');
   const [minEngagement, setMinEngagement] = useState<string>('');
   const [maxEngagement, setMaxEngagement] = useState<string>('');
+  const [selectedFormat, setSelectedFormat] = useState<VideoRadarFormatFilter>('all');
   const [postedWithinDays, setPostedWithinDays] = useState<number | ''>('');
   const [keywordInput, setKeywordInput] = useState<string>('');
   const [debouncedKeyword, setDebouncedKeyword] = useState<string>('');
@@ -845,6 +850,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       if (maxEngagement.trim()) qs.set('maxEngagement', maxEngagement.trim());
       if (postedWithinDays !== '') qs.set('postedWithinDays', String(postedWithinDays));
       if (debouncedKeyword) qs.set('keyword', debouncedKeyword);
+      if (selectedFormat !== 'all') {
+        qs.set('format', selectedFormat);
+      }
       qs.set('sort', sortBy);
       qs.set('sortBy', sortBy);
       if (sortBy === 'fresh_mix') {
@@ -867,6 +875,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       feedPerspective,
       activeNicheLabel,
       selectedChannels,
+      selectedFormat,
       minOutlier,
       maxOutlier,
       minViews,
@@ -1526,6 +1535,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tab: activeTab,
+          perspective: feedPerspective,
+          format: selectedFormat,
           nicheLabel: effectiveNiche,
           nicheKey: normalizeNicheKey(effectiveNiche),
           channels: selectedChannels.length > 0 ? selectedChannels : undefined,
@@ -1623,6 +1634,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     nextDbOffset,
     sessionSeed,
     activeTab,
+    feedPerspective,
+    selectedFormat,
     buildFeedQueryParams,
     activeNicheLabel,
     radarStatus?.nicheLabel,
@@ -2382,13 +2395,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   );
 
   const handleBatchNewVideos = async () => {
+    const isDiscoverFeed = activeTab === 'all' && feedPerspective === 'discover';
     const effectiveNiche =
       activeNicheLabel.trim() ||
       radarStatus?.nicheLabel ||
       defaultNicheLabel ||
       savedTopics[0]?.label ||
-      '';
-    if (!normalizeNicheKey(effectiveNiche)) {
+      (isDiscoverFeed ? 'Cross-Niche Viral Formats' : '');
+    if (!isDiscoverFeed && !normalizeNicheKey(effectiveNiche)) {
       setNicheModalError(null);
       setShowScoutNicheModal(true);
       return;
@@ -2403,6 +2417,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          perspective: feedPerspective,
+          format: selectedFormat,
           nicheLabel: effectiveNiche,
           nicheKey: normalizeNicheKey(effectiveNiche),
           minViews: effectiveMinViews,
@@ -2990,6 +3006,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   {sanitizeForYouNicheSubtitle(activeNicheLabel)}
                 </span>
               )}
+              {feedPerspective === 'discover' && activeMode === 'feed' && (
+                <span
+                  data-testid="videoradar-discover-subtitle"
+                  className="font-mono text-[11px] text-[#8D99A6] text-center"
+                >
+                  Cross-niche viral formats outside your niche · ~90% fresh industries
+                </span>
+              )}
             </div>
           )}
 
@@ -3089,6 +3113,62 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               </button>
             )}
           </form>
+
+          {/* Row 3: Scannable Video Format Filter Bar (All Formats + 11 distinct video formats — works on both For You & Discover) */}
+          {!isSearchActive && (
+            <div
+              data-testid="videoradar-format-filter-bar"
+              role="group"
+              aria-label="Filter by video format"
+              className="flex items-center sm:flex-wrap gap-1.5 overflow-x-auto sm:overflow-visible pb-0.5 no-scrollbar min-w-0"
+            >
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8D99A6] shrink-0 pr-1">
+                <Film className="w-3 h-3 text-[#E89D3C]" />
+                <span>Format</span>
+              </span>
+              <button
+                type="button"
+                data-testid="videoradar-format-all"
+                aria-pressed={selectedFormat === 'all'}
+                onClick={() => {
+                  setSelectedFormat('all');
+                  setLivePage(2);
+                  setCanFetchMoreLive(activeTab !== 'vault');
+                }}
+                className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
+                  selectedFormat === 'all'
+                    ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
+                    : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
+                }`}
+              >
+                All Formats
+              </button>
+              {VIDEO_RADAR_FORMATS.map((fmt) => {
+                const isSelected = selectedFormat === fmt.id;
+                return (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    data-testid={`videoradar-format-${fmt.id}`}
+                    aria-pressed={isSelected}
+                    title={fmt.description}
+                    onClick={() => {
+                      setSelectedFormat((prev) => (prev === fmt.id ? 'all' : fmt.id));
+                      setLivePage(2);
+                      setCanFetchMoreLive(activeTab !== 'vault');
+                    }}
+                    className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
+                        : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
+                    }`}
+                  >
+                    {fmt.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Instant 0-credit preview hint while typing a query (hidden once search results are active) */}
           {!isSearchActive && localPreview && localPreview.query === universalQuery.trim() && (

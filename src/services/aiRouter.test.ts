@@ -29,8 +29,10 @@ import {
   resolveEffectiveProviderAndKey,
   resolveMaxOutputTokensForTask,
   resolveTaskTierAndCascade,
+  runVertexAiDiagnostics,
   safeStructuredCall,
   sanitizeAiErrorMessageForUi,
+  sanitizeVertexRequest,
   setServerAiProvider,
   setServerVertexPowerMode,
   shouldAttachDirectorQualityGate,
@@ -569,15 +571,17 @@ test('validateVertexInlineMediaBytes enforces 20 MB inline payload limit cleanly
   assert.ok(tooLarge.error?.includes('20 MB'));
 });
 
-test('testActiveAiProvider pings gemini-4-hydrogen on Vertex Max Power, gemini-3.5-flash-lite on Lean/AI Studio, and isVerifiedAdminUser strictly gates admin access', async () => {
+test('testActiveAiProvider verifies both gemini-3.8-flash and gemini-4-hydrogen on Vertex AI (never flash-lite), gemini-3.5-flash-lite on AI Studio, and isVerifiedAdminUser strictly gates admin access', async () => {
   process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'AIzaSySharedStudioTestKey12345';
+  const probedModelsPower: string[] = [];
   const okCheck = await testActiveAiProvider({
     provider: 'vertex_ai',
     env: { GOOGLE_CLOUD_LOCATION: 'global' },
     invokeModelFn: async ({ provider, model, thinkingLevel }) => {
       assert.equal(provider, 'vertex_ai');
-      assert.equal(model, TIER_1_HEAVY_MODEL);
+      assert.notEqual(model, TIER_3_UTILITY_MODEL);
       assert.equal(thinkingLevel, 'low');
+      probedModelsPower.push(model);
       return { text: 'OK' };
     },
   });
@@ -588,20 +592,24 @@ test('testActiveAiProvider pings gemini-4-hydrogen on Vertex Max Power, gemini-3
   assert.equal(okCheck.providerLabel, 'Vertex AI — global');
   assert.equal(okCheck.modelResponded, TIER_1_HEAVY_MODEL);
   assert.equal(okCheck.status, 'Connected');
+  assert.deepEqual(new Set(probedModelsPower), new Set([TIER_2_CREATIVE_MODEL, TIER_1_HEAVY_MODEL]));
+  assert.equal(okCheck.checks?.length, 2);
 
+  // Even when vertexPowerMode is OFF on Vertex AI, NEVER probe gemini-3.5-flash-lite
   const leanVertexCheck = await testActiveAiProvider({
     provider: 'vertex_ai',
     vertexPowerMode: false,
     env: { GOOGLE_CLOUD_LOCATION: 'global' },
-    invokeModelFn: async ({ provider, model }) => {
+    invokeModelFn: async ({ provider, model, thinkingLevel }) => {
       assert.equal(provider, 'vertex_ai');
-      assert.equal(model, TIER_3_UTILITY_MODEL);
+      assert.notEqual(model, TIER_3_UTILITY_MODEL);
+      assert.equal(thinkingLevel, 'low');
       return { text: 'OK' };
     },
   });
   assert.equal(leanVertexCheck.ok, true);
   assert.equal(leanVertexCheck.routingProfile, 'lean');
-  assert.equal(leanVertexCheck.modelResponded, TIER_3_UTILITY_MODEL);
+  assert.equal(leanVertexCheck.modelResponded, TIER_2_CREATIVE_MODEL);
 
   const failCheck = await testActiveAiProvider({
     provider: 'vertex_ai',
@@ -873,7 +881,7 @@ test('Vertex Max Power profile routes Tier 1 HIGH, Tier 2 MEDIUM, Tier 2 Fast LO
     'lean'
   );
 
-  // Tier 1 heavy -> gemini-4-hydrogen HIGH -> 3.8 Flash MEDIUM -> 3.5 Flash Lite LOW
+  // Tier 1 heavy -> gemini-4-hydrogen HIGH -> 3.8 Flash MEDIUM (NEVER 3.5 Flash Lite on Vertex AI)
   const heavyRoute = resolveTaskTierAndCascade('video-analyze', { provider: 'vertex_ai' });
   assert.equal(heavyRoute.routingProfile, 'vertex_power');
   assert.equal(heavyRoute.primaryModel, TIER_1_HEAVY_MODEL);
@@ -881,10 +889,9 @@ test('Vertex Max Power profile routes Tier 1 HIGH, Tier 2 MEDIUM, Tier 2 Fast LO
   assert.deepEqual(heavyRoute.cascade, [
     { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'high' },
     { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'medium' },
-    { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'low' },
   ]);
 
-  // Tier 2 creative -> gemini-4-hydrogen MEDIUM
+  // Tier 2 creative -> gemini-4-hydrogen MEDIUM -> 3.8 Flash MEDIUM
   const creativeRoute = resolveTaskTierAndCascade('script-generate', { provider: 'vertex_ai' });
   assert.equal(creativeRoute.routingProfile, 'vertex_power');
   assert.equal(creativeRoute.primaryModel, TIER_1_HEAVY_MODEL);
@@ -897,14 +904,14 @@ test('Vertex Max Power profile routes Tier 1 HIGH, Tier 2 MEDIUM, Tier 2 Fast LO
   assert.equal(fastRoute.primaryModel, TIER_1_HEAVY_MODEL);
   assert.equal(fastRoute.primaryThinking, 'low');
 
-  // Tier 3 utility -> gemini-3.8-flash LOW -> 3.5 Flash Lite LOW
+  // Tier 3 utility -> gemini-3.8-flash LOW -> gemini-4-hydrogen LOW (NEVER 3.5 Flash Lite on Vertex AI)
   const utilityRoute = resolveTaskTierAndCascade('json-cleanup', { provider: 'vertex_ai' });
   assert.equal(utilityRoute.routingProfile, 'vertex_power');
   assert.equal(utilityRoute.primaryModel, TIER_2_CREATIVE_MODEL);
   assert.equal(utilityRoute.primaryThinking, 'low');
   assert.deepEqual(utilityRoute.cascade, [
     { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
-    { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'low' },
+    { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
   ]);
 
   // Generous maxOutputTokens & MEDIA_RESOLUTION_HIGH on vertex_power
@@ -1100,7 +1107,7 @@ test('Pass C1: safeStructuredCall strips markdown fences, runs 1-shot json-clean
   assert.ok(telemetry.lastStructuredFailure?.includes('[carousel]'));
 });
 
-test('Vertex AI 429 on rewrite-beat cascades silently without console.error and fails over to AI Studio when Vertex is exhausted', async () => {
+test('Vertex AI 429 cascades strictly within Vertex AI (gemini-4-hydrogen -> gemini-3.8-flash) and NEVER silently switches to AI Studio', async () => {
   const tracker = new ModelCooldownTracker(DEFAULT_MODEL_COOLDOWN_MS);
   const originalKey = process.env.GEMINI_API_KEY;
   process.env.GEMINI_API_KEY = originalKey || 'AIzaSyFailoverStudioKey123456';
@@ -1121,7 +1128,8 @@ test('Vertex AI 429 on rewrite-beat cascades silently without console.error and 
       cooldownTracker: tracker,
       backoffDelayMs: 0,
       invokeModelFn: async ({ provider, model }) => {
-        if (provider === 'vertex_ai' && model === TIER_1_HEAVY_MODEL) {
+        assert.equal(provider, 'vertex_ai');
+        if (model === TIER_1_HEAVY_MODEL) {
           const err: any = new Error('HTTP 429: Resource exhausted. Please try again later.');
           err.status = 429;
           throw err;
@@ -1133,30 +1141,32 @@ test('Vertex AI 429 on rewrite-beat cascades silently without console.error and 
     assert.equal(res1.modelUsed, TIER_2_CREATIVE_MODEL);
     assert.equal(errorLogs.length, 0);
 
-    // 2. All Vertex AI models return 429 -> automatically fails over to AI Studio with zero console.error
+    // 2. All Vertex AI models return 429 -> throws AllModelsExhaustedError without silently switching to ai_studio
     const tracker2 = new ModelCooldownTracker(DEFAULT_MODEL_COOLDOWN_MS);
     const providersHit: string[] = [];
-    const res2 = await executeRoutedGenerateContent({
-      task: 'rewrite-beat',
-      provider: 'vertex_ai',
-      vertexPowerMode: true,
-      params: { contents: 'Rewrite beat 2' },
-      cooldownTracker: tracker2,
-      backoffDelayMs: 0,
-      invokeModelFn: async ({ provider }) => {
-        providersHit.push(provider);
-        if (provider === 'vertex_ai') {
-          const err: any = new Error('HTTP 429: Resource exhausted. Please try again later.');
-          err.status = 429;
-          throw err;
-        }
-        return { text: 'Rewritten beat via AI Studio failover' };
+    const modelsHit: string[] = [];
+    await assert.rejects(
+      async () => {
+        await executeRoutedGenerateContent({
+          task: 'rewrite-beat',
+          provider: 'vertex_ai',
+          vertexPowerMode: true,
+          params: { contents: 'Rewrite beat 2' },
+          cooldownTracker: tracker2,
+          backoffDelayMs: 0,
+          invokeModelFn: async ({ provider, model }) => {
+            providersHit.push(provider);
+            modelsHit.push(model);
+            const err: any = new Error('HTTP 429: Resource exhausted. Please try again later.');
+            err.status = 429;
+            throw err;
+          },
+        });
       },
-    });
-    assert.equal(res2.provider, 'ai_studio');
-    assert.ok(providersHit.includes('vertex_ai'));
-    assert.ok(providersHit.includes('ai_studio'));
-    assert.equal(errorLogs.length, 0);
+      (err: unknown) => err instanceof AllModelsExhaustedError
+    );
+    assert.ok(providersHit.every((p) => p === 'vertex_ai'));
+    assert.ok(!modelsHit.includes(TIER_3_UTILITY_MODEL));
   } finally {
     console.error = origConsoleError;
     if (originalKey === undefined) {
@@ -1203,6 +1213,84 @@ test('Regression: ThinkingLevel.MINIMAL is strictly limited to gemini-3.5-flash-
     task: 'questions',
   });
   assert.deepEqual(cfg.thinkingConfig, { thinkingLevel: ThinkingLevel.LOW });
+});
+
+test('sanitizeVertexRequest enforces per-model capabilities, strips thinkingBudget & gemini-4 sampling params, and attaches safe HTTP 400 diagnostics', async () => {
+  // 1. Clamps MINIMAL -> LOW, strips thinkingBudget/thinking_budget, remaps flash-lite -> gemini-3.8-flash
+  const s1 = sanitizeVertexRequest(
+    TIER_3_UTILITY_MODEL,
+    {
+      thinkingBudget: 0,
+      thinking_budget: 1024,
+      thinkingConfig: { thinkingLevel: 'MINIMAL', thinkingBudget: 512 },
+      temperature: 0.7,
+    },
+    { thinkingLevel: 'minimal' }
+  );
+  assert.equal(s1.model, TIER_2_CREATIVE_MODEL);
+  assert.equal(s1.thinkingLevel, 'low');
+  assert.equal(s1.location, DEFAULT_VERTEX_LOCATION);
+  assert.deepEqual(s1.config.thinkingConfig, { thinkingLevel: ThinkingLevel.LOW });
+  assert.equal('thinkingBudget' in s1.config, false);
+  assert.equal('thinking_budget' in s1.config, false);
+  assert.equal('thinkingBudget' in (s1.config.thinkingConfig as Record<string, unknown>), false);
+
+  // 2. Strips temperature/topP/topK on gemini-4-hydrogen
+  const s2 = sanitizeVertexRequest(
+    TIER_1_HEAVY_MODEL,
+    { temperature: 0.9, topP: 0.95, topK: 40, thinkingBudget: 0 },
+    { thinkingLevel: 'high' }
+  );
+  assert.equal(s2.model, TIER_1_HEAVY_MODEL);
+  assert.equal(s2.thinkingLevel, 'high');
+  assert.equal('temperature' in s2.config, false);
+  assert.equal('topP' in s2.config, false);
+  assert.equal('topK' in s2.config, false);
+
+  // 3. HTTP 400 INVALID_ARGUMENT is non-retryable and returns safe diagnostic details (status, model, location, short message)
+  let attempts = 0;
+  let caught: unknown = null;
+  try {
+    await executeRoutedGenerateContent({
+      task: 'questions',
+      provider: 'vertex_ai',
+      vertexPowerMode: true,
+      reasoningOverride: 'minimal',
+      params: { contents: 'Generate sparks' },
+      backoffDelayMs: 0,
+      invokeModelFn: async () => {
+        attempts += 1;
+        const err: any = new Error(
+          '{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"Invalid responseSchema field foo"}}'
+        );
+        err.status = 400;
+        throw err;
+      },
+    });
+  } catch (err) {
+    caught = err;
+  }
+  assert.equal(attempts, 1, 'HTTP 400 must not retry or cascade');
+  const uiMsg = sanitizeAiErrorMessageForUi(caught);
+  assert.ok(uiMsg.includes('HTTP 400'), `Expected HTTP 400 in message, got: ${uiMsg}`);
+  assert.ok(uiMsg.includes(TIER_2_CREATIVE_MODEL), `Expected model ID in message, got: ${uiMsg}`);
+  assert.ok(uiMsg.includes('Invalid responseSchema field foo'), `Expected Google error reason, got: ${uiMsg}`);
+
+  // 4. runVertexAiDiagnostics checks BOTH gemini-3.8-flash (LOW) and gemini-4-hydrogen (LOW)
+  const diag = await runVertexAiDiagnostics({
+    env: { GOOGLE_CLOUD_LOCATION: 'global' },
+    invokeModelFn: async ({ model, thinkingLevel }) => {
+      assert.equal(thinkingLevel, 'low');
+      assert.ok(model === TIER_2_CREATIVE_MODEL || model === TIER_1_HEAVY_MODEL);
+      return { text: 'OK' };
+    },
+  });
+  assert.equal(diag.ok, true);
+  assert.equal(diag.checks.length, 2);
+  assert.deepEqual(
+    diag.checks.map((c) => c.model),
+    [TIER_2_CREATIVE_MODEL, TIER_1_HEAVY_MODEL]
+  );
 });
 
 

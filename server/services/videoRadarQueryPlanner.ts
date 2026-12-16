@@ -1,0 +1,932 @@
+import {
+  VIDEO_RADAR_FORMAT_BY_ID,
+  classifyReelVideoFormat,
+  normalizeVideoRadarFormat,
+  type ClassifiableReelLike,
+  type VideoRadarFormatFilter,
+  type VideoRadarFormatId,
+} from '../../src/utils/videoRadarFormats.ts';
+
+export const SCRAPECREATORS_SEARCH_MAX_PAGE = 11;
+
+export interface CreatorDnaRadarInput {
+  primaryNiche?: string | null;
+  secondaryNiches?: string[] | null;
+  subNiches?: string[] | null;
+  occupationsSkills?: string[] | null;
+  businessModels?: string[] | null;
+  coreOffers?: string[] | null;
+  brandVoices?: string[] | null;
+  toneOfVoice?: string | null;
+  visualVibe?: string | null;
+  gearFormat?: string | null;
+  targetAudience?: string | null;
+  primaryGrowthObjective?: string | null;
+  interestTags?: string[] | null;
+  contentPillars?: string[] | null;
+  positioningStatement?: string | null;
+}
+
+export interface NormalizedCreatorDnaSignals {
+  primaryNiche: string;
+  secondaryNiches: string[];
+  subNiches: string[];
+  occupationsSkills: string[];
+  businessModels: string[];
+  coreOffers: string[];
+  brandVoices: string[];
+  filmingStyle: string[];
+  targetAudience: string;
+  growthObjective: string;
+  interestTags: string[];
+  contentPillars: string[];
+  primaryNicheTokens: string[];
+}
+
+const STOP_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'that',
+  'this',
+  'your',
+  'into',
+  'about',
+  'more',
+  'over',
+  'want',
+  'help',
+  'who',
+  'are',
+  'how',
+  'you',
+  'our',
+  'they',
+  'their',
+  'content',
+  'creator',
+  'creators',
+  'video',
+  'videos',
+  'reels',
+  'instagram',
+  'social',
+  'media',
+]);
+
+function cleanPhrase(raw: unknown, maxWords = 4): string {
+  const cleaned = String(raw || '')
+    .replace(/[_/|+&,:;—–-]+/g, ' ')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  const words = cleaned.split(' ').filter(Boolean);
+  return words.slice(0, maxWords).join(' ');
+}
+
+function cleanStringList(raw: unknown, maxItems = 10, maxWords = 4): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const val = cleanPhrase(item, maxWords);
+    const key = val.toLowerCase();
+    if (val.length >= 2 && !seen.has(key)) {
+      seen.add(key);
+      out.push(val);
+      if (out.length >= maxItems) break;
+    }
+  }
+  return out;
+}
+
+function tokenizeMeaningful(text: string): string[] {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+}
+
+function splitDelimitedTerms(raw: unknown, maxItems = 6): string[] {
+  if (typeof raw !== 'string') return [];
+  return cleanStringList(
+    raw
+      .split(/[,;&|/•\n]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2),
+    maxItems,
+    3
+  );
+}
+
+/**
+ * Extracts and normalizes ALL real Creator DNA fields (from `CreatorProfile`, `aiContext`,
+ * `user_radar_profiles`, or request payload hints) so VideoRadar "For You" never collapses
+ * into a single narrow keyword.
+ */
+export function extractFullCreatorDnaSignals(
+  input: CreatorDnaRadarInput | Record<string, unknown> | null | undefined
+): NormalizedCreatorDnaSignals {
+  const rec = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const aiCtx =
+    rec.aiContext && typeof rec.aiContext === 'object'
+      ? (rec.aiContext as Record<string, unknown>)
+      : {};
+
+  const primaryNiche =
+    cleanPhrase(
+      rec.primaryNiche || rec.niche || rec.nicheLabel || aiCtx.nicheLabel || '',
+      4
+    ) || 'Creator Storytelling';
+
+  const secondaryNiches = cleanStringList(
+    [
+      ...(Array.isArray(rec.secondaryNiches) ? rec.secondaryNiches : []),
+      ...(Array.isArray(rec.niches) ? rec.niches : []),
+      ...(Array.isArray(aiCtx.selectedNiches) ? aiCtx.selectedNiches : []),
+    ],
+    8,
+    3
+  ).filter((item) => item.toLowerCase() !== primaryNiche.toLowerCase());
+
+  const subNiches = cleanStringList(
+    [
+      ...(Array.isArray(rec.subNiches) ? rec.subNiches : []),
+      ...(Array.isArray(rec.customNiches) ? rec.customNiches : []),
+      ...(Array.isArray(aiCtx.customNiches) ? aiCtx.customNiches : []),
+    ],
+    8,
+    3
+  );
+
+  const occupationsSkills = cleanStringList(
+    [
+      ...(Array.isArray(rec.occupationsSkills) ? rec.occupationsSkills : []),
+      ...(Array.isArray(aiCtx.occupationsSkills) ? aiCtx.occupationsSkills : []),
+    ],
+    8,
+    3
+  );
+
+  const businessModels = cleanStringList(
+    [
+      ...(Array.isArray(rec.businessModels) ? rec.businessModels : []),
+      ...(typeof rec.businessType === 'string' ? [rec.businessType] : []),
+      ...(Array.isArray(aiCtx.businessModels) ? aiCtx.businessModels : []),
+    ],
+    6,
+    3
+  );
+
+  const coreOffers = cleanStringList(
+    [
+      ...(Array.isArray(rec.coreOffers) ? rec.coreOffers : []),
+      ...(typeof rec.coreOffer === 'string' ? splitDelimitedTerms(rec.coreOffer, 3) : []),
+      ...(typeof aiCtx.coreOffer === 'string' ? splitDelimitedTerms(aiCtx.coreOffer, 3) : []),
+    ],
+    5,
+    3
+  );
+
+  const brandVoices = cleanStringList(
+    [
+      ...(Array.isArray(rec.brandVoices) ? rec.brandVoices : []),
+      ...(typeof rec.toneOfVoice === 'string' ? splitDelimitedTerms(rec.toneOfVoice, 3) : []),
+      ...(typeof rec.brandVoiceStyle === 'string' ? splitDelimitedTerms(rec.brandVoiceStyle, 3) : []),
+      ...(Array.isArray(aiCtx.brandVoices) ? aiCtx.brandVoices : []),
+    ],
+    6,
+    3
+  );
+
+  const filmingStyle = cleanStringList(
+    [
+      ...(typeof rec.visualVibe === 'string' ? splitDelimitedTerms(rec.visualVibe, 4) : []),
+      ...(typeof rec.gearFormat === 'string' ? splitDelimitedTerms(rec.gearFormat, 4) : []),
+      ...(typeof aiCtx.visualFramingGuidance === 'string'
+        ? splitDelimitedTerms(aiCtx.visualFramingGuidance, 3)
+        : []),
+    ],
+    6,
+    3
+  );
+
+  const targetAudience = cleanPhrase(rec.targetAudience || aiCtx.targetAudience || '', 4);
+  const growthObjective = cleanPhrase(
+    rec.primaryGrowthObjective || aiCtx.primaryGrowthObjective || '',
+    4
+  );
+
+  const interestTags = cleanStringList(
+    [
+      ...(Array.isArray(rec.interestTags) ? rec.interestTags : []),
+      ...(Array.isArray(rec.interest_tags) ? rec.interest_tags : []),
+    ],
+    10,
+    3
+  );
+
+  const contentPillars = cleanStringList(
+    [
+      ...(Array.isArray(rec.contentPillars) ? rec.contentPillars : []),
+      ...(Array.isArray(aiCtx.contentPillars) ? aiCtx.contentPillars : []),
+    ],
+    8,
+    3
+  );
+
+  const primaryNicheTokens = Array.from(
+    new Set([
+      ...tokenizeMeaningful(primaryNiche),
+      ...secondaryNiches.slice(0, 2).flatMap((n) => tokenizeMeaningful(n)),
+    ])
+  );
+
+  return {
+    primaryNiche,
+    secondaryNiches,
+    subNiches,
+    occupationsSkills,
+    businessModels,
+    coreOffers,
+    brandVoices,
+    filmingStyle,
+    targetAudience,
+    growthObjective,
+    interestTags,
+    contentPillars,
+    primaryNicheTokens,
+  };
+}
+
+function deterministicHash(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function rotateArray<T>(items: T[], offset: number): T[] {
+  if (items.length <= 1) return [...items];
+  const n = ((offset % items.length) + items.length) % items.length;
+  return [...items.slice(n), ...items.slice(0, n)];
+}
+
+/**
+ * Ensures search query strings stay concise (2–4 words) for optimal Instagram Reels search recall.
+ */
+function toConciseQuery(raw: string): string {
+  const cleaned = cleanPhrase(raw, 4);
+  const words = cleaned.split(' ').filter(Boolean);
+  if (words.length > 4) return words.slice(0, 4).join(' ');
+  return cleaned;
+}
+
+export interface ForYouQueryMatrixResult {
+  queries: string[];
+  formatModifiersApplied: boolean;
+  dnaDimensionsUsed: string[];
+}
+
+/**
+ * Builds a rotating Multi-Angle Query Matrix (10–18 varied 2–4 word search queries)
+ * drawing from ALL Creator DNA fields and intentionally mixing format angles
+ * (talking head, storytelling, tutorials, workflow, behind-the-scenes, hooks, business)
+ * so "For You" never collapses into monotone single-style B-roll.
+ */
+export function buildForYouQueryMatrix(params: {
+  dna: NormalizedCreatorDnaSignals;
+  selectedFormat?: VideoRadarFormatFilter;
+  usedQueries?: Iterable<string>;
+  seed?: string;
+}): ForYouQueryMatrixResult {
+  const { dna } = params;
+  const selectedFormat = normalizeVideoRadarFormat(params.selectedFormat);
+  const usedSet = new Set(
+    Array.from(params.usedQueries || [])
+      .map((q) => String(q || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  const primaryCore = dna.primaryNiche.split(' ').slice(0, 2).join(' ') || dna.primaryNiche;
+  const candidates: string[] = [];
+  const dnaDimensionsUsed = new Set<string>(['primaryNiche']);
+
+  const pushQuery = (q: string) => {
+    const concise = toConciseQuery(q);
+    if (concise.length < 3) return;
+    if (!candidates.some((c) => c.toLowerCase() === concise.toLowerCase())) {
+      candidates.push(concise);
+    }
+  };
+
+  // Format-steered lead queries when a specific Video Format Filter is active
+  if (selectedFormat !== 'all') {
+    const fmtMeta = VIDEO_RADAR_FORMAT_BY_ID[selectedFormat];
+    const anchors = [
+      primaryCore,
+      dna.secondaryNiches[0] || '',
+      dna.occupationsSkills[0] || '',
+      dna.interestTags[0] || '',
+      dna.subNiches[0] || '',
+    ].filter(Boolean);
+
+    for (let i = 0; i < fmtMeta.queryModifiers.length; i += 1) {
+      const mod = fmtMeta.queryModifiers[i];
+      const anchor = anchors[i % anchors.length] || primaryCore;
+      pushQuery(`${anchor} ${mod}`);
+    }
+    // Also add broader format-native hooks paired with DNA voice/occupation
+    for (const mod of fmtMeta.queryModifiers.slice(0, 3)) {
+      pushQuery(`${primaryCore} ${mod}`);
+    }
+  }
+
+  // 1. Primary niche across diverse format angles (anti-monotone B-roll diversity!)
+  const diverseFormatAngles = [
+    'storytelling tips',
+    'talking head hooks',
+    'workflow breakdown',
+    'behind the scenes',
+    'mistakes to avoid',
+    'day in life',
+    'tutorial explained',
+    'creative process',
+  ];
+  pushQuery(dna.primaryNiche);
+  for (const angle of diverseFormatAngles) {
+    pushQuery(`${primaryCore} ${angle}`);
+  }
+
+  // 2. Secondary niches & sub-niches
+  for (const sec of dna.secondaryNiches.slice(0, 4)) {
+    dnaDimensionsUsed.add('secondaryNiches');
+    pushQuery(`${sec} storytelling`);
+    pushQuery(`${sec} breakdown`);
+  }
+  for (const sub of dna.subNiches.slice(0, 4)) {
+    dnaDimensionsUsed.add('subNiches');
+    pushQuery(`${sub} tips`);
+  }
+
+  // 3. Occupations / skills / archetypes
+  for (const role of dna.occupationsSkills.slice(0, 4)) {
+    dnaDimensionsUsed.add('occupationsSkills');
+    pushQuery(`${role} day in life`);
+    pushQuery(`${role} workflow`);
+  }
+
+  // 4. Business models & core offers
+  for (const biz of dna.businessModels.slice(0, 3)) {
+    dnaDimensionsUsed.add('businessModels');
+    pushQuery(`${primaryCore} ${biz}`);
+    pushQuery(`${biz} client hooks`);
+  }
+  for (const offer of dna.coreOffers.slice(0, 2)) {
+    dnaDimensionsUsed.add('coreOffers');
+    pushQuery(`${offer} strategy`);
+  }
+
+  // 5. Brand voices / tone
+  for (const voice of dna.brandVoices.slice(0, 3)) {
+    dnaDimensionsUsed.add('brandVoices');
+    pushQuery(`${voice} ${primaryCore}`);
+    pushQuery(`${voice} storytelling`);
+  }
+
+  // 6. Filming style / gear
+  for (const gear of dna.filmingStyle.slice(0, 3)) {
+    dnaDimensionsUsed.add('filmingStyle');
+    pushQuery(`${gear} setup`);
+    pushQuery(`${gear} breakdown`);
+  }
+
+  // 7. Target audience & growth objective
+  if (dna.targetAudience) {
+    dnaDimensionsUsed.add('targetAudience');
+    pushQuery(`${primaryCore} for ${dna.targetAudience}`);
+  }
+  if (dna.growthObjective) {
+    dnaDimensionsUsed.add('growthObjective');
+    pushQuery(`${primaryCore} ${dna.growthObjective}`);
+  }
+
+  // 8. Interest tags & content pillars
+  for (const tag of dna.interestTags.slice(0, 5)) {
+    dnaDimensionsUsed.add('interestTags');
+    pushQuery(`${tag} tutorial`);
+  }
+  for (const pillar of dna.contentPillars.slice(0, 4)) {
+    dnaDimensionsUsed.add('contentPillars');
+    pushQuery(`${pillar} reel`);
+  }
+
+  // Deterministic rotation so repeated refreshes explore fresh angles while prioritizing unused queries
+  const seedNum = deterministicHash(`${params.seed || dna.primaryNiche}:${selectedFormat}`);
+  const rotated =
+    selectedFormat !== 'all'
+      ? [...candidates.slice(0, 5), ...rotateArray(candidates.slice(5), seedNum)]
+      : rotateArray(candidates, seedNum);
+
+  const unusedFirst = [
+    ...rotated.filter((q) => !usedSet.has(q.toLowerCase())),
+    ...rotated.filter((q) => usedSet.has(q.toLowerCase())),
+  ];
+
+  return {
+    queries: unusedFirst.slice(0, 18),
+    formatModifiersApplied: selectedFormat !== 'all',
+    dnaDimensionsUsed: Array.from(dnaDimensionsUsed),
+  };
+}
+
+/**
+ * Clamps ScrapeCreators `/v2/instagram/reels/search` page strictly to `1..11`
+ * and rotates to the next unused matrix query when a query has gone deep enough
+ * or starts returning mostly duplicate reels.
+ */
+export function pickNextMatrixQueryAndPage(params: {
+  matrix: string[];
+  queryCursors?: Record<string, string> | null;
+  usedQueries?: Iterable<string>;
+  requestedPage?: number;
+  maxPagesPerQuery?: number;
+  lastDuplicateRatio?: number;
+}): { query: string; page: number; rotatedToFreshQuery: boolean; v2PageKey: string } {
+  const cursors = params.queryCursors || {};
+  const usedSet = new Set(
+    Array.from(params.usedQueries || [])
+      .map((q) => String(q || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const maxPagesPerQuery = Math.max(
+    1,
+    Math.min(SCRAPECREATORS_SEARCH_MAX_PAGE, params.maxPagesPerQuery ?? 3)
+  );
+  const dupRatio = Number(params.lastDuplicateRatio || 0);
+  const forceRotate = dupRatio >= 0.65;
+
+  const list = params.matrix.length > 0 ? params.matrix : ['viral storytelling'];
+
+  // 1. Prefer an unused query that hasn't hit its useful depth
+  for (const candidate of list) {
+    const lower = candidate.toLowerCase();
+    const v2Key = `v2_page:${lower}`;
+    const storedPage = Number.parseInt(String(cursors[v2Key] || '0'), 10);
+    const hasProgress = Number.isFinite(storedPage) && storedPage > 0;
+    if (!usedSet.has(lower) && !hasProgress) {
+      return {
+        query: candidate,
+        page: 1,
+        rotatedToFreshQuery: true,
+        v2PageKey: v2Key,
+      };
+    }
+  }
+
+  // 2. Otherwise advance any matrix query still below maxPagesPerQuery and <= 11 (unless forceRotate)
+  if (!forceRotate) {
+    for (const candidate of list) {
+      const lower = candidate.toLowerCase();
+      const v2Key = `v2_page:${lower}`;
+      const storedPage = Number.parseInt(String(cursors[v2Key] || '0'), 10);
+      const nextPage = Number.isFinite(storedPage) && storedPage > 0 ? storedPage + 1 : 1;
+      if (nextPage <= maxPagesPerQuery && nextPage <= SCRAPECREATORS_SEARCH_MAX_PAGE) {
+        return {
+          query: candidate,
+          page: nextPage,
+          rotatedToFreshQuery: nextPage === 1,
+          v2PageKey: v2Key,
+        };
+      }
+    }
+  }
+
+  // 3. Fallback: pick the least-paginated query in the matrix still <= 11
+  let bestCandidate = list[0];
+  let bestNextPage = SCRAPECREATORS_SEARCH_MAX_PAGE + 1;
+  for (const candidate of list) {
+    const v2Key = `v2_page:${candidate.toLowerCase()}`;
+    const storedPage = Number.parseInt(String(cursors[v2Key] || '0'), 10);
+    const nextPage = Number.isFinite(storedPage) && storedPage > 0 ? storedPage + 1 : 1;
+    if (nextPage < bestNextPage) {
+      bestNextPage = nextPage;
+      bestCandidate = candidate;
+    }
+  }
+
+  const clampedPage = Math.max(
+    1,
+    Math.min(
+      SCRAPECREATORS_SEARCH_MAX_PAGE,
+      bestNextPage <= SCRAPECREATORS_SEARCH_MAX_PAGE
+        ? bestNextPage
+        : Math.max(1, Math.min(SCRAPECREATORS_SEARCH_MAX_PAGE, Math.round(params.requestedPage || 1)))
+    )
+  );
+
+  return {
+    query: bestCandidate,
+    page: clampedPage,
+    rotatedToFreshQuery: clampedPage === 1,
+    v2PageKey: `v2_page:${bestCandidate.toLowerCase()}`,
+  };
+}
+
+export interface DiscoverIndustryCluster {
+  id: string;
+  label: string;
+  overlapKeywords: readonly string[];
+  queries: readonly string[];
+}
+
+/**
+ * 14 diverse cross-niche viral format hunting clusters for the Discover feed.
+ * Intentionally decoupled from any single creator niche so users discover
+ * breakout hooks, pacing, and formats from outside their own bubble.
+ */
+export const CROSS_NICHE_DISCOVER_BANK: readonly DiscoverIndustryCluster[] = [
+  {
+    id: 'psychology',
+    label: 'Psychology & Human Behavior',
+    overlapKeywords: ['psychology', 'therapy', 'mental', 'mindset', 'behavior', 'neuroscience'],
+    queries: ['psychology trick explained', 'human behavior fact', 'body language breakdown', 'cognitive bias story'],
+  },
+  {
+    id: 'entrepreneurship',
+    label: 'Entrepreneurship & Startups',
+    overlapKeywords: ['entrepreneur', 'startup', 'saas', 'founder', 'ecommerce', 'agency', 'business'],
+    queries: ['founder storytime', 'business case study', 'how they built', 'startup lesson explained'],
+  },
+  {
+    id: 'design',
+    label: 'Product & Graphic Design',
+    overlapKeywords: ['design', 'ui', 'ux', 'branding', 'typography', 'graphic', 'logo'],
+    queries: ['logo redesign breakdown', 'clever product design', 'packaging design genius', 'brand makeover'],
+  },
+  {
+    id: 'architecture',
+    label: 'Architecture & Interior Spaces',
+    overlapKeywords: ['architecture', 'interior', 'real estate', 'home', 'building', 'apartment'],
+    queries: ['tiny apartment tour', 'brilliant architecture explained', 'room makeover before after', 'japanese architecture detail'],
+  },
+  {
+    id: 'cooking',
+    label: 'Cooking & Culinary Craft',
+    overlapKeywords: ['cooking', 'chef', 'recipe', 'food', 'baking', 'culinary', 'restaurant'],
+    queries: ['chef secret technique', '5 minute recipe', 'street food story', 'michelin chef explains'],
+  },
+  {
+    id: 'tech_gadgets',
+    label: 'Tech & Everyday Engineering',
+    overlapKeywords: ['tech', 'gadget', 'coding', 'software', 'ai', 'engineering', 'hardware', 'developer'],
+    queries: ['underrated tech gadget', 'how it works engineering', 'desk setup transformation', 'clever invention explained'],
+  },
+  {
+    id: 'fitness_sports',
+    label: 'Fitness & Sports Science',
+    overlapKeywords: ['fitness', 'gym', 'workout', 'running', 'sports', 'athlete', 'training', 'bodybuilding'],
+    queries: ['athlete mindset story', 'workout myth debunked', 'running transformation', 'sports science breakdown'],
+  },
+  {
+    id: 'personal_finance',
+    label: 'Personal Finance & Economics',
+    overlapKeywords: ['finance', 'investing', 'money', 'wealth', 'crypto', 'stocks', 'real estate', 'economics'],
+    queries: ['money habit explained', 'economics behind everyday', 'rich vs broke mindset', 'negotiation psychology'],
+  },
+  {
+    id: 'comedy_skits',
+    label: 'Comedy & Character Skits',
+    overlapKeywords: ['comedy', 'skit', 'standup', 'humor', 'acting', 'parody'],
+    queries: ['relatable office skit', 'when your client skit', 'pov awkward moment', 'character comedy reel'],
+  },
+  {
+    id: 'productivity',
+    label: 'Productivity & Deep Work',
+    overlapKeywords: ['productivity', 'notion', 'habits', 'focus', 'study', 'time management'],
+    queries: ['morning routine realistic', 'focus habit science', 'desk reset timelapse', 'stop procrastinating trick'],
+  },
+  {
+    id: 'street_interviews',
+    label: 'Street Interviews & Social Experiments',
+    overlapKeywords: ['street interview', 'vox pop', 'social experiment', 'podcast'],
+    queries: ['asking strangers advice', 'street interview career', 'asking locals question', 'candid street conversation'],
+  },
+  {
+    id: 'mini_docs',
+    label: 'Mini-Documentaries & Culture',
+    overlapKeywords: ['documentary', 'journalism', 'culture', 'travel', 'world'],
+    queries: ['mini documentary story', 'craftsman process story', 'hidden world explained', 'how its made craft'],
+  },
+  {
+    id: 'science_history',
+    label: 'Science, Space & History',
+    overlapKeywords: ['science', 'history', 'physics', 'space', 'biology', 'nature', 'astronomy'],
+    queries: ['wild history story', 'physics trick explained', 'space fact mindblowing', 'ancient engineering mystery'],
+  },
+  {
+    id: 'music_sound',
+    label: 'Music Production & Sound Craft',
+    overlapKeywords: ['music', 'songwriting', 'producer', 'guitar', 'piano', 'audio', 'sound design'],
+    queries: ['song breakdown genius', 'how hit song made', 'sound design transformation', 'musician street reaction'],
+  },
+] as const;
+
+export const ADJACENT_CREATIVE_OUTLIER_QUERIES: readonly string[] = [
+  'storytelling hook breakdown',
+  'creative direction process',
+  'viral editing pacing',
+  'visual storytelling craft',
+  'before and after creative',
+];
+
+function clusterOverlapsDna(
+  cluster: DiscoverIndustryCluster,
+  dna: NormalizedCreatorDnaSignals
+): boolean {
+  const dnaText = [
+    dna.primaryNiche,
+    ...dna.secondaryNiches,
+    ...dna.subNiches,
+    ...dna.occupationsSkills,
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  for (const kw of cluster.overlapKeywords) {
+    if (dnaText.includes(kw.toLowerCase())) {
+      return true;
+    }
+  }
+  for (const tok of dna.primaryNicheTokens) {
+    if (
+      cluster.id.includes(tok) ||
+      cluster.label.toLowerCase().includes(tok) ||
+      cluster.overlapKeywords.some((k) => k.includes(tok) || tok.includes(k))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export interface DiscoverQueryPlanResult {
+  queries: string[];
+  crossNicheQueries: string[];
+  adjacentQueries: string[];
+  excludedClusterIds: string[];
+  includedClusterIds: string[];
+}
+
+/**
+ * Generates a cross-niche Discover query plan targeting ~90% outside the user's Creator DNA
+ * and ~10% loosely adjacent creative/storytelling outliers, optionally steered by the active Format Filter.
+ */
+export function buildDiscoverQueryPlan(params: {
+  dna: NormalizedCreatorDnaSignals;
+  selectedFormat?: VideoRadarFormatFilter;
+  usedQueries?: Iterable<string>;
+  seed?: string;
+}): DiscoverQueryPlanResult {
+  const { dna } = params;
+  const selectedFormat = normalizeVideoRadarFormat(params.selectedFormat);
+  const usedSet = new Set(
+    Array.from(params.usedQueries || [])
+      .map((q) => String(q || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  const excludedClusterIds: string[] = [];
+  const includedClusters: DiscoverIndustryCluster[] = [];
+
+  for (const cluster of CROSS_NICHE_DISCOVER_BANK) {
+    if (clusterOverlapsDna(cluster, dna)) {
+      excludedClusterIds.push(cluster.id);
+    } else {
+      includedClusters.push(cluster);
+    }
+  }
+
+  // Guarantee a broad cross-niche pool even if a creator listed many niches
+  const effectiveClusters =
+    includedClusters.length >= 6 ? includedClusters : [...CROSS_NICHE_DISCOVER_BANK];
+
+  const seedNum = deterministicHash(`${params.seed || 'discover'}:${dna.primaryNiche}:${selectedFormat}`);
+  const rotatedClusters = rotateArray(effectiveClusters, seedNum);
+
+  const fmtModifiers =
+    selectedFormat !== 'all' ? VIDEO_RADAR_FORMAT_BY_ID[selectedFormat].queryModifiers : [];
+
+  const crossNicheQueries: string[] = [];
+  for (let i = 0; i < rotatedClusters.length; i += 1) {
+    const cluster = rotatedClusters[i];
+    const baseQuery = cluster.queries[(seedNum + i) % cluster.queries.length];
+    if (selectedFormat !== 'all' && fmtModifiers.length > 0) {
+      const mod = fmtModifiers[i % fmtModifiers.length];
+      const topicWord = cluster.overlapKeywords[0] || cluster.label.split(' ')[0];
+      crossNicheQueries.push(toConciseQuery(`${topicWord} ${mod}`));
+    } else {
+      crossNicheQueries.push(toConciseQuery(baseQuery));
+    }
+  }
+
+  const adjacentQueries = rotateArray([...ADJACENT_CREATIVE_OUTLIER_QUERIES], seedNum)
+    .slice(0, 2)
+    .map((q) =>
+      selectedFormat !== 'all' && fmtModifiers.length > 0
+        ? toConciseQuery(`${q.split(' ').slice(0, 2).join(' ')} ${fmtModifiers[0]}`)
+        : toConciseQuery(q)
+    );
+
+  // Interleave ~90% cross-niche (9 slots) + ~10% adjacent (1 slot)
+  const orderedCross = [
+    ...crossNicheQueries.filter((q) => !usedSet.has(q.toLowerCase())),
+    ...crossNicheQueries.filter((q) => usedSet.has(q.toLowerCase())),
+  ];
+
+  const interleaved: string[] = [];
+  let adjIdx = 0;
+  for (let i = 0; i < orderedCross.length; i += 1) {
+    interleaved.push(orderedCross[i]);
+    if ((i + 1) % 9 === 0 && adjIdx < adjacentQueries.length) {
+      interleaved.push(adjacentQueries[adjIdx]);
+      adjIdx += 1;
+    }
+  }
+  if (interleaved.length < 10 && adjacentQueries[0]) {
+    interleaved.push(adjacentQueries[0]);
+  }
+
+  const uniqueQueries = Array.from(new Set(interleaved.filter(Boolean)));
+
+  return {
+    queries: uniqueQueries,
+    crossNicheQueries: orderedCross,
+    adjacentQueries,
+    excludedClusterIds,
+    includedClusterIds: rotatedClusters.map((c) => c.id),
+  };
+}
+
+export interface DiscoverRankableReel extends ClassifiableReelLike {
+  shortcode: string;
+  creator_handle?: string | null;
+  views?: number | null;
+  outlier_score?: number | null;
+  engagement_rate?: number | null;
+}
+
+/**
+ * Detects whether a reel belongs to the user's primary Creator DNA niche so Discover can
+ * enforce ~90% outside-DNA / ~10% adjacent composition.
+ */
+export function isReelInCreatorPrimaryDna(
+  reel: DiscoverRankableReel,
+  dna: NormalizedCreatorDnaSignals
+): boolean {
+  const primarySlug = dna.primaryNiche.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const reelNiche = String(reel.niche_key || '').trim().toLowerCase();
+  if (primarySlug && reelNiche && (reelNiche === primarySlug || reelNiche.includes(primarySlug) || primarySlug.includes(reelNiche))) {
+    return true;
+  }
+
+  const haystack = [
+    reel.title || '',
+    reel.caption || '',
+    ...(Array.isArray(reel.search_tags) ? reel.search_tags : []),
+    ...(Array.isArray(reel.trend_keywords) ? reel.trend_keywords : []),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  if (dna.primaryNicheTokens.length === 0) return false;
+  let tokenHits = 0;
+  for (const tok of dna.primaryNicheTokens) {
+    if (tok.length >= 4 && haystack.includes(tok)) {
+      tokenHits += 1;
+    }
+  }
+  // Require at least 2 primary DNA token hits (or 1 exact full-phrase match) to classify as inside DNA
+  if (dna.primaryNiche.length >= 5 && haystack.includes(dna.primaryNiche.toLowerCase())) {
+    return true;
+  }
+  return tokenHits >= 2;
+}
+
+/**
+ * Composes the Discover feed with ~90% cross-niche viral outliers (outside Creator DNA)
+ * and ~10% serendipitous adjacent outliers, prioritizing outlier performance, varied formats,
+ * creator diversity, and unseen reels.
+ */
+export function composeDiscoverFeedOrder<T extends DiscoverRankableReel>(params: {
+  reels: T[];
+  dna: NormalizedCreatorDnaSignals;
+  selectedFormat?: VideoRadarFormatFilter;
+  seenShortcodes?: Set<string>;
+  seed?: string;
+}): {
+  ordered: T[];
+  outsideDnaCount: number;
+  adjacentDnaCount: number;
+} {
+  const { reels, dna } = params;
+  const seen = params.seenShortcodes || new Set<string>();
+  const seed = params.seed || 'discover';
+
+  const scoreReel = (reel: T): number => {
+    const outlier = Number(reel.outlier_score || 0);
+    const views = Number(reel.views || 0);
+    const eng = Number(reel.engagement_rate || 0);
+    const outlierScore = outlier > 0 ? Math.min(80, Math.log10(outlier + 1) * 45) : 0;
+    const viewScore = views > 0 ? Math.min(40, Math.log10(views + 1) * 5.5) : 0;
+    const engScore = Math.min(18, eng * 1.4);
+    const unseenBonus = seen.has(reel.shortcode) ? -25 : 22;
+    const jitter = (deterministicHash(`${seed}:${reel.shortcode}`) % 100) / 15;
+    return outlierScore + viewScore + engScore + unseenBonus + jitter;
+  };
+
+  const outsideDna: T[] = [];
+  const insideDna: T[] = [];
+
+  for (const reel of reels) {
+    if (isReelInCreatorPrimaryDna(reel, dna)) {
+      insideDna.push(reel);
+    } else {
+      outsideDna.push(reel);
+    }
+  }
+
+  outsideDna.sort((a, b) => scoreReel(b) - scoreReel(a));
+  insideDna.sort((a, b) => scoreReel(b) - scoreReel(a));
+
+  // Enforce ~90% outside-DNA / ~10% adjacent cap when sufficient cross-niche reels exist
+  const maxAdjacentAllowed =
+    outsideDna.length >= 9
+      ? Math.max(1, Math.round(outsideDna.length / 9))
+      : outsideDna.length > 0
+        ? Math.max(1, Math.ceil(outsideDna.length * 0.25))
+        : insideDna.length;
+
+  const selectedAdjacent = insideDna.slice(0, maxAdjacentAllowed);
+
+  // Interleave with format diversity and creator diversity (9 outside-DNA per 1 adjacent)
+  const ordered: T[] = [];
+  const remainingOutside = [...outsideDna];
+  const remainingAdjacent = [...selectedAdjacent];
+  let lastFormat: VideoRadarFormatId | null = null;
+  let lastCreator = '';
+
+  const pickBestDiverse = (pool: T[]): T | null => {
+    if (pool.length === 0) return null;
+    // Search top 8 candidates for one that differs in format and creator from the previous card
+    const windowSize = Math.min(8, pool.length);
+    for (let i = 0; i < windowSize; i += 1) {
+      const cand = pool[i];
+      const fmt = classifyReelVideoFormat(cand).primaryFormat;
+      const creator = String(cand.creator_handle || '').toLowerCase();
+      if (fmt !== lastFormat && (!creator || creator !== lastCreator)) {
+        pool.splice(i, 1);
+        lastFormat = fmt;
+        lastCreator = creator;
+        return cand;
+      }
+    }
+    const picked = pool.shift()!;
+    lastFormat = classifyReelVideoFormat(picked).primaryFormat;
+    lastCreator = String(picked.creator_handle || '').toLowerCase();
+    return picked;
+  };
+
+  let outsideCount = 0;
+  let adjacentCount = 0;
+  while (remainingOutside.length > 0 || remainingAdjacent.length > 0) {
+    // Emit up to 9 outside-DNA reels
+    for (let slot = 0; slot < 9 && remainingOutside.length > 0; slot += 1) {
+      const picked = pickBestDiverse(remainingOutside);
+      if (picked) {
+        ordered.push(picked);
+        outsideCount += 1;
+      }
+    }
+    // Emit 1 adjacent outlier reel
+    if (remainingAdjacent.length > 0) {
+      const pickedAdj = pickBestDiverse(remainingAdjacent);
+      if (pickedAdj) {
+        ordered.push(pickedAdj);
+        adjacentCount += 1;
+      }
+    }
+  }
+
+  return {
+    ordered,
+    outsideDnaCount: outsideCount,
+    adjacentDnaCount: adjacentCount,
+  };
+}

@@ -515,8 +515,10 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
           (activeServerProvider === 'vertex_ai' ? `Vertex AI — ${providerLocation}` : 'AI Studio'),
         modelResponded:
           data.modelResponded ||
-          (activeServerProvider === 'vertex_ai' && vertexPowerMode
-            ? 'gemini-4-hydrogen'
+          (activeServerProvider === 'vertex_ai'
+            ? vertexPowerMode
+              ? 'gemini-4-hydrogen'
+              : 'gemini-3.8-flash'
             : 'gemini-3.5-flash-lite'),
         status: data.ok ? 'Connected' : 'Error',
         latencyMs: Number(data.latencyMs || 0),
@@ -531,8 +533,10 @@ export const StudioSettingsModal: React.FC<StudioSettingsModalProps> = ({
         providerLabel:
           activeServerProvider === 'vertex_ai' ? `Vertex AI — ${providerLocation}` : 'AI Studio',
         modelResponded:
-          activeServerProvider === 'vertex_ai' && vertexPowerMode
-            ? 'gemini-4-hydrogen'
+          activeServerProvider === 'vertex_ai'
+            ? vertexPowerMode
+              ? 'gemini-4-hydrogen'
+              : 'gemini-3.8-flash'
             : 'gemini-3.5-flash-lite',
         status: 'Error',
         latencyMs: 0,
