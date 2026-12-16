@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
+  ArrowUp,
   Check,
   Clock,
   Compass,
@@ -105,10 +106,22 @@ import {
   VideoRadarScopeCoordinator,
   type VideoRadarScope,
 } from '../utils/videoRadarFeedState';
+import {
+  collectSeenShortcodesForFreshReset,
+  computeVideoRadarFallbackRowHeightPx,
+  shouldShowBackToTopPill,
+  VIDEO_RADAR_BACK_TO_TOP_THRESHOLD_PX,
+  VIDEO_RADAR_DESKTOP_ROW_GAP_PX,
+  VIDEO_RADAR_MOBILE_ROW_GAP_PX,
+} from '../utils/videoRadarScrollUtils';
 
 const FEED_PAGE_SIZE = 16;
 const SEARCH_PAGE_SIZE = 20;
 const DEFAULT_CARD_ROW_HEIGHT_PX = 660;
+
+function createFreshSessionSeed(): string {
+  return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
 
 interface SavedRadarTopic {
   label: string;
@@ -139,6 +152,8 @@ interface ReelsResearchFeedViewProps {
   onAdaptInStudio?: (reel: GlobalReelItem) => void;
   enableMobileCardSnap?: boolean;
   isAiDrawerOpen?: boolean;
+  /** Monotonic counter incremented by logo click, fresh VideoRadar open, or Discover-at-top tap */
+  freshResetNonce?: number;
 }
 
 function formatCooldownLabel(remainingMs: number): string {
@@ -264,6 +279,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   onAdaptInStudio,
   enableMobileCardSnap = false,
   isAiDrawerOpen = false,
+  freshResetNonce = 0,
 }) => {
   const effectiveTargetLanguage = useMemo(() => {
     const trimmed = String(contentOutputLanguage || '').trim();
@@ -420,6 +436,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     containerOffsetTop: 0,
     rowHeightPx: DEFAULT_CARD_ROW_HEIGHT_PX,
   }));
+  const [showBackToTop, setShowBackToTop] = useState<boolean>(false);
 
   // Track Channel dialog
   const [showTrackChannelModal, setShowTrackChannelModal] = useState(false);
@@ -496,6 +513,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const pendingImpressionsRef = useRef<Map<string, ReelInteractionType>>(new Map());
   const dwellTimersRef = useRef<Map<string, number>>(new Map());
   const cardRefsMap = useRef<Map<string, HTMLElement>>(new Map());
+  const lastHandledFreshResetNonceRef = useRef<number>(freshResetNonce);
+  const pendingFreshForcePullRef = useRef<boolean>(false);
 
   useEffect(() => {
     setActiveTab(initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all');
@@ -1937,6 +1956,82 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     [sessionSeed, showToast, effectiveTargetLanguage]
   );
 
+  const scrollRadarToTop = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    if (typeof window === 'undefined') return;
+    const scrollRoot = document.querySelector<HTMLElement>(
+      '[data-workspace-scroll-container="true"]'
+    );
+    if (scrollRoot) {
+      scrollRoot.scrollTo({ top: 0, behavior });
+    }
+    window.scrollTo({ top: 0, behavior });
+  }, []);
+
+  const resetAndLoadFreshRadar = useCallback(() => {
+    scrollRadarToTop('auto');
+    setPlayingReelId(null);
+    setActiveReel(null);
+    setShowTunedPopover(false);
+    setShowFiltersPanel(false);
+
+    const seenCodes = collectSeenShortcodesForFreshReset({
+      currentReels: reelsRef.current,
+      pendingSeenIds: pendingSeenIdsRef.current,
+    });
+    if (seenCodes.length > 0) {
+      recordClientSeenVideoIds(userId, seenCodes);
+      queueSeenVideoIds(seenCodes);
+      void flushSeenVideoIds();
+    }
+
+    scopeCoordinatorRef.current.invalidateAll();
+    feedAbortControllerRef.current?.abort();
+    loadMoreAbortControllerRef.current?.abort();
+    searchAbortControllerRef.current?.abort();
+    prefetchControllerRef.current?.abortAndReset('');
+    feedRequestIdRef.current += 1;
+    searchRequestIdRef.current += 1;
+    pendingSearchFetchOptsRef.current = null;
+    inFlightFeedRef.current = null;
+    lastCompletedFeedRef.current = null;
+    isLoadingMoreRef.current = false;
+    skipNextAutoFetchScopeRef.current = null;
+    hasAutoRetriedEmptyRef.current = false;
+    consecutiveEmptyLiveRef.current = 0;
+
+    reelsRef.current = [];
+    setReels([]);
+    setLoadedBatches([]);
+    setNewShortcodes({});
+    setIsLoadingMore(false);
+    setTotalMatching(0);
+    setNextDbOffset(0);
+    setHasMoreLocal(false);
+    setCanFetchMoreLive(true);
+    setUnseenRemaining(null);
+    setFeedError(null);
+    setLiveFetchError(null);
+    setMatchedCreators([]);
+    setLocalPreview(null);
+    setActiveSearchMeta(null);
+    setActiveSearchQuery(null);
+    setUniversalQuery('');
+    setSelectedChannels([]);
+    setActiveMode('feed');
+    setActiveTab('all');
+    setShowBackToTop(false);
+    setIsLoadingInitial(true);
+
+    pendingFreshForcePullRef.current = true;
+    setSessionSeed(createFreshSessionSeed());
+  }, [flushSeenVideoIds, queueSeenVideoIds, scrollRadarToTop, userId]);
+
+  useEffect(() => {
+    if (freshResetNonce === lastHandledFreshResetNonceRef.current) return;
+    lastHandledFreshResetNonceRef.current = freshResetNonce;
+    resetAndLoadFreshRadar();
+  }, [freshResetNonce, resetAndLoadFreshRadar]);
+
   // Trigger unified reload whenever mode, submitted query, or filter/sort controls change.
   // Explicit search submit sets `pendingSearchFetchOptsRef` so initial submit never double-fires,
   // and typing in the search input NEVER aborts or overwrites in-flight universal-search requests.
@@ -1953,7 +2048,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       return;
     }
     searchAbortControllerRef.current?.abort();
+    const forceFreshPull = pendingFreshForcePullRef.current;
+    pendingFreshForcePullRef.current = false;
     if (
+      !forceFreshPull &&
       activeTab === 'all' &&
       skipNextAutoFetchScopeRef.current === radarScope &&
       reelsRef.current.length > 0
@@ -1962,7 +2060,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       return;
     }
     skipNextAutoFetchScopeRef.current = null;
-    void fetchFeed();
+    void fetchFeed(forceFreshPull ? { force: true } : undefined);
   }, [
     activeMode,
     activeTab,
@@ -2937,6 +3035,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         useScrollRoot && scrollRoot ? scrollRoot.clientHeight : window.innerHeight;
       const viewportWidth = window.innerWidth;
 
+      const pastBackToTop = scrollTop > VIDEO_RADAR_BACK_TO_TOP_THRESHOLD_PX;
+      setShowBackToTop((prev) => (prev === pastBackToTop ? prev : pastBackToTop));
+
       let containerOffsetTop = 0;
       const containerEl = gridContainerRef.current;
       if (containerEl) {
@@ -2945,17 +3046,28 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         containerOffsetTop = Math.max(0, rect.top - rootTop + scrollTop);
       }
 
-      // Measure actual rendered card height + 20px gap-5 so placeholders are pixel-accurate
+      const defaultGap =
+        viewportWidth < 768 ? VIDEO_RADAR_MOBILE_ROW_GAP_PX : VIDEO_RADAR_DESKTOP_ROW_GAP_PX;
+      let rowGapPx = defaultGap;
+      const gridEl = containerEl?.querySelector<HTMLElement>('[data-testid="videoradar-reels-grid"]');
+      if (gridEl && typeof window.getComputedStyle === 'function') {
+        const parsedGap = Number.parseFloat(window.getComputedStyle(gridEl).rowGap);
+        if (Number.isFinite(parsedGap) && parsedGap > 0) {
+          rowGapPx = parsedGap;
+        }
+      }
+
+      // Measure actual rendered card height + live grid row gap so virtual placeholders are pixel-accurate
       let measuredRowHeight = DEFAULT_CARD_ROW_HEIGHT_PX;
       const firstCard = cardRefsMap.current.values().next().value as HTMLElement | undefined;
       if (firstCard && firstCard.offsetHeight > 240) {
-        measuredRowHeight = firstCard.offsetHeight + 20;
-      } else if (viewportWidth < 768) {
-        measuredRowHeight = Math.min(Math.max(480, viewportHeight - 168), 760) + 20;
-      } else if (viewportWidth < 1024) {
-        measuredRowHeight = 680;
+        measuredRowHeight = Math.round(firstCard.offsetHeight + rowGapPx);
       } else {
-        measuredRowHeight = 660;
+        measuredRowHeight = computeVideoRadarFallbackRowHeightPx({
+          viewportWidth,
+          viewportHeight,
+          rowGapPx,
+        });
       }
 
       setViewportMetrics((prev) => {
@@ -6017,6 +6129,37 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           </div>
         </OverlayPortal>
       )}
+
+      {/* Compact 1-Tap Floating Back-to-Top / Filters Pill (fades in smoothly past Card #1 without overlapping card buttons) */}
+      {(() => {
+        const backToTopVisible = shouldShowBackToTopPill({
+          scrollTop: showBackToTop ? VIDEO_RADAR_BACK_TO_TOP_THRESHOLD_PX + 1 : 0,
+          isLoadingInitial,
+          visibleCount: filteredReels.length,
+          isDetailsOpen: Boolean(activeReel),
+        });
+        return (
+          <button
+            type="button"
+            data-testid="videoradar-back-to-top-pill"
+            data-visible={backToTopVisible ? 'true' : 'false'}
+            aria-label="Back to top filters"
+            aria-hidden={!backToTopVisible}
+            tabIndex={backToTopVisible ? 0 : -1}
+            onClick={() => scrollRadarToTop('smooth')}
+            className={`fixed z-30 bottom-[calc(var(--bottom-nav-height,64px)+env(safe-area-inset-bottom,0px)+8px)] left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:bottom-6 ${
+              isAiDrawerOpen ? 'md:right-[460px]' : 'md:right-6'
+            } inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[#111419]/95 backdrop-blur-md border border-[#E89D3C]/55 hover:border-[#E89D3C] text-[#F8FAFC] text-[11px] font-semibold shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-all duration-150 cursor-pointer ${
+              backToTopVisible
+                ? 'opacity-100 translate-y-0 pointer-events-auto'
+                : 'opacity-0 translate-y-2 pointer-events-none'
+            }`}
+          >
+            <ArrowUp className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+            <span>Filters</span>
+          </button>
+        );
+      })()}
     </div>
   );
 };

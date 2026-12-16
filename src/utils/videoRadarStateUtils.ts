@@ -474,8 +474,8 @@ export function shouldAutoPausePlayingCard(params: {
 
 export function getVideoRadarGridClass(isAiDrawerOpen = false): string {
   return isAiDrawerOpen
-    ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 min-[1360px]:grid-cols-3 gap-5 justify-items-center md:justify-items-stretch'
-    : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-[1360px]:grid-cols-4 gap-5 justify-items-center md:justify-items-stretch';
+    ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 min-[1360px]:grid-cols-3 gap-4 md:gap-5 justify-items-center md:justify-items-stretch'
+    : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 min-[1360px]:grid-cols-4 gap-4 md:gap-5 justify-items-center md:justify-items-stretch';
 }
 
 export function getCompactAdaptLabel(adaptButtonLabel: string): string {

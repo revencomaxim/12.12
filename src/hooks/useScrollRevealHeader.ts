@@ -14,6 +14,8 @@ export interface UseScrollRevealHeaderOptions {
   contentWrapperRef?: RefObject<HTMLElement | null>;
   /** Any route/section/sub-tab key whose change immediately resets the header to visible */
   resetKey: string;
+  /** When true, keeps header in normal flow (always visible, never scroll-reveal overlays content) */
+  disabled?: boolean;
 }
 
 export interface UseScrollRevealHeaderResult {
@@ -34,6 +36,7 @@ export function useScrollRevealHeader({
   headerRef,
   contentWrapperRef,
   resetKey,
+  disabled = false,
 }: UseScrollRevealHeaderOptions): UseScrollRevealHeaderResult {
   const isHiddenRef = useRef(false);
   const lastScrollTopByElRef = useRef<WeakMap<HTMLElement, number>>(new WeakMap());
@@ -76,10 +79,10 @@ export function useScrollRevealHeader({
     [applyHeaderHiddenDom]
   );
 
-  // Immediately reset to visible whenever switching workspace sections or sub-tabs
+  // Immediately reset to visible whenever switching workspace sections or sub-tabs or toggling disabled
   useEffect(() => {
     resetHeaderVisibility(160);
-  }, [resetKey, resetHeaderVisibility]);
+  }, [resetKey, disabled, resetHeaderVisibility]);
 
   // Keep header visible whenever a control inside the header receives focus
   useEffect(() => {
@@ -100,6 +103,11 @@ export function useScrollRevealHeader({
 
   // Capture-phase rAF-throttled passive scroll listener across the primary scroller + nested vertical panels
   useEffect(() => {
+    if (disabled) {
+      isHiddenRef.current = false;
+      applyHeaderHiddenDom(false);
+      return;
+    }
     const containerEl = scrollContainerRef.current;
     if (!containerEl) return;
 
@@ -185,7 +193,7 @@ export function useScrollRevealHeader({
         rafIdRef.current = null;
       }
     };
-  }, [scrollContainerRef, headerRef, applyHeaderHiddenDom]);
+  }, [scrollContainerRef, headerRef, applyHeaderHiddenDom, disabled]);
 
   return {
     resetHeaderVisibility,

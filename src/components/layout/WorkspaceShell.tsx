@@ -38,12 +38,18 @@ import {
 } from './floatingDockUtils';
 import { isAdminUser } from '../../utils/adminAccess';
 
+import { resolveDiscoverNavTapAction } from '../../utils/videoRadarScrollUtils';
+
 export interface WorkspaceShellProps {
   activeSection: WorkspaceSection;
   activeSubTabs: WorkspaceSubTabMap;
   onSelectSection: (section: WorkspaceSection) => void;
   onSelectSubTab: (section: WorkspaceSection, subTab: WorkspaceSubTab) => void;
   onSelectDockItem?: (id: FloatingDockItemId) => void;
+  /** Called when clicking YouTuMax logo (desktop or mobile) to navigate to VideoRadar, scroll to top, and load fresh unseen videos */
+  onBrandLogoClick?: () => void;
+  /** Called when tapping active Discover while already near top to flush seen IDs and load fresh VideoRadar batch */
+  onRequestFreshRadarReset?: () => void;
   discoverTrackedMode?: 'creators' | 'my-channel';
   studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
   pipelineMode?: 'shoot-board' | 'timeline';
@@ -101,6 +107,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   onSelectSection,
   onSelectSubTab,
   onSelectDockItem,
+  onBrandLogoClick,
+  onRequestFreshRadarReset,
   discoverTrackedMode = 'creators',
   studioScriptsMode = 'scripts',
   pipelineMode = 'shoot-board',
@@ -189,7 +197,54 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     [activeSection, activeSubTabs, discoverTrackedMode, studioScriptsMode, pipelineMode]
   );
 
+  const isVideoRadarVisible =
+    activeSection === 'discover' && activeSubTabs.discover === 'videoradar';
+  const isCarouselsSection =
+    activeSection === 'studio' && activeSubTabs.studio === 'carousels';
+  const shiftForRightAgentDrawer = aiAgentOpen && !fullBleedDesktopCanvas;
+
+  const triggerBrandLogoReset = () => {
+    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    if (onBrandLogoClick) {
+      onBrandLogoClick();
+    } else {
+      onSelectSection('discover');
+      onSelectSubTab('discover', 'videoradar');
+      onRequestFreshRadarReset?.();
+    }
+  };
+
+  const handleDiscoverTabPress = (isMobileBottomNav: boolean) => {
+    const scrollTop = scrollContainerRef.current?.scrollTop ?? 0;
+    const action = resolveDiscoverNavTapAction({
+      isOnVideoRadar: isVideoRadarVisible,
+      scrollTop,
+    });
+    if (action === 'scroll_top') {
+      scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (action === 'fresh_reset') {
+      scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+      onRequestFreshRadarReset?.();
+      return;
+    }
+    if (!isMobileBottomNav && onSelectDockItem) {
+      onSelectDockItem('discover');
+      return;
+    }
+    if (activeSection === 'discover' && currentSubTabId !== 'videoradar') {
+      onSelectSubTab('discover', 'videoradar');
+    } else {
+      onSelectSection('discover');
+    }
+  };
+
   const handleDockItemClick = (id: FloatingDockItemId) => {
+    if (id === 'discover') {
+      handleDiscoverTabPress(false);
+      return;
+    }
     if (onSelectDockItem) {
       onSelectDockItem(id);
       return;
@@ -209,18 +264,13 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     }
   };
 
-  const isVideoRadarVisible =
-    activeSection === 'discover' && activeSubTabs.discover === 'videoradar';
-  const isCarouselsSection =
-    activeSection === 'studio' && activeSubTabs.studio === 'carousels';
-  const shiftForRightAgentDrawer = aiAgentOpen && !fullBleedDesktopCanvas;
-
   const headerResetCompositeKey = `${activeSection}:${currentSubTabId}:${fullViewportContent ? '1' : '0'}:${resetHeaderKey || ''}`;
   const { resetHeaderVisibility } = useScrollRevealHeader({
     scrollContainerRef,
     headerRef,
     contentWrapperRef,
     resetKey: headerResetCompositeKey,
+    disabled: isVideoRadarVisible && !fullViewportContent,
   });
 
   // Close Account / Sync popover cleanly on Escape or outside click
@@ -294,8 +344,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     return () => ro.disconnect();
   }, [activeSection, currentSubTabs.length, fullViewportContent]);
 
-  // Preserve VideoRadar scroll position cleanly inside the single unified scroll container
-  const savedVideoRadarScrollRef = useRef<number>(0);
+  // Always land at top (scrollTop = 0) when opening VideoRadar or switching sections/sub-tabs
   const prevWasVideoRadarRef = useRef<boolean>(isVideoRadarVisible);
 
   useEffect(() => {
@@ -306,15 +355,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     if (!el) return;
 
     if (wasVisible && !isVideoRadarVisible) {
-      savedVideoRadarScrollRef.current = el.scrollTop;
       resetHeaderVisibility(180);
       el.scrollTop = 0;
     } else if (!wasVisible && isVideoRadarVisible) {
-      const targetY = savedVideoRadarScrollRef.current;
       resetHeaderVisibility(200);
+      el.scrollTop = 0;
       requestAnimationFrame(() => {
         if (scrollContainerRef.current) {
-          scrollContainerRef.current.scrollTop = targetY;
+          scrollContainerRef.current.scrollTop = 0;
         }
       });
     } else if (!isVideoRadarVisible) {
@@ -322,18 +370,6 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       el.scrollTop = 0;
     }
   }, [isVideoRadarVisible, activeSection, currentSubTabId, resetHeaderVisibility]);
-
-  // Keep saving VideoRadar scroll position while actively scrolling inside the unified container
-  useEffect(() => {
-    if (!isVideoRadarVisible) return;
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    const onScroll = () => {
-      savedVideoRadarScrollRef.current = el.scrollTop;
-    };
-    el.addEventListener('scroll', onScroll, { passive: true });
-    return () => el.removeEventListener('scroll', onScroll);
-  }, [isVideoRadarVisible]);
 
   const userInitial = (creatorDisplayName || userEmail || 'Y').trim().charAt(0).toUpperCase();
 
@@ -463,9 +499,350 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     </>
   );
 
+  const desktopHeaderBar = (
+    <header className="hidden md:flex relative items-center h-16 w-full">
+      {/* Layer 1: Left Floating Glass Brand Pill */}
+      <div className="absolute left-4 top-3 z-20 pointer-events-auto">
+        <button
+          type="button"
+          data-testid="desktop-brand-pill"
+          onClick={triggerBrandLogoReset}
+          title="Jump to top & load fresh VideoRadar"
+          style={{ animationDelay: '0s' }}
+          className="youtumax-float-pill inline-flex items-center gap-2.5 h-10 px-3.5 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] hover:border-white/[0.22] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
+        >
+          <div className="flex h-6 w-6 items-center justify-center rounded-full border border-white/[0.12] bg-[#0B0D10]/90 shrink-0">
+            <svg
+              className="h-3.5 w-3.5 text-amber-500"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 8V5a1 1 0 0 1 1-1h3" />
+              <path d="M20 8V5a1 1 0 0 0-1-1h-3" />
+              <path d="M4 16v3a1 1 0 0 0 1 1h3" />
+              <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
+              <circle cx="12" cy="12" r="2.2" fill="#F59E0B" stroke="none" />
+            </svg>
+          </div>
+          <span className="text-xs font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap">
+            YouTuMax
+          </span>
+        </button>
+      </div>
+
+      {/* Layer 2: Center Sub-Tab Frame — symmetrically centered on xl (>=1280px) viewport */}
+      <div className="w-full md:pl-36 md:pr-64 lg:px-64 flex items-center justify-center pointer-events-none">
+        <div className="pointer-events-auto min-w-0 max-w-full">
+          {desktopSubTabs.length > 0 ? (
+            <div
+              role="tablist"
+              aria-label={`${sectionMeta.label} views`}
+              data-testid="desktop-floating-subtabs"
+              style={{ animationDelay: '0.7s' }}
+              className="youtumax-float-pill inline-flex items-center gap-1 max-w-full overflow-x-auto scrollbar-none rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] p-1 shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+            >
+              {desktopSubTabs.map((tab) => {
+                const isActive = currentSubTabId === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    data-testid={`subtab-${activeSection}-${tab.id}`}
+                    onClick={() => onSelectSubTab(activeSection, tab.id)}
+                    className={`px-2.5 lg:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
+                      isActive
+                        ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold shadow-sm'
+                        : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : isCarouselsSection ? (
+            desktopHelperSlot ? (
+              <div
+                data-testid="desktop-personal-helper-slot"
+                className="flex justify-center pointer-events-none"
+              >
+                {desktopHelperSlot}
+              </div>
+            ) : null
+          ) : (
+            <div
+              data-testid="desktop-floating-section-pill"
+              style={{ animationDelay: '0.7s' }}
+              className="youtumax-float-pill inline-flex items-center gap-2 h-10 px-4 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
+            >
+              {desktopStandaloneMeta.step && (
+                <span className="font-mono text-[11px] text-[#F59E0B] tabular-nums">
+                  {desktopStandaloneMeta.step}
+                </span>
+              )}
+              <span className="text-xs font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap">
+                {desktopStandaloneMeta.label}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Layer 3: Right Matching Floating Translucent Glass Utility Icons */}
+      <div className="absolute right-5 top-3 z-20 pointer-events-auto">
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenQuickJump && (
+            <div className="relative group">
+              <button
+                type="button"
+                data-testid="global-search-btn"
+                onClick={onOpenQuickJump}
+                aria-label="Search (⌘K)"
+                style={{ animationDelay: '1.4s' }}
+                className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] hover:border-white/[0.22] text-[#A1A1AA] hover:text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
+              >
+                <Search className="w-4 h-4 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
+              </button>
+              <div
+                role="tooltip"
+                className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
+              >
+                Search <span className="font-mono text-[#71717A] ml-1">⌘K</span>
+              </div>
+            </div>
+          )}
+
+          <div ref={quickCreateMenuRef} className="relative group">
+            <button
+              type="button"
+              data-testid="global-quick-note-btn"
+              onClick={() => {
+                if (onOpenQuickIgStories) {
+                  setAccountMenuOpen(false);
+                  setQuickCreateMenuOpen((open) => !open);
+                } else {
+                  onOpenQuickNote();
+                }
+              }}
+              aria-label={onOpenQuickIgStories ? 'Quick Create' : 'Quick Note'}
+              aria-expanded={onOpenQuickIgStories ? quickCreateMenuOpen : undefined}
+              aria-haspopup={onOpenQuickIgStories ? 'menu' : undefined}
+              style={{
+                animationDelay: '1.8s',
+                animationPlayState: quickCreateMenuOpen ? 'paused' : undefined,
+              }}
+              className={`youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+                quickCreateMenuOpen
+                  ? 'border-amber-500/60'
+                  : 'border-white/[0.10] hover:border-amber-500/45'
+              }`}
+            >
+              <Plus className="w-4 h-4 text-[#F59E0B] transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
+            </button>
+            {!quickCreateMenuOpen && (
+              <div
+                role="tooltip"
+                className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
+              >
+                {onOpenQuickIgStories ? 'Quick Create' : 'Quick Note'}
+              </div>
+            )}
+            {onOpenQuickIgStories && quickCreateMenuOpen && (
+              <div
+                role="menu"
+                data-testid="desktop-quick-create-menu"
+                className="absolute top-[calc(100%+10px)] right-0 z-50 w-56 rounded-2xl bg-[#111419]/95 backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.65)] p-1.5 text-left space-y-1"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="quick-create-menu-note"
+                  onClick={() => {
+                    setQuickCreateMenuOpen(false);
+                    onOpenQuickNote();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-medium text-[#F8FAFC]">Quick Note</div>
+                    <div className="text-[11px] text-[#71717A]">Capture idea, photo, or reminder</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="quick-create-menu-ig-stories"
+                  onClick={() => {
+                    setQuickCreateMenuOpen(false);
+                    onOpenQuickIgStories();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-medium text-[#F8FAFC]">Quick IG Stories</div>
+                    <div className="text-[11px] text-[#71717A]">Daily sparks or repurpose content</div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {onOpenQuickIgStories && (
+            <div className="relative group hidden md:inline-flex">
+              <button
+                type="button"
+                data-testid="global-quick-ig-stories-btn"
+                onClick={onOpenQuickIgStories}
+                aria-label="Quick IG Stories"
+                style={{ animationDelay: '2.0s' }}
+                className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.09] hover:border-[#F59E0B]/50 hover:shadow-[0_0_16px_rgba(245,158,11,0.22)] text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-all duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
+              >
+                <svg
+                  className="w-4 h-4 text-[#F59E0B] transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" strokeDasharray="3.5 3.5" />
+                  <path d="M12 7.5l1.1 2.9 2.9 1.1-2.9 1.1L12 15.5l-1.1-2.9L8 11.5l2.9-1.1z" fill="currentColor" stroke="none" />
+                </svg>
+              </button>
+              <div
+                role="tooltip"
+                className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
+              >
+                Quick IG Stories
+              </div>
+            </div>
+          )}
+
+          {onOpenImageNoteCapture && (
+            <button
+              type="button"
+              data-testid="global-capture-note-btn"
+              onClick={onOpenImageNoteCapture}
+              aria-label="Capture Note"
+              className="hidden md:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.09] hover:border-[#F59E0B]/50 hover:shadow-[0_0_16px_rgba(245,158,11,0.20)] text-xs font-medium text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-all duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 whitespace-nowrap"
+            >
+              <Camera className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+              <span>Capture Note</span>
+            </button>
+          )}
+
+          <div className="relative group">
+            <button
+              type="button"
+              data-testid="global-ai-agent-btn"
+              onClick={onToggleAiAgent}
+              aria-label={aiAgentOpen ? 'Close AI Agent' : 'Open AI Agent'}
+              aria-pressed={aiAgentOpen}
+              style={{ animationDelay: '2.2s' }}
+              className={`youtumax-float-pill relative w-10 h-10 rounded-full backdrop-blur-xl border shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+                aiAgentOpen
+                  ? 'bg-[#F59E0B] border-[#F59E0B] text-[#0B0D10] shadow-[0_0_20px_rgba(245,158,11,0.35)]'
+                  : 'bg-[#111419]/65 border-amber-500/35 text-[#F59E0B] hover:border-amber-500/65 hover:bg-amber-500/15'
+              }`}
+            >
+              <Sparkles className="w-4 h-4 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
+              {linkedAssetsCount > 0 && (
+                <span
+                  className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full font-mono text-[10px] font-semibold tabular-nums flex items-center justify-center border ${
+                    aiAgentOpen
+                      ? 'bg-[#0B0D10] text-[#F59E0B] border-[#F59E0B]'
+                      : 'bg-[#F59E0B] text-[#0B0D10] border-[#0B0D10]'
+                  }`}
+                >
+                  {linkedAssetsCount}
+                </span>
+              )}
+            </button>
+            <div
+              role="tooltip"
+              className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
+            >
+              {aiAgentOpen ? 'Close AI Agent' : 'AI Agent'}
+            </div>
+          </div>
+
+          {/* Compact Floating Glass Account / Cloud Sync Pill + Popover */}
+          <div ref={accountMenuRef} className="relative group">
+            <button
+              type="button"
+              data-testid="global-account-menu-btn"
+              onClick={() => setAccountMenuOpen((open) => !open)}
+              aria-label="Account and Cloud Sync"
+              aria-expanded={accountMenuOpen}
+              aria-haspopup="menu"
+              style={{
+                animationDelay: '2.6s',
+                animationPlayState: accountMenuOpen ? 'paused' : undefined,
+              }}
+              className={`youtumax-float-pill relative w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+                accountMenuOpen
+                  ? 'border-white/[0.28] text-[#F8FAFC]'
+                  : 'border-white/[0.10] text-[#D4D4D8] hover:border-white/[0.22] hover:text-[#F8FAFC]'
+              }`}
+            >
+              {userEmail || creatorDisplayName ? (
+                <span className="text-xs font-semibold tracking-tight transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90">
+                  {userInitial}
+                </span>
+              ) : (
+                <User className="w-4 h-4 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
+              )}
+              <span
+                aria-hidden="true"
+                className={`absolute bottom-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#111419] ${
+                  pendingCloudSyncCount > 0
+                    ? 'bg-[#F59E0B]'
+                    : cloudSynced
+                      ? 'bg-emerald-400'
+                      : 'bg-zinc-500'
+                }`}
+              />
+            </button>
+
+            {!accountMenuOpen && (
+              <div
+                role="tooltip"
+                className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
+              >
+                Account &amp; Sync
+              </div>
+            )}
+
+            {accountMenuOpen && (
+              <div
+                role="menu"
+                data-testid="global-account-popover"
+                className="absolute top-[calc(100%+10px)] right-0 z-50 w-64 rounded-2xl bg-[#111419]/95 backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.65)] p-3 text-left"
+              >
+                {renderAccountPopoverContent()}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+
   return (
     <div
       id="studio-tour-camera-stage"
+      style={{ ['--bottom-nav-height' as string]: '64px' }}
       className="h-[100dvh] overflow-hidden relative flex w-full max-w-full bg-[#0B0D10] text-[#F8FAFC]"
     >
       {/* =========================================================
@@ -481,6 +858,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           MAIN CONTENT COLUMN & SINGLE UNIFIED SCROLL CONTAINER
           ========================================================= */}
       <div className="flex-1 min-w-0 h-[100dvh] relative flex flex-col overflow-hidden">
+        {!fullBleedDesktopCanvas && (
+          <div
+            data-testid="desktop-docked-header"
+            className={`hidden md:block shrink-0 relative ${LAYER_CLASS.APP_CHROME} pointer-events-none`}
+          >
+            {desktopHeaderBar}
+          </div>
+        )}
+
         <div
           ref={scrollContainerRef}
           data-workspace-scroll-container="true"
@@ -489,7 +875,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               ? 'flex-1 min-h-0 flex flex-col overflow-hidden overscroll-y-none relative'
               : `flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-none relative ${
                   isVideoRadarVisible
-                    ? 'snap-y snap-mandatory md:snap-none scroll-pt-3'
+                    ? 'snap-y snap-mandatory md:snap-none max-md:scroll-pb-[calc(var(--bottom-nav-height,64px)+env(safe-area-inset-bottom,0px))] [-webkit-overflow-scrolling:touch]'
                     : ''
                 }`
           }
@@ -499,366 +885,39 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             <div
               aria-hidden="true"
               data-testid="videoradar-top-snap-anchor"
-              className="h-px -mb-px w-full shrink-0 pointer-events-none snap-start snap-always md:snap-align-none"
+              className="h-px -mb-px w-full shrink-0 pointer-events-none snap-start md:snap-align-none"
             />
           )}
 
-          {/* GLOBAL SCROLL-REVEAL UPPER HEADER & SUB-TAB BAR (z-30, DOM-driven transform only, zero React re-renders) */}
+          {/* MOBILE UPPER HEADER & SUB-TAB BAR (VideoRadar: normal scroll flow; Other Views: scroll-reveal sticky) */}
           <div
             ref={headerRef}
             data-testid="workspace-scroll-reveal-header"
             data-header-hidden="false"
             className={`${
-              fullViewportContent ? 'absolute top-0 inset-x-0' : 'sticky top-0'
-            } ${LAYER_CLASS.APP_CHROME} shrink-0 bg-[#0B0D10]/95 backdrop-blur-md border-b border-white/[0.08] md:bg-transparent md:backdrop-blur-none md:border-b-0 md:pointer-events-none transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none will-change-transform translate-y-0 opacity-100 pointer-events-auto data-[header-hidden=true]:-translate-y-full data-[header-hidden=true]:opacity-0 data-[header-hidden=true]:pointer-events-none`}
+              fullViewportContent
+                ? 'absolute top-0 inset-x-0'
+                : isVideoRadarVisible
+                  ? 'relative max-md:snap-start'
+                  : 'sticky top-0'
+            } ${!fullBleedDesktopCanvas ? 'md:hidden ' : ''}${LAYER_CLASS.APP_CHROME} shrink-0 bg-[#0B0D10]/95 backdrop-blur-md border-b border-white/[0.08] md:bg-transparent md:backdrop-blur-none md:border-b-0 md:pointer-events-none transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none will-change-transform translate-y-0 opacity-100 pointer-events-auto data-[header-hidden=true]:-translate-y-full data-[header-hidden=true]:opacity-0 data-[header-hidden=true]:pointer-events-none`}
           >
-            {/* DESKTOP TRANSPARENT FLOATING GLASS TOP BAR (>= 768px) */}
-            <header className="hidden md:flex relative items-center h-16 w-full">
-              {/* Layer 1: Left Floating Glass Brand Pill */}
-              <div className="absolute left-4 top-3 z-20 pointer-events-auto">
-                <button
-                  type="button"
-                  data-testid="desktop-brand-pill"
-                  onClick={() => {
-                    onSelectSection('discover');
-                    onSelectSubTab('discover', 'videoradar');
-                  }}
-                  style={{ animationDelay: '0s' }}
-                  className="youtumax-float-pill inline-flex items-center gap-2.5 h-10 px-3.5 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] hover:border-white/[0.22] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
-                >
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full border border-white/[0.12] bg-[#0B0D10]/90 shrink-0">
-                    <svg
-                      className="h-3.5 w-3.5 text-amber-500"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M4 8V5a1 1 0 0 1 1-1h3" />
-                      <path d="M20 8V5a1 1 0 0 0-1-1h-3" />
-                      <path d="M4 16v3a1 1 0 0 0 1 1h3" />
-                      <path d="M20 16v3a1 1 0 0 1-1 1h-3" />
-                      <circle cx="12" cy="12" r="2.2" fill="#F59E0B" stroke="none" />
-                    </svg>
-                  </div>
-                  <span className="text-xs font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap">
-                    YouTuMax
-                  </span>
-                </button>
-              </div>
+            {fullBleedDesktopCanvas ? desktopHeaderBar : null}
 
-              {/* Layer 2: Center Sub-Tab Frame — symmetrically centered on xl (>=1280px) viewport */}
-              <div className="w-full md:pl-36 md:pr-64 lg:px-64 flex items-center justify-center pointer-events-none">
-                <div className="pointer-events-auto min-w-0 max-w-full">
-                  {desktopSubTabs.length > 0 ? (
-                    <div
-                      role="tablist"
-                      aria-label={`${sectionMeta.label} views`}
-                      data-testid="desktop-floating-subtabs"
-                      style={{ animationDelay: '0.7s' }}
-                      className="youtumax-float-pill inline-flex items-center gap-1 max-w-full overflow-x-auto scrollbar-none rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] p-1 shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
-                    >
-                      {desktopSubTabs.map((tab) => {
-                        const isActive = currentSubTabId === tab.id;
-                        return (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={isActive}
-                            data-testid={`subtab-${activeSection}-${tab.id}`}
-                            onClick={() => onSelectSubTab(activeSection, tab.id)}
-                            className={`px-2.5 lg:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
-                              isActive
-                                ? 'bg-[#F59E0B] text-[#0B0D10] font-semibold shadow-sm'
-                                : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
-                            }`}
-                          >
-                            {tab.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : isCarouselsSection ? (
-                    desktopHelperSlot ? (
-                      <div
-                        data-testid="desktop-personal-helper-slot"
-                        className="flex justify-center pointer-events-none"
-                      >
-                        {desktopHelperSlot}
-                      </div>
-                    ) : null
-                  ) : (
-                    <div
-                      data-testid="desktop-floating-section-pill"
-                      style={{ animationDelay: '0.7s' }}
-                      className="youtumax-float-pill inline-flex items-center gap-2 h-10 px-4 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] shadow-[0_8px_28px_rgba(0,0,0,0.45)]"
-                    >
-                      {desktopStandaloneMeta.step && (
-                        <span className="font-mono text-[11px] text-[#F59E0B] tabular-nums">
-                          {desktopStandaloneMeta.step}
-                        </span>
-                      )}
-                      <span className="text-xs font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap">
-                        {desktopStandaloneMeta.label}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Layer 3: Right Matching Floating Translucent Glass Utility Icons */}
-              <div className="absolute right-5 top-3 z-20 pointer-events-auto">
-                <div className="flex items-center gap-2 shrink-0">
-                  {onOpenQuickJump && (
-                  <div className="relative group">
-                    <button
-                      type="button"
-                      data-testid="global-search-btn"
-                      onClick={onOpenQuickJump}
-                      aria-label="Search (⌘K)"
-                      style={{ animationDelay: '1.4s' }}
-                      className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.10] hover:border-white/[0.22] text-[#A1A1AA] hover:text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
-                    >
-                      <Search className="w-4 h-4 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
-                    </button>
-                    <div
-                      role="tooltip"
-                      className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
-                    >
-                      Search <span className="font-mono text-[#71717A] ml-1">⌘K</span>
-                    </div>
-                  </div>
-                )}
-
-                <div ref={quickCreateMenuRef} className="relative group">
-                  <button
-                    type="button"
-                    data-testid="global-quick-note-btn"
-                    onClick={() => {
-                      if (onOpenQuickIgStories) {
-                        setAccountMenuOpen(false);
-                        setQuickCreateMenuOpen((open) => !open);
-                      } else {
-                        onOpenQuickNote();
-                      }
-                    }}
-                    aria-label={onOpenQuickIgStories ? 'Quick Create' : 'Quick Note'}
-                    aria-expanded={onOpenQuickIgStories ? quickCreateMenuOpen : undefined}
-                    aria-haspopup={onOpenQuickIgStories ? 'menu' : undefined}
-                    style={{
-                      animationDelay: '1.8s',
-                      animationPlayState: quickCreateMenuOpen ? 'paused' : undefined,
-                    }}
-                    className={`youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
-                      quickCreateMenuOpen
-                        ? 'border-amber-500/60'
-                        : 'border-white/[0.10] hover:border-amber-500/45'
-                    }`}
-                  >
-                    <Plus className="w-4 h-4 text-[#F59E0B] transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
-                  </button>
-                  {!quickCreateMenuOpen && (
-                    <div
-                      role="tooltip"
-                      className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
-                    >
-                      {onOpenQuickIgStories ? 'Quick Create' : 'Quick Note'}
-                    </div>
-                  )}
-                  {onOpenQuickIgStories && quickCreateMenuOpen && (
-                    <div
-                      role="menu"
-                      data-testid="desktop-quick-create-menu"
-                      className="absolute top-[calc(100%+10px)] right-0 z-50 w-56 rounded-2xl bg-[#111419]/95 backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.65)] p-1.5 text-left space-y-1"
-                    >
-                      <button
-                        type="button"
-                        role="menuitem"
-                        data-testid="quick-create-menu-note"
-                        onClick={() => {
-                          setQuickCreateMenuOpen(false);
-                          onOpenQuickNote();
-                        }}
-                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
-                        <div className="min-w-0">
-                          <div className="font-medium text-[#F8FAFC]">Quick Note</div>
-                          <div className="text-[11px] text-[#71717A]">Capture idea, photo, or reminder</div>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        data-testid="quick-create-menu-ig-stories"
-                        onClick={() => {
-                          setQuickCreateMenuOpen(false);
-                          onOpenQuickIgStories();
-                        }}
-                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
-                        <div className="min-w-0">
-                          <div className="font-medium text-[#F8FAFC]">Quick IG Stories</div>
-                          <div className="text-[11px] text-[#71717A]">Daily sparks or repurpose content</div>
-                        </div>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {onOpenQuickIgStories && (
-                  <div className="relative group hidden md:inline-flex">
-                    <button
-                      type="button"
-                      data-testid="global-quick-ig-stories-btn"
-                      onClick={onOpenQuickIgStories}
-                      aria-label="Quick IG Stories"
-                      style={{ animationDelay: '2.0s' }}
-                      className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.09] hover:border-[#F59E0B]/50 hover:shadow-[0_0_16px_rgba(245,158,11,0.22)] text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-all duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
-                    >
-                      <svg
-                        className="w-4 h-4 text-[#F59E0B] transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.9"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <circle cx="12" cy="12" r="9" strokeDasharray="3.5 3.5" />
-                        <path d="M12 7.5l1.1 2.9 2.9 1.1-2.9 1.1L12 15.5l-1.1-2.9L8 11.5l2.9-1.1z" fill="currentColor" stroke="none" />
-                      </svg>
-                    </button>
-                    <div
-                      role="tooltip"
-                      className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
-                    >
-                      Quick IG Stories
-                    </div>
-                  </div>
-                )}
-
-                {onOpenImageNoteCapture && (
-                  <button
-                    type="button"
-                    data-testid="global-capture-note-btn"
-                    onClick={onOpenImageNoteCapture}
-                    aria-label="Capture Note"
-                    className="hidden md:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-[#111419]/65 backdrop-blur-xl border border-white/[0.09] hover:border-[#F59E0B]/50 hover:shadow-[0_0_16px_rgba(245,158,11,0.20)] text-xs font-medium text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-all duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 whitespace-nowrap"
-                  >
-                    <Camera className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
-                    <span>Capture Note</span>
-                  </button>
-                )}
-
-                <div className="relative group">
-                  <button
-                    type="button"
-                    data-testid="global-ai-agent-btn"
-                    onClick={onToggleAiAgent}
-                    aria-label={aiAgentOpen ? 'Close AI Agent' : 'Open AI Agent'}
-                    aria-pressed={aiAgentOpen}
-                    style={{ animationDelay: '2.2s' }}
-                    className={`youtumax-float-pill relative w-10 h-10 rounded-full backdrop-blur-xl border shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
-                      aiAgentOpen
-                        ? 'bg-[#F59E0B] border-[#F59E0B] text-[#0B0D10] shadow-[0_0_20px_rgba(245,158,11,0.35)]'
-                        : 'bg-[#111419]/65 border-amber-500/35 text-[#F59E0B] hover:border-amber-500/65 hover:bg-amber-500/15'
-                    }`}
-                  >
-                    <Sparkles className="w-4 h-4 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
-                    {linkedAssetsCount > 0 && (
-                      <span
-                        className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full font-mono text-[10px] font-semibold tabular-nums flex items-center justify-center border ${
-                          aiAgentOpen
-                            ? 'bg-[#0B0D10] text-[#F59E0B] border-[#F59E0B]'
-                            : 'bg-[#F59E0B] text-[#0B0D10] border-[#0B0D10]'
-                        }`}
-                      >
-                        {linkedAssetsCount}
-                      </span>
-                    )}
-                  </button>
-                  <div
-                    role="tooltip"
-                    className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
-                  >
-                    {aiAgentOpen ? 'Close AI Agent' : 'AI Agent'}
-                  </div>
-                </div>
-
-                {/* Compact Floating Glass Account / Cloud Sync Pill + Popover */}
-                <div ref={accountMenuRef} className="relative group">
-                  <button
-                    type="button"
-                    data-testid="global-account-menu-btn"
-                    onClick={() => setAccountMenuOpen((open) => !open)}
-                    aria-label="Account and Cloud Sync"
-                    aria-expanded={accountMenuOpen}
-                    aria-haspopup="menu"
-                    style={{
-                      animationDelay: '2.6s',
-                      animationPlayState: accountMenuOpen ? 'paused' : undefined,
-                    }}
-                    className={`youtumax-float-pill relative w-10 h-10 rounded-full bg-[#111419]/65 backdrop-blur-xl border shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
-                      accountMenuOpen
-                        ? 'border-white/[0.28] text-[#F8FAFC]'
-                        : 'border-white/[0.10] text-[#D4D4D8] hover:border-white/[0.22] hover:text-[#F8FAFC]'
-                    }`}
-                  >
-                    {userEmail || creatorDisplayName ? (
-                      <span className="text-xs font-semibold tracking-tight transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90">
-                        {userInitial}
-                      </span>
-                    ) : (
-                      <User className="w-4 h-4 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
-                    )}
-                    <span
-                      aria-hidden="true"
-                      className={`absolute bottom-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#111419] ${
-                        pendingCloudSyncCount > 0
-                          ? 'bg-[#F59E0B]'
-                          : cloudSynced
-                            ? 'bg-emerald-400'
-                            : 'bg-zinc-500'
-                      }`}
-                    />
-                  </button>
-
-                  {!accountMenuOpen && (
-                    <div
-                      role="tooltip"
-                      className="pointer-events-none absolute top-[calc(100%+8px)] right-0 z-50 px-2.5 py-1 rounded-lg bg-[#0B0D10]/95 backdrop-blur-md border border-white/[0.12] text-[11px] font-medium text-[#F8FAFC] shadow-xl whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150"
-                    >
-                      Account &amp; Sync
-                    </div>
-                  )}
-
-                  {accountMenuOpen && (
-                    <div
-                      role="menu"
-                      data-testid="global-account-popover"
-                      className="absolute top-[calc(100%+10px)] right-0 z-50 w-64 rounded-2xl bg-[#111419]/95 backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.65)] p-3 text-left"
-                    >
-                      {renderAccountPopoverContent()}
-                    </div>
-                  )}
-                </div>
-                </div>
-              </div>
-            </header>
 
             {/* MOBILE 2-ROW TOP BAR (< 768px) */}
             <header className="md:hidden pt-[env(safe-area-inset-top,0px)]">
-              {/* Row 1: Brand/Section Title + Compact Search, + Note, AI Agent, Account */}
+              {/* Row 1: Clickable Brand Logo + Section Title | Search, + Note, AI Agent, Account */}
               <div className="h-[52px] px-3 flex items-center justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.1] bg-[#0B0D10] shrink-0">
+                <button
+                  type="button"
+                  data-testid="mobile-brand-pill"
+                  onClick={triggerBrandLogoReset}
+                  aria-label="YouTuMax — Jump to top and load fresh VideoRadar"
+                  title="YouTuMax — Load fresh VideoRadar"
+                  className="flex items-center gap-2 min-w-0 min-h-[38px] pr-1.5 rounded-lg text-left hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
+                >
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.12] bg-[#0B0D10] shrink-0">
                     <svg
                       className="h-3.5 w-3.5 text-amber-500"
                       viewBox="0 0 24 24"
@@ -879,7 +938,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                   <span className="text-sm font-semibold tracking-tight text-[#F8FAFC] truncate">
                     {sectionMeta.label}
                   </span>
-                </div>
+                </button>
 
                 <div className="flex items-center gap-1 shrink-0">
                   {onOpenQuickJump && (
@@ -1045,7 +1104,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               fullBleedDesktopCanvas
                 ? 'flex-1 min-h-0 flex flex-col overflow-hidden pt-[var(--workspace-header-h,64px)] md:pt-0 md:px-0 data-[header-hidden=true]:pt-0 transition-[padding-top] duration-200 ease-out motion-reduce:transition-none'
                 : fullViewportContent
-                  ? `flex-1 min-h-0 flex flex-col overflow-hidden pt-[var(--workspace-header-h,64px)] data-[header-hidden=true]:pt-0 transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
+                  ? `flex-1 min-h-0 flex flex-col overflow-hidden max-md:pt-[var(--workspace-header-h,64px)] max-md:data-[header-hidden=true]:pt-0 transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
                       shiftForRightAgentDrawer
                         ? 'md:pl-24 md:pr-[452px] xl:pl-24 xl:pr-[452px]'
                         : isCarouselsSection
@@ -1125,7 +1184,13 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 type="button"
                 data-testid={`mobile-nav-${item.id}`}
                 aria-current={isActive ? 'page' : undefined}
-                onClick={() => onSelectSection(item.id)}
+                onClick={() => {
+                  if (item.id === 'discover') {
+                    handleDiscoverTabPress(true);
+                  } else {
+                    onSelectSection(item.id);
+                  }
+                }}
                 className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-lg transition-colors cursor-pointer ${
                   isActive ? 'text-[#F59E0B]' : 'text-[#A1A1AA]'
                 }`}

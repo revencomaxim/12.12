@@ -1940,6 +1940,37 @@ export default function App() {
   const [focusedTimelineTab, setFocusedTimelineTab] = useState<string | null>(null);
   const [focusedRadarReelShortcode, setFocusedRadarReelShortcode] = useState<string | null>(null);
   const [focusedRadarSearchQuery, setFocusedRadarSearchQuery] = useState<string | null>(null);
+  const [radarFreshResetNonce, setRadarFreshResetNonce] = useState(0);
+  const triggerFreshRadarReset = useCallback(() => {
+    setRadarFreshResetNonce((prev) => prev + 1);
+  }, []);
+  const isVideoRadarActive =
+    activeSection === 'discover' && activeSubTabs.discover === 'videoradar';
+  const prevVideoRadarActiveRef = useRef<boolean>(isVideoRadarActive);
+  useEffect(() => {
+    const wasActive = prevVideoRadarActiveRef.current;
+    prevVideoRadarActiveRef.current = isVideoRadarActive;
+    if (!wasActive && isVideoRadarActive && !focusedRadarReelShortcode && !focusedRadarSearchQuery) {
+      triggerFreshRadarReset();
+    }
+  }, [
+    isVideoRadarActive,
+    focusedRadarReelShortcode,
+    focusedRadarSearchQuery,
+    triggerFreshRadarReset,
+  ]);
+  const handleBrandLogoClick = useCallback(() => {
+    setFocusedRadarReelShortcode(null);
+    setFocusedRadarSearchQuery(null);
+    if (isVideoRadarActive) {
+      triggerFreshRadarReset();
+      return;
+    }
+    setDiscoverTrackedMode('creators');
+    setActiveSection('discover');
+    setActiveSubTabs((prev) => ({ ...prev, discover: 'videoradar' }));
+    setActiveTab(mapWorkspaceToLegacyTab('discover', 'videoradar'));
+  }, [isVideoRadarActive, triggerFreshRadarReset]);
   const [quickNoteOpen, setQuickNoteOpen] = useState(false);
   const [quickIgStoriesOpen, setQuickIgStoriesOpen] = useState(false);
   const [savedQuickStories, setSavedQuickStories] = useState<PersistedQuickStorySequence[]>([]);
@@ -14503,6 +14534,8 @@ export default function App() {
         onSelectSection={handleSelectWorkspaceSection}
         onSelectSubTab={handleSelectWorkspaceSubTab}
         onSelectDockItem={handleSelectFloatingDockItem}
+        onBrandLogoClick={handleBrandLogoClick}
+        onRequestFreshRadarReset={triggerFreshRadarReset}
         discoverTrackedMode={discoverTrackedMode}
         studioScriptsMode={studioScriptsMode}
         pipelineMode={pipelineMode}
@@ -14609,11 +14642,12 @@ export default function App() {
         videoRadarSlot={
           <>
             {discoverTopStrip}
-            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
+            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-3 md:py-5">
               <Suspense fallback={<LazyViewFallback />}>
                 <ReelsResearchFeedView
                   initialMode="feed"
                   enableMobileCardSnap
+                  freshResetNonce={radarFreshResetNonce}
                   isAiDrawerOpen={mrCopilotOpen}
                   defaultNicheLabel={defaultNicheLabel}
                   userId={syncedUid || googleUser?.uid || 'local-user'}
