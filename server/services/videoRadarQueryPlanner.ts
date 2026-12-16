@@ -70,11 +70,65 @@ const STOP_WORDS = new Set([
   'creators',
   'video',
   'videos',
+  'reel',
   'reels',
   'instagram',
   'social',
   'media',
+  'story',
+  'stories',
+  'storytime',
+  'storytelling',
+  'ai',
+  'tips',
+  'tricks',
+  'hook',
+  'hooks',
+  'viral',
+  'guide',
+  'day',
+  'life',
+  'work',
+  'make',
+  'making',
+  'build',
+  'building',
+  'short',
+  'shorts',
+  'post',
+  'posts',
+  'learn',
+  'thing',
+  'things',
+  'best',
+  'good',
+  'great',
+  'ways',
+  'step',
+  'steps',
+  'people',
+  'time',
+  'real',
+  'true',
+  'creative',
+  'online',
+  'digital',
 ]);
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function containsWholeWord(text: string, phrase: string): boolean {
+  const cleaned = String(phrase || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return false;
+  const escaped = escapeRegex(cleaned).replace(/\s+/g, '\\s+');
+  return new RegExp(`\\b${escaped}\\b`, 'i').test(String(text || ''));
+}
 
 function cleanPhrase(raw: unknown, maxWords = 4): string {
   const cleaned = String(raw || '')
@@ -341,6 +395,7 @@ export function buildForYouQueryMatrix(params: {
       const mod = fmtMeta.queryModifiers[i];
       const anchor = anchors[i % anchors.length] || primaryCore;
       pushQuery(`${anchor} ${mod}`);
+      pushQuery(mod);
     }
     // Also add broader format-native hooks paired with DNA voice/occupation
     for (const mod of fmtMeta.queryModifiers.slice(0, 3)) {
@@ -348,15 +403,15 @@ export function buildForYouQueryMatrix(params: {
     }
   }
 
-  // 1. Primary niche across diverse format angles (anti-monotone B-roll diversity!)
+  // 1. Primary niche across diverse natural caption angles (anti-monotone B-roll diversity!)
   const diverseFormatAngles = [
-    'storytelling tips',
-    'talking head hooks',
+    'how it started',
+    'heres why',
     'workflow breakdown',
     'behind the scenes',
     'mistakes to avoid',
-    'day in life',
-    'tutorial explained',
+    'day in my life',
+    'unpopular opinion',
     'creative process',
   ];
   pushQuery(dna.primaryNiche);
@@ -603,8 +658,8 @@ export const CROSS_NICHE_DISCOVER_BANK: readonly DiscoverIndustryCluster[] = [
   {
     id: 'comedy_skits',
     label: 'Comedy & Character Skits',
-    overlapKeywords: ['comedy', 'skit', 'standup', 'humor', 'acting', 'parody'],
-    queries: ['relatable office skit', 'when your client skit', 'pov awkward moment', 'character comedy reel'],
+    overlapKeywords: ['comedy', 'standup', 'humor', 'acting', 'parody'],
+    queries: ['relatable office moments', 'when your client asks', 'pov awkward moment', 'nobody else thinks'],
   },
   {
     id: 'productivity',
@@ -615,14 +670,14 @@ export const CROSS_NICHE_DISCOVER_BANK: readonly DiscoverIndustryCluster[] = [
   {
     id: 'street_interviews',
     label: 'Street Interviews & Social Experiments',
-    overlapKeywords: ['street interview', 'vox pop', 'social experiment', 'podcast'],
-    queries: ['asking strangers advice', 'street interview career', 'asking locals question', 'candid street conversation'],
+    overlapKeywords: ['interview', 'vox pop', 'social experiment', 'podcast'],
+    queries: ['asking strangers advice', 'what do you do for a living', 'asking locals question', 'strangers answer'],
   },
   {
     id: 'mini_docs',
     label: 'Mini-Documentaries & Culture',
     overlapKeywords: ['documentary', 'journalism', 'culture', 'travel', 'world'],
-    queries: ['mini documentary story', 'craftsman process story', 'hidden world explained', 'how its made craft'],
+    queries: ['how it started story', 'craftsman process story', 'hidden world explained', 'how its made craft'],
   },
   {
     id: 'science_history',
@@ -639,10 +694,10 @@ export const CROSS_NICHE_DISCOVER_BANK: readonly DiscoverIndustryCluster[] = [
 ] as const;
 
 export const ADJACENT_CREATIVE_OUTLIER_QUERIES: readonly string[] = [
-  'storytelling hook breakdown',
+  'heres why storytelling works',
   'creative direction process',
   'viral editing pacing',
-  'visual storytelling craft',
+  'how its shot breakdown',
   'before and after creative',
 ];
 
@@ -660,15 +715,21 @@ function clusterOverlapsDna(
     .toLowerCase();
 
   for (const kw of cluster.overlapKeywords) {
-    if (dnaText.includes(kw.toLowerCase())) {
+    const cleanKw = kw.toLowerCase();
+    if (STOP_WORDS.has(cleanKw)) continue;
+    if (containsWholeWord(dnaText, cleanKw)) {
       return true;
     }
   }
   for (const tok of dna.primaryNicheTokens) {
+    if (tok.length < 4 || STOP_WORDS.has(tok)) continue;
     if (
-      cluster.id.includes(tok) ||
-      cluster.label.toLowerCase().includes(tok) ||
-      cluster.overlapKeywords.some((k) => k.includes(tok) || tok.includes(k))
+      containsWholeWord(cluster.id.replace(/_/g, ' '), tok) ||
+      containsWholeWord(cluster.label, tok) ||
+      cluster.overlapKeywords.some((k) => {
+        const cleanK = k.toLowerCase();
+        return !STOP_WORDS.has(cleanK) && (containsWholeWord(cleanK, tok) || cleanK === tok);
+      })
     ) {
       return true;
     }
@@ -729,8 +790,18 @@ export function buildDiscoverQueryPlan(params: {
     const baseQuery = cluster.queries[(seedNum + i) % cluster.queries.length];
     if (selectedFormat !== 'all' && fmtModifiers.length > 0) {
       const mod = fmtModifiers[i % fmtModifiers.length];
-      const topicWord = cluster.overlapKeywords[0] || cluster.label.split(' ')[0];
-      crossNicheQueries.push(toConciseQuery(`${topicWord} ${mod}`));
+      // Alternate pure natural caption format queries (high recall) with 1-word niche + caption phrase
+      if (i % 3 === 0) {
+        crossNicheQueries.push(toConciseQuery(mod));
+      } else {
+        const singleWordAnchor =
+          (cluster.overlapKeywords.find((kw) => !kw.includes(' ') && !STOP_WORDS.has(kw.toLowerCase())) ||
+            cluster.label.split(' ')[0] ||
+            '').trim();
+        crossNicheQueries.push(
+          toConciseQuery(singleWordAnchor ? `${singleWordAnchor} ${mod}` : mod)
+        );
+      }
     } else {
       crossNicheQueries.push(toConciseQuery(baseQuery));
     }
@@ -740,7 +811,7 @@ export function buildDiscoverQueryPlan(params: {
     .slice(0, 2)
     .map((q) =>
       selectedFormat !== 'all' && fmtModifiers.length > 0
-        ? toConciseQuery(`${q.split(' ').slice(0, 2).join(' ')} ${fmtModifiers[0]}`)
+        ? toConciseQuery(fmtModifiers[1] || fmtModifiers[0])
         : toConciseQuery(q)
     );
 
@@ -791,8 +862,18 @@ export function isReelInCreatorPrimaryDna(
   dna: NormalizedCreatorDnaSignals
 ): boolean {
   const primarySlug = dna.primaryNiche.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const primarySpecificTokens = dna.primaryNicheTokens.filter(
+    (tok) => tok.length >= 4 && !STOP_WORDS.has(tok)
+  );
   const reelNiche = String(reel.niche_key || '').trim().toLowerCase();
-  if (primarySlug && reelNiche && (reelNiche === primarySlug || reelNiche.includes(primarySlug) || primarySlug.includes(reelNiche))) {
+  if (
+    primarySlug &&
+    primarySlug !== 'creator_storytelling' &&
+    primarySpecificTokens.length > 0 &&
+    reelNiche &&
+    (reelNiche === primarySlug ||
+      containsWholeWord(reelNiche.replace(/_/g, ' '), primarySlug.replace(/_/g, ' ')))
+  ) {
     return true;
   }
 
@@ -801,19 +882,21 @@ export function isReelInCreatorPrimaryDna(
     reel.caption || '',
     ...(Array.isArray(reel.search_tags) ? reel.search_tags : []),
     ...(Array.isArray(reel.trend_keywords) ? reel.trend_keywords : []),
-  ]
-    .join(' ')
-    .toLowerCase();
+  ].join(' ');
 
-  if (dna.primaryNicheTokens.length === 0) return false;
+  if (primarySpecificTokens.length === 0) return false;
   let tokenHits = 0;
-  for (const tok of dna.primaryNicheTokens) {
-    if (tok.length >= 4 && haystack.includes(tok)) {
+  for (const tok of primarySpecificTokens) {
+    if (containsWholeWord(haystack, tok)) {
       tokenHits += 1;
     }
   }
-  // Require at least 2 primary DNA token hits (or 1 exact full-phrase match) to classify as inside DNA
-  if (dna.primaryNiche.length >= 5 && haystack.includes(dna.primaryNiche.toLowerCase())) {
+  // Require at least 2 niche-specific DNA token hits (or 1 exact full-phrase match) using whole-word boundaries
+  if (
+    dna.primaryNiche.length >= 5 &&
+    primarySpecificTokens.length >= 1 &&
+    containsWholeWord(haystack, dna.primaryNiche)
+  ) {
     return true;
   }
   return tokenHits >= 2;

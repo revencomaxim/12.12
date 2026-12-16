@@ -150,11 +150,11 @@ test('For You Full Creator DNA Expansion generates >= 8 diverse multi-angle quer
     `Expected >= 6 Creator DNA dimensions used, got ${matrixRes.dnaDimensionsUsed.join(', ')}`
   );
 
-  // Ensure queries are NOT monotone B-roll clones — must include non-broll angles (storytelling, workflow, talking head, business, etc.)
+  // Ensure queries are NOT monotone B-roll clones — must include non-broll natural caption angles
   const joined = matrixRes.queries.join(' | ').toLowerCase();
-  assert.ok(/storytelling|talking head|workflow|breakdown|mistakes|day in life/.test(joined));
+  assert.ok(/how it started|heres why|workflow|breakdown|mistakes|day in my life|unpopular opinion/.test(joined));
 
-  // Verify format steering injects format-aligned modifiers
+  // Verify format steering injects natural caption-based modifiers (never literal meta-labels)
   const formatSteered = buildForYouQueryMatrix({
     dna,
     selectedFormat: 'street_interview',
@@ -163,9 +163,9 @@ test('For You Full Creator DNA Expansion generates >= 8 diverse multi-angle quer
   assert.equal(formatSteered.formatModifiersApplied, true);
   assert.ok(
     formatSteered.queries
-      .slice(0, 5)
-      .some((q) => /interview|strangers|podcast|public/i.test(q)),
-    `Expected street_interview modifiers in lead queries: ${formatSteered.queries.slice(0, 5).join(', ')}`
+      .slice(0, 6)
+      .some((q) => /asking strangers|what do you do|asking locals|honest advice|strangers answer/i.test(q)),
+    `Expected natural street_interview caption modifiers in lead queries: ${formatSteered.queries.slice(0, 6).join(', ')}`
   );
 
   // Verify ScrapeCreators hard page cap (strictly 1..11) and automatic query rotation on duplicates
@@ -274,4 +274,95 @@ test('Discover Query Plan & Feed Composer decouple from Creator DNA (~90% outsid
     `Expected ~90% outside-DNA ratio in Discover, got ${(outsideRatio * 100).toFixed(1)}% (${composed.outsideDnaCount}/${total})`
   );
   assert.ok(composed.adjacentDnaCount >= 1 && composed.adjacentDnaCount <= 3);
+});
+
+test('Format query modifiers avoid literal meta-labels and Discover Non-DNA ignores generic words using whole-word boundaries', () => {
+  const bannedMetaLabels = [
+    'talking head',
+    'voiceover',
+    'cinematic broll',
+    'visual montage',
+    'aesthetic reel',
+    'visual essay',
+    'street interview',
+    'skit',
+    'comedy reel',
+    'roleplay',
+    'mini documentary',
+    'public question',
+    'podcast clip',
+  ];
+
+  const creatorDna = extractFullCreatorDnaSignals({
+    primaryNiche: 'AI Storytelling Tips',
+    secondaryNiches: ['Video Content Hooks'],
+  });
+
+  for (const fmt of VIDEO_RADAR_FORMATS) {
+    for (const mod of fmt.queryModifiers) {
+      const lower = mod.toLowerCase();
+      for (const banned of bannedMetaLabels) {
+        assert.equal(
+          lower.includes(banned),
+          false,
+          `Format ${fmt.id} modifier "${mod}" should not include literal meta-label "${banned}"`
+        );
+      }
+    }
+
+    const discoverPlan = buildDiscoverQueryPlan({
+      dna: creatorDna,
+      selectedFormat: fmt.id,
+      seed: `meta-check-${fmt.id}`,
+    });
+    for (const q of discoverPlan.queries) {
+      const lowerQ = q.toLowerCase();
+      for (const banned of bannedMetaLabels) {
+        assert.equal(
+          lowerQ.includes(banned),
+          false,
+          `Discover query "${q}" for ${fmt.id} should not emit literal meta-label "${banned}"`
+        );
+      }
+    }
+  }
+
+  // Cross-niche reels containing generic words ("story", "video", "content", "ai", "tips", "hooks")
+  // or substrings ("daily", "brain") must NEVER be dropped as inside Creator DNA.
+  const crossNicheGenericWordsReel = {
+    shortcode: 'GENERIC_CROSS_1',
+    title: 'My daily brain science story and morning tips',
+    caption: 'How Michelin chefs plate pasta — viral video content hooks and ai tools mentioned',
+    creator_handle: 'chef_daily',
+    views: 520_000,
+    niche_key: 'cooking',
+  };
+  assert.equal(isReelInCreatorPrimaryDna(crossNicheGenericWordsReel, creatorDna), false);
+
+  // Specific niche match with whole-word boundaries DOES detect inside-DNA reels accurately
+  const realEstateDna = extractFullCreatorDnaSignals({
+    primaryNiche: 'Luxury Real Estate',
+  });
+  assert.equal(
+    isReelInCreatorPrimaryDna(
+      {
+        shortcode: 'RE_1',
+        title: 'Luxury real estate penthouse tour in Miami',
+        caption: 'Multi-million dollar luxury real estate breakdown',
+      },
+      realEstateDna
+    ),
+    true
+  );
+  assert.equal(
+    isReelInCreatorPrimaryDna(
+      {
+        shortcode: 'COOK_2',
+        title: 'Surrealist cake art and homemade sourdough',
+        caption: 'Really delicious breakfast story with video tips',
+      },
+      realEstateDna
+    ),
+    false
+  );
 });

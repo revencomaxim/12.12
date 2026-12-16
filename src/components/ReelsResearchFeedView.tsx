@@ -1474,16 +1474,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
 
     // Feed Mode two-stage infinite scroll
-    const canFeedStageA = hasMoreLocal;
+    const canFeedStageA = hasMoreLocal && !opts?.freshPull;
     const forceManualLive = Boolean(opts?.manual) && activeTab !== 'vault' && !canFeedStageA;
     if (forceManualLive) {
       consecutiveEmptyLiveRef.current = 0;
     }
     const canFeedStageB =
-      !hasMoreLocal &&
+      !canFeedStageA &&
       activeTab !== 'vault' &&
       (forceManualLive ||
-        (canFetchMoreLive && livePage <= 11 && consecutiveEmptyLiveRef.current < 2));
+        (canFetchMoreLive && livePage <= 11 && consecutiveEmptyLiveRef.current < 3));
     if (!canFeedStageA && !canFeedStageB) return;
 
     isLoadingMoreRef.current = true;
@@ -1496,7 +1496,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         const data = await res.json().catch(() => ({}));
         if (res.ok && Array.isArray(data.reels)) {
           const nextBatch = data.reels as GlobalReelItem[];
-          setReels((prev) => mergeDeduplicatedReels(prev, nextBatch));
+          const merged = mergeDeduplicatedReels(reelsRef.current, nextBatch);
+          reelsRef.current = merged;
+          setReels(merged);
           const nextOff =
             typeof data.nextOffset === 'number'
               ? data.nextOffset
@@ -1528,8 +1530,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         typeof opts?.pageOverride === 'number'
           ? opts.pageOverride
           : opts?.manual && livePage > 11
-            ? 2
+            ? 1
             : livePage;
+      const excludeShortcodes = reelsRef.current.map((r) => r.shortcode);
       const res = await aiFetch('/api/reels/load-more', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1542,6 +1545,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           channels: selectedChannels.length > 0 ? selectedChannels : undefined,
           page: requestPage,
           minViews: effectiveDiscoveryMinViews,
+          excludeShortcodes,
           language: effectiveTargetLanguage,
           ...(opts?.freshPull ? { freshPull: true } : {}),
         }),
@@ -1551,6 +1555,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         const isExhausted =
           res.status === 402 ||
           Boolean(data.keyExhausted) ||
+          Boolean(data.keysExhausted) ||
           data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
         const isRateLimited =
           res.status === 429 ||
@@ -1571,20 +1576,19 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           setCanFetchMoreLive(false);
         } else {
           consecutiveEmptyLiveRef.current += 1;
-          if (consecutiveEmptyLiveRef.current >= 2) setCanFetchMoreLive(false);
+          if (consecutiveEmptyLiveRef.current >= 3) setCanFetchMoreLive(false);
         }
         return;
       }
-      setLiveFetchError(null);
+
       const newlyAdded = Array.isArray(data.reels) ? (data.reels as GlobalReelItem[]) : [];
       let actuallyAdded = 0;
       if (newlyAdded.length > 0) {
-        setReels((prev) => {
-          const prevSet = new Set(prev.map((r) => r.shortcode));
-          const merged = mergeDeduplicatedReels(prev, newlyAdded);
-          actuallyAdded = merged.length - prevSet.size;
-          return merged;
-        });
+        const prevSet = new Set(reelsRef.current.map((r) => r.shortcode));
+        const merged = mergeDeduplicatedReels(reelsRef.current, newlyAdded);
+        actuallyAdded = merged.length - prevSet.size;
+        reelsRef.current = merged;
+        setReels(merged);
         setNewShortcodes((prev) => {
           const next = { ...prev };
           for (const r of newlyAdded) next[r.shortcode] = true;
@@ -1592,9 +1596,32 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         });
       }
 
-      const nextP = Number(data.nextPage || requestPage + 1);
+      const responseExhaustedKeys = Boolean(data.keysExhausted || data.keyExhausted);
+      const responseRateLimited = Boolean(data.rateLimited);
+      if (responseExhaustedKeys || responseRateLimited) {
+        setLiveFetchError({
+          kind: responseExhaustedKeys ? 'exhausted' : 'rate_limited',
+          message:
+            data.keyError ||
+            (responseExhaustedKeys
+              ? 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
+              : 'All ScrapeCreators API keys are temporarily rate limited. Please wait a moment and click Try Fresh Pull.'),
+        });
+        setCanFetchMoreLive(false);
+        return;
+      }
+
+      setLiveFetchError(null);
+      const nextP =
+        typeof data.nextPage === 'number'
+          ? data.nextPage
+          : requestPage >= 11
+            ? 1
+            : requestPage + 1;
       setLivePage(nextP);
-      const serverExhausted = Boolean(data.exhausted) || nextP > 11;
+      const serverHasMore =
+        typeof data.hasMore === 'boolean' ? data.hasMore : !data.exhausted;
+
       if (actuallyAdded === 0) {
         consecutiveEmptyLiveRef.current += 1;
       } else {
@@ -1603,7 +1630,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
 
       const stillHasLive =
-        !serverExhausted && nextP <= 11 && consecutiveEmptyLiveRef.current < 2;
+        serverHasMore &&
+        (actuallyAdded > 0 || consecutiveEmptyLiveRef.current < 3);
       setCanFetchMoreLive(stillHasLive);
     } catch (err) {
       if (!canFeedStageA) {
@@ -1613,7 +1641,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             err instanceof Error ? err.message : 'Could not pull more Reels from Instagram.',
         });
         consecutiveEmptyLiveRef.current += 1;
-        if (consecutiveEmptyLiveRef.current >= 2) setCanFetchMoreLive(false);
+        if (consecutiveEmptyLiveRef.current >= 3) setCanFetchMoreLive(false);
       }
     } finally {
       isLoadingMoreRef.current = false;
@@ -1902,7 +1930,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       });
       return;
     }
-    const nextPage = livePage > 11 ? 2 : livePage;
+    const nextPage = livePage > 11 ? 1 : livePage;
     setCanFetchMoreLive(true);
     setLivePage(nextPage);
     void loadMore({ manual: true, pageOverride: nextPage, freshPull: true });
@@ -2409,10 +2437,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     }
 
     setIsBatchingMore(true);
+    setLiveFetchError(null);
+    consecutiveEmptyLiveRef.current = 0;
     try {
       const parsedMinViews = minViews.trim() ? Number(minViews.trim()) : 0;
       const effectiveMinViews =
         Number.isFinite(parsedMinViews) && parsedMinViews >= 0 ? parsedMinViews : 25_000;
+      const excludeShortcodes = reelsRef.current.map((r) => r.shortcode);
       const res = await aiFetch('/api/reels/batch-more', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2422,11 +2453,34 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           nicheLabel: effectiveNiche,
           nicheKey: normalizeNicheKey(effectiveNiche),
           minViews: effectiveMinViews,
+          excludeShortcodes,
+          freshPull: true,
           language: effectiveTargetLanguage,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        const isExhausted =
+          res.status === 402 ||
+          Boolean(data.keyExhausted) ||
+          Boolean(data.keysExhausted) ||
+          data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+        const isRateLimited =
+          res.status === 429 ||
+          Boolean(data.rateLimited) ||
+          data.code === 'ALL_SCRAPECREATORS_KEYS_RATE_LIMITED';
+        if (isExhausted || isRateLimited) {
+          const msg =
+            data.error ||
+            (isExhausted
+              ? 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
+              : 'All ScrapeCreators API keys are temporarily rate limited. Wait a moment and click Try Fresh Pull.');
+          setLiveFetchError({
+            kind: isExhausted ? 'exhausted' : 'rate_limited',
+            message: msg,
+          });
+          setCanFetchMoreLive(false);
+        }
         throw new Error(data.error || 'Could not batch fresh viral Reels.');
       }
       const newReels = Array.isArray(data.reels) ? (data.reels as GlobalReelItem[]) : [];
@@ -2443,17 +2497,47 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       });
 
       if (newReels.length > 0) {
-        setReels((prev) => {
-          const seen = new Set(prev.map((r) => r.shortcode));
-          const fresh = newReels.filter((r) => !seen.has(r.shortcode));
-          return [...fresh, ...prev];
-        });
+        const seen = new Set(reelsRef.current.map((r) => r.shortcode));
+        const fresh = newReels.filter((r) => !seen.has(r.shortcode));
+        if (fresh.length > 0) {
+          const merged = [...fresh, ...reelsRef.current];
+          reelsRef.current = merged;
+          setReels(merged);
+          setNewShortcodes((prev) => {
+            const next = { ...prev };
+            for (const r of fresh) next[r.shortcode] = true;
+            return next;
+          });
+        }
       }
-      await fetchFeed({ silent: true });
+
+      const responseExhaustedKeys = Boolean(data.keysExhausted || data.keyExhausted);
+      const responseRateLimited = Boolean(data.rateLimited);
+      if (responseExhaustedKeys || responseRateLimited) {
+        setLiveFetchError({
+          kind: responseExhaustedKeys ? 'exhausted' : 'rate_limited',
+          message:
+            data.keyError ||
+            (responseExhaustedKeys
+              ? 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
+              : 'All ScrapeCreators API keys are temporarily rate limited. Wait a moment and click Try Fresh Pull.'),
+        });
+        setCanFetchMoreLive(false);
+      } else {
+        const serverHasMore =
+          typeof data.hasMore === 'boolean' ? data.hasMore : !data.exhausted;
+        setCanFetchMoreLive(serverHasMore);
+      }
+
+      if (newReels.length === 0 && !responseExhaustedKeys && !responseRateLimited) {
+        await fetchFeed({ silent: true });
+      }
       showToast(
         newReels.length > 0
           ? `Batched ${newReels.length} high-view Reels (${formatCompactMetric(effectiveMinViews)}+) for "${effectiveNiche}".`
-          : `Checked "${effectiveNiche}" batch — feed is up to date.`
+          : responseExhaustedKeys
+            ? 'All ScrapeCreators API keys are currently exhausted.'
+            : `Checked "${effectiveNiche}" batch — feed is up to date.`
       );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Batch discovery failed.');

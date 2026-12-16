@@ -28,7 +28,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Talking Head',
     shortLabel: 'Talking Head',
     description: 'Direct-to-camera commentary, hot takes, and spoken hooks',
-    queryModifiers: ['explained', 'heres why', 'unpopular opinion', 'hot take', 'advice'],
+    queryModifiers: ['heres why', 'nobody talks about', 'unpopular opinion', 'stop doing this', 'the truth about'],
     badgeClass: 'border-sky-400/35 bg-sky-500/12 text-sky-200',
   },
   {
@@ -36,7 +36,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Cinematic B-Roll / Visual Montage',
     shortLabel: 'Cinematic B-Roll',
     description: 'Visual-first sequences, moody shots, transitions, and aesthetic montages',
-    queryModifiers: ['cinematic broll', 'visual montage', 'aesthetic reel', 'transitions', 'color grading'],
+    queryModifiers: ['color grading', 'speed ramp', 'shot on iphone', 'behind the lens', 'moody edit'],
     badgeClass: 'border-amber-400/35 bg-amber-500/12 text-amber-200',
   },
   {
@@ -44,7 +44,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Voiceover + B-Roll',
     shortLabel: 'Voiceover + B-Roll',
     description: 'Narrated voiceover layered over dynamic lifestyle or process footage',
-    queryModifiers: ['voiceover', 'narration', 'visual essay', 'behind the scenes', 'process'],
+    queryModifiers: ['behind the scenes', 'things nobody tells you', 'note to self', 'creative process', 'quiet mornings'],
     badgeClass: 'border-violet-400/35 bg-violet-500/12 text-violet-200',
   },
   {
@@ -52,7 +52,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Storytelling / Mini-Doc',
     shortLabel: 'Storytelling',
     description: 'Narrative arcs, case studies, origin stories, and mini-documentaries',
-    queryModifiers: ['storytime', 'mini documentary', 'case study', 'how it started', 'true story'],
+    queryModifiers: ['storytime', 'how it started', 'true story', 'how they built', 'wild story'],
     badgeClass: 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200',
   },
   {
@@ -60,7 +60,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Tutorial / Breakdown',
     shortLabel: 'Tutorial / Breakdown',
     description: 'Step-by-step walkthroughs, workflow breakdowns, and how-to demos',
-    queryModifiers: ['tutorial', 'breakdown', 'how to', 'step by step', 'workflow'],
+    queryModifiers: ['how to', 'step by step', 'tutorial', 'workflow', 'secret trick'],
     badgeClass: 'border-cyan-400/35 bg-cyan-500/12 text-cyan-200',
   },
   {
@@ -68,7 +68,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'POV / Day-in-the-Life',
     shortLabel: 'POV / Day-in-Life',
     description: 'First-person POV moments, routines, vlogs, and realistic day-in-the-life reels',
-    queryModifiers: ['pov', 'day in my life', 'routine', 'mini vlog', 'spend the day'],
+    queryModifiers: ['day in my life', 'morning routine', 'spend the day', 'get ready with me', 'realistic routine'],
     badgeClass: 'border-pink-400/35 bg-pink-500/12 text-pink-200',
   },
   {
@@ -76,7 +76,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Split-Screen / Reaction / Comparison',
     shortLabel: 'Split-Screen / Vs',
     description: 'Side-by-side comparisons, green-screen reactions, and X vs Y breakdowns',
-    queryModifiers: ['comparison', 'side by side', 'reaction', 'vs', 'expectation vs reality'],
+    queryModifiers: ['expectation vs reality', 'beginner vs pro', 'cheap vs expensive', 'before vs now', 'you vs them'],
     badgeClass: 'border-orange-400/35 bg-orange-500/12 text-orange-200',
   },
   {
@@ -84,7 +84,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Street Interview / Conversation',
     shortLabel: 'Street Interview',
     description: 'Public mic interviews, podcast clips, and candid 2-person conversations',
-    queryModifiers: ['street interview', 'asking strangers', 'podcast clip', 'interview', 'public question'],
+    queryModifiers: ['asking strangers', 'what do you do for a living', 'asking locals', 'honest advice', 'strangers answer'],
     badgeClass: 'border-teal-400/35 bg-teal-500/12 text-teal-200',
   },
   {
@@ -92,7 +92,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Listicle / Rapid Tips',
     shortLabel: 'Listicle / Tips',
     description: 'Numbered tips, rapid mistakes to avoid, and punchy checklists',
-    queryModifiers: ['3 tips', '5 mistakes', 'things I wish', 'habits', 'rules'],
+    queryModifiers: ['5 mistakes', '3 things i wish', '3 tips', 'daily habits', 'rules i live by'],
     badgeClass: 'border-lime-400/35 bg-lime-500/12 text-lime-200',
   },
   {
@@ -100,7 +100,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Skit / Character Hook',
     shortLabel: 'Skit / Character',
     description: 'Relatable comedy skits, roleplay dialogues, and acted character hooks',
-    queryModifiers: ['skit', 'comedy reel', 'relatable', 'roleplay', 'when your client'],
+    queryModifiers: ['when your client', 'pov you are', 'every creator knows', 'me explaining', 'nobody else thinks'],
     badgeClass: 'border-fuchsia-400/35 bg-fuchsia-500/12 text-fuchsia-200',
   },
   {
@@ -108,7 +108,7 @@ export const VIDEO_RADAR_FORMATS: readonly VideoRadarFormatMeta[] = [
     label: 'Before & After / Transformation',
     shortLabel: 'Before & After',
     description: 'Dramatic makeovers, raw-to-final edits, and measurable transformations',
-    queryModifiers: ['before and after', 'transformation', 'glow up', 'raw vs edited', 'makeover'],
+    queryModifiers: ['before and after', 'raw vs edited', 'transformation', 'glow up', 'room makeover'],
     badgeClass: 'border-yellow-400/35 bg-yellow-500/12 text-yellow-200',
   },
 ] as const;
@@ -266,27 +266,27 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
     strong: [
       /\bstreet\s+interview\b|\basking\s+(?:strangers|people|millionaires|locals|girls|guys)\b/i,
       /\bpodcast\s+clip\b|\binterview(?:ing)?\s+(?:a|an|the|strangers|founders|people)\b/i,
-      /\bmic(?:'d)?\s+up\b|\bpublic\s+interview\b|\bwhat\s+do\s+you\s+do\s+for\s+a\s+living\b/i,
+      /\bmic(?:'d)?\s+up\b|\bpublic\s+interview\b|\bwhat\s+do\s+you\s+do\s+for\s+a\s+living\b|\bstrangers\s+answer\b/i,
     ],
-    medium: [/\bconversation\s+with\b|\basked\s+\d+\s+people\b|\bq\s*&\s*a\b|\bpodcast\b/i],
+    medium: [/\bconversation\s+with\b|\basked\s+\d+\s+people\b|\bq\s*&\s*a\b|\bpodcast\b|\bhonest\s+advice\b/i],
   },
   {
     format: 'split_screen_comparison',
     strong: [
       /\bsplit[\s-]?screen\b|\bside[\s-]?by[\s-]?side\b|\bgreen[\s-]?screen\b/i,
       /\bexpectation\s+vs\.?\s+reality\b|\bbeginner\s+vs\.?\s+(?:pro|expert)\b|\bamateur\s+vs\.?\s+pro\b/i,
-      /\b\$\d+\s+vs\.?\s+\$\d+\b|\bcheap\s+vs\.?\s+expensive\b|\breact(?:ing|ion)\s+to\b/i,
+      /\b\$\d+\s+vs\.?\s+\$\d+\b|\bcheap\s+vs\.?\s+expensive\b|\breact(?:ing|ion)\s+to\b|\bbefore\s+vs\.?\s+now\b/i,
     ],
-    medium: [/\bvs\.?\b|\bcompared\s+to\b|\bcomparison\b|\bduet\b|\bstitch\b/i],
+    medium: [/\bvs\.?\b|\bcompared\s+to\b|\bcomparison\b|\bduet\b|\bstitch\b|\byou\s+vs\.?\s+them\b/i],
   },
   {
     format: 'pov_day_in_life',
     strong: [
       /\bpov\s*[:\-–—]|\bpoint\s+of\s+view\b/i,
       /\bday\s+in\s+(?:my|the)\s+life\b|\bspend\s+(?:the|a)\s+(?:day|morning|evening)\s+with\s+me\b/i,
-      /\bmini\s+vlog\b|\bmorning\s+routine\b|\bnight\s+routine\b|\ba\s+realistic\s+day\b/i,
+      /\bmini\s+vlog\b|\bmorning\s+routine\b|\bnight\s+routine\b|\ba\s+realistic\s+(?:day|routine)\b/i,
     ],
-    medium: [/\bvlog\b|\broutine\b|\bcome\s+with\s+me\b|\bget\s+ready\s+with\s+me\b|\bgrwm\b/i],
+    medium: [/\bvlog\b|\broutine\b|\bcome\s+with\s+me\b|\bget\s+ready\s+with\s+me\b|\bgrwm\b|\bspend\s+the\s+day\b/i],
   },
   {
     format: 'skit_character',
@@ -294,24 +294,24 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
       /\bskit\b|\broleplay\b|\bcomedy\s+(?:reel|sketch)\b|\bparody\b/i,
       /\bwhen\s+your\s+(?:client|boss|friend|mom|dad|boyfriend|girlfriend|editor)\b/i,
       /\bme\s*:\s*.*(?:client|boss|friend|brain|therapist)\s*:/i,
-      /\bact(?:ing|ed)\s+out\b|\bcharacter\s+hook\b/i,
+      /\bact(?:ing|ed)\s+out\b|\bcharacter\s+hook\b|\bevery\s+creator\s+knows\b/i,
     ],
-    medium: [/\bfunny\b|\bcomedy\b|\brelatable\b|\bmeme\b|\bme\s+trying\s+to\b|\blol\b/i],
+    medium: [/\bfunny\b|\bcomedy\b|\brelatable\b|\bmeme\b|\bme\s+(?:trying\s+to|explaining)\b|\blol\b|\bnobody\s+else\s+thinks\b/i],
   },
   {
     format: 'listicle_tips',
     strong: [
       /\b(?:[2-9]|1[0-5])\s+(?:tips|tricks|mistakes|rules|habits|secrets|signs|things|ways|steps|lessons|reasons|tools|apps|hacks)\b/i,
-      /\btop\s+(?:[3-9]|10)\b|\bstop\s+doing\s+these\s+\d+\b|\bthings\s+i\s+wish\s+i\s+knew\b/i,
+      /\btop\s+(?:[3-9]|10)\b|\bstop\s+doing\s+these\s+\d+\b|\bthings\s+i\s+wish\b|\brules\s+i\s+live\s+by\b/i,
       /\brapid\s+tips\b|\bchecklist\b/i,
     ],
-    medium: [/\bnumber\s+one\b|\bnumber\s+1\b|\bfirst(?:ly)?,.*second(?:ly)?\b|\bmistakes\s+to\s+avoid\b/i],
+    medium: [/\bnumber\s+one\b|\bnumber\s+1\b|\bfirst(?:ly)?,.*second(?:ly)?\b|\bmistakes\s+to\s+avoid\b|\bdaily\s+habits\b/i],
   },
   {
     format: 'tutorial_breakdown',
     strong: [
       /\btutorial\b|\bhow\s+to\s+[a-z]+\b|\bstep[\s-]?by[\s-]?step\b|\bwalkthrough\b/i,
-      /\bbreakdown\b|\bworkflow\b|\bsettings?\s+(?:i\s+use|for)\b|\bhere'?s\s+how\s+(?:i|to)\b/i,
+      /\bbreakdown\b|\bworkflow\b|\bsettings?\s+(?:i\s+use|for)\b|\bhere'?s\s+how\s+(?:i|to)\b|\bsecret\s+trick\b/i,
       /\bdavinci\s+resolve\b|\bpremiere\s+pro\b|\bcapcut\b|\bafter\s+effects\b|\bblender\b|\bfigma\b/i,
     ],
     medium: [/\bguide\b|\bsetup\b|\btips?\s+for\b|\bmasterclass\b|\blearn\s+how\b|\btechnique\b|\bmethod\b/i],
@@ -319,8 +319,8 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
   {
     format: 'storytelling_minidoc',
     strong: [
-      /\bstorytime\b|\bmini[\s-]?doc(?:umentary)?\b|\bcase\s+study\b|\btrue\s+story\b/i,
-      /\bhow\s+[a-z0-9\s]{2,28}\s+(?:went\s+from|built|made|lost|destroyed|changed|became)\b/i,
+      /\bstorytime\b|\bmini[\s-]?doc(?:umentary)?\b|\bcase\s+study\b|\btrue\s+story\b|\bwild\s+story\b/i,
+      /\bhow\s+[a-z0-9\s]{2,28}\s+(?:went\s+from|built|made|lost|destroyed|changed|became)\b|\bhow\s+it\s+started\b|\bhow\s+they\s+built\b/i,
       /\bthe\s+(?:untold|real|crazy|wild|dark)\s+story\b|\bonce\s+upon\b|\bback\s+in\s+20\d\d\b/i,
       /\bdocumentary\b|\bstory\s+arc\b|\bplot\s+twist\b/i,
     ],
@@ -330,16 +330,16 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
     format: 'voiceover_broll',
     strong: [
       /\bvoice[\s-]?over\b|\bnarrat(?:ed|ion)\b|\bvisual\s+essay\b|\bvo\s*\+\s*b[\s-]?roll\b/i,
-      /\bbehind\s+the\s+scenes\b|\bbts\b|\bprocess\s+video\b|\bmaking\s+of\b/i,
+      /\bbehind\s+the\s+scenes\b|\bbts\b|\bprocess\s+video\b|\bmaking\s+of\b|\bnote\s+to\s+self\b|\bthings\s+nobody\s+tells\s+you\b/i,
     ],
-    medium: [/\bwhile\s+i\s+(?:film|edit|cook|work|build|paint|shoot)\b|\bcommentary\s+over\b|\bsilent\s+film\b/i],
+    medium: [/\bwhile\s+i\s+(?:film|edit|cook|work|build|paint|shoot)\b|\bcommentary\s+over\b|\bsilent\s+film\b|\bcreative\s+process\b|\bquiet\s+mornings\b/i],
   },
   {
     format: 'cinematic_broll',
     strong: [
       /\bcinematic\s+(?:b[\s-]?roll|montage|reel|shots?|sequence|footage|transitions?)\b/i,
       /\bvisual\s+montage\b|\baesthetic\s+(?:reel|shots?|edits?|vibes?)\b|\bcolor\s+grad(?:e|ing)\b/i,
-      /\bspeed\s+ramp\b|\bmatch\s+cut\b|\bfpv\b|\bdrone\s+shots?\b|\bshot\s+on\s+(?:sony|fx3|red|arri|iphone|canon|fuji)\b/i,
+      /\bspeed\s+ramp\b|\bmatch\s+cut\b|\bfpv\b|\bdrone\s+shots?\b|\bshot\s+on\s+(?:sony|fx3|red|arri|iphone|canon|fuji)\b|\bbehind\s+the\s+lens\b|\bmoody\s+edit\b/i,
     ],
     medium: [/\bcinematic\b|\bb[\s-]?roll\b|\bfilmmak(?:er|ing)\b|\bvideograph(?:y|er)\b|\blut\b|\bcinematography\b|\bvisuals?\b/i],
   },
@@ -347,7 +347,7 @@ const FORMAT_RULES: readonly FormatPatternRule[] = [
     format: 'talking_head',
     strong: [
       /\btalking[\s-]?head\b|\bdirect[\s-]?to[\s-]?camera\b|\bunpopular\s+opinion\b|\bhot\s+take\b/i,
-      /\bhere'?s\s+why\b|\bnobody\s+talks\s+about\b|\bthe\s+truth\s+about\b|\bstop\s+believing\b/i,
+      /\bhere'?s\s+why\b|\bheres\s+why\b|\bnobody\s+talks\s+about\b|\bthe\s+truth\s+about\b|\bstop\s+(?:believing|doing\s+this)\b/i,
       /\blet'?s\s+talk\s+about\b|\bhard\s+truth\b|\bexplained\b|\bmy\s+honest\s+take\b/i,
     ],
     medium: [/\badvice\b|\bopinion\b|\bpsychology\b|\bmindset\b|\bwhy\s+most\s+people\b|\bsecret\s+to\b/i],

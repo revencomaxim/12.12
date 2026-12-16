@@ -952,6 +952,13 @@ export function createReelsFeedRouter() {
               }
             : null;
 
+        const excludeShortcodes = Array.isArray(body.excludeShortcodes ?? body.exclude_shortcodes)
+          ? ((body.excludeShortcodes ?? body.exclude_shortcodes) as unknown[])
+              .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+              .map((c) => c.trim().slice(0, 48))
+              .slice(0, 500)
+          : undefined;
+
         const isFreshPull = body.freshPull === true || body.fresh_pull === true;
         if (isFreshPull) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
@@ -970,6 +977,8 @@ export function createReelsFeedRouter() {
           channels,
           page,
           minViews,
+          excludeShortcodes,
+          freshPull: isFreshPull,
           targetLanguage,
         });
         if (Array.isArray(result.reels) && result.reels.length > 0) {
@@ -1081,6 +1090,19 @@ export function createReelsFeedRouter() {
             }
           : null;
 
+        const excludeShortcodes = Array.isArray(body.excludeShortcodes ?? body.exclude_shortcodes)
+          ? ((body.excludeShortcodes ?? body.exclude_shortcodes) as unknown[])
+              .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+              .map((c) => c.trim().slice(0, 48))
+              .slice(0, 500)
+          : undefined;
+        const isFreshPull = body.freshPull === true || body.fresh_pull === true;
+        if (isFreshPull) {
+          await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
+        } else if (!hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
+          await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
+        }
+
         const result = await batchMoreNicheReels({
           userId,
           nicheLabel,
@@ -1089,6 +1111,8 @@ export function createReelsFeedRouter() {
           videoFormat,
           creatorDna,
           minViews,
+          excludeShortcodes,
+          freshPull: isFreshPull,
           dnaEnvelopeBlock: dnaEnvelope?.promptBlock || undefined,
           targetLanguage,
         });
@@ -1100,8 +1124,13 @@ export function createReelsFeedRouter() {
         }
         return res.json(result);
       } catch (err) {
-        const { status, error, code } = classifyReelsRouteError(err);
-        return res.status(status).json({ error, code });
+        const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
+        return res.status(status).json({
+          error,
+          code,
+          ...(keyExhausted ? { keyExhausted: true, keysExhausted: true } : {}),
+          ...(rateLimited ? { rateLimited: true } : {}),
+        });
       }
     }
   );

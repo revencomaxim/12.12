@@ -3318,3 +3318,303 @@ describe('Discover vs For You ranking & Universal Search deadline cap', () => {
     }
   });
 });
+
+describe('VideoRadar Discover Multi-Query Batching, Cache Top-Up, Format Steering & Key Exhaustion', () => {
+  it('keeps 1 matching cached reel and tops up via live ScrapeCreators pulls in the same request instead of returning cache-only', async () => {
+    clearReelsServiceCachesForTests();
+    const nowIso = '2026-06-15T12:00:00.000Z';
+    const mock = createMockSupabase({
+      reels: [
+        {
+          shortcode: 'PARTIAL_CACHE_1',
+          permalink: 'https://www.instagram.com/reel/PARTIAL_CACHE_1/',
+          creator_handle: 'chef_cached',
+          title: 'Heres why sourdough fails at home',
+          caption: 'Unpopular opinion on fermentation and starter timing',
+          thumb_r2_url: 'https://pub-123.r2.dev/thumbs/PARTIAL_CACHE_1.jpg',
+          video_r2_url: null,
+          video_cached: false,
+          views: 420_000,
+          likes: 21_000,
+          comments: 310,
+          engagement_rate: 5.07,
+          outlier_score: 6.2,
+          niche_tags: ['discover_cross_niche', 'filmmaking'],
+          search_tags: ['fmt:talking_head'],
+          posted_at: '2026-06-10T10:00:00.000Z',
+          last_stats_refresh_at: nowIso,
+          updated_at: nowIso,
+        },
+      ],
+    });
+    mock.nicheLogs.set('filmmaking', {
+      niche_key: 'filmmaking',
+      niche_label: 'Filmmaking',
+      generated_keywords: ['filmmaking'],
+      sub_tags: ['filmmaking'],
+      query_cursors: {},
+      used_queries: [],
+      suggested_terms: [],
+      snowball_handles: [],
+      synced_handles: [],
+      last_synced_at: nowIso,
+    });
+
+    let liveFetchCount = 0;
+    try {
+      const scoutRes = await scoutNicheReels(
+        { nicheLabel: 'Filmmaking', minViews: 25_000 },
+        {
+          supabase: mock.supabase,
+          skipBackgroundWorkers: true,
+          nowMs: () => Date.parse(nowIso),
+          env: { SCRAPECREATORS_API_KEY: 'sc_topup_test' } as NodeJS.ProcessEnv,
+          mirrorImage: async (_src, key) => `https://pub-123.r2.dev/${key}`,
+          fetchImpl: (async () => {
+            liveFetchCount += 1;
+            return new Response(
+              JSON.stringify({
+                posts: Array.from({ length: 10 }, (_, idx) => ({
+                  type: 'reel',
+                  code: `LIVE_TOPUP_${liveFetchCount}_${idx}`,
+                  play_count: 140_000 + idx * 10_000,
+                  display_url: `https://scontent.cdninstagram.com/topup_${idx}.jpg`,
+                  caption: { text: `Heres why camera framing #${idx} holds retention` },
+                  user: { username: `film_topup_${idx}`, follower_count: 55_000 },
+                })),
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } }
+            );
+          }) as unknown as typeof fetch,
+        }
+      );
+
+      assert.ok(liveFetchCount >= 1, 'Should automatically trigger live pull when cache has only 1 reel');
+      assert.equal(scoutRes.fromCache, false);
+      assert.equal(scoutRes.cacheCount, 1);
+      assert.ok((scoutRes.liveCount || 0) >= 8);
+      assert.ok(scoutRes.reels.some((r) => r.shortcode === 'PARTIAL_CACHE_1'));
+      assert.ok(scoutRes.reels.length >= 9);
+      assert.equal(scoutRes.hasMore, true);
+    } finally {
+      clearReelsServiceCachesForTests();
+    }
+  });
+
+  it('rotates across multiple queries within 4-call cap when /trending returns 503 and Query 1 returns 0 format matches, keeping hasMore=true and never repeating on Try Fresh Pull', async () => {
+    clearReelsServiceCachesForTests();
+    const nowIso = '2026-06-15T12:00:00.000Z';
+    const mock = createMockSupabase({});
+    const requestedUrls: string[] = [];
+    let callIndex = 0;
+
+    try {
+      const firstBatch = await loadMoreReelsFromApi(
+        {
+          userId: 'user_discover_rotate',
+          tab: 'all',
+          perspective: 'discover',
+          videoFormat: 'talking_head',
+          creatorDna: { primaryNiche: 'AI SaaS Automation' },
+          nicheLabel: 'Cross-Niche Viral Formats',
+          page: 1,
+          minViews: 25_000,
+          excludeShortcodes: [],
+        },
+        {
+          supabase: mock.supabase,
+          skipBackgroundWorkers: true,
+          scrapeMaxAttempts: 1,
+          nowMs: () => Date.parse(nowIso),
+          env: { SCRAPECREATORS_API_KEY: 'sc_discover_rotate' } as NodeJS.ProcessEnv,
+          mirrorImage: async (_src, key) => `https://pub-123.r2.dev/${key}`,
+          fetchImpl: (async (url: string | URL) => {
+            const urlStr = String(url);
+            requestedUrls.push(urlStr);
+            callIndex += 1;
+
+            // Call 1: /v1/instagram/reels/trending -> 503 Service Unavailable
+            if (urlStr.includes('/v1/instagram/reels/trending')) {
+              return new Response(JSON.stringify({ message: 'Upstream temporarily unavailable' }), {
+                status: 503,
+                headers: { 'content-type': 'application/json' },
+              });
+            }
+
+            // Call 2 (Popular Search Query 1): returns 0 talking_head matches (all cinematic broll)
+            if (urlStr.includes('/v1/instagram/search/popular')) {
+              return new Response(
+                JSON.stringify({
+                  posts: Array.from({ length: 5 }, (_, idx) => ({
+                    type: 'reel',
+                    code: `NO_MATCH_BROLL_${idx}`,
+                    play_count: 250_000,
+                    display_url: `https://scontent.cdninstagram.com/nomatch_${idx}.jpg`,
+                    caption: { text: `Cinematic b-roll speed ramp shot on Sony FX3 #${idx}` },
+                    user: { username: `broll_creator_${idx}`, follower_count: 50_000 },
+                  })),
+                }),
+                { status: 200, headers: { 'content-type': 'application/json' } }
+              );
+            }
+
+            // Call 3 (/v2/instagram/reels/search Query 2): returns 0 talking_head matches
+            if (callIndex === 3) {
+              return new Response(
+                JSON.stringify({
+                  reels: Array.from({ length: 4 }, (_, idx) => ({
+                    code: `Q2_BROLL_${idx}`,
+                    play_count: 310_000,
+                    display_url: `https://scontent.cdninstagram.com/q2_${idx}.jpg`,
+                    caption: `Color grading LUT pack transition #${idx}`,
+                    user: { username: `grade_creator_${idx}` },
+                  })),
+                }),
+                { status: 200, headers: { 'content-type': 'application/json' } }
+              );
+            }
+
+            // Call 4 (/v2/instagram/reels/search Query 3): returns 8 strong talking_head cross-niche matches
+            return new Response(
+              JSON.stringify({
+                reels: Array.from({ length: 8 }, (_, idx) => ({
+                  code: `TH_MATCH_${callIndex}_${idx}`,
+                  play_count: 480_000 + idx * 15_000,
+                  display_url: `https://scontent.cdninstagram.com/th_${idx}.jpg`,
+                  caption: `Heres why unpopular opinion on architecture and psychology works #${idx}`,
+                  user: { username: `speaker_${callIndex}_${idx}` },
+                })),
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } }
+            );
+          }) as unknown as typeof fetch,
+        }
+      );
+
+      assert.ok(firstBatch.creditsUsed <= 4, `Expected <= 4 upstream calls, got ${firstBatch.creditsUsed}`);
+      assert.ok(requestedUrls.length <= 4, `Expected <= 4 HTTP requests, got ${requestedUrls.length}`);
+      assert.equal(requestedUrls.some((u) => /talking[\s+%20_-]*head/i.test(u)), false);
+      assert.ok(firstBatch.reels.length >= 6, `Expected rotated Query 3 to fill batch, got ${firstBatch.reels.length}`);
+      assert.equal(firstBatch.hasMore, true);
+      assert.equal(firstBatch.exhausted, false);
+      assert.ok((firstBatch.remainingQueries || 0) > 0);
+      assert.ok((firstBatch.queriesTried || []).length >= 3);
+
+      // Now simulate Try Fresh Pull: must skip /trending cooldown and NOT repeat the same v2 query
+      const freshUrls: string[] = [];
+      const freshPullRes = await loadMoreReelsFromApi(
+        {
+          userId: 'user_discover_rotate',
+          tab: 'all',
+          perspective: 'discover',
+          videoFormat: 'talking_head',
+          creatorDna: { primaryNiche: 'AI SaaS Automation' },
+          nicheLabel: 'Cross-Niche Viral Formats',
+          page: 11,
+          minViews: 25_000,
+          excludeShortcodes: firstBatch.reels.map((r) => r.shortcode),
+          freshPull: true,
+        },
+        {
+          supabase: mock.supabase,
+          skipBackgroundWorkers: true,
+          nowMs: () => Date.parse(nowIso),
+          env: { SCRAPECREATORS_API_KEY: 'sc_discover_rotate' } as NodeJS.ProcessEnv,
+          mirrorImage: async (_src, key) => `https://pub-123.r2.dev/${key}`,
+          fetchImpl: (async (url: string | URL) => {
+            const urlStr = String(url);
+            freshUrls.push(urlStr);
+            return new Response(
+              JSON.stringify({
+                reels: Array.from({ length: 12 }, (_, idx) => ({
+                  code: `FRESH_TH_${idx}`,
+                  play_count: 550_000 + idx * 10_000,
+                  display_url: `https://scontent.cdninstagram.com/fresh_${idx}.jpg`,
+                  caption: `Nobody talks about this unpopular opinion in cooking #${idx}`,
+                  user: { username: `fresh_chef_${idx}` },
+                })),
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } }
+            );
+          }) as unknown as typeof fetch,
+        }
+      );
+
+      assert.equal(
+        freshUrls.some((u) => u.includes('/v1/instagram/reels/trending')),
+        false,
+        'Try Fresh Pull should skip /trending and go straight to fresh search queries'
+      );
+      assert.equal(freshPullRes.reels.length, 12);
+      assert.equal(freshPullRes.hasMore, true);
+    } finally {
+      clearReelsServiceCachesForTests();
+    }
+  });
+
+  it('surfaces keysExhausted=true alongside 1 unseen cached reel instead of falsely reporting end-of-results', async () => {
+    clearReelsServiceCachesForTests();
+    const nowIso = '2026-06-15T12:00:00.000Z';
+    const mock = createMockSupabase({
+      reels: [
+        {
+          shortcode: 'ONLY_CACHED_TALKING_1',
+          permalink: 'https://www.instagram.com/reel/ONLY_CACHED_TALKING_1/',
+          creator_handle: 'chef_speaker',
+          title: 'Heres why restaurants fail in year one',
+          caption: 'Unpopular opinion nobody talks about in hospitality',
+          thumb_r2_url: 'https://pub-123.r2.dev/thumbs/ONLY_CACHED_TALKING_1.jpg',
+          video_r2_url: null,
+          video_cached: false,
+          views: 310_000,
+          likes: 18_000,
+          comments: 290,
+          engagement_rate: 5.89,
+          outlier_score: 5.4,
+          niche_tags: ['discover_cross_niche'],
+          search_tags: ['fmt:talking_head'],
+          posted_at: '2026-06-11T10:00:00.000Z',
+          last_stats_refresh_at: nowIso,
+          updated_at: nowIso,
+        },
+      ],
+    });
+
+    try {
+      const res = await loadMoreReelsFromApi(
+        {
+          userId: 'user_exhausted_cached',
+          tab: 'all',
+          perspective: 'discover',
+          videoFormat: 'talking_head',
+          nicheLabel: 'Cross-Niche Viral Formats',
+          page: 1,
+          minViews: 25_000,
+          excludeShortcodes: [],
+        },
+        {
+          supabase: mock.supabase,
+          skipBackgroundWorkers: true,
+          nowMs: () => Date.parse(nowIso),
+          env: { SCRAPECREATORS_API_KEY: 'sc_exhausted_cached' } as NodeJS.ProcessEnv,
+          fetchImpl: async () =>
+            new Response(JSON.stringify({ message: 'Credits exhausted' }), {
+              status: 402,
+              headers: { 'content-type': 'application/json' },
+            }),
+        }
+      );
+
+      assert.equal(res.reels.length, 1);
+      assert.equal(res.reels[0].shortcode, 'ONLY_CACHED_TALKING_1');
+      assert.equal(res.keysExhausted, true);
+      assert.equal(res.keyExhausted, true);
+      assert.equal(res.hasMore, false);
+      assert.equal(res.cacheCount, 1);
+      assert.equal(res.liveCount, 0);
+    } finally {
+      clearReelsServiceCachesForTests();
+    }
+  });
+});
+
