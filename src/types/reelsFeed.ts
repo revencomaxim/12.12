@@ -294,3 +294,17 @@ export function formatRelativeReelAge(iso: string | null | undefined): string {
   const years = Math.floor(days / 365);
   return `${years}y ago`;
 }
+
+export type VideoRadarFeedTimingMode = 'cache_instant' | 'cache_plus_live' | 'live_parallel';
+
+export interface VideoRadarFeedTimings {
+  cacheMs: number;
+  scrapeMs: number;
+  classifyMs: number;
+  dbMs: number;
+  totalMs: number;
+  mode: VideoRadarFeedTimingMode;
+  wavesRun: number;
+  parallelCalls: number;
+}
+

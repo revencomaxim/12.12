@@ -64,6 +64,7 @@ import {
   type ReelsFeedTab,
   type UniversalSearchLaneState,
   type UniversalSearchScope,
+  type VideoRadarFeedTimings,
 } from '../services/reelsDatabaseService.ts';
 import { normalizeReelInteraction } from '../utils/freshMixUtils.ts';
 import { normalizeUniversalSearchScope } from '../utils/universalSearchUtils.ts';
@@ -96,6 +97,41 @@ import {
 const STREAM_RATE_WINDOW_MS = 60_000;
 const STREAM_RATE_MAX_PER_IP = 120;
 const streamRateByIp = new Map<string, { count: number; resetAt: number }>();
+
+function finalizeVideoRadarTimings(
+  serviceTimings: VideoRadarFeedTimings | undefined,
+  routeStartPerf: number,
+  fallbackMode: VideoRadarFeedTimings['mode'] = 'cache_instant'
+): VideoRadarFeedTimings {
+  const totalMs = Math.max(0, Math.round(performance.now() - routeStartPerf));
+  if (!serviceTimings) {
+    return {
+      cacheMs: totalMs,
+      scrapeMs: 0,
+      classifyMs: 0,
+      dbMs: 0,
+      totalMs,
+      mode: fallbackMode,
+      wavesRun: 0,
+      parallelCalls: 0,
+    };
+  }
+  return {
+    ...serviceTimings,
+    totalMs: Math.max(totalMs, serviceTimings.totalMs),
+  };
+}
+
+function logVideoRadarFeedTiming(
+  method: 'GET' | 'POST',
+  routePath: string,
+  timings: VideoRadarFeedTimings,
+  reelCount: number
+): void {
+  console.log(
+    `[VideoRadar] ${method} ${routePath} mode=${timings.mode} total=${timings.totalMs}ms cache=${timings.cacheMs}ms scrape=${timings.scrapeMs}ms classify=${timings.classifyMs}ms db=${timings.dbMs}ms waves=${timings.wavesRun} calls=${timings.parallelCalls} reels=${reelCount}`
+  );
+}
 
 function checkStreamRateLimit(ip: string): boolean {
   const now = Date.now();
@@ -488,6 +524,7 @@ export function createReelsFeedRouter() {
    * Resolves `tab=tracked` and `tab=vault` directly on the server from Supabase per-user tables.
    */
   router.get('/api/reels/feed', requireVerifiedUserOrGuest, async (req: AuthRequest, res: Response) => {
+    const routeStartPerf = performance.now();
     try {
       const q = req.query;
       const userId = getAuthenticatedUserId(req);
@@ -601,8 +638,7 @@ export function createReelsFeedRouter() {
         bypassForYouCache:
           q.bypassForYouCache === 'true' ||
           q.bypassForYouCache === '1' ||
-          q.force === '1' ||
-          videoFormat !== 'all',
+          q.force === '1',
         tab,
         perspective,
         videoFormat,
@@ -642,7 +678,9 @@ export function createReelsFeedRouter() {
           resolveIfMissing: true,
         });
       }
-      return res.json(result);
+      const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, 'cache_instant');
+      logVideoRadarFeedTiming('GET', '/api/reels/feed', timings, Array.isArray(result.reels) ? result.reels.length : 0);
+      return res.json({ ...result, timings });
     } catch (err) {
       const { status, error, code } = classifyReelsRouteError(err);
       return res.status(status).json({ error, code });
@@ -841,6 +879,7 @@ export function createReelsFeedRouter() {
     '/api/reels/load-more',
     requireVerifiedUserOrGuest,
     async (req: AuthRequest, res: Response) => {
+      const routeStartPerf = performance.now();
       try {
         const userId = getAuthenticatedUserId(req);
         const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
@@ -987,7 +1026,14 @@ export function createReelsFeedRouter() {
             resolveIfMissing: false,
           });
         }
-        return res.json(result);
+        const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, 'live_parallel');
+        logVideoRadarFeedTiming(
+          'POST',
+          '/api/reels/load-more',
+          timings,
+          Array.isArray(result.reels) ? result.reels.length : 0
+        );
+        return res.json({ ...result, timings });
       } catch (err) {
         const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
         return res.status(status).json({
@@ -1010,6 +1056,7 @@ export function createReelsFeedRouter() {
     '/api/reels/batch-more',
     requireVerifiedUserOrGuest,
     async (req: AuthRequest, res: Response) => {
+      const routeStartPerf = performance.now();
       try {
         const userId = getAuthenticatedUserId(req);
         const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
@@ -1039,8 +1086,7 @@ export function createReelsFeedRouter() {
               : undefined;
         const videoFormat = normalizeVideoRadarFormat(body.format ?? body.videoFormat);
 
-        const [dnaEnvelope, targetLanguage, userProfile] = await Promise.all([
-          buildDnaEnvelope(userId || 'guest').catch(() => null),
+        const [targetLanguage, userProfile] = await Promise.all([
           resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId),
           userId ? getUserProfile(userId).catch(() => null) : Promise.resolve(null),
         ]);
@@ -1113,7 +1159,6 @@ export function createReelsFeedRouter() {
           minViews,
           excludeShortcodes,
           freshPull: isFreshPull,
-          dnaEnvelopeBlock: dnaEnvelope?.promptBlock || undefined,
           targetLanguage,
         });
         if (Array.isArray(result.reels) && result.reels.length > 0) {
@@ -1122,7 +1167,14 @@ export function createReelsFeedRouter() {
             resolveIfMissing: false,
           });
         }
-        return res.json(result);
+        const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, 'live_parallel');
+        logVideoRadarFeedTiming(
+          'POST',
+          '/api/reels/batch-more',
+          timings,
+          Array.isArray(result.reels) ? result.reels.length : 0
+        );
+        return res.json({ ...result, timings });
       } catch (err) {
         const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
         return res.status(status).json({

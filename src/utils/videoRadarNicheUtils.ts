@@ -92,6 +92,7 @@ export interface ForYouFeedCacheKeyInput {
   postedWithinDays?: number;
   channels?: readonly string[];
   targetLanguage?: string | null;
+  videoFormat?: string | null;
   limit?: number;
   offset?: number;
 }
@@ -105,6 +106,7 @@ export function buildForYouFeedCacheKey(input: ForYouFeedCacheKeyInput): string 
   const channels = Array.isArray(input.channels)
     ? [...input.channels].map((c) => String(c || '').trim().toLowerCase()).filter(Boolean).sort().join(',')
     : '';
+  const fmt = String(input.videoFormat || '').trim().toLowerCase();
 
   return [
     scopeKey,
@@ -124,6 +126,7 @@ export function buildForYouFeedCacheKey(input: ForYouFeedCacheKeyInput): string 
     `pwd=${typeof input.postedWithinDays === 'number' ? input.postedWithinDays : ''}`,
     `ch=${channels}`,
     `lang=${normalizeSignatureField(input.targetLanguage, 40) || 'english'}`,
+    ...(fmt && fmt !== 'all' ? [`fmt=${fmt}`] : []),
     `lim=${typeof input.limit === 'number' ? input.limit : 100}`,
     `off=${typeof input.offset === 'number' ? input.offset : 0}`,
   ].join('|');

@@ -531,6 +531,8 @@ export interface ScrapeCreatorsFetchInit extends RequestInit {
   timeoutMs?: number;
   /** When true, a client-side deadline timeout aborts the request without placing the key on cooldown. */
   skipKeyCooldownOnTimeout?: boolean;
+  /** When true, a timeout fails fast without sequentially retrying across additional keys (ideal for parallel feed waves). */
+  noRetryOnTimeout?: boolean;
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   nowMs?: () => number;
@@ -1049,8 +1051,24 @@ export class ScrapeCreatorsKeyPool {
         this.lastFreshPullCheckMs === 0 ||
         nowMs - this.lastFreshPullCheckMs >= EXHAUSTED_DOPPLER_THROTTLE_MS;
 
+      const summaryBeforeDoppler = this.getSummary(undefined, nowMs);
       if (dopplerToken) {
-        if (this.inFlightDopplerSync) {
+        if (summaryBeforeDoppler.activeKeys > 0) {
+          // Healthy keys are already ready — refresh Doppler non-blockingly in the background
+          // so Try Fresh Pull starts scraping immediately with 0ms Doppler stall.
+          if (!this.inFlightDopplerSync && canRunFreshSync) {
+            this.lastFreshPullCheckMs = nowMs;
+            this.lastExhaustedDopplerCheckMs = nowMs;
+            void this.syncFromDoppler({
+              force: true,
+              resetExhausted: false,
+              verifyCredits: false,
+              env: targetEnv,
+              fetchImpl: fetchFn,
+              nowMs,
+            }).catch(() => undefined);
+          }
+        } else if (this.inFlightDopplerSync) {
           await this.inFlightDopplerSync;
         } else if (canRunFreshSync) {
           this.lastFreshPullCheckMs = nowMs;
@@ -1292,6 +1310,7 @@ export class ScrapeCreatorsKeyPool {
         const {
           timeoutMs: _omitTimeout,
           skipKeyCooldownOnTimeout: _omitSkipCooldown,
+          noRetryOnTimeout: _omitNoRetryOnTimeout,
           env: _omitEnv,
           fetchImpl: _omitFetch,
           nowMs: _omitNow,
@@ -1332,12 +1351,18 @@ export class ScrapeCreatorsKeyPool {
         const isTightCallerDeadline =
           timedOut &&
           (Boolean(init?.skipKeyCooldownOnTimeout) ||
+            Boolean(init?.noRetryOnTimeout) ||
             timeoutMs < DEFAULT_SCRAPECREATORS_TIMEOUT_MS);
 
-        // A tight caller-imposed deadline abort (e.g. search soft deadline) is NOT a broken or
-        // rate-limited API key. If no backup key exists (or caller explicitly opted out), keep the
-        // valid key active so video playback and subsequent pulls aren't locked out for 60s.
-        if (isTightCallerDeadline && (Boolean(init?.skipKeyCooldownOnTimeout) || !hasAnotherHealthyKey)) {
+        // A tight caller-imposed deadline abort (e.g. feed wave or search soft deadline) is NOT a broken or
+        // rate-limited API key. Fail fast without sequential multi-key timeout cascades so sibling wave queries
+        // return immediately and healthy keys remain active.
+        if (
+          isTightCallerDeadline &&
+          (Boolean(init?.skipKeyCooldownOnTimeout) ||
+            Boolean(init?.noRetryOnTimeout) ||
+            !hasAnotherHealthyKey)
+        ) {
           await cancelStaleTransientResponse();
           throw safeErr;
         }

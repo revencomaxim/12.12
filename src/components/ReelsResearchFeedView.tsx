@@ -2096,9 +2096,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           visibleCountRef.current + WINDOW_INCREMENT_STEP
         );
         setVisibleCount(nextVisible);
-        // Predictive prefetch: as soon as we reveal the final locally buffered cards,
-        // start pulling the next batch in the background so the user doesn't hit a spinner.
-        if (nextVisible >= reelsRef.current.length && canTriggerServerFetch) {
+        // Predictive prefetch: start pulling the next batch as soon as 1 window (<= 10 cards)
+        // of locally buffered cards remains, so scrolling stays smooth without hitting a bottom spinner.
+        const remainingHidden = reelsRef.current.length - nextVisible;
+        if (remainingHidden <= WINDOW_INCREMENT_STEP && canTriggerServerFetch) {
           void loadMore({ manual: false });
         }
         return;

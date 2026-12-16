@@ -84,6 +84,8 @@ import {
 import {
   normalizeReelAiBreakdown,
   type ReelAiBreakdown,
+  type VideoRadarFeedTimingMode,
+  type VideoRadarFeedTimings,
 } from '../types/reelsFeed.ts';
 import {
   buildForYouPersonalizationOrder,
@@ -135,6 +137,8 @@ export {
   buildForYouFeedCacheKey,
   normalizeRadarProfileScopeKey,
   type ReelAiBreakdown,
+  type VideoRadarFeedTimingMode,
+  type VideoRadarFeedTimings,
 };
 export type {
   ReelInteractionType,
@@ -163,6 +167,11 @@ export const DEFAULT_DISCOVERY_MIN_VIEWS = 25_000;
 export const DEFAULT_FEED_DISCOVERY_MIN_VIEWS = 10_000;
 export const DISCOVERY_TARGET_FILL_REELS = 12;
 export const DISCOVERY_FALLBACK_THRESHOLD = 8;
+export const CACHE_INSTANT_MIN_REELS = 6;
+export const BACKGROUND_PREWARM_THRESHOLD = 12;
+export const BACKGROUND_PREWARM_DEBOUNCE_MS = 45_000;
+export const FEED_SCRAPECREATORS_TIMEOUT_MS = 13_000;
+export const FEED_WAVE_TIME_BUDGET_MS = 10_000;
 export const MAX_DISCOVERY_API_CALLS_PER_BATCH = 4;
 export const MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH = 3;
 export const MIN_HIGH_REACH_CREATOR_FOLLOWERS = 10_000;
@@ -354,6 +363,11 @@ export interface ReelsServiceDependencies {
   scrapeTimeoutMs?: number;
   scrapeMaxAttempts?: number;
   skipKeyCooldownOnTimeout?: boolean;
+  scrapeNoRetryOnTimeout?: boolean;
+  waveBudgetMs?: number;
+  allowBackgroundPrewarmInTests?: boolean;
+  backgroundPrewarmDebounceMs?: number;
+  onBackgroundPrewarmScheduled?: (key: string) => void;
   universalSearchDeadlineMs?: number;
   thumbMirrorBudgetMs?: number;
   generateNicheKeywords?: (nicheLabel: string) => Promise<{
@@ -411,6 +425,22 @@ const creatorPaginationCursors = new Map<
 const nicheDiscoveryStateMemory = new Map<string, NicheSyncLogRow>();
 const impressionMemoryFallback = new Map<string, ReelImpressionRecord>();
 const recentUnseenRotationTriggers = new Map<string, number>();
+const inFlightBackgroundPrewarms = new Map<string, Promise<unknown>>();
+const recentBackgroundPrewarms = new Map<string, number>();
+
+export function getBackgroundPrewarmStatsForTests(): {
+  inFlightCount: number;
+  recentKeys: string[];
+  waitForAllInFlight: () => Promise<void>;
+} {
+  return {
+    inFlightCount: inFlightBackgroundPrewarms.size,
+    recentKeys: Array.from(recentBackgroundPrewarms.keys()),
+    waitForAllInFlight: async () => {
+      await Promise.allSettled(Array.from(inFlightBackgroundPrewarms.values()));
+    },
+  };
+}
 
 const FOR_YOU_FEED_CACHE_TTL_MS = 60_000; // 60 seconds
 const FOR_YOU_FEED_CACHE_MAX_ENTRIES = 200;
@@ -676,6 +706,8 @@ export function clearReelsServiceCachesForTests(): void {
   nicheDiscoveryStateMemory.clear();
   impressionMemoryFallback.clear();
   recentUnseenRotationTriggers.clear();
+  inFlightBackgroundPrewarms.clear();
+  recentBackgroundPrewarms.clear();
   forYouFeedCache.clear();
   lastProfileNicheSignatureMap.clear();
   scrapeCreatorsTelemetry.api_calls_made = 0;
@@ -2310,6 +2342,7 @@ async function fetchScrapeCreatorsJson(
         },
         timeoutMs,
         skipKeyCooldownOnTimeout: deps?.skipKeyCooldownOnTimeout,
+        noRetryOnTimeout: deps?.scrapeNoRetryOnTimeout,
         env,
         fetchImpl: deps?.fetchImpl,
       });
@@ -2654,14 +2687,23 @@ async function safeMergeUpsertReels(
     );
   }
 
-  const merged = incomingRows.map((inc) =>
-    mergeReelRow(existingMap.get(inc.shortcode.trim()), inc, opts)
-  );
+  const merged = incomingRows.map((inc) => {
+    const row = mergeReelRow(existingMap.get(inc.shortcode.trim()), inc, opts);
+    return {
+      ...row,
+      ...(inc.video_format ? { video_format: inc.video_format } : {}),
+      ...(inc.video_format_secondary
+        ? { video_format_secondary: inc.video_format_secondary }
+        : {}),
+    };
+  });
 
   let payload = merged.map((row) => {
     const clean = { ...(row as unknown as Record<string, unknown>) };
     delete clean.saved_from;
     delete clean.thumb_proxy_url;
+    delete clean.video_format;
+    delete clean.video_format_secondary;
     return clean;
   });
 
@@ -2696,8 +2738,49 @@ async function safeMergeUpsertReels(
 }
 
 /**
+ * Instant, zero-latency deterministic keyword & sub-tag builder (<1ms, 0 LLM calls).
+ * Used on every VideoRadar feed / load-more / batch-more hot path so feed requests never block on Vertex AI.
+ */
+export function buildDeterministicNicheKeywords(
+  nicheLabel: string
+): { keywords: string[]; subTags: string[] } {
+  const nicheKey = normalizeNicheKey(nicheLabel);
+  const cleanLabel = String(nicheLabel || '').trim();
+  const baseWords = cleanLabel
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
+
+  const candidates = cleanLabel
+    ? [
+        cleanLabel,
+        `${cleanLabel} tips`,
+        `${cleanLabel} breakdown`,
+        `${cleanLabel} mistakes`,
+        `${cleanLabel} workflow`,
+        ...baseWords.slice(0, 2),
+      ]
+    : baseWords;
+
+  const seenLower = new Set<string>();
+  const keywords: string[] = [];
+  for (const raw of candidates) {
+    const trimmed = raw.trim();
+    const lower = trimmed.toLowerCase();
+    if (!trimmed || seenLower.has(lower)) continue;
+    seenLower.add(lower);
+    keywords.push(trimmed);
+    if (keywords.length >= 5) break;
+  }
+
+  const subTags = unionDedupeTags(baseWords.slice(0, 4), [], nicheKey);
+  return { keywords, subTags };
+}
+
+/**
  * Generates niche search keywords & sub-tags using server-side Gemini (`gemini-4-hydrogen`),
  * with a crisp deterministic fallback if `GEMINI_API_KEY` is unavailable.
+ * NOTE: Never awaited on the VideoRadar feed / load-more / Discover hot path.
  */
 async function generateNicheKeywordsWithGemini(
   nicheLabel: string,
@@ -3190,6 +3273,7 @@ export interface HighViewDiscoveryBatchResult {
   rateLimited?: boolean;
   keyError?: string;
   activeFormatFilter: VideoRadarFormatFilter;
+  timings?: VideoRadarFeedTimings;
 }
 
 async function getNicheSyncLogWithMemory(
@@ -3264,10 +3348,18 @@ export async function runHighViewNicheDiscoveryBatch(
   params: HighViewDiscoveryBatchParams,
   deps?: ReelsServiceDependencies
 ): Promise<HighViewDiscoveryBatchResult> {
+  const batchStartPerf = performance.now();
   const supabase = requireSupabase(deps);
   const nowMs = (deps?.nowMs ?? Date.now)();
   const nowIso = new Date(nowMs).toISOString();
   const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+  const isLiveProductionRun = !deps?.skipBackgroundWorkers && !deps?.supabase;
+
+  let scrapeMs = 0;
+  let classifyMs = 0;
+  let dbMs = 0;
+  let wavesRun = 0;
+  let parallelCalls = 0;
 
   const rawLabel = String(params.nicheLabel || params.nicheKey || '').trim();
   const nicheKey = normalizeNicheKey(params.nicheKey || rawLabel);
@@ -3289,6 +3381,7 @@ export async function runHighViewNicheDiscoveryBatch(
       ? Math.round(params.targetFillReels)
       : DISCOVERY_TARGET_FILL_REELS;
 
+  const initDbStart = performance.now();
   const alreadyInNicheCodes = new Set<string>();
   const [existingLog] = await Promise.all([
     getNicheSyncLogWithMemory(supabase, nicheKey),
@@ -3315,8 +3408,9 @@ export async function runHighViewNicheDiscoveryBatch(
         })()
       : Promise.resolve(),
   ]);
+  dbMs += performance.now() - initDbStart;
 
-  // Resolve base keywords & sub-tags (reusing existing log keywords if available so batch-more / load-more costs 0 Gemini tokens)
+  // Resolve base keywords & sub-tags deterministically (<1ms, ZERO blocking Vertex AI LLM calls on feed hot path)
   let baseKeywords: string[] =
     existingLog?.generated_keywords && existingLog.generated_keywords.length > 0
       ? existingLog.generated_keywords.slice(0, 3)
@@ -3327,11 +3421,7 @@ export async function runHighViewNicheDiscoveryBatch(
   if (baseKeywords.length === 0) {
     const generated = deps?.generateNicheKeywords
       ? await deps.generateNicheKeywords(nicheLabel)
-      : await generateNicheKeywordsWithGemini(
-          nicheLabel,
-          deps?.env ?? process.env,
-          params.dnaEnvelopeBlock
-        );
+      : buildDeterministicNicheKeywords(nicheLabel);
     baseKeywords = generated.keywords.slice(0, 3);
     subTags = generated.subTags;
   }
@@ -3614,6 +3704,32 @@ export async function runHighViewNicheDiscoveryBatch(
     return null;
   };
 
+  const feedScrapeDeps: ReelsServiceDependencies = {
+    ...deps,
+    scrapeTimeoutMs:
+      typeof deps?.scrapeTimeoutMs === 'number' &&
+      Number.isFinite(deps.scrapeTimeoutMs) &&
+      deps.scrapeTimeoutMs > 0
+        ? deps.scrapeTimeoutMs
+        : FEED_SCRAPECREATORS_TIMEOUT_MS,
+    skipKeyCooldownOnTimeout: deps?.skipKeyCooldownOnTimeout ?? true,
+    scrapeNoRetryOnTimeout: deps?.scrapeNoRetryOnTimeout ?? true,
+    scrapeMaxAttempts:
+      typeof deps?.scrapeMaxAttempts === 'number' && deps.scrapeMaxAttempts >= 1
+        ? deps.scrapeMaxAttempts
+        : 1,
+  };
+  const cacheMaxAgeParam = params.freshPull ? '' : '&cache_max_age=7d';
+  const trendingEndpointPath = params.freshPull
+    ? '/v1/instagram/reels/trending'
+    : '/v1/instagram/reels/trending?cache_max_age=7d';
+  const waveBudgetMs =
+    typeof deps?.waveBudgetMs === 'number' &&
+    Number.isFinite(deps.waveBudgetMs) &&
+    deps.waveBudgetMs > 0
+      ? deps.waveBudgetMs
+      : FEED_WAVE_TIME_BUDGET_MS;
+
   const rawAudioHarvestItems: Record<string, unknown>[] = [];
   let batchKeyError:
     | AllScrapeCreatorsKeysExhaustedError
@@ -3629,68 +3745,121 @@ export async function runHighViewNicheDiscoveryBatch(
     !params.freshPull &&
     (!Number.isFinite(trendingSkipUntil) || trendingSkipUntil <= nowMs);
 
-  if (shouldAttemptTrending && !batchKeyError && apiCallsUsed < maxApiCalls) {
-    apiCallsUsed += 1;
-    queriesTriedList.push('trending');
-    try {
-      const trendingPayload = await fetchScrapeCreatorsJson(
-        '/v1/instagram/reels/trending?cache_max_age=7d',
-        deps
+  const queriesTriedInThisBatch = new Set<string>();
+  const lastQueryAttemptedKey = '__last_v2_query_page';
+  const lastAttemptedVal = queryCursors[lastQueryAttemptedKey] || '';
+  let lastSearchDuplicateRatio = 0;
+
+  const pickNextV2Slot = (
+    excludeQueriesLower: Set<string>
+  ): { query: string; page: number; rotatedToFreshQuery: boolean; v2PageKey: string } | null => {
+    const legacyPageMode =
+      !isDiscoverBatch &&
+      !params.perspective &&
+      !params.creatorDna &&
+      selectedFormat === 'all' &&
+      baseKeywords.length > 0 &&
+      typeof params.page === 'number' &&
+      params.page >= 2 &&
+      !params.freshPull &&
+      lastSearchDuplicateRatio < 0.65;
+
+    let picked: { query: string; page: number; rotatedToFreshQuery: boolean; v2PageKey: string };
+    if (legacyPageMode) {
+      const legacyPool = Array.from(
+        new Set([...baseKeywords, ...suggestedTermsList, nicheLabel].filter(Boolean))
       );
-      rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(trendingPayload));
-      const parsedTrending = parseScrapeCreatorsUserReelsPayload(trendingPayload, '', {
-        strictVideoOnly: true,
+      const legacyQuery =
+        legacyPool.find((q) => !excludeQueriesLower.has(q.toLowerCase())) || legacyPool[0];
+      if (!legacyQuery) return null;
+      const legacyKey = `v2_page:${legacyQuery.toLowerCase()}`;
+      const storedLegacyPage = Number.parseInt(String(queryCursors[legacyKey] || '0'), 10);
+      const legacyNextPage = Math.min(
+        11,
+        Math.max(
+          Number.isFinite(storedLegacyPage) && storedLegacyPage > 0 ? storedLegacyPage + 1 : 1,
+          params.page || 1
+        )
+      );
+      picked = {
+        query: legacyQuery,
+        page: legacyNextPage,
+        rotatedToFreshQuery: false,
+        v2PageKey: legacyKey,
+      };
+    } else {
+      const candidateMatrix =
+        queryMatrixPlan.length > 0
+          ? queryMatrixPlan
+          : [...suggestedTermsList, ...baseKeywords, nicheLabel];
+      const unattemptedMatrix = candidateMatrix.filter(
+        (q) => !excludeQueriesLower.has(q.toLowerCase())
+      );
+      if (unattemptedMatrix.length === 0 && excludeQueriesLower.size > 0) {
+        return null;
+      }
+      const activeMatrix = unattemptedMatrix.length > 0 ? unattemptedMatrix : candidateMatrix;
+      if (activeMatrix.length === 0) return null;
+
+      picked = pickNextMatrixQueryAndPage({
+        matrix: activeMatrix,
+        queryCursors,
+        usedQueries: usedQueriesSet,
+        requestedPage: params.page,
+        maxPagesPerQuery: 3,
+        lastDuplicateRatio: lastSearchDuplicateRatio,
       });
-      let addedFromTrending = 0;
-      for (const item of parsedTrending) {
-        if (addQualifyingReel(item, 'discover_trending', 'niche_trend')) {
-          addedFromTrending += 1;
+
+      // On freshPull, never repeat the exact same (query, page) that ran on the immediately preceding request
+      const attemptSig = `${picked.query.toLowerCase()}#${picked.page}`;
+      if (params.freshPull && lastAttemptedVal === attemptSig && activeMatrix.length > 1) {
+        const alternate = activeMatrix.find((q) => q.toLowerCase() !== picked.query.toLowerCase());
+        if (alternate) {
+          const altKey = `v2_page:${alternate.toLowerCase()}`;
+          const altStored = Number.parseInt(String(queryCursors[altKey] || '0'), 10);
+          const altNext =
+            Number.isFinite(altStored) && altStored > 0 && altStored < 11 ? altStored + 1 : 1;
+          picked = {
+            query: alternate,
+            page: altNext,
+            rotatedToFreshQuery: altNext === 1,
+            v2PageKey: altKey,
+          };
         }
       }
-      if (addedFromTrending < 4) {
-        queryCursors.__trending_skip_until = String(nowMs + 10 * 60 * 1000);
-      } else {
-        delete queryCursors.__trending_skip_until;
-      }
-    } catch (err) {
-      if (isScrapeCreatorsKeyOrConfigError(err)) {
-        batchKeyError = err;
-      } else {
-        queryCursors.__trending_skip_until = String(nowMs + 10 * 60 * 1000);
-        console.warn(
-          '[DiscoverTrending] /v1/instagram/reels/trending unavailable — falling back to cross-niche search pool:',
-          err instanceof Error ? err.message : err
-        );
-      }
     }
-  }
+
+    if (picked.page > 11) return null;
+    return picked;
+  };
 
   // Run one Popular Search API call (`/v1/instagram/search/popular`)
-  const executePopularSearchStep = async (): Promise<boolean> => {
-    if (batchKeyError || apiCallsUsed >= maxApiCalls) return false;
-    const nextQ = pickNextPopularQuery();
+  const executePopularSearchStep = async (
+    preselected?: { query: string; cursor: string | null }
+  ): Promise<boolean> => {
+    if (!preselected && (batchKeyError || apiCallsUsed >= maxApiCalls)) return false;
+    const nextQ = preselected ?? pickNextPopularQuery();
     if (!nextQ) return false;
 
-    // ScrapeCreators binds each pagination cursor strictly to the exact query string (case-sensitive).
-    // Always send the canonical trimmed lowercase string so Page 1 and Page 2+ match `queryCursors[qLower]`.
     const canonicalQuery = nextQ.query.trim().toLowerCase();
     const qLower = canonicalQuery;
-    const runPopularRequest = async (cursor: string | null): Promise<boolean> => {
+    const runPopularRequest = async (cursor: string | null, countApiCall: boolean): Promise<boolean> => {
       const cursorParam = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
-      apiCallsUsed += 1;
+      if (countApiCall) {
+        apiCallsUsed += 1;
+        queriesTriedList.push(`popular:${canonicalQuery}`);
+      }
       usedPopularSearch = true;
-      queriesTriedList.push(`popular:${canonicalQuery}`);
 
       const payload = await fetchScrapeCreatorsJson(
-        `/v1/instagram/search/popular?query=${encodeURIComponent(canonicalQuery)}&cache_max_age=7d${cursorParam}`,
-        deps
+        `/v1/instagram/search/popular?query=${encodeURIComponent(canonicalQuery)}${cacheMaxAgeParam}${cursorParam}`,
+        feedScrapeDeps
       );
       rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(payload));
       const parsedPop = parseScrapeCreatorsPopularSearchPayload(payload);
 
       discardedLowViewCount += parsedPop.zeroViewStubCount;
 
-      // Save or clear cursor & mark used_queries so we never repeat exhausted terms
       if (
         parsedPop.cursor &&
         parsedPop.cursor !== cursor &&
@@ -3700,10 +3869,8 @@ export async function runHighViewNicheDiscoveryBatch(
       } else {
         delete queryCursors[qLower];
       }
-      // Always record the query in used_queries once queried so fresh suggested_terms are prioritized
       usedQueriesSet.add(qLower);
 
-      // Harvest suggested_terms (never repeating terms in used_queries)
       for (const term of parsedPop.suggestedTerms) {
         const termLower = term.toLowerCase();
         if (usedQueriesSet.has(termLower)) continue;
@@ -3712,13 +3879,10 @@ export async function runHighViewNicheDiscoveryBatch(
         }
       }
 
-      // Outcome 2: Queue any creator whose Popular Search post had views <= 0 into `creatorsToSync`
-      // (never saving the 0-view stub row)
       for (const zeroLead of parsedPop.zeroViewCreators) {
         enqueueZeroViewCreator(zeroLead);
       }
 
-      // Harvest high-reach creators from Popular Search (`followersCount >= 10000` or `topViews >= effectiveMinViews`)
       for (const cand of parsedPop.creatorCandidates) {
         if (
           cand.followersCount >= MIN_HIGH_REACH_CREATOR_FOLLOWERS ||
@@ -3728,7 +3892,6 @@ export async function runHighViewNicheDiscoveryBatch(
         }
       }
 
-      // Apply Pre-Upload Gatekeeper (`views > 0 && views >= effectiveMinViews`) to every returned Reel
       for (const reelItem of parsedPop.reels) {
         addQualifyingReel(reelItem, nextQ.query, 'niche_trend');
       }
@@ -3736,10 +3899,10 @@ export async function runHighViewNicheDiscoveryBatch(
     };
 
     try {
-      return await runPopularRequest(nextQ.cursor);
+      return await runPopularRequest(nextQ.cursor, !preselected);
     } catch (err) {
       if (isScrapeCreatorsKeyOrConfigError(err)) {
-        batchKeyError = err;
+        if (!batchKeyError) batchKeyError = err;
         return false;
       }
       delete queryCursors[qLower];
@@ -3751,14 +3914,13 @@ export async function runHighViewNicheDiscoveryBatch(
           lowerErr.includes('invalid cursor') ||
           lowerErr.includes('expired cursor'));
 
-      // Self-heal legacy/stale cursors already stored in `niche_sync_log.query_cursors` by retrying once without cursor
       if (isCursorMismatch) {
         if (apiCallsUsed < maxApiCalls) {
           try {
-            return await runPopularRequest(null);
+            return await runPopularRequest(null, true);
           } catch (retryErr) {
             if (isScrapeCreatorsKeyOrConfigError(retryErr)) {
-              batchKeyError = retryErr;
+              if (!batchKeyError) batchKeyError = retryErr;
               return false;
             }
             delete queryCursors[qLower];
@@ -3796,38 +3958,47 @@ export async function runHighViewNicheDiscoveryBatch(
   // Outcome 2: Sync a queued 0-view Popular Search creator lead via
   // `GET /v1/instagram/user/reels?user_id=${id}&require_play_counts=true`
   // (falling back to `handle=${username}&require_play_counts=true`)
-  const executeZeroViewCreatorSyncStep = async (): Promise<boolean> => {
+  const executeZeroViewCreatorSyncStep = async (
+    preselectedLead?: { userId: string; handle: string }
+  ): Promise<boolean> => {
     if (
-      batchKeyError ||
-      apiCallsUsed >= maxApiCalls ||
-      zeroViewCreatorsSynced >= MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH
+      !preselectedLead &&
+      (batchKeyError ||
+        apiCallsUsed >= maxApiCalls ||
+        zeroViewCreatorsSynced >= MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH)
     ) {
       return false;
     }
-    const nextLead = creatorsToSync.shift();
+    const nextLead = preselectedLead ?? creatorsToSync.shift();
     if (!nextLead) return false;
 
     if (nextLead.handle) syncedHandlesSet.add(nextLead.handle);
     if (nextLead.userId) syncedUserIdsSet.add(nextLead.userId);
-    zeroViewCreatorsSynced += 1;
+    if (!preselectedLead) {
+      zeroViewCreatorsSynced += 1;
+    }
 
     let creatorReels: ParsedScrapeCreatorsReel[] = [];
     let primarySucceeded = false;
+    let usedReservedSlot = Boolean(preselectedLead);
 
-    if (nextLead.userId && apiCallsUsed < maxApiCalls) {
-      apiCallsUsed += 1;
+    if (nextLead.userId && (usedReservedSlot || apiCallsUsed < maxApiCalls)) {
+      if (!usedReservedSlot) {
+        apiCallsUsed += 1;
+      }
+      usedReservedSlot = false;
       usedCreatorSnowball = true;
       try {
         const reelsPayloadById = await fetchScrapeCreatorsJson(
-          `/v1/instagram/user/reels?user_id=${encodeURIComponent(nextLead.userId)}&require_play_counts=true&cache_max_age=7d`,
-          deps
+          `/v1/instagram/user/reels?user_id=${encodeURIComponent(nextLead.userId)}&require_play_counts=true${cacheMaxAgeParam}`,
+          feedScrapeDeps
         );
         rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(reelsPayloadById));
         creatorReels = parseScrapeCreatorsUserReelsPayload(reelsPayloadById, nextLead.handle);
         primarySucceeded = creatorReels.length > 0;
       } catch (err) {
         if (isScrapeCreatorsKeyOrConfigError(err)) {
-          batchKeyError = err;
+          if (!batchKeyError) batchKeyError = err;
           return false;
         }
         console.warn(
@@ -3837,19 +4008,21 @@ export async function runHighViewNicheDiscoveryBatch(
       }
     }
 
-    if (!primarySucceeded && nextLead.handle && apiCallsUsed < maxApiCalls) {
-      apiCallsUsed += 1;
+    if (!primarySucceeded && nextLead.handle && (usedReservedSlot || apiCallsUsed < maxApiCalls)) {
+      if (!usedReservedSlot) {
+        apiCallsUsed += 1;
+      }
       usedCreatorSnowball = true;
       try {
         const reelsPayloadByHandle = await fetchScrapeCreatorsJson(
-          `/v1/instagram/user/reels?handle=${encodeURIComponent(nextLead.handle)}&require_play_counts=true&cache_max_age=7d`,
-          deps
+          `/v1/instagram/user/reels?handle=${encodeURIComponent(nextLead.handle)}&require_play_counts=true${cacheMaxAgeParam}`,
+          feedScrapeDeps
         );
         rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(reelsPayloadByHandle));
         creatorReels = parseScrapeCreatorsUserReelsPayload(reelsPayloadByHandle, nextLead.handle);
       } catch (err) {
         if (isScrapeCreatorsKeyOrConfigError(err)) {
-          batchKeyError = err;
+          if (!batchKeyError) batchKeyError = err;
           return false;
         }
         console.warn(
@@ -3905,15 +4078,12 @@ export async function runHighViewNicheDiscoveryBatch(
   const executeCreatorSnowballStep = async (): Promise<boolean> => {
     if (batchKeyError || apiCallsUsed >= maxApiCalls) return false;
 
-    // If no high-reach creators are queued yet, discover via `/v1/instagram/search/profiles`
     if (snowballQueue.length === 0 && !profileSearchAttempted && apiCallsUsed < maxApiCalls) {
       profileSearchAttempted = true;
       const primaryProfileQuery = (baseKeywords[0] || nicheLabel || '').trim();
       const candidateProfileQueries: string[] = [];
       if (primaryProfileQuery) {
         candidateProfileQueries.push(primaryProfileQuery);
-        // Multi-word topic phrases (e.g. "viral marketing hooks") rarely match Instagram usernames;
-        // prepare one concise fallback term (nicheLabel or strongest token) if the primary returns 0 profiles.
         const fallbackCandidates = [
           nicheLabel?.trim() || '',
           ...primaryProfileQuery
@@ -3937,8 +4107,6 @@ export async function runHighViewNicheDiscoveryBatch(
 
       for (const profileQuery of candidateProfileQueries) {
         if (batchKeyError || snowballQueue.length > 0 || apiCallsUsed >= maxApiCalls) break;
-        // Never burn the last remaining API call on a secondary profile query when we still have
-        // fewer than DISCOVERY_FALLBACK_THRESHOLD reels and need the fallback slot for v2 reels search.
         if (
           candidateProfileQueries.indexOf(profileQuery) > 0 &&
           qualifyingByCode.size < DISCOVERY_FALLBACK_THRESHOLD &&
@@ -3949,8 +4117,8 @@ export async function runHighViewNicheDiscoveryBatch(
         apiCallsUsed += 1;
         try {
           const profileSearchPayload = await fetchScrapeCreatorsJson(
-            `/v1/instagram/search/profiles?query=${encodeURIComponent(profileQuery)}&cache_max_age=7d`,
-            deps
+            `/v1/instagram/search/profiles?query=${encodeURIComponent(profileQuery)}${cacheMaxAgeParam}`,
+            feedScrapeDeps
           );
           const foundHandles = parseScrapeCreatorsProfileSearchPayload(
             profileSearchPayload,
@@ -3962,7 +4130,7 @@ export async function runHighViewNicheDiscoveryBatch(
           }
         } catch (err) {
           if (isScrapeCreatorsKeyOrConfigError(err)) {
-            batchKeyError = err;
+            if (!batchKeyError) batchKeyError = err;
             return false;
           }
           const errMsg = err instanceof Error ? err.message : String(err);
@@ -3986,15 +4154,14 @@ export async function runHighViewNicheDiscoveryBatch(
 
     try {
       const reelsPayload = await fetchScrapeCreatorsJson(
-        `/v1/instagram/user/reels?handle=${encodeURIComponent(nextHandle)}&require_play_counts=true&cache_max_age=7d`,
-        deps
+        `/v1/instagram/user/reels?handle=${encodeURIComponent(nextHandle)}&require_play_counts=true${cacheMaxAgeParam}`,
+        feedScrapeDeps
       );
       rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(reelsPayload));
       const creatorReels = parseScrapeCreatorsUserReelsPayload(reelsPayload, nextHandle);
       const medianViews = computeMedianViews(creatorReels.map((r) => r.views));
       const topCreatorViews = creatorReels.reduce((max, r) => Math.max(max, r.views || 0), 0);
 
-      // Verify creator has real reach (top Reels >= effectiveMinViews or >= 10K)
       const isTopPerformingCreator =
         topCreatorViews >= Math.max(effectiveMinViews, MIN_HIGH_REACH_CREATOR_FOLLOWERS);
 
@@ -4020,8 +4187,6 @@ export async function runHighViewNicheDiscoveryBatch(
         });
       }
 
-      // Pull `related_accounts` from `/v1/instagram/profile` for top-performing niche creators
-      // so future batches automatically expand into peer accounts inside the exact same niche
       if (
         isTopPerformingCreator &&
         apiCallsUsed < maxApiCalls &&
@@ -4030,8 +4195,8 @@ export async function runHighViewNicheDiscoveryBatch(
         apiCallsUsed += 1;
         try {
           const profilePayload = await fetchScrapeCreatorsJson(
-            `/v1/instagram/profile?handle=${encodeURIComponent(nextHandle)}&cache_max_age=7d`,
-            deps
+            `/v1/instagram/profile?handle=${encodeURIComponent(nextHandle)}${cacheMaxAgeParam}`,
+            feedScrapeDeps
           );
           const parsedProfile = parseScrapeCreatorsProfilePayload(profilePayload, nextHandle);
           if (parsedProfile.followersCount > 0) {
@@ -4047,7 +4212,7 @@ export async function runHighViewNicheDiscoveryBatch(
           }
         } catch (err) {
           if (isScrapeCreatorsKeyOrConfigError(err)) {
-            batchKeyError = err;
+            if (!batchKeyError) batchKeyError = err;
             return addedFromCreator > 0;
           }
           console.warn(
@@ -4060,7 +4225,7 @@ export async function runHighViewNicheDiscoveryBatch(
       return addedFromCreator > 0 || isTopPerformingCreator;
     } catch (err) {
       if (isScrapeCreatorsKeyOrConfigError(err)) {
-        batchKeyError = err;
+        if (!batchKeyError) batchKeyError = err;
         return false;
       }
       console.warn(
@@ -4071,188 +4236,20 @@ export async function runHighViewNicheDiscoveryBatch(
     }
   };
 
-  // =========================================================================
-  // STEP 1 (Primary): Instagram Native Popular Search (`/v1/instagram/search/popular`)
-  // =========================================================================
-  if (!batchKeyError && postFilteredMatchCount < targetFill && apiCallsUsed < maxApiCalls) {
-    await executePopularSearchStep();
-  }
-
-  // Immediately convert up to 2–3 queued 0-view Popular Search creator leads into
-  // verified creator Reel syncs (`/v1/instagram/user/reels?user_id=...&require_play_counts=true`)
-  // Run up to 2 leads concurrently when budget permits to cut sequential latency in half.
-  while (
-    !batchKeyError &&
-    postFilteredMatchCount < targetFill &&
-    creatorsToSync.length > 0 &&
-    zeroViewCreatorsSynced < MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH &&
-    apiCallsUsed < maxApiCalls
-  ) {
-    const remainingLeadSlots = Math.min(
-      2,
-      creatorsToSync.length,
-      MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH - zeroViewCreatorsSynced,
-      maxApiCalls - apiCallsUsed
-    );
-    if (remainingLeadSlots > 1) {
-      await Promise.all(
-        Array.from({ length: remainingLeadSlots }, () => executeZeroViewCreatorSyncStep())
-      );
-    } else {
-      await executeZeroViewCreatorSyncStep();
-    }
-  }
-
-  // =========================================================================
-  // STEP 2 (Target Fill Loop): Advance through Popular Search cursors / suggested_terms
-  // and High-Reach Creator Snowballing (skipped on Discover/Format-Filter in favor of
-  // multi-query `/v2/instagram/reels/search` rotation so caption-steered queries fill fast)
-  // =========================================================================
-  while (
-    !batchKeyError &&
-    !isDiscoverBatch &&
-    selectedFormat === 'all' &&
-    postFilteredMatchCount < targetFill &&
-    apiCallsUsed < maxApiCalls
-  ) {
-    // If any 0-view Popular Search creator leads are queued, sync them first
-    if (
-      creatorsToSync.length > 0 &&
-      zeroViewCreatorsSynced < MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH
-    ) {
-      await executeZeroViewCreatorSyncStep();
-      if (batchKeyError || postFilteredMatchCount >= targetFill || apiCallsUsed >= maxApiCalls) break;
-      continue;
-    }
-
-    // Reserve the final API call for `/v2/instagram/reels/search` fallback if we still have < 8 matching Reels
-    const shouldReserveForFallback =
-      postFilteredMatchCount < DISCOVERY_FALLBACK_THRESHOLD &&
-      apiCallsUsed === maxApiCalls - 1 &&
-      usedPopularSearch &&
-      (usedCreatorSnowball || (profileSearchAttempted && snowballQueue.length === 0));
-    if (shouldReserveForFallback) {
-      break;
-    }
-
-    if (snowballQueue.length > 0 || !profileSearchAttempted) {
-      const snowballed = await executeCreatorSnowballStep();
-      if (batchKeyError || postFilteredMatchCount >= targetFill || apiCallsUsed >= maxApiCalls) break;
-      if (snowballed) continue;
-    }
-
-    if (postFilteredMatchCount < DISCOVERY_FALLBACK_THRESHOLD && apiCallsUsed >= maxApiCalls - 1) {
-      break;
-    }
-
-    const advancedPopular = await executePopularSearchStep();
-    if (batchKeyError) break;
-    if (!advancedPopular && snowballQueue.length === 0 && creatorsToSync.length === 0) {
-      break;
-    }
-  }
-
-  // =========================================================================
-  // STEP 3 (Multi-Query Batch Filling): `/v2/instagram/reels/search`
-  // Rotates automatically to the next untried query/page in the planner whenever
-  // post-filtered matching yield is low, up to `maxApiCalls` (3–4 calls/request),
-  // strictly respecting ScrapeCreators' `page` 1..11 cap.
-  // =========================================================================
-  let lastSearchDuplicateRatio = 0;
-  const queriesTriedInThisBatch = new Set<string>();
-  const lastQueryAttemptedKey = '__last_v2_query_page';
-  const lastAttemptedVal = queryCursors[lastQueryAttemptedKey] || '';
-
-  while (
-    !batchKeyError &&
-    postFilteredMatchCount < targetFill &&
-    apiCallsUsed < maxApiCalls
-  ) {
-    const legacyPageMode =
-      !isDiscoverBatch &&
-      !params.perspective &&
-      !params.creatorDna &&
-      selectedFormat === 'all' &&
-      baseKeywords.length > 0 &&
-      typeof params.page === 'number' &&
-      params.page >= 2 &&
-      !params.freshPull &&
-      lastSearchDuplicateRatio < 0.65;
-
-    let picked: { query: string; page: number; rotatedToFreshQuery: boolean; v2PageKey: string };
-    if (legacyPageMode) {
-      const legacyPool = Array.from(
-        new Set([...baseKeywords, ...suggestedTermsList, nicheLabel].filter(Boolean))
-      );
-      const legacyQuery =
-        legacyPool.find((q) => !queriesTriedInThisBatch.has(q.toLowerCase())) || legacyPool[0];
-      const legacyKey = `v2_page:${legacyQuery.toLowerCase()}`;
-      const storedLegacyPage = Number.parseInt(String(queryCursors[legacyKey] || '0'), 10);
-      const legacyNextPage = Math.min(
-        11,
-        Math.max(Number.isFinite(storedLegacyPage) && storedLegacyPage > 0 ? storedLegacyPage + 1 : 1, params.page || 1)
-      );
-      picked = {
-        query: legacyQuery,
-        page: legacyNextPage,
-        rotatedToFreshQuery: false,
-        v2PageKey: legacyKey,
-      };
-    } else {
-      const candidateMatrix =
-        queryMatrixPlan.length > 0
-          ? queryMatrixPlan
-          : [...suggestedTermsList, ...baseKeywords, nicheLabel];
-      const unattemptedMatrix = candidateMatrix.filter(
-        (q) => !queriesTriedInThisBatch.has(q.toLowerCase())
-      );
-      const activeMatrix = unattemptedMatrix.length > 0 ? unattemptedMatrix : candidateMatrix;
-
-      picked = pickNextMatrixQueryAndPage({
-        matrix: activeMatrix,
-        queryCursors,
-        usedQueries: usedQueriesSet,
-        requestedPage: params.page,
-        maxPagesPerQuery: 3,
-        lastDuplicateRatio: lastSearchDuplicateRatio,
-      });
-
-      // On freshPull, never repeat the exact same (query, page) that ran on the immediately preceding request
-      const attemptSig = `${picked.query.toLowerCase()}#${picked.page}`;
-      if (params.freshPull && lastAttemptedVal === attemptSig && activeMatrix.length > 1) {
-        const alternate = activeMatrix.find((q) => q.toLowerCase() !== picked.query.toLowerCase());
-        if (alternate) {
-          const altKey = `v2_page:${alternate.toLowerCase()}`;
-          const altStored = Number.parseInt(String(queryCursors[altKey] || '0'), 10);
-          const altNext = Number.isFinite(altStored) && altStored > 0 && altStored < 11 ? altStored + 1 : 1;
-          picked = {
-            query: alternate,
-            page: altNext,
-            rotatedToFreshQuery: altNext === 1,
-            v2PageKey: altKey,
-          };
-        }
-      }
-    }
-
-    const fallbackQuery = picked.query;
-    const nextFallbackPage = picked.page;
-    const v2PageKey = picked.v2PageKey;
-
-    if (nextFallbackPage > 11) {
-      break;
-    }
-
-    apiCallsUsed += 1;
+  // Run a single `/v2/instagram/reels/search` task (used inside parallel Wave 1 / Wave 2)
+  const executeV2SearchTask = async (slot: {
+    query: string;
+    page: number;
+    v2PageKey: string;
+  }): Promise<void> => {
+    const { query: fallbackQuery, page: nextFallbackPage, v2PageKey } = slot;
     usedFallbackSearch = true;
-    queriesTriedInThisBatch.add(fallbackQuery.toLowerCase());
-    queriesTriedList.push(`v2:${fallbackQuery}#p${nextFallbackPage}`);
     queryCursors[lastQueryAttemptedKey] = `${fallbackQuery.toLowerCase()}#${nextFallbackPage}`;
 
     try {
       const fallbackPayload = await fetchScrapeCreatorsJson(
-        `/v2/instagram/reels/search?query=${encodeURIComponent(fallbackQuery)}&page=${nextFallbackPage}&cache_max_age=7d`,
-        deps
+        `/v2/instagram/reels/search?query=${encodeURIComponent(fallbackQuery)}&page=${nextFallbackPage}${cacheMaxAgeParam}`,
+        feedScrapeDeps
       );
       rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(fallbackPayload));
       const parsedFallback = parseScrapeCreatorsUserReelsPayload(fallbackPayload, '', {
@@ -4268,19 +4265,17 @@ export async function runHighViewNicheDiscoveryBatch(
         }
       }
       if (parsedFallback.length === 0) {
-        // Exhaust this query's v2 pages and force immediate rotation to next untried query
         queryCursors[v2PageKey] = '11';
         lastSearchDuplicateRatio = 1;
       } else if (matchedFromThisCall < 4) {
-        // Too few post-filtered matches from this query — force rotation to next untried query
         lastSearchDuplicateRatio = 0.85;
       } else {
         lastSearchDuplicateRatio = 1 - matchedFromThisCall / parsedFallback.length;
       }
     } catch (err) {
       if (isScrapeCreatorsKeyOrConfigError(err)) {
-        batchKeyError = err;
-        break;
+        if (!batchKeyError) batchKeyError = err;
+        return;
       }
       console.warn(
         `[ReelsDiscoveryFallback] Fallback /v2/instagram/reels/search warning for "${fallbackQuery}":`,
@@ -4289,7 +4284,261 @@ export async function runHighViewNicheDiscoveryBatch(
       usedQueriesSet.add(fallbackQuery.toLowerCase());
       lastSearchDuplicateRatio = 1;
     }
+  };
+
+  // =========================================================================
+  // PARALLEL WAVE ENGINE (For You, Discover, Format Filter, Try Fresh Pull)
+  // Wave 1: up to 3 distinct queries in parallel via Promise.allSettled
+  // Wave 2: up to 2 queries ONLY if Wave 1 < targetFill AND keys healthy AND elapsed < waveBudgetMs
+  // =========================================================================
+  const scrapeStartPerf = performance.now();
+  const useParallelWaves =
+    isDiscoverBatch ||
+    params.perspective === 'for_you' ||
+    selectedFormat !== 'all' ||
+    Boolean(params.freshPull);
+
+  if (useParallelWaves) {
+    type ParallelWaveTask =
+      | { kind: 'trending' }
+      | { kind: 'popular'; query: string; cursor: string | null }
+      | { kind: 'v2'; query: string; page: number; v2PageKey: string }
+      | { kind: 'zero_view_lead'; lead: { userId: string; handle: string } };
+
+    const runWave = async (tasks: ParallelWaveTask[]): Promise<void> => {
+      if (tasks.length === 0) return;
+      wavesRun += 1;
+      parallelCalls += tasks.length;
+      await Promise.allSettled(
+        tasks.map(async (task) => {
+          if (task.kind === 'trending') {
+            try {
+              const trendingPayload = await fetchScrapeCreatorsJson(
+                trendingEndpointPath,
+                feedScrapeDeps
+              );
+              rawAudioHarvestItems.push(
+                ...extractRawItemsFromScrapeCreatorsPayload(trendingPayload)
+              );
+              const parsedTrending = parseScrapeCreatorsUserReelsPayload(trendingPayload, '', {
+                strictVideoOnly: true,
+              });
+              let addedFromTrending = 0;
+              for (const item of parsedTrending) {
+                if (addQualifyingReel(item, 'discover_trending', 'niche_trend')) {
+                  addedFromTrending += 1;
+                }
+              }
+              if (addedFromTrending < 4) {
+                queryCursors.__trending_skip_until = String(nowMs + 10 * 60 * 1000);
+              } else {
+                delete queryCursors.__trending_skip_until;
+              }
+            } catch (err) {
+              if (isScrapeCreatorsKeyOrConfigError(err)) {
+                if (!batchKeyError) batchKeyError = err;
+              } else {
+                queryCursors.__trending_skip_until = String(nowMs + 10 * 60 * 1000);
+                console.warn(
+                  '[DiscoverTrending] /v1/instagram/reels/trending unavailable — falling back to cross-niche search pool:',
+                  err instanceof Error ? err.message : err
+                );
+              }
+            }
+            return;
+          }
+          if (task.kind === 'popular') {
+            await executePopularSearchStep({ query: task.query, cursor: task.cursor });
+            return;
+          }
+          if (task.kind === 'v2') {
+            await executeV2SearchTask(task);
+            return;
+          }
+          if (task.kind === 'zero_view_lead') {
+            await executeZeroViewCreatorSyncStep(task.lead);
+          }
+        })
+      );
+    };
+
+    // Wave 1: schedule up to 3 distinct queries in parallel
+    const wave1Limit = Math.min(3, maxApiCalls - apiCallsUsed);
+    const wave1Tasks: ParallelWaveTask[] = [];
+    const scheduledLower = new Set<string>();
+
+    if (shouldAttemptTrending && wave1Tasks.length < wave1Limit) {
+      apiCallsUsed += 1;
+      queriesTriedList.push('trending');
+      wave1Tasks.push({ kind: 'trending' });
+    }
+
+    if (wave1Tasks.length < wave1Limit) {
+      const popQ = pickNextPopularQuery();
+      if (popQ) {
+        const qLower = popQ.query.trim().toLowerCase();
+        apiCallsUsed += 1;
+        queriesTriedList.push(`popular:${qLower}`);
+        scheduledLower.add(qLower);
+        queriesTriedInThisBatch.add(qLower);
+        usedQueriesSet.add(qLower);
+        wave1Tasks.push({ kind: 'popular', query: popQ.query, cursor: popQ.cursor });
+      }
+    }
+
+    while (wave1Tasks.length < wave1Limit) {
+      const slot = pickNextV2Slot(scheduledLower);
+      if (!slot) break;
+      const qLower = slot.query.toLowerCase();
+      apiCallsUsed += 1;
+      scheduledLower.add(qLower);
+      queriesTriedInThisBatch.add(qLower);
+      queriesTriedList.push(`v2:${slot.query}#p${slot.page}`);
+      wave1Tasks.push({ kind: 'v2', ...slot });
+    }
+
+    await runWave(wave1Tasks);
+
+    // Wave 2: ONLY trigger 1-2 queries if Wave 1 returned fewer than targetFill,
+    // keys are still healthy (!batchKeyError), call budget remains, AND elapsed time < waveBudgetMs (~10s).
+    const elapsedAfterWave1 = performance.now() - scrapeStartPerf;
+    if (
+      !batchKeyError &&
+      postFilteredMatchCount < targetFill &&
+      apiCallsUsed < maxApiCalls &&
+      elapsedAfterWave1 < waveBudgetMs
+    ) {
+      const wave2Limit = Math.min(2, maxApiCalls - apiCallsUsed);
+      const wave2Tasks: ParallelWaveTask[] = [];
+
+      while (
+        wave2Tasks.length < wave2Limit &&
+        creatorsToSync.length > 0 &&
+        zeroViewCreatorsSynced < MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH
+      ) {
+        const nextLead = creatorsToSync.shift();
+        if (!nextLead) break;
+        apiCallsUsed += 1;
+        zeroViewCreatorsSynced += 1;
+        wave2Tasks.push({ kind: 'zero_view_lead', lead: nextLead });
+      }
+
+      while (wave2Tasks.length < wave2Limit) {
+        const slot = pickNextV2Slot(queriesTriedInThisBatch);
+        if (!slot) break;
+        const qLower = slot.query.toLowerCase();
+        apiCallsUsed += 1;
+        queriesTriedInThisBatch.add(qLower);
+        queriesTriedList.push(`v2:${slot.query}#p${slot.page}`);
+        wave2Tasks.push({ kind: 'v2', ...slot });
+      }
+
+      await runWave(wave2Tasks);
+    }
+  } else {
+    // Legacy niche-scout snowball path (perspective=undefined & format=all & !freshPull)
+    // Preserves Popular Search -> parallel 0-view lead sync -> snowball -> parallel v2 fallback.
+    if (!batchKeyError && postFilteredMatchCount < targetFill && apiCallsUsed < maxApiCalls) {
+      wavesRun += 1;
+      parallelCalls += 1;
+      await executePopularSearchStep();
+    }
+
+    while (
+      !batchKeyError &&
+      postFilteredMatchCount < targetFill &&
+      creatorsToSync.length > 0 &&
+      zeroViewCreatorsSynced < MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH &&
+      apiCallsUsed < maxApiCalls
+    ) {
+      const remainingLeadSlots = Math.min(
+        2,
+        creatorsToSync.length,
+        MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH - zeroViewCreatorsSynced,
+        maxApiCalls - apiCallsUsed
+      );
+      wavesRun += 1;
+      parallelCalls += remainingLeadSlots;
+      if (remainingLeadSlots > 1) {
+        await Promise.allSettled(
+          Array.from({ length: remainingLeadSlots }, () => executeZeroViewCreatorSyncStep())
+        );
+      } else {
+        await executeZeroViewCreatorSyncStep();
+      }
+    }
+
+    while (
+      !batchKeyError &&
+      postFilteredMatchCount < targetFill &&
+      apiCallsUsed < maxApiCalls
+    ) {
+      if (
+        creatorsToSync.length > 0 &&
+        zeroViewCreatorsSynced < MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH
+      ) {
+        wavesRun += 1;
+        parallelCalls += 1;
+        await executeZeroViewCreatorSyncStep();
+        if (batchKeyError || postFilteredMatchCount >= targetFill || apiCallsUsed >= maxApiCalls) break;
+        continue;
+      }
+
+      const shouldReserveForFallback =
+        postFilteredMatchCount < DISCOVERY_FALLBACK_THRESHOLD &&
+        apiCallsUsed === maxApiCalls - 1 &&
+        usedPopularSearch &&
+        (usedCreatorSnowball || (profileSearchAttempted && snowballQueue.length === 0));
+      if (shouldReserveForFallback) {
+        break;
+      }
+
+      if (snowballQueue.length > 0 || !profileSearchAttempted) {
+        wavesRun += 1;
+        parallelCalls += 1;
+        const snowballed = await executeCreatorSnowballStep();
+        if (batchKeyError || postFilteredMatchCount >= targetFill || apiCallsUsed >= maxApiCalls) break;
+        if (snowballed) continue;
+      }
+
+      if (postFilteredMatchCount < DISCOVERY_FALLBACK_THRESHOLD && apiCallsUsed >= maxApiCalls - 1) {
+        break;
+      }
+
+      wavesRun += 1;
+      parallelCalls += 1;
+      const advancedPopular = await executePopularSearchStep();
+      if (batchKeyError) break;
+      if (!advancedPopular && snowballQueue.length === 0 && creatorsToSync.length === 0) {
+        break;
+      }
+    }
+
+    // Parallel fallback v2 wave if budget still remains
+    if (
+      !batchKeyError &&
+      postFilteredMatchCount < targetFill &&
+      apiCallsUsed < maxApiCalls &&
+      performance.now() - scrapeStartPerf < waveBudgetMs
+    ) {
+      const remainingV2Slots = Math.min(2, maxApiCalls - apiCallsUsed);
+      const v2Slots: Array<{ query: string; page: number; v2PageKey: string }> = [];
+      while (v2Slots.length < remainingV2Slots) {
+        const slot = pickNextV2Slot(queriesTriedInThisBatch);
+        if (!slot) break;
+        apiCallsUsed += 1;
+        queriesTriedInThisBatch.add(slot.query.toLowerCase());
+        queriesTriedList.push(`v2:${slot.query}#p${slot.page}`);
+        v2Slots.push(slot);
+      }
+      if (v2Slots.length > 0) {
+        wavesRun += 1;
+        parallelCalls += v2Slots.length;
+        await Promise.allSettled(v2Slots.map((slot) => executeV2SearchTask(slot)));
+      }
+    }
   }
+  scrapeMs += performance.now() - scrapeStartPerf;
 
   // Final hard pre-upload gatekeeper check: guarantee 0 low-view or non-target-language/spam Reels ever reach R2 or global_reels
   const qualifyingList = Array.from(qualifyingByCode.values()).filter((entry) => {
@@ -4324,6 +4573,7 @@ export async function runHighViewNicheDiscoveryBatch(
 
   let savedReels: GlobalReelRow[] = [];
   let knownCreatorTagUpsertPromise: Promise<unknown> = Promise.resolve();
+  let reelsBulkUpsertPromise: Promise<unknown> = Promise.resolve();
 
   if (qualifyingList.length > 0) {
     const handles = Array.from(
@@ -4336,6 +4586,7 @@ export async function runHighViewNicheDiscoveryBatch(
     const codes = qualifyingList.map((d) => d.parsed.shortcode);
 
     // Parallelize existing creator & existing reel lookups in ONE round-trip
+    const lookupDbStart = performance.now();
     const [creatorsRes, existingReelsRes] = await Promise.all([
       handles.length > 0
         ? supabase.from('global_creators').select('*').in('handle', handles)
@@ -4344,6 +4595,7 @@ export async function runHighViewNicheDiscoveryBatch(
         ? supabase.from('global_reels').select('*').in('shortcode', codes)
         : Promise.resolve({ data: [] as GlobalReelRow[] }),
     ]);
+    dbMs += performance.now() - lookupDbStart;
 
     const knownCreatorsMap = new Map<string, GlobalCreatorRow>();
     for (const c of ((creatorsRes as { data?: unknown[] }).data || []) as GlobalCreatorRow[]) {
@@ -4367,8 +4619,8 @@ export async function runHighViewNicheDiscoveryBatch(
       ).catch(() => undefined);
     }
 
-    // Populate ephemeral media cache BEFORE bounded R2 mirroring so `/api/reels/:shortcode/thumb`
-    // and instant playback work immediately even if slow CDN thumbnails finish in background.
+    // Populate ephemeral media cache BEFORE any R2 mirroring so `/api/reels/:shortcode/thumb`
+    // and instant playback work immediately with 0ms R2 wait.
     for (const d of qualifyingList) {
       rememberEphemeralMediaUrls(
         d.parsed.shortcode,
@@ -4384,25 +4636,45 @@ export async function runHighViewNicheDiscoveryBatch(
       }
     }
 
-    // Mirror thumbnails to R2 ONLY for Reels that passed the `views > 0 && views >= effectiveMinViews` gatekeeper
-    // Bounded to <= 1.2s fast budget (12 concurrent workers); any slow CDN thumbs finish in background.
-    const thumbByCode = await mirrorThumbnailsWithFastBudget(
-      qualifyingList.map((d) => ({
-        id: d.parsed.shortcode,
-        sourceUrl: d.parsed.thumbSourceUrl,
-        key: `thumbs/${d.parsed.shortcode}.jpg`,
-        existingUrl: existingByCode.get(d.parsed.shortcode)?.thumb_r2_url ?? null,
-      })),
-      {
+    // R2 thumbnail mirroring: in live production, run 100% asynchronously so the HTTP response
+    // NEVER blocks waiting on CDN/R2 uploads (cards render immediately via `/api/reels/:shortcode/thumb`).
+    const thumbMirrorItems = qualifyingList.map((d) => ({
+      id: d.parsed.shortcode,
+      sourceUrl: d.parsed.thumbSourceUrl,
+      key: `thumbs/${d.parsed.shortcode}.jpg`,
+      existingUrl: existingByCode.get(d.parsed.shortcode)?.thumb_r2_url ?? null,
+    }));
+    let thumbByCode = new Map<string, string | null>();
+    if (isLiveProductionRun && !deps?.mirrorImage) {
+      for (const item of thumbMirrorItems) {
+        if (item.existingUrl) thumbByCode.set(item.id, item.existingUrl);
+      }
+      void mirrorImagesInBatches(thumbMirrorItems, {
+        ...deps?.r2Options,
+        batchSize: 12,
+        mirrorFn: mirrorImg,
+      })
+        .then(async (mirroredMap) => {
+          const updates = Array.from(mirroredMap.entries())
+            .filter(([, url]) => Boolean(url))
+            .map(([shortcode, thumb_r2_url]) => ({ shortcode, thumb_r2_url }));
+          if (updates.length > 0) {
+            await safeMergeUpsertReels(supabase, updates, { nowIso }).catch(() => undefined);
+          }
+        })
+        .catch(() => undefined);
+    } else {
+      thumbByCode = await mirrorThumbnailsWithFastBudget(thumbMirrorItems, {
         supabase,
         nowIso,
         deps,
         mirrorFn: mirrorImg,
-      }
-    );
+      });
+    }
 
     const nicheMedianViews = computeMedianViews(qualifyingList.map((d) => d.parsed.views));
 
+    const classifyStart = performance.now();
     const incomingReels: Array<Partial<GlobalReelRow> & { shortcode: string }> =
       qualifyingList.map(({ parsed, matchedKeywords, sourceType, creatorMedianViews }) => {
         const knownCreator = knownCreatorsMap.get(parsed.creatorHandle);
@@ -4449,16 +4721,52 @@ export async function runHighViewNicheDiscoveryBatch(
           niche_tags: isDiscoverBatch ? ['discover_cross_niche'] : canonicalSubTags,
           trend_keywords: Array.from(matchedKeywords),
           search_tags: cachedSearchTags,
+          video_format: formatCls.primaryFormat,
+          ...(formatCls.secondaryFormat ? { video_format_secondary: formatCls.secondaryFormat } : {}),
           ...(parsed.audioId ? { audio_id: parsed.audioId } : {}),
           updated_at: nowIso,
         };
       });
+    classifyMs += performance.now() - classifyStart;
 
-    savedReels = await safeMergeUpsertReels(supabase, incomingReels, {
-      priorityNicheKey: nicheKey,
-      nowIso,
-      preloadedExistingByCode: existingByCode,
-    });
+    if (isLiveProductionRun) {
+      // Return merged reel cards immediately; persist via ONE single bulk `.upsert(rows)` asynchronously
+      savedReels = incomingReels.map((inc) => {
+        const mergedRow = mergeReelRow(existingByCode.get(inc.shortcode.trim()), inc, {
+          priorityNicheKey: nicheKey,
+          nowIso,
+        });
+        return {
+          ...mergedRow,
+          ...(inc.video_format ? { video_format: inc.video_format } : {}),
+          ...(inc.video_format_secondary
+            ? { video_format_secondary: inc.video_format_secondary }
+            : {}),
+          ...(!mergedRow.thumb_r2_url
+            ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(mergedRow.shortcode)}/thumb` }
+            : {}),
+        };
+      });
+      reelsBulkUpsertPromise = safeMergeUpsertReels(supabase, incomingReels, {
+        priorityNicheKey: nicheKey,
+        nowIso,
+        preloadedExistingByCode: existingByCode,
+      }).catch((err) => {
+        console.warn(
+          `[VideoRadar] Async bulk global_reels upsert warning for ${nicheKey}:`,
+          err instanceof Error ? err.message : err
+        );
+      });
+    } else {
+      const writeDbStart = performance.now();
+      savedReels = await safeMergeUpsertReels(supabase, incomingReels, {
+        priorityNicheKey: nicheKey,
+        nowIso,
+        preloadedExistingByCode: existingByCode,
+      });
+      dbMs += performance.now() - writeDbStart;
+    }
+
     invalidateForYouFeedCache();
 
     // Immediately enqueue non-blocking background R2 mirroring for EVERY newly batched Reel with a fresh video_url
@@ -4496,13 +4804,27 @@ export async function runHighViewNicheDiscoveryBatch(
         : existingLog?.last_scouted_at || nowIso,
     reels_discovered: (existingLog?.reels_discovered || 0) + savedReels.length,
   };
+  nicheDiscoveryStateMemory.set(nicheKey, updatedLogRow);
 
-  await Promise.all([
-    upsertNicheSyncLog(supabase, updatedLogRow),
-    snowballUpsertPromise,
-    knownCreatorTagUpsertPromise,
-    Promise.race([audioHarvestPromise, new Promise((resolve) => setTimeout(resolve, 150))]),
-  ]);
+  if (isLiveProductionRun) {
+    // Non-blocking background persistence so the feed response returns immediately
+    void Promise.allSettled([
+      reelsBulkUpsertPromise,
+      upsertNicheSyncLog(supabase, updatedLogRow),
+      snowballUpsertPromise,
+      knownCreatorTagUpsertPromise,
+      audioHarvestPromise,
+    ]).catch(() => undefined);
+  } else {
+    const tailDbStart = performance.now();
+    await Promise.all([
+      upsertNicheSyncLog(supabase, updatedLogRow),
+      snowballUpsertPromise,
+      knownCreatorTagUpsertPromise,
+      Promise.race([audioHarvestPromise, new Promise((resolve) => setTimeout(resolve, 150))]),
+    ]);
+    dbMs += performance.now() - tailDbStart;
+  }
 
   const hasRemainingCursors = Object.entries(queryCursors).some(
     ([key, c]) => !key.startsWith('v2_page:') && !key.startsWith('__') && Boolean(c && c.trim())
@@ -4515,12 +4837,29 @@ export async function runHighViewNicheDiscoveryBatch(
     const storedPage = Number.parseInt(String(queryCursors[`v2_page:${lower}`] || '0'), 10);
     return !usedQueriesSet.has(lower) || !Number.isFinite(storedPage) || storedPage < 11;
   }).length;
-  const keysExhausted = batchKeyError instanceof AllScrapeCreatorsKeysExhaustedError;
-  const rateLimited = batchKeyError instanceof AllScrapeCreatorsKeysRateLimitedError;
+  const finalBatchKeyError = batchKeyError as
+    | AllScrapeCreatorsKeysExhaustedError
+    | AllScrapeCreatorsKeysRateLimitedError
+    | ScrapeCreatorsNotConfiguredError
+    | null;
+  const keysExhausted = finalBatchKeyError instanceof AllScrapeCreatorsKeysExhaustedError;
+  const rateLimited = finalBatchKeyError instanceof AllScrapeCreatorsKeysRateLimitedError;
   const hasMore =
-    !batchKeyError &&
+    !finalBatchKeyError &&
     (remainingQueries > 0 || hasRemainingCursors || hasRemainingSuggested || snowballQueue.length > 0);
   const exhausted = !hasMore;
+
+  const totalMs = Math.round(performance.now() - batchStartPerf);
+  const timings: VideoRadarFeedTimings = {
+    cacheMs: 0,
+    scrapeMs: Math.round(scrapeMs),
+    classifyMs: Math.round(classifyMs),
+    dbMs: Math.round(dbMs),
+    totalMs,
+    mode: 'live_parallel',
+    wavesRun,
+    parallelCalls,
+  };
 
   return {
     nicheKey,
@@ -4546,8 +4885,9 @@ export async function runHighViewNicheDiscoveryBatch(
     keysExhausted,
     ...(keysExhausted ? { keyExhausted: true } : {}),
     ...(rateLimited ? { rateLimited: true } : {}),
-    ...(batchKeyError ? { keyError: batchKeyError.message } : {}),
+    ...(finalBatchKeyError ? { keyError: finalBatchKeyError.message } : {}),
     activeFormatFilter: selectedFormat,
+    timings,
   };
 }
 
@@ -4727,9 +5067,82 @@ export async function scoutNicheReels(
 }
 
 /**
+ * Debounced, in-flight deduplicated non-blocking background pre-warmer for VideoRadar.
+ * Fires whenever the remaining unseen cache buffer drops below `BACKGROUND_PREWARM_THRESHOLD` (12)
+ * so the creator's next scroll is already warm in Supabase.
+ */
+function scheduleDebouncedBackgroundPrewarm(
+  input: {
+    userId?: string | null;
+    tab: ReelsFeedTab;
+    perspective?: 'discover' | 'for_you';
+    videoFormat: VideoRadarFormatFilter;
+    nicheKey: string;
+    nicheLabel: string;
+    creatorDna?: CreatorDnaRadarInput | null;
+    interestTags?: string[];
+    minViews?: number;
+    excludeShortcodes?: string[];
+    targetLanguage?: string;
+  },
+  deps?: ReelsServiceDependencies
+): boolean {
+  const env = deps?.env ?? process.env;
+  if (!hasAnyScrapeCreatorsKey(env)) return false;
+  if (deps?.skipBackgroundWorkers && !deps?.allowBackgroundPrewarmInTests) return false;
+
+  const nowMs = (deps?.nowMs ?? Date.now)();
+  const debounceMs =
+    typeof deps?.backgroundPrewarmDebounceMs === 'number' &&
+    Number.isFinite(deps.backgroundPrewarmDebounceMs) &&
+    deps.backgroundPrewarmDebounceMs >= 0
+      ? deps.backgroundPrewarmDebounceMs
+      : BACKGROUND_PREWARM_DEBOUNCE_MS;
+
+  const prewarmKey = `${input.userId || 'guest'}:${input.tab}:${input.perspective || 'default'}:${input.videoFormat}:${input.nicheKey || 'global'}`;
+  if (inFlightBackgroundPrewarms.has(prewarmKey)) return false;
+  const lastAt = recentBackgroundPrewarms.get(prewarmKey) || 0;
+  if (lastAt > 0 && nowMs - lastAt < debounceMs) return false;
+
+  recentBackgroundPrewarms.set(prewarmKey, nowMs);
+  deps?.onBackgroundPrewarmScheduled?.(prewarmKey);
+
+  const task = runHighViewNicheDiscoveryBatch(
+    {
+      nicheLabel: input.nicheLabel,
+      nicheKey: input.nicheKey,
+      perspective: input.perspective,
+      videoFormat: input.videoFormat,
+      creatorDna: input.creatorDna,
+      interestTags: input.interestTags || [],
+      minViews: input.minViews,
+      maxApiCalls: 3,
+      targetFillReels: DISCOVERY_TARGET_FILL_REELS,
+      requireUnseenForNiche: true,
+      excludeShortcodes: input.excludeShortcodes,
+      updateScoutTimestamp: false,
+      targetLanguage: input.targetLanguage,
+    },
+    { ...deps, skipBackgroundWorkers: true }
+  )
+    .catch((err) => {
+      console.warn(
+        `[VideoRadarPrewarm] Background top-up warning for ${prewarmKey}:`,
+        err instanceof Error ? err.message : err
+      );
+    })
+    .finally(() => {
+      inFlightBackgroundPrewarms.delete(prewarmKey);
+    });
+
+  inFlightBackgroundPrewarms.set(prewarmKey, task);
+  return true;
+}
+
+/**
  * Explicitly batches the next wave of high-view Reels (`POST /api/reels/batch-more`),
- * topping up partial Supabase caches (< 8 matching unseen reels) with live ScrapeCreators pulls
- * across up to 4 multi-query calls in the same request.
+ * serving instantly from Supabase cache when >= 6 unseen matching reels are ready
+ * (with debounced background pre-warming when remaining buffer < 12), or running parallel live pulls.
  */
 export async function batchMoreNicheReels(
   params: {
@@ -4747,6 +5160,7 @@ export async function batchMoreNicheReels(
   },
   deps?: ReelsServiceDependencies
 ): Promise<HighViewDiscoveryBatchResult> {
+  const fnStartPerf = performance.now();
   const userId = String(params.userId || '').trim();
   const selectedFormat = normalizeVideoRadarFormat(params.videoFormat);
   let profile: UserRadarProfileRow | null = null;
@@ -4756,15 +5170,20 @@ export async function batchMoreNicheReels(
   const nicheLabel =
     String(params.nicheLabel || params.nicheKey || profile?.niche_label || 'viral reels').trim();
   const nicheKey = normalizeNicheKey(params.nicheKey || nicheLabel) || 'creator_content';
+  const effectiveNicheKey = params.perspective === 'discover' ? 'discover_cross_niche' : nicheKey;
   const effectiveTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
   const excludeSet = new Set(
     (params.excludeShortcodes || []).map((c) => String(c || '').trim()).filter(Boolean)
   );
 
   // When caller provides excludeShortcodes (UI state), check Supabase for unseen cached reels first;
-  // only return cache-only if >= DISCOVERY_FALLBACK_THRESHOLD (8) AND !freshPull.
+  // serve instantly when >= CACHE_INSTANT_MIN_REELS (6) AND !freshPull, and prewarm in background if remaining < 12.
   let cachedUnseen: GlobalReelRow[] = [];
-  if (Array.isArray(params.excludeShortcodes)) {
+  let cacheMs = 0;
+  let cacheClassifyMs = 0;
+  let cacheDbMs = 0;
+  if (Array.isArray(params.excludeShortcodes) && !params.freshPull) {
+    const cacheStart = performance.now();
     const cachedRes = await queryReelsFeed(
       {
         userId,
@@ -4776,17 +5195,40 @@ export async function batchMoreNicheReels(
         includeAllNiches: params.perspective === 'discover',
         minViews: params.minViews,
         targetLanguage: effectiveTargetLanguage,
-        limit: 40,
+        limit: 60,
       },
       deps
     ).catch(() => null);
+    cacheMs = Math.round(performance.now() - cacheStart);
+    cacheClassifyMs = cachedRes?.timings?.classifyMs ?? 0;
+    cacheDbMs = cachedRes?.timings?.dbMs ?? cacheMs;
+
     if (cachedRes?.reels?.length) {
       cachedUnseen = cachedRes.reels.filter((r) => !excludeSet.has(r.shortcode));
     }
-    if (cachedUnseen.length >= DISCOVERY_FALLBACK_THRESHOLD && !params.freshPull) {
+    if (cachedUnseen.length >= CACHE_INSTANT_MIN_REELS) {
       const sliced = cachedUnseen.slice(0, DISCOVERY_TARGET_FILL_REELS);
+      const remainingBuffer = Math.max(0, cachedUnseen.length - sliced.length);
+      if (remainingBuffer < BACKGROUND_PREWARM_THRESHOLD) {
+        scheduleDebouncedBackgroundPrewarm(
+          {
+            userId,
+            tab: 'all',
+            perspective: params.perspective,
+            videoFormat: selectedFormat,
+            nicheKey: effectiveNicheKey,
+            nicheLabel,
+            creatorDna: params.creatorDna,
+            interestTags: profile?.interest_tags || [],
+            minViews: params.minViews,
+            excludeShortcodes: [...excludeSet, ...cachedUnseen.map((r) => r.shortcode)],
+            targetLanguage: effectiveTargetLanguage,
+          },
+          deps
+        );
+      }
       return {
-        nicheKey: params.perspective === 'discover' ? 'discover_cross_niche' : nicheKey,
+        nicheKey: effectiveNicheKey,
         nicheLabel,
         keywords: [],
         subTags: [],
@@ -4807,6 +5249,16 @@ export async function batchMoreNicheReels(
         remainingQueries: 10,
         keysExhausted: false,
         activeFormatFilter: selectedFormat,
+        timings: {
+          cacheMs,
+          scrapeMs: 0,
+          classifyMs: cacheClassifyMs,
+          dbMs: cacheDbMs,
+          totalMs: Math.round(performance.now() - fnStartPerf),
+          mode: 'cache_instant',
+          wavesRun: 0,
+          parallelCalls: 0,
+        },
       };
     }
   }
@@ -4820,7 +5272,7 @@ export async function batchMoreNicheReels(
     batchRes = await runHighViewNicheDiscoveryBatch(
       {
         nicheLabel,
-        nicheKey: params.perspective === 'discover' ? 'discover_cross_niche' : nicheKey,
+        nicheKey: effectiveNicheKey,
         perspective: params.perspective,
         videoFormat: selectedFormat,
         creatorDna: params.creatorDna,
@@ -4833,7 +5285,6 @@ export async function batchMoreNicheReels(
         freshPull: params.freshPull,
         updateScoutTimestamp: false,
         targetLanguage: effectiveTargetLanguage,
-        ...(params.dnaEnvelopeBlock ? { dnaEnvelopeBlock: params.dnaEnvelopeBlock } : {}),
       },
       deps
     );
@@ -4842,7 +5293,7 @@ export async function batchMoreNicheReels(
       const isExhausted = err instanceof AllScrapeCreatorsKeysExhaustedError;
       const isRateLimited = err instanceof AllScrapeCreatorsKeysRateLimitedError;
       return {
-        nicheKey: params.perspective === 'discover' ? 'discover_cross_niche' : nicheKey,
+        nicheKey: effectiveNicheKey,
         nicheLabel,
         keywords: [],
         subTags: [],
@@ -4866,6 +5317,16 @@ export async function batchMoreNicheReels(
         ...(isRateLimited ? { rateLimited: true } : {}),
         keyError: err instanceof Error ? err.message : String(err),
         activeFormatFilter: selectedFormat,
+        timings: {
+          cacheMs,
+          scrapeMs: 0,
+          classifyMs: cacheClassifyMs,
+          dbMs: cacheDbMs,
+          totalMs: Math.round(performance.now() - fnStartPerf),
+          mode: 'cache_plus_live',
+          wavesRun: 0,
+          parallelCalls: 0,
+        },
       };
     }
     throw err;
@@ -4883,11 +5344,24 @@ export async function batchMoreNicheReels(
       ? combinedReels.filter((r) => reelMatchesVideoFormat(r, selectedFormat))
       : combinedReels;
 
+  const mode: VideoRadarFeedTimingMode =
+    cachedUnseen.length > 0 ? 'cache_plus_live' : 'live_parallel';
+
   return {
     ...batchRes,
     reels: finalReels,
     cacheCount: cachedUnseen.length,
     liveCount: Math.max(0, finalReels.length - cachedUnseen.length),
+    timings: {
+      cacheMs,
+      scrapeMs: batchRes.timings?.scrapeMs ?? 0,
+      classifyMs: cacheClassifyMs + (batchRes.timings?.classifyMs ?? 0),
+      dbMs: cacheDbMs + (batchRes.timings?.dbMs ?? 0),
+      totalMs: Math.round(performance.now() - fnStartPerf),
+      mode,
+      wavesRun: batchRes.timings?.wavesRun ?? 0,
+      parallelCalls: batchRes.timings?.parallelCalls ?? 0,
+    },
   };
 }
 
@@ -7017,6 +7491,7 @@ export interface QueryReelsFeedResult {
   nicheSignature?: string | null;
   cacheHit?: boolean;
   adaptingPullTriggered?: boolean;
+  timings?: VideoRadarFeedTimings;
 }
 
 const NICHE_LABEL_STOPWORDS = new Set([
@@ -7062,6 +7537,9 @@ export async function queryReelsFeed(
   params: ReelsFeedQueryParams,
   deps?: ReelsServiceDependencies
 ): Promise<QueryReelsFeedResult> {
+  const feedStartPerf = performance.now();
+  let dbMs = 0;
+  let classifyMs = 0;
   const supabase = requireSupabase(deps);
   const nowMs = (deps?.nowMs ?? Date.now)();
   const userId = (params.userId || '').trim();
@@ -7084,6 +7562,7 @@ export async function queryReelsFeed(
 
   const isDiscoverPerspective = params.perspective === 'discover';
   const isForYouPerspective = params.perspective === 'for_you';
+  const selectedVideoFormat = normalizeVideoRadarFormat(params.videoFormat);
   const explicitNicheKey = normalizeNicheKey(params.nicheKey);
   const secondaryNichesClean = normalizeSecondaryNichesList(params.secondaryNiches);
   const secondaryNicheKeys = secondaryNichesClean
@@ -7124,7 +7603,7 @@ export async function queryReelsFeed(
     lastProfileNicheSignatureMap.set(profileScopeKey, resolvedNicheSignature);
   }
 
-  // Check scoped For You feed cache (strictly partitioned by userId + profileId + nicheSignature)
+  // Check scoped For You feed cache (strictly partitioned by userId + profileId + nicheSignature + videoFormat)
   let forYouCacheKey = '';
   if (
     isForYouPerspective &&
@@ -7151,6 +7630,7 @@ export async function queryReelsFeed(
       postedWithinDays: params.postedWithinDays,
       channels: params.channels,
       targetLanguage: params.targetLanguage,
+      videoFormat: selectedVideoFormat,
       limit,
       offset,
     });
@@ -7160,14 +7640,26 @@ export async function queryReelsFeed(
       cached.nicheSignature === resolvedNicheSignature &&
       nowMs - cached.at < FOR_YOU_FEED_CACHE_TTL_MS
     ) {
+      const hitMs = Math.round(performance.now() - feedStartPerf);
       return {
         ...cached.payload,
         cacheHit: true,
+        timings: {
+          cacheMs: hitMs,
+          scrapeMs: 0,
+          classifyMs: 0,
+          dbMs: 0,
+          totalMs: hitMs,
+          mode: 'cache_instant',
+          wavesRun: 0,
+          parallelCalls: 0,
+        },
       };
     }
   }
 
   // Resolve per-user Supabase tables on the server (never rely on huge client query strings)
+  const userDbStart = performance.now();
   const [userTrackedHandles, userVaultMap, userRadarProfile] = userId
     ? await Promise.all([
         listUserTrackedHandles(userId, deps),
@@ -7179,6 +7671,7 @@ export async function queryReelsFeed(
         }),
       ])
     : [[], new Map<string, string>(), null];
+  dbMs += performance.now() - userDbStart;
 
   const userTrackedSet = new Set(userTrackedHandles);
 
@@ -7280,11 +7773,13 @@ export async function queryReelsFeed(
   }
 
   // Fetch creators list (annotate with is_tracked and display_name)
+  const creatorsDbStart = performance.now();
   const { data: creatorsData } = await supabase
     .from('global_creators')
     .select('*')
     .order('last_synced_at', { ascending: false, nullsFirst: false })
     .limit(100);
+  dbMs += performance.now() - creatorsDbStart;
 
   const creators: GlobalCreatorRow[] = ((creatorsData || []) as GlobalCreatorRow[]).map((c) => ({
     ...c,
@@ -7295,6 +7790,7 @@ export async function queryReelsFeed(
 
   // Early short-circuits if user has 0 tracked channels or 0 vault saves on those scoped tabs
   if (effectiveTab === 'tracked' && userId && userTrackedHandles.length === 0) {
+    const totalMs = Math.round(performance.now() - feedStartPerf);
     return {
       reels: [],
       totalMatchingCount: 0,
@@ -7308,19 +7804,32 @@ export async function queryReelsFeed(
       trackedHandles: [],
       backgroundRefreshedShortcodes: [],
       backgroundRepairedThumbShortcodes: [],
+      timings: {
+        cacheMs: totalMs,
+        scrapeMs: 0,
+        classifyMs: 0,
+        dbMs: Math.round(dbMs),
+        totalMs,
+        mode: 'cache_instant',
+        wavesRun: 0,
+        parallelCalls: 0,
+      },
     };
   }
 
   const vaultShortcodes = Array.from(userVaultMap.keys());
   if (effectiveTab === 'vault' && userId && vaultShortcodes.length === 0) {
     // Fall back gracefully to legacy `vault_saved = true` column if user_vault_reels is empty/unprovisioned
+    const vaultDbStart = performance.now();
     const { data: legacyVaultData, error: legacyErr } = await supabase
       .from('global_reels')
       .select('*')
       .eq('vault_saved', true)
       .order('updated_at', { ascending: false, nullsFirst: false })
       .limit(limit);
+    dbMs += performance.now() - vaultDbStart;
     if (legacyErr || !legacyVaultData || legacyVaultData.length === 0) {
+      const totalMs = Math.round(performance.now() - feedStartPerf);
       return {
         reels: [],
         totalMatchingCount: 0,
@@ -7334,6 +7843,16 @@ export async function queryReelsFeed(
         trackedHandles: userTrackedHandles,
         backgroundRefreshedShortcodes: [],
         backgroundRepairedThumbShortcodes: [],
+        timings: {
+          cacheMs: totalMs,
+          scrapeMs: 0,
+          classifyMs: 0,
+          dbMs: Math.round(dbMs),
+          totalMs,
+          mode: 'cache_instant',
+          wavesRun: 0,
+          parallelCalls: 0,
+        },
       };
     }
   }
@@ -7433,7 +7952,9 @@ export async function queryReelsFeed(
   };
 
   const useLegacyVaultFallback = effectiveTab === 'vault' && vaultShortcodes.length === 0;
+  const reelsDbStart = performance.now();
   let { data: reelsData, error: reelsErr } = await buildQuery(useLegacyVaultFallback);
+  dbMs += performance.now() - reelsDbStart;
   if (
     reelsErr &&
     useLegacyVaultFallback &&
@@ -7567,7 +8088,6 @@ export async function queryReelsFeed(
     }
   }
 
-  const selectedVideoFormat = normalizeVideoRadarFormat(params.videoFormat);
   const fullDnaSignals = extractFullCreatorDnaSignals({
     primaryNiche: primaryNicheInput || userRadarProfile?.niche_label || canonicalNicheKey || '',
     secondaryNiches: secondaryNichesClean,
@@ -7576,7 +8096,8 @@ export async function queryReelsFeed(
     ...(params.creatorDna || {}),
   });
 
-  // Classify every reel's video format deterministically (using cached fmt:* search_tags when present)
+  // Classify every reel's video format deterministically (<10ms for an entire batch, zero AI calls)
+  const classifyStart = performance.now();
   reels = reels.map((r) => {
     const cls = classifyReelVideoFormat(r);
     return {
@@ -7590,6 +8111,7 @@ export async function queryReelsFeed(
   if (selectedVideoFormat !== 'all') {
     reels = reels.filter((r) => reelMatchesVideoFormat(r, selectedVideoFormat));
   }
+  classifyMs += performance.now() - classifyStart;
 
   let unseenRemaining = reels.length;
 
@@ -7754,6 +8276,7 @@ export async function queryReelsFeed(
     }
   }
 
+  const totalFeedMs = Math.round(performance.now() - feedStartPerf);
   const responsePayload: QueryReelsFeedResult = {
     reels: pagedReels,
     totalMatchingCount,
@@ -7770,6 +8293,16 @@ export async function queryReelsFeed(
     ...(resolvedNicheSignature ? { nicheSignature: resolvedNicheSignature } : {}),
     cacheHit: false,
     ...(adaptingPullTriggered ? { adaptingPullTriggered: true } : {}),
+    timings: {
+      cacheMs: totalFeedMs,
+      scrapeMs: 0,
+      classifyMs: Math.round(classifyMs),
+      dbMs: Math.round(dbMs),
+      totalMs: totalFeedMs,
+      mode: 'cache_instant',
+      wavesRun: 0,
+      parallelCalls: 0,
+    },
   };
 
   if (
@@ -8056,7 +8589,9 @@ export async function loadMoreReelsFromApi(
   rateLimited?: boolean;
   keyError?: string;
   activeFormatFilter?: VideoRadarFormatFilter;
+  timings?: VideoRadarFeedTimings;
 }> {
+  const fnStartPerf = performance.now();
   const incomingPage =
     typeof params.page === 'number' && Number.isFinite(params.page)
       ? Math.max(1, Math.round(params.page))
@@ -8064,6 +8599,7 @@ export async function loadMoreReelsFromApi(
   const rawPage = params.freshPull && incomingPage > 11 ? 1 : incomingPage;
 
   if (rawPage > 11) {
+    const totalMs = Math.round(performance.now() - fnStartPerf);
     return {
       reels: [],
       addedCount: 0,
@@ -8073,6 +8609,16 @@ export async function loadMoreReelsFromApi(
       page: rawPage,
       nextPage: null,
       creditsUsed: 0,
+      timings: {
+        cacheMs: 0,
+        scrapeMs: 0,
+        classifyMs: 0,
+        dbMs: 0,
+        totalMs,
+        mode: 'cache_instant',
+        wavesRun: 0,
+        parallelCalls: 0,
+      },
     };
   }
 
@@ -8116,6 +8662,7 @@ export async function loadMoreReelsFromApi(
       rateLimited?: boolean;
       keyError?: string;
       activeFormatFilter?: VideoRadarFormatFilter;
+      timings?: VideoRadarFeedTimings;
     }>;
   }
 
@@ -8125,6 +8672,7 @@ export async function loadMoreReelsFromApi(
     const nowMs = (deps?.nowMs ?? Date.now)();
     const nowIso = new Date(nowMs).toISOString();
     const mirrorImg = deps?.mirrorImage ?? mirrorImageToR2;
+    const isLiveProductionRun = !deps?.skipBackgroundWorkers && !deps?.supabase;
 
     if (!hasAnyScrapeCreatorsKey(env)) {
       throw new ScrapeCreatorsNotConfiguredError();
@@ -8143,6 +8691,7 @@ export async function loadMoreReelsFromApi(
             : [];
 
       if (targetHandles.length === 0) {
+        const totalMs = Math.round(performance.now() - fnStartPerf);
         return {
           reels: [],
           addedCount: 0,
@@ -8152,8 +8701,35 @@ export async function loadMoreReelsFromApi(
           page: rawPage,
           nextPage: null,
           creditsUsed: 0,
+          timings: {
+            cacheMs: 0,
+            scrapeMs: 0,
+            classifyMs: 0,
+            dbMs: 0,
+            totalMs,
+            mode: 'cache_instant' as const,
+            wavesRun: 0,
+            parallelCalls: 0,
+          },
         };
       }
+
+      const trackedScrapeDeps: ReelsServiceDependencies = {
+        ...deps,
+        scrapeTimeoutMs:
+          typeof deps?.scrapeTimeoutMs === 'number' &&
+          Number.isFinite(deps.scrapeTimeoutMs) &&
+          deps.scrapeTimeoutMs > 0
+            ? deps.scrapeTimeoutMs
+            : FEED_SCRAPECREATORS_TIMEOUT_MS,
+        skipKeyCooldownOnTimeout: deps?.skipKeyCooldownOnTimeout ?? true,
+        scrapeNoRetryOnTimeout: deps?.scrapeNoRetryOnTimeout ?? true,
+        scrapeMaxAttempts:
+          typeof deps?.scrapeMaxAttempts === 'number' && deps.scrapeMaxAttempts >= 1
+            ? deps.scrapeMaxAttempts
+            : 1,
+      };
+      const trackedCacheParam = params.freshPull ? '' : '&cache_max_age=7d';
 
       let creditsUsed = 0;
       const newReelsAcc: GlobalReelRow[] = [];
@@ -8163,8 +8739,10 @@ export async function loadMoreReelsFromApi(
         | AllScrapeCreatorsKeysRateLimitedError
         | ScrapeCreatorsNotConfiguredError
         | null = null;
+      let trackedDbMs = 0;
 
-      // Fetch up to 3 tracked creators in parallel instead of sequentially (cuts tracked-tab latency up to 3x)
+      // Fetch up to 3 tracked creators in parallel with bounded 13s timeout
+      const trackedScrapeStart = performance.now();
       const perHandleResults = await Promise.all(
         targetHandles.map(async (handle) => {
           const cursorState = creatorPaginationCursors.get(handle) || {
@@ -8193,8 +8771,8 @@ export async function loadMoreReelsFromApi(
           try {
             const [payload, existingCreatorReelsRes] = await Promise.all([
               fetchScrapeCreatorsJson(
-                `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true&cache_max_age=7d${querySuffix}`,
-                deps
+                `/v1/instagram/user/reels?handle=${encodeURIComponent(handle)}&require_play_counts=true${trackedCacheParam}${querySuffix}`,
+                trackedScrapeDeps
               ),
               supabase
                 .from('global_reels')
@@ -8249,20 +8827,36 @@ export async function loadMoreReelsFromApi(
               { nowIso }
             ).catch(() => undefined);
 
-            const thumbByCode = await mirrorThumbnailsWithFastBudget(
-              unseenItems.map((item) => ({
-                id: item.shortcode,
-                sourceUrl: item.thumbSourceUrl,
-                key: `thumbs/${item.shortcode}.jpg`,
-                existingUrl: null,
-              })),
-              {
+            const thumbItems = unseenItems.map((item) => ({
+              id: item.shortcode,
+              sourceUrl: item.thumbSourceUrl,
+              key: `thumbs/${item.shortcode}.jpg`,
+              existingUrl: null,
+            }));
+            let thumbByCode = new Map<string, string | null>();
+            if (isLiveProductionRun && !deps?.mirrorImage) {
+              void mirrorImagesInBatches(thumbItems, {
+                ...deps?.r2Options,
+                batchSize: 12,
+                mirrorFn: mirrorImg,
+              })
+                .then(async (mirroredMap) => {
+                  const updates = Array.from(mirroredMap.entries())
+                    .filter(([, url]) => Boolean(url))
+                    .map(([shortcode, thumb_r2_url]) => ({ shortcode, thumb_r2_url }));
+                  if (updates.length > 0) {
+                    await safeMergeUpsertReels(supabase, updates, { nowIso }).catch(() => undefined);
+                  }
+                })
+                .catch(() => undefined);
+            } else {
+              thumbByCode = await mirrorThumbnailsWithFastBudget(thumbItems, {
                 supabase,
                 nowIso,
                 deps,
                 mirrorFn: mirrorImg,
-              }
-            );
+              });
+            }
 
             const allViews = [
               ...existingList.map((r) => r.views),
@@ -8270,6 +8864,7 @@ export async function loadMoreReelsFromApi(
             ];
             const medianViews = computeMedianViews(allViews);
 
+            const writeDbStart = performance.now();
             const saved = await safeMergeUpsertReels(
               supabase,
               unseenItems.map((item) => ({
@@ -8292,11 +8887,13 @@ export async function loadMoreReelsFromApi(
               })),
               { nowIso }
             );
+            trackedDbMs += performance.now() - writeDbStart;
 
-            // Immediately enqueue background R2 mirroring for every newly loaded creator reel with fresh video_url
             enqueueFreshIngestedReelsForR2Mirror(unseenItems, saved, supabase, deps, nowMs);
 
-            await Promise.race([audioPromise, new Promise((resolve) => setTimeout(resolve, 150))]);
+            if (!isLiveProductionRun) {
+              await Promise.race([audioPromise, new Promise((resolve) => setTimeout(resolve, 150))]);
+            }
 
             return {
               reels: saved.map((r) => ({
@@ -8321,6 +8918,7 @@ export async function loadMoreReelsFromApi(
           }
         })
       );
+      const trackedScrapeMs = Math.round(performance.now() - trackedScrapeStart);
 
       for (const res of perHandleResults) {
         creditsUsed += res.credits;
@@ -8343,6 +8941,16 @@ export async function loadMoreReelsFromApi(
         page: rawPage,
         nextPage: exhausted ? null : rawPage + 1,
         creditsUsed,
+        timings: {
+          cacheMs: 0,
+          scrapeMs: trackedScrapeMs,
+          classifyMs: 0,
+          dbMs: Math.round(trackedDbMs),
+          totalMs: Math.round(performance.now() - fnStartPerf),
+          mode: 'live_parallel' as const,
+          wavesRun: 1,
+          parallelCalls: targetHandles.length,
+        },
       };
     }
 
@@ -8360,10 +8968,15 @@ export async function loadMoreReelsFromApi(
     const effectiveTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
     const excludeSet = new Set(excludeShortcodesList);
 
-    // If caller passed excludeShortcodes (UI screen list), check Supabase for unseen cached reels first;
-    // keep cached matches (< 8) AND automatically top up via live ScrapeCreators pulls in the same request.
+    // Cache-first serving: when non-forced (!freshPull) and Supabase has >= CACHE_INSTANT_MIN_REELS (6)
+    // unseen matches, serve immediately (<500ms) with mode: "cache_instant" and fire debounced background
+    // pre-warm whenever remaining unseen cache drops below BACKGROUND_PREWARM_THRESHOLD (12).
     let cachedUnseen: GlobalReelRow[] = [];
-    if (Array.isArray(params.excludeShortcodes)) {
+    let cacheMs = 0;
+    let cacheClassifyMs = 0;
+    let cacheDbMs = 0;
+    if (Array.isArray(params.excludeShortcodes) && !params.freshPull) {
+      const cacheStart = performance.now();
       const cachedFeed = await queryReelsFeed(
         {
           userId,
@@ -8375,16 +8988,39 @@ export async function loadMoreReelsFromApi(
           includeAllNiches: effectivePerspective === 'discover',
           minViews: effectiveMinViews,
           targetLanguage: effectiveTargetLanguage,
-          limit: 40,
+          limit: 60,
         },
         deps
       ).catch(() => null);
-      if (cachedFeed?.reels?.length) {
-        cachedUnseen = cachedFeed.reels
-          .filter((r) => !excludeSet.has(r.shortcode))
-          .slice(0, DISCOVERY_TARGET_FILL_REELS);
-      }
-      if (cachedUnseen.length >= DISCOVERY_FALLBACK_THRESHOLD && !params.freshPull) {
+      cacheMs = Math.round(performance.now() - cacheStart);
+      cacheClassifyMs = cachedFeed?.timings?.classifyMs ?? 0;
+      cacheDbMs = cachedFeed?.timings?.dbMs ?? cacheMs;
+
+      const allCachedUnseen = cachedFeed?.reels?.length
+        ? cachedFeed.reels.filter((r) => !excludeSet.has(r.shortcode))
+        : [];
+      cachedUnseen = allCachedUnseen.slice(0, DISCOVERY_TARGET_FILL_REELS);
+
+      if (allCachedUnseen.length >= CACHE_INSTANT_MIN_REELS) {
+        const remainingBuffer = Math.max(0, allCachedUnseen.length - cachedUnseen.length);
+        if (remainingBuffer < BACKGROUND_PREWARM_THRESHOLD) {
+          scheduleDebouncedBackgroundPrewarm(
+            {
+              userId,
+              tab: effectiveTab,
+              perspective: effectivePerspective,
+              videoFormat: selectedFormat,
+              nicheKey: canonicalNicheKey,
+              nicheLabel: effectiveNicheLabel,
+              creatorDna: params.creatorDna,
+              interestTags: profile?.interest_tags || [],
+              minViews: effectiveMinViews,
+              excludeShortcodes: [...excludeSet, ...allCachedUnseen.map((r) => r.shortcode)],
+              targetLanguage: effectiveTargetLanguage,
+            },
+            deps
+          );
+        }
         return {
           reels: cachedUnseen,
           addedCount: cachedUnseen.length,
@@ -8403,6 +9039,16 @@ export async function loadMoreReelsFromApi(
           remainingQueries: 10,
           keysExhausted: false,
           activeFormatFilter: selectedFormat,
+          timings: {
+            cacheMs,
+            scrapeMs: 0,
+            classifyMs: cacheClassifyMs,
+            dbMs: cacheDbMs,
+            totalMs: Math.round(performance.now() - fnStartPerf),
+            mode: 'cache_instant' as const,
+            wavesRun: 0,
+            parallelCalls: 0,
+          },
         };
       }
     }
@@ -8458,13 +9104,26 @@ export async function loadMoreReelsFromApi(
           ...(isRateLimited ? { rateLimited: true } : {}),
           keyError: err instanceof Error ? err.message : String(err),
           activeFormatFilter: selectedFormat,
+          timings: {
+            cacheMs,
+            scrapeMs: 0,
+            classifyMs: cacheClassifyMs,
+            dbMs: cacheDbMs,
+            totalMs: Math.round(performance.now() - fnStartPerf),
+            mode: 'cache_plus_live' as const,
+            wavesRun: 0,
+            parallelCalls: 0,
+          },
         };
       }
       throw err;
     }
 
+    const postClassifyStart = performance.now();
     const formattedLive = batchRes.reels.map((r) => {
-      const cls = classifyReelVideoFormat(r);
+      const cls = r.video_format
+        ? { primaryFormat: r.video_format, secondaryFormat: r.video_format_secondary }
+        : classifyReelVideoFormat(r);
       return {
         ...r,
         video_format: cls.primaryFormat,
@@ -8479,6 +9138,7 @@ export async function loadMoreReelsFromApi(
       selectedFormat !== 'all'
         ? formattedLive.filter((r) => reelMatchesVideoFormat(r, selectedFormat))
         : formattedLive;
+    const postClassifyMs = performance.now() - postClassifyStart;
 
     const seenFinal = new Set<string>();
     const combinedFinal: GlobalReelRow[] = [];
@@ -8495,6 +9155,8 @@ export async function loadMoreReelsFromApi(
       (batchRes.remainingQueries > 0 || batchRes.hasMore || combinedFinal.length > 0);
     const exhausted = !hasMore;
     const nextPage = exhausted ? null : rawPage >= 11 ? 1 : rawPage + 1;
+    const mode: VideoRadarFeedTimingMode =
+      cachedUnseen.length > 0 ? 'cache_plus_live' : 'live_parallel';
 
     return {
       reels: combinedFinal,
@@ -8518,6 +9180,16 @@ export async function loadMoreReelsFromApi(
       ...(batchRes.rateLimited ? { rateLimited: true } : {}),
       ...(batchRes.keyError ? { keyError: batchRes.keyError } : {}),
       activeFormatFilter: selectedFormat,
+      timings: {
+        cacheMs,
+        scrapeMs: batchRes.timings?.scrapeMs ?? 0,
+        classifyMs: Math.round(cacheClassifyMs + (batchRes.timings?.classifyMs ?? 0) + postClassifyMs),
+        dbMs: cacheDbMs + (batchRes.timings?.dbMs ?? 0),
+        totalMs: Math.round(performance.now() - fnStartPerf),
+        mode,
+        wavesRun: batchRes.timings?.wavesRun ?? 0,
+        parallelCalls: batchRes.timings?.parallelCalls ?? 0,
+      },
     };
   })();
 
