@@ -48,3 +48,28 @@ export {
   type VideoRadarV2FeedResult,
   type VideoRadarV2Timings,
 } from './radarFeedRanker.ts';
+
+export {
+  buildTasteProfileFromFeedbackRows,
+  clearRadarTasteCachesForTests,
+  computeTasteAffinityScore,
+  createEmptyTasteProfile,
+  createEmptyTasteSummary,
+  createEmptyTasteVector,
+  extractReelTasteFeatures,
+  getRadarTasteProfile,
+  normalizeTasteProfileId,
+  recomputeTasteProfile,
+  recordRadarFeedback,
+  resetRadarTasteProfile,
+  type ActiveRadarFeedbackSignal,
+  type ExtractedReelTasteFeatures,
+  type RadarDurationBucket,
+  type RadarFeedbackSignal,
+  type RadarTasteFeedbackResult,
+  type RadarTasteFeedbackRow,
+  type RadarTasteProfile,
+  type RadarTasteSummary,
+  type RadarTasteVector,
+  type ReelTasteMetadataInput,
+} from './radarTasteService.ts';

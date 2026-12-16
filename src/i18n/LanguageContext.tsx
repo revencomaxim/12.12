@@ -7,7 +7,6 @@ import {
   type LanguageOption,
   type TranslationKey,
 } from './translations';
-import { attachFullAppDomTranslator } from './domTranslator';
 
 interface LanguageContextValue {
   language: AppLanguage;
@@ -57,7 +56,23 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (typeof document !== 'undefined') {
       document.documentElement.lang = language;
     }
-    return attachFullAppDomTranslator(language);
+    const w =
+      typeof window !== 'undefined'
+        ? (window as unknown as { __cutlineOrigTextMap?: WeakMap<Text, string> })
+        : null;
+    if (language === 'en' && !w?.__cutlineOrigTextMap) {
+      return undefined;
+    }
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    void import('./domTranslator').then(({ attachFullAppDomTranslator }) => {
+      if (cancelled) return;
+      cleanup = attachFullAppDomTranslator(language);
+    });
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
   }, [language]);
 
   const value = useMemo<LanguageContextValue>(() => {

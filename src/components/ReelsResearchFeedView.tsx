@@ -18,6 +18,7 @@ import {
   Shuffle,
   SlidersHorizontal,
   Sparkles,
+  ThumbsUp,
   Trash2,
   UserPlus,
   X,
@@ -43,6 +44,7 @@ import {
   normalizeExcludeVideoIds,
   readClientSeenVideoIds,
   recordClientSeenVideoIds,
+  toCanonicalVideoIdKey,
   VIDEO_RADAR_SEEN_MAX_IDS,
 } from '../utils/videoRadarSeenHistory';
 import type { ReelInteractionType } from '../utils/freshMixUtils';
@@ -78,12 +80,14 @@ import {
   type DissectReelPayload,
   type GlobalCreatorItem,
   type GlobalReelItem,
+  type RadarTasteSummary,
   type ReelWorkspaceTransferPayload,
   type ReelsFeedSortOption,
   type ReelsFeedTabOption,
   type UserRadarStatusPayload,
 } from '../types/reelsFeed';
 import {
+  getVideoRadarFormatMeta,
   VIDEO_RADAR_FORMATS,
   type VideoRadarFormatFilter,
 } from '../utils/videoRadarFormats';
@@ -683,6 +687,19 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   const [trainedShortcodes, setTrainedShortcodes] = useState<Record<string, boolean>>({});
   const [trainingShortcodes, setTrainingShortcodes] = useState<Record<string, boolean>>({});
+  const [tasteSignalCount, setTasteSignalCount] = useState<number>(0);
+  const [tasteSummary, setTasteSummary] = useState<RadarTasteSummary>({
+    topFormats: [],
+    topAngles: [],
+    topClusters: [],
+  });
+  const [likedVideoIdsMap, setLikedVideoIdsMap] = useState<Record<string, boolean>>({});
+  const [updatingTasteMap, setUpdatingTasteMap] = useState<Record<string, boolean>>({});
+  const [showTunedPopover, setShowTunedPopover] = useState<boolean>(false);
+  const [isResettingTaste, setIsResettingTaste] = useState<boolean>(false);
+  const tunedPopoverRef = useRef<HTMLDivElement | null>(null);
+  const activeProfileIdRef = useRef<string>(activeProfileId || 'default');
+  activeProfileIdRef.current = activeProfileId || 'default';
 
   // Strictly abort in-flight requests, clear stale cards, and invalidate cache on (userId, activeProfileId) switch OR Creator DNA nicheSignature edit
   const lastProfileScopeRef = useRef<string>(`${userId}:${activeProfileId}`);
@@ -734,6 +751,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setSavedTopics(scopedTopics);
       setTrainedShortcodes({});
       setTrainingShortcodes({});
+      setTasteSignalCount(0);
+      setTasteSummary({ topFormats: [], topAngles: [], topClusters: [] });
+      setLikedVideoIdsMap({});
+      setUpdatingTasteMap({});
+      setShowTunedPopover(false);
       setSelectedChannels([]);
       viewedSentRef.current.clear();
       pendingSeenIdsRef.current.clear();
@@ -776,6 +798,71 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       cancelled = true;
     };
   }, [userId, activeProfileId]);
+
+  // Hydrate VideoRadar Taste Learning profile & liked video IDs for active (userId, activeProfileId)
+  useEffect(() => {
+    let cancelled = false;
+    const targetProfileId = activeProfileId || 'default';
+    const loadTasteProfile = async () => {
+      try {
+        const res = await aiFetch(
+          `/api/reels/taste?profileId=${encodeURIComponent(targetProfileId)}`
+        );
+        if (!res.ok || cancelled || activeProfileIdRef.current !== targetProfileId) return;
+        const data = await res.json().catch(() => ({}));
+        if (cancelled || activeProfileIdRef.current !== targetProfileId) return;
+        if (typeof data.signalCount === 'number') {
+          setTasteSignalCount(data.signalCount);
+        }
+        const rawSummary = data.tasteSummary || data.summary;
+        if (rawSummary && typeof rawSummary === 'object') {
+          setTasteSummary({
+            topFormats: Array.isArray(rawSummary.topFormats) ? rawSummary.topFormats : [],
+            topAngles: Array.isArray(rawSummary.topAngles) ? rawSummary.topAngles : [],
+            topClusters: Array.isArray(rawSummary.topClusters) ? rawSummary.topClusters : [],
+          });
+        }
+        if (Array.isArray(data.likedVideoIds)) {
+          const nextLiked: Record<string, boolean> = {};
+          for (const rawId of data.likedVideoIds) {
+            const key = toCanonicalVideoIdKey(String(rawId || ''));
+            if (key) nextLiked[key] = true;
+          }
+          setLikedVideoIdsMap(nextLiked);
+        }
+      } catch {
+        // Non-fatal: taste state defaults cleanly to baseline
+      }
+    };
+    void loadTasteProfile();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, activeProfileId]);
+
+  useEffect(() => {
+    if (!showTunedPopover) return;
+    const handlePointerDown = (ev: MouseEvent) => {
+      if (
+        tunedPopoverRef.current &&
+        ev.target instanceof Node &&
+        !tunedPopoverRef.current.contains(ev.target)
+      ) {
+        setShowTunedPopover(false);
+      }
+    };
+    const handleKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setShowTunedPopover(false);
+      }
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showTunedPopover]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -1564,6 +1651,30 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           }
           if (Array.isArray(data.trackedHandles)) {
             setTrackedHandles(data.trackedHandles as string[]);
+          }
+          if (data.taste && typeof data.taste.signalCount === 'number') {
+            setTasteSignalCount(data.taste.signalCount);
+            if (data.taste.summary && typeof data.taste.summary === 'object') {
+              setTasteSummary({
+                topFormats: Array.isArray(data.taste.summary.topFormats)
+                  ? data.taste.summary.topFormats
+                  : [],
+                topAngles: Array.isArray(data.taste.summary.topAngles)
+                  ? data.taste.summary.topAngles
+                  : [],
+                topClusters: Array.isArray(data.taste.summary.topClusters)
+                  ? data.taste.summary.topClusters
+                  : [],
+              });
+            }
+          }
+          if (Array.isArray(data.likedVideoIds)) {
+            const nextLiked: Record<string, boolean> = {};
+            for (const rawId of data.likedVideoIds) {
+              const key = toCanonicalVideoIdKey(String(rawId || ''));
+              if (key) nextLiked[key] = true;
+            }
+            setLikedVideoIdsMap(nextLiked);
           }
         } catch (err) {
           if ((err as { name?: string })?.name === 'AbortError' || feedRequestIdRef.current !== reqId) {
@@ -3939,9 +4050,139 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     [activeNicheLabel, activeProfileId, canonicalProfileNiche, showToast]
   );
 
+  const handleToggleMoreLikeThis = useCallback(
+    async (reel: GlobalReelItem, e?: React.MouseEvent) => {
+      if (e) e.stopPropagation();
+      const rawCode = String(reel.shortcode || '').trim();
+      const canonicalKey = toCanonicalVideoIdKey(rawCode);
+      if (!rawCode || !canonicalKey) return;
+
+      const targetProfileId = activeProfileId || 'default';
+      const wasLiked = Boolean(likedVideoIdsMap[canonicalKey]);
+      const nextSignal = wasLiked ? 'remove' : 'more_like_this';
+      const prevCount = tasteSignalCount;
+
+      setLikedVideoIdsMap((prev) => {
+        const next = { ...prev };
+        if (wasLiked) {
+          delete next[canonicalKey];
+        } else {
+          next[canonicalKey] = true;
+        }
+        return next;
+      });
+      setTasteSignalCount((prev) => (wasLiked ? Math.max(0, prev - 1) : prev + 1));
+      setUpdatingTasteMap((prev) => ({ ...prev, [canonicalKey]: true }));
+
+      if (!wasLiked) {
+        showToast('Noted — tuning your Radar for similar styles');
+      }
+
+      try {
+        const res = await aiFetch('/api/reels/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profileId: targetProfileId,
+            videoId: rawCode,
+            signal: nextSignal,
+            reelMetadata: {
+              title: reel.title,
+              caption: reel.caption,
+              creator_handle: reel.creator_handle,
+              video_format: reel.video_format,
+              niche_tags: reel.niche_tags,
+              search_tags: reel.search_tags,
+              trend_keywords: reel.trend_keywords,
+            },
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Could not update Radar taste feedback.');
+        }
+        if (activeProfileIdRef.current !== targetProfileId) return;
+        if (typeof data.signalCount === 'number') {
+          setTasteSignalCount(data.signalCount);
+        }
+        const rawSummary = data.tasteSummary || data.summary;
+        if (rawSummary && typeof rawSummary === 'object') {
+          setTasteSummary({
+            topFormats: Array.isArray(rawSummary.topFormats) ? rawSummary.topFormats : [],
+            topAngles: Array.isArray(rawSummary.topAngles) ? rawSummary.topAngles : [],
+            topClusters: Array.isArray(rawSummary.topClusters) ? rawSummary.topClusters : [],
+          });
+        }
+        if (Array.isArray(data.likedVideoIds)) {
+          const nextLiked: Record<string, boolean> = {};
+          for (const rawId of data.likedVideoIds) {
+            const key = toCanonicalVideoIdKey(String(rawId || ''));
+            if (key) nextLiked[key] = true;
+          }
+          setLikedVideoIdsMap(nextLiked);
+        }
+      } catch (err) {
+        if (activeProfileIdRef.current === targetProfileId) {
+          setLikedVideoIdsMap((prev) => {
+            const next = { ...prev };
+            if (wasLiked) {
+              next[canonicalKey] = true;
+            } else {
+              delete next[canonicalKey];
+            }
+            return next;
+          });
+          setTasteSignalCount(prevCount);
+          showToast(
+            err instanceof Error ? err.message : 'Could not update Radar taste feedback.'
+          );
+        }
+      } finally {
+        setUpdatingTasteMap((prev) => {
+          const next = { ...prev };
+          delete next[canonicalKey];
+          return next;
+        });
+      }
+    },
+    [activeProfileId, likedVideoIdsMap, tasteSignalCount, showToast]
+  );
+
+  const handleResetTaste = useCallback(async () => {
+    const targetProfileId = activeProfileId || 'default';
+    setIsResettingTaste(true);
+    try {
+      const res = await aiFetch('/api/reels/taste/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profileId: targetProfileId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Could not reset Radar taste.');
+      }
+      if (activeProfileIdRef.current !== targetProfileId) return;
+      setLikedVideoIdsMap({});
+      setTasteSignalCount(0);
+      setTasteSummary({ topFormats: [], topAngles: [], topClusters: [] });
+      setShowTunedPopover(false);
+      scopeCoordinatorRef.current.invalidateAll();
+      lastCompletedFeedRef.current = null;
+      showToast('Radar taste reset to Creator DNA baseline');
+      if (activeTab === 'all' && activeMode === 'feed') {
+        void fetchFeed({ force: true });
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not reset Radar taste.');
+    } finally {
+      setIsResettingTaste(false);
+    }
+  }, [activeProfileId, activeTab, activeMode, fetchFeed, showToast]);
+
   const handleSkipReel = useCallback(
     async (e: React.MouseEvent, reel: GlobalReelItem) => {
       e.stopPropagation();
+      const targetProfileId = activeProfileId || 'default';
       const existingTimer = dwellTimersRef.current.get(reel.shortcode);
       if (existingTimer !== undefined) {
         window.clearTimeout(existingTimer);
@@ -3968,8 +4209,44 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       } catch {
         // Non-fatal
       }
+      try {
+        const res = await aiFetch('/api/reels/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profileId: targetProfileId,
+            videoId: reel.shortcode,
+            signal: 'less_like_this',
+            reelMetadata: {
+              title: reel.title,
+              caption: reel.caption,
+              creator_handle: reel.creator_handle,
+              video_format: reel.video_format,
+              niche_tags: reel.niche_tags,
+              search_tags: reel.search_tags,
+              trend_keywords: reel.trend_keywords,
+            },
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok && activeProfileIdRef.current === targetProfileId) {
+          if (typeof data.signalCount === 'number') {
+            setTasteSignalCount(data.signalCount);
+          }
+          const rawSummary = data.tasteSummary || data.summary;
+          if (rawSummary && typeof rawSummary === 'object') {
+            setTasteSummary({
+              topFormats: Array.isArray(rawSummary.topFormats) ? rawSummary.topFormats : [],
+              topAngles: Array.isArray(rawSummary.topAngles) ? rawSummary.topAngles : [],
+              topClusters: Array.isArray(rawSummary.topClusters) ? rawSummary.topClusters : [],
+            });
+          }
+        }
+      } catch {
+        // Non-fatal mild taste calibration
+      }
     },
-    [userId, queueSeenVideoIds, flushSeenVideoIds]
+    [userId, activeProfileId, queueSeenVideoIds, flushSeenVideoIds]
   );
 
   const handleQuickAddToBoard = useCallback(
@@ -4073,50 +4350,162 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 </span>
               </div>
 
-              <div
-                data-testid="videoradar-scope-switcher"
-                role="tablist"
-                aria-label="Creator radar scope"
-                className="relative z-20 w-fit inline-flex items-center p-1 rounded-full bg-[#111419]/90 md:bg-[#111419]/60 md:backdrop-blur-xl border border-white/[0.10] shadow-lg gap-1 shrink-0"
-              >
-                {(
-                  [
-                    { id: 'my_niche', label: 'My Niche', testId: 'videoradar-scope-my-niche' },
-                    {
-                      id: 'adjacent_craft',
-                      label: 'Adjacent Craft',
-                      testId: 'videoradar-scope-adjacent-craft',
-                    },
-                  ] as const
-                ).map((item) => {
-                  const isSelected = radarScope === item.id && activeMode === 'feed';
-                  return (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {tasteSignalCount > 0 && (
+                  <div ref={tunedPopoverRef} className="relative z-30">
                     <button
-                      key={item.id}
                       type="button"
-                      role="tab"
-                      aria-selected={isSelected}
-                      data-testid={item.testId}
-                      onClick={() => handleRadarScopeChange(item.id)}
-                      className={`relative px-3.5 py-1 rounded-full font-body text-[12px] font-semibold transition-colors duration-[120ms] whitespace-nowrap cursor-pointer ${
-                        isSelected
-                          ? 'text-[#F8FAFC]'
-                          : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                      data-testid="videoradar-tuned-pill"
+                      aria-expanded={showTunedPopover}
+                      onClick={() => setShowTunedPopover((prev) => !prev)}
+                      className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full border font-mono text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        showTunedPopover
+                          ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#FDE3C2]'
+                          : 'bg-[#123138]/90 border-[#1D4D57] text-[#F3F5F7] hover:border-[#E89D3C]/70 hover:text-[#FDE3C2]'
                       }`}
                     >
-                      {isSelected && (
-                        <motion.span
-                          layoutId="videoradar-scope-pill"
-                          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                          className="pointer-events-none absolute inset-0 rounded-full bg-white/[0.12] border border-white/[0.16] shadow-sm"
-                        />
-                      )}
-                      <span className="relative z-10 inline-flex items-center gap-1.5 pointer-events-none">
-                        <span>{item.label}</span>
-                      </span>
+                      <span className="text-[#E89D3C]">✦</span>
+                      <span>Tuned ({tasteSignalCount})</span>
                     </button>
-                  );
-                })}
+
+                    {showTunedPopover && (
+                      <div
+                        data-testid="videoradar-tuned-popover"
+                        className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-[300px] sm:w-[320px] max-w-[calc(100vw-2rem)] rounded-[12px] border border-[#222B35] bg-[#13181E] p-3.5 shadow-2xl z-40"
+                      >
+                        <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+                          <div className="min-w-0">
+                            <p className="font-body text-[12px] font-semibold text-[#F3F5F7]">
+                              Radar Taste Tuning
+                            </p>
+                            <p className="font-mono text-[10px] text-[#8D99A6]">
+                              {tasteSignalCount} signal{tasteSignalCount === 1 ? '' : 's'} active
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowTunedPopover(false)}
+                            aria-label="Close taste popover"
+                            className="inline-flex items-center justify-center w-6 h-6 rounded-[6px] text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="py-2.5 space-y-2.5">
+                          {tasteSummary.topFormats.length > 0 && (
+                            <div>
+                              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mb-1">
+                                Prioritized Formats
+                              </p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {tasteSummary.topFormats.map((fmt) => {
+                                  const label = getVideoRadarFormatMeta(fmt)?.shortLabel || fmt;
+                                  return (
+                                    <span
+                                      key={fmt}
+                                      className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#1B232C] border border-[#2A3542] font-mono text-[10px] text-[#F3F5F7]"
+                                    >
+                                      {label}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {(tasteSummary.topAngles.length > 0 || tasteSummary.topClusters.length > 0) && (
+                            <div>
+                              <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#8D99A6] mb-1">
+                                Learned Angles & Themes
+                              </p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {[...tasteSummary.topAngles, ...tasteSummary.topClusters]
+                                  .filter((v, idx, arr) => arr.indexOf(v) === idx)
+                                  .slice(0, 5)
+                                  .map((item) => (
+                                    <span
+                                      key={item}
+                                      className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#123138]/80 border border-[#1D4D57] font-mono text-[10px] text-[#CBE7EC]"
+                                    >
+                                      {item}
+                                    </span>
+                                  ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <p className="font-body text-[11px] leading-relaxed text-[#8D99A6]">
+                            Blended with broad exploration so your feed stays diverse.
+                          </p>
+                        </div>
+
+                        <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            data-testid="videoradar-reset-taste-btn"
+                            disabled={isResettingTaste}
+                            onClick={() => void handleResetTaste()}
+                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[8px] border border-[#E89D3C]/50 bg-[#E89D3C]/12 hover:bg-[#E89D3C] text-[#FDE3C2] hover:text-[#0B0E11] font-body text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                          >
+                            {isResettingTaste ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <RotateCcw className="w-3 h-3" />
+                            )}
+                            <span>{isResettingTaste ? 'Resetting...' : 'Reset Taste'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  data-testid="videoradar-scope-switcher"
+                  role="tablist"
+                  aria-label="Creator radar scope"
+                  className="relative z-20 w-fit inline-flex items-center p-1 rounded-full bg-[#111419]/90 md:bg-[#111419]/60 md:backdrop-blur-xl border border-white/[0.10] shadow-lg gap-1 shrink-0"
+                >
+                  {(
+                    [
+                      { id: 'my_niche', label: 'My Niche', testId: 'videoradar-scope-my-niche' },
+                      {
+                        id: 'adjacent_craft',
+                        label: 'Adjacent Craft',
+                        testId: 'videoradar-scope-adjacent-craft',
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const isSelected = radarScope === item.id && activeMode === 'feed';
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        data-testid={item.testId}
+                        onClick={() => handleRadarScopeChange(item.id)}
+                        className={`relative px-3.5 py-1 rounded-full font-body text-[12px] font-semibold transition-colors duration-[120ms] whitespace-nowrap cursor-pointer ${
+                          isSelected
+                            ? 'text-[#F8FAFC]'
+                            : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                        }`}
+                      >
+                        {isSelected && (
+                          <motion.span
+                            layoutId="videoradar-scope-pill"
+                            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                            className="pointer-events-none absolute inset-0 rounded-full bg-white/[0.12] border border-white/[0.16] shadow-sm"
+                          />
+                        )}
+                        <span className="relative z-10 inline-flex items-center gap-1.5 pointer-events-none">
+                          <span>{item.label}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
@@ -5215,6 +5604,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       isTrainedInBrain={Boolean(trainedShortcodes[reel.shortcode])}
                       isTrainingBrain={Boolean(trainingShortcodes[reel.shortcode])}
                       onTrainBrain={(e, targetReel) => void handleTrainBrainFromReel(targetReel, e)}
+                      isMoreLikeThis={Boolean(
+                        likedVideoIdsMap[toCanonicalVideoIdKey(reel.shortcode)]
+                      )}
+                      isUpdatingTaste={Boolean(
+                        updatingTasteMap[toCanonicalVideoIdKey(reel.shortcode)]
+                      )}
+                      onToggleMoreLikeThis={(e, targetReel) =>
+                        void handleToggleMoreLikeThis(targetReel, e)
+                      }
                     />
                   );
                 })}
@@ -5355,6 +5753,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         isTrainedInBrain={Boolean(activeReel && trainedShortcodes[activeReel.shortcode])}
         isTrainingBrain={Boolean(activeReel && trainingShortcodes[activeReel.shortcode])}
         onTrainBrain={(targetReel) => handleTrainBrainFromReel(targetReel)}
+        isMoreLikeThis={Boolean(
+          activeReel && likedVideoIdsMap[toCanonicalVideoIdKey(activeReel.shortcode)]
+        )}
+        isUpdatingMoreLikeThis={Boolean(
+          activeReel && updatingTasteMap[toCanonicalVideoIdKey(activeReel.shortcode)]
+        )}
+        onToggleMoreLikeThis={(targetReel) => void handleToggleMoreLikeThis(targetReel)}
       />
 
       {/* New Topic / Scout Niche Modal */}

@@ -374,3 +374,207 @@ test('Nervous System: liveWorkspaceState & domain Event Bus operate without wipi
   assert.deepEqual(received, ['board', 'timeline:Inspiration', 'scripts']);
   clearLinkedAssets();
 });
+
+test('Timeline CRUD Router: persists directly to Supabase schema (profile_id, notes, ref_id, scheduled_date) even before tab_name column exists', async () => {
+  clearTimelineMemoryFallback();
+
+  // Simulated live Supabase `public.timeline_items` table WITHOUT `tab_name` column:
+  // Columns: id, user_id, profile_id, title, notes, status, item_type, ref_id, ref_shortcode, scheduled_for, scheduled_date, payload, created_at, updated_at
+  const LIVE_COLUMNS = new Set([
+    'id',
+    'user_id',
+    'profile_id',
+    'title',
+    'notes',
+    'status',
+    'item_type',
+    'ref_id',
+    'ref_shortcode',
+    'scheduled_for',
+    'scheduled_date',
+    'payload',
+    'created_at',
+    'updated_at',
+  ]);
+  const storedRows: Array<Record<string, unknown>> = [];
+
+  const mockSupabase = {
+    from(table: string) {
+      assert.equal(table, 'timeline_items');
+      const state: {
+        op: 'select' | 'insert' | 'update' | 'delete';
+        filters: Array<[string, unknown]>;
+        payload?: Record<string, unknown>;
+        wantSingle?: boolean;
+      } = { op: 'select', filters: [] };
+
+      const builder: any = {
+        select() {
+          return builder;
+        },
+        insert(row: Record<string, unknown>) {
+          state.op = 'insert';
+          state.payload = { ...row };
+          return builder;
+        },
+        update(patch: Record<string, unknown>) {
+          state.op = 'update';
+          state.payload = { ...patch };
+          return builder;
+        },
+        delete() {
+          state.op = 'delete';
+          return builder;
+        },
+        eq(col: string, val: unknown) {
+          state.filters.push([col, val]);
+          return builder;
+        },
+        order() {
+          return builder;
+        },
+        single() {
+          state.wantSingle = true;
+          return builder.then();
+        },
+        maybeSingle() {
+          state.wantSingle = true;
+          return builder.then();
+        },
+        then(onFulfilled?: (v: any) => any, onRejected?: (e: any) => any) {
+          const exec = async () => {
+            for (const [col] of state.filters) {
+              if (!LIVE_COLUMNS.has(col)) {
+                return {
+                  data: null,
+                  error: { code: '42703', message: `column timeline_items.${col} does not exist` },
+                };
+              }
+            }
+            if (state.op === 'insert' && state.payload) {
+              for (const k of Object.keys(state.payload)) {
+                if (!LIVE_COLUMNS.has(k)) {
+                  return {
+                    data: null,
+                    error: { code: '42703', message: `column "${k}" of relation "timeline_items" does not exist` },
+                  };
+                }
+              }
+              const inserted = { ...state.payload };
+              storedRows.push(inserted);
+              return { data: inserted, error: null };
+            }
+            if (state.op === 'select') {
+              const matched = storedRows.filter((r) =>
+                state.filters.every(([c, v]) => r[c] === v)
+              );
+              return { data: state.wantSingle ? matched[0] || null : matched, error: null };
+            }
+            if (state.op === 'update' && state.payload) {
+              for (const k of Object.keys(state.payload)) {
+                if (!LIVE_COLUMNS.has(k)) {
+                  return {
+                    data: null,
+                    error: { code: '42703', message: `column "${k}" of relation "timeline_items" does not exist` },
+                  };
+                }
+              }
+              const idx = storedRows.findIndex((r) =>
+                state.filters.every(([c, v]) => r[c] === v)
+              );
+              if (idx < 0) return { data: null, error: null };
+              storedRows[idx] = { ...storedRows[idx], ...state.payload };
+              return { data: storedRows[idx], error: null };
+            }
+            if (state.op === 'delete') {
+              const idx = storedRows.findIndex((r) =>
+                state.filters.every(([c, v]) => r[c] === v)
+              );
+              if (idx < 0) return { data: null, error: null };
+              const [removed] = storedRows.splice(idx, 1);
+              return { data: { id: removed.id }, error: null };
+            }
+            return { data: null, error: null };
+          };
+          return exec().then(onFulfilled, onRejected);
+        },
+      };
+      return builder;
+    },
+  };
+
+  const app = express();
+  app.use(express.json());
+  app.use(
+    createTimelineItemsRouter({
+      getSupabase: () => mockSupabase as any,
+      authMiddleware: async (req, _res, next) => {
+        (req as any).verifiedActor = { id: 'supa-user-1', isGuest: false };
+        next();
+      },
+    })
+  );
+
+  const server = app.listen(0);
+  const { port } = server.address() as AddressInfo;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const createResp = await fetch(`${baseUrl}/api/timeline/items`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        profile_id: 'prof-main',
+        tab_name: 'Inspiration',
+        item_type: 'reel',
+        title: 'Handheld Window Light Study',
+        notes: 'Shoot at 45 degrees',
+        ref_id: 'ref-88',
+        ref_shortcode: 'LIVE88',
+        scheduled_date: '2026-12-20',
+        payload: { transcript: 'Turn off ceiling lights first.' },
+      }),
+    });
+    assert.equal(createResp.status, 201);
+    const created = (await createResp.json()) as any;
+    assert.equal(created.storage, 'supabase');
+    assert.equal(created.item.tab_name, 'Inspiration');
+    assert.equal(created.item.profile_id, 'prof-main');
+    assert.equal(created.item.notes, 'Shoot at 45 degrees');
+    assert.equal(created.item.ref_id, 'ref-88');
+    assert.equal(created.item.scheduled_date, '2026-12-20');
+    assert.equal(created.item.payload.transcript, 'Turn off ceiling lights first.');
+    assert.equal(created.item.payload._tab_name, undefined);
+
+    // Filter by ?tab=Inspiration must succeed against Supabase without column 42703 failure
+    const listResp = await fetch(`${baseUrl}/api/timeline/items?tab=Inspiration`);
+    assert.equal(listResp.status, 200);
+    const listJson = (await listResp.json()) as any;
+    assert.equal(listJson.storage, 'supabase');
+    assert.equal(listJson.items.length, 1);
+    assert.equal(listJson.items[0].tab_name, 'Inspiration');
+    assert.ok(listJson.tabs.includes('Inspiration'));
+
+    // Move item to a new custom tab + mark done via PATCH
+    const patchResp = await fetch(`${baseUrl}/api/timeline/items/${created.item.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tab_name: 'Filming Ready', status: 'done' }),
+    });
+    assert.equal(patchResp.status, 200);
+    const patchedJson = (await patchResp.json()) as any;
+    assert.equal(patchedJson.storage, 'supabase');
+    assert.equal(patchedJson.item.tab_name, 'Filming Ready');
+    assert.equal(patchedJson.item.status, 'done');
+
+    const delResp = await fetch(`${baseUrl}/api/timeline/items/${created.item.id}`, {
+      method: 'DELETE',
+    });
+    assert.equal(delResp.status, 200);
+    const delJson = (await delResp.json()) as any;
+    assert.equal(delJson.storage, 'supabase');
+    assert.equal(storedRows.length, 0);
+  } finally {
+    server.close();
+  }
+});

@@ -39,6 +39,9 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
+            if (id.includes('vite/preload-helper') || id.includes('preload-helper')) {
+              return 'vite-preload';
+            }
             if (!id.includes('node_modules')) return undefined;
             if (
               id.includes('/node_modules/react/') ||
@@ -51,15 +54,19 @@ export default defineConfig(() => {
               return 'three-vendor';
             }
             if (
-              id.includes('/node_modules/docx/') ||
               id.includes('/node_modules/jspdf/') ||
               id.includes('/node_modules/jspdf-autotable/') ||
               id.includes('/node_modules/html2canvas/') ||
               id.includes('/node_modules/canvg/') ||
-              id.includes('/node_modules/fflate/') ||
+              id.includes('/node_modules/fflate/')
+            ) {
+              return 'pdf-export';
+            }
+            if (
+              id.includes('/node_modules/docx/') ||
               id.includes('/node_modules/jszip/')
             ) {
-              return 'docs-export';
+              return 'docx-export';
             }
             if (
               id.includes('/node_modules/motion/') ||

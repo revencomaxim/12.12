@@ -2448,6 +2448,8 @@ const OPTIONAL_REEL_COLUMNS = [
   'search_tags',
   'outlier_basis',
   'source_type',
+  'engagement_rate',
+  'last_stats_refresh_at',
   'updated_at',
 ];
 
@@ -9108,10 +9110,23 @@ export async function ensureReelTranscript(
   }
 
   if (transcriptText) {
+    const incomingPatch: Partial<GlobalReelRow> & { shortcode: string } = existing
+      ? { shortcode, permalink, transcript: transcriptText, updated_at: nowIso }
+      : {
+          shortcode,
+          permalink,
+          creator_handle: 'unknown',
+          title: deriveHumanReadableReelTitle(null, null, shortcode),
+          views: 0,
+          likes: 0,
+          comments: 0,
+          transcript: transcriptText,
+          updated_at: nowIso,
+        };
     try {
       const [updated] = await safeMergeUpsertReels(
         supabase,
-        [{ shortcode, permalink, transcript: transcriptText, updated_at: nowIso }],
+        [incomingPatch],
         { nowIso }
       );
       return {
@@ -9119,8 +9134,38 @@ export async function ensureReelTranscript(
         cached: false,
         reel: updated ?? existing,
       };
-    } catch {
-      // Non-fatal: still return freshly fetched transcript even if persistence fails
+    } catch (persistErr) {
+      // Fallback bare upsert for uninserted reels in case optional/metric columns differ
+      try {
+        const { data: fallbackUpserted, error: fallbackErr } = await supabase
+          .from('global_reels')
+          .upsert(
+            {
+              shortcode,
+              permalink,
+              creator_handle: existing?.creator_handle || 'unknown',
+              title: existing?.title || deriveHumanReadableReelTitle(null, null, shortcode),
+              transcript: transcriptText,
+              updated_at: nowIso,
+            },
+            { onConflict: 'shortcode' }
+          )
+          .select('*')
+          .maybeSingle();
+        if (!fallbackErr && fallbackUpserted) {
+          return {
+            transcript: transcriptText,
+            cached: false,
+            reel: fallbackUpserted as GlobalReelRow,
+          };
+        }
+      } catch {
+        // Ignore fallback error and warn below
+      }
+      console.warn(
+        `[ensureReelTranscript] Could not persist transcript cache for ${shortcode}:`,
+        persistErr instanceof Error ? persistErr.message : persistErr
+      );
     }
   }
 

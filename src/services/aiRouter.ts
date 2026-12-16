@@ -2978,10 +2978,18 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
   let primaryRoutingProfile: AiRoutingProfile = fallbackProfile;
   let primaryErrors: string[] = [];
 
+  const resolvedRoute = resolveTaskTierAndCascade(options.task, {
+    provider: options.provider,
+    byokApiKey: effectiveByok,
+    vertexPowerMode: options.vertexPowerMode,
+    routingProfile: options.routingProfile,
+    deepReasoning: options.deepReasoning,
+    reasoningOverride: options.reasoningOverride,
+  });
   const timeoutMs =
     typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
       ? Math.max(1000, Math.round(options.timeoutMs))
-      : 0;
+      : resolveDefaultAiTimeoutMs(resolvedRoute.tier);
   const deadlineMs = timeoutMs > 0 ? Date.now() + timeoutMs : 0;
   const deadlineController = new AbortController();
   const callerSignal = options.signal;

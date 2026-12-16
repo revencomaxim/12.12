@@ -152,6 +152,7 @@ import {
   CarouselSlideLayoutBlueprint,
   applySlideLayoutToDesign,
 } from '../utils/carouselSlideLayouts';
+import { ensureDesignStudioFontsLoaded } from '../utils/onDemandFonts';
 import { SlideLayoutLibraryPanel } from './SlideLayoutLibraryPanel';
 import { CarouselDisplacementOverlayLayer } from './CarouselDisplacementOverlayLayer';
 import { EffectsIntensityPanel } from './EffectsIntensityPanel';
@@ -316,6 +317,10 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
   visualKit = null,
   defaultCta = '',
 }) => {
+  useEffect(() => {
+    ensureDesignStudioFontsLoaded();
+  }, []);
+
   const [internalFavorites, setInternalFavorites] =
     useState<CarouselFavorites>(EMPTY_CAROUSEL_FAVORITES);
   const favorites = controlledFavorites ?? internalFavorites;

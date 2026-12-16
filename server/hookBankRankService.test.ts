@@ -397,3 +397,73 @@ test('compact catalog formatting, context signature change detection, and Q1-Q3 
   });
   assert.equal(backToReference, 'reference_default');
 });
+
+test('pre-filters 260 hooks down to <= 60 high-signal candidates before Vertex AI and surfaces fallbackReason/warning on error', async () => {
+  const manyHooks = Array.from({ length: 260 }, (_, idx) => ({
+    id: `vh-bulk-${String(idx + 1).padStart(3, '0')}`,
+    text:
+      idx === 17
+        ? 'Stop ruining your cinematic iPhone lighting setups with this one mistake'
+        : `Creator hook template #${idx + 1} for short-form retention and storytelling`,
+    category: idx % 2 === 0 ? 'Contrarian' : 'Story',
+    psychologyTag: 'Curiosity',
+    isCustom: idx === 17,
+    isSaved: idx % 5 === 0,
+  }));
+
+  let promptIdCount = 0;
+  const rankedRes = await rankHookBankForBrief(
+    {
+      subject: 'Cinematic iPhone lighting setups without expensive softboxes',
+      videoGoal: 'Attract / Reach',
+      hooks: manyHooks,
+      maxResults: 6,
+    },
+    {
+      buildBrainContextFn: async () => makeMockBrainContext(),
+      callStructuredAiFn: async ({ prompt, reasoningOverride }) => {
+        assert.equal(reasoningOverride, 'low');
+        const matches = prompt.match(/\[vh-bulk-\d+\]/g) || [];
+        promptIdCount = matches.length;
+        return {
+          matches: [
+            {
+              hookId: 'vh-bulk-018',
+              reason: 'Directly frames the iPhone lighting setup mistake in line 1.',
+              fitScore: 97,
+            },
+          ],
+        };
+      },
+    }
+  );
+
+  assert.equal(rankedRes.ok, true);
+  assert.equal(rankedRes.usedFallback, false);
+  assert.equal(rankedRes.evaluatedCount, 260);
+  assert.ok(
+    (rankedRes.promptCandidateCount ?? 999) <= 60,
+    `Expected <= 60 pre-filtered candidates, got ${rankedRes.promptCandidateCount}`
+  );
+  assert.ok(promptIdCount <= 60, `Expected <= 60 hooks in AI prompt, got ${promptIdCount}`);
+
+  // When AI throws, fallbackReason & warning are surfaced explicitly
+  const errRes = await rankHookBankForBrief(
+    {
+      subject: 'Cinematic iPhone lighting setups',
+      hooks: manyHooks,
+      maxResults: 5,
+    },
+    {
+      buildBrainContextFn: async () => makeMockBrainContext(),
+      callStructuredAiFn: async () => {
+        throw new Error('Vertex AI 503 overloaded');
+      },
+    }
+  );
+
+  assert.equal(errRes.ok, true);
+  assert.equal(errRes.usedFallback, true);
+  assert.ok(errRes.fallbackReason && errRes.fallbackReason.includes('Vertex AI 503'));
+  assert.ok(errRes.warning && errRes.warning.includes('Vertex AI 503'));
+});

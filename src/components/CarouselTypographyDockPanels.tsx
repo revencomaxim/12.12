@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   AlignCenter,
   AlignLeft,
@@ -41,6 +41,7 @@ import {
   sortWithFavoritesFirst,
 } from '../utils/carouselFavoritesUtils';
 import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
+import { ensureDesignStudioFontsLoaded } from '../utils/onDemandFonts';
 
 const FONT_CATEGORY_GROUPS: Array<{
   category: 'display' | 'sans' | 'serif' | 'script' | 'mono';
@@ -142,6 +143,10 @@ export const CarouselTypographyDockPanels: React.FC<CarouselTypographyDockPanels
   onOpenVaultModal,
   onResyncSlideCopyFromPlanner,
 }) => {
+  useEffect(() => {
+    ensureDesignStudioFontsLoaded();
+  }, []);
+
   const renderLayerSelectorRow = () => (
     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#16232B]">
       <div className="flex flex-wrap items-center gap-1.5">

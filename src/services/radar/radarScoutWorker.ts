@@ -37,6 +37,7 @@ import {
   type DnaRadarPlan,
   type VideoRadarScope,
 } from './dnaRadarPlanner.ts';
+import type { RadarTasteProfile } from './radarTasteService.ts';
 
 export type RadarScoutChannel = 'creator_match' | 'open_discovery' | 'adjacent_craft';
 
@@ -589,9 +590,10 @@ export async function executeHybridRadarScout(params: {
   freshPull?: boolean;
   mode: 'cold_wave' | 'background_refill';
   requestedPage?: number;
+  tasteProfile?: RadarTasteProfile | null;
   deps?: RadarScoutDependencies;
 }): Promise<RadarScoutResult> {
-  const { plan, scope, freshPull = false, mode, deps } = params;
+  const { plan, scope, freshPull = false, mode, deps, tasteProfile } = params;
   const formatFilter = normalizeVideoRadarFormat(params.formatFilter);
   const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient(deps?.env);
   const nowIso = new Date().toISOString();
@@ -758,6 +760,22 @@ export async function executeHybridRadarScout(params: {
         const idx = (rotationOffset + i) % Math.max(1, plan.openDiscoveryQueries.length);
         return plan.openDiscoveryQueries[idx] || `${plan.primaryNiche} breakdown`;
       });
+
+      // Dedicate AT MOST 1 open_discovery query in this cycle to Creator DNA + top learned angle/format
+      if (tasteProfile && tasteProfile.signalCount > 0 && selectedOpenQueries.length > 0) {
+        const learnedAngle = tasteProfile.summary.topAngles[0] || '';
+        const learnedFormat = tasteProfile.summary.topFormats[0]
+          ? tasteProfile.summary.topFormats[0].replace(/_/g, ' ')
+          : '';
+        const tasteHint = learnedAngle || learnedFormat;
+        if (tasteHint) {
+          const baseTerm = plan.nicheClusters[0]?.replace(/-/g, ' ') || plan.primaryNiche;
+          const combinedQuery = buildSafeRadarSearchQuery(`${baseTerm} ${tasteHint}`);
+          if (combinedQuery) {
+            selectedOpenQueries[selectedOpenQueries.length - 1] = combinedQuery;
+          }
+        }
+      }
 
       const tasks: Array<Promise<void>> = [];
 
@@ -969,6 +987,7 @@ export function triggerBackgroundRadarScout(params: {
   scope: VideoRadarScope;
   formatFilter?: VideoRadarFormatFilter;
   forceBypassCooldown?: boolean;
+  tasteProfile?: RadarTasteProfile | null;
   deps?: RadarScoutDependencies;
 }): { triggered: boolean; promise: Promise<RadarScoutResult> | null } {
   const clusters =
@@ -994,6 +1013,7 @@ export function triggerBackgroundRadarScout(params: {
     formatFilter: params.formatFilter,
     freshPull: false,
     mode: 'background_refill',
+    tasteProfile: params.tasteProfile,
     deps: params.deps,
   })
     .catch((err): RadarScoutResult => ({

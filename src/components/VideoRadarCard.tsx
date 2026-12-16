@@ -12,6 +12,7 @@ import {
   Play,
   RotateCcw,
   Sparkles,
+  ThumbsUp,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -68,6 +69,9 @@ export interface VideoRadarCardProps {
   isTrainedInBrain?: boolean;
   isTrainingBrain?: boolean;
   onTrainBrain?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
+  isMoreLikeThis?: boolean;
+  isUpdatingTaste?: boolean;
+  onToggleMoreLikeThis?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
   cardIndex?: number;
 }
 
@@ -132,6 +136,9 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     isTrainedInBrain = false,
     isTrainingBrain = false,
     onTrainBrain,
+    isMoreLikeThis = false,
+    isUpdatingTaste = false,
+    onToggleMoreLikeThis,
     cardIndex,
   }) => {
     const isPriorityCard = typeof cardIndex === 'number' && cardIndex < 2;
@@ -627,6 +634,32 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               />
             </div>
           </div>
+
+          {/* Bottom-left Media Overlay: Compact toggleable "More like this" pill (zero footer height impact) */}
+          {onToggleMoreLikeThis && (
+            <button
+              type="button"
+              data-testid={`videoradar-more-like-this-btn-${reel.shortcode}`}
+              aria-pressed={isMoreLikeThis}
+              aria-label={isMoreLikeThis ? 'Remove More like this feedback' : 'More like this'}
+              title={isMoreLikeThis ? 'Tuned — click to undo More like this' : 'Tune Radar for similar styles'}
+              disabled={isUpdatingTaste}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleMoreLikeThis(e, reel);
+              }}
+              className={`absolute left-2.5 z-20 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border font-body text-[11px] font-semibold backdrop-blur-sm transition-all duration-[120ms] cursor-pointer disabled:opacity-65 ${
+                isPlayingInline && !videoError ? 'bottom-12' : 'bottom-2.5'
+              } ${
+                isMoreLikeThis
+                  ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] shadow-[0_2px_10px_rgba(232,157,60,0.35)]'
+                  : 'bg-[#0B0E11]/85 border-white/15 text-[#F3F5F7] hover:border-[#E89D3C]/80 hover:text-[#FDE3C2]'
+              }`}
+            >
+              <ThumbsUp className={`w-3 h-3 shrink-0 ${isMoreLikeThis ? 'fill-current' : ''}`} />
+              <span>{isMoreLikeThis ? 'More like this ✓' : 'More like this'}</span>
+            </button>
+          )}
         </div>
 
         {/* Compact Non-Shrinking Footer (all details, stats & actions visible alongside full video) */}

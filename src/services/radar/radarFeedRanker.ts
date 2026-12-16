@@ -38,6 +38,12 @@ import {
   type RadarScoutReelRow,
   type RadarScoutResult,
 } from './radarScoutWorker.ts';
+import {
+  computeTasteAffinityScore,
+  getRadarTasteProfile,
+  type RadarTasteProfile,
+} from './radarTasteService.ts';
+import type { RadarFeedTasteDiagnostics } from '../../types/reelsFeed.ts';
 
 export const V2_DEFAULT_BATCH_SIZE = 10;
 export const V2_COLD_START_MIN_POOL = 6;
@@ -126,6 +132,8 @@ export interface VideoRadarV2FeedResult {
     adjacentClusters: string[];
     targetLanguage: string;
   };
+  taste: RadarFeedTasteDiagnostics;
+  likedVideoIds: string[];
   timings: VideoRadarV2Timings;
   composition: VideoRadarV2Composition;
   warning?: string;
@@ -225,6 +233,7 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   sortBy?: ReelsFeedSortBy;
   recentCreatorHandles?: Iterable<string>;
   sessionSeed?: string;
+  tasteProfile?: RadarTasteProfile | null;
   nowMs?: number;
 }): {
   selected: T[];
@@ -234,6 +243,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   uniqueCreatorsCount: number;
   remainingCreatorMatchCount: number;
   remainingOpenDiscoveryCount: number;
+  tasteGuidedCount: number;
+  explorationCount: number;
 } {
   const {
     candidates,
@@ -243,9 +254,11 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     batchSize,
     sortBy = 'fresh_mix',
     sessionSeed = 'v2',
+    tasteProfile,
     nowMs = Date.now(),
   } = params;
 
+  const hasActiveTaste = Boolean(tasteProfile && tasteProfile.signalCount > 0);
   const targetClusterSet = new Set(targetClusters.map((c) => c.toLowerCase()));
   const recentCreatorSet = new Set(
     Array.from(params.recentCreatorHandles || [])
@@ -253,13 +266,14 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       .filter(Boolean)
   );
 
-  // Score every candidate cleanly
+  // Score every candidate cleanly (storing both neutral baseScore and taste-blended tasteScore)
   interface ScoredCandidate {
     reel: T;
     channel: RadarScoutChannel;
     creator: string;
     format: VideoRadarFormatId;
-    score: number;
+    baseScore: number;
+    tasteScore: number;
     wasRecentCreator: boolean;
   }
 
@@ -326,20 +340,42 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       baseScore = Number(reel.engagement_rate || 0) * 12 - recentCreatorPenalty + jitter * 0.2;
     }
 
+    let tasteScore = baseScore;
+    if (hasActiveTaste) {
+      const affinity = computeTasteAffinityScore(reel, tasteProfile, 28);
+      let effectiveBoost = sortBy === 'fresh_mix' ? affinity.totalBoost : affinity.totalBoost * 0.25;
+      // Strict cap: positive taste boost never exceeds ~34% of combined score (max 30-35% cap)
+      if (effectiveBoost > 0 && baseScore > 0) {
+        effectiveBoost = Math.min(effectiveBoost, baseScore * 0.52);
+      }
+      tasteScore = baseScore + effectiveBoost;
+    }
+
     return {
       reel,
       channel,
       creator,
       format,
-      score: baseScore,
+      baseScore,
+      tasteScore,
       wasRecentCreator,
     };
   });
 
-  scored.sort((a, b) => b.score - a.score);
+  const byExploreScore = [...scored].sort((a, b) => b.baseScore - a.baseScore);
+  const byTasteScore = hasActiveTaste
+    ? [...scored].sort((a, b) => b.tasteScore - a.tasteScore)
+    : byExploreScore;
 
-  const creatorMatchPool = scored.filter((c) => c.channel === 'creator_match');
-  const openDiscoveryPool = scored.filter((c) => c.channel !== 'creator_match');
+  const creatorMatchExplorePool = byExploreScore.filter((c) => c.channel === 'creator_match');
+  const openDiscoveryExplorePool = byExploreScore.filter((c) => c.channel !== 'creator_match');
+
+  const creatorMatchTastePool = hasActiveTaste
+    ? byTasteScore.filter((c) => c.channel === 'creator_match')
+    : creatorMatchExplorePool;
+  const openDiscoveryTastePool = hasActiveTaste
+    ? byTasteScore.filter((c) => c.channel !== 'creator_match')
+    : openDiscoveryExplorePool;
 
   const maxCreatorMatch =
     scope === 'adjacent_craft'
@@ -388,18 +424,32 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   let pickedCreatorMatch = 0;
   let pickedOpenDiscovery = 0;
   let pickedAdjacent = 0;
+  let tasteGuidedCount = 0;
+  let explorationCount = 0;
 
-  // Pass 1: Strict hybrid interleave (open_discovery first, interleaving creator_match up to hard 40–45% cap)
-  // Pattern: O, C, O, O, C, O, O, C, O, C... guarantees >= 55-60% open_discovery and <= 40-45% creator_match
+  // Anti-echo-chamber split when taste is active: ~60% Taste-Guided / ~40% Pure Exploration
+  const tasteGuidedTarget = hasActiveTaste ? Math.round(batchSize * 0.6) : 0;
+  const exploreTarget = Math.max(0, batchSize - tasteGuidedTarget);
+
+  // Strict hybrid interleave (open_discovery first, interleaving creator_match up to hard 40–45% cap)
   for (let slot = 0; slot < batchSize; slot += 1) {
+    const useExploreMode =
+      !hasActiveTaste ||
+      (explorationCount < exploreTarget &&
+        (tasteGuidedCount >= tasteGuidedTarget ||
+          (slot > 0 && Math.floor((slot + 1) * (exploreTarget / batchSize)) > explorationCount)));
+
+    const creatorPool = useExploreMode ? creatorMatchExplorePool : creatorMatchTastePool;
+    const openPool = useExploreMode ? openDiscoveryExplorePool : openDiscoveryTastePool;
+
     const preferCreatorMatch =
       scope === 'my_niche' &&
       pickedCreatorMatch < maxCreatorMatch &&
       slot % 2 === 1 &&
-      creatorMatchPool.length > 0;
+      creatorPool.length > 0;
 
-    const primaryPool = preferCreatorMatch ? creatorMatchPool : openDiscoveryPool;
-    const secondaryPool = preferCreatorMatch ? openDiscoveryPool : creatorMatchPool;
+    const primaryPool = preferCreatorMatch ? creatorPool : openPool;
+    const secondaryPool = preferCreatorMatch ? openPool : creatorPool;
 
     let picked = pickNextFromPool(primaryPool, {
       enforceFormatCap: true,
@@ -418,12 +468,14 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       });
     }
 
-    // Only fall back to the secondary pool if respecting the creator_match cap OR openDiscoveryPool is truly empty
+    // Only fall back to the secondary pool if respecting the creator_match cap OR openPool is truly empty
     if (!picked) {
       const allowSecondary =
-        secondaryPool === openDiscoveryPool ||
+        secondaryPool === openPool ||
         pickedCreatorMatch < maxCreatorMatch ||
-        !openDiscoveryPool.some((c) => !usedShortcodes.has(c.reel.shortcode) && (!c.creator || !usedCreators.has(c.creator)));
+        !openPool.some(
+          (c) => !usedShortcodes.has(c.reel.shortcode) && (!c.creator || !usedCreators.has(c.creator))
+        );
 
       if (allowSecondary) {
         picked =
@@ -447,12 +499,18 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     if (picked.channel === 'creator_match') pickedCreatorMatch += 1;
     else if (picked.channel === 'adjacent_craft') pickedAdjacent += 1;
     else pickedOpenDiscovery += 1;
+
+    if (hasActiveTaste && !useExploreMode) {
+      tasteGuidedCount += 1;
+    } else {
+      explorationCount += 1;
+    }
   }
 
-  const remainingCreatorMatchCount = creatorMatchPool.filter(
+  const remainingCreatorMatchCount = creatorMatchExplorePool.filter(
     (c) => !usedShortcodes.has(c.reel.shortcode)
   ).length;
-  const remainingOpenDiscoveryCount = openDiscoveryPool.filter(
+  const remainingOpenDiscoveryCount = openDiscoveryExplorePool.filter(
     (c) => !usedShortcodes.has(c.reel.shortcode)
   ).length;
 
@@ -464,6 +522,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     uniqueCreatorsCount: usedCreators.size,
     remainingCreatorMatchCount,
     remainingOpenDiscoveryCount,
+    tasteGuidedCount,
+    explorationCount,
   };
 }
 
@@ -693,9 +753,9 @@ async function executeServeVideoRadarV2Feed(
   const targetClusters =
     params.scope === 'adjacent_craft' ? plan.adjacentClusters : plan.nicheClusters;
 
-  // Step 1: Parallel fast indexed DB read + single-source seen set read (`public.user_seen_videos`)
+  // Step 1: Parallel fast indexed DB read + single-source seen set read + taste profile read
   const dbStart = performance.now();
-  const [rawCandidates, seenSet] = await Promise.all([
+  const [rawCandidates, seenSet, tasteProfile] = await Promise.all([
     queryIndexedRadarCandidates({
       supabase,
       targetClusters,
@@ -709,6 +769,11 @@ async function executeServeVideoRadarV2Feed(
     loadUserSeenVideoIds({
       userId,
       clientExcludeIds: params.excludeIds,
+      supabase,
+    }),
+    getRadarTasteProfile({
+      userId,
+      profileId,
       supabase,
     }),
   ]);
@@ -801,6 +866,7 @@ async function executeServeVideoRadarV2Feed(
     sortBy: params.sortBy,
     recentCreatorHandles: recentCreators,
     sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
+    tasteProfile,
   });
   const rankMs = Math.max(0, Math.round(performance.now() - rankStart));
 
@@ -851,6 +917,7 @@ async function executeServeVideoRadarV2Feed(
       plan,
       scope: params.scope,
       formatFilter: params.formatFilter,
+      tasteProfile,
       deps: {
         ...deps?.scoutDeps,
         supabase,
@@ -882,6 +949,16 @@ async function executeServeVideoRadarV2Feed(
       adjacentClusters: plan.adjacentClusters,
       targetLanguage: plan.targetLanguageLabel,
     },
+    taste: {
+      active: tasteProfile.signalCount > 0,
+      signalCount: tasteProfile.signalCount,
+      tasteGuidedCount: ranked.tasteGuidedCount,
+      explorationCount: ranked.explorationCount,
+      topFormats: tasteProfile.summary.topFormats,
+      topAngles: tasteProfile.summary.topAngles,
+      topClusters: tasteProfile.summary.topClusters,
+    },
+    likedVideoIds: tasteProfile.likedVideoIds,
     timings: {
       dbMs,
       rankMs,

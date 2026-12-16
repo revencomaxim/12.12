@@ -438,7 +438,6 @@ import {
   purgeCarouselPhotoDb,
   saveCarouselPhotoBlob,
 } from './utils/carouselPhotoStorage';
-import { replaceGoogleDocWithScript } from './lib/googleDocs';
 import {
   DEVICE_OVERRIDE_STORAGE_KEY,
   DeviceOverrideOption,
@@ -12024,6 +12023,7 @@ export default function App() {
       return copy;
     });
     try {
+      const { replaceGoogleDocWithScript } = await import('./lib/googleDocs');
       const result = await replaceGoogleDocWithScript(script.googleDocId, script, accessToken);
       const syncedIso = new Date().toISOString();
       const latest = savedScriptsRef.current.find((s) => s.id === script.id) ?? script;

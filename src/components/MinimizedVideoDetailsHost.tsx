@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowUp, X } from 'lucide-react';
 import {
@@ -9,7 +9,10 @@ import {
 } from '../utils/minimizedVideoDetailsStore';
 import { getSafeR2MediaUrl, getSafeStreamProxyUrl } from '../types/reelsFeed';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
-import { ReelNativePlayerModal } from './ReelNativePlayerModal';
+
+const ReelNativePlayerModal = lazy(() =>
+  import('./ReelNativePlayerModal').then((m) => ({ default: m.ReelNativePlayerModal }))
+);
 
 /**
  * Global host for the in-memory minimized Video Details sheet.
@@ -33,63 +36,68 @@ export const MinimizedVideoDetailsHost: React.FC = () => {
   if (snapshot.status === 'restored') {
     const { callbacks } = snapshot;
     return (
-      <ReelNativePlayerModal
-        isRestoredHost
-        reel={snapshot.reel}
-        creator={snapshot.creator}
-        isCreatorTracked={snapshot.isCreatorTracked}
-        initialTab={snapshot.activeTab}
-        initialScrollTop={snapshot.savedScrollTop}
-        initialCachedAnalysis={snapshot.cachedAnalysis}
-        userId={snapshot.userId}
-        onToggleTrackCreator={callbacks.onToggleTrackCreator}
-        onReelUpdated={(updated) => {
-          updateMinimizedVideoDetailsReel(updated);
-          callbacks.onReelUpdated?.(updated);
-        }}
-        onDissectIntoScript={
-          callbacks.onDissectIntoScript
-            ? (payload) => {
-                clearMinimizedVideoDetails();
-                callbacks.onDissectIntoScript?.(payload);
-              }
-            : undefined
-        }
-        onSendToVideoAnalyzer={
-          callbacks.onSendToVideoAnalyzer
-            ? (payload) => {
-                clearMinimizedVideoDetails();
-                callbacks.onSendToVideoAnalyzer?.(payload);
-              }
-            : undefined
-        }
-        onSendToBoardAgent={
-          callbacks.onSendToBoardAgent
-            ? (payload) => {
-                clearMinimizedVideoDetails();
-                callbacks.onSendToBoardAgent?.(payload);
-              }
-            : undefined
-        }
-        onAddReelToBoard={callbacks.onAddReelToBoard}
-        onNavigatePrev={
-          callbacks.onNavigatePrev
-            ? () => {
-                clearMinimizedVideoDetails();
-                callbacks.onNavigatePrev?.();
-              }
-            : undefined
-        }
-        onNavigateNext={
-          callbacks.onNavigateNext
-            ? () => {
-                clearMinimizedVideoDetails();
-                callbacks.onNavigateNext?.();
-              }
-            : undefined
-        }
-        onClose={clearMinimizedVideoDetails}
-      />
+      <Suspense fallback={null}>
+        <ReelNativePlayerModal
+          isRestoredHost
+          reel={snapshot.reel}
+          creator={snapshot.creator}
+          isCreatorTracked={snapshot.isCreatorTracked}
+          isTrainedInBrain={snapshot.isTrainedInBrain}
+          isMoreLikeThis={snapshot.isMoreLikeThis}
+          initialTab={snapshot.activeTab}
+          initialScrollTop={snapshot.savedScrollTop}
+          initialCachedAnalysis={snapshot.cachedAnalysis}
+          userId={snapshot.userId}
+          onToggleTrackCreator={callbacks.onToggleTrackCreator}
+          onToggleMoreLikeThis={callbacks.onToggleMoreLikeThis}
+          onReelUpdated={(updated) => {
+            updateMinimizedVideoDetailsReel(updated);
+            callbacks.onReelUpdated?.(updated);
+          }}
+          onDissectIntoScript={
+            callbacks.onDissectIntoScript
+              ? (payload) => {
+                  clearMinimizedVideoDetails();
+                  callbacks.onDissectIntoScript?.(payload);
+                }
+              : undefined
+          }
+          onSendToVideoAnalyzer={
+            callbacks.onSendToVideoAnalyzer
+              ? (payload) => {
+                  clearMinimizedVideoDetails();
+                  callbacks.onSendToVideoAnalyzer?.(payload);
+                }
+              : undefined
+          }
+          onSendToBoardAgent={
+            callbacks.onSendToBoardAgent
+              ? (payload) => {
+                  clearMinimizedVideoDetails();
+                  callbacks.onSendToBoardAgent?.(payload);
+                }
+              : undefined
+          }
+          onAddReelToBoard={callbacks.onAddReelToBoard}
+          onNavigatePrev={
+            callbacks.onNavigatePrev
+              ? () => {
+                  clearMinimizedVideoDetails();
+                  callbacks.onNavigatePrev?.();
+                }
+              : undefined
+          }
+          onNavigateNext={
+            callbacks.onNavigateNext
+              ? () => {
+                  clearMinimizedVideoDetails();
+                  callbacks.onNavigateNext?.();
+                }
+              : undefined
+          }
+          onClose={clearMinimizedVideoDetails}
+        />
+      </Suspense>
     );
   }
 

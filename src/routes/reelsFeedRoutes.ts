@@ -70,12 +70,19 @@ import {
 import type { VideoRadarFeedComposition } from '../types/reelsFeed.ts';
 import {
   buildDnaRadarPlan,
+  getRadarTasteProfile,
+  normalizeTasteProfileId,
   normalizeVideoRadarScope,
+  recordRadarFeedback,
   recordUserSeenVideoIds,
+  resetRadarTasteProfile,
   serveVideoRadarV2Feed,
   triggerBackgroundRadarScout,
+  type RadarFeedbackSignal,
+  type ReelTasteMetadataInput,
   type VideoRadarScope,
 } from '../services/radar/index.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdminClient } from '../services/reelsDatabaseService.ts';
 import {
   normalizeExcludeVideoIds,
@@ -348,8 +355,12 @@ function classifyReelsRouteError(err: unknown): {
   };
 }
 
-export function createReelsFeedRouter() {
+export function createReelsFeedRouter(routerOpts?: {
+  getSupabaseClient?: () => SupabaseClient | null;
+}) {
   const router = express.Router();
+  const resolveSupabase = () =>
+    routerOpts?.getSupabaseClient ? routerOpts.getSupabaseClient() : getSupabaseAdminClient();
 
   /**
    * GET /api/reels/health
@@ -967,7 +978,7 @@ export function createReelsFeedRouter() {
             code: 'INVALID_SEEN_PAYLOAD',
           });
         }
-        const supabase = getSupabaseAdminClient();
+        const supabase = resolveSupabase();
         const result = await recordUserSeenVideoIds({
           userId,
           videoIds: rawIds.slice(0, 200),
@@ -975,6 +986,168 @@ export function createReelsFeedRouter() {
           awaitDb: false,
         });
         return res.json({ ok: true, ...result });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/feedback
+   * Records deterministic 5-axis VideoRadar taste feedback (`more_like_this` | `less_like_this` | `remove`),
+   * strictly keyed to verified auth `userId` and active `profileId` (zero LLM/transcript calls).
+   */
+  router.post(
+    '/api/reels/feedback',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req) || 'guest';
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const videoId =
+          typeof body.videoId === 'string' && body.videoId.trim()
+            ? body.videoId.trim().slice(0, 180)
+            : typeof body.shortcode === 'string' && body.shortcode.trim()
+              ? body.shortcode.trim().slice(0, 180)
+              : '';
+        if (!videoId) {
+          return res.status(400).json({
+            error: 'Provide a valid videoId or shortcode.',
+            code: 'INVALID_VIDEO_ID',
+          });
+        }
+
+        const rawSignal = typeof body.signal === 'string' ? body.signal.trim().toLowerCase() : '';
+        if (
+          rawSignal !== 'more_like_this' &&
+          rawSignal !== 'less_like_this' &&
+          rawSignal !== 'remove'
+        ) {
+          return res.status(400).json({
+            error: 'Invalid feedback signal. Use "more_like_this", "less_like_this", or "remove".',
+            code: 'INVALID_FEEDBACK_SIGNAL',
+          });
+        }
+
+        const profileId = normalizeTasteProfileId(body.profileId);
+        const rawMeta =
+          body.reelMetadata && typeof body.reelMetadata === 'object' && !Array.isArray(body.reelMetadata)
+            ? (body.reelMetadata as Record<string, unknown>)
+            : null;
+        const cleanMeta: ReelTasteMetadataInput | null = rawMeta
+          ? {
+              shortcode: videoId,
+              title: typeof rawMeta.title === 'string' ? rawMeta.title.slice(0, 240) : undefined,
+              caption: typeof rawMeta.caption === 'string' ? rawMeta.caption.slice(0, 1200) : undefined,
+              creator_handle:
+                typeof rawMeta.creator_handle === 'string'
+                  ? rawMeta.creator_handle.slice(0, 80)
+                  : typeof rawMeta.creatorHandle === 'string'
+                    ? rawMeta.creatorHandle.slice(0, 80)
+                    : undefined,
+              video_format:
+                typeof rawMeta.video_format === 'string'
+                  ? rawMeta.video_format.slice(0, 64)
+                  : typeof rawMeta.videoFormat === 'string'
+                    ? rawMeta.videoFormat.slice(0, 64)
+                    : undefined,
+              niche_clusters: parseStringListParam(rawMeta.niche_clusters, 8),
+              niche_tags: parseStringListParam(rawMeta.niche_tags, 8),
+              search_tags: parseStringListParam(rawMeta.search_tags, 10),
+              trend_keywords: parseStringListParam(rawMeta.trend_keywords, 8),
+              duration_sec: parseOptionalNumber(rawMeta.duration_sec ?? rawMeta.duration, {
+                min: 1,
+                max: 3600,
+              }),
+            }
+          : null;
+
+        const supabase = resolveSupabase();
+        const result = await recordRadarFeedback({
+          userId,
+          profileId,
+          videoId,
+          signal: rawSignal as RadarFeedbackSignal,
+          reelMetadata: cleanMeta,
+          supabase,
+        });
+        invalidateForYouFeedCache({ userId, profileId });
+
+        return res.json({
+          ok: true,
+          videoId: result.videoId,
+          signal: result.signal,
+          activeSignal: result.activeSignal,
+          signalCount: result.signalCount,
+          tasteSummary: result.tasteSummary,
+          likedVideoIds: result.likedVideoIds,
+        });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * GET /api/reels/taste
+   * Returns current active VideoRadar taste profile summary and active likedVideoIds for `(userId, profileId)`.
+   */
+  router.get(
+    '/api/reels/taste',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req) || 'guest';
+        const profileId = normalizeTasteProfileId(req.query.profileId);
+        const supabase = resolveSupabase();
+        const profile = await getRadarTasteProfile({ userId, profileId, supabase });
+        return res.json({
+          ok: true,
+          profileId: profile.profileId,
+          signalCount: profile.signalCount,
+          tasteSummary: profile.summary,
+          lastResetAt: profile.lastResetAt,
+          likedVideoIds: profile.likedVideoIds,
+        });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/taste/reset
+   * 1-tap instant reset of learned VideoRadar taste for `(userId, profileId)` back to Creator DNA baseline.
+   * NEVER clears `user_seen_videos` or affects other Creator Profiles.
+   */
+  router.post(
+    '/api/reels/taste/reset',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req) || 'guest';
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const profileId = normalizeTasteProfileId(body.profileId);
+        const supabase = resolveSupabase();
+        const resetProfile = await resetRadarTasteProfile({ userId, profileId, supabase });
+        invalidateForYouFeedCache({ userId, profileId });
+        return res.json({
+          ok: true,
+          profileId: resetProfile.profileId,
+          signalCount: 0,
+          tasteSummary: resetProfile.summary,
+          likedVideoIds: [],
+          lastResetAt: resetProfile.lastResetAt,
+        });
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });

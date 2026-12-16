@@ -55,7 +55,7 @@ export interface HookBankRankServiceDeps {
   callStructuredAiFn?: (params: {
     task: 'questions';
     prompt: string;
-    reasoningOverride: 'minimal' | 'low';
+    reasoningOverride: 'low';
     maxOutputTokens: number;
     timeoutMs: number;
   }) => Promise<Record<string, unknown>>;
@@ -395,7 +395,7 @@ export function scoreAndRankHookBankDeterministic(params: {
 async function defaultCallStructuredRankAi(params: {
   task: 'questions';
   prompt: string;
-  reasoningOverride: 'minimal' | 'low';
+  reasoningOverride: 'low';
   maxOutputTokens: number;
   timeoutMs: number;
 }): Promise<Record<string, unknown>> {

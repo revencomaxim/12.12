@@ -30,6 +30,7 @@ import {
   computeMedianViews,
   computeOutlierScore,
   deriveHumanReadableReelTitle,
+  ensureReelTranscript,
   ensureReelVideoCached,
   extractExactInstagramShortcode,
   getDashboardOutlierWinner,
@@ -3615,6 +3616,51 @@ describe('VideoRadar Discover Multi-Query Batching, Cache Top-Up, Format Steerin
     } finally {
       clearReelsServiceCachesForTests();
     }
+  });
+
+  it('caches fetched transcripts in global_reels even when the reel was not pre-inserted', async () => {
+    const mock = createMockSupabase();
+    let fetchCalls = 0;
+    const nowIso = '2026-12-16T18:00:00.000Z';
+
+    const first = await ensureReelTranscript('https://www.instagram.com/reel/UNINS01/', {
+      supabase: mock.supabase,
+      skipBackgroundWorkers: true,
+      nowMs: () => Date.parse(nowIso),
+      env: { SCRAPECREATORS_API_KEY: 'sc_transcript_test' } as NodeJS.ProcessEnv,
+      fetchImpl: async () => {
+        fetchCalls += 1;
+        return new Response(
+          JSON.stringify({ transcript: 'Turn off your overhead lights before hitting record.' }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      },
+    });
+
+    assert.equal(fetchCalls, 1);
+    assert.equal(first.cached, false);
+    assert.equal(first.transcript, 'Turn off your overhead lights before hitting record.');
+    assert.ok(first.reel);
+    assert.equal(first.reel?.shortcode, 'UNINS01');
+    assert.equal(
+      mock.reels.get('UNINS01')?.transcript,
+      'Turn off your overhead lights before hitting record.'
+    );
+
+    const second = await ensureReelTranscript('UNINS01', {
+      supabase: mock.supabase,
+      skipBackgroundWorkers: true,
+      nowMs: () => Date.parse(nowIso),
+      env: { SCRAPECREATORS_API_KEY: 'sc_transcript_test' } as NodeJS.ProcessEnv,
+      fetchImpl: async () => {
+        fetchCalls += 1;
+        throw new Error('Should not re-fetch cached transcript');
+      },
+    });
+
+    assert.equal(fetchCalls, 1);
+    assert.equal(second.cached, true);
+    assert.equal(second.transcript, 'Turn off your overhead lights before hitting record.');
   });
 });
 

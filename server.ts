@@ -15180,7 +15180,7 @@ Return structured JSON with:
     }
   });
 
-  // 22b-6. Voice Note Card Transcription (gemini-3.5-transcribe with safe fallback)
+  // 22b-6. Voice Note Card Transcription (Vertex AI gemini-3.8-flash / routed transcribe)
   app.post('/api/board/transcribe-voice', async (req, res) => {
     try {
       const { audioBase64, mimeType } = req.body ?? {};

@@ -445,6 +445,86 @@ export function toggleChipAnswerValue(
   return trimmedCurr === trimmedChip ? '' : trimmedChip;
 }
 
+export type BriefModalTabId = 'idea' | 'hook_proof' | 'beat_details';
+
+export interface ProgressiveOptionsResult {
+  visibleOptions: string[];
+  hiddenCount: number;
+  isExpanded: boolean;
+}
+
+export function sliceProgressiveOptions(
+  options: ReadonlyArray<string>,
+  expanded: boolean,
+  selectedValue = '',
+  previewLimit = 3
+): ProgressiveOptionsResult {
+  const cleanOptions = options.map((opt) => String(opt || '').trim()).filter(Boolean);
+  if (cleanOptions.length <= previewLimit) {
+    return {
+      visibleOptions: cleanOptions,
+      hiddenCount: 0,
+      isExpanded: true,
+    };
+  }
+  const normalizedSelected = String(selectedValue || '').trim();
+  const selectedIndex = normalizedSelected
+    ? cleanOptions.findIndex((opt) => opt === normalizedSelected)
+    : -1;
+  const effectiveExpanded = expanded || selectedIndex >= previewLimit;
+  if (effectiveExpanded) {
+    return {
+      visibleOptions: cleanOptions,
+      hiddenCount: 0,
+      isExpanded: true,
+    };
+  }
+  return {
+    visibleOptions: cleanOptions.slice(0, previewLimit),
+    hiddenCount: cleanOptions.length - previewLimit,
+    isExpanded: false,
+  };
+}
+
+export function isCustomBriefOptionValue(
+  value: string,
+  presets: ReadonlyArray<string>
+): boolean {
+  const cleanVal = String(value || '').trim();
+  if (!cleanVal) return false;
+  return !presets.some((preset) => preset.trim() === cleanVal);
+}
+
+export interface BriefTabStatusSummary {
+  ideaReady: boolean;
+  hookProofFilledCount: number;
+  beatDetailsTotal: number;
+  beatDetailsFilledCount: number;
+}
+
+export function computeBriefTabStatus(params: {
+  answers: Record<string, string>;
+  dynamicQuestions: ReadonlyArray<BriefDynamicQuestion>;
+  dynamicAnswers: Record<string, string>;
+}): BriefTabStatusSummary {
+  const ideaReady = String(params.answers.subject || '').trim().length > 0;
+  const hasHook = String(params.answers.hook_angle || '').trim().length > 0;
+  const hasProof = String(params.answers.personal_proof || '').trim().length > 0;
+  const beatDetailsTotal = params.dynamicQuestions.length;
+  let beatDetailsFilledCount = 0;
+  for (const dq of params.dynamicQuestions) {
+    if (String(params.dynamicAnswers[dq.id] || '').trim().length > 0) {
+      beatDetailsFilledCount += 1;
+    }
+  }
+  return {
+    ideaReady,
+    hookProofFilledCount: (hasHook ? 1 : 0) + (hasProof ? 1 : 0),
+    beatDetailsTotal,
+    beatDetailsFilledCount,
+  };
+}
+
 export function normalizeGeneratedScriptForStudio(
   rawScript: unknown,
   options: {

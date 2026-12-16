@@ -17,6 +17,7 @@ import {
   Loader2,
   Play,
   RefreshCw,
+  ThumbsUp,
   UserPlus,
   Wand2,
   X,
@@ -83,6 +84,9 @@ interface ReelNativePlayerModalProps {
   isTrainedInBrain?: boolean;
   isTrainingBrain?: boolean;
   onTrainBrain?: (reel: GlobalReelItem) => Promise<void> | void;
+  isMoreLikeThis?: boolean;
+  isUpdatingMoreLikeThis?: boolean;
+  onToggleMoreLikeThis?: (reel: GlobalReelItem) => Promise<void> | void;
 }
 
 type ModalRightTab = VideoDetailsModalTab;
@@ -148,6 +152,9 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
   isTrainedInBrain = false,
   isTrainingBrain = false,
   onTrainBrain,
+  isMoreLikeThis = false,
+  isUpdatingMoreLikeThis = false,
+  onToggleMoreLikeThis,
 }) => {
   const [activeReel, setActiveReel] = useState<GlobalReelItem | null>(reel);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
@@ -386,6 +393,8 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
         savedScrollTop,
         cachedAnalysis: savedBreakdown,
         userId,
+        isTrainedInBrain,
+        isMoreLikeThis,
         callbacks: {
           onToggleTrackCreator,
           onReelUpdated,
@@ -395,6 +404,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
           onAddReelToBoard,
           onNavigatePrev,
           onNavigateNext,
+          onToggleMoreLikeThis,
         },
       });
       if (!isRestoredHost) {
@@ -439,6 +449,9 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
     onAddReelToBoard,
     onNavigatePrev,
     onNavigateNext,
+    onToggleMoreLikeThis,
+    isTrainedInBrain,
+    isMoreLikeThis,
     isRestoredHost,
     onClose,
   ]);
@@ -1575,6 +1588,23 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 pb-2">
+                {onToggleMoreLikeThis && (
+                  <button
+                    type="button"
+                    data-testid={`details-more-like-this-btn-${activeReel.shortcode}`}
+                    aria-pressed={isMoreLikeThis}
+                    disabled={isUpdatingMoreLikeThis}
+                    onClick={() => void onToggleMoreLikeThis(activeReel)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+                      isMoreLikeThis
+                        ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
+                        : 'bg-[#0B0E11] border-[#222B35] text-[#8D99A6] hover:text-[#F3F5F7] hover:border-[#E89D3C]/70'
+                    }`}
+                  >
+                    <ThumbsUp className={`w-3 h-3 ${isMoreLikeThis ? 'fill-current' : ''}`} />
+                    <span>{isMoreLikeThis ? 'More like this ✓' : 'More like this'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void handleToggleVault()}

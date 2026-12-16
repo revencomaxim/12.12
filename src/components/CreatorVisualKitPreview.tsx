@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Eye, Sparkles } from 'lucide-react';
 import type { CreatorPersonalization } from '../types/creatorPersonalization';
 import { CAROUSEL_FONT_COMBINATIONS } from '../utils/carouselPhotoUtils';
+import { ensureDesignStudioFontsLoaded } from '../utils/onDemandFonts';
 
 interface CreatorVisualKitPreviewProps {
   visualKit: CreatorPersonalization['visualKit'];
@@ -16,6 +17,10 @@ export const CreatorVisualKitPreview: React.FC<CreatorVisualKitPreviewProps> = (
   niche,
   instagramHandle,
 }) => {
+  useEffect(() => {
+    ensureDesignStudioFontsLoaded();
+  }, []);
+
   const pairing =
     CAROUSEL_FONT_COMBINATIONS.find((c) => c.id === visualKit.fontPairingId) ||
     CAROUSEL_FONT_COMBINATIONS[0];

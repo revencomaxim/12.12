@@ -337,5 +337,21 @@ export interface VideoRadarFeedComposition {
   queriesUsed: string[];
 }
 
+export interface RadarTasteSummary {
+  topFormats: string[];
+  topAngles: string[];
+  topClusters: string[];
+}
+
+export interface RadarFeedTasteDiagnostics {
+  active: boolean;
+  signalCount: number;
+  tasteGuidedCount: number;
+  explorationCount: number;
+  topFormats: string[];
+  topAngles: string[];
+  topClusters?: string[];
+}
+
 
 

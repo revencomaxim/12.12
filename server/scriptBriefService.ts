@@ -222,7 +222,7 @@ export interface ScriptBriefServiceDeps {
     systemInstruction?: string;
     mediaParts?: StructuredAiMediaPart[];
     responseSchema?: Record<string, unknown>;
-    reasoningOverride?: 'minimal' | 'low' | 'medium' | 'high';
+    reasoningOverride?: 'low' | 'medium' | 'high';
     maxOutputTokens?: number;
     timeoutMs?: number;
   }) => Promise<Record<string, unknown>>;
@@ -1025,7 +1025,7 @@ async function defaultCallStructuredAi(params: {
   systemInstruction?: string;
   mediaParts?: StructuredAiMediaPart[];
   responseSchema?: Record<string, unknown>;
-  reasoningOverride?: 'minimal' | 'low' | 'medium' | 'high';
+  reasoningOverride?: 'low' | 'medium' | 'high';
   maxOutputTokens?: number;
   timeoutMs?: number;
 }): Promise<Record<string, unknown>> {

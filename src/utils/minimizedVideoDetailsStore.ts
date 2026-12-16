@@ -19,6 +19,7 @@ export interface MinimizedVideoDetailsCallbacks {
   onAddReelToBoard?: (reel: GlobalReelItem) => Promise<void> | void;
   onNavigatePrev?: () => void;
   onNavigateNext?: () => void;
+  onToggleMoreLikeThis?: (reel: GlobalReelItem) => Promise<void> | void;
 }
 
 export interface MinimizedVideoDetailsSnapshot {
@@ -26,6 +27,8 @@ export interface MinimizedVideoDetailsSnapshot {
   reel: GlobalReelItem;
   creator?: GlobalCreatorItem | null;
   isCreatorTracked?: boolean;
+  isTrainedInBrain?: boolean;
+  isMoreLikeThis?: boolean;
   activeTab: VideoDetailsModalTab;
   savedScrollTop: number;
   cachedAnalysis?: ReelAiBreakdown | null;

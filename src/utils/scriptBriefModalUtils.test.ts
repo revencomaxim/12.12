@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildDefaultBriefQuestions,
+  computeBriefTabStatus,
+  isCustomBriefOptionValue,
   mapGlobalReelToBriefInput,
   normalizeGeneratedScriptForStudio,
   resolveInitialBriefState,
+  sliceProgressiveOptions,
   snapBriefDurationSec,
   toggleChipAnswerValue,
 } from './scriptBriefModalUtils.ts';
@@ -171,4 +174,77 @@ test('normalizeGeneratedScriptForStudio falls back cleanly when only sections ar
   assert.equal(normalized.timeline[0].timeSegment, '0:00-0:04');
   assert.equal(normalized.timeline[0].spokenScript, 'Stop dialing espresso by taste alone.');
   assert.match(normalized.full_spoken_script || '', /dialing espresso/);
+});
+
+test('sliceProgressiveOptions caps at 3 by default and auto-expands if hidden option is selected', () => {
+  const options = ['Idea 1', 'Idea 2', 'Idea 3', 'Idea 4', 'Idea 5'];
+
+  const collapsed = sliceProgressiveOptions(options, false, '', 3);
+  assert.deepEqual(collapsed.visibleOptions, ['Idea 1', 'Idea 2', 'Idea 3']);
+  assert.equal(collapsed.hiddenCount, 2);
+  assert.equal(collapsed.isExpanded, false);
+
+  const selectedVisible = sliceProgressiveOptions(options, false, 'Idea 2', 3);
+  assert.equal(selectedVisible.visibleOptions.length, 3);
+  assert.equal(selectedVisible.isExpanded, false);
+
+  const selectedHidden = sliceProgressiveOptions(options, false, 'Idea 4', 3);
+  assert.deepEqual(selectedHidden.visibleOptions, options);
+  assert.equal(selectedHidden.hiddenCount, 0);
+  assert.equal(selectedHidden.isExpanded, true);
+
+  const manuallyExpanded = sliceProgressiveOptions(options, true, '', 3);
+  assert.deepEqual(manuallyExpanded.visibleOptions, options);
+  assert.equal(manuallyExpanded.hiddenCount, 0);
+  assert.equal(manuallyExpanded.isExpanded, true);
+});
+
+test('isCustomBriefOptionValue detects custom non-preset answers', () => {
+  const presets = ['Talking Head + B-Roll', 'Voiceover + B-Roll'];
+  assert.equal(isCustomBriefOptionValue('', presets), false);
+  assert.equal(isCustomBriefOptionValue('Talking Head + B-Roll', presets), false);
+  assert.equal(isCustomBriefOptionValue('Green screen teardown', presets), true);
+});
+
+test('computeBriefTabStatus summarizes readiness and optional counts accurately', () => {
+  const dynamicQuestions = [
+    {
+      id: 'dq1',
+      label: 'Coffee brand',
+      question: 'Which roast?',
+      whyNeeded: 'Anchor beat 2',
+      targetBeatIndex: 2,
+      targetBeatLabel: 'Setup',
+      quickOptions: [],
+    },
+    {
+      id: 'dq2',
+      label: 'Target metric',
+      question: 'What yield?',
+      whyNeeded: 'Anchor beat 3',
+      targetBeatIndex: 3,
+      targetBeatLabel: 'Payoff',
+      quickOptions: [],
+    },
+  ];
+
+  const initial = computeBriefTabStatus({
+    answers: {},
+    dynamicQuestions,
+    dynamicAnswers: {},
+  });
+  assert.equal(initial.ideaReady, false);
+  assert.equal(initial.hookProofFilledCount, 0);
+  assert.equal(initial.beatDetailsTotal, 2);
+  assert.equal(initial.beatDetailsFilledCount, 0);
+
+  const populated = computeBriefTabStatus({
+    answers: { subject: 'Channeling fix', hook_angle: 'Stop ruining shots' },
+    dynamicQuestions,
+    dynamicAnswers: { dq1: 'Light roast Ethiopian' },
+  });
+  assert.equal(populated.ideaReady, true);
+  assert.equal(populated.hookProofFilledCount, 1);
+  assert.equal(populated.beatDetailsTotal, 2);
+  assert.equal(populated.beatDetailsFilledCount, 1);
 });

@@ -20,6 +20,7 @@ import {
   executeRoutedGenerateContent,
   formatAdminDiagnosticError,
   getActiveServerAiProvider,
+  getAiProviderDefaultFromEnv,
   getAiRouterSessionTelemetry,
   inspectAiProviderReadiness,
   isRateLimitOrTransientOverloadError,
@@ -1291,6 +1292,89 @@ test('sanitizeVertexRequest enforces per-model capabilities, strips thinkingBudg
     diag.checks.map((c) => c.model),
     [TIER_2_CREATIVE_MODEL, TIER_1_HEAVY_MODEL]
   );
+});
+
+test('getAiProviderDefaultFromEnv prefers vertex_ai when Vertex credentials exist even if GEMINI_API_KEY is set, and respects AI_PROVIDER_DEFAULT', () => {
+  const vertexCredJson = JSON.stringify({
+    type: 'service_account',
+    project_id: 'ytm-vertex-prod',
+    client_email: 'vertex@ytm-vertex-prod.iam.gserviceaccount.com',
+    private_key: '-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC\n-----END PRIVATE KEY-----\n',
+  });
+
+  // 1. Both Vertex AI credentials and GEMINI_API_KEY exist, AI_PROVIDER_DEFAULT unset -> vertex_ai
+  assert.equal(
+    getAiProviderDefaultFromEnv({
+      GOOGLE_VERTEX_CREDENTIALS_JSON: vertexCredJson,
+      GOOGLE_CLOUD_PROJECT: 'ytm-vertex-prod',
+      GEMINI_API_KEY: 'AIzaSyBothConfigured123456',
+    }),
+    'vertex_ai'
+  );
+
+  // 2. Explicit AI_PROVIDER_DEFAULT=ai_studio still overrides cleanly
+  assert.equal(
+    getAiProviderDefaultFromEnv({
+      AI_PROVIDER_DEFAULT: 'ai_studio',
+      GOOGLE_VERTEX_CREDENTIALS_JSON: vertexCredJson,
+      GOOGLE_CLOUD_PROJECT: 'ytm-vertex-prod',
+      GEMINI_API_KEY: 'AIzaSyBothConfigured123456',
+    }),
+    'ai_studio'
+  );
+});
+
+test('executeRoutedGenerateContent and safeStructuredCall wire AbortController timeouts and cancel cleanly', async () => {
+  // 1. executeRoutedGenerateContent aborts slow calls cleanly via attemptController.signal
+  let routedAbortSignal: AbortSignal | undefined;
+  let routedInvokeCount = 0;
+  await assert.rejects(
+    async () => {
+      await executeRoutedGenerateContent({
+        task: 'questions',
+        provider: 'vertex_ai',
+        timeoutMs: 1000,
+        backoffDelayMs: 0,
+        params: { contents: 'Slow call test' },
+        invokeModelFn: async ({ requestParams }) => {
+          routedInvokeCount += 1;
+          routedAbortSignal = requestParams?.config?.abortSignal;
+          return await new Promise((_resolve, reject) => {
+            routedAbortSignal?.addEventListener(
+              'abort',
+              () => reject(new Error('Aborted by signal')),
+              { once: true }
+            );
+          });
+        },
+      });
+    },
+    (err: unknown) => err instanceof Error && /timed out/i.test(err.message)
+  );
+  assert.equal(routedInvokeCount, 1);
+  assert.equal(routedAbortSignal?.aborted, true);
+
+  // 2. safeStructuredCall aborts slow calls cleanly via deadlineController.signal and returns typed fallback
+  let structuredAbortSignal: AbortSignal | undefined;
+  const startedAt = Date.now();
+  const structuredRes = await safeStructuredCall<{ title: string }>({
+    task: 'questions',
+    provider: 'vertex_ai',
+    contents: 'Slow structured call test',
+    timeoutMs: 1000,
+    backoffDelayMs: 0,
+    validate: () => ({ ok: true }),
+    buildFallback: (reason) => ({ title: `Fallback: ${reason}` }),
+    invokeModelFn: async ({ requestParams }) => {
+      structuredAbortSignal = requestParams?.config?.abortSignal;
+      return await new Promise(() => {});
+    },
+  });
+  assert.equal(structuredRes.ok, false);
+  assert.equal(structuredRes.usedFallback, true);
+  assert.equal(structuredAbortSignal?.aborted, true);
+  assert.ok(/timed out/i.test(structuredRes.failureReason || ''));
+  assert.ok(Date.now() - startedAt < 2500);
 });
 
 

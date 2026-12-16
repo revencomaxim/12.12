@@ -2177,7 +2177,7 @@ export async function recordUsageLedgerEntry(input: {
     id: `usage_${crypto.randomUUID()}`,
     user_id: input.user_id.trim(),
     workflow_type: input.workflow_type,
-    model_id: input.model_id.trim() || 'gemini-2.5-flash',
+    model_id: input.model_id.trim() || 'gemini-3.8-flash',
     input_tokens: inputTokens,
     output_tokens: outputTokens,
     estimated_usd: estimatedUsd,
