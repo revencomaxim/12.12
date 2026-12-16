@@ -9,6 +9,59 @@ import {
 
 export const SCRAPECREATORS_SEARCH_MAX_PAGE = 11;
 
+export const CORE_ENGLISH_CREATOR_REGIONS = ['US', 'GB', 'CA', 'AU'] as const;
+export const CORE_GERMAN_CREATOR_REGIONS = ['DE', 'AT', 'CH'] as const;
+
+const DEFAULT_UPSTREAM_NEGATIVE_EXCLUSIONS =
+  '-meme -memes -funny -prank -comedy -bollywood -cricket -status -whatsapp';
+const SKIT_FORMAT_UPSTREAM_NEGATIVE_EXCLUSIONS =
+  '-meme -memes -prank -bollywood -cricket -status -whatsapp';
+
+/**
+ * Resolves strict target creator-market regions from the user's Creator DNA language.
+ * Defaults to core English-language creator markets (`US`, `GB`, `CA`, `AU`),
+ * allowing German markets (`DE`, `AT`, `CH`) when German is explicitly configured.
+ */
+export function getTargetMarketRegionsForLanguage(
+  targetLanguage?: string | null
+): readonly string[] {
+  const norm = String(targetLanguage || '')
+    .trim()
+    .toLowerCase();
+  if (
+    norm === 'de' ||
+    norm === 'deu' ||
+    norm === 'ger' ||
+    norm === 'german' ||
+    norm === 'deutsch' ||
+    norm.startsWith('de-') ||
+    norm.startsWith('de_')
+  ) {
+    return CORE_GERMAN_CREATOR_REGIONS;
+  }
+  return CORE_ENGLISH_CREATOR_REGIONS;
+}
+
+/**
+ * Appends concise ScrapeCreators `-exclude` operators to suppress meme/prank/comedy/regional spam
+ * upstream while keeping query strings clean and high-recall.
+ */
+export function appendUpstreamNegativeExclusions(
+  rawQuery: string,
+  opts?: { selectedFormat?: VideoRadarFormatFilter }
+): string {
+  const cleaned = String(rawQuery || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  if (/\s-meme\b/i.test(cleaned)) return cleaned;
+  const suffix =
+    opts?.selectedFormat === 'skit_character'
+      ? SKIT_FORMAT_UPSTREAM_NEGATIVE_EXCLUSIONS
+      : DEFAULT_UPSTREAM_NEGATIVE_EXCLUSIONS;
+  return `${cleaned} ${suffix}`;
+}
+
 export interface CreatorDnaRadarInput {
   primaryNiche?: string | null;
   secondaryNiches?: string[] | null;
@@ -656,27 +709,33 @@ export const CROSS_NICHE_DISCOVER_BANK: readonly DiscoverIndustryCluster[] = [
     queries: ['money habit explained', 'economics behind everyday', 'rich vs broke mindset', 'negotiation psychology'],
   },
   {
-    id: 'comedy_skits',
-    label: 'Comedy & Character Skits',
-    overlapKeywords: ['comedy', 'standup', 'humor', 'acting', 'parody'],
-    queries: ['relatable office moments', 'when your client asks', 'pov awkward moment', 'nobody else thinks'],
+    id: 'visual_essays',
+    label: 'Visual Essays & Brand Storytelling',
+    overlapKeywords: ['essay', 'editorial', 'brand story', 'narrative', 'journalism', 'writing'],
+    queries: ['brand story breakdown', 'why this design works', 'hidden detail explained', 'how great stories hook'],
   },
   {
     id: 'productivity',
-    label: 'Productivity & Deep Work',
-    overlapKeywords: ['productivity', 'notion', 'habits', 'focus', 'study', 'time management'],
-    queries: ['morning routine realistic', 'focus habit science', 'desk reset timelapse', 'stop procrastinating trick'],
+    label: 'Personal Craft & Deep Mastery',
+    overlapKeywords: ['productivity', 'notion', 'habits', 'focus', 'study', 'time management', 'mastery'],
+    queries: ['deep work routine', 'focus habit science', 'creative studio reset', 'mastery habit explained'],
   },
   {
-    id: 'street_interviews',
-    label: 'Street Interviews & Social Experiments',
-    overlapKeywords: ['interview', 'vox pop', 'social experiment', 'podcast'],
-    queries: ['asking strangers advice', 'what do you do for a living', 'asking locals question', 'strangers answer'],
+    id: 'travel_adventure',
+    label: 'Travel & Adventure Storytelling',
+    overlapKeywords: ['travel', 'adventure', 'expedition', 'outdoor', 'hiking', 'backpacking'],
+    queries: ['solo travel story', 'hidden place story', 'adventure journey diary', 'unexpected travel lesson'],
+  },
+  {
+    id: 'founder_essays',
+    label: 'Founder Essays & Creative Entrepreneurship',
+    overlapKeywords: ['bootstrapped', 'indie', 'solo business', 'consulting', 'freelance', 'creator economy'],
+    queries: ['solo founder lessons', 'how I built this', 'creative business story', 'pricing mistake founders make'],
   },
   {
     id: 'mini_docs',
     label: 'Mini-Documentaries & Culture',
-    overlapKeywords: ['documentary', 'journalism', 'culture', 'travel', 'world'],
+    overlapKeywords: ['documentary', 'journalism', 'culture', 'world', 'craftsman'],
     queries: ['how it started story', 'craftsman process story', 'hidden world explained', 'how its made craft'],
   },
   {
@@ -689,7 +748,7 @@ export const CROSS_NICHE_DISCOVER_BANK: readonly DiscoverIndustryCluster[] = [
     id: 'music_sound',
     label: 'Music Production & Sound Craft',
     overlapKeywords: ['music', 'songwriting', 'producer', 'guitar', 'piano', 'audio', 'sound design'],
-    queries: ['song breakdown genius', 'how hit song made', 'sound design transformation', 'musician street reaction'],
+    queries: ['song breakdown genius', 'how hit song made', 'sound design transformation', 'studio session breakdown'],
   },
 ] as const;
 

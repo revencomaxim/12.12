@@ -91,6 +91,10 @@ import {
 import { buildProfileStorageKey } from '../utils/scopedStorage';
 import { computeRadarNicheSignature } from '../utils/videoRadarNicheUtils';
 import type { CreatorProfileRadarSnapshot } from '../types/creatorPersonalization';
+import {
+  VideoRadarPrefetchController,
+  type LoadedFeedBatch,
+} from '../utils/videoRadarPrefetchController';
 
 const FEED_PAGE_SIZE = 16;
 const SEARCH_PAGE_SIZE = 20;
@@ -965,6 +969,215 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     [queueImpression]
   );
 
+  const [loadedBatches, setLoadedBatches] = useState<LoadedFeedBatch[]>([]);
+  const prefetchControllerRef = useRef<VideoRadarPrefetchController<GlobalReelItem> | null>(null);
+
+  const activePrefetchViewKey = useMemo(
+    () =>
+      [
+        activeMode,
+        activeTab,
+        feedPerspective,
+        selectedFormat,
+        activeProfileId || 'default',
+        activeNicheSignature || '',
+        activeNicheLabel.trim(),
+        sortBy,
+        minViews,
+        selectedChannels.join(','),
+        sessionSeed,
+      ].join('|'),
+    [
+      activeMode,
+      activeTab,
+      feedPerspective,
+      selectedFormat,
+      activeProfileId,
+      activeNicheSignature,
+      activeNicheLabel,
+      sortBy,
+      minViews,
+      selectedChannels,
+      sessionSeed,
+    ]
+  );
+
+  const prefetchParamsRef = useRef({
+    activeTab,
+    feedPerspective,
+    selectedFormat,
+    activeNicheLabel,
+    canonicalProfileNiche,
+    radarNicheLabel: radarStatus?.nicheLabel || '',
+    defaultNicheLabel,
+    minViews,
+    sessionSeed,
+    effectiveTargetLanguage,
+    userId,
+    queueImpression,
+  });
+  prefetchParamsRef.current = {
+    activeTab,
+    feedPerspective,
+    selectedFormat,
+    activeNicheLabel,
+    canonicalProfileNiche,
+    radarNicheLabel: radarStatus?.nicheLabel || '',
+    defaultNicheLabel,
+    minViews,
+    sessionSeed,
+    effectiveTargetLanguage,
+    userId,
+    queueImpression,
+  };
+
+  if (!prefetchControllerRef.current) {
+    prefetchControllerRef.current = new VideoRadarPrefetchController<GlobalReelItem>({
+      getExtraExcludeIds: () =>
+        normalizeExcludeVideoIds(
+          [
+            ...readClientSeenVideoIds(prefetchParamsRef.current.userId),
+            ...reelsRef.current.map((r) => r.shortcode),
+          ],
+          VIDEO_RADAR_SEEN_MAX_IDS
+        ),
+      fetchNextBatch: async ({ page, excludeIds, signal }) => {
+        const ctx = prefetchParamsRef.current;
+        const effectiveNiche =
+          ctx.activeNicheLabel.trim() ||
+          ctx.canonicalProfileNiche ||
+          ctx.radarNicheLabel ||
+          ctx.defaultNicheLabel ||
+          '';
+        const mergedExcludeIds = normalizeExcludeVideoIds(
+          [...excludeIds, ...reelsRef.current.map((r) => r.shortcode)],
+          VIDEO_RADAR_SEEN_MAX_IDS
+        );
+        const res = await aiFetch('/api/reels/load-more', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal,
+          body: JSON.stringify({
+            tab: ctx.activeTab,
+            perspective: ctx.feedPerspective,
+            format: ctx.selectedFormat,
+            nicheLabel: effectiveNiche,
+            nicheKey: normalizeNicheKey(effectiveNiche),
+            page,
+            batchSize: 12,
+            minViews: parseNumericMinViews(ctx.minViews),
+            excludeIds: mergedExcludeIds,
+            excludeShortcodes: mergedExcludeIds,
+            sessionSeed: ctx.sessionSeed,
+            language: ctx.effectiveTargetLanguage,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (signal.aborted) {
+          return { reels: [], hasMore: false, keysExhausted: false, nextPage: page };
+        }
+        if (!res.ok) {
+          const isExhausted =
+            res.status === 402 ||
+            Boolean(data.keyExhausted) ||
+            Boolean(data.keysExhausted) ||
+            data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+          const isRateLimited =
+            res.status === 429 ||
+            Boolean(data.rateLimited) ||
+            data.code === 'ALL_SCRAPECREATORS_KEYS_RATE_LIMITED';
+          if (isExhausted || isRateLimited) {
+            setLiveFetchError({
+              kind: isExhausted ? 'exhausted' : 'rate_limited',
+              message:
+                data.error ||
+                (isExhausted
+                  ? 'All ScrapeCreators API keys are out of credits. Add credits or click Sync Keys in Admin -> System Status.'
+                  : 'Live Instagram rate limit reached across active keys. Wait a few seconds and click Try Fresh Pull.'),
+            });
+            setCanFetchMoreLive(false);
+            return { reels: [], hasMore: false, keysExhausted: true, nextPage: null };
+          }
+          throw new Error(data.error || 'Could not pull next batch from Instagram.');
+        }
+
+        const responseExhaustedKeys = Boolean(data.keysExhausted || data.keyExhausted);
+        const responseRateLimited = Boolean(data.rateLimited);
+        if (responseExhaustedKeys || responseRateLimited) {
+          setLiveFetchError({
+            kind: responseExhaustedKeys ? 'exhausted' : 'rate_limited',
+            message:
+              data.keyError ||
+              (responseExhaustedKeys
+                ? 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
+                : 'All ScrapeCreators API keys are temporarily rate limited. Please wait a moment and click Try Fresh Pull.'),
+          });
+          setCanFetchMoreLive(false);
+        } else {
+          setLiveFetchError(null);
+        }
+
+        const incomingReels = Array.isArray(data.reels) ? (data.reels as GlobalReelItem[]) : [];
+        const serverHasMore =
+          !responseExhaustedKeys &&
+          !responseRateLimited &&
+          (typeof data.hasMore === 'boolean' ? data.hasMore : !data.exhausted);
+        const nextP =
+          typeof data.nextPage === 'number'
+            ? data.nextPage
+            : page >= 11
+              ? 1
+              : page + 1;
+        return {
+          reels: incomingReels,
+          hasMore: serverHasMore,
+          keysExhausted: responseExhaustedKeys || responseRateLimited,
+          nextPage: nextP,
+        };
+      },
+      onBatchReady: ({ batch, newReels, result }) => {
+        const ctx = prefetchParamsRef.current;
+        if (newReels.length > 0) {
+          recordClientSeenVideoIds(
+            ctx.userId,
+            newReels.map((r) => r.shortcode)
+          );
+          for (const r of newReels) {
+            if (!viewedSentRef.current.has(r.shortcode)) {
+              viewedSentRef.current.add(r.shortcode);
+              ctx.queueImpression(r.shortcode, 'viewed');
+            }
+          }
+          const prevSet = new Set(reelsRef.current.map((r) => r.shortcode));
+          const merged = mergeDeduplicatedReels(reelsRef.current, newReels);
+          const actuallyAdded = merged.length - prevSet.size;
+          reelsRef.current = merged;
+          setReels(merged);
+          // Expand visible window smoothly so Video #1 of the prefetched batch mounts with zero scroll jump
+          setVisibleCount((prev) => Math.max(prev, merged.length));
+          setNewShortcodes((prev) => {
+            const next = { ...prev };
+            for (const r of newReels) next[r.shortcode] = true;
+            return next;
+          });
+          if (actuallyAdded > 0) {
+            consecutiveEmptyLiveRef.current = 0;
+            setNextDbOffset((prev) => prev + actuallyAdded);
+          }
+        }
+        if (typeof result.nextPage === 'number') {
+          setLivePage(result.nextPage);
+        }
+        setCanFetchMoreLive(Boolean(result.hasMore) && !result.keysExhausted);
+        // Preserve batch metadata in state so IntersectionObserver observes Video #1 of this batch
+        void batch;
+      },
+      onStateChange: (snapshot) => {
+        setLoadedBatches(snapshot.batches);
+      },
+    });
+  }
+
   const fetchFeed = useCallback(
     async (opts?: { silent?: boolean; force?: boolean }) => {
       const qs = buildFeedQueryParams(0, FEED_PAGE_SIZE);
@@ -986,6 +1199,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
       const reqId = ++feedRequestIdRef.current;
       feedAbortControllerRef.current?.abort();
+      // Immediately cancel any stale sliding-window prefetch from a previous tab, perspective, or format filter
+      prefetchControllerRef.current?.abortAndReset(
+        isFreshFirstDiscovery ? activePrefetchViewKey : ''
+      );
       const controller = new AbortController();
       feedAbortControllerRef.current = controller;
 
@@ -1137,15 +1354,29 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           setTotalMatching(totalMatch);
           setNextDbOffset(nextOff);
           setHasMoreLocal(dbHasMore);
-          setCanFetchMoreLive(
+          const nextCanFetchMoreLive =
             activeTab !== 'vault' &&
-              !responseExhaustedKeys &&
-              !responseRateLimited &&
-              (typeof data.hasMore === 'boolean' ? data.hasMore : true)
-          );
+            !responseExhaustedKeys &&
+            !responseRateLimited &&
+            (typeof data.hasMore === 'boolean' ? data.hasMore : true);
+          setCanFetchMoreLive(nextCanFetchMoreLive);
           setUnseenRemaining(
             typeof data.unseen_remaining === 'number' ? data.unseen_remaining : null
           );
+
+          // Batch 0 ready on For You / Discover -> immediately prefetch Batch 1 silently in the background
+          if (isFreshFirstDiscovery && loadedReels.length > 0) {
+            void prefetchControllerRef.current?.registerInitialBatch(
+              activePrefetchViewKey,
+              loadedReels,
+              {
+                hasMore: nextCanFetchMoreLive,
+                keysExhausted: responseExhaustedKeys || responseRateLimited,
+                nextPage: typeof data.nextPage === 'number' ? data.nextPage : 2,
+                autoPrefetchBatch1: true,
+              }
+            );
+          }
 
           if (Array.isArray(data.creators)) {
             setCreators(data.creators as GlobalCreatorItem[]);
@@ -1195,6 +1426,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       effectiveTargetLanguage,
       sessionSeed,
       queueImpression,
+      activePrefetchViewKey,
     ]
   );
 
@@ -1225,8 +1457,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         return;
       }
 
-      // Cancel stale feed fetches so a slow background feed response never overwrites search results
+      // Cancel stale feed & batch-ahead prefetches so a slow background feed response never overwrites search results
       feedAbortControllerRef.current?.abort();
+      prefetchControllerRef.current?.abortAndReset('');
       const reqId = ++searchRequestIdRef.current;
       searchAbortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -1616,6 +1849,28 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     // Feed Mode infinite scroll:
     // Discovery feeds (`For You` & `Discover`) NEVER drain old cached DB pages before live fetching.
     const isFreshFirstDiscovery = activeTab === 'all' && selectedChannels.length === 0;
+    const prefetchCtrl = prefetchControllerRef.current;
+    if (isFreshFirstDiscovery && prefetchCtrl && !opts?.freshPull) {
+      const snap = prefetchCtrl.getSnapshot();
+      // If Batch K + 1 is ALREADY in flight (or controller is ready for this view), attach cleanly
+      // to the exact same promise with ZERO duplicate network requests!
+      if (snap.activeViewKey === activePrefetchViewKey && (snap.isPrefetching || snap.hasMore)) {
+        isLoadingMoreRef.current = true;
+        setIsLoadingMore(true);
+        setLoadingMoreStage('live');
+        try {
+          await prefetchCtrl.attachOrLoadNext();
+        } finally {
+          isLoadingMoreRef.current = false;
+          setIsLoadingMore(false);
+        }
+        return;
+      }
+    }
+    if (isFreshFirstDiscovery && opts?.freshPull) {
+      prefetchCtrl?.abortAndReset(activePrefetchViewKey);
+    }
+
     const canFeedStageA = !isFreshFirstDiscovery && hasMoreLocal && !opts?.freshPull;
     const forceManualLive = Boolean(opts?.manual) && activeTab !== 'vault' && !canFeedStageA;
     if (forceManualLive) {
@@ -1833,6 +2088,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     effectiveTargetLanguage,
     userId,
     queueImpression,
+    activePrefetchViewKey,
   ]);
 
   const resetSearchWaterfallState = useCallback(
@@ -2172,6 +2428,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   useEffect(() => {
     return () => {
+      prefetchControllerRef.current?.dispose();
       cancelAllPrewarms();
       releasePrewarmedVideoElement();
     };
@@ -2229,6 +2486,61 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       dwellTimersRef.current.clear();
     };
   }, [isLoadingInitial, visibleReels, queueImpression]);
+
+  // Sliding-window Batch-Ahead IntersectionObserver:
+  // Observes ONLY Video #1 of each loaded batch (batchIndex >= 1).
+  // The moment the user scrolls onto Video #1 of Batch K, silently prefetches Batch K + 1.
+  useEffect(() => {
+    if (
+      isLoadingInitial ||
+      activeMode !== 'feed' ||
+      activeTab !== 'all' ||
+      selectedChannels.length > 0 ||
+      loadedBatches.length < 2 ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return;
+    }
+
+    const batchStartToIndex = new Map<string, number>();
+    for (const batch of loadedBatches) {
+      if (batch.batchIndex >= 1 && batch.firstShortcode) {
+        batchStartToIndex.set(batch.firstShortcode, batch.batchIndex);
+      }
+    }
+    if (batchStartToIndex.size === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const el = entry.target as HTMLElement;
+          const shortcode = el.dataset.shortcode || '';
+          const batchIdx = batchStartToIndex.get(shortcode);
+          if (batchIdx !== undefined) {
+            void prefetchControllerRef.current?.onBatchFirstCardVisible(batchIdx);
+          }
+        }
+      },
+      { threshold: 0.15 }
+    );
+
+    for (const shortcode of batchStartToIndex.keys()) {
+      const el = cardRefsMap.current.get(shortcode);
+      if (el) observer.observe(el);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [
+    isLoadingInitial,
+    activeMode,
+    activeTab,
+    selectedChannels.length,
+    loadedBatches,
+    visibleReels.length,
+  ]);
 
   // ONE shared bottom sentinel IntersectionObserver: reveals +10 windowed cards first, then fetches next page
   useEffect(() => {
@@ -4345,12 +4657,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               }`}
             >
               {isLoadingMore ? (
-                <div className="inline-flex items-center gap-2 rounded-[6px] border border-[#222B35] bg-[#13181E] px-4 py-2 text-[12px] text-[#F3F5F7]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E89D3C]" />
+                <div
+                  data-testid="videoradar-bottom-prefetch-indicator"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 text-[11px] font-medium text-[#8D99A6]"
+                >
+                  <Loader2 className="h-3 w-3 animate-spin text-[#E89D3C]" />
                   <span>
                     {activeMode === 'search' || loadingMoreStage === 'live'
-                      ? 'Pulling next batch from Instagram...'
-                      : 'Loading more videos...'}
+                      ? 'Loading next batch...'
+                      : 'Loading more...'}
                   </span>
                 </div>
               ) : liveFetchError && !hasMoreWindowed && !hasMoreLocal ? (

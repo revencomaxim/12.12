@@ -299,6 +299,9 @@ export type VideoRadarFeedTimingMode = 'cache_instant' | 'cache_plus_live' | 'li
 
 export interface VideoRadarFeedTimings {
   cacheMs: number;
+  searchMs: number;
+  filterMs: number;
+  enrichMs: number;
   scrapeMs: number;
   classifyMs: number;
   dbMs: number;
@@ -315,6 +318,8 @@ export interface VideoRadarFeedComposition {
   dbRatioPercent: number;
   excludedSeenCount: number;
   excludedAlreadyInDbCount: number;
+  filteredOffLanguageCount: number;
+  filteredMemeSpamCount: number;
   firstSlotSource: 'live_new' | 'db_fallback';
   queriesUsed: string[];
 }

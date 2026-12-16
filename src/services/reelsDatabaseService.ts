@@ -73,10 +73,12 @@ import {
   type VideoRadarFormatId,
 } from '../utils/videoRadarFormats.ts';
 import {
+  appendUpstreamNegativeExclusions,
   buildDiscoverQueryPlan,
   buildForYouQueryMatrix,
   composeDiscoverFeedOrder,
   extractFullCreatorDnaSignals,
+  getTargetMarketRegionsForLanguage,
   isReelInCreatorPrimaryDna,
   pickNextMatrixQueryAndPage,
   type CreatorDnaRadarInput,
@@ -129,6 +131,7 @@ import {
 import {
   evaluateReelLanguageAndQuality,
   normalizeTargetLanguage,
+  type ReelFilterOptions,
   type ReelFilterResult,
 } from '../../server/reelLanguageQualityFilter.ts';
 import {
@@ -178,8 +181,9 @@ export const DISCOVERY_FALLBACK_THRESHOLD = 8;
 export const CACHE_INSTANT_MIN_REELS = 6;
 export const BACKGROUND_PREWARM_THRESHOLD = 12;
 export const BACKGROUND_PREWARM_DEBOUNCE_MS = 45_000;
-export const FEED_SCRAPECREATORS_TIMEOUT_MS = 13_000;
-export const FEED_WAVE_TIME_BUDGET_MS = 10_000;
+export const FEED_SCRAPECREATORS_TIMEOUT_MS = 9_000;
+export const FEED_WAVE_TIME_BUDGET_MS = 7_500;
+export const WAVE2_MIN_CLEAN_REELS = 7;
 export const MAX_DISCOVERY_API_CALLS_PER_BATCH = 4;
 export const MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH = 3;
 export const MIN_HIGH_REACH_CREATOR_FOLLOWERS = 10_000;
@@ -357,6 +361,7 @@ export interface ReelsFeedQueryParams {
   targetLanguage?: string;
   limit?: number;
   offset?: number;
+  maxDbRows?: number;
 }
 
 export interface ReelsServiceDependencies {
@@ -1423,7 +1428,8 @@ export interface ParsedScrapeCreatorsReel {
 
 function evaluateParsedReelQuality(
   item: ParsedScrapeCreatorsReel,
-  targetLanguage?: string | null
+  targetLanguage?: string | null,
+  filterOpts?: ReelFilterOptions
 ): ReelFilterResult {
   const combinedCaption =
     item.caption && item.caption.trim()
@@ -1442,14 +1448,16 @@ function evaluateParsedReelQuality(
       comments: item.comments,
       durationSec: item.durationSec ?? null,
     },
-    normalizeTargetLanguage(targetLanguage)
+    normalizeTargetLanguage(targetLanguage),
+    filterOpts
   );
 }
 
 function evaluateGlobalReelRowQuality(
   row: GlobalReelRow,
   targetLanguage?: string | null,
-  creatorName?: string | null
+  creatorName?: string | null,
+  filterOpts?: ReelFilterOptions
 ): ReelFilterResult {
   const combinedCaption =
     row.caption && row.caption.trim()
@@ -1467,7 +1475,8 @@ function evaluateGlobalReelRowQuality(
       likes: row.likes,
       comments: row.comments,
     },
-    normalizeTargetLanguage(targetLanguage)
+    normalizeTargetLanguage(targetLanguage),
+    filterOpts
   );
 }
 
@@ -3273,6 +3282,8 @@ export interface HighViewDiscoveryBatchResult {
   apiCallsUsed: number;
   discardedLowViewCount: number;
   discardedQualityFilterCount?: number;
+  filteredOffLanguageCount?: number;
+  filteredMemeSpamCount?: number;
   usedPopularSearch: boolean;
   usedCreatorSnowball: boolean;
   usedFallbackSearch: boolean;
@@ -3560,6 +3571,7 @@ function pickFreshEntropyV2Slot(params: {
   excludeQueriesLower: Set<string>;
   slotIndex: number;
   sessionSeed: string;
+  regions?: readonly string[];
 }): {
   query: string;
   page: number;
@@ -3571,6 +3583,8 @@ function pickFreshEntropyV2Slot(params: {
     new Set(params.candidateQueries.map((q) => String(q || '').trim()).filter(Boolean))
   );
   if (pool.length === 0) return null;
+  const regionPool =
+    params.regions && params.regions.length > 0 ? params.regions : SCRAPECREATORS_ROTATION_REGIONS;
 
   const baseSeed = `${params.sessionSeed}:r${params.entropyState.refreshCount}:s${params.slotIndex}`;
   const queryStartIdx =
@@ -3589,9 +3603,7 @@ function pickFreshEntropyV2Slot(params: {
     const pageSeed = hashEntropyString(`${baseSeed}:${qLower}:a${attempt}`);
     const page = ((pageSeed + params.entropyState.refreshCount * 2 + params.slotIndex) % 11) + 1;
     const region =
-      SCRAPECREATORS_ROTATION_REGIONS[
-        (pageSeed + params.entropyState.refreshCount + attempt) % SCRAPECREATORS_ROTATION_REGIONS.length
-      ];
+      regionPool[(pageSeed + params.entropyState.refreshCount + attempt) % regionPool.length];
     const comboKey = `${qLower}#p${page}#r${region}`;
     if (params.entropyState.usedCombos.has(comboKey)) {
       continue;
@@ -3612,9 +3624,7 @@ function pickFreshEntropyV2Slot(params: {
   const qLower = fallbackQuery.toLowerCase();
   const page = ((params.entropyState.refreshCount * 3 + params.slotIndex) % 11) + 1;
   const region =
-    SCRAPECREATORS_ROTATION_REGIONS[
-      (params.entropyState.refreshCount + params.slotIndex) % SCRAPECREATORS_ROTATION_REGIONS.length
-    ];
+    regionPool[(params.entropyState.refreshCount + params.slotIndex) % regionPool.length];
   return {
     query: fallbackQuery,
     page,
@@ -3704,6 +3714,7 @@ export async function runHighViewNicheDiscoveryBatch(
   const isLiveProductionRun = !deps?.skipBackgroundWorkers && !deps?.supabase;
 
   let scrapeMs = 0;
+  let filterMs = 0;
   let classifyMs = 0;
   let dbMs = 0;
   let wavesRun = 0;
@@ -3862,6 +3873,16 @@ export async function runHighViewNicheDiscoveryBatch(
   }
 
   const effectiveTargetLanguage = normalizeTargetLanguage(params.targetLanguage);
+  const targetMarketRegions = getTargetMarketRegionsForLanguage(effectiveTargetLanguage);
+  const reelFilterOpts: ReelFilterOptions = {
+    requireNarrativeSubstance: selectedFormat !== 'cinematic_broll',
+    allowVisualOnly: selectedFormat === 'cinematic_broll',
+  };
+  const useParallelWaves =
+    isDiscoverBatch ||
+    params.perspective === 'for_you' ||
+    selectedFormat !== 'all' ||
+    Boolean(params.freshPull);
   const excludeShortcodesSet = new Set(
     (params.excludeShortcodes || [])
       .map((c) => String(c || '').trim())
@@ -3880,6 +3901,8 @@ export async function runHighViewNicheDiscoveryBatch(
   let apiCallsUsed = 0;
   let discardedLowViewCount = 0;
   let discardedQualityFilterCount = 0;
+  let filteredOffLanguageCount = 0;
+  let filteredMemeSpamCount = 0;
   let rawFetchedCount = 0;
   let filteredOutCount = 0;
   let excludedSeenCount = 0;
@@ -3914,16 +3937,27 @@ export async function runHighViewNicheDiscoveryBatch(
     creatorMedianViews?: number
   ) => {
     rawFetchedCount += 1;
-    const itemViews = Number(item.views || 0);
-    // HARD PRE-UPLOAD GATEKEEPER: Discard any Reel with views <= 0 OR views < effectiveMinViews BEFORE R2 upload & DB upsert!
-    if (itemViews <= 0 || itemViews < effectiveMinViews) {
+    // Allow missing views (null) from /v2/instagram/reels/search without triggering blocking /post waterfalls
+    // when the reel has strong engagement, while still strictly rejecting explicit 0-view stubs & low-view reels.
+    const hasMissingViews = item.views === null || item.views === undefined;
+    const itemViews = hasMissingViews ? 0 : Number(item.views || 0);
+    const allowMissingViewsPass =
+      hasMissingViews && useParallelWaves && (Number(item.likes || 0) >= 100 || effectiveMinViews === 0);
+    if (!allowMissingViewsPass && (itemViews <= 0 || itemViews < effectiveMinViews)) {
       discardedLowViewCount += 1;
       filteredOutCount += 1;
       return false;
     }
-    const langQuality = evaluateParsedReelQuality(item, effectiveTargetLanguage);
+    const filterStart = performance.now();
+    const langQuality = evaluateParsedReelQuality(item, effectiveTargetLanguage, reelFilterOpts);
+    filterMs += performance.now() - filterStart;
     if (!langQuality.allowed) {
       discardedQualityFilterCount += 1;
+      if (langQuality.category === 'off_language') {
+        filteredOffLanguageCount += 1;
+      } else if (langQuality.category === 'meme_spam') {
+        filteredMemeSpamCount += 1;
+      }
       filteredOutCount += 1;
       return false;
     }
@@ -4113,13 +4147,9 @@ export async function runHighViewNicheDiscoveryBatch(
     | ScrapeCreatorsNotConfiguredError
     | null = null;
 
-  // Discover Mode optional Source 1: ScrapeCreators `/v1/instagram/reels/trending`
-  // Skip on `freshPull` or during short cooldown after 503/duplicate saturation so fresh search queries run immediately.
-  const trendingSkipUntil = Number(queryCursors.__trending_skip_until || '0');
-  const shouldAttemptTrending =
-    isDiscoverBatch &&
-    !params.freshPull &&
-    (!Number.isFinite(trendingSkipUntil) || trendingSkipUntil <= nowMs);
+  // Global /v1/instagram/reels/trending is intentionally disabled for Discover:
+  // it has no region filter and skews heavily toward off-language / meme spam.
+  const shouldAttemptTrending = false;
 
   const queriesTriedInThisBatch = new Set<string>();
   const lastQueryAttemptedKey = '__last_v2_query_page';
@@ -4136,7 +4166,7 @@ export async function runHighViewNicheDiscoveryBatch(
   ): {
     query: string;
     page: number;
-    region?: string;
+    region: string;
     rotatedToFreshQuery: boolean;
     v2PageKey: string;
   } | null => {
@@ -4151,6 +4181,7 @@ export async function runHighViewNicheDiscoveryBatch(
         excludeQueriesLower,
         slotIndex: entropySlotCounter++,
         sessionSeed: params.sessionSeed || `${nicheKey}:${nowMs}`,
+        regions: targetMarketRegions,
       });
     }
 
@@ -4237,7 +4268,14 @@ export async function runHighViewNicheDiscoveryBatch(
     }
 
     if (picked.page > 11) return null;
-    return picked;
+    const regionIdx =
+      (hashEntropyString(`${picked.query.toLowerCase()}:${picked.page}:${params.sessionSeed || ''}`) +
+        entropySlotCounter++) %
+      targetMarketRegions.length;
+    return {
+      ...picked,
+      region: picked.region || targetMarketRegions[regionIdx],
+    };
   };
 
   // Run one Popular Search API call (`/v1/instagram/search/popular`)
@@ -4643,29 +4681,80 @@ export async function runHighViewNicheDiscoveryBatch(
     }
   };
 
+  const extractV2OpaqueCursor = (payload: unknown): string | null => {
+    if (!payload || typeof payload !== 'object') return null;
+    const root = payload as Record<string, unknown>;
+    const data =
+      root.data && typeof root.data === 'object' && !Array.isArray(root.data)
+        ? (root.data as Record<string, unknown>)
+        : null;
+    const paging =
+      (data?.paging_info && typeof data.paging_info === 'object'
+        ? (data.paging_info as Record<string, unknown>)
+        : null) ||
+      (root.paging_info && typeof root.paging_info === 'object'
+        ? (root.paging_info as Record<string, unknown>)
+        : null);
+    const candidate = pickFirstString(
+      root.next_cursor,
+      root.cursor,
+      root.next_page_token,
+      data?.next_cursor,
+      data?.cursor,
+      data?.next_page_token,
+      paging?.next_cursor,
+      paging?.cursor
+    );
+    if (!candidate) return null;
+    // Pure numeric values are handled via page=1..11; preserve opaque string cursors as-is
+    return /^\d+$/.test(candidate) ? null : candidate;
+  };
+
   // Run a single `/v2/instagram/reels/search` task (used inside parallel Wave 1 / Wave 2)
   const executeV2SearchTask = async (slot: {
     query: string;
     page: number;
     region?: string;
+    rotatedToFreshQuery?: boolean;
     v2PageKey: string;
   }): Promise<void> => {
     const { query: fallbackQuery, page: nextFallbackPage, region, v2PageKey } = slot;
+    const qLower = fallbackQuery.toLowerCase();
+    const v2CursorKey = `v2_cursor:${qLower}`;
     usedFallbackSearch = true;
-    queryCursors[lastQueryAttemptedKey] = `${fallbackQuery.toLowerCase()}#${nextFallbackPage}`;
-    const regionParam = region ? `&region=${encodeURIComponent(region)}` : '';
+    queryCursors[lastQueryAttemptedKey] = `${qLower}#${nextFallbackPage}`;
+    const effectiveRegion = region || targetMarketRegions[0] || 'US';
+    const regionParam = `&region=${encodeURIComponent(effectiveRegion)}`;
+    const upstreamQuery = appendUpstreamNegativeExclusions(fallbackQuery, { selectedFormat });
+
+    const storedOpaqueCursor =
+      !slot.rotatedToFreshQuery &&
+      typeof queryCursors[v2CursorKey] === 'string' &&
+      queryCursors[v2CursorKey].trim() &&
+      !/^\d+$/.test(queryCursors[v2CursorKey].trim())
+        ? queryCursors[v2CursorKey].trim()
+        : null;
+    const paginationParam = storedOpaqueCursor
+      ? `&cursor=${encodeURIComponent(storedOpaqueCursor)}`
+      : `&page=${nextFallbackPage}`;
 
     try {
       const fallbackPayload = await fetchScrapeCreatorsJson(
-        `/v2/instagram/reels/search?query=${encodeURIComponent(fallbackQuery)}&page=${nextFallbackPage}${regionParam}${cacheMaxAgeParam}`,
+        `/v2/instagram/reels/search?query=${encodeURIComponent(upstreamQuery)}${paginationParam}${regionParam}${cacheMaxAgeParam}`,
         feedScrapeDeps
       );
       rawAudioHarvestItems.push(...extractRawItemsFromScrapeCreatorsPayload(fallbackPayload));
       const parsedFallback = parseScrapeCreatorsUserReelsPayload(fallbackPayload, '', {
         strictVideoOnly: true,
       });
+      const returnedOpaqueCursor = extractV2OpaqueCursor(fallbackPayload);
+      if (returnedOpaqueCursor) {
+        queryCursors[v2CursorKey] = returnedOpaqueCursor;
+      } else {
+        delete queryCursors[v2CursorKey];
+      }
       queryCursors[v2PageKey] = String(nextFallbackPage);
-      usedQueriesSet.add(fallbackQuery.toLowerCase());
+      usedQueriesSet.add(qLower);
 
       let matchedFromThisCall = 0;
       for (const item of parsedFallback) {
@@ -4675,6 +4764,7 @@ export async function runHighViewNicheDiscoveryBatch(
       }
       if (parsedFallback.length === 0) {
         queryCursors[v2PageKey] = '11';
+        delete queryCursors[v2CursorKey];
         lastSearchDuplicateRatio = 1;
       } else if (matchedFromThisCall < 4) {
         lastSearchDuplicateRatio = 0.85;
@@ -4686,32 +4776,35 @@ export async function runHighViewNicheDiscoveryBatch(
         if (!batchKeyError) batchKeyError = err;
         return;
       }
+      delete queryCursors[v2CursorKey];
       console.warn(
         `[ReelsDiscoveryFallback] Fallback /v2/instagram/reels/search warning for "${fallbackQuery}":`,
         err instanceof Error ? err.message : err
       );
-      usedQueriesSet.add(fallbackQuery.toLowerCase());
+      usedQueriesSet.add(qLower);
       lastSearchDuplicateRatio = 1;
     }
   };
 
   // =========================================================================
   // PARALLEL WAVE ENGINE (For You, Discover, Format Filter, Try Fresh Pull)
-  // Wave 1: up to 3 distinct queries in parallel via Promise.allSettled
-  // Wave 2: up to 2 queries ONLY if Wave 1 < targetFill AND keys healthy AND elapsed < waveBudgetMs
+  // Wave 1: up to 3 distinct region-locked /v2/instagram/reels/search queries in parallel
+  // Wave 2: up to 1-2 queries ONLY if Wave 1 yields < WAVE2_MIN_CLEAN_REELS AND keys healthy AND elapsed < waveBudgetMs
   // =========================================================================
   const scrapeStartPerf = performance.now();
-  const useParallelWaves =
-    isDiscoverBatch ||
-    params.perspective === 'for_you' ||
-    selectedFormat !== 'all' ||
-    Boolean(params.freshPull);
 
   if (useParallelWaves) {
     type ParallelWaveTask =
       | { kind: 'trending' }
       | { kind: 'popular'; query: string; cursor: string | null }
-      | { kind: 'v2'; query: string; page: number; region?: string; v2PageKey: string }
+      | {
+          kind: 'v2';
+          query: string;
+          page: number;
+          region?: string;
+          rotatedToFreshQuery?: boolean;
+          v2PageKey: string;
+        }
       | { kind: 'zero_view_lead'; lead: { userId: string; handle: string } };
 
     const runWave = async (tasks: ParallelWaveTask[]): Promise<void> => {
@@ -4721,39 +4814,6 @@ export async function runHighViewNicheDiscoveryBatch(
       await Promise.allSettled(
         tasks.map(async (task) => {
           if (task.kind === 'trending') {
-            try {
-              const trendingPayload = await fetchScrapeCreatorsJson(
-                trendingEndpointPath,
-                feedScrapeDeps
-              );
-              rawAudioHarvestItems.push(
-                ...extractRawItemsFromScrapeCreatorsPayload(trendingPayload)
-              );
-              const parsedTrending = parseScrapeCreatorsUserReelsPayload(trendingPayload, '', {
-                strictVideoOnly: true,
-              });
-              let addedFromTrending = 0;
-              for (const item of parsedTrending) {
-                if (addQualifyingReel(item, 'discover_trending', 'niche_trend')) {
-                  addedFromTrending += 1;
-                }
-              }
-              if (addedFromTrending < 4) {
-                queryCursors.__trending_skip_until = String(nowMs + 10 * 60 * 1000);
-              } else {
-                delete queryCursors.__trending_skip_until;
-              }
-            } catch (err) {
-              if (isScrapeCreatorsKeyOrConfigError(err)) {
-                if (!batchKeyError) batchKeyError = err;
-              } else {
-                queryCursors.__trending_skip_until = String(nowMs + 10 * 60 * 1000);
-                console.warn(
-                  '[DiscoverTrending] /v1/instagram/reels/trending unavailable — falling back to cross-niche search pool:',
-                  err instanceof Error ? err.message : err
-                );
-              }
-            }
             return;
           }
           if (task.kind === 'popular') {
@@ -4771,20 +4831,19 @@ export async function runHighViewNicheDiscoveryBatch(
       );
     };
 
-    // Wave 1: schedule up to 3 distinct queries in parallel
+    // Wave 1: schedule up to 3 distinct region-locked, negative-excluded /v2/instagram/reels/search calls
     const wave1Limit = Math.min(3, maxApiCalls - apiCallsUsed);
     const wave1Tasks: ParallelWaveTask[] = [];
     const scheduledLower = new Set<string>();
 
+    // Global /trending and /search/popular have no region/exclusion controls and cause slow 0-view creator syncs;
+    // always route parallel VideoRadar waves through region-locked /v2/instagram/reels/search.
+    const allowPopularInWave1 = false;
     if (shouldAttemptTrending && wave1Tasks.length < wave1Limit) {
       apiCallsUsed += 1;
       queriesTriedList.push('trending');
       wave1Tasks.push({ kind: 'trending' });
     }
-
-    // When entropy rotation is active on refreshCount > 1, go straight to randomized (query, page 1..11, region)
-    // v2 slots so consecutive refreshes never repeat the top popular query.
-    const allowPopularInWave1 = !entropyState || entropyState.refreshCount <= 1;
     if (allowPopularInWave1 && wave1Tasks.length < wave1Limit) {
       const popQ = pickNextPopularQuery();
       if (popQ) {
@@ -4813,29 +4872,18 @@ export async function runHighViewNicheDiscoveryBatch(
 
     await runWave(wave1Tasks);
 
-    // Wave 2: ONLY trigger 1-2 queries if Wave 1 returned fewer than targetFill,
-    // keys are still healthy (!batchKeyError), call budget remains, AND elapsed time < waveBudgetMs (~10s).
+    // Wave 2: ONLY trigger if Wave 1 returned fewer than min(targetFill, WAVE2_MIN_CLEAN_REELS) clean reels,
+    // keys are still healthy (!batchKeyError), call budget remains, AND elapsed time < waveBudgetMs (7.5s).
     const elapsedAfterWave1 = performance.now() - scrapeStartPerf;
+    const wave2Threshold = Math.min(targetFill, WAVE2_MIN_CLEAN_REELS);
     if (
       !batchKeyError &&
-      postFilteredMatchCount < targetFill &&
+      postFilteredMatchCount < wave2Threshold &&
       apiCallsUsed < maxApiCalls &&
       elapsedAfterWave1 < waveBudgetMs
     ) {
       const wave2Limit = Math.min(2, maxApiCalls - apiCallsUsed);
       const wave2Tasks: ParallelWaveTask[] = [];
-
-      while (
-        wave2Tasks.length < wave2Limit &&
-        creatorsToSync.length > 0 &&
-        zeroViewCreatorsSynced < MAX_ZERO_VIEW_CREATOR_SYNCS_PER_BATCH
-      ) {
-        const nextLead = creatorsToSync.shift();
-        if (!nextLead) break;
-        apiCallsUsed += 1;
-        zeroViewCreatorsSynced += 1;
-        wave2Tasks.push({ kind: 'zero_view_lead', lead: nextLead });
-      }
 
       while (wave2Tasks.length < wave2Limit) {
         const slot = pickNextV2Slot(queriesTriedInThisBatch);
@@ -4843,7 +4891,9 @@ export async function runHighViewNicheDiscoveryBatch(
         const qLower = slot.query.toLowerCase();
         apiCallsUsed += 1;
         queriesTriedInThisBatch.add(qLower);
-        queriesTriedList.push(`v2:${slot.query}#p${slot.page}`);
+        queriesTriedList.push(
+          `v2:${slot.query}#p${slot.page}${slot.region ? `#${slot.region}` : ''}`
+        );
         wave2Tasks.push({ kind: 'v2', ...slot });
       }
 
@@ -4954,11 +5004,16 @@ export async function runHighViewNicheDiscoveryBatch(
   }
   scrapeMs += performance.now() - scrapeStartPerf;
 
-  // Final hard pre-upload gatekeeper check: guarantee 0 low-view or non-target-language/spam Reels ever reach R2 or global_reels
+  // Final hard pre-upload gatekeeper check: guarantee 0 low-view or non-target-language/meme Reels ever reach R2 or global_reels
   const qualifyingList = Array.from(qualifyingByCode.values()).filter((entry) => {
-    const v = Number(entry.parsed.views || 0);
-    if (v <= 0 || v < effectiveMinViews) return false;
-    return evaluateParsedReelQuality(entry.parsed, effectiveTargetLanguage).allowed;
+    const hasMissingViews = entry.parsed.views === null || entry.parsed.views === undefined;
+    const allowMissingViewsPass =
+      hasMissingViews &&
+      useParallelWaves &&
+      (Number(entry.parsed.likes || 0) >= 100 || effectiveMinViews === 0);
+    const v = hasMissingViews ? 0 : Number(entry.parsed.views || 0);
+    if (!allowMissingViewsPass && (v <= 0 || v < effectiveMinViews)) return false;
+    return evaluateParsedReelQuality(entry.parsed, effectiveTargetLanguage, reelFilterOpts).allowed;
   });
 
   if (qualifyingList.length === 0 && batchKeyError) {
@@ -5264,9 +5319,14 @@ export async function runHighViewNicheDiscoveryBatch(
   const exhausted = !hasMore;
 
   const totalMs = Math.round(performance.now() - batchStartPerf);
+  const roundedScrapeMs = Math.round(scrapeMs);
+  const roundedFilterMs = Math.round(filterMs);
   const timings: VideoRadarFeedTimings = {
     cacheMs: 0,
-    scrapeMs: Math.round(scrapeMs),
+    searchMs: roundedScrapeMs,
+    filterMs: roundedFilterMs,
+    enrichMs: 0,
+    scrapeMs: roundedScrapeMs,
     classifyMs: Math.round(classifyMs),
     dbMs: Math.round(dbMs),
     totalMs,
@@ -5285,6 +5345,8 @@ export async function runHighViewNicheDiscoveryBatch(
     apiCallsUsed,
     discardedLowViewCount,
     discardedQualityFilterCount,
+    filteredOffLanguageCount,
+    filteredMemeSpamCount,
     usedPopularSearch,
     usedCreatorSnowball,
     usedFallbackSearch,
@@ -5667,6 +5729,9 @@ export async function batchMoreNicheReels(
         activeFormatFilter: selectedFormat,
         timings: {
           cacheMs,
+          searchMs: 0,
+          filterMs: 0,
+          enrichMs: 0,
           scrapeMs: 0,
           classifyMs: cacheClassifyMs,
           dbMs: cacheDbMs,
@@ -5735,6 +5800,9 @@ export async function batchMoreNicheReels(
         activeFormatFilter: selectedFormat,
         timings: {
           cacheMs,
+          searchMs: 0,
+          filterMs: 0,
+          enrichMs: 0,
           scrapeMs: 0,
           classifyMs: cacheClassifyMs,
           dbMs: cacheDbMs,
@@ -5770,6 +5838,9 @@ export async function batchMoreNicheReels(
     liveCount: Math.max(0, finalReels.length - cachedUnseen.length),
     timings: {
       cacheMs,
+      searchMs: batchRes.timings?.searchMs ?? batchRes.timings?.scrapeMs ?? 0,
+      filterMs: batchRes.timings?.filterMs ?? 0,
+      enrichMs: 0,
       scrapeMs: batchRes.timings?.scrapeMs ?? 0,
       classifyMs: cacheClassifyMs + (batchRes.timings?.classifyMs ?? 0),
       dbMs: cacheDbMs + (batchRes.timings?.dbMs ?? 0),
@@ -7907,6 +7978,8 @@ export interface QueryReelsFeedResult {
   nicheSignature?: string | null;
   cacheHit?: boolean;
   adaptingPullTriggered?: boolean;
+  filteredOffLanguageCount?: number;
+  filteredMemeSpamCount?: number;
   timings?: VideoRadarFeedTimings;
 }
 
@@ -7955,7 +8028,10 @@ export async function queryReelsFeed(
 ): Promise<QueryReelsFeedResult> {
   const feedStartPerf = performance.now();
   let dbMs = 0;
+  let filterMs = 0;
   let classifyMs = 0;
+  let filteredOffLanguageCount = 0;
+  let filteredMemeSpamCount = 0;
   const supabase = requireSupabase(deps);
   const nowMs = (deps?.nowMs ?? Date.now)();
   const userId = (params.userId || '').trim();
@@ -8062,6 +8138,9 @@ export async function queryReelsFeed(
         cacheHit: true,
         timings: {
           cacheMs: hitMs,
+          searchMs: 0,
+          filterMs: 0,
+          enrichMs: 0,
           scrapeMs: 0,
           classifyMs: 0,
           dbMs: 0,
@@ -8222,6 +8301,9 @@ export async function queryReelsFeed(
       backgroundRepairedThumbShortcodes: [],
       timings: {
         cacheMs: totalMs,
+        searchMs: 0,
+        filterMs: 0,
+        enrichMs: 0,
         scrapeMs: 0,
         classifyMs: 0,
         dbMs: Math.round(dbMs),
@@ -8261,6 +8343,9 @@ export async function queryReelsFeed(
         backgroundRepairedThumbShortcodes: [],
         timings: {
           cacheMs: totalMs,
+          searchMs: 0,
+          filterMs: 0,
+          enrichMs: 0,
           scrapeMs: 0,
           classifyMs: 0,
           dbMs: Math.round(dbMs),
@@ -8273,9 +8358,13 @@ export async function queryReelsFeed(
     }
   }
 
+  const maxDbRowsCap =
+    typeof params.maxDbRows === 'number' && Number.isFinite(params.maxDbRows) && params.maxDbRows > 0
+      ? Math.min(400, Math.max(20, Math.round(params.maxDbRows)))
+      : 400;
   const dbFetchLimit = Math.min(
-    400,
-    Math.max(canonicalNicheKey ? 400 : 250, (offset + limit) * 3)
+    maxDbRowsCap,
+    Math.max(canonicalNicheKey ? maxDbRowsCap : Math.min(250, maxDbRowsCap), (offset + limit) * 3)
   );
 
   const explicitChannels = Array.isArray(params.channels)
@@ -8362,7 +8451,7 @@ export async function queryReelsFeed(
         : 'outlier_score';
 
     q = q.order(dbSortColumn, { ascending: false, nullsFirst: false });
-    q = q.limit(requestedSort === 'fresh_mix' ? 400 : dbFetchLimit);
+    q = q.limit(requestedSort === 'fresh_mix' ? maxDbRowsCap : dbFetchLimit);
 
     return q;
   };
@@ -8391,6 +8480,11 @@ export async function queryReelsFeed(
     }
   }
 
+  const dbReelFilterOpts: ReelFilterOptions = {
+    requireNarrativeSubstance: selectedVideoFormat !== 'cinematic_broll',
+    allowVisualOnly: selectedVideoFormat === 'cinematic_broll',
+  };
+
   let reels: GlobalReelRow[] = ((reelsData || []) as GlobalReelRow[])
     .filter((r) => {
       if (r.media_unavailable === true || unavailableMediaShortcodes.has(r.shortcode)) {
@@ -8402,15 +8496,25 @@ export async function queryReelsFeed(
         }
         if (r.views < effectiveDiscoveryMinViews) return false;
       }
-      // Read-time strict language & production quality filter for VideoRadar feeds (preserves explicit Vault / Tracked channels)
+      // Read-time strict language, anti-meme & narrative-substance filter for VideoRadar feeds (preserves Vault / Tracked channels)
       if (effectiveTab === 'all') {
         const handleKey = normalizeInstagramHandle(r.creator_handle);
+        const filterStart = performance.now();
         const qualityCheck = evaluateGlobalReelRowQuality(
           r,
           effectiveTargetLanguage,
-          creatorNameByHandle.get(handleKey) || null
+          creatorNameByHandle.get(handleKey) || null,
+          dbReelFilterOpts
         );
-        if (!qualityCheck.allowed) return false;
+        filterMs += performance.now() - filterStart;
+        if (!qualityCheck.allowed) {
+          if (qualityCheck.category === 'off_language') {
+            filteredOffLanguageCount += 1;
+          } else if (qualityCheck.category === 'meme_spam') {
+            filteredMemeSpamCount += 1;
+          }
+          return false;
+        }
       }
       return true;
     })
@@ -8709,8 +8813,13 @@ export async function queryReelsFeed(
     ...(resolvedNicheSignature ? { nicheSignature: resolvedNicheSignature } : {}),
     cacheHit: false,
     ...(adaptingPullTriggered ? { adaptingPullTriggered: true } : {}),
+    filteredOffLanguageCount,
+    filteredMemeSpamCount,
     timings: {
       cacheMs: totalFeedMs,
+      searchMs: 0,
+      filterMs: Math.round(filterMs),
+      enrichMs: 0,
       scrapeMs: 0,
       classifyMs: Math.round(classifyMs),
       dbMs: Math.round(dbMs),
@@ -9146,7 +9255,8 @@ export async function fetchFreshFirstVideoRadarFeed(
           sortBy: params.sortBy || 'fresh_mix',
           targetLanguage: effectiveTargetLanguage,
           allowBackgroundUnseenRotation: false,
-          limit: 40,
+          limit: 30,
+          maxDbRows: 80,
         },
         deps
       );
@@ -9168,7 +9278,10 @@ export async function fetchFreshFirstVideoRadarFeed(
       return {
         reels: unseenDb,
         excludedSeen: dbExcludedSeen,
+        filteredOffLanguageCount: dbFeed?.filteredOffLanguageCount ?? 0,
+        filteredMemeSpamCount: dbFeed?.filteredMemeSpamCount ?? 0,
         cacheMs: Math.round(performance.now() - dbStart),
+        filterMs: dbFeed?.timings?.filterMs ?? 0,
         classifyMs: dbFeed?.timings?.classifyMs ?? 0,
         dbMs: dbFeed?.timings?.dbMs ?? Math.round(performance.now() - dbStart),
       };
@@ -9176,7 +9289,10 @@ export async function fetchFreshFirstVideoRadarFeed(
       return {
         reels: [] as GlobalReelRow[],
         excludedSeen: 0,
+        filteredOffLanguageCount: 0,
+        filteredMemeSpamCount: 0,
         cacheMs: Math.round(performance.now() - dbStart),
+        filterMs: 0,
         classifyMs: 0,
         dbMs: 0,
       };
@@ -9361,6 +9477,11 @@ export async function fetchFreshFirstVideoRadarFeed(
     (liveBatchRes?.excludedSeenCount ?? 0) + dbSlice.excludedSeen + postExcludedSeen;
   const excludedAlreadyInDbCount = liveBatchRes?.excludedAlreadyInDbCount ?? 0;
 
+  const filteredOffLanguageCount =
+    (liveBatchRes?.filteredOffLanguageCount ?? 0) + dbSlice.filteredOffLanguageCount;
+  const filteredMemeSpamCount =
+    (liveBatchRes?.filteredMemeSpamCount ?? 0) + dbSlice.filteredMemeSpamCount;
+
   const composition: VideoRadarFeedComposition = {
     totalReturned,
     freshLiveNewCount,
@@ -9368,6 +9489,8 @@ export async function fetchFreshFirstVideoRadarFeed(
     dbRatioPercent,
     excludedSeenCount: totalExcludedSeenCount,
     excludedAlreadyInDbCount,
+    filteredOffLanguageCount,
+    filteredMemeSpamCount,
     firstSlotSource,
     queriesUsed: liveBatchRes?.queriesTried || [],
   };
@@ -9385,9 +9508,16 @@ export async function fetchFreshFirstVideoRadarFeed(
         ? 'live_parallel'
         : 'cache_instant';
 
+  const searchMs = liveBatchRes?.timings?.searchMs ?? liveBatchRes?.timings?.scrapeMs ?? 0;
+  const totalFilterMs = Math.round(
+    dbSlice.filterMs + (liveBatchRes?.timings?.filterMs ?? 0)
+  );
   const timings: VideoRadarFeedTimings = {
     cacheMs: dbSlice.cacheMs,
-    scrapeMs: liveBatchRes?.timings?.scrapeMs ?? 0,
+    searchMs,
+    filterMs: totalFilterMs,
+    enrichMs: 0,
+    scrapeMs: searchMs,
     classifyMs: Math.round(
       dbSlice.classifyMs + (liveBatchRes?.timings?.classifyMs ?? 0) + postClassifyMs
     ),
@@ -9504,6 +9634,9 @@ export async function loadMoreReelsFromApi(
       creditsUsed: 0,
       timings: {
         cacheMs: 0,
+        searchMs: 0,
+        filterMs: 0,
+        enrichMs: 0,
         scrapeMs: 0,
         classifyMs: 0,
         dbMs: 0,
@@ -9596,6 +9729,9 @@ export async function loadMoreReelsFromApi(
           creditsUsed: 0,
           timings: {
             cacheMs: 0,
+            searchMs: 0,
+            filterMs: 0,
+            enrichMs: 0,
             scrapeMs: 0,
             classifyMs: 0,
             dbMs: 0,
@@ -9836,6 +9972,9 @@ export async function loadMoreReelsFromApi(
         creditsUsed,
         timings: {
           cacheMs: 0,
+          searchMs: trackedScrapeMs,
+          filterMs: 0,
+          enrichMs: 0,
           scrapeMs: trackedScrapeMs,
           classifyMs: 0,
           dbMs: Math.round(trackedDbMs),
@@ -9937,6 +10076,9 @@ export async function loadMoreReelsFromApi(
           activeFormatFilter: selectedFormat,
           timings: {
             cacheMs,
+            searchMs: 0,
+            filterMs: 0,
+            enrichMs: 0,
             scrapeMs: 0,
             classifyMs: cacheClassifyMs,
             dbMs: cacheDbMs,
@@ -10013,6 +10155,9 @@ export async function loadMoreReelsFromApi(
       activeFormatFilter: selectedFormat,
       timings: {
         cacheMs,
+        searchMs: batchRes.timings?.searchMs ?? batchRes.timings?.scrapeMs ?? 0,
+        filterMs: batchRes.timings?.filterMs ?? 0,
+        enrichMs: 0,
         scrapeMs: batchRes.timings?.scrapeMs ?? 0,
         classifyMs: Math.round(cacheClassifyMs + (batchRes.timings?.classifyMs ?? 0) + postClassifyMs),
         dbMs: cacheDbMs + (batchRes.timings?.dbMs ?? 0),

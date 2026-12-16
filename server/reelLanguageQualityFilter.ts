@@ -22,9 +22,25 @@ export interface ReelFilterInput {
   durationSec?: number | null;
 }
 
+export type ReelFilterCategory = 'off_language' | 'meme_spam' | 'low_quality';
+
+export interface ReelFilterOptions {
+  /**
+   * When true (default for VideoRadar discovery feeds unless inside a visual-only B-roll filter),
+   * rejects empty or hashtag-only captions with zero narrative substance.
+   */
+  requireNarrativeSubstance?: boolean;
+  /**
+   * When true (e.g., user explicitly picked the Cinematic B-Roll format filter),
+   * allows visual-only minimal/empty captions while still enforcing language & anti-meme gates.
+   */
+  allowVisualOnly?: boolean;
+}
+
 export interface ReelFilterResult {
   allowed: boolean;
   reason?: string;
+  category?: ReelFilterCategory;
   detectedScript?: string;
 }
 
@@ -167,6 +183,46 @@ const ROMANIZED_HINDI_URDU_WORDS = new Set<string>([
   'chalo',
   'rakho',
   'socho',
+  'dost',
+  'bhaiyo',
+  'behen',
+  'yaaron',
+  'ladka',
+  'ladki',
+  'pagal',
+  'mazaa',
+  'maza',
+  'mast',
+  'jhakaas',
+  'kadak',
+  'bakwas',
+  'faltu',
+  'kamaal',
+  'shandar',
+  'zabardast',
+  'bindass',
+  'beizzati',
+  'rishta',
+  'shaadi',
+  'pyaar',
+  'pyar',
+  'ishq',
+  'mohabbat',
+  'dosti',
+  'khabar',
+  'dhamaka',
+  'tadka',
+  'jugaad',
+  'dekhte',
+  'sunlo',
+  'samajh',
+  'batate',
+  'bataunga',
+  'sikhenge',
+  'milega',
+  'milenge',
+  'chahiye',
+  'dekhna',
 ]);
 
 const ROMANIZED_HINDI_URDU_PHRASES: ReadonlyArray<RegExp> = [
@@ -181,6 +237,12 @@ const ROMANIZED_HINDI_URDU_PHRASES: ReadonlyArray<RegExp> = [
   /\bfollow\s+karo\b/i,
   /\bshare\s+karo\b/i,
   /\bsave\s+karo\b/i,
+  /\btag\s+karo\b/i,
+  /\blike\s+karo\b/i,
+  /\bsach\s+mein\b/i,
+  /\bmujhe\s+lagta\b/i,
+  /\btere\s+liye\b/i,
+  /\bapne\s+dost\b/i,
 ];
 
 // Lightweight unmistakable non-English Latin stopword sets (used only when targetLanguage is English)
@@ -468,7 +530,49 @@ const REGIONAL_NON_ENGLISH_TAGS = new Set<string>([
   'trendingindia',
   'indiamemes',
   'indianmemes',
+  'cricketreels',
+  'iplreels',
+  'tollywood',
+  'kollywood',
+  'mollywood',
+  'sandalwood',
+  'whatsappstatus',
+  'statusvideo',
+  'sadstatus',
+  'lovestatus',
+  'hindimemes',
+  'bollywoodmemes',
+  'indiancomedy',
+  'desicomedy',
+  'desivibes',
+  'punjabireels',
+  'marathireels',
+  'tamilreels',
+  'telugureels',
+  'gujaratireels',
+  'kannadareels',
+  'malayalamreels',
+  'bengalireels',
+  'bhojpurireels',
+  'indiatrending',
+  'reelskarofeelkaro',
+  'reelitfeelit',
+  'indianhumour',
+  'desihumour',
+  'noida',
+  'gurgaon',
+  'gurugram',
+  'indore',
+  'surat',
+  'patna',
+  'bhopal',
+  'nagpur',
+  'kochi',
+  'coimbatore',
 ]);
+
+const REGIONAL_HANDLE_PATTERN =
+  /(hindireels|indianreels|reelsindia|bollywood|desimeme|desicomedy|tollywood|kollywood|shayari|whatsappstatus|cricketreels|hindimeme|indianmeme|punjabireels|tamilreels|telugureels|marathireels|gujaratireels)/i;
 
 const REGIONAL_LOCATION_WORDS = new Set<string>([
   'india',
@@ -497,6 +601,8 @@ const REGIONAL_LOCATION_WORDS = new Set<string>([
   'bollywood',
   'shayari',
   'bhojpuri',
+  'tollywood',
+  'kollywood',
 ]);
 
 const FOLLOW_BAIT_TAGS = new Set<string>([
@@ -516,7 +622,73 @@ const FOLLOW_BAIT_TAGS = new Set<string>([
   'instafollow',
   'followforlike',
   'likesforlikes',
+  'tagafriend',
 ]);
+
+const MEME_SPAM_HASHTAGS = new Set<string>([
+  'meme',
+  'memes',
+  'memesdaily',
+  'dailymemes',
+  'bestmemes',
+  'dankmemes',
+  'dank',
+  'shitpost',
+  'shitposting',
+  'funnyvideos',
+  'funnyreels',
+  'funnymemes',
+  'funny',
+  'prank',
+  'pranks',
+  'prankvideo',
+  'prankvideos',
+  'prankster',
+  'comedy',
+  'comedyvideos',
+  'comedyreels',
+  'relatablememes',
+  'roast',
+  'roasting',
+  'troll',
+  'trolling',
+  'trollvideos',
+  'fails',
+  'epicfails',
+  'viralmemes',
+  'followforfollow',
+  'tagafriend',
+  'repost',
+  'reposts',
+  'memepage',
+  'memespage',
+  'sarcasm',
+  'sarcasticmemes',
+  'darkhumor',
+  'darkmemes',
+  'hoodmemes',
+  'wholesomememes',
+  'whatsappstatus',
+  'statusvideo',
+  'sadstatus',
+]);
+
+const MEME_SPAM_HANDLE_PATTERN =
+  /(^|[._-])(meme|memes|shitpost|shitposting|dank|dankmemes|prank|pranks|prankster|troll|trolling|roast|fails|epicfails|funnyvideos|funnyreels|viralmemes|relatablememes|dailymemes|memepage|memespage|repost|repostpage|clipfarm|viralclips|laughfactory|comedyreels|comedyvideos)($|[._0-9-])|(memes|shitpost|pranks|dankmemes|funnyvideos|funnyreels|viralmemes|relatablememes|dailymemes|memepage|repostpage|viralclips)$/i;
+
+const MEME_SPAM_CAPTION_PATTERNS: ReadonlyArray<RegExp> = [
+  /\b(shitpost|shitposting|dank\s+memes?|relatable\s+memes?|viral\s+memes?|daily\s+memes?|memes?\s+daily|meme\s+page)\b/i,
+  /\b(public\s+prank|prank\s+gone\s+wrong|gold\s+digger\s+prank|pranking\s+strangers|funny\s+videos?|try\s+not\s+to\s+laugh|epic\s+fails?|funny\s+fails?)\b/i,
+  /\b(tag\s+a\s+friend|tag\s+your\s+(bestie|friend|homie|bro)|send\s+this\s+to\s+(a\s+friend|your\s+crush|someone\s+who)|double\s+tap\s+if\s+you\s+(agree|relate|laugh)|follow\s+for\s+follow|follow\s+for\s+more\s+memes)\b/i,
+  /\bcomment\s+["'“”]?link["'“”]?\b/i,
+  /\b(dm\s+for\s+(credit|removal)|credit\s+to\s+the\s+owner|no\s+copyright\s+intended|repost\s+from\s+@)\b/i,
+];
+
+const SHORT_CAPTION_MEME_KEYWORD_PATTERN =
+  /\b(memes?|pranks?|pranking|shitpost|trolling|roasting|fails|laughing\s+so\s+hard|lol\s+lmao)\b/i;
+
+const CULINARY_ROAST_SAFE_PATTERN =
+  /\b(coffee\s+roast|roast(ed|ing)?\s+(coffee|beans|garlic|chicken|pork|beef|lamb|vegetables|veggies|potatoes|peppers|tomatoes|nuts))\b/i;
 
 export function normalizeTargetLanguage(raw?: string | null): string {
   const cleaned = String(raw || '').trim();
@@ -532,6 +704,20 @@ export function isEnglishTargetLanguage(targetLanguage?: string | null): boolean
     norm.startsWith('en-') ||
     norm.startsWith('en_') ||
     norm.startsWith('english ')
+  );
+}
+
+export function isGermanTargetLanguage(targetLanguage?: string | null): boolean {
+  const norm = normalizeTargetLanguage(targetLanguage).toLowerCase();
+  return (
+    norm === 'de' ||
+    norm === 'deu' ||
+    norm === 'ger' ||
+    norm === 'german' ||
+    norm === 'deutsch' ||
+    norm.startsWith('de-') ||
+    norm.startsWith('de_') ||
+    norm.startsWith('german ')
   );
 }
 
@@ -676,13 +862,17 @@ function hasRegionalLocationOrBioSignal(locationName?: string | null, creatorBio
  */
 export function evaluateReelLanguageAndQuality(
   reel: ReelFilterInput,
-  targetLanguage = 'English'
+  targetLanguage = 'English',
+  opts?: ReelFilterOptions
 ): ReelFilterResult {
   const effectiveLang = normalizeTargetLanguage(targetLanguage);
   const targetIsEnglish = isEnglishTargetLanguage(effectiveLang);
+  const targetIsGerman = isGermanTargetLanguage(effectiveLang);
+  const enforceWesternLatinRegionalGate = targetIsEnglish || targetIsGerman;
 
   const caption = String(reel.caption || '');
   const transcript = String(reel.transcript || '');
+  const creatorHandle = String(reel.creatorHandle || '');
   const creatorName = String(reel.creatorName || '');
   const creatorBio = String(reel.creatorBio || '');
   const locationName = String(reel.locationName || '');
@@ -697,12 +887,12 @@ export function evaluateReelLanguageAndQuality(
     reel.durationSec > 0 &&
     reel.durationSec < 3
   ) {
-    return { allowed: false, reason: 'low_quality_spam' };
+    return { allowed: false, reason: 'low_quality_spam', category: 'low_quality' };
   }
 
   // D2. Hashtag stuffing / follow-bait spam (applies to all target languages)
   if (uniqueHashtags.length > 22) {
-    return { allowed: false, reason: 'spam_hashtag_stuffing' };
+    return { allowed: false, reason: 'spam_hashtag_stuffing', category: 'meme_spam' };
   }
   let followBaitCount = 0;
   for (const tag of uniqueHashtags) {
@@ -713,7 +903,7 @@ export function evaluateReelLanguageAndQuality(
   if (followBaitCount >= 3) {
     const copyWithoutTags = stripNonCopyArtifacts(`${caption} ${transcript}`);
     if (copyWithoutTags.length < 60) {
-      return { allowed: false, reason: 'spam_hashtag_stuffing' };
+      return { allowed: false, reason: 'spam_hashtag_stuffing', category: 'meme_spam' };
     }
   }
 
@@ -727,10 +917,10 @@ export function evaluateReelLanguageAndQuality(
     reel.likes > 0 &&
     reel.likes / reel.views < 0.0015
   ) {
-    return { allowed: false, reason: 'low_engagement_spam' };
+    return { allowed: false, reason: 'low_engagement_spam', category: 'low_quality' };
   }
 
-  // A. Non-Latin Script Gate
+  // A. Non-Latin Script Gate (runs BEFORE meme gate so off-language counts are attributed cleanly)
   const combinedScriptText = [
     caption,
     transcript,
@@ -748,84 +938,144 @@ export function evaluateReelLanguageAndQuality(
     return {
       allowed: false,
       reason: 'non_latin_script',
+      category: 'off_language',
       detectedScript: disallowedScript.script,
     };
   }
 
-  // For non-English target languages, skip English-only Romanized/Latin/regional gates
-  if (!targetIsEnglish) {
-    return { allowed: true };
-  }
-
-  // C. Regional Non-English Tag / Location Gate (English target)
-  for (const tag of uniqueHashtags) {
-    if (REGIONAL_NON_ENGLISH_TAGS.has(tag)) {
-      return { allowed: false, reason: 'regional_non_english_tags' };
-    }
-  }
-  if (hasRegionalLocationOrBioSignal(locationName, creatorBio)) {
-    return { allowed: false, reason: 'regional_non_english_tags' };
-  }
-
-  // B. Romanized Hindi/Urdu ("Hinglish") & Non-English Latin Gate (English target)
-  const copyText = `${caption} ${transcript}`.trim();
-  const tokens = tokenizeLatinWords(copyText);
-
-  if (tokens.length > 0) {
-    const distinctHinglish = new Set<string>();
-    let hinglishHits = 0;
-    for (const token of tokens) {
-      if (ROMANIZED_HINDI_URDU_WORDS.has(token)) {
-        distinctHinglish.add(token);
-        hinglishHits += 1;
+  // C. Regional Non-English Tag / Handle / Location Gate (English & German Latin targets)
+  if (enforceWesternLatinRegionalGate) {
+    for (const tag of uniqueHashtags) {
+      if (REGIONAL_NON_ENGLISH_TAGS.has(tag)) {
+        return {
+          allowed: false,
+          reason: 'regional_non_english_tags',
+          category: 'off_language',
+        };
       }
     }
-
-    let phraseHits = 0;
-    for (const phraseRe of ROMANIZED_HINDI_URDU_PHRASES) {
-      if (phraseRe.test(copyText)) {
-        phraseHits += 1;
-      }
+    if (REGIONAL_HANDLE_PATTERN.test(creatorHandle) || REGIONAL_HANDLE_PATTERN.test(creatorName)) {
+      return {
+        allowed: false,
+        reason: 'regional_non_english_tags',
+        category: 'off_language',
+      };
+    }
+    if (hasRegionalLocationOrBioSignal(locationName, creatorBio)) {
+      return {
+        allowed: false,
+        reason: 'regional_non_english_tags',
+        category: 'off_language',
+      };
     }
 
-    const effectiveDistinct = distinctHinglish.size + phraseHits;
-    const effectiveHits = hinglishHits + phraseHits * 2;
-    const ratio = effectiveHits / tokens.length;
+    // B. Romanized Hindi/Urdu ("Hinglish") & Non-Target Latin Stopword Gate
+    const copyText = `${caption} ${transcript}`.trim();
+    const tokens = tokenizeLatinWords(copyText);
 
-    if (
-      (tokens.length <= 25 && effectiveDistinct >= 2) ||
-      effectiveDistinct >= 3 ||
-      (tokens.length >= 4 && effectiveHits >= 2 && ratio >= 0.12)
-    ) {
-      return { allowed: false, reason: 'romanized_non_english' };
-    }
-
-    // Other non-English Latin stopword cluster rejection (only for >= 5 Latin words so minimal captions pass)
-    if (tokens.length >= 5) {
-      let englishHits = 0;
+    if (tokens.length > 0) {
+      const distinctHinglish = new Set<string>();
+      let hinglishHits = 0;
       for (const token of tokens) {
-        if (ENGLISH_ANCHOR_STOPWORDS.has(token)) {
-          englishHits += 1;
+        if (ROMANIZED_HINDI_URDU_WORDS.has(token)) {
+          distinctHinglish.add(token);
+          hinglishHits += 1;
         }
       }
-      const englishRatio = englishHits / tokens.length;
 
-      for (const cluster of NON_ENGLISH_LATIN_CLUSTERS) {
-        const matchedDistinct = new Set<string>();
-        let matchedHits = 0;
+      let phraseHits = 0;
+      for (const phraseRe of ROMANIZED_HINDI_URDU_PHRASES) {
+        if (phraseRe.test(copyText)) {
+          phraseHits += 1;
+        }
+      }
+
+      const effectiveDistinct = distinctHinglish.size + phraseHits;
+      const effectiveHits = hinglishHits + phraseHits * 2;
+      const ratio = effectiveHits / tokens.length;
+
+      if (
+        (tokens.length <= 25 && effectiveDistinct >= 2) ||
+        effectiveDistinct >= 3 ||
+        (tokens.length >= 4 && effectiveHits >= 2 && ratio >= 0.12)
+      ) {
+        return {
+          allowed: false,
+          reason: 'romanized_non_english',
+          category: 'off_language',
+        };
+      }
+
+      // Other non-target Latin stopword cluster rejection (for >= 5 Latin words so minimal captions pass)
+      if (tokens.length >= 5) {
+        let englishHits = 0;
         for (const token of tokens) {
-          if (cluster.words.has(token)) {
-            matchedDistinct.add(token);
-            matchedHits += 1;
+          if (ENGLISH_ANCHOR_STOPWORDS.has(token)) {
+            englishHits += 1;
           }
         }
-        if (
-          matchedDistinct.size >= 4 &&
-          (englishRatio < 0.08 || matchedHits >= Math.max(4, englishHits * 2))
-        ) {
-          return { allowed: false, reason: 'romanized_non_english' };
+        const englishRatio = englishHits / tokens.length;
+
+        for (const cluster of NON_ENGLISH_LATIN_CLUSTERS) {
+          if (targetIsGerman && cluster.lang === 'german') continue;
+          const matchedDistinct = new Set<string>();
+          let matchedHits = 0;
+          for (const token of tokens) {
+            if (cluster.words.has(token)) {
+              matchedDistinct.add(token);
+              matchedHits += 1;
+            }
+          }
+          if (
+            matchedDistinct.size >= 4 &&
+            (englishRatio < 0.08 || matchedHits >= Math.max(4, englishHits * 2))
+          ) {
+            return {
+              allowed: false,
+              reason: 'romanized_non_english',
+              category: 'off_language',
+            };
+          }
         }
       }
+    }
+  }
+
+  // D4. Anti-Meme, Anti-Prank, Anti-Repost & Engagement-Bait Gate (applies to ALL target languages)
+  for (const tag of uniqueHashtags) {
+    if (MEME_SPAM_HASHTAGS.has(tag)) {
+      return { allowed: false, reason: 'meme_prank_repost_spam', category: 'meme_spam' };
+    }
+  }
+  if (
+    MEME_SPAM_HANDLE_PATTERN.test(creatorHandle) ||
+    MEME_SPAM_HANDLE_PATTERN.test(creatorName)
+  ) {
+    return { allowed: false, reason: 'meme_prank_repost_spam', category: 'meme_spam' };
+  }
+  const combinedCopy = `${caption} ${transcript}`.trim();
+  if (combinedCopy) {
+    for (const spamRe of MEME_SPAM_CAPTION_PATTERNS) {
+      if (spamRe.test(combinedCopy)) {
+        return { allowed: false, reason: 'meme_prank_repost_spam', category: 'meme_spam' };
+      }
+    }
+    const strippedCopy = stripNonCopyArtifacts(combinedCopy);
+    if (
+      strippedCopy.length < 110 &&
+      SHORT_CAPTION_MEME_KEYWORD_PATTERN.test(strippedCopy) &&
+      !CULINARY_ROAST_SAFE_PATTERN.test(strippedCopy)
+    ) {
+      return { allowed: false, reason: 'meme_prank_repost_spam', category: 'meme_spam' };
+    }
+  }
+
+  // D5. Empty / Hashtag-Only Caption Substance Gate (VideoRadar feeds unless visual-only B-roll filter is active)
+  if (opts?.requireNarrativeSubstance && !opts?.allowVisualOnly) {
+    const narrativeCopy = stripNonCopyArtifacts(`${caption} ${transcript}`);
+    const narrativeWords = narrativeCopy.match(/[a-zA-Z0-9\p{L}]{2,}/gu) || [];
+    if (narrativeCopy.length < 8 || narrativeWords.length < 2) {
+      return { allowed: false, reason: 'empty_no_substance', category: 'meme_spam' };
     }
   }
 

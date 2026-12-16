@@ -113,6 +113,9 @@ function finalizeVideoRadarTimings(
   if (!serviceTimings) {
     return {
       cacheMs: totalMs,
+      searchMs: 0,
+      filterMs: 0,
+      enrichMs: 0,
       scrapeMs: 0,
       classifyMs: 0,
       dbMs: 0,
@@ -122,8 +125,13 @@ function finalizeVideoRadarTimings(
       parallelCalls: 0,
     };
   }
+  const searchMs = serviceTimings.searchMs ?? serviceTimings.scrapeMs ?? 0;
   return {
     ...serviceTimings,
+    searchMs,
+    filterMs: serviceTimings.filterMs ?? 0,
+    enrichMs: serviceTimings.enrichMs ?? 0,
+    scrapeMs: serviceTimings.scrapeMs ?? searchMs,
     totalMs: Math.max(totalMs, serviceTimings.totalMs),
   };
 }
@@ -136,10 +144,10 @@ function logVideoRadarFeedTiming(
   composition?: VideoRadarFeedComposition
 ): void {
   const compPart = composition
-    ? ` liveNew=${composition.freshLiveNewCount} dbRecycled=${composition.dbRecycledCount} dbRatio=${composition.dbRatioPercent}% first=${composition.firstSlotSource} exclSeen=${composition.excludedSeenCount}`
+    ? ` liveNew=${composition.freshLiveNewCount} dbRecycled=${composition.dbRecycledCount} dbRatio=${composition.dbRatioPercent}% first=${composition.firstSlotSource} exclSeen=${composition.excludedSeenCount} offLang=${composition.filteredOffLanguageCount ?? 0} memeSpam=${composition.filteredMemeSpamCount ?? 0}`
     : '';
   console.log(
-    `[VideoRadar] ${method} ${routePath} mode=${timings.mode} total=${timings.totalMs}ms cache=${timings.cacheMs}ms scrape=${timings.scrapeMs}ms classify=${timings.classifyMs}ms db=${timings.dbMs}ms waves=${timings.wavesRun} calls=${timings.parallelCalls} reels=${reelCount}${compPart}`
+    `[VideoRadar] ${method} ${routePath} mode=${timings.mode} total=${timings.totalMs}ms cache=${timings.cacheMs}ms search=${timings.searchMs}ms filter=${timings.filterMs}ms enrich=${timings.enrichMs}ms classify=${timings.classifyMs}ms db=${timings.dbMs}ms waves=${timings.wavesRun} calls=${timings.parallelCalls} reels=${reelCount}${compPart}`
   );
 }
 
