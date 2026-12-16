@@ -1173,7 +1173,7 @@ test('Regression: ThinkingLevel.MINIMAL is strictly limited to gemini-3.5-flash-
   assert.equal(toSdkThinkingLevel(TIER_2_CREATIVE_MODEL, 'minimal'), ThinkingLevel.LOW);
   assert.equal(toSdkThinkingLevel(TIER_1_HEAVY_MODEL, 'minimal'), ThinkingLevel.LOW);
 
-  // Fast interactive path (used by Studio Brief & Hook Bank ranking) routes to 3.8-flash at 'low' (never 'minimal')
+  // Fast interactive path on vertex_power stays strictly on Vertex AI (3.8-flash -> 4-hydrogen, never 3.5-flash-lite)
   const fastVertex = resolveTaskTierAndCascade('questions', {
     routingProfile: 'vertex_power',
     reasoningOverride: 'minimal',
@@ -1182,8 +1182,18 @@ test('Regression: ThinkingLevel.MINIMAL is strictly limited to gemini-3.5-flash-
   assert.equal(fastVertex.primaryThinking, 'low');
   assert.deepEqual(fastVertex.cascade, [
     { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
-    { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
     { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+  ]);
+
+  // Lean profile cascades 3.8-flash (low) -> 4-hydrogen (low) -> 3.5-flash-lite (minimal)
+  const fastLean = resolveTaskTierAndCascade('questions', {
+    routingProfile: 'lean',
+    reasoningOverride: 'minimal',
+  });
+  assert.deepEqual(fastLean.cascade, [
+    { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+    { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+    { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
   ]);
 
   // Sanitized model config clamps even direct 'minimal' input on gemini-3.8-flash to ThinkingLevel.LOW

@@ -349,14 +349,22 @@ export function resolveTaskTierAndCascade(
 
   // Explicit fast interactive path (`reasoningOverride: 'minimal'`):
   // Always prioritize Flash at its lowest supported thinking level ('low' on gemini-3.8-flash,
-  // since only gemini-3.5-flash-lite supports 'minimal') regardless of vertex_power vs lean
-  // so interactive UI modals respond in seconds without HTTP 400 INVALID_ARGUMENT errors.
+  // since only gemini-3.5-flash-lite supports 'minimal') so interactive UI modals respond quickly
+  // without HTTP 400 INVALID_ARGUMENT errors.
+  // On `vertex_power`, stay strictly on Vertex AI's high-quality models (`gemini-3.8-flash` -> `gemini-4-hydrogen`)
+  // and never downgrade to `gemini-3.5-flash-lite`.
   if (requestedOverride === 'minimal' && !TIER_1_HEAVY_TASKS.has(task)) {
-    const cascade: CascadeStep[] = [
-      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
-      { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
-      { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
-    ];
+    const cascade: CascadeStep[] =
+      routingProfile === 'vertex_power'
+        ? [
+            { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+            { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+          ]
+        : [
+            { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+            { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+            { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
+          ];
     return {
       task,
       tier: 'creative',
