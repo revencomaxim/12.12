@@ -308,3 +308,15 @@ export interface VideoRadarFeedTimings {
   parallelCalls: number;
 }
 
+export interface VideoRadarFeedComposition {
+  totalReturned: number;
+  freshLiveNewCount: number;
+  dbRecycledCount: number;
+  dbRatioPercent: number;
+  excludedSeenCount: number;
+  excludedAlreadyInDbCount: number;
+  firstSlotSource: 'live_new' | 'db_fallback';
+  queriesUsed: string[];
+}
+
+

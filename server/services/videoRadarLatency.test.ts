@@ -418,22 +418,22 @@ describe('VideoRadar Latency Optimization & Parallel Wave Engine', () => {
     }
   });
 
-  it('4. Warm cache serves immediately (<100ms, mode="cache_instant", 0 scrapeMs) and triggers debounced background pre-warm when remaining < 12', async () => {
+  it('4. Warm cache stays capped at <=20% DB on load-more (Fresh-First) while parallel Wave 1 delivers >=80% fresh live reels fast', async () => {
     clearReelsServiceCachesForTests();
-    const seededReels = Array.from({ length: 8 }, (_, idx) =>
+    const seededReels = Array.from({ length: 12 }, (_, idx) =>
       makeSeededReel(`CACH${String(idx + 1).padStart(4, '0')}`, idx + 1)
     );
     assert.ok(seededReels.length >= CACHE_INSTANT_MIN_REELS);
-    assert.ok(seededReels.length - 8 < BACKGROUND_PREWARM_THRESHOLD);
+    assert.ok(BACKGROUND_PREWARM_THRESHOLD >= 12);
 
     const mock = createLatencyMockSupabase({ reels: seededReels });
     let liveScrapeCalls = 0;
-    const prewarmKeys: string[] = [];
 
     const fakeFetch: typeof fetch = async () => {
-      liveScrapeCalls++;
+      const n = ++liveScrapeCalls;
+      await new Promise((resolve) => setTimeout(resolve, 40));
       return new Response(
-        JSON.stringify(makeFakeSearchReelsPayload('BG', 6, 'background prewarm filmmaking')),
+        JSON.stringify(makeFakeSearchReelsPayload(`FF${n}`, 5, 'fresh parallel filmmaking')),
         { status: 200, headers: { 'content-type': 'application/json' } }
       );
     };
@@ -453,52 +453,22 @@ describe('VideoRadar Latency Optimization & Parallel Wave Engine', () => {
       {
         supabase: mock.supabase,
         fetchImpl: fakeFetch,
-        env: { SCRAPECREATORS_API_KEY: 'test_key_cache_first' },
-        allowBackgroundPrewarmInTests: true,
-        backgroundPrewarmDebounceMs: 60_000,
-        onBackgroundPrewarmScheduled: (k) => prewarmKeys.push(k),
+        env: { SCRAPECREATORS_API_KEY: 'test_key_fresh_first' },
         mirrorImage: async (_u, key) => `https://pub-test.r2.dev/${key}`,
       }
     );
     const elapsedMs = performance.now() - startMs;
 
-    assert.ok(elapsedMs < 100, `Expected instant cache response <100ms, got ${Math.round(elapsedMs)}ms`);
-    assert.equal(res1.reels.length, 8);
-    assert.equal(res1.creditsUsed, 0);
-    assert.equal(res1.timings?.mode, 'cache_instant');
-    assert.equal(res1.timings?.scrapeMs, 0);
-    assert.equal(res1.timings?.wavesRun, 0);
-    assert.equal(prewarmKeys.length, 1, 'Expected exactly 1 background pre-warm scheduled when remaining buffer < 12');
-
-    // Second rapid request within debounce window should NOT trigger a duplicate background pre-warm
-    const res2 = await loadMoreReelsFromApi(
-      {
-        userId: 'user_cache_fast',
-        tab: 'all',
-        perspective: 'for_you',
-        nicheKey: 'filmmaking',
-        nicheLabel: 'Filmmaking',
-        minViews: 25_000,
-        excludeShortcodes: ['ALREADY_SEEN_1'],
-        freshPull: false,
-      },
-      {
-        supabase: mock.supabase,
-        fetchImpl: fakeFetch,
-        env: { SCRAPECREATORS_API_KEY: 'test_key_cache_first' },
-        allowBackgroundPrewarmInTests: true,
-        backgroundPrewarmDebounceMs: 60_000,
-        onBackgroundPrewarmScheduled: (k) => prewarmKeys.push(k),
-        mirrorImage: async (_u, key) => `https://pub-test.r2.dev/${key}`,
-      }
+    assert.ok(elapsedMs < 350, `Expected Fresh-First parallel Wave 1 response <350ms, got ${Math.round(elapsedMs)}ms`);
+    assert.equal(res1.reels.length, 12);
+    assert.ok(res1.composition, 'Expected composition diagnostics on loadMoreReelsFromApi');
+    assert.equal(res1.composition.firstSlotSource, 'live_new');
+    assert.ok(
+      res1.composition.dbRatioPercent <= 20,
+      `Expected <=20% DB ratio on Fresh-First load-more, got ${res1.composition.dbRatioPercent}%`
     );
-
-    assert.equal(res2.timings?.mode, 'cache_instant');
-    assert.equal(prewarmKeys.length, 1, 'Expected debounce to suppress duplicate background pre-warm');
-
-    // Wait briefly so the single background pre-warm settles cleanly before test exit
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    assert.ok(liveScrapeCalls >= 1, 'Expected the debounced background pre-warm to execute asynchronously');
+    assert.ok(res1.composition.freshLiveNewCount >= 10);
+    assert.ok(liveScrapeCalls >= 3, 'Expected parallel Wave 1 live scrape calls to execute');
   });
 
   it('5. Wave 2 runs when Wave 1 under-fills within budget, and is skipped when Wave 1 exceeds waveBudgetMs', async () => {

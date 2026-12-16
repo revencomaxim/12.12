@@ -847,15 +847,59 @@ export function buildDiscoverQueryPlan(params: {
 
 export interface DiscoverRankableReel extends ClassifiableReelLike {
   shortcode: string;
+  id?: string | null;
+  permalink?: string | null;
   creator_handle?: string | null;
+  niche_tags?: string[] | null;
   views?: number | null;
   outlier_score?: number | null;
   engagement_rate?: number | null;
 }
 
+const DOMAIN_DNA_CLUSTERS: ReadonlyArray<{
+  dnaTriggers: readonly string[];
+  reelIndicators: readonly string[];
+}> = [
+  {
+    dnaTriggers: [
+      'cinematic',
+      'filmmaking',
+      'filmmaker',
+      'cinematography',
+      'videography',
+      'videographer',
+      'b-roll',
+      'broll',
+      'color grading',
+      'camera',
+    ],
+    reelIndicators: [
+      'cinematic b-roll',
+      'cinematic broll',
+      'b-roll',
+      'broll',
+      'filmmaking',
+      'filmmaker',
+      'cinematography',
+      'videography',
+      'videographer',
+      'color grading',
+      'color grade',
+      'davinci resolve',
+      'sony fx3',
+      'camera movement',
+      'camera gear',
+      'lighting setup',
+      'anamorphic',
+      'gimbal',
+      'cinematic',
+    ],
+  },
+];
+
 /**
  * Detects whether a reel belongs to the user's primary Creator DNA niche so Discover can
- * enforce ~90% outside-DNA / ~10% adjacent composition.
+ * enforce ~90% outside-DNA / ~10% adjacent composition (including old DB reels).
  */
 export function isReelInCreatorPrimaryDna(
   reel: DiscoverRankableReel,
@@ -866,25 +910,65 @@ export function isReelInCreatorPrimaryDna(
     (tok) => tok.length >= 4 && !STOP_WORDS.has(tok)
   );
   const reelNiche = String(reel.niche_key || '').trim().toLowerCase();
+  const reelNicheTags = Array.isArray(reel.niche_tags)
+    ? reel.niche_tags.map((t) => String(t || '').trim().toLowerCase()).filter(Boolean)
+    : [];
+
   if (
     primarySlug &&
     primarySlug !== 'creator_storytelling' &&
-    primarySpecificTokens.length > 0 &&
-    reelNiche &&
-    (reelNiche === primarySlug ||
-      containsWholeWord(reelNiche.replace(/_/g, ' '), primarySlug.replace(/_/g, ' ')))
+    primarySpecificTokens.length > 0
   ) {
-    return true;
+    const primarySpaced = primarySlug.replace(/_/g, ' ');
+    if (
+      reelNiche &&
+      (reelNiche === primarySlug ||
+        containsWholeWord(reelNiche.replace(/_/g, ' '), primarySpaced))
+    ) {
+      return true;
+    }
+    for (const tag of reelNicheTags) {
+      if (tag === 'discover_cross_niche') continue;
+      if (tag === primarySlug || containsWholeWord(tag.replace(/_/g, ' '), primarySpaced)) {
+        return true;
+      }
+      if (
+        primarySpecificTokens.some(
+          (tok) => tag === tok || containsWholeWord(tag.replace(/_/g, ' '), tok)
+        )
+      ) {
+        return true;
+      }
+    }
   }
 
   const haystack = [
     reel.title || '',
     reel.caption || '',
+    ...reelNicheTags.filter((t) => t !== 'discover_cross_niche').map((t) => t.replace(/_/g, ' ')),
     ...(Array.isArray(reel.search_tags) ? reel.search_tags : []),
     ...(Array.isArray(reel.trend_keywords) ? reel.trend_keywords : []),
   ].join(' ');
 
   if (primarySpecificTokens.length === 0) return false;
+
+  // Domain-cluster guard: if Creator DNA belongs to a specific craft domain (e.g., Cinematic Filmmaking),
+  // catch single-phrase craft reels like "Cinematic B-Roll" or "Filmmaking lighting" reliably.
+  const dnaText = [dna.primaryNiche, ...dna.secondaryNiches, ...dna.subNiches].join(' ');
+  for (const cluster of DOMAIN_DNA_CLUSTERS) {
+    const dnaMatchesCluster = cluster.dnaTriggers.some((trig) =>
+      containsWholeWord(dnaText, trig)
+    );
+    if (dnaMatchesCluster) {
+      const reelHitsCluster = cluster.reelIndicators.some((ind) =>
+        containsWholeWord(haystack, ind)
+      );
+      if (reelHitsCluster) {
+        return true;
+      }
+    }
+  }
+
   let tokenHits = 0;
   for (const tok of primarySpecificTokens) {
     if (containsWholeWord(haystack, tok)) {
@@ -912,14 +996,18 @@ export function composeDiscoverFeedOrder<T extends DiscoverRankableReel>(params:
   dna: NormalizedCreatorDnaSignals;
   selectedFormat?: VideoRadarFormatFilter;
   seenShortcodes?: Set<string>;
+  excludeCanonicalIds?: Set<string>;
+  strictNoAdjacentDna?: boolean;
   seed?: string;
 }): {
   ordered: T[];
   outsideDnaCount: number;
   adjacentDnaCount: number;
+  excludedSeenCount: number;
 } {
   const { reels, dna } = params;
   const seen = params.seenShortcodes || new Set<string>();
+  const hardExclude = params.excludeCanonicalIds || new Set<string>();
   const seed = params.seed || 'discover';
 
   const scoreReel = (reel: T): number => {
@@ -936,8 +1024,18 @@ export function composeDiscoverFeedOrder<T extends DiscoverRankableReel>(params:
 
   const outsideDna: T[] = [];
   const insideDna: T[] = [];
+  let excludedSeenCount = 0;
 
   for (const reel of reels) {
+    const codeKey = String(reel.shortcode || '').trim().toLowerCase();
+    const idKey = String(reel.id || '').trim().toLowerCase();
+    if (
+      hardExclude.size > 0 &&
+      ((codeKey && hardExclude.has(codeKey)) || (idKey && hardExclude.has(idKey)))
+    ) {
+      excludedSeenCount += 1;
+      continue;
+    }
     if (isReelInCreatorPrimaryDna(reel, dna)) {
       insideDna.push(reel);
     } else {
@@ -949,8 +1047,9 @@ export function composeDiscoverFeedOrder<T extends DiscoverRankableReel>(params:
   insideDna.sort((a, b) => scoreReel(b) - scoreReel(a));
 
   // Enforce ~90% outside-DNA / ~10% adjacent cap when sufficient cross-niche reels exist
-  const maxAdjacentAllowed =
-    outsideDna.length >= 9
+  const maxAdjacentAllowed = params.strictNoAdjacentDna
+    ? 0
+    : outsideDna.length >= 9
       ? Math.max(1, Math.round(outsideDna.length / 9))
       : outsideDna.length > 0
         ? Math.max(1, Math.ceil(outsideDna.length * 0.25))
@@ -1011,5 +1110,7 @@ export function composeDiscoverFeedOrder<T extends DiscoverRankableReel>(params:
     ordered,
     outsideDnaCount: outsideCount,
     adjacentDnaCount: adjacentCount,
+    excludedSeenCount,
   };
 }
+

@@ -74,6 +74,13 @@ const releaseVideoElement = releaseMediaElement;
 export const INLINE_STALL_WATCHDOG_MS = REEL_COLD_LOAD_DEADLINE_MS;
 export const INLINE_STREAM_UNAVAILABLE_MESSAGE = 'Video stream unavailable';
 
+export const VIDEO_RADAR_CARD_SHELL_CLASS =
+  'w-full max-w-[440px] md:max-w-none mx-auto h-[min(calc(100dvh-10.5rem),760px)] min-h-[480px] md:h-[660px] lg:h-[640px] bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C]/70 rounded-xl overflow-hidden flex flex-col transition-colors duration-150';
+export const VIDEO_RADAR_MEDIA_STAGE_CLASS =
+  'relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden bg-zinc-950';
+export const VIDEO_RADAR_MEDIA_OBJECT_CLASS = 'relative z-10 h-full w-full object-contain';
+export const VIDEO_RADAR_FOOTER_CLASS = 'shrink-0 px-3 py-2 flex flex-col gap-1.5 bg-[#13181E]';
+
 export function computeInlineWatchdogRemainingMs(
   startedAtMs: number | null,
   nowMs: number,
@@ -282,18 +289,30 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
         }}
         role="button"
         tabIndex={0}
-        className={`group w-full bg-[#13181E] border border-[#222B35] hover:border-[#E89D3C]/70 rounded-xl overflow-hidden flex flex-col transition-colors duration-150 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E89D3C] [contain:layout_style_paint] ${
+        className={`group ${VIDEO_RADAR_CARD_SHELL_CLASS} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E89D3C] [contain:layout_style_paint] ${
           enableMobileCardSnap ? 'snap-start snap-always scroll-mt-3 md:snap-align-none' : ''
         }`}
       >
-        {/* Full-Width Edge-to-Edge Media Frame (Lazy Poster Idle / Inline Video on Tap) */}
+        {/* Uncropped Height-First Media Stage (Lazy Poster Idle / Inline Video on Tap) */}
         <div
           data-testid={`videoradar-media-frame-${reel.shortcode}`}
-          className="relative w-full aspect-[4/5] max-h-[50dvh] sm:aspect-[9/16] sm:max-h-[420px] overflow-hidden bg-[#07090C] shrink-0"
+          className={VIDEO_RADAR_MEDIA_STAGE_CLASS}
         >
+          {/* Ambient blurred fill behind letterboxed/pillarboxed vertical or horizontal frames */}
+          {safeThumb && (
+            <img
+              src={safeThumb}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-25"
+            />
+          )}
+
           {isPlayingInline ? (
             <>
-              {/* Crisp poster stays directly underneath until first video frame renders -> zero black flash */}
+              {/* Crisp uncropped poster stays directly underneath until first video frame renders -> zero black flash or jump */}
               {safeThumb && (
                 <img
                   src={safeThumb}
@@ -301,7 +320,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   decoding="async"
                   referrerPolicy="no-referrer"
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 w-full h-full object-cover"
+                  className="pointer-events-none absolute inset-0 z-[1] h-full w-full object-contain"
                 />
               )}
               {inlineVideoUrl && (
@@ -349,7 +368,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   onError={(e) => {
                     handleVideoError(e.currentTarget);
                   }}
-                  className={`relative z-[1] w-full h-full object-cover transition-opacity duration-100 ${
+                  className={`relative z-10 h-full w-full object-contain transition-opacity duration-100 ${
                     videoReady && !videoError ? 'opacity-100' : 'opacity-0'
                   }`}
                 />
@@ -357,7 +376,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
 
               {/* Loading spinner over crisp poster while inline video resolves or buffers */}
               {(!videoReady || isResolving) && !videoError && (
-                <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/25">
+                <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-black/75 border border-white/15">
                     <Loader2 className="h-5 w-5 animate-spin text-[#E89D3C]" />
                   </div>
@@ -480,7 +499,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               {safeThumb ? (
                 <>
                   {!thumbLoaded && (
-                    <div className="absolute inset-0 shimmer-skeleton" aria-hidden="true" />
+                    <div className="absolute inset-0 z-[1] shimmer-skeleton" aria-hidden="true" />
                   )}
                   <img
                     src={safeThumb}
@@ -493,11 +512,11 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       setThumbFailed(true);
                       onThumbFailed?.(reel.shortcode);
                     }}
-                    className="w-full h-full object-cover md:transition-transform md:duration-300 md:group-hover:scale-[1.02]"
+                    className={`${VIDEO_RADAR_MEDIA_OBJECT_CLASS} md:transition-transform md:duration-300 md:group-hover:scale-[1.01]`}
                   />
                 </>
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#161D26] via-[#10151C] to-[#07090C] px-4 text-center">
+                <div className="relative z-10 flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-b from-[#161D26] via-[#10151C] to-[#07090C] px-4 text-center">
                   <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#222B35] bg-[#13181E]">
                     <Film className="h-5 w-5 text-[#8D99A6]" />
                   </div>
@@ -527,12 +546,18 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                     onStartInlinePlay(e as unknown as React.MouseEvent, reel);
                   }
                 }}
-                className="absolute inset-0 m-auto z-10 w-14 h-14 rounded-full bg-black/75 border border-white/20 hover:border-[#E89D3C] text-white flex items-center justify-center active:scale-95 transition-transform duration-150 cursor-pointer"
+                className="absolute inset-0 m-auto z-20 w-14 h-14 rounded-full bg-black/75 border border-white/20 hover:border-[#E89D3C] text-white flex items-center justify-center active:scale-95 transition-transform duration-150 cursor-pointer"
               >
                 <Play className="w-6 h-6 fill-white translate-x-0.5" />
               </button>
             </>
           )}
+
+          {/* Light top gradient scrim so badges remain readable over bright frames */}
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/65 via-black/25 to-transparent z-[15]"
+            aria-hidden="true"
+          />
 
           {/* Full-Width Top Overlay Controls */}
           <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-2.5 pt-2.5 pointer-events-none">
@@ -606,11 +631,11 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
           </div>
         </div>
 
-        {/* Clean Dark Footer */}
-        <div className="p-3 flex flex-col gap-2">
-          <div className="flex items-start justify-between gap-2">
+        {/* Compact Non-Shrinking Footer (all details, stats & actions visible alongside full video) */}
+        <div className={VIDEO_RADAR_FOOTER_CLASS}>
+          <div className="flex items-center justify-between gap-2">
             <h2
-              className="font-body text-[13px] leading-[18px] font-semibold text-[#F3F5F7] truncate min-w-0"
+              className="font-body text-[12.5px] leading-[17px] font-semibold text-[#F3F5F7] truncate min-w-0"
               title={reel.title}
             >
               {reel.title}
@@ -633,7 +658,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
 
           <div className="flex items-center justify-between gap-2">
             <span
-              className="font-body text-[12px] text-[#8D99A6] truncate"
+              className="font-body text-[11.5px] text-[#8D99A6] truncate"
               title={`@${reel.creator_handle}`}
             >
               @{reel.creator_handle} · {formatRelativeReelAge(reel.posted_at)}
@@ -643,7 +668,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 type="button"
                 onClick={(e) => onQuickToggleTrackCreator(reel.creator_handle, e)}
                 data-testid={`card-track-creator-${reel.creator_handle}`}
-                className={`px-2.5 py-0.5 rounded-full border font-body text-[11px] font-medium shrink-0 transition-colors duration-[120ms] cursor-pointer ${
+                className={`px-2 py-0.5 rounded-full border font-body text-[10.5px] font-medium shrink-0 transition-colors duration-[120ms] cursor-pointer ${
                   isTracked
                     ? 'bg-[#123138] border-[#38B27A]/60 text-[#38B27A]'
                     : 'bg-[#0B0E11] border-[#222B35] hover:border-[#1D4D57] text-[#F3F5F7]'
@@ -654,19 +679,19 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             )}
           </div>
 
-          <div className="pt-2 border-t border-[#222B35] grid grid-cols-3 gap-1 font-mono text-[11px] tabular-nums">
+          <div className="pt-1.5 border-t border-[#222B35] grid grid-cols-3 gap-1 font-mono text-[10.5px] leading-tight tabular-nums">
             <div className="flex flex-col">
-              <span className="text-[#8D99A6]">VIEWS</span>
+              <span className="text-[9.5px] text-[#8D99A6]">VIEWS</span>
               <span className="text-[#F3F5F7]">{formatCompactMetric(reel.views)}</span>
             </div>
             <div className="flex flex-col">
-              <span className="text-[#8D99A6]">ENG</span>
+              <span className="text-[9.5px] text-[#8D99A6]">ENG</span>
               <span className="text-[#F3F5F7]">
                 {formatEngagementPercent(reel.engagement_rate, reel.views, reel.likes, reel.comments)}
               </span>
             </div>
             <div className="flex flex-col text-right">
-              <span className="text-[#8D99A6]">OUTLIER</span>
+              <span className="text-[9.5px] text-[#8D99A6]">OUTLIER</span>
               <span className="text-[#E89D3C]">
                 {formatOutlierMultiplier(reel.outlier_score)}
               </span>
@@ -674,13 +699,13 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
           </div>
 
           {/* Desktop Non-Overlapping Quick Actions Row: + Board | Train Brain | Hide */}
-          <div className="hidden md:flex items-center justify-between gap-1.5 flex-wrap pt-2 border-t border-white/[0.06]">
-            <div className="flex items-center gap-1.5">
+          <div className="hidden md:flex items-center justify-between gap-1 pt-1.5 border-t border-white/[0.06]">
+            <div className="flex items-center gap-1 min-w-0">
               <button
                 type="button"
                 data-testid={`videoradar-add-board-btn-${reel.shortcode}`}
                 onClick={(e) => onQuickAddToBoard(e, reel)}
-                className={`inline-flex items-center justify-center px-2.5 h-7 rounded-md border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
+                className={`inline-flex items-center justify-center px-2 h-6 rounded-md border font-mono text-[10.5px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
                   isAddedToBoard
                     ? 'bg-[#123138] border-[#38B27A] text-[#38B27A]'
                     : 'bg-[#0B0E11] border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
@@ -700,7 +725,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       ? 'Active in your personal Creator Brain — click to refresh'
                       : 'Dissect and save this Reel into your personal Creator Brain'
                   }
-                  className={`inline-flex items-center gap-1 px-2 h-7 rounded-md border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-60 ${
+                  className={`inline-flex items-center gap-1 px-2 h-6 rounded-md border font-mono text-[10.5px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-60 ${
                     isTrainedInBrain
                       ? 'bg-[#123138] border-[#38B27A]/60 text-[#38B27A] hover:border-[#38B27A]'
                       : 'bg-[#0B0E11] border-[#222B35] text-[#C8D1DA] hover:border-[#E89D3C] hover:text-[#F3F5F7]'
@@ -728,7 +753,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               onClick={(e) => onSkipReel(e, reel)}
               aria-label={`Hide and skip ${reel.title}`}
               title="Hide and skip"
-              className="inline-flex items-center gap-1.5 px-2 h-7 rounded-md border border-white/[0.08] bg-[#0B0E11] text-[11px] font-medium text-[#8D99A6] hover:text-[#E04F4F] hover:border-[#E04F4F]/50 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1 px-2 h-6 rounded-md border border-white/[0.08] bg-[#0B0E11] text-[10.5px] font-medium text-[#8D99A6] hover:text-[#E04F4F] hover:border-[#E04F4F]/50 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0"
             >
               <EyeOff className="w-3 h-3 shrink-0" />
               <span>Hide</span>
@@ -736,12 +761,12 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
           </div>
 
           {/* 3-Button Card Footer: Save | Adapt in Studio | Details */}
-          <div className="pt-2 border-t border-white/[0.06] flex items-center gap-1 md:gap-1.5">
+          <div className="pt-1.5 border-t border-white/[0.06] flex items-center gap-1 md:gap-1.5">
             <button
               type="button"
               data-testid={`reel-save-vault-btn-${reel.shortcode}`}
               onClick={(e) => onQuickVaultToggle(e, reel)}
-              className={`inline-flex items-center justify-center gap-1 min-w-0 min-h-[38px] px-1.5 sm:px-2 md:px-2.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 min-w-0 min-h-[34px] px-1.5 sm:px-2 md:px-2.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 reel.vault_saved
                   ? 'bg-amber-500/12 border-amber-500/45 text-amber-300'
                   : 'bg-[#0B0D10] border-white/[0.08] text-[#D4D4D8] hover:border-amber-500/40 hover:text-[#F8FAFC]'
@@ -761,7 +786,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               title={adaptButtonLabel}
               aria-label={adaptButtonLabel}
               onClick={(e) => onAdaptInStudio(e, reel)}
-              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 md:gap-1.5 min-h-[38px] px-2 md:px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] md:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
+              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 md:gap-1.5 min-h-[34px] px-2 md:px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] md:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
             >
               <Sparkles className="w-3 h-3 shrink-0" />
               <span className="md:hidden truncate">{adaptButtonLabel}</span>
@@ -778,7 +803,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 e.stopPropagation();
                 onOpenDetails(reel);
               }}
-              className="inline-flex items-center justify-center gap-1 min-w-0 min-h-[38px] px-2 md:px-2.5 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#D4D4D8] hover:text-[#F8FAFC] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 min-w-0 min-h-[34px] px-2 md:px-2.5 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#D4D4D8] hover:text-[#F8FAFC] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Info className="w-3 h-3 shrink-0 text-[#8D99A6] md:hidden 2xl:inline" />
               <span>Details</span>

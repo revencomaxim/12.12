@@ -34,7 +34,17 @@ import { sanitizeForYouNicheSubtitle } from '../utils/reelToScriptDraft';
 import { lockWorkspaceBackgroundScroll } from '../utils/videoDetailsSheetUtils';
 import { OverlayPortal } from './OverlayPortal';
 import { ReelNativePlayerModal } from './ReelNativePlayerModal';
-import { VideoRadarCard } from './VideoRadarCard';
+import {
+  VIDEO_RADAR_CARD_SHELL_CLASS,
+  VIDEO_RADAR_FOOTER_CLASS,
+  VideoRadarCard,
+} from './VideoRadarCard';
+import {
+  normalizeExcludeVideoIds,
+  readClientSeenVideoIds,
+  recordClientSeenVideoIds,
+  VIDEO_RADAR_SEEN_MAX_IDS,
+} from '../utils/videoRadarSeenHistory';
 import type { ReelInteractionType } from '../utils/freshMixUtils';
 import {
   createInitialUniversalLaneState,
@@ -958,7 +968,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const fetchFeed = useCallback(
     async (opts?: { silent?: boolean; force?: boolean }) => {
       const qs = buildFeedQueryParams(0, FEED_PAGE_SIZE);
-      const requestKey = qs.toString();
+      const isFreshFirstDiscovery = activeTab === 'all' && selectedChannels.length === 0;
+      const requestKey = `${isFreshFirstDiscovery ? 'fresh-first' : 'db'}:${qs.toString()}`;
 
       if (!opts?.force) {
         if (inFlightFeedRef.current?.key === requestKey) {
@@ -990,24 +1001,124 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
       const run = (async () => {
         try {
-          const res = await aiFetch(`/api/reels/feed?${requestKey}`, {
-            signal: controller.signal,
-          });
+          let res: Response;
+          if (isFreshFirstDiscovery) {
+            const effectiveNiche =
+              activeNicheLabel.trim() ||
+              canonicalProfileNiche ||
+              radarStatus?.nicheLabel ||
+              defaultNicheLabel ||
+              '';
+            const excludeIds = readClientSeenVideoIds(userId);
+            res = await aiFetch('/api/reels/feed', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                perspective: feedPerspective,
+                format: selectedFormat,
+                profileId: activeProfileId || 'default',
+                nicheSignature: activeNicheSignature || undefined,
+                nicheLabel: effectiveNiche || undefined,
+                nicheKey: normalizeNicheKey(effectiveNiche) || undefined,
+                primaryNiche: canonicalProfileNiche || undefined,
+                secondaryNiches:
+                  normalizedSecondaryNiches.length > 0 ? normalizedSecondaryNiches : undefined,
+                targetAudience: normalizedTargetAudience || undefined,
+                dnaKeywords:
+                  canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
+                minViews: parseNumericMinViews(minViews),
+                postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
+                keyword: debouncedKeyword || undefined,
+                sort: sortBy,
+                language: effectiveTargetLanguage,
+                page: 1,
+                batchSize: 12,
+                excludeIds,
+                sessionSeed,
+                ...(opts?.force ? { freshPull: true } : {}),
+              }),
+            });
+          } else {
+            res = await aiFetch(`/api/reels/feed?${qs.toString()}`, {
+              signal: controller.signal,
+            });
+          }
+
           const data = await res.json().catch(() => ({}));
           if (controller.signal.aborted || feedRequestIdRef.current !== reqId) return;
           if (!res.ok) {
             if (res.status === 503 || data.code === 'REELS_BACKEND_UNCONFIGURED') {
               setBackendUnconfigured(true);
             }
+            const isExhausted =
+              res.status === 402 ||
+              Boolean(data.keyExhausted) ||
+              Boolean(data.keysExhausted) ||
+              data.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED';
+            const isRateLimited =
+              res.status === 429 ||
+              Boolean(data.rateLimited) ||
+              data.code === 'ALL_SCRAPECREATORS_KEYS_RATE_LIMITED';
+            if (isExhausted || isRateLimited) {
+              setLiveFetchError({
+                kind: isExhausted ? 'exhausted' : 'rate_limited',
+                message:
+                  data.error ||
+                  (isExhausted
+                    ? 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
+                    : 'All ScrapeCreators API keys are temporarily rate limited. Please wait a moment and try again.'),
+              });
+              setCanFetchMoreLive(false);
+            }
             throw new Error(data.error || 'Could not load Reels feed.');
           }
+
           const loadedReels = Array.isArray(data.reels)
             ? (data.reels as GlobalReelItem[])
             : Array.isArray(data.items)
               ? (data.items as GlobalReelItem[])
               : [];
+          reelsRef.current = loadedReels;
           setReels(loadedReels);
           lastCompletedFeedRef.current = { key: requestKey, at: Date.now() };
+
+          if (isFreshFirstDiscovery && loadedReels.length > 0) {
+            recordClientSeenVideoIds(
+              userId,
+              loadedReels.map((r) => r.shortcode)
+            );
+            for (const r of loadedReels) {
+              if (!viewedSentRef.current.has(r.shortcode)) {
+                viewedSentRef.current.add(r.shortcode);
+                queueImpression(r.shortcode, 'viewed');
+              }
+            }
+            const liveNewCodes = Array.isArray(data.liveNewShortcodes)
+              ? (data.liveNewShortcodes as string[])
+              : [];
+            if (liveNewCodes.length > 0) {
+              const nextBadges: Record<string, boolean> = {};
+              for (const code of liveNewCodes) nextBadges[code] = true;
+              setNewShortcodes(nextBadges);
+            } else {
+              setNewShortcodes({});
+            }
+          }
+
+          const responseExhaustedKeys = Boolean(data.keysExhausted || data.keyExhausted);
+          const responseRateLimited = Boolean(data.rateLimited);
+          if (responseExhaustedKeys || responseRateLimited) {
+            setLiveFetchError({
+              kind: responseExhaustedKeys ? 'exhausted' : 'rate_limited',
+              message:
+                data.keyError ||
+                (responseExhaustedKeys
+                  ? 'All ScrapeCreators API keys are currently exhausted. Showing unseen saved reels as fallback.'
+                  : 'All ScrapeCreators API keys are temporarily rate limited. Please wait a moment and click Try Fresh Pull.'),
+            });
+          }
+
           const nextOff = typeof data.nextOffset === 'number' ? data.nextOffset : loadedReels.length;
           const totalMatch =
             typeof data.total_matching === 'number'
@@ -1015,8 +1126,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               : typeof data.totalMatchingCount === 'number'
                 ? data.totalMatchingCount
                 : loadedReels.length;
-          const dbHasMore =
-            typeof data.has_more_local === 'boolean'
+          const dbHasMore = isFreshFirstDiscovery
+            ? false
+            : typeof data.has_more_local === 'boolean'
               ? data.has_more_local
               : typeof data.hasMoreInDb === 'boolean'
                 ? data.hasMoreInDb
@@ -1025,7 +1137,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           setTotalMatching(totalMatch);
           setNextDbOffset(nextOff);
           setHasMoreLocal(dbHasMore);
-          setCanFetchMoreLive(activeTab !== 'vault');
+          setCanFetchMoreLive(
+            activeTab !== 'vault' &&
+              !responseExhaustedKeys &&
+              !responseRateLimited &&
+              (typeof data.hasMore === 'boolean' ? data.hasMore : true)
+          );
           setUnseenRemaining(
             typeof data.unseen_remaining === 'number' ? data.unseen_remaining : null
           );
@@ -1055,7 +1172,30 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       inFlightFeedRef.current = { key: requestKey, promise: run };
       return run;
     },
-    [activeTab, buildFeedQueryParams]
+    [
+      activeTab,
+      selectedChannels.length,
+      buildFeedQueryParams,
+      activeNicheLabel,
+      canonicalProfileNiche,
+      radarStatus?.nicheLabel,
+      defaultNicheLabel,
+      userId,
+      feedPerspective,
+      selectedFormat,
+      activeProfileId,
+      activeNicheSignature,
+      normalizedSecondaryNiches,
+      normalizedTargetAudience,
+      canonicalProfileKeywords,
+      minViews,
+      postedWithinDays,
+      debouncedKeyword,
+      sortBy,
+      effectiveTargetLanguage,
+      sessionSeed,
+      queueImpression,
+    ]
   );
 
   const executeUniversalSearch = useCallback(
@@ -1473,8 +1613,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         return;
       }
 
-    // Feed Mode two-stage infinite scroll
-    const canFeedStageA = hasMoreLocal && !opts?.freshPull;
+    // Feed Mode infinite scroll:
+    // Discovery feeds (`For You` & `Discover`) NEVER drain old cached DB pages before live fetching.
+    const isFreshFirstDiscovery = activeTab === 'all' && selectedChannels.length === 0;
+    const canFeedStageA = !isFreshFirstDiscovery && hasMoreLocal && !opts?.freshPull;
     const forceManualLive = Boolean(opts?.manual) && activeTab !== 'vault' && !canFeedStageA;
     if (forceManualLive) {
       consecutiveEmptyLiveRef.current = 0;
@@ -1532,7 +1674,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           : opts?.manual && livePage > 11
             ? 1
             : livePage;
-      const excludeShortcodes = reelsRef.current.map((r) => r.shortcode);
+      const excludeIds = normalizeExcludeVideoIds(
+        [...readClientSeenVideoIds(userId), ...reelsRef.current.map((r) => r.shortcode)],
+        VIDEO_RADAR_SEEN_MAX_IDS
+      );
       const res = await aiFetch('/api/reels/load-more', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1544,8 +1689,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           nicheKey: normalizeNicheKey(effectiveNiche),
           channels: selectedChannels.length > 0 ? selectedChannels : undefined,
           page: requestPage,
+          batchSize: 12,
           minViews: effectiveDiscoveryMinViews,
-          excludeShortcodes,
+          excludeIds,
+          excludeShortcodes: excludeIds,
+          sessionSeed,
           language: effectiveTargetLanguage,
           ...(opts?.freshPull ? { freshPull: true } : {}),
         }),
@@ -1584,14 +1732,27 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       const newlyAdded = Array.isArray(data.reels) ? (data.reels as GlobalReelItem[]) : [];
       let actuallyAdded = 0;
       if (newlyAdded.length > 0) {
+        recordClientSeenVideoIds(
+          userId,
+          newlyAdded.map((r) => r.shortcode)
+        );
+        for (const r of newlyAdded) {
+          if (!viewedSentRef.current.has(r.shortcode)) {
+            viewedSentRef.current.add(r.shortcode);
+            queueImpression(r.shortcode, 'viewed');
+          }
+        }
         const prevSet = new Set(reelsRef.current.map((r) => r.shortcode));
         const merged = mergeDeduplicatedReels(reelsRef.current, newlyAdded);
         actuallyAdded = merged.length - prevSet.size;
         reelsRef.current = merged;
         setReels(merged);
+        const liveNewCodes = Array.isArray(data.liveNewShortcodes)
+          ? (data.liveNewShortcodes as string[])
+          : newlyAdded.map((r) => r.shortcode);
         setNewShortcodes((prev) => {
           const next = { ...prev };
-          for (const r of newlyAdded) next[r.shortcode] = true;
+          for (const code of liveNewCodes) next[code] = true;
           return next;
         });
       }
@@ -1670,6 +1831,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     defaultNicheLabel,
     selectedChannels,
     effectiveTargetLanguage,
+    userId,
+    queueImpression,
   ]);
 
   const resetSearchWaterfallState = useCallback(
@@ -2035,6 +2198,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             }
             const timerId = window.setTimeout(() => {
               dwellTimersRef.current.delete(shortcode);
+              recordClientSeenVideoIds(userId, [shortcode]);
               if (!viewedSentRef.current.has(shortcode)) {
                 viewedSentRef.current.add(shortcode);
                 queueImpression(shortcode, 'viewed');
@@ -3947,23 +4111,21 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           </div>
         )}
 
-        {/* 4-Column Video Grid */}
+        {/* Responsive Centered VideoRadar Grid */}
         {shouldRenderVideoRadarSkeletons(isLoadingInitial, reels.length) ? (
           <section className={getVideoRadarGridClass(isAiDrawerOpen)}>
             {Array.from({ length: 8 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="overflow-hidden rounded-[10px] border border-[#222B35] bg-[#13181E]"
-              >
-                <div className="w-full aspect-[4/5] max-h-[50dvh] sm:aspect-[9/16] sm:max-h-[420px] shimmer-skeleton" />
-                <div className="p-3 space-y-2">
+              <div key={idx} className={VIDEO_RADAR_CARD_SHELL_CLASS}>
+                <div className="flex-1 min-h-0 w-full shimmer-skeleton" />
+                <div className={VIDEO_RADAR_FOOTER_CLASS}>
                   <div className="h-3.5 w-4/5 shimmer-skeleton rounded" />
                   <div className="h-3 w-1/2 shimmer-skeleton rounded" />
-                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#222B35]">
+                  <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-[#222B35]">
                     <div className="h-6 shimmer-skeleton rounded" />
                     <div className="h-6 shimmer-skeleton rounded" />
                     <div className="h-6 shimmer-skeleton rounded" />
                   </div>
+                  <div className="h-8 w-full shimmer-skeleton rounded-lg mt-1" />
                 </div>
               </div>
             ))}
