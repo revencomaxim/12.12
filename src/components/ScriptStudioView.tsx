@@ -1459,7 +1459,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         downloadScriptAsText(activeScript);
         setExportFeedback('Downloaded .txt');
       } else if (format === 'pdf') {
-        downloadScriptAsPdf(activeScript);
+        await downloadScriptAsPdf(activeScript);
         setExportFeedback('Downloaded .pdf');
       } else if (format === 'docx') {
         await downloadScriptAsWord(activeScript);

@@ -158,17 +158,21 @@ test('ranks full ~210+ VAULT_HOOK_BANK + custom hooks with minimal reasoning and
   assert.equal(result.usedFallback, false);
   assert.equal(result.hasSubjectContext, true);
   assert.equal(result.evaluatedCount, allHooks.length);
-  assert.equal(capturedReasoning, 'minimal');
+  assert.equal(capturedReasoning, 'low');
   assert.equal(capturedTimeout, HOOK_BANK_RANK_TIMEOUT_MS);
 
-  // Prompt carries Q1-Q3, reference summary, Creator DNA, and compact hook IDs
+  // Prompt carries Q1-Q3, reference summary, Creator DNA, and pre-filtered compact hook IDs (<= 50)
   assert.ok(capturedPrompt.includes('Why over-exposing key lights ruins talking-head skin tones'));
   assert.ok(capturedPrompt.includes('Attract / Reach'));
   assert.ok(capturedPrompt.includes('Side-by-side waveform and A7IV footage comparison'));
   assert.ok(capturedPrompt.includes('Direct mistake callout with instant visual proof'));
   assert.ok(capturedPrompt.includes('Filmmaking & Video Editing'));
   assert.ok(capturedPrompt.includes(`[${CUSTOM_HOOK.id}]`));
-  assert.ok(capturedPrompt.includes(`[${VAULT_HOOK_BANK[VAULT_HOOK_BANK.length - 1].id}]`));
+  const promptHookLines = capturedPrompt.match(/^\[[^\]]+\]\s+\(/gm) || [];
+  assert.ok(
+    promptHookLines.length > 0 && promptHookLines.length <= 50,
+    `Expected pre-filtered AI prompt hooks <= 50, got ${promptHookLines.length}`
+  );
 
   assert.equal(result.matches.length, 3);
   assert.equal(result.matches[0].hookId, CUSTOM_HOOK.id);

@@ -206,5 +206,8 @@ export interface RankHookBankResponse {
   usedFallback: boolean;
   hasSubjectContext: boolean;
   evaluatedCount: number;
+  promptCandidateCount?: number;
   notice?: string;
+  warning?: string;
+  fallbackReason?: string;
 }

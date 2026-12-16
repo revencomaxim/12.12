@@ -68,6 +68,7 @@ export interface VideoRadarCardProps {
   isTrainedInBrain?: boolean;
   isTrainingBrain?: boolean;
   onTrainBrain?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
+  cardIndex?: number;
 }
 
 const releaseVideoElement = releaseMediaElement;
@@ -131,7 +132,9 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     isTrainedInBrain = false,
     isTrainingBrain = false,
     onTrainBrain,
+    cardIndex,
   }) => {
+    const isPriorityCard = typeof cardIndex === 'number' && cardIndex < 2;
     const rawSafeThumb =
       getSafeR2MediaUrl(reel.thumb_r2_url) ||
       getSafeStreamProxyUrl(reel.thumb_proxy_url) ||
@@ -298,17 +301,11 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
           data-testid={`videoradar-media-frame-${reel.shortcode}`}
           className={VIDEO_RADAR_MEDIA_STAGE_CLASS}
         >
-          {/* Ambient blurred fill behind letterboxed/pillarboxed vertical or horizontal frames */}
-          {safeThumb && (
-            <img
-              src={safeThumb}
-              alt=""
-              aria-hidden="true"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="pointer-events-none absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-25"
-            />
-          )}
+          {/* Lightweight dark radial studio backdrop behind letterboxed/pillarboxed frames (zero GPU blur-2xl layer) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(30,39,50,0.92)_0%,rgba(13,17,23,0.98)_68%,#07090C_100%)]"
+          />
 
           {isPlayingInline ? (
             <>
@@ -504,7 +501,8 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                   <img
                     src={safeThumb}
                     alt={reel.title}
-                    loading="lazy"
+                    loading={isPriorityCard ? 'eager' : 'lazy'}
+                    fetchPriority={isPriorityCard ? 'high' : 'auto'}
                     decoding="async"
                     referrerPolicy="no-referrer"
                     onLoad={() => setThumbLoaded(true)}

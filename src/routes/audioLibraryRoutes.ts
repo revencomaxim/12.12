@@ -26,15 +26,24 @@ import {
   AllScrapeCreatorsKeysRateLimitedError,
 } from '../../server/scrapeCreatorsPool.ts';
 
+import { setBoundedMapEntry } from '../utils/boundedMap.ts';
+
 const AUDIO_STREAM_RATE_WINDOW_MS = 60_000;
 const AUDIO_STREAM_RATE_MAX_PER_IP = 120;
+const AUDIO_STREAM_RATE_MAX_ENTRIES = 5_000;
 const audioStreamRateByIp = new Map<string, { count: number; resetAt: number }>();
 
 function checkAudioStreamRateLimit(ip: string): boolean {
   const now = Date.now();
   const entry = audioStreamRateByIp.get(ip);
   if (!entry || entry.resetAt <= now) {
-    audioStreamRateByIp.set(ip, { count: 1, resetAt: now + AUDIO_STREAM_RATE_WINDOW_MS });
+    setBoundedMapEntry(
+      audioStreamRateByIp,
+      ip,
+      { count: 1, resetAt: now + AUDIO_STREAM_RATE_WINDOW_MS },
+      AUDIO_STREAM_RATE_MAX_ENTRIES,
+      (v) => v.resetAt <= now
+    );
     return true;
   }
   if (entry.count >= AUDIO_STREAM_RATE_MAX_PER_IP) return false;

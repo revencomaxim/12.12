@@ -13,6 +13,7 @@ import type {
 
 export const HOOK_BANK_RANK_TIMEOUT_MS = 20_000;
 export const MAX_HOOK_BANK_CANDIDATES = 260;
+export const MAX_HOOK_BANK_AI_PROMPT_CANDIDATES = 50;
 export const DEFAULT_MAX_RANKED_MATCHES = 8;
 
 const STOPWORDS = new Set([
@@ -195,7 +196,10 @@ export function scoreAndRankHookBankDeterministic(params: {
   } = params;
 
   if (hooks.length === 0) return [];
-  const limit = Math.max(1, Math.min(15, Math.round(maxResults || DEFAULT_MAX_RANKED_MATCHES)));
+  const limit = Math.max(
+    1,
+    Math.min(MAX_HOOK_BANK_AI_PROMPT_CANDIDATES, Math.round(maxResults || DEFAULT_MAX_RANKED_MATCHES))
+  );
 
   const subjectTokens = new Set(extractTokens(`${subject} ${personalProof} ${currentHookDraft}`));
   const refTokens = new Set(
@@ -355,10 +359,11 @@ export function scoreAndRankHookBankDeterministic(params: {
   const selected: RankedHookBankMatch[] = [];
   const categoryCount = new Map<string, number>();
 
+  const maxPerCategory = limit > 15 ? Math.max(6, Math.ceil(limit / 6)) : 2;
   for (const item of scored) {
     if (selected.length >= limit) break;
     const catUsed = categoryCount.get(item.category) || 0;
-    if (item.category && catUsed >= 2 && scored.length > limit * 2) {
+    if (item.category && catUsed >= maxPerCategory && scored.length > limit * 2) {
       continue;
     }
     categoryCount.set(item.category, catUsed + 1);
@@ -530,7 +535,26 @@ export async function rankHookBankForBrief(
     ...(shootStyle ? [`- Shoot Format: ${shootStyle}`] : []),
   ];
 
-  const compactCatalog = formatCompactHookCatalogForPrompt(hooks);
+  // Pre-filter large Hook Banks (e.g. 260 hooks) deterministically down to top 50 high-signal
+  // candidates before building the Vertex AI prompt to cut token cost & tail latency.
+  const promptHooks: CompactHookBankCandidate[] =
+    hooks.length > MAX_HOOK_BANK_AI_PROMPT_CANDIDATES
+      ? scoreAndRankHookBankDeterministic({
+          hooks,
+          subject,
+          videoGoal,
+          personalProof,
+          currentHookDraft,
+          referenceSummary: refSummary,
+          primaryNiche,
+          toneOfVoice,
+          maxResults: MAX_HOOK_BANK_AI_PROMPT_CANDIDATES,
+        })
+          .map((m) => validHooksById.get(m.hookId))
+          .filter((h): h is CompactHookBankCandidate => Boolean(h))
+      : hooks;
+
+  const compactCatalog = formatCompactHookCatalogForPrompt(promptHooks);
 
   const prompt = `You are a sharp Short-Form Hook Strategist selecting the best-fitting opening hook templates from the user's Hook Bank.
 
@@ -540,7 +564,7 @@ ${contextLines.join('\n')}
 
 ${refLines.length > 0 ? `REFERENCE VIDEO SUMMARY (STRUCTURE/VIBE ONLY — NEVER COPY REFERENCE TOPIC OR HANDLE):\n${refLines.join('\n')}` : ''}
 
-USER'S HOOK BANK (${hooks.length} HOOKS — ONLY PICK EXACT IDs FROM THIS LIST):
+USER'S HOOK BANK (${promptHooks.length} SHORTLISTED HOOKS FROM ${hooks.length} TOTAL — ONLY PICK EXACT IDs FROM THIS LIST):
 ${compactCatalog}
 
 RULES:
@@ -563,7 +587,7 @@ Return ONLY valid JSON (no markdown fences, no commentary):
     const rawResult = await callAi({
       task: 'questions',
       prompt,
-      reasoningOverride: 'minimal',
+      reasoningOverride: 'low',
       maxOutputTokens: 1200,
       timeoutMs: HOOK_BANK_RANK_TIMEOUT_MS,
     });
@@ -590,10 +614,11 @@ Return ONLY valid JSON (no markdown fences, no commentary):
         usedFallback: false,
         hasSubjectContext,
         evaluatedCount: hooks.length,
+        promptCandidateCount: promptHooks.length,
       };
     }
 
-    // AI returned 0 valid hook IDs -> fall back cleanly to deterministic matcher
+    // AI returned 0 valid hook IDs -> fall back cleanly to deterministic matcher with explicit warning
     const fallbackMatches = scoreAndRankHookBankDeterministic({
       hooks,
       subject,
@@ -605,12 +630,17 @@ Return ONLY valid JSON (no markdown fences, no commentary):
       toneOfVoice,
       maxResults,
     });
+    const fallbackReason = 'AI response contained zero valid Hook Bank IDs';
+    console.warn(`[hookBankRankService] Falling back to deterministic ranking: ${fallbackReason}`);
     return {
       ok: true,
       matches: fallbackMatches,
       usedFallback: true,
       hasSubjectContext,
       evaluatedCount: hooks.length,
+      promptCandidateCount: promptHooks.length,
+      warning: fallbackReason,
+      fallbackReason,
       notice: 'Matched locally by topic & hook psychology — click Re-rank to retry AI ranking.',
     };
   } catch (err) {
@@ -629,12 +659,16 @@ Return ONLY valid JSON (no markdown fences, no commentary):
       err instanceof Error && err.message.trim()
         ? err.message.trim().slice(0, 120)
         : 'AI ranking unavailable';
+    console.warn(`[hookBankRankService] AI ranking failed, using deterministic fallback: ${shortErr}`);
     return {
       ok: true,
       matches: fallbackMatches,
       usedFallback: true,
       hasSubjectContext,
       evaluatedCount: hooks.length,
+      promptCandidateCount: promptHooks.length,
+      warning: `AI hook ranking failed (${shortErr}); showing deterministic fallback matches.`,
+      fallbackReason: shortErr,
       notice: `Showing smart keyword & psychology matches (${shortErr}).`,
     };
   }

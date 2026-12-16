@@ -17,6 +17,7 @@ export interface PrefetchFetchRequest {
   page: number;
   excludeIds: string[];
   signal: AbortSignal;
+  freshPull?: boolean;
 }
 
 export interface PrefetchFetchResult<T extends PrefetchReelRef = PrefetchReelRef> {
@@ -57,7 +58,8 @@ export interface VideoRadarPrefetchCallbacks<T extends PrefetchReelRef = Prefetc
  * - User scrolls onto Video #1 of Batch K -> silently prefetches Batch K + 1.
  * - Strictly enforces `maxPrefetchAhead = 1` (never fetches Batch K + 2 while still on Batch K).
  * - Single in-flight lock per `(tab, perspective, formatFilter)` view; scrolling up/down over
- *   Video #1 of Batch K never triggers duplicate requests.
+ *   Video #1 of Batch K or dual triggers (batch-start observer + bottom sentinel) never fire
+ *   duplicate requests.
  * - Fast scrollers catching up to the end attach to the ALREADY running prefetch promise.
  * - Switching tab/perspective/format, clicking Try Fresh Pull, or unmounting immediately aborts
  *   the active `AbortController` and discards any late responses.
@@ -142,6 +144,60 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
   }
 
   /**
+   * Restores previously cached tab batches when switching back to a tab (e.g., Discover -> For You -> Discover)
+   * without triggering duplicate Batch 1 fetches if Batch 1 is already cached.
+   */
+  public restoreCachedBatches(
+    viewKey: string,
+    reels: readonly T[],
+    cachedBatches: readonly LoadedFeedBatch[],
+    opts: {
+      hasMore: boolean;
+      keysExhausted?: boolean;
+      nextPage?: number | null;
+    }
+  ): void {
+    const resolvedNextPage =
+      typeof opts.nextPage === 'number' && Number.isFinite(opts.nextPage) && opts.nextPage >= 1
+        ? Math.min(11, Math.round(opts.nextPage))
+        : 2;
+
+    this.abortAndReset(viewKey, {
+      hasMore: opts.hasMore && !opts.keysExhausted,
+      keysExhausted: Boolean(opts.keysExhausted),
+      nextPage: resolvedNextPage,
+    });
+
+    for (const r of reels) {
+      const code = String(r.shortcode || '').trim();
+      if (code) this.loadedShortcodes.add(code);
+    }
+
+    if (cachedBatches.length > 0) {
+      this.batches = cachedBatches.map((b) => ({
+        ...b,
+        shortcodes: [...b.shortcodes],
+      }));
+      // Mark all already-followed batch starts as triggered so Batch K+1 is not re-requested
+      for (let i = 0; i < this.batches.length - 1; i++) {
+        this.triggeredBatchStarts.add(this.batches[i].batchIndex);
+      }
+    } else if (this.loadedShortcodes.size > 0) {
+      const codes = Array.from(this.loadedShortcodes);
+      this.batches = [
+        {
+          batchIndex: 0,
+          batchStartIndex: 0,
+          firstShortcode: codes[0],
+          shortcodes: codes,
+          count: codes.length,
+        },
+      ];
+    }
+    this.emitState();
+  }
+
+  /**
    * Registers Batch 0 after initial feed load and immediately starts silent background
    * prefetching of Batch 1 (zero wait before user reaches the bottom of Batch 0).
    */
@@ -193,7 +249,8 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
   }
 
   /**
-   * Called when Video #1 of `batchIndex` enters the viewport (via IntersectionObserver).
+   * Called when Video #1 of `batchIndex` enters the viewport (via IntersectionObserver
+   * or sliding-window scroll position).
    * Silently prefetches Batch `batchIndex + 1` subject to `maxPrefetchAhead = 1` and single-flight lock.
    */
   public onBatchFirstCardVisible(batchIndex: number): Promise<PrefetchFetchResult<T> | null> {
@@ -238,19 +295,53 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
   }
 
   /**
-   * Fast-scroller catch-up path: if Batch K + 1 is ALREADY in flight, attaches cleanly
-   * to the existing promise without firing a duplicate HTTP request; otherwise starts
-   * loading the next batch immediately.
+   * Unified single-flight catch-up & manual fresh-pull entry point:
+   * - Normal scroll/bottom sentinel (`freshPull` false/omitted): if Batch K + 1 is ALREADY
+   *   in flight, attaches cleanly to the existing promise with ZERO duplicate HTTP calls.
+   * - Manual Try Fresh Pull (`freshPull: true`): aborts any stuck in-flight request while
+   *   preserving loaded batches, resets `keysExhausted`/`hasMore`, and fires one single-flight
+   *   fresh pull for the next batch.
    */
-  public attachOrLoadNext(): Promise<PrefetchFetchResult<T> | null> {
-    if (this.inFlight && this.inFlight.generation === this.generation) {
-      return this.inFlight.promise;
+  public attachOrLoadNext(opts?: {
+    freshPull?: boolean;
+    pageOverride?: number;
+  }): Promise<PrefetchFetchResult<T> | null> {
+    if (!opts?.freshPull) {
+      if (this.inFlight && this.inFlight.generation === this.generation) {
+        return this.inFlight.promise;
+      }
+      if (!this.activeViewKey || this.batches.length === 0 || !this.hasMore || this.keysExhausted) {
+        return Promise.resolve(null);
+      }
+      const latestLoadedBatchIndex = this.batches[this.batches.length - 1].batchIndex;
+      return this.startPrefetch(latestLoadedBatchIndex + 1, { freshPull: false });
     }
-    if (!this.activeViewKey || this.batches.length === 0 || !this.hasMore || this.keysExhausted) {
+
+    // Manual freshPull: abort any existing in-flight request cleanly and force one single-flight pull
+    if (!this.activeViewKey) {
       return Promise.resolve(null);
     }
-    const latestLoadedBatchIndex = this.batches[this.batches.length - 1].batchIndex;
-    return this.startPrefetch(latestLoadedBatchIndex + 1);
+    this.generation += 1;
+    if (this.inFlight) {
+      try {
+        this.inFlight.controller.abort();
+      } catch {
+        // ignore abort error
+      }
+      this.inFlight = null;
+    }
+    this.keysExhausted = false;
+    this.hasMore = true;
+    if (
+      typeof opts.pageOverride === 'number' &&
+      Number.isFinite(opts.pageOverride) &&
+      opts.pageOverride >= 1
+    ) {
+      this.nextPage = Math.min(11, Math.round(opts.pageOverride));
+    }
+    const latestLoadedBatchIndex =
+      this.batches.length > 0 ? this.batches[this.batches.length - 1].batchIndex : -1;
+    return this.startPrefetch(latestLoadedBatchIndex + 1, { freshPull: true });
   }
 
   /**
@@ -275,7 +366,10 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
     return Array.from(merged);
   }
 
-  private startPrefetch(targetBatchIndex: number): Promise<PrefetchFetchResult<T> | null> {
+  private startPrefetch(
+    targetBatchIndex: number,
+    opts?: { freshPull?: boolean }
+  ): Promise<PrefetchFetchResult<T> | null> {
     const viewKey = this.activeViewKey;
     const gen = this.generation;
     const controller = new AbortController();
@@ -290,6 +384,7 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
           page: requestPage,
           excludeIds,
           signal: controller.signal,
+          freshPull: Boolean(opts?.freshPull),
         });
 
         // Discard late response if aborted or view changed

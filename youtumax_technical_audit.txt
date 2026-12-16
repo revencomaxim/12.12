@@ -1,0 +1,249 @@
+YOUTUMAX CODEBASE TECHNICAL AUDIT (READ-ONLY FINDINGS)
+Generated: 2026-12-16
+Scope: VideoRadar, Studio / Hook Bank / Vertex AI, ScrapeCreators / Doppler, Supabase / Cloud Sync / Auth, Frontend / Media / SFX, Railway Runtime / Env Inventory
+
+========================================================================
+1. EXECUTIVE SNAPSHOT
+========================================================================
+
+- TypeScript & Build Health:
+  `npx tsc --noEmit` exits 0 (zero TypeScript errors; 0 TypeScript `enum` declarations, compatible with Node 22.18 native type-stripping under `"start": "node server.ts"`). However, `bun.lock` (49.7 KB) is present alongside `package-lock.json` (97.3 KB) in the repo root, and `vite build` produces a single 11 MB `dist/assets/index-*.js` monolith (`dist/` = 15 MB total, plus 1.2 MB `gym-walkthrough-ref.mp4` and 421 KB CSS) with no route-level code splitting.
+
+- Top Latency Bottlenecks:
+  1. Double serial Supabase Auth `getUser()` round-trips on every `/api/reels/*`, `/api/sfx/*`, and `/api/image-notes/*` request:
+     `server.ts:1522-1536` runs `requireVerifiedUserOrGuest` (`verifySupabaseToken` -> `client.auth.getUser(cleanToken)`), and immediately afterward `server.ts:1540-1630` runs `resolveUserAIContext(req)` (`src/db/userProfilesRepo.ts:290-307`), which ignores `req.verifiedActor` and calls `verifySupabaseToken(token)` a second time over HTTPS on every API request (only excluding `/api/health`, `/api/ai-router/`, `/api/studio-sync`, `/api/auth`, `/api/video/upload-chunk`, `/api/google/`, `/api/docs/`).
+  2. Blocking DB waste inside VideoRadar hot paths:
+     Every live batch executes an unfiltered, unordered `global_reels.select('shortcode, niche_tags').limit(400)` (`src/services/reelsDatabaseService.ts:3750-3753`), a duplicate `getUserRadarProfile` + duplicate `user_reel_impressions` query (`9195` + `8163`, `3372` + `8640`), and a post-wave blocking `global_creators` + `global_reels` `.in(...)` query (`5059-5066`).
+  3. Render-blocking fonts & media overhead:
+     `index.html:25` loads 37 Google Font families in one render-blocking stylesheet, and every `VideoRadarCard` mounts an eager ambient blurred `<img>` without `loading="lazy"` (`src/components/VideoRadarCard.tsx:303-310`).
+
+- Top Correctness & Security Risks:
+  - P0 Cross-User Lock Collision: `inFlightLoadMore` (`src/services/reelsDatabaseService.ts:9667`) omits `userId` from `lockKey`, sharing one user's seen-filtered batch across concurrent users.
+  - P0 Unprotected ScrapeCreators Admin Controls: `POST /api/system/scrapecreators/sync-keys` and `check-keys` (`src/routes/reelsFeedRoutes.ts:375-467`) use `requireVerifiedUserOrGuest` instead of `requireVerifiedAdmin`, letting any guest force Doppler syncs and live credit probes across all API keys.
+  - P0 Silent 0-Reel Response on 429: `fetchFreshFirstVideoRadarFeed` (`src/services/reelsDatabaseService.ts:9453-9464`) suppresses `liveKeyError` when `uniqueUnseenDb.length > 0` yet forces `finalReels = []`, returning HTTP 200 with 0 reels instead of surfacing 429 or DB fallback.
+
+- Verified Clean Areas:
+  - `GET /health` (`server.ts:1448-1450`) is zero-I/O; `SIGTERM`/`SIGINT` graceful shutdown (`server.ts:20334-20397`) cleanly stops workers/intervals, drains WS + HTTP, unlinks temp files, and closes the PG pool.
+  - `server/sfxService.ts:3763-3785` (`/api/sfx/:id/preview`), `src/routes/audioLibraryRoutes.ts:240-269`, and `src/routes/reelsFeedRoutes.ts:2284-2297` properly handle `Accept-Ranges: bytes`, `206 Partial Content`, `Content-Range`, and `Content-Length`.
+  - `src/utils/sfxTimelineUtils.ts` + `src/components/SfxVaultView.tsx:283-308` cleanly cancel `requestAnimationFrame` via monotonic `sessionId`, revoke blob URLs, and sync decoded vs. `HTMLAudioElement` durations.
+  - `server.ts:20011-20034` serves `index.html` with `Cache-Control: no-cache, no-store, must-revalidate` and `/assets/*` with `public, max-age=31536000, immutable`.
+  - `server/scrapeCreatorsPool.ts` cleanly distinguishes 400/404, 429 (`Retry-After` cooldown), 5xx cooldown, and 401/402/403 credit exhaustion (`exhausted` auto-skip), with secret redaction.
+  - All user write routes across `studioSyncRoutes.ts`, `boardItemsRoutes.ts`, `timelineItemsRoutes.ts`, `imageNotesService.ts`, and `reelsFeedRoutes.ts` derive `userId` from verified tokens/actors (only admin-gated `POST /api/admin/niche-learning/trigger` at `server/nicheLearner.ts:7580` reads `body.userId`).
+
+========================================================================
+2. VIDEORADAR HOT-PATH WATERFALL (STEP-BY-STEP)
+========================================================================
+
+A. Initial Load (For You / Discover) -- POST /api/reels/feed
+Triggered by `ReelsResearchFeedView.tsx:1650-1664` -> `fetchFeed` (`1230-1258`):
+
+1. Global Auth Gate (`server.ts:1522-1536`):
+   `requireVerifiedUserOrGuest` (`src/middleware/auth.ts:183-206`) -> BLOCKING HTTPS #1 to Supabase Auth (`client.auth.getUser(token)` at `src/lib/supabaseAdmin.ts:146`, no timeout or cache). Also fire-and-forget `refreshServerAiProviderIfStale()` (`server.ts:1523`).
+2. Global AI Context Middleware (`server.ts:1540-1630`):
+   `/api/reels/feed` is NOT excluded by `shouldResolveCreator` (`1587-1595`). Calls `resolveUserAIContext(req)` (`src/db/userProfilesRepo.ts:284-307`) -> BLOCKING HTTPS #2 to Supabase Auth (`verifySupabaseToken` -> `client.auth.getUser(token)` again) + `getUserProfile(decoded.uid)` (60s in-memory cache; DB/Storage read on miss).
+3. Route Auth Middleware (`src/routes/reelsFeedRoutes.ts:718`):
+   `requireVerifiedUserOrGuest` short-circuits immediately (`req.verifiedActor` already set at `auth.ts:188-190`).
+4. Language + Profile Resolution (`reelsFeedRoutes.ts:764-767`):
+   `Promise.all([resolveRequestTargetLanguage(...), getUserProfile(userId)])`. Synchronous when `body.language` is passed (frontend sends it); if omitted, calls `buildBrainContext()` (`reelsFeedRoutes.ts:170-193` -> multiple DB/Storage reads).
+5. Fresh-First Engine (`fetchFreshFirstVideoRadarFeed`, `src/services/reelsDatabaseService.ts:9163-9615`):
+   - Phase A (Parallel, Blocking, `9195-9200`):
+     `Promise.all([getUserRadarProfile(userId), loadUserSeenVideoIds(supabase, userId, ...)])`. `loadUserSeenVideoIds` (`3372-3458`) queries `user_seen_videos` (limit 1000) + `user_reel_impressions` (unbounded user rows) in parallel.
+   - Phase B (Parallel, Blocking, `9347`):
+     `Promise.all([dbSlicePromise, liveBatchPromise])`:
+     * `dbSlicePromise` -> `queryReelsFeed` (`8025-8854`):
+       - Parallel (`8158-8168`): `user_tracked_channels`, `user_vault_reels`, duplicate `getUserRadarProfile`.
+       - Sequential (`8224`, `8242`, `8272`, `8461`, `8640`): `niche_sync_log` -> secondary `niche_sync_log` -> `global_creators.select('*').limit(100)` -> `global_reels.select('*').limit(80)` -> duplicate `user_reel_impressions.in('shortcode', codes)`.
+     * `liveBatchPromise` -> `runHighViewNicheDiscoveryBatch` (`3705-5370`):
+       - Init DB (Parallel, Blocking, `3745-3775`): `niche_sync_log` + `global_reels.select('shortcode, niche_tags').limit(400)` (unfiltered/unordered scan).
+       - Wave 1 (Parallel, Blocking, `4835-4873`): 3 parallel ScrapeCreators `GET /v2/instagram/reels/search` calls (`timeoutMs: 9000`, `cache_max_age=7d`, `skipKeyCooldownOnTimeout: true`, `noRetryOnTimeout: true`).
+       - Wave 2 (Conditional, Blocking, `4877-4901`): Fires ONLY if `!batchKeyError && postFilteredMatchCount < 7 && apiCallsUsed < 4 && elapsed < 7500ms`. Because `MAX_DISCOVERY_API_CALLS_PER_BATCH = 4` (`187`) and Wave 1 uses 3, Wave 2 runs at most 1 call.
+       - Post-Wave DB Lookup (Parallel, Blocking, `5059-5066`): `global_creators.in('handle', ...)` + `global_reels.in('shortcode', ...)`.
+       - Background Persistence (Non-Blocking in prod, `5117-5286`): R2 thumb mirroring (`mirrorReelsThumbnailsBatchToR2`), `safeMergeUpsertReels`, `upsertNicheSyncLog`, `snowballUpsertPromise`, `knownCreatorTagUpsertPromise`, `audioHarvestPromise`, `enqueueFreshIngestedReelsForR2Mirror`, and `invalidateForYouFeedCache()` (`5239` -- global wipe).
+   - Post-Mix Seen Write (Non-Blocking, `9540`): `recordUserSeenVideoIds` (`user_seen_videos` + `user_reel_impressions`).
+6. Post-Route R2 Video Mirror (Non-Blocking, `reelsFeedRoutes.ts:895-900`):
+   `enqueueReelsForBackgroundR2Mirror(result.reels, { maxItems: Math.min(32, len), resolveIfMissing: false })`.
+7. Zero Vertex AI / Zero Transcript / Zero Doppler calls on normal warm feed requests.
+
+B. load-more & Background Prefetch -- POST /api/reels/load-more
+Triggered immediately after Batch 0 renders (`ReelsResearchFeedView.tsx:1368-1379` -> `registerInitialBatch(..., autoPrefetchBatch1: true)` -> `fetchNextBatch` at `1056-1074`), on scrolling onto Video #1 of Batch K (`2521`), and via bottom sentinel (`2579, 2584`):
+
+1. Same double serial Supabase Auth `getUser()` (`server.ts:1522` + `server.ts:1540` -> `resolveUserAIContext`).
+2. `resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId)` (`reelsFeedRoutes.ts:1153` -- omits `profileId`).
+3. `loadMoreReelsFromApi` (`reelsDatabaseService.ts:9620-10180`):
+   - Checks `inFlightLoadMore.get(lockKey)` (`9667` -- missing `userId`).
+   - Delegates to `fetchFreshFirstVideoRadarFeed` (`9992-10010`), dropping `profileId`, `primaryNiche`, `secondaryNiches`, `targetAudience`, `dnaKeywords`, `nicheSignature`.
+   - Runs the same Phase A + Phase B (DB slice + 3-4 ScrapeCreators calls + post-wave DB lookup).
+4. Post-return: Client appends reels and unconditionally calls `setVisibleCount((prev) => Math.max(prev, merged.length))` (`ReelsResearchFeedView.tsx:1157`), mounting every prefetched card directly into the DOM.
+
+C. Try Fresh Pull -- POST /api/reels/feed or /load-more with { freshPull: true }
+1. Same double serial Supabase Auth `getUser()`.
+2. `await prepareScrapeCreatorsPoolForFreshPull()` (`reelsFeedRoutes.ts:852` / `1162` / `1392` -> `server/scrapeCreatorsPool.ts:1049-1097`):
+   - When `activeKeys > 0`: 0ms blocking (`syncFromDoppler` runs fire-and-forget at `1056-1070`).
+   - When `activeKeys === 0`: BLOCKING `syncFromDoppler({ force: true, resetExhausted: true, verifyCredits: true })` -> up to 5s Doppler fetch (`server/loadDoppler.ts:276-283`) + up to 10s per-key `GET /v1/account/credit-balance` probes (`scrapeCreatorsPool.ts:808-817`).
+3. Runs `fetchFreshFirstVideoRadarFeed` with `freshPull: true`, omitting `cache_max_age=7d` on ScrapeCreators searches (`reelsDatabaseService.ts:4425`).
+
+========================================================================
+3. CRITICAL & HIGH-IMPACT ISSUES (P0 BROKEN / P1 SLOWDOWNS)
+========================================================================
+
+[P0] Cross-user inFlightLoadMore lock collision
+- Location: `src/services/reelsDatabaseService.ts:9667`
+- Symbol: `loadMoreReelsFromApi` (`lockKey` / `inFlightLoadMore`)
+- Evidence: `lockKey` omits `userId` (`${effectiveTab}:${effectivePerspective}:${selectedFormat}:${explicitNicheKey}...`). Concurrent users scrolling Discover or the same niche share one promise and receive another user's `excludeIds`-filtered batch and seen-history side-effects.
+
+[P0] Unprotected ScrapeCreators key sync & credit check endpoints
+- Location: `src/routes/reelsFeedRoutes.ts:375-467`
+- Symbol: `POST /api/system/scrapecreators/sync-keys`, `POST /api/system/scrapecreators/check-keys`
+- Evidence: Uses `requireVerifiedUserOrGuest` instead of `requireVerifiedAdmin`. Any guest session can trigger forced Doppler API syncs and live ScrapeCreators credit probes across every key.
+
+[P0] Silent 0-reel response on 429 rate limits
+- Location: `src/services/reelsDatabaseService.ts:9453-9464`
+- Symbol: `fetchFreshFirstVideoRadarFeed`
+- Evidence: When live ScrapeCreators fails (`liveKeyError`, e.g. 429) and `uniqueUnseenDb.length > 0`, line `9455` skips throwing `liveKeyError`, yet line `9462` forces `finalReels = []`. Returns HTTP 200 with 0 reels and `exhausted: true` instead of surfacing 429 or DB fallback.
+
+[P1] Double serial Supabase Auth getUser() round-trip on every API request
+- Location: `server.ts:1522-1630`, `src/db/userProfilesRepo.ts:290-307`, `src/lib/supabaseAdmin.ts:146`
+- Symbol: `app.use('/api', ...)`, `resolveUserAIContext`, `verifySupabaseToken`
+- Evidence: `verifySupabaseToken` has zero short-TTL cache or local JWKS verification, and `resolveUserAIContext` ignores `req.verifiedActor` and re-verifies the Bearer token over HTTPS (+ `getUserProfile`) on every `/api/reels/*`, `/api/sfx/*`, `/api/image-notes/*`, `/api/board-items/*`, and `/api/timeline-items/*` request.
+
+[P1] Unfiltered 400-row global_reels scan on every live batch
+- Location: `src/services/reelsDatabaseService.ts:3750-3753`
+- Symbol: `runHighViewNicheDiscoveryBatch`
+- Evidence: Executes an unfiltered, unordered `global_reels.select('shortcode, niche_tags').limit(400)` on every live feed and `load-more` call. Adds DB latency and breaks `excludeAllExistingDbShortcodes: true` once `global_reels` exceeds 400 rows.
+
+[P1] Duplicate & sequential DB queries inside VideoRadar feed assembly
+- Location: `src/services/reelsDatabaseService.ts:9195, 8163, 3372, 8640`
+- Symbol: `fetchFreshFirstVideoRadarFeed` + `queryReelsFeed`
+- Evidence: Within one `/api/reels/feed` request, `getUserRadarProfile` runs twice (`9195` & `8163`), `user_reel_impressions` runs twice (`3372` & `8640`), and `queryReelsFeed` issues 5 sequential Supabase queries (`8224`, `8242`, `8272`, `8461`, `8640`).
+
+[P1] Missing profile & DNA forwarding on load-more
+- Location: `src/services/reelsDatabaseService.ts:9992-10010`, `src/routes/reelsFeedRoutes.ts:1153`
+- Symbol: `loadMoreReelsFromApi`, `POST /api/reels/load-more`
+- Evidence: Drops `profileId`, `primaryNiche`, `secondaryNiches`, `targetAudience`, `dnaKeywords`, and `nicheSignature` when delegating to `fetchFreshFirstVideoRadarFeed`, and omits `profileId` in `resolveRequestTargetLanguage`. Scrolling "For You" loses multi-profile DNA personalization on Batch 1+.
+
+[P1] Provider default falls back to AI Studio when GEMINI_API_KEY is present
+- Location: `src/services/aiRouter.ts:1647-1657`
+- Symbol: `getAiProviderDefaultFromEnv`
+- Evidence: When `AI_PROVIDER_DEFAULT` is unset and `GEMINI_API_KEY` exists, defaults to `'ai_studio'` even if Vertex AI credentials are configured -- silently bypassing Vertex routing unless `AI_PROVIDER_DEFAULT=vertex_ai` is explicitly set.
+
+[P1] Missing timeouts & non-aborting deadlines on Studio AI generation
+- Location: `src/services/aiRouter.ts:2271-2275, 2911-2936`, `server/scriptBriefService.ts:2720, 2779`
+- Symbol: `executeRoutedGenerateContent`, `safeStructuredCall`, `generateScriptFromBrief`
+- Evidence: `executeRoutedGenerateContent` has no request timeout and `safeStructuredCall` defaults to `timeoutMs = 0`. `generateScriptFromBrief` calls `gemini-4-hydrogen` (`thinkingLevel: 'medium'`, `maxOutputTokens: 10240`) with retry (`2779`) + optional `json-cleanup` repair (up to 4 sequential LLM calls, >15-45s / hang risk). Where `timeoutMs` is set (45s brief-questions, 20s hook-bank), `raceWithDeadline` never passes an `AbortSignal`, leaving zombie Vertex calls burning tokens.
+
+[P1] Script Brief & Hook Bank reliability / latency issues
+- Location: `server/scriptBriefService.ts:910-927, 1987-1993`, `server/hookBankRankService.ts:15, 533-569, 608-640`
+- Symbol: `defaultLookupReferenceSignals`, `generateBriefQuestions`, `rankHooksWithAi`
+- Evidence:
+  (1) `defaultLookupReferenceSignals` blocks up to 6.5s on `ensureReelTranscript` via non-aborting `Promise.race` (orphaning a 35s ScrapeCreators fetch), and `ensureReelTranscript` (`reelsDatabaseService.ts:9050`) fails to cache transcripts when the reel isn't yet in `global_reels`.
+  (2) Both `generateBriefQuestions` and `rankHooksWithAi` omit `responseSchema` and pass leftover `reasoningOverride: 'minimal'` (clamped to `low` on Vertex).
+  (3) `rankHooksWithAi` sends up to 260 hooks in one prompt and silently swallows all AI errors (`catch` at `616-640`) returning `ok: true, usedFallback: true`.
+
+[P1] Frontend bundle bloat, 37 render-blocking Google Fonts & eager blurred images
+- Location: `index.html:25`, `dist/assets/index-*.js`, `src/components/VideoRadarCard.tsx:303-310`
+- Evidence:
+  (1) 37 Google Font families in one render-blocking `<link>` in `index.html:25`.
+  (2) Single 11 MB JS bundle (`vite.config.ts` has no `manualChunks`; heavy libs `three`, `docx`, `jspdf`, `motion` + all views load eagerly).
+  (3) Every `VideoRadarCard` mounts an eager ambient `<img>` (`303-310`, no `loading="lazy"`) with GPU-heavy `blur-2xl` alongside the lazy foreground `<img>` (`504-516`), causing eager thumbnail downloads for off-screen cards.
+
+[P1] Unvirtualized VideoRadar DOM growth
+- Location: `src/components/ReelsResearchFeedView.tsx:1157, 2415-2418`
+- Symbol: `onBatchReady` / `visibleReels`
+- Evidence: `onBatchReady` calls `setVisibleCount((prev) => Math.max(prev, merged.length))`, defeating `WINDOW_INCREMENT_STEP` windowing and keeping every loaded card + dual `<img>` + `blur-2xl` layer in the DOM indefinitely.
+
+========================================================================
+4. CONFLICTING LOGIC, DEAD CODE & MEMORY/RACE RISKS (P2)
+========================================================================
+
+- Global Cache Thrash (`src/services/reelsDatabaseService.ts:5239`):
+  `runHighViewNicheDiscoveryBatch` calls `invalidateForYouFeedCache()` with no args, wiping `forYouFeedCache` for all users on every single live pull.
+
+- Unbounded In-Memory Map/Set Leaks:
+  * `src/services/reelsDatabaseService.ts:417-442, 468, 3316-3317`:
+    `impressionMemoryFallback` (`439`, populated on every delivered reel at `3486-3496` with zero eviction/cap), `radarProfileMemoryFallback` (`417`), `unavailableMediaShortcodes` (`432`), `creatorPaginationCursors` (`434`), `nicheDiscoveryStateMemory` (`438`), `recentThumbRepairAttempts` (`431`), `recentUnseenRotationTriggers` (`440`), `recentBackgroundPrewarms` (`442`), `lastProfileNicheSignatureMap` (`468`), `recentQueryEntropyStore` (`3317`), and outer user keys of `serverSeenVideoMemory` (`3316`).
+  * `src/services/aiRouter.ts:1636, 1433`: `sdkClientCache` (unbounded per BYOK key hash) and `telemetryByScope`.
+  * `src/routes/reelsFeedRoutes.ts:105` (`streamRateByIp`) and `src/routes/audioLibraryRoutes.ts:31` (`audioStreamRateByIp`): IP rate-limit maps never evict expired entries.
+  * `src/db/userProfilesRepo.ts:48` (`profileCacheByUid`) and `src/middleware/auth.ts:29` (`inMemoryDailyQuota`): TTL checked only on read; never swept.
+
+- Conflicting Non-Vertex Hardcoded AI Paths:
+  * `src/services/aiRouter.ts:2052-2082` (`LIVE_API_MODEL = 'gemini-4-live'`) and `3671-3807` (`TTS_API_MODEL = 'gemini-3.8-flash-lite-tts'`) hardcode `provider: 'ai_studio'` (fail without `GEMINI_API_KEY`).
+  * `server.ts:7349-7352, 7637-7640`, `server/onboardingWinners.ts:650-653`, and `server/nicheLearner.ts:4477` hardcode `getGenAIClient({ provider: 'ai_studio' })` for Gemini Files API video uploads (>12-14 MB inline cap fails on Vertex-only setups).
+  * `server.ts:15195-15200` (`/api/board/transcribe-voice`) returns hardcoded `model: 'gemini-3.5-flash-lite'` in JSON even when Vertex routes to `gemini-3.8-flash`.
+  * `src/db/index.ts:2180` contains leftover fallback model string `'gemini-2.5-flash'` in `recordUsageLedgerEntry`.
+
+- ScrapeCreators Background Credit Probes & Double JSON Parse:
+  * `server/scrapeCreatorsPool.ts:1617-1627` runs `setInterval(..., 5 min)` (`.unref()`'d) calling `syncFromDoppler({ force: true, resetExhausted: false })` with default `verifyCredits: true`, firing `GET /v1/account/credit-balance` (10s timeout) for every non-exhausted key every 5 minutes.
+  * `server/scrapeCreatorsPool.ts:1389-1398` clones and `JSON.parse`s every HTTP 200 JSON response body before the caller parses it again.
+
+- Dual Prefetch Overlap:
+  `ReelsResearchFeedView.tsx:1368-1379` prefetches Batch 1 immediately on Batch 0 load, while the bottom sentinel (`2578-2579`, `rootMargin: '1400px 0px'`) also calls `loadMore({ manual: false })` when <= 10 hidden cards remain -- partially deduped via `prefetchCtrl.attachOrLoadNext()` (`1853-1862`), except when `opts.freshPull` bypasses it.
+
+- Misleading Wave-2 Cap:
+  `reelsDatabaseService.ts:187` sets `MAX_DISCOVERY_API_CALLS_PER_BATCH = 4`; Wave 1 consumes 3 (`4835-4873`), leaving at most 1 call for Wave 2 (`4877-4901`) despite comments saying "1-2 queries".
+
+- Repo Lockfile Drift:
+  `bun.lock` exists in the repo root alongside `package-lock.json` (risk of Railway's builder selecting Bun over `npm ci`).
+
+========================================================================
+5. DATABASE & ENVIRONMENT MISMATCHES
+========================================================================
+
+Schema vs. Runtime Supabase Tables (Zero .sql Migration Files in Repo):
+- `src/db/schema.ts` (13 Drizzle/PG tables):
+  users, studio_records, workspace_settings, studio_media, user_profiles, ai_cache, instagram_bot_config, instagram_pairing_codes, instagram_user_links, instagram_webhook_dedupe, instagram_dm_inbox, usage_ledger, instagram_webhook_logs
+
+- 18 Supabase tables queried via `.from(...)` (NONE defined in `src/db/schema.ts` or any .sql file):
+  global_reels, global_creators, global_audio_tracks, user_vault_reels, user_saved_audio, user_radar_profiles, niche_sync_log, user_tracked_channels, user_seen_videos, user_reel_impressions, user_image_notes, sfx_library, strategy_board_items, timeline_items, niche_learning_jobs, niche_learning_items, viral_patterns, user_niche_playbooks
+  (plus Supabase Storage bucket `studio-sync` in `src/db/supabaseStudioStore.ts:14`)
+
+- Silent Missing-Table / Missing-Column Catch Fallbacks:
+  * `user_seen_videos` (`reelsDatabaseService.ts:3400-3434`) silently falls back to `serverSeenVideoMemory`.
+  * `global_reels.vault_saved` (`reelsDatabaseService.ts:8463-8470`) and `niche_sync_log` (`8236, 8254`) catch errors and fall back to memory/legacy selects.
+  * `timeline_items` (`src/routes/timelineItemsRoutes.ts:49, 86-106`) silently falls back to `memoryFallbackByUser` on `42P01`/`PGRST205` and strips missing columns (`scheduled_for` vs `scheduled_date`).
+
+Backend Environment Variable Inventory (Names Only -- Duplicates/Legacy Flagged):
+- AI / Vertex / Gemini:
+  AI_PROVIDER_DEFAULT, GOOGLE_CLOUD_PROJECT, GCLOUD_PROJECT (duplicate), GOOGLE_CLOUD_LOCATION, GOOGLE_VERTEX_CREDENTIALS_JSON, GOOGLE_APPLICATION_CREDENTIALS, GEMINI_API_KEY, GEMINI_API_KEYS, GOOGLE_API_KEY (legacy alias), API_KEY (legacy alias), DAILY_AI_QUOTA_USER, DAILY_AI_QUOTA_GUEST
+- Supabase:
+  SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY (alias aligned in loadDoppler.ts), SUPABASE_PUBLISHABLE_KEY, SUPABASE_ANON_KEY (alias aligned in loadDoppler.ts)
+- Cloudflare R2:
+  R2_ACCOUNT_ID, R2_ENDPOINT, R2_BUCKET_NAME, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_PUBLIC_BASE_URL, R2_PUBLIC_URL (MISMATCH: read ONLY in `server/scriptBriefService.ts:962`, while `src/services/r2Media.ts:189` reads `R2_PUBLIC_BASE_URL`), R2_UPLOAD_WORKER_URL, R2_UPLOAD_SECRET
+- ScrapeCreators & Doppler:
+  DOPPLER_TOKEN, SCRAPECREATORS_API_KEY / SCRAPECREATORS_API_KEY_* / SCRAPECREATORS_API_KEYS (dynamic scan in `server/scrapeCreatorsPool.ts:295-358`)
+- Auth / Admin / Runtime:
+  NODE_ENV, PORT, APP_URL, ADMIN_EMAILS, OWNER_EMAIL, GUEST_SESSION_SECRET, INTERNAL_WORKER_SECRET, NICHE_LEARNER_INTERVAL_MS, NICHE_LEARNER_MIN_VIEWS, DISABLE_HMR
+- Cloud SQL / GCP / Legacy IG & Bright Data:
+  SQL_HOST, SQL_USER, SQL_PASSWORD, SQL_DB_NAME, SQL_ADMIN_USER, SQL_ADMIN_PASSWORD, GCS_MEDIA_BUCKET, CLOUD_TASKS_QUEUE_PATH, K_SERVICE, CLOUD_RUN_JOB, FUNCTION_TARGET, BRIGHTDATA_API_KEY, DAILY_BRIGHTDATA_QUOTA_USER, DAILY_BRIGHTDATA_QUOTA_GUEST, INSTAGRAM_ENRICHMENT_TTL_MS, INSTAGRAM_BOT_HANDLE, INSTAGRAM_IG_ACCOUNT_ID, INSTAGRAM_LOGIN_CONFIG_ID, INSTAGRAM_DM_DAILY_QUOTA
+  + 3 duplicate Meta/IG secret groups:
+    (INSTAGRAM_ACCESS_TOKEN / META_INSTAGRAM_ACCESS_TOKEN / IG_ACCESS_TOKEN / META_ACCESS_TOKEN)
+    (INSTAGRAM_APP_SECRET / META_APP_SECRET / FACEBOOK_APP_SECRET / FB_APP_SECRET)
+    (INSTAGRAM_WEBHOOK_VERIFY_TOKEN / IG_WEBHOOK_VERIFY_TOKEN / META_WEBHOOK_VERIFY_TOKEN / WEBHOOK_VERIFY_TOKEN)
+
+========================================================================
+6. RECOMMENDED OPTIMIZATION ORDER
+========================================================================
+
+1. Eliminate Double Serial Supabase Auth Calls & Add Short-TTL Token Cache
+   (`server.ts:1540-1630`, `src/db/userProfilesRepo.ts:290-307`, `src/lib/supabaseAdmin.ts:146`)
+   - Highest impact, low risk (cuts 150-400ms off every `/api/reels/*`, `/api/sfx/*`, `/api/image-notes/*` request).
+   - Exclude non-AI routes from `shouldResolveCreator`, reuse `req.verifiedActor`/`req.user` inside `resolveUserAIContext`, and cache verified JWTs in a bounded LRU map (30-60s TTL capped by JWT `exp`).
+
+2. Fix the 3 P0 VideoRadar & Security Bugs
+   (`reelsDatabaseService.ts:9667, 9453-9464, 9992-10010`, `reelsFeedRoutes.ts:375-467`)
+   - Critical correctness & security, very low risk.
+   - Add `userId` to `inFlightLoadMore` `lockKey`, gate `/api/system/scrapecreators/sync-keys` & `check-keys` with `requireVerifiedAdmin`, fix the `liveReels.length === 0` 429 suppression bug, and forward `profileId`/DNA fields in `loadMoreReelsFromApi`.
+
+3. Remove VideoRadar Hot-Path DB Waste & Global Cache Wipe
+   (`reelsDatabaseService.ts:3750-3753, 5239, 8158-8645`)
+   - High impact (removes 4-6 redundant/unbounded DB queries per feed & `load-more` call).
+   - Replace the 400-row `global_reels` scan with targeted `.in('shortcode', liveCodes)` dedupe after Wave 1/2, pass preloaded `radarProfile` & `seenIds` into `queryReelsFeed`, parallelize `queryReelsFeed` queries, and scope `invalidateForYouFeedCache({ userId, profileId })` instead of wiping all users.
+
+4. Harden Studio & Hook Bank Vertex Calls
+   (`aiRouter.ts`, `scriptBriefService.ts`, `hookBankRankService.ts`)
+   - High reliability & latency gain for Studio workflows.
+   - Add `AbortController`-backed timeouts to `executeRoutedGenerateContent`, pass strict `responseSchema` to `generateBriefQuestions` and `rankHooksWithAi`, pre-filter Hook Bank candidates (top 40-60 instead of 260), remove leftover `'minimal'` overrides, and align `R2_PUBLIC_URL` -> `R2_PUBLIC_BASE_URL` (`scriptBriefService.ts:962`).
+
+5. Cut Frontend Load Time & DOM Memory
+   (`index.html:25`, `vite.config.ts`, `VideoRadarCard.tsx:303-310`, `ReelsResearchFeedView.tsx:1157`, `bun.lock`)
+   - Large perceived speed improvement on desktop & mobile.
+   - Trim `index.html:25` to core UI fonts (lazy-load display fonts inside the carousel designer), lazy-load heavy routes/libs (`three`, `docx`, `jspdf`) to split the 11 MB `index.js` bundle, add `loading="lazy"` (or CSS gradient) instead of the eager blurred ambient `<img>` in `VideoRadarCard`, virtualize/window rendered cards, and remove `bun.lock`.

@@ -1,19 +1,3 @@
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import {
-  AlignmentType,
-  BorderStyle,
-  Document,
-  HeadingLevel,
-  Packer,
-  Paragraph,
-  ShadingType,
-  Table,
-  TableCell,
-  TableRow,
-  TextRun,
-  WidthType,
-} from 'docx';
 import type { ScriptBlueprint } from '../types/script.ts';
 import { countSpokenWords, estimateDurationSeconds } from './scriptUtils.ts';
 
@@ -88,9 +72,13 @@ export function scriptToPlainText(script: ScriptBlueprint): string {
 }
 
 /**
- * Generates a print-ready production PDF (.pdf) Blob using jsPDF + autoTable.
+ * Generates a print-ready production PDF (.pdf) Blob using jsPDF + autoTable (lazy-loaded on demand).
  */
-export function generateScriptPdfBlob(script: ScriptBlueprint): Blob {
+export async function generateScriptPdfBlob(script: ScriptBlueprint): Promise<Blob> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'pt',
@@ -261,9 +249,23 @@ export function generateScriptPdfBlob(script: ScriptBlueprint): Blob {
 }
 
 /**
- * Generates a real Microsoft Word (.docx) Blob using the `docx` OOXML library.
+ * Generates a real Microsoft Word (.docx) Blob using the `docx` OOXML library (lazy-loaded on demand).
  */
 export async function generateScriptDocxBlob(script: ScriptBlueprint): Promise<Blob> {
+  const {
+    AlignmentType,
+    BorderStyle,
+    Document,
+    HeadingLevel,
+    Packer,
+    Paragraph,
+    ShadingType,
+    Table,
+    TableCell,
+    TableRow,
+    TextRun,
+    WidthType,
+  } = await import('docx');
   const words = countSpokenWords(script.timeline);
   const estSeconds = estimateDurationSeconds(words);
 
@@ -559,9 +561,9 @@ export function downloadScriptAsText(script: ScriptBlueprint): string {
   return filename;
 }
 
-export function downloadScriptAsPdf(script: ScriptBlueprint): string {
+export async function downloadScriptAsPdf(script: ScriptBlueprint): Promise<string> {
   const filename = buildSafeScriptFilename(script, 'pdf');
-  const blob = generateScriptPdfBlob(script);
+  const blob = await generateScriptPdfBlob(script);
   triggerBlobDownload(blob, filename);
   return filename;
 }

@@ -1387,34 +1387,47 @@ export class ScrapeCreatorsKeyPool {
       // 1. Success! (Also guard against HTTP 200 JSON responses with explicit `{ success: false, error/message: "credit/quota..." }`)
       if (response.ok) {
         const contentType = (response.headers.get('content-type') || '').toLowerCase();
-        if (contentType.includes('json')) {
+        const contentLengthHeader = Number(response.headers.get('content-length') || '0');
+        const couldBeSmallErrorEnvelope =
+          !Number.isFinite(contentLengthHeader) ||
+          contentLengthHeader <= 0 ||
+          contentLengthHeader <= 4_096;
+        if (contentType.includes('json') && couldBeSmallErrorEnvelope) {
           const okBodyPreview = await response
             .clone()
             .text()
             .catch(() => '');
           let explicitCreditError: string | null = null;
-          try {
-            const parsed = okBodyPreview ? (JSON.parse(okBodyPreview) as Record<string, unknown>) : null;
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-              const hasDataPayload = Boolean(
-                parsed.data || parsed.items || parsed.reels || parsed.posts || parsed.aweme_detail || parsed.shortcode_media
-              );
-              const errMsg =
-                typeof parsed.error === 'string'
-                  ? parsed.error
-                  : typeof parsed.message === 'string'
-                    ? parsed.message
-                    : '';
-              if (
-                (parsed.success === false || (!hasDataPayload && Boolean(parsed.error))) &&
-                errMsg &&
-                isCreditOrAuthFailureBody(errMsg)
-              ) {
-                explicitCreditError = redactSecretsFromText(errMsg, allSecretsForRedaction());
+          // Fast substring/regex guard: skip JSON.parse on 99.9% of healthy payloads
+          if (
+            okBodyPreview &&
+            okBodyPreview.length <= 4_096 &&
+            /(?:"success"\s*:\s*false|"error"\s*:)/i.test(okBodyPreview) &&
+            isCreditOrAuthFailureBody(okBodyPreview)
+          ) {
+            try {
+              const parsed = JSON.parse(okBodyPreview) as Record<string, unknown>;
+              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                const hasDataPayload = Boolean(
+                  parsed.data || parsed.items || parsed.reels || parsed.posts || parsed.aweme_detail || parsed.shortcode_media
+                );
+                const errMsg =
+                  typeof parsed.error === 'string'
+                    ? parsed.error
+                    : typeof parsed.message === 'string'
+                      ? parsed.message
+                      : '';
+                if (
+                  (parsed.success === false || (!hasDataPayload && Boolean(parsed.error))) &&
+                  errMsg &&
+                  isCreditOrAuthFailureBody(errMsg)
+                ) {
+                  explicitCreditError = redactSecretsFromText(errMsg, allSecretsForRedaction());
+                }
               }
+            } catch {
+              // Non-JSON or malformed body; treat as normal response
             }
-          } catch {
-            // Non-JSON or malformed body; treat as normal response
           }
           if (explicitCreditError) {
             const failNow = getNowMs();
@@ -1620,7 +1633,7 @@ export function startScrapeCreatorsBackgroundSync(intervalMs = SYNC_INTERVAL_MS)
       return;
     }
     void defaultPool
-      .syncFromDoppler({ force: true, resetExhausted: false })
+      .syncFromDoppler({ force: true, resetExhausted: false, verifyCredits: false })
       .catch(() => undefined);
   }, safeInterval);
   backgroundDopplerSyncTimer.unref?.();

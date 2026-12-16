@@ -36,6 +36,47 @@ export default defineConfig(() => {
     build: {
       sourcemap: false,
       minify: true,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (
+              id.includes('/node_modules/react/') ||
+              id.includes('/node_modules/react-dom/') ||
+              id.includes('/node_modules/scheduler/')
+            ) {
+              return 'react-vendor';
+            }
+            if (id.includes('/node_modules/three/')) {
+              return 'three-vendor';
+            }
+            if (
+              id.includes('/node_modules/docx/') ||
+              id.includes('/node_modules/jspdf/') ||
+              id.includes('/node_modules/jspdf-autotable/') ||
+              id.includes('/node_modules/html2canvas/') ||
+              id.includes('/node_modules/canvg/') ||
+              id.includes('/node_modules/fflate/') ||
+              id.includes('/node_modules/jszip/')
+            ) {
+              return 'docs-export';
+            }
+            if (
+              id.includes('/node_modules/motion/') ||
+              id.includes('/node_modules/framer-motion/')
+            ) {
+              return 'motion-vendor';
+            }
+            if (id.includes('/node_modules/@supabase/')) {
+              return 'supabase-vendor';
+            }
+            if (id.includes('/node_modules/lucide-react/')) {
+              return 'lucide-icons';
+            }
+            return undefined;
+          },
+        },
+      },
     },
     server: {
       host: '0.0.0.0',

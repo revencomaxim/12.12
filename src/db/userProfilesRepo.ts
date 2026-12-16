@@ -39,13 +39,28 @@ import {
   type CreatorMemoryStore,
 } from '../utils/creatorMemoryUtils.ts';
 
+import { setBoundedMapEntry } from '../utils/boundedMap.ts';
+import type { AuthRequest } from '../middleware/auth.ts';
+
 interface CachedProfileEntry {
   profile: CreatorProfile | null;
   expiresAt: number;
 }
 
 const PROFILE_CACHE_TTL_MS = 60_000;
+const PROFILE_CACHE_MAX_ENTRIES = 2_000;
 const profileCacheByUid = new Map<string, CachedProfileEntry>();
+
+function setCachedProfile(userUid: string, profile: CreatorProfile | null): void {
+  const now = Date.now();
+  setBoundedMapEntry(
+    profileCacheByUid,
+    userUid,
+    { profile, expiresAt: now + PROFILE_CACHE_TTL_MS },
+    PROFILE_CACHE_MAX_ENTRIES,
+    (entry) => entry.expiresAt <= now
+  );
+}
 
 function parseTimestamp(value: string | null | undefined): Date | null {
   if (!value) return null;
@@ -110,10 +125,7 @@ export async function getUserProfile(userUid: string): Promise<CreatorProfile | 
   try {
     if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
       const profile = await sbGetUserProfile(userUid);
-      profileCacheByUid.set(userUid, {
-        profile,
-        expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
-      });
+      setCachedProfile(userUid, profile);
       return profile;
     }
 
@@ -138,10 +150,7 @@ export async function getUserProfile(userUid: string): Promise<CreatorProfile | 
           displayName: rows[0].userDisplayName,
         })
       : null;
-    profileCacheByUid.set(userUid, {
-      profile,
-      expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
-    });
+    setCachedProfile(userUid, profile);
     return profile;
   } catch (error) {
     console.error('Database query failed in getUserProfile:', error);
@@ -157,10 +166,7 @@ export async function upsertUserProfile(
   if (!isCloudSqlConfigured() && isSupabaseStudioConfigured()) {
     try {
       const saved = await sbUpsertUserProfile(userUid, rawPayload, userMeta);
-      profileCacheByUid.set(userUid, {
-        profile: saved,
-        expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
-      });
+      setCachedProfile(userUid, saved);
       return saved;
     } catch (error) {
       console.error('Supabase studio upsert failed in upsertUserProfile:', error);
@@ -249,10 +255,7 @@ export async function upsertUserProfile(
       updatedAt: now.toISOString(),
     };
 
-    profileCacheByUid.set(userUid, {
-      profile: saved,
-      expiresAt: Date.now() + PROFILE_CACHE_TTL_MS,
-    });
+    setCachedProfile(userUid, saved);
 
     return saved;
   } catch (error) {
@@ -287,21 +290,42 @@ export async function resolveUserAIContext(req: Request): Promise<ResolvedCreato
   let aiContext: CompiledAIContext | null = null;
   let source: ResolvedCreatorAIContext['source'] = 'none';
 
-  const authHeader = req.header('authorization') || req.header('Authorization') || '';
-  if (authHeader.startsWith('Bearer ')) {
-    const token = authHeader.slice(7).trim();
-    if (token.length > 20) {
-      try {
-        const decoded = await verifySupabaseToken(token);
-        verifiedUid = decoded.uid;
-        const dbProfile = await getUserProfile(decoded.uid);
-        if (dbProfile?.aiContext && dbProfile.aiContext.nicheLabel) {
-          profile = dbProfile;
-          aiContext = dbProfile.aiContext;
-          source = 'database';
+  const authReq = req as AuthRequest;
+  const preVerifiedUid =
+    authReq.verifiedActor?.kind === 'supabase'
+      ? authReq.verifiedActor.uid || authReq.verifiedActor.id
+      : authReq.user?.uid || null;
+  const isVerifiedGuest = authReq.verifiedActor?.kind === 'guest';
+
+  if (preVerifiedUid) {
+    verifiedUid = preVerifiedUid;
+    try {
+      const dbProfile = await getUserProfile(preVerifiedUid);
+      if (dbProfile?.aiContext && dbProfile.aiContext.nicheLabel) {
+        profile = dbProfile;
+        aiContext = dbProfile.aiContext;
+        source = 'database';
+      }
+    } catch {
+      // Ignore profile read errors; fall through to header/body
+    }
+  } else if (!isVerifiedGuest) {
+    const authHeader = req.header('authorization') || req.header('Authorization') || '';
+    if (authHeader.startsWith('Bearer ')) {
+      const token = authHeader.slice(7).trim();
+      if (token.length > 20) {
+        try {
+          const decoded = await verifySupabaseToken(token);
+          verifiedUid = decoded.uid;
+          const dbProfile = await getUserProfile(decoded.uid);
+          if (dbProfile?.aiContext && dbProfile.aiContext.nicheLabel) {
+            profile = dbProfile;
+            aiContext = dbProfile.aiContext;
+            source = 'database';
+          }
+        } catch {
+          // Ignore invalid/expired token on non-auth-gated AI endpoints; fall through to header/body
         }
-      } catch {
-        // Ignore invalid/expired token on non-auth-gated AI endpoints; fall through to header/body
       }
     }
   }

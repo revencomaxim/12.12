@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { ensureDesignStudioFontsLoaded } from '../utils/onDemandFonts';
 import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
 import {
   ChevronLeft,
@@ -76,8 +77,11 @@ import {
   toggleDeckFavorite,
 } from '../utils/carouselFeaturesUtils';
 import { CarouselSlideFlowReorder } from './CarouselSlideFlowReorder';
-import { PhotoCarouselDesigner } from './PhotoCarouselDesigner';
 import type { CarouselFavoriteKind, CarouselFavorites } from '../utils/carouselFavoritesUtils';
+
+const PhotoCarouselDesigner = lazy(() =>
+  import('./PhotoCarouselDesigner').then((m) => ({ default: m.PhotoCarouselDesigner }))
+);
 
 interface CarouselStudioViewProps {
   decks: CarouselDeck[];
@@ -156,6 +160,9 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
   defaultCaptionListStyle = 'cinematic',
   savedCtas = [],
 }) => {
+  useEffect(() => {
+    ensureDesignStudioFontsLoaded();
+  }, []);
   const [internalWorkspaceMode, setInternalWorkspaceMode] = useState<'photo-designer' | 'script-planner'>(
     'photo-designer'
   );
@@ -1162,39 +1169,48 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
         {/* Full-Height Live Preview + Bottom Categorized Tool Dock */}
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
           {activeDeck ? (
-            <PhotoCarouselDesigner
-              deck={activeDeck}
-              onSaveDeck={onSaveDeck}
-              styleReferences={styleReferences}
-              onSaveStyleReference={onSaveStyleReference}
-              onDeleteStyleReference={onDeleteStyleReference}
-              activeStyle={activeStyle}
-              ultraEcoMode={ultraEcoMode}
-              onPhotoUploaded={onPhotoUploaded}
-              photoSyncVersion={photoSyncVersion}
-              imageSyncSummary={imageSyncSummary}
-              onSyncImagesNow={onSyncImagesNow}
-              isSyncingImages={isSyncingImages}
-              autoImageSyncEnabled={autoImageSyncEnabled}
-              initialBannerMessage={transferNotice}
-              carouselFavorites={carouselFavorites}
-              onToggleCarouselFavorite={onToggleCarouselFavorite}
-              workspaceMode={workspaceMode}
-              onChangeWorkspaceMode={setWorkspaceMode}
-              allDecks={decks}
-              onSelectDeck={(id) => {
-                onSelectDeck(id);
-                setActiveSlideIndex(0);
-              }}
-              onCreateNewDeck={handleCreateBlankDeck}
-              onAddToPipeline={onAddToPipeline}
-              onRunDirectorPolish={() => void handleRunCarouselDirectorPolish()}
-              isPolishingDeck={isPolishingDeck}
-              directorPolishPanel={directorPolishNode}
-              visualKit={visualKit}
-              defaultCta={defaultCta}
-              creatorHandle={resolvedCreatorHandle}
-            />
+            <Suspense
+              fallback={
+                <div className="flex-1 flex items-center justify-center bg-[#0B0E11] text-[#8D99A6] text-xs font-mono gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C]" />
+                  <span>Loading Carousel Designer...</span>
+                </div>
+              }
+            >
+              <PhotoCarouselDesigner
+                deck={activeDeck}
+                onSaveDeck={onSaveDeck}
+                styleReferences={styleReferences}
+                onSaveStyleReference={onSaveStyleReference}
+                onDeleteStyleReference={onDeleteStyleReference}
+                activeStyle={activeStyle}
+                ultraEcoMode={ultraEcoMode}
+                onPhotoUploaded={onPhotoUploaded}
+                photoSyncVersion={photoSyncVersion}
+                imageSyncSummary={imageSyncSummary}
+                onSyncImagesNow={onSyncImagesNow}
+                isSyncingImages={isSyncingImages}
+                autoImageSyncEnabled={autoImageSyncEnabled}
+                initialBannerMessage={transferNotice}
+                carouselFavorites={carouselFavorites}
+                onToggleCarouselFavorite={onToggleCarouselFavorite}
+                workspaceMode={workspaceMode}
+                onChangeWorkspaceMode={setWorkspaceMode}
+                allDecks={decks}
+                onSelectDeck={(id) => {
+                  onSelectDeck(id);
+                  setActiveSlideIndex(0);
+                }}
+                onCreateNewDeck={handleCreateBlankDeck}
+                onAddToPipeline={onAddToPipeline}
+                onRunDirectorPolish={() => void handleRunCarouselDirectorPolish()}
+                isPolishingDeck={isPolishingDeck}
+                directorPolishPanel={directorPolishNode}
+                visualKit={visualKit}
+                defaultCta={defaultCta}
+                creatorHandle={resolvedCreatorHandle}
+              />
+            </Suspense>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-6 gap-4">
               <div className="bg-[#0D1418] md:bg-[#0D1016]/88 md:backdrop-blur-xl border border-[#1C2A32] md:border-white/[0.08] rounded-lg md:rounded-3xl p-8 text-center space-y-4 max-w-sm md:shadow-[0_24px_64px_rgba(0,0,0,0.65)]">

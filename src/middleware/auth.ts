@@ -7,6 +7,7 @@ import {
 } from '../routes/guestAuthRoutes.ts';
 import { isVerifiedAdminUser } from '../services/aiProviderConfig.ts';
 import { getPersistentAiCache, setPersistentAiCache } from '../db/aiCacheRepo.ts';
+import { setBoundedMapEntry } from '../utils/boundedMap.ts';
 
 export interface VerifiedActor {
   kind: 'supabase' | 'guest';
@@ -26,6 +27,7 @@ const DEFAULT_DAILY_AI_QUOTA_GUEST = Number(process.env.DAILY_AI_QUOTA_GUEST) ||
 const DEFAULT_DAILY_BRIGHTDATA_QUOTA_USER = Number(process.env.DAILY_BRIGHTDATA_QUOTA_USER) || 60;
 const DEFAULT_DAILY_BRIGHTDATA_QUOTA_GUEST = Number(process.env.DAILY_BRIGHTDATA_QUOTA_GUEST) || 12;
 
+const IN_MEMORY_DAILY_QUOTA_MAX_ENTRIES = 5_000;
 const inMemoryDailyQuota = new Map<string, { count: number; expiresAt: number }>();
 
 /**
@@ -301,7 +303,13 @@ export async function checkAndIncrementDailyQuota(params: {
   }
 
   const nextCount = currentCount + 1;
-  inMemoryDailyQuota.set(cacheKey, { count: nextCount, expiresAt: nowMs + ttlMs });
+  setBoundedMapEntry(
+    inMemoryDailyQuota,
+    cacheKey,
+    { count: nextCount, expiresAt: nowMs + ttlMs },
+    IN_MEMORY_DAILY_QUOTA_MAX_ENTRIES,
+    (v) => v.expiresAt <= nowMs
+  );
 
   void setPersistentAiCache({
     cacheKey,

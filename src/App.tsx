@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AuthUser as User } from './types/auth';
 import { MotionConfig } from 'motion/react';
 import {
@@ -14,8 +14,6 @@ import {
   Keyboard,
 } from 'lucide-react';
 import type { ActiveTab } from './components/TopBar';
-import { QuickJumpModal } from './components/QuickJumpModal';
-import { SystemStatusView } from './components/SystemStatusView';
 import { ObsidianSelect } from './components/ObsidianSelect';
 import { isAdminUser } from './utils/adminAccess';
 import { WorkspaceShell } from './components/layout/WorkspaceShell';
@@ -31,7 +29,6 @@ import {
   type FirstVideoChecklistState,
 } from './utils/firstVideoChecklist';
 import { getLinkAnalysisStageLabel } from './utils/videoAnalyzerLinkUtils';
-import { ScriptBriefInterviewModal } from './components/ScriptBriefInterviewModal';
 import {
   mapGlobalReelToBriefInput,
   normalizeGeneratedScriptForStudio,
@@ -48,10 +45,7 @@ import {
   type WorkspaceSubTab,
   type WorkspaceSubTabMap,
 } from './components/layout/workspaceNavigation';
-import { SoundsLibraryView } from './components/SoundsLibraryView';
-import { SfxVaultView } from './components/SfxVaultView';
 import type { GlobalAudioTrackRow } from './utils/audioLibraryUtils';
-import { WorkspacePlanUsageView } from './components/WorkspacePlanUsageView';
 import {
   syncBrandIdentityToBrandProfile,
   type BrandIdentityProfile,
@@ -100,8 +94,6 @@ import {
   upsertScopedSavedStory,
   type PersistedQuickStorySequence,
 } from './utils/agentWorkspaceSnapshot';
-import { ChannelPerformanceView } from './components/ChannelPerformanceView';
-import { ScheduleFocusView } from './components/ScheduleFocusView';
 import {
   emitEcosystemEvent,
   getLinkedAssets,
@@ -129,9 +121,6 @@ import {
   reconcileScriptDeleteCascade,
   reconcileScriptRenameCascade,
 } from './utils/agentWriteGuard';
-import { SavedVaultHooksView } from './components/SavedVaultHooksView';
-import { ProfileVoiceDnaView } from './components/ProfileVoiceDnaView';
-import { ReelNativePlayerModal } from './components/ReelNativePlayerModal';
 import { MinimizedVideoDetailsHost } from './components/MinimizedVideoDetailsHost';
 import { clearMinimizedVideoDetails } from './utils/minimizedVideoDetailsStore';
 import { useSystemHealth } from './hooks/useSystemHealth';
@@ -148,7 +137,7 @@ import {
   writeAdvancedModePreference,
   type CopilotQuickModeId,
 } from './utils/todayHqUtils';
-import { VoiceToolExecutionResult } from './components/LiveVoicePanel';
+import type { VoiceToolExecutionResult } from './components/LiveVoicePanel';
 import {
   LiveToolCallPayload,
   sanitizeStudioTab,
@@ -211,13 +200,8 @@ import {
   stripAiBoardBlueprintThumbnailsForStorage,
   stripVideoAnalysisThumbnailsForStorage,
 } from './utils/blueprintThumbnailDb';
-import {
-  LandingPage,
-  type SelectedPlanPayload,
-} from './components/landing/LandingPage';
-import { OnboardingExperience } from './components/OnboardingExperience';
+import type { SelectedPlanPayload } from './components/landing/LandingPage';
 import type { GuidedConfirmedDnaPayload } from './components/OnboardingBrandGuidedFlow';
-import { InteractiveStudioTour } from './components/InteractiveStudioTour';
 import {
   buildNicheBrandProfile,
   buildNicheStarterScript,
@@ -239,16 +223,11 @@ import {
   stampProfileWithIdentity,
   type CalibrationUserIdentity,
 } from './utils/calibrationMemory';
-import { BrainstormView } from './components/BrainstormView';
 import type { BrainstormToolTab } from './utils/brainstormToolkitUtils';
-import { QuickIgStoriesModal } from './components/QuickIgStoriesModal';
-import { ImageNoteCaptureModal } from './components/ImageNoteCaptureModal';
 import type { ImageNoteModalInitialTarget } from './types/imageNotes';
-import { IdeaNotesView } from './components/IdeaNotesView';
-import {
-  QuickNoteCaptureModal,
-  type QuickNoteBoardRouteOptions,
-  type QuickNoteSavePayload,
+import type {
+  QuickNoteBoardRouteOptions,
+  QuickNoteSavePayload,
 } from './components/QuickNoteCaptureModal';
 import {
   buildCreatorNervousSystemContext,
@@ -277,22 +256,9 @@ import {
   computePulseSignals,
   dedupePulseReels,
 } from './utils/pulseAnalytics';
-import { ScriptStudioView } from './components/ScriptStudioView';
-import { StoryboardStudioView } from './components/StoryboardStudioView';
-import { VideoAnalyzerView, type AnalyzedLinkMetadata } from './components/VideoAnalyzerView';
+import type { AnalyzedLinkMetadata } from './components/VideoAnalyzerView';
 import type { AnalyzeScriptPerformanceInput } from './components/ScriptLearningAnalyzerSection';
-import { SoundLabView } from './components/SoundLabView';
-import { ReferenceVaultView } from './components/ReferenceVaultView';
-import { GoogleDocsView } from './components/GoogleDocsView';
-import { CarouselStudioView } from './components/CarouselStudioView';
-import { HomeDashboardView } from './components/HomeDashboardView';
-import {
-  ReelContextAttachModal,
-  type ReelContextAttachResult,
-} from './components/ReelContextAttachModal';
-import { FilmingModeModal } from './components/FilmingModeModal';
-import { PipelineBoardSection } from './components/PipelineBoardSection';
-import { StudioSettingsModal } from './components/StudioSettingsModal';
+import type { ReelContextAttachResult } from './components/ReelContextAttachModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import {
   BUILT_IN_STYLE_PROFILES,
@@ -549,21 +515,149 @@ import {
 import { getSupabaseAccessToken } from './lib/supabaseClient';
 import type { EmailRegisterOutcome } from './components/landing/AuthModal';
 import type { CarouselPhotoCloudRecord } from './types/script';
-import { AiBoardWorkspaceView } from './components/AiBoardWorkspaceView';
-import { AiBoardContentStudioView } from './components/AiBoardContentStudioView';
-import { AiBoardCopilotDrawer } from './components/AiBoardCopilotDrawer';
 import type { UpdatedBrainPreferencesPayload } from './constants/brainPreferences';
-import { AiSkillTrainerModal } from './components/AiSkillTrainerModal';
-import {
-  BoardImportModal,
-  type PendingBoardImportRequest,
-} from './components/BoardImportModal';
-import {
-  VaultHookBankView,
-  type QuickPickSubjectChip,
-} from './components/VaultHookBankView';
-import { InstagramDmInboxView } from './components/InstagramDmInboxView';
-import { ReelsResearchFeedView } from './components/ReelsResearchFeedView';
+import type { PendingBoardImportRequest } from './components/BoardImportModal';
+import type { QuickPickSubjectChip } from './components/VaultHookBankView';
+
+// Lazy-loaded heavy views & modals to keep initial entry bundle fast
+const LandingPage = lazy(() =>
+  import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const OnboardingExperience = lazy(() =>
+  import('./components/OnboardingExperience').then((m) => ({ default: m.OnboardingExperience }))
+);
+const InteractiveStudioTour = lazy(() =>
+  import('./components/InteractiveStudioTour').then((m) => ({ default: m.InteractiveStudioTour }))
+);
+const HomeDashboardView = lazy(() =>
+  import('./components/HomeDashboardView').then((m) => ({ default: m.HomeDashboardView }))
+);
+const ReelsResearchFeedView = lazy(() =>
+  import('./components/ReelsResearchFeedView').then((m) => ({ default: m.ReelsResearchFeedView }))
+);
+const ScriptStudioView = lazy(() =>
+  import('./components/ScriptStudioView').then((m) => ({ default: m.ScriptStudioView }))
+);
+const StoryboardStudioView = lazy(() =>
+  import('./components/StoryboardStudioView').then((m) => ({ default: m.StoryboardStudioView }))
+);
+const VideoAnalyzerView = lazy(() =>
+  import('./components/VideoAnalyzerView').then((m) => ({ default: m.VideoAnalyzerView }))
+);
+const CarouselStudioView = lazy(() =>
+  import('./components/CarouselStudioView').then((m) => ({ default: m.CarouselStudioView }))
+);
+const AiBoardWorkspaceView = lazy(() =>
+  import('./components/AiBoardWorkspaceView').then((m) => ({ default: m.AiBoardWorkspaceView }))
+);
+const AiBoardContentStudioView = lazy(() =>
+  import('./components/AiBoardContentStudioView').then((m) => ({ default: m.AiBoardContentStudioView }))
+);
+const AiBoardCopilotDrawer = lazy(() =>
+  import('./components/AiBoardCopilotDrawer').then((m) => ({ default: m.AiBoardCopilotDrawer }))
+);
+const SoundLabView = lazy(() =>
+  import('./components/SoundLabView').then((m) => ({ default: m.SoundLabView }))
+);
+const SoundsLibraryView = lazy(() =>
+  import('./components/SoundsLibraryView').then((m) => ({ default: m.SoundsLibraryView }))
+);
+const SfxVaultView = lazy(() =>
+  import('./components/SfxVaultView').then((m) => ({ default: m.SfxVaultView }))
+);
+const BrainstormView = lazy(() =>
+  import('./components/BrainstormView').then((m) => ({ default: m.BrainstormView }))
+);
+const IdeaNotesView = lazy(() =>
+  import('./components/IdeaNotesView').then((m) => ({ default: m.IdeaNotesView }))
+);
+const SavedVaultHooksView = lazy(() =>
+  import('./components/SavedVaultHooksView').then((m) => ({ default: m.SavedVaultHooksView }))
+);
+const VaultHookBankView = lazy(() =>
+  import('./components/VaultHookBankView').then((m) => ({ default: m.VaultHookBankView }))
+);
+const ReferenceVaultView = lazy(() =>
+  import('./components/ReferenceVaultView').then((m) => ({ default: m.ReferenceVaultView }))
+);
+const GoogleDocsView = lazy(() =>
+  import('./components/GoogleDocsView').then((m) => ({ default: m.GoogleDocsView }))
+);
+const ChannelPerformanceView = lazy(() =>
+  import('./components/ChannelPerformanceView').then((m) => ({ default: m.ChannelPerformanceView }))
+);
+const ScheduleFocusView = lazy(() =>
+  import('./components/ScheduleFocusView').then((m) => ({ default: m.ScheduleFocusView }))
+);
+const ProfileVoiceDnaView = lazy(() =>
+  import('./components/ProfileVoiceDnaView').then((m) => ({ default: m.ProfileVoiceDnaView }))
+);
+const SystemStatusView = lazy(() =>
+  import('./components/SystemStatusView').then((m) => ({ default: m.SystemStatusView }))
+);
+const WorkspacePlanUsageView = lazy(() =>
+  import('./components/WorkspacePlanUsageView').then((m) => ({ default: m.WorkspacePlanUsageView }))
+);
+const InstagramDmInboxView = lazy(() =>
+  import('./components/InstagramDmInboxView').then((m) => ({ default: m.InstagramDmInboxView }))
+);
+const PipelineBoardSection = lazy(() =>
+  import('./components/PipelineBoardSection').then((m) => ({ default: m.PipelineBoardSection }))
+);
+const StudioSettingsModal = lazy(() =>
+  import('./components/StudioSettingsModal').then((m) => ({ default: m.StudioSettingsModal }))
+);
+const FilmingModeModal = lazy(() =>
+  import('./components/FilmingModeModal').then((m) => ({ default: m.FilmingModeModal }))
+);
+const ScriptBriefInterviewModal = lazy(() =>
+  import('./components/ScriptBriefInterviewModal').then((m) => ({ default: m.ScriptBriefInterviewModal }))
+);
+const AiSkillTrainerModal = lazy(() =>
+  import('./components/AiSkillTrainerModal').then((m) => ({ default: m.AiSkillTrainerModal }))
+);
+const BoardImportModal = lazy(() =>
+  import('./components/BoardImportModal').then((m) => ({ default: m.BoardImportModal }))
+);
+const ReelContextAttachModal = lazy(() =>
+  import('./components/ReelContextAttachModal').then((m) => ({ default: m.ReelContextAttachModal }))
+);
+const ReelNativePlayerModal = lazy(() =>
+  import('./components/ReelNativePlayerModal').then((m) => ({ default: m.ReelNativePlayerModal }))
+);
+const QuickJumpModal = lazy(() =>
+  import('./components/QuickJumpModal').then((m) => ({ default: m.QuickJumpModal }))
+);
+const QuickIgStoriesModal = lazy(() =>
+  import('./components/QuickIgStoriesModal').then((m) => ({ default: m.QuickIgStoriesModal }))
+);
+const ImageNoteCaptureModal = lazy(() =>
+  import('./components/ImageNoteCaptureModal').then((m) => ({ default: m.ImageNoteCaptureModal }))
+);
+const QuickNoteCaptureModal = lazy(() =>
+  import('./components/QuickNoteCaptureModal').then((m) => ({ default: m.QuickNoteCaptureModal }))
+);
+
+const LazyViewFallback = () => (
+  <div className="min-h-[40vh] w-full flex items-center justify-center bg-[#0B0E11] text-[#8D99A6]">
+    <div className="inline-flex items-center gap-2 text-xs font-mono">
+      <Loader2 className="w-4 h-4 text-[#E89D3C] animate-spin" />
+      <span>Loading view...</span>
+    </div>
+  </div>
+);
+
+const LazyBootFallback = () => (
+  <div className="min-h-[100dvh] bg-[#070B0E] text-[#F1F5F6] flex flex-col items-center justify-center gap-4 px-6">
+    <div className="font-display text-3xl font-bold tracking-[0.03em]">
+      YouTu<span className="text-[#F28C28]">Max</span>
+    </div>
+    <div className="inline-flex items-center gap-2 text-xs font-mono text-[#7D939E]">
+      <Loader2 className="w-4 h-4 text-[#2BB3C0] animate-spin" />
+      <span>Loading YouTuMax...</span>
+    </div>
+  </div>
+);
 import {
   formatCompactMetric,
   formatEngagementPercent,
@@ -13262,10 +13356,12 @@ export default function App() {
 
   if (landingPreviewActive && (googleUser || guestSession || isAutostartPreview)) {
     return (
-      <LandingPage
-        isAuthenticated
-        onEnterWorkspace={exitLandingPreviewToWorkspace}
-      />
+      <Suspense fallback={<LazyBootFallback />}>
+        <LandingPage
+          isAuthenticated
+          onEnterWorkspace={exitLandingPreviewToWorkspace}
+        />
+      </Suspense>
     );
   }
 
@@ -13276,26 +13372,28 @@ export default function App() {
         ? buildStandaloneGoogleSignInUrl(window.location.href, false)
         : '?ytm_google_auth=signin');
     return (
-      <LandingPage
-        isSigningIn={isSigningIn}
-        authError={authError}
-        inIframePopupBlocked={Boolean(authErrorMeta?.inIframeBlocked)}
-        standaloneSignInUrl={standaloneSignInUrl}
-        guestNotice={guestNotice}
-        initialAuthOpen={initialAuthOpen}
-        initialSelectedPlan={initialSelectedPlan}
-        onClearAuthError={() => {
-          setAuthError(null);
-          setAuthErrorMeta(null);
-          setGuestNotice(null);
-        }}
-        onGoogleSignIn={() => handleGoogleSignIn(false)}
-        onGoogleSignInRedirect={() => handleGoogleSignInRedirect(false)}
-        onEmailSignIn={handleEmailSignIn}
-        onEmailRegister={handleEmailRegister}
-        onResetPassword={handleResetPassword}
-        onAuthSuccess={exitLandingPreviewToWorkspace}
-      />
+      <Suspense fallback={<LazyBootFallback />}>
+        <LandingPage
+          isSigningIn={isSigningIn}
+          authError={authError}
+          inIframePopupBlocked={Boolean(authErrorMeta?.inIframeBlocked)}
+          standaloneSignInUrl={standaloneSignInUrl}
+          guestNotice={guestNotice}
+          initialAuthOpen={initialAuthOpen}
+          initialSelectedPlan={initialSelectedPlan}
+          onClearAuthError={() => {
+            setAuthError(null);
+            setAuthErrorMeta(null);
+            setGuestNotice(null);
+          }}
+          onGoogleSignIn={() => handleGoogleSignIn(false)}
+          onGoogleSignInRedirect={() => handleGoogleSignInRedirect(false)}
+          onEmailSignIn={handleEmailSignIn}
+          onEmailRegister={handleEmailRegister}
+          onResetPassword={handleResetPassword}
+          onAuthSuccess={exitLandingPreviewToWorkspace}
+        />
+      </Suspense>
     );
   }
 
@@ -13340,16 +13438,18 @@ export default function App() {
 
   if (showOnboardingGate) {
     return (
-      <OnboardingExperience
-        initialProfile={creatorProfile}
-        activeProfileRecord={getActiveCreatorProfile(creatorProfiles)}
-        isRecalibrating={onboardingForceOpen && hasResolvedOnboarding(creatorProfile)}
-        startInBrandAutoDetect={onboardingAutoDetectMode}
-        isGuest={isGuestActive}
-        onComplete={handleCompleteOnboarding}
-        onSkip={handleSkipOnboarding}
-        onCancelRecalibrate={handleCancelRecalibrate}
-      />
+      <Suspense fallback={<LazyBootFallback />}>
+        <OnboardingExperience
+          initialProfile={creatorProfile}
+          activeProfileRecord={getActiveCreatorProfile(creatorProfiles)}
+          isRecalibrating={onboardingForceOpen && hasResolvedOnboarding(creatorProfile)}
+          startInBrandAutoDetect={onboardingAutoDetectMode}
+          isGuest={isGuestActive}
+          onComplete={handleCompleteOnboarding}
+          onSkip={handleSkipOnboarding}
+          onCancelRecalibrate={handleCancelRecalibrate}
+        />
+      </Suspense>
     );
   }
 
@@ -14510,33 +14610,36 @@ export default function App() {
           <>
             {discoverTopStrip}
             <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5">
-              <ReelsResearchFeedView
-                initialMode="feed"
-                enableMobileCardSnap
-                isAiDrawerOpen={mrCopilotOpen}
-                defaultNicheLabel={defaultNicheLabel}
-                userId={syncedUid || googleUser?.uid || 'local-user'}
-                activeProfileId={activeCreatorProfileRecord?.id || 'default'}
-                activeProfileHandle={activeCreatorProfileRecord?.instagramHandle}
-                activeProfileRadar={activeCreatorProfileRecord?.radarProfile}
-                secondaryNiches={activeRadarSecondaryNiches}
-                targetAudience={activeRadarTargetAudience}
-                nicheSignature={activeRadarNicheSignature}
-                contentOutputLanguage={activeRadarLanguage}
-                initialReelShortcode={focusedRadarReelShortcode}
-                onConsumeInitialReelShortcode={() => setFocusedRadarReelShortcode(null)}
-                initialSearchQuery={focusedRadarSearchQuery}
-                onConsumeInitialSearchQuery={() => setFocusedRadarSearchQuery(null)}
-                onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
-                onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
-                onSendReelToBoardAgent={handleSendReelToBoardAgent}
-                onAddReelToBoard={handleAddReelToBoard}
-                onAdaptInStudio={handleAdaptReelInStudio}
-              />
+              <Suspense fallback={<LazyViewFallback />}>
+                <ReelsResearchFeedView
+                  initialMode="feed"
+                  enableMobileCardSnap
+                  isAiDrawerOpen={mrCopilotOpen}
+                  defaultNicheLabel={defaultNicheLabel}
+                  userId={syncedUid || googleUser?.uid || 'local-user'}
+                  activeProfileId={activeCreatorProfileRecord?.id || 'default'}
+                  activeProfileHandle={activeCreatorProfileRecord?.instagramHandle}
+                  activeProfileRadar={activeCreatorProfileRecord?.radarProfile}
+                  secondaryNiches={activeRadarSecondaryNiches}
+                  targetAudience={activeRadarTargetAudience}
+                  nicheSignature={activeRadarNicheSignature}
+                  contentOutputLanguage={activeRadarLanguage}
+                  initialReelShortcode={focusedRadarReelShortcode}
+                  onConsumeInitialReelShortcode={() => setFocusedRadarReelShortcode(null)}
+                  initialSearchQuery={focusedRadarSearchQuery}
+                  onConsumeInitialSearchQuery={() => setFocusedRadarSearchQuery(null)}
+                  onDissectReelIntoScript={handleDissectGlobalReelIntoScript}
+                  onSendReelToVideoAnalyzer={handleSendReelToVideoAnalyzer}
+                  onSendReelToBoardAgent={handleSendReelToBoardAgent}
+                  onAddReelToBoard={handleAddReelToBoard}
+                  onAdaptInStudio={handleAdaptReelInStudio}
+                />
+              </Suspense>
             </div>
           </>
         }
       >
+        <Suspense fallback={<LazyViewFallback />}>
         {/* ============================================================
             01 DISCOVER · SOUNDS LIBRARY & SOUND LAB
             ============================================================ */}
@@ -15824,7 +15927,9 @@ export default function App() {
             />
           </div>
         )}
+        </Suspense>
       </WorkspaceShell>
+      <Suspense fallback={null}>
 
       <QuickNoteCaptureModal
         open={quickNoteOpen}
@@ -16347,6 +16452,7 @@ export default function App() {
           onComplete={handleCompleteDnaBridge}
         />
       )}
+      </Suspense>
       </>
     </OverlayProvider>
     </MotionConfig>

@@ -908,14 +908,19 @@ async function defaultLookupReferenceSignals(params: {
   // on a VideoRadar reel that hasn't been transcribed yet, pull its spoken transcript
   // (max 6.5s budget) so the AI analyzes the actual spoken video rather than caption-only metadata.
   if (!transcript && shortcode && supabase) {
+    const transcriptController = new AbortController();
     let transcriptTimer: ReturnType<typeof setTimeout> | null = null;
     try {
-      const hydrated = await Promise.race([
-        ensureReelTranscript(shortcode).catch(() => null),
-        new Promise<null>((resolve) => {
-          transcriptTimer = setTimeout(() => resolve(null), 6500);
-        }),
-      ]);
+      transcriptTimer = setTimeout(() => {
+        transcriptController.abort();
+      }, 6500);
+      const hydrated = await ensureReelTranscript(shortcode, {
+        signal: transcriptController.signal,
+        scrapeTimeoutMs: 6500,
+        scrapeMaxAttempts: 1,
+        skipKeyCooldownOnTimeout: true,
+        scrapeNoRetryOnTimeout: true,
+      }).catch(() => null);
       if (hydrated && typeof hydrated.transcript === 'string' && hydrated.transcript.trim()) {
         transcript = cleanText(hydrated.transcript, 4500);
       }
@@ -959,7 +964,9 @@ function isTrustedR2MediaUrl(rawUrl: string): boolean {
     if (host.endsWith('.r2.dev') || host.endsWith('.r2.cloudflarestorage.com')) {
       return true;
     }
-    const configuredR2 = String(process.env.R2_PUBLIC_URL || '').trim();
+    const configuredR2 = String(
+      process.env.R2_PUBLIC_BASE_URL || process.env.R2_PUBLIC_URL || ''
+    ).trim();
     if (configuredR2) {
       try {
         const r2Host = new URL(configuredR2).hostname.toLowerCase();
@@ -1987,7 +1994,7 @@ ${jsonShapeExample}`;
   const aiResult = await callAi({
     task: 'questions',
     prompt,
-    reasoningOverride: 'minimal',
+    reasoningOverride: 'low',
     maxOutputTokens: needsBlueprintExtraction ? 3400 : 2200,
     timeoutMs: BRIEF_QUESTIONS_BACKEND_TIMEOUT_MS,
   });

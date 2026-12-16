@@ -100,8 +100,11 @@ import {
   syncScrapeCreatorsKeysFromDoppler,
 } from '../../server/scrapeCreatorsPool.ts';
 
+import { setBoundedMapEntry } from '../utils/boundedMap.ts';
+
 const STREAM_RATE_WINDOW_MS = 60_000;
 const STREAM_RATE_MAX_PER_IP = 120;
+const STREAM_RATE_MAX_ENTRIES = 5_000;
 const streamRateByIp = new Map<string, { count: number; resetAt: number }>();
 
 function finalizeVideoRadarTimings(
@@ -155,7 +158,13 @@ function checkStreamRateLimit(ip: string): boolean {
   const now = Date.now();
   const entry = streamRateByIp.get(ip);
   if (!entry || entry.resetAt <= now) {
-    streamRateByIp.set(ip, { count: 1, resetAt: now + STREAM_RATE_WINDOW_MS });
+    setBoundedMapEntry(
+      streamRateByIp,
+      ip,
+      { count: 1, resetAt: now + STREAM_RATE_WINDOW_MS },
+      STREAM_RATE_MAX_ENTRIES,
+      (v) => v.resetAt <= now
+    );
     return true;
   }
   if (entry.count >= STREAM_RATE_MAX_PER_IP) return false;
@@ -374,7 +383,7 @@ export function createReelsFeedRouter() {
    */
   router.post(
     '/api/system/scrapecreators/sync-keys',
-    requireVerifiedUserOrGuest,
+    requireVerifiedAdmin,
     async (req: AuthRequest, res: Response) => {
       try {
         const resetExhausted =
@@ -427,7 +436,7 @@ export function createReelsFeedRouter() {
    */
   router.post(
     '/api/system/scrapecreators/check-keys',
-    requireVerifiedUserOrGuest,
+    requireVerifiedAdmin,
     async (_req: AuthRequest, res: Response) => {
       try {
         const result = await checkAllScrapeCreatorsKeys();
@@ -1120,16 +1129,34 @@ export function createReelsFeedRouter() {
           unknown
         >;
         const tab = parseFeedTab(body.tab, body.vaultOnly);
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim().slice(0, 80)
+            : 'default';
         const nicheLabel =
           typeof body.nicheLabel === 'string'
             ? body.nicheLabel.trim().slice(0, 120)
             : typeof body.niche === 'string'
               ? body.niche.trim().slice(0, 120)
               : undefined;
+        const primaryNiche =
+          typeof body.primaryNiche === 'string' && body.primaryNiche.trim()
+            ? body.primaryNiche.trim().slice(0, 120)
+            : undefined;
         const nicheKey =
           normalizeNicheKey(
-            typeof body.nicheKey === 'string' ? body.nicheKey : nicheLabel || ''
+            typeof body.nicheKey === 'string' ? body.nicheKey : nicheLabel || primaryNiche || ''
           ) || undefined;
+        const secondaryNiches = parseStringListParam(body.secondaryNiches, 6);
+        const targetAudience =
+          typeof body.targetAudience === 'string' && body.targetAudience.trim()
+            ? body.targetAudience.trim().slice(0, 300)
+            : undefined;
+        const dnaKeywords = parseStringListParam(body.dnaKeywords, 16);
+        const nicheSignature =
+          typeof body.nicheSignature === 'string' && body.nicheSignature.trim()
+            ? body.nicheSignature.trim().slice(0, 120)
+            : undefined;
         const channels = parseChannelsParam(body.channels);
         const page = parseOptionalNumber(body.page, { min: 1, max: 20 }) ?? 2;
         const minViews =
@@ -1150,20 +1177,22 @@ export function createReelsFeedRouter() {
             : null;
 
         const [targetLanguage, userProfile] = await Promise.all([
-          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId),
+          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId, profileId),
           userId ? getUserProfile(userId).catch(() => null) : Promise.resolve(null),
         ]);
         const creatorDna: CreatorDnaRadarInput | null =
-          userProfile || bodyDna
+          userProfile || bodyDna || primaryNiche || secondaryNiches?.length || dnaKeywords?.length
             ? {
                 primaryNiche:
                   bodyDna?.primaryNiche ||
+                  primaryNiche ||
                   nicheLabel ||
                   userProfile?.niche ||
                   userProfile?.aiContext?.nicheLabel ||
                   undefined,
                 secondaryNiches: [
                   ...(bodyDna?.secondaryNiches || []),
+                  ...(secondaryNiches || []),
                   ...(userProfile?.niches || []),
                   ...(userProfile?.aiContext?.selectedNiches || []),
                 ],
@@ -1208,6 +1237,7 @@ export function createReelsFeedRouter() {
                 gearFormat: bodyDna?.gearFormat || undefined,
                 targetAudience:
                   bodyDna?.targetAudience ||
+                  targetAudience ||
                   userProfile?.brandIdentity?.targetAudience ||
                   userProfile?.brandVoiceStyle?.targetAudience ||
                   undefined,
@@ -1215,7 +1245,7 @@ export function createReelsFeedRouter() {
                   bodyDna?.primaryGrowthObjective ||
                   userProfile?.primaryGrowthObjective ||
                   undefined,
-                interestTags: bodyDna?.interestTags || [],
+                interestTags: [...(bodyDna?.interestTags || []), ...(dnaKeywords || [])],
                 contentPillars: [
                   ...(bodyDna?.contentPillars || []),
                   ...(userProfile?.viralVideoInsights?.winningTopics || []),
@@ -1243,10 +1273,16 @@ export function createReelsFeedRouter() {
 
         const result = await loadMoreReelsFromApi({
           userId,
+          profileId,
           tab,
           perspective,
           videoFormat,
           creatorDna,
+          primaryNiche,
+          secondaryNiches,
+          targetAudience,
+          dnaKeywords,
+          nicheSignature,
           nicheKey,
           nicheLabel,
           channels,

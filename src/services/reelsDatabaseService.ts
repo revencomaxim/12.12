@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Type } from '@google/genai';
 import { executeRoutedGenerateContent, inspectAiProviderReadiness } from './aiRouter.ts';
+import { setBoundedMapEntry } from '../utils/boundedMap.ts';
 import {
   getR2Config,
   getR2TlsCircuitStatus,
@@ -362,12 +363,16 @@ export interface ReelsFeedQueryParams {
   limit?: number;
   offset?: number;
   maxDbRows?: number;
+  preloadedRadarProfile?: UserRadarProfileRow | null;
+  hasPreloadedRadarProfile?: boolean;
+  preloadedImpressionsByShortcode?: Map<string, ReelImpressionRecord>;
 }
 
 export interface ReelsServiceDependencies {
   supabase?: SupabaseClient | null;
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
   dnsLookup?: DnsLookupFn;
   mirrorImage?: typeof mirrorImageToR2;
   mirrorVideo?: typeof mirrorVideoToR2;
@@ -2362,6 +2367,7 @@ async function fetchScrapeCreatorsJson(
           Accept: 'application/json',
         },
         timeoutMs,
+        signal: deps?.signal,
         skipKeyCooldownOnTimeout: deps?.skipKeyCooldownOnTimeout,
         noRetryOnTimeout: deps?.scrapeNoRetryOnTimeout,
         env,
@@ -2828,7 +2834,7 @@ async function generateNicheKeywordsWithGemini(
   try {
     const routed = await executeRoutedGenerateContent({
       task: 'query-extract',
-      reasoningOverride: 'minimal',
+      reasoningOverride: 'low',
       params: {
         contents: `Given the creator niche "${cleanLabel}", return 3 concise Instagram Reels search queries (2-3 words each) that surface high-performing viral Reels in this niche, plus 4 short lowercase snake_case sub_tags.`,
         config: {
@@ -3270,6 +3276,8 @@ export interface HighViewDiscoveryBatchParams {
   freshPull?: boolean;
   dnaEnvelopeBlock?: string;
   targetLanguage?: string;
+  userId?: string | null;
+  profileId?: string | null;
 }
 
 export interface HighViewDiscoveryBatchResult {
@@ -3310,6 +3318,9 @@ export interface HighViewDiscoveryBatchResult {
 // ============================================================================
 
 const SERVER_SEEN_MEMORY_MAX_PER_USER = 1_500;
+const SERVER_SEEN_MEMORY_MAX_USERS = 2_000;
+const RECENT_QUERY_ENTROPY_MAX_ENTRIES = 2_000;
+const IMPRESSION_MEMORY_FALLBACK_MAX_ENTRIES = 5_000;
 const RECENT_QUERY_ENTROPY_TTL_MS = 30 * 60 * 1000;
 const SCRAPECREATORS_ROTATION_REGIONS = ['US', 'GB', 'CA', 'AU'] as const;
 
@@ -3346,7 +3357,13 @@ function getOrCreateUserSeenMemory(userKey: string, nowMs: number): Map<string, 
     return existing;
   }
   const fresh = new Map<string, number>();
-  serverSeenVideoMemory.set(userKey, fresh);
+  setBoundedMapEntry(
+    serverSeenVideoMemory,
+    userKey,
+    fresh,
+    SERVER_SEEN_MEMORY_MAX_USERS,
+    (bucket) => bucket.size === 0
+  );
   return fresh;
 }
 
@@ -3369,13 +3386,17 @@ function addCanonicalIdsToMemory(
   }
 }
 
-export async function loadUserSeenVideoIds(
+async function loadUserSeenVideoIdsWithImpressions(
   supabase: SupabaseClient,
   userId: string,
   clientExcludeIds?: readonly string[],
   nowMs = Date.now()
-): Promise<Set<string>> {
+): Promise<{
+  seenCanonicalSet: Set<string>;
+  impressionsMap: Map<string, ReelImpressionRecord>;
+}> {
   const canonicalSet = new Set<string>();
+  let resolvedImpressions = new Map<string, ReelImpressionRecord>();
   const cleanUserId = String(userId || '').trim() || 'guest';
 
   // 1. Merge client-supplied rolling excludeIds (up to 1,000 normalized IDs / URLs)
@@ -3439,6 +3460,7 @@ export async function loadUserSeenVideoIds(
     );
 
     const [seenRows, impressionsMap] = await Promise.all([seenTablePromise, impressionsPromise]);
+    resolvedImpressions = impressionsMap;
     for (const vid of seenRows) {
       const key = toCanonicalVideoIdKey(vid);
       if (key) canonicalSet.add(key);
@@ -3454,7 +3476,25 @@ export async function loadUserSeenVideoIds(
     addCanonicalIdsToMemory(cleanUserId, normalizedClient, nowMs);
   }
 
-  return canonicalSet;
+  return {
+    seenCanonicalSet: canonicalSet,
+    impressionsMap: resolvedImpressions,
+  };
+}
+
+export async function loadUserSeenVideoIds(
+  supabase: SupabaseClient,
+  userId: string,
+  clientExcludeIds?: readonly string[],
+  nowMs = Date.now()
+): Promise<Set<string>> {
+  const { seenCanonicalSet } = await loadUserSeenVideoIdsWithImpressions(
+    supabase,
+    userId,
+    clientExcludeIds,
+    nowMs
+  );
+  return seenCanonicalSet;
 }
 
 export function recordUserSeenVideoIds(
@@ -3482,17 +3522,22 @@ export function recordUserSeenVideoIds(
   // Always update in-memory store synchronously so immediate back-to-back refreshes have 0 duplicates
   addCanonicalIdsToMemory(cleanUserId, canonicalKeys, nowMs);
 
-  // Also seed impressionMemoryFallback synchronously
+  // Also seed impressionMemoryFallback synchronously (bounded)
   for (const code of rawShortcodes) {
     const memKey = `${cleanUserId}:${code}`;
     const prev = impressionMemoryFallback.get(memKey);
-    impressionMemoryFallback.set(memKey, {
-      user_id: cleanUserId,
-      shortcode: code,
-      seen_count: (prev?.seen_count ?? 0) + 1,
-      last_seen_at: nowIso,
-      interaction: prioritizeInteraction(prev?.interaction, 'viewed'),
-    });
+    setBoundedMapEntry(
+      impressionMemoryFallback,
+      memKey,
+      {
+        user_id: cleanUserId,
+        shortcode: code,
+        seen_count: (prev?.seen_count ?? 0) + 1,
+        last_seen_at: nowIso,
+        interaction: prioritizeInteraction(prev?.interaction, 'viewed'),
+      },
+      IMPRESSION_MEMORY_FALLBACK_MAX_ENTRIES
+    );
   }
 
   if (skipDbWrite || !cleanUserId || cleanUserId === 'guest' || rawShortcodes.length === 0) {
@@ -3561,7 +3606,13 @@ function advanceEntropyScope(
     refreshCount: 1,
     updatedAtMs: nowMs,
   };
-  recentQueryEntropyStore.set(scopeKey, fresh);
+  setBoundedMapEntry(
+    recentQueryEntropyStore,
+    scopeKey,
+    fresh,
+    RECENT_QUERY_ENTROPY_MAX_ENTRIES,
+    (entry) => nowMs - entry.updatedAtMs >= RECENT_QUERY_ENTROPY_TTL_MS
+  );
   return fresh;
 }
 
@@ -3742,37 +3793,7 @@ export async function runHighViewNicheDiscoveryBatch(
 
   const initDbStart = performance.now();
   const alreadyInNicheCodes = new Set<string>();
-  const [existingLog] = await Promise.all([
-    getNicheSyncLogWithMemory(supabase, nicheKey),
-    params.requireUnseenForNiche || params.excludeAllExistingDbShortcodes
-      ? (async () => {
-          try {
-            const { data: existingNicheRows } = await supabase
-              .from('global_reels')
-              .select('shortcode, niche_tags')
-              .limit(400);
-            for (const row of (existingNicheRows || []) as Array<
-              Pick<GlobalReelRow, 'shortcode' | 'niche_tags'>
-            >) {
-              if (params.excludeAllExistingDbShortcodes) {
-                const canonicalKey = toCanonicalVideoIdKey(row.shortcode);
-                if (canonicalKey) alreadyInNicheCodes.add(canonicalKey);
-                if (row.shortcode) alreadyInNicheCodes.add(row.shortcode);
-                continue;
-              }
-              const tags = Array.isArray(row.niche_tags)
-                ? row.niche_tags.map((t) => String(t || '').toLowerCase())
-                : [];
-              if (tags.includes(nicheKey.toLowerCase())) {
-                alreadyInNicheCodes.add(row.shortcode);
-              }
-            }
-          } catch {
-            // Non-fatal
-          }
-        })()
-      : Promise.resolve(),
-  ]);
+  const existingLog = await getNicheSyncLogWithMemory(supabase, nicheKey);
   dbMs += performance.now() - initDbStart;
 
   // Resolve base keywords & sub-tags deterministically (<1ms, ZERO blocking Vertex AI LLM calls on feed hot path)
@@ -5005,7 +5026,7 @@ export async function runHighViewNicheDiscoveryBatch(
   scrapeMs += performance.now() - scrapeStartPerf;
 
   // Final hard pre-upload gatekeeper check: guarantee 0 low-view or non-target-language/meme Reels ever reach R2 or global_reels
-  const qualifyingList = Array.from(qualifyingByCode.values()).filter((entry) => {
+  let qualifyingList = Array.from(qualifyingByCode.values()).filter((entry) => {
     const hasMissingViews = entry.parsed.views === null || entry.parsed.views === undefined;
     const allowMissingViewsPass =
       hasMissingViews &&
@@ -5075,7 +5096,30 @@ export async function runHighViewNicheDiscoveryBatch(
       existingByCode.set(r.shortcode, r);
     }
 
-    if (knownCreatorsMap.size > 0) {
+    // Targeted post-wave DB deduplication (replaces full 400-row pre-scan with exact `.in('shortcode', codes)` lookup)
+    if (params.excludeAllExistingDbShortcodes || params.requireUnseenForNiche) {
+      const targetNicheLower = nicheKey.toLowerCase();
+      qualifyingList = qualifyingList.filter((d) => {
+        const existingRow = existingByCode.get(d.parsed.shortcode);
+        if (!existingRow) return true;
+        if (params.excludeAllExistingDbShortcodes) {
+          excludedAlreadyInDbCount += 1;
+          filteredOutCount += 1;
+          return false;
+        }
+        const tags = Array.isArray(existingRow.niche_tags)
+          ? existingRow.niche_tags.map((t) => String(t || '').toLowerCase())
+          : [];
+        if (tags.includes(targetNicheLower)) {
+          excludedAlreadyInDbCount += 1;
+          filteredOutCount += 1;
+          return false;
+        }
+        return true;
+      });
+    }
+
+    if (qualifyingList.length > 0 && knownCreatorsMap.size > 0) {
       knownCreatorTagUpsertPromise = safeMergeUpsertCreators(
         supabase,
         Array.from(knownCreatorsMap.values()).map((c) => ({
@@ -5198,54 +5242,61 @@ export async function runHighViewNicheDiscoveryBatch(
       });
     classifyMs += performance.now() - classifyStart;
 
-    if (isLiveProductionRun) {
-      // Return merged reel cards immediately; persist via ONE single bulk `.upsert(rows)` asynchronously
-      savedReels = incomingReels.map((inc) => {
-        const mergedRow = mergeReelRow(existingByCode.get(inc.shortcode.trim()), inc, {
+    if (qualifyingList.length > 0) {
+      if (isLiveProductionRun) {
+        // Return merged reel cards immediately; persist via ONE single bulk `.upsert(rows)` asynchronously
+        savedReels = incomingReels.map((inc) => {
+          const mergedRow = mergeReelRow(existingByCode.get(inc.shortcode.trim()), inc, {
+            priorityNicheKey: nicheKey,
+            nowIso,
+          });
+          return {
+            ...mergedRow,
+            ...(inc.video_format ? { video_format: inc.video_format } : {}),
+            ...(inc.video_format_secondary
+              ? { video_format_secondary: inc.video_format_secondary }
+              : {}),
+            ...(!mergedRow.thumb_r2_url
+              ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(mergedRow.shortcode)}/thumb` }
+              : {}),
+          };
+        });
+        reelsBulkUpsertPromise = safeMergeUpsertReels(supabase, incomingReels, {
           priorityNicheKey: nicheKey,
           nowIso,
+          preloadedExistingByCode: existingByCode,
+        }).catch((err) => {
+          console.warn(
+            `[VideoRadar] Async bulk global_reels upsert warning for ${nicheKey}:`,
+            err instanceof Error ? err.message : err
+          );
         });
-        return {
-          ...mergedRow,
-          ...(inc.video_format ? { video_format: inc.video_format } : {}),
-          ...(inc.video_format_secondary
-            ? { video_format_secondary: inc.video_format_secondary }
-            : {}),
-          ...(!mergedRow.thumb_r2_url
-            ? { thumb_proxy_url: `/api/reels/${encodeURIComponent(mergedRow.shortcode)}/thumb` }
-            : {}),
-        };
-      });
-      reelsBulkUpsertPromise = safeMergeUpsertReels(supabase, incomingReels, {
-        priorityNicheKey: nicheKey,
-        nowIso,
-        preloadedExistingByCode: existingByCode,
-      }).catch((err) => {
-        console.warn(
-          `[VideoRadar] Async bulk global_reels upsert warning for ${nicheKey}:`,
-          err instanceof Error ? err.message : err
-        );
-      });
-    } else {
-      const writeDbStart = performance.now();
-      savedReels = await safeMergeUpsertReels(supabase, incomingReels, {
-        priorityNicheKey: nicheKey,
-        nowIso,
-        preloadedExistingByCode: existingByCode,
-      });
-      dbMs += performance.now() - writeDbStart;
+      } else {
+        const writeDbStart = performance.now();
+        savedReels = await safeMergeUpsertReels(supabase, incomingReels, {
+          priorityNicheKey: nicheKey,
+          nowIso,
+          preloadedExistingByCode: existingByCode,
+        });
+        dbMs += performance.now() - writeDbStart;
+      }
+
+      if (params.userId) {
+        invalidateForYouFeedCache({
+          userId: params.userId,
+          ...(params.profileId ? { profileId: params.profileId } : {}),
+        });
+      }
+
+      // Immediately enqueue non-blocking background R2 mirroring for EVERY newly batched Reel with a fresh video_url
+      enqueueFreshIngestedReelsForR2Mirror(
+        qualifyingList.map((d) => d.parsed),
+        savedReels,
+        supabase,
+        deps,
+        nowMs
+      );
     }
-
-    invalidateForYouFeedCache();
-
-    // Immediately enqueue non-blocking background R2 mirroring for EVERY newly batched Reel with a fresh video_url
-    enqueueFreshIngestedReelsForR2Mirror(
-      qualifyingList.map((d) => d.parsed),
-      savedReels,
-      supabase,
-      deps,
-      nowMs
-    );
   }
 
   // Carry over any remaining unsynced zero-view creator handles into snowballQueue for the next batch
@@ -8159,11 +8210,13 @@ export async function queryReelsFeed(
     ? await Promise.all([
         listUserTrackedHandles(userId, deps),
         listUserVaultShortcodes(userId, deps),
-        getUserRadarProfile(userId, deps, {
-          profileId,
-          expectedNicheKey: explicitNicheKey || normalizeNicheKey(primaryNicheInput),
-          expectedNicheSignature: resolvedNicheSignature || undefined,
-        }),
+        params.hasPreloadedRadarProfile
+          ? Promise.resolve(params.preloadedRadarProfile ?? null)
+          : getUserRadarProfile(userId, deps, {
+              profileId,
+              expectedNicheKey: explicitNicheKey || normalizeNicheKey(primaryNicheInput),
+              expectedNicheSignature: resolvedNicheSignature || undefined,
+            }),
       ])
     : [[], new Map<string, string>(), null];
   dbMs += performance.now() - userDbStart;
@@ -8217,146 +8270,11 @@ export async function queryReelsFeed(
     new Set([canonicalNicheKey, ...secondaryNicheKeys].filter(Boolean))
   ).slice(0, 4);
 
-  if (logKeysToQuery.length > 0 || (isForYouPerspective && dnaKeywordHints.length > 0)) {
-    let logSubTags: string[] = [];
-    if (canonicalNicheKey) {
-      try {
-        const { data: logRaw } = await supabase
-          .from('niche_sync_log')
-          .select('*')
-          .eq('niche_key', canonicalNicheKey)
-          .maybeSingle();
-        const log = logRaw as NicheSyncLogRow | null;
-        if (log) {
-          logSubTags = Array.isArray(log.sub_tags) ? log.sub_tags : [];
-          nicheFallbackKeywords = Array.isArray(log.generated_keywords)
-            ? log.generated_keywords
-            : [];
-        }
-      } catch {
-        // Ignore if niche_sync_log doesn't exist yet
-      }
-    }
-    if (secondaryNicheKeys.length > 0) {
-      try {
-        const { data: secLogsRaw } = await supabase
-          .from('niche_sync_log')
-          .select('*')
-          .in('niche_key', secondaryNicheKeys.slice(0, 3));
-        if (Array.isArray(secLogsRaw)) {
-          for (const entry of secLogsRaw as NicheSyncLogRow[]) {
-            if (Array.isArray(entry.sub_tags)) logSubTags.push(...entry.sub_tags);
-            if (Array.isArray(entry.generated_keywords)) {
-              nicheFallbackKeywords.push(...entry.generated_keywords);
-            }
-          }
-        }
-      } catch {
-        // Ignore if secondary logs don't exist yet
-      }
-    }
-    nicheMatchTags = buildExpandedRadarMatchTags(
-      canonicalNicheKey || secondaryNicheKeys[0] || '',
-      [
-        ...secondaryNichesClean,
-        ...secondaryNicheKeys,
-        ...profileInterestTags,
-        ...logSubTags,
-        ...dnaKeywordHints,
-      ]
-    );
-  }
-
-  // Fetch creators list (annotate with is_tracked and display_name)
-  const creatorsDbStart = performance.now();
-  const { data: creatorsData } = await supabase
-    .from('global_creators')
-    .select('*')
-    .order('last_synced_at', { ascending: false, nullsFirst: false })
-    .limit(100);
-  dbMs += performance.now() - creatorsDbStart;
-
-  const creators: GlobalCreatorRow[] = ((creatorsData || []) as GlobalCreatorRow[]).map((c) => ({
-    ...c,
-    display_name: c.display_name || c.full_name || c.handle,
-    full_name: c.full_name || c.display_name || c.handle,
-    is_tracked: userTrackedSet.has(c.handle.toLowerCase()),
-  }));
-
-  // Early short-circuits if user has 0 tracked channels or 0 vault saves on those scoped tabs
-  if (effectiveTab === 'tracked' && userId && userTrackedHandles.length === 0) {
-    const totalMs = Math.round(performance.now() - feedStartPerf);
-    return {
-      reels: [],
-      totalMatchingCount: 0,
-      total_matching: 0,
-      offset,
-      hasMoreInDb: false,
-      has_more_local: false,
-      nextOffset: 0,
-      unseen_remaining: 0,
-      creators,
-      trackedHandles: [],
-      backgroundRefreshedShortcodes: [],
-      backgroundRepairedThumbShortcodes: [],
-      timings: {
-        cacheMs: totalMs,
-        searchMs: 0,
-        filterMs: 0,
-        enrichMs: 0,
-        scrapeMs: 0,
-        classifyMs: 0,
-        dbMs: Math.round(dbMs),
-        totalMs,
-        mode: 'cache_instant',
-        wavesRun: 0,
-        parallelCalls: 0,
-      },
-    };
-  }
-
   const vaultShortcodes = Array.from(userVaultMap.keys());
-  if (effectiveTab === 'vault' && userId && vaultShortcodes.length === 0) {
-    // Fall back gracefully to legacy `vault_saved = true` column if user_vault_reels is empty/unprovisioned
-    const vaultDbStart = performance.now();
-    const { data: legacyVaultData, error: legacyErr } = await supabase
-      .from('global_reels')
-      .select('*')
-      .eq('vault_saved', true)
-      .order('updated_at', { ascending: false, nullsFirst: false })
-      .limit(limit);
-    dbMs += performance.now() - vaultDbStart;
-    if (legacyErr || !legacyVaultData || legacyVaultData.length === 0) {
-      const totalMs = Math.round(performance.now() - feedStartPerf);
-      return {
-        reels: [],
-        totalMatchingCount: 0,
-        total_matching: 0,
-        offset,
-        hasMoreInDb: false,
-        has_more_local: false,
-        nextOffset: 0,
-        unseen_remaining: 0,
-        creators,
-        trackedHandles: userTrackedHandles,
-        backgroundRefreshedShortcodes: [],
-        backgroundRepairedThumbShortcodes: [],
-        timings: {
-          cacheMs: totalMs,
-          searchMs: 0,
-          filterMs: 0,
-          enrichMs: 0,
-          scrapeMs: 0,
-          classifyMs: 0,
-          dbMs: Math.round(dbMs),
-          totalMs,
-          mode: 'cache_instant',
-          wavesRun: 0,
-          parallelCalls: 0,
-        },
-      };
-    }
-  }
+  const isTrackedEmptyShortCircuit =
+    effectiveTab === 'tracked' && Boolean(userId) && userTrackedHandles.length === 0;
+  const isVaultEmptyCheck =
+    effectiveTab === 'vault' && Boolean(userId) && vaultShortcodes.length === 0;
 
   const maxDbRowsCap =
     typeof params.maxDbRows === 'number' && Number.isFinite(params.maxDbRows) && params.maxDbRows > 0
@@ -8457,9 +8375,149 @@ export async function queryReelsFeed(
   };
 
   const useLegacyVaultFallback = effectiveTab === 'vault' && vaultShortcodes.length === 0;
-  const reelsDbStart = performance.now();
-  let { data: reelsData, error: reelsErr } = await buildQuery(useLegacyVaultFallback);
-  dbMs += performance.now() - reelsDbStart;
+
+  // Parallelize niche_sync_log (single .in query), global_creators, and global_reels in ONE round-trip
+  const feedBatchDbStart = performance.now();
+  const [syncLogsRows, creatorsQueryRes, preloadedReelsRes] = await Promise.all([
+    logKeysToQuery.length > 0
+      ? (async () => {
+          try {
+            const { data } = await supabase
+              .from('niche_sync_log')
+              .select('*')
+              .in('niche_key', logKeysToQuery);
+            return Array.isArray(data) ? (data as NicheSyncLogRow[]) : [];
+          } catch {
+            return [] as NicheSyncLogRow[];
+          }
+        })()
+      : Promise.resolve([] as NicheSyncLogRow[]),
+    supabase
+      .from('global_creators')
+      .select('*')
+      .order('last_synced_at', { ascending: false, nullsFirst: false })
+      .limit(100),
+    isTrackedEmptyShortCircuit || isVaultEmptyCheck
+      ? Promise.resolve(null)
+      : buildQuery(useLegacyVaultFallback),
+  ]);
+  dbMs += performance.now() - feedBatchDbStart;
+
+  if (logKeysToQuery.length > 0 || (isForYouPerspective && dnaKeywordHints.length > 0)) {
+    const logSubTags: string[] = [];
+    for (const entry of syncLogsRows) {
+      if (Array.isArray(entry.sub_tags)) logSubTags.push(...entry.sub_tags);
+      if (Array.isArray(entry.generated_keywords)) {
+        nicheFallbackKeywords.push(...entry.generated_keywords);
+      }
+    }
+    nicheMatchTags = buildExpandedRadarMatchTags(
+      canonicalNicheKey || secondaryNicheKeys[0] || '',
+      [
+        ...secondaryNichesClean,
+        ...secondaryNicheKeys,
+        ...profileInterestTags,
+        ...logSubTags,
+        ...dnaKeywordHints,
+      ]
+    );
+  }
+
+  const creatorsData = creatorsQueryRes.data;
+
+  const creators: GlobalCreatorRow[] = ((creatorsData || []) as GlobalCreatorRow[]).map((c) => ({
+    ...c,
+    display_name: c.display_name || c.full_name || c.handle,
+    full_name: c.full_name || c.display_name || c.handle,
+    is_tracked: userTrackedSet.has(c.handle.toLowerCase()),
+  }));
+
+  // Early short-circuits if user has 0 tracked channels or 0 vault saves on those scoped tabs
+  if (isTrackedEmptyShortCircuit) {
+    const totalMs = Math.round(performance.now() - feedStartPerf);
+    return {
+      reels: [],
+      totalMatchingCount: 0,
+      total_matching: 0,
+      offset,
+      hasMoreInDb: false,
+      has_more_local: false,
+      nextOffset: 0,
+      unseen_remaining: 0,
+      creators,
+      trackedHandles: [],
+      backgroundRefreshedShortcodes: [],
+      backgroundRepairedThumbShortcodes: [],
+      timings: {
+        cacheMs: totalMs,
+        searchMs: 0,
+        filterMs: 0,
+        enrichMs: 0,
+        scrapeMs: 0,
+        classifyMs: 0,
+        dbMs: Math.round(dbMs),
+        totalMs,
+        mode: 'cache_instant',
+        wavesRun: 0,
+        parallelCalls: 0,
+      },
+    };
+  }
+
+  if (isVaultEmptyCheck) {
+    // Fall back gracefully to legacy `vault_saved = true` column if user_vault_reels is empty/unprovisioned
+    const vaultDbStart = performance.now();
+    const { data: legacyVaultData, error: legacyErr } = await supabase
+      .from('global_reels')
+      .select('*')
+      .eq('vault_saved', true)
+      .order('updated_at', { ascending: false, nullsFirst: false })
+      .limit(limit);
+    dbMs += performance.now() - vaultDbStart;
+    if (legacyErr || !legacyVaultData || legacyVaultData.length === 0) {
+      const totalMs = Math.round(performance.now() - feedStartPerf);
+      return {
+        reels: [],
+        totalMatchingCount: 0,
+        total_matching: 0,
+        offset,
+        hasMoreInDb: false,
+        has_more_local: false,
+        nextOffset: 0,
+        unseen_remaining: 0,
+        creators,
+        trackedHandles: userTrackedHandles,
+        backgroundRefreshedShortcodes: [],
+        backgroundRepairedThumbShortcodes: [],
+        timings: {
+          cacheMs: totalMs,
+          searchMs: 0,
+          filterMs: 0,
+          enrichMs: 0,
+          scrapeMs: 0,
+          classifyMs: 0,
+          dbMs: Math.round(dbMs),
+          totalMs,
+          mode: 'cache_instant',
+          wavesRun: 0,
+          parallelCalls: 0,
+        },
+      };
+    }
+  }
+
+  let reelsData: unknown[] | null = null;
+  let reelsErr: { message?: string } | null = null;
+  if (preloadedReelsRes) {
+    reelsData = preloadedReelsRes.data as unknown[] | null;
+    reelsErr = preloadedReelsRes.error as { message?: string } | null;
+  } else {
+    const reelsDbStart = performance.now();
+    const fallbackRes = await buildQuery(useLegacyVaultFallback);
+    dbMs += performance.now() - reelsDbStart;
+    reelsData = fallbackRes.data as unknown[] | null;
+    reelsErr = fallbackRes.error as { message?: string } | null;
+  }
   if (
     reelsErr &&
     useLegacyVaultFallback &&
@@ -8636,13 +8694,15 @@ export async function queryReelsFeed(
   let unseenRemaining = reels.length;
 
   if (effectiveTab !== 'vault') {
-    const impressionsByShortcode = userId
-      ? await listUserReelImpressions(
-          supabase,
-          userId,
-          reels.map((r) => r.shortcode)
-        )
-      : new Map<string, ReelImpressionRecord>();
+    const impressionsByShortcode = params.preloadedImpressionsByShortcode
+      ? params.preloadedImpressionsByShortcode
+      : userId
+        ? await listUserReelImpressions(
+            supabase,
+            userId,
+            reels.map((r) => r.shortcode)
+          )
+        : new Map<string, ReelImpressionRecord>();
 
     if (impressionsByShortcode.size > 0) {
       reels = reels.filter((r) => impressionsByShortcode.get(r.shortcode)?.interaction !== 'skipped');
@@ -9047,17 +9107,21 @@ export async function ensureReelTranscript(
     }
   }
 
-  if (existing && transcriptText) {
-    const [updated] = await safeMergeUpsertReels(
-      supabase,
-      [{ shortcode, transcript: transcriptText, updated_at: nowIso }],
-      { nowIso }
-    );
-    return {
-      transcript: transcriptText,
-      cached: false,
-      reel: updated,
-    };
+  if (transcriptText) {
+    try {
+      const [updated] = await safeMergeUpsertReels(
+        supabase,
+        [{ shortcode, permalink, transcript: transcriptText, updated_at: nowIso }],
+        { nowIso }
+      );
+      return {
+        transcript: transcriptText,
+        cached: false,
+        reel: updated ?? existing,
+      };
+    } catch {
+      // Non-fatal: still return freshly fetched transcript even if persistence fails
+    }
   }
 
   return {
@@ -9190,14 +9254,18 @@ export async function fetchFreshFirstVideoRadarFeed(
     VIDEO_RADAR_SEEN_MAX_IDS
   );
 
-  // Phase A: Resolve radar profile + persistent seen ID set in parallel (~10-20ms)
+  // Phase A: Resolve radar profile + persistent seen ID set (plus impressions) in parallel (~10-20ms)
   const prepStartPerf = performance.now();
-  const [profile, seenCanonicalSet] = await Promise.all([
+  const [profile, seenAndImpressions] = await Promise.all([
     userId && userId !== 'guest'
-      ? getUserRadarProfile(userId, deps).catch(() => null)
+      ? getUserRadarProfile(userId, deps, {
+          profileId: params.profileId || undefined,
+          expectedNicheSignature: params.nicheSignature || undefined,
+        }).catch(() => null)
       : Promise.resolve(null),
-    loadUserSeenVideoIds(supabase, userId, mergedRawExcludeIds, nowMs),
+    loadUserSeenVideoIdsWithImpressions(supabase, userId, mergedRawExcludeIds, nowMs),
   ]);
+  const { seenCanonicalSet, impressionsMap: preloadedImpressionsByShortcode } = seenAndImpressions;
 
   const rawNicheLabel = String(
     params.nicheLabel || params.primaryNiche || params.nicheKey || ''
@@ -9257,6 +9325,9 @@ export async function fetchFreshFirstVideoRadarFeed(
           allowBackgroundUnseenRotation: false,
           limit: 30,
           maxDbRows: 80,
+          preloadedRadarProfile: profile,
+          hasPreloadedRadarProfile: true,
+          preloadedImpressionsByShortcode,
         },
         deps
       );
@@ -9332,6 +9403,8 @@ export async function fetchFreshFirstVideoRadarFeed(
           updateScoutTimestamp: false,
           page: rawPage,
           targetLanguage: effectiveTargetLanguage,
+          userId,
+          profileId: params.profileId || undefined,
         },
         deps
       );
@@ -9442,8 +9515,8 @@ export async function fetchFreshFirstVideoRadarFeed(
     dbRecycledUsed = uniqueUnseenDb.slice(0, clampedDbCount);
     finalReels = interleaveFreshLiveFirst(freshLiveUsed, dbRecycledUsed);
     firstSlotSource = 'live_new';
-  } else if (isKeysExhausted) {
-    // GRACEFUL FALLBACK ONLY WHEN ALL SCRAPECREATORS KEYS ARE GENUINELY EXHAUSTED
+  } else if (isKeysExhausted || isRateLimited || liveKeyError) {
+    // GRACEFUL DB FALLBACK WHEN ALL SCRAPECREATORS KEYS ARE EXHAUSTED, RATE-LIMITED (429), OR UNCONFIGURED
     if (uniqueUnseenDb.length === 0 && liveKeyError) {
       throw liveKeyError;
     }
@@ -9451,14 +9524,7 @@ export async function fetchFreshFirstVideoRadarFeed(
     finalReels = [...dbRecycledUsed];
     firstSlotSource = 'db_fallback';
   } else {
-    // Keys are NOT exhausted, yet live returned 0 (e.g. rate-limited or strict filter returned 0)
-    if (uniqueUnseenDb.length === 0 && liveKeyError) {
-      throw liveKeyError;
-    }
-    if (liveKeyError instanceof ScrapeCreatorsNotConfiguredError && uniqueUnseenDb.length === 0) {
-      throw liveKeyError;
-    }
-    // Never exceed 20% DB cap when keys are active (0 live => 0 DB recycled)
+    // Keys are active & healthy, yet strict live filter returned 0 — never exceed 20% DB cap
     finalReels = [];
     firstSlotSource = 'db_fallback';
   }
@@ -9572,10 +9638,16 @@ export async function fetchFreshFirstVideoRadarFeed(
 export async function loadMoreReelsFromApi(
   params: {
     userId?: string | null;
+    profileId?: string | null;
     tab?: ReelsFeedTab;
     perspective?: 'discover' | 'for_you';
     videoFormat?: VideoRadarFormatFilter;
     creatorDna?: CreatorDnaRadarInput | null;
+    primaryNiche?: string | null;
+    secondaryNiches?: string[];
+    targetAudience?: string | null;
+    dnaKeywords?: string[];
+    nicheSignature?: string | null;
     nicheKey?: string | null;
     nicheLabel?: string | null;
     channels?: string[];
@@ -9664,7 +9736,10 @@ export async function loadMoreReelsFromApi(
     ? params.excludeShortcodes.map((c) => String(c || '').trim()).filter(Boolean)
     : [];
 
-  const lockKey = `${effectiveTab}:${effectivePerspective}:${selectedFormat}:${explicitNicheKey || 'global'}:${explicitChannels.join(',')}:${rawPage}:${effectiveMinViews}:${params.freshPull ? `fresh:${Date.now()}` : `excl:${excludeShortcodesList.length}`}`;
+  const lockUserId = String(params.userId || '').trim() || 'guest';
+  const lockProfileId = String(params.profileId || '').trim() || 'default';
+  const lockLanguage = normalizeTargetLanguage(params.targetLanguage);
+  const lockKey = `${lockUserId}:${lockProfileId}:${lockLanguage}:${effectiveTab}:${effectivePerspective}:${selectedFormat}:${explicitNicheKey || 'global'}:${explicitChannels.join(',')}:${rawPage}:${effectiveMinViews}:${params.freshPull ? `fresh:${Date.now()}` : `excl:${excludeShortcodesList.length}`}`;
   const existingInFlight = params.freshPull ? undefined : inFlightLoadMore.get(lockKey);
   if (existingInFlight) {
     return existingInFlight as Promise<{
@@ -9992,9 +10067,15 @@ export async function loadMoreReelsFromApi(
       return await fetchFreshFirstVideoRadarFeed(
         {
           userId,
+          profileId: params.profileId || undefined,
           perspective: params.perspective,
           videoFormat: selectedFormat,
           creatorDna: params.creatorDna,
+          primaryNiche: params.primaryNiche || undefined,
+          secondaryNiches: params.secondaryNiches,
+          targetAudience: params.targetAudience || undefined,
+          dnaKeywords: params.dnaKeywords,
+          nicheSignature: params.nicheSignature || undefined,
           nicheKey: explicitNicheKey || undefined,
           nicheLabel: rawNicheLabel || undefined,
           minViews: effectiveMinViews,
@@ -11622,7 +11703,12 @@ export async function recordReelImpressions(
       last_seen_at: nowIso,
       interaction: prioritizeInteraction(prev?.interaction, item.interaction),
     };
-    impressionMemoryFallback.set(`${cleanUserId}:${item.shortcode}`, nextRecord);
+    setBoundedMapEntry(
+      impressionMemoryFallback,
+      `${cleanUserId}:${item.shortcode}`,
+      nextRecord,
+      IMPRESSION_MEMORY_FALLBACK_MAX_ENTRIES
+    );
     return nextRecord;
   });
 

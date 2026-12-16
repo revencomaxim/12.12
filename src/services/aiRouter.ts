@@ -4,6 +4,7 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { GeminiKeyPool, parseGeminiApiKeyPool } from '../utils/aiCostOptimization.ts';
 import { getDopplerSecret } from '../../server/loadDoppler.ts';
 import { registerAiCacheRoutingProfileResolver } from '../db/aiCacheRepo.ts';
+import { setBoundedMapEntry, touchBoundedMapEntry } from '../utils/boundedMap.ts';
 
 export const TIER_1_HEAVY_MODEL = 'gemini-4-hydrogen' as const;
 export const TIER_2_CREATIVE_MODEL = 'gemini-3.8-flash' as const;
@@ -1368,6 +1369,8 @@ export interface ExecuteRoutedGenerateContentOptions {
   cooldownTracker?: ModelCooldownTracker;
   backoffDelayMs?: number;
   nowFn?: () => number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
   /** Internal guard to prevent recursive cross-provider failover loops. */
   disableCrossProviderFailover?: boolean;
   /** Optional custom SDK invoke hook for deterministic unit testing without network calls. */
@@ -1633,7 +1636,15 @@ function getRuntimeSharedKeyPool(): GeminiKeyPool {
   return sharedKeyPool;
 }
 
+const SDK_CLIENT_CACHE_MAX_ENTRIES = 100;
 const sdkClientCache = new Map<string, GoogleGenAI>();
+
+const DEFAULT_INTERACTIVE_AI_TIMEOUT_MS = 30_000;
+const DEFAULT_HEAVY_AI_TIMEOUT_MS = 60_000;
+
+function resolveDefaultAiTimeoutMs(tier: AiRouterTier): number {
+  return tier === 'heavy' ? DEFAULT_HEAVY_AI_TIMEOUT_MS : DEFAULT_INTERACTIVE_AI_TIMEOUT_MS;
+}
 
 export function normalizeAiProviderMode(raw: unknown): AiProviderMode | null {
   if (typeof raw !== 'string') return null;
@@ -1650,7 +1661,7 @@ export function getAiProviderDefaultFromEnv(
   const explicit = normalizeAiProviderMode(env.AI_PROVIDER_DEFAULT);
   if (explicit) return explicit;
   const readiness = inspectAiProviderReadiness(env);
-  if (!readiness.aiStudio.ready && readiness.vertexAi.ready) {
+  if (readiness.vertexAi.ready) {
     return 'vertex_ai';
   }
   return 'ai_studio';
@@ -1965,10 +1976,10 @@ export function buildGenAIClientConfig(options: GetGenAIClientOptions = {}): Bui
 
 export function getGenAIClient(options: GetGenAIClientOptions = {}): GoogleGenAI {
   const built = buildGenAIClientConfig(options);
-  let client = sdkClientCache.get(built.cacheKey);
+  let client = touchBoundedMapEntry(sdkClientCache, built.cacheKey);
   if (!client) {
     client = new GoogleGenAI(built.sdkOptions as any);
-    sdkClientCache.set(built.cacheKey, client);
+    setBoundedMapEntry(sdkClientCache, built.cacheKey, client, SDK_CLIENT_CACHE_MAX_ENTRIES);
   }
   return client;
 }
@@ -2259,20 +2270,67 @@ export async function executeRoutedGenerateContent<T = any>(
         }
       }
 
+      const effectiveTimeoutMs =
+        typeof options.timeoutMs === 'number' &&
+        Number.isFinite(options.timeoutMs) &&
+        options.timeoutMs > 0
+          ? Math.max(1_000, Math.round(options.timeoutMs))
+          : resolveDefaultAiTimeoutMs(route.tier);
+      const attemptController = new AbortController();
+      const callerSignal = options.signal;
+      let timedOut = false;
+      const onCallerAbort = () => {
+        attemptController.abort(callerSignal?.reason);
+      };
+      if (callerSignal) {
+        if (callerSignal.aborted) {
+          attemptController.abort(callerSignal.reason);
+        } else {
+          callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+        }
+      }
+      let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+      const timeoutError = new Error(
+        `AI request timed out after ${Math.max(1, Math.round(effectiveTimeoutMs / 1000))}s.`
+      );
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutHandle = setTimeout(() => {
+          timedOut = true;
+          attemptController.abort(timeoutError);
+          reject(timeoutError);
+        }, effectiveTimeoutMs);
+      });
+
+      const attemptParams: Record<string, any> = {
+        ...cleanParams,
+        config: {
+          ...(cleanParams.config || {}),
+          abortSignal: attemptController.signal,
+        },
+      };
+
       try {
-        const response = options.invokeModelFn
-          ? await options.invokeModelFn({
+        if (callerSignal?.aborted) {
+          throw callerSignal.reason instanceof Error
+            ? callerSignal.reason
+            : new Error('AI request aborted by caller.');
+        }
+
+        const sdkPromise = options.invokeModelFn
+          ? options.invokeModelFn({
               provider: effectiveProvider,
               apiKey,
               model: step.model,
               thinkingLevel: step.thinkingLevel,
-              requestParams: cleanParams,
+              requestParams: attemptParams,
             })
-          : await getGenAIClient({
+          : getGenAIClient({
               provider: effectiveProvider,
               location: vertexLocation,
               apiKey: effectiveProvider === 'ai_studio' ? apiKey : undefined,
-            }).models.generateContent(cleanParams as any);
+            }).models.generateContent(attemptParams as any);
+
+        const response = await Promise.race([sdkPromise, timeoutPromise]);
 
         recordAiRouterUsage({
           keyScope,
@@ -2294,10 +2352,18 @@ export async function executeRoutedGenerateContent<T = any>(
           usedByok,
         };
       } catch (err) {
-        const diag = formatAdminDiagnosticError(err);
-        const upstreamInfo = extractUpstreamErrorInfo(err);
+        const effectiveErr = timedOut ? timeoutError : err;
+        if (callerSignal?.aborted && !timedOut) {
+          throw effectiveErr instanceof Error
+            ? effectiveErr
+            : new Error(String(effectiveErr || 'AI request aborted.'));
+        }
+        const diag = formatAdminDiagnosticError(effectiveErr);
+        const upstreamInfo = extractUpstreamErrorInfo(effectiveErr);
         const enrichedErr =
-          err instanceof Error ? err : new Error(String(err || 'AI request failed.'));
+          effectiveErr instanceof Error
+            ? effectiveErr
+            : new Error(String(effectiveErr || 'AI request failed.'));
         (enrichedErr as unknown as Record<string, unknown>).__aiDiagnostic = {
           status: diag.code,
           model: step.model,
@@ -2370,6 +2436,9 @@ export async function executeRoutedGenerateContent<T = any>(
           continue;
         }
         break;
+      } finally {
+        if (timeoutHandle !== null) clearTimeout(timeoutHandle);
+        if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
       }
     }
   }
@@ -2794,6 +2863,7 @@ export interface SafeStructuredCallOptions<T> {
   highDetailVideo?: boolean;
   maxOutputTokens?: number;
   timeoutMs?: number;
+  signal?: AbortSignal;
   skipCreatorContext?: boolean;
   throwOnQuotaOrAuthError?: boolean;
   cooldownTracker?: ModelCooldownTracker;
@@ -2913,11 +2983,39 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
       ? Math.max(1000, Math.round(options.timeoutMs))
       : 0;
   const deadlineMs = timeoutMs > 0 ? Date.now() + timeoutMs : 0;
+  const deadlineController = new AbortController();
+  const callerSignal = options.signal;
+  const onCallerAbort = () => {
+    deadlineController.abort(callerSignal?.reason);
+  };
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      deadlineController.abort(callerSignal.reason);
+    } else {
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+  }
+  let deadlineTimerId: ReturnType<typeof setTimeout> | null = null;
+  if (timeoutMs > 0) {
+    deadlineTimerId = setTimeout(() => {
+      deadlineController.abort(
+        new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`)
+      );
+    }, timeoutMs);
+  }
+
+  const remainingTimeoutMs = (): number | undefined => {
+    if (!deadlineMs) return undefined;
+    return Math.max(1_000, deadlineMs - Date.now());
+  };
 
   const raceWithDeadline = async <R>(promise: Promise<R>): Promise<R> => {
     if (!deadlineMs) return promise;
     const remainingMs = deadlineMs - Date.now();
     if (remainingMs <= 0) {
+      deadlineController.abort(
+        new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`)
+      );
       throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`);
     }
     let timerId: ReturnType<typeof setTimeout> | null = null;
@@ -2926,7 +3024,11 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
         promise,
         new Promise<never>((_, reject) => {
           timerId = setTimeout(() => {
-            reject(new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`));
+            const timeoutErr = new Error(
+              `Request timed out after ${Math.round(timeoutMs / 1000)}s.`
+            );
+            deadlineController.abort(timeoutErr);
+            reject(timeoutErr);
           }, remainingMs);
         }),
       ]);
@@ -2935,6 +3037,7 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
     }
   };
 
+  try {
   try {
     const routed = await raceWithDeadline(
       executeRoutedGenerateContent({
@@ -2948,6 +3051,8 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
         highDetailVideo: options.highDetailVideo,
         cooldownTracker: options.cooldownTracker,
         backoffDelayMs: options.backoffDelayMs,
+        timeoutMs: remainingTimeoutMs(),
+        signal: deadlineController.signal,
         invokeModelFn: options.invokeModelFn,
         params: {
           contents: options.contents,
@@ -3043,6 +3148,8 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
         byokApiKey: effectiveByok,
         cooldownTracker: options.cooldownTracker,
         backoffDelayMs: options.backoffDelayMs,
+        timeoutMs: remainingTimeoutMs(),
+        signal: deadlineController.signal,
         invokeModelFn: options.invokeModelFn,
         params: {
           contents: repairPrompt,
@@ -3116,6 +3223,10 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
       failureReason: combinedReason,
       retryable: true,
     };
+  }
+  } finally {
+    if (deadlineTimerId !== null) clearTimeout(deadlineTimerId);
+    if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
   }
 }
 

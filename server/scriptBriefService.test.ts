@@ -1091,7 +1091,7 @@ test('generateBriefQuestions uses fast minimal thinking without nested responseS
 
   assert.equal(capturedBrainCreatorDna?.primaryNiche, 'Specialty Coffee');
   assert.equal(capturedCallArgs.task, 'questions');
-  assert.equal(capturedCallArgs.reasoningOverride, 'minimal');
+  assert.equal(capturedCallArgs.reasoningOverride, 'low');
   assert.equal(
     capturedCallArgs.responseSchema,
     undefined,

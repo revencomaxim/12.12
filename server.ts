@@ -1592,7 +1592,17 @@ async function createServer() {
       !req.path.startsWith('/api/auth') &&
       !req.path.startsWith('/api/video/upload-chunk') &&
       !req.path.startsWith('/api/google/') &&
-      !req.path.startsWith('/api/docs/');
+      !req.path.startsWith('/api/docs/') &&
+      req.path !== '/api/reels' &&
+      !req.path.startsWith('/api/reels/') &&
+      req.path !== '/api/sfx' &&
+      !req.path.startsWith('/api/sfx/') &&
+      req.path !== '/api/image-notes' &&
+      !req.path.startsWith('/api/image-notes/') &&
+      req.path !== '/api/board-items' &&
+      !req.path.startsWith('/api/board-items/') &&
+      req.path !== '/api/timeline-items' &&
+      !req.path.startsWith('/api/timeline-items/');
 
     const runWithContexts = (resolvedCreatorCtx?: ResolvedCreatorAIContext) => {
       aiRouterContextStorage.run(
@@ -15176,7 +15186,6 @@ Return structured JSON with:
         return res.status(400).json({ error: 'Voice note audio payload is empty or too short.' });
       }
       const safeMime = normalizeAudioMimeType(typeof mimeType === 'string' ? mimeType : '');
-      const ai = getGenAIClient();
       const contents = {
         parts: [
           {
@@ -15191,13 +15200,12 @@ Return structured JSON with:
         ],
       };
 
-      const resp = await ai.models.generateContent({
-        model: TIER_3_UTILITY_MODEL,
-        __aiTask: 'transcribe',
-        contents,
-      } as any);
-      const transcript = (resp.text ?? '').trim();
-      return res.json({ transcript, model: TIER_3_UTILITY_MODEL });
+      const routed = await executeRoutedGenerateContent({
+        task: 'transcribe',
+        params: { contents },
+      });
+      const transcript = (routed.response?.text ?? '').trim();
+      return res.json({ transcript, model: routed.modelUsed });
     } catch (err) {
       const { status, message, retryAfterSeconds, code } = formatErrorMessage(err);
       if (retryAfterSeconds) res.setHeader('Retry-After', String(retryAfterSeconds));

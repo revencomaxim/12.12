@@ -71,7 +71,7 @@ test('scriptToPlainText formats all blueprint sections without markdown clutter'
 });
 
 test('generateScriptPdfBlob outputs a valid non-empty PDF binary', async () => {
-  const blob = generateScriptPdfBlob(SAMPLE_SCRIPT);
+  const blob = await generateScriptPdfBlob(SAMPLE_SCRIPT);
   assert.ok(blob.size > 1500, `Expected PDF blob > 1500 bytes, got ${blob.size}`);
   const header = new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()).slice(0, 5));
   assert.equal(header, '%PDF-');
