@@ -98,8 +98,8 @@ import {
 import {
   computeSlidingCardWindow,
   resolveVideoRadarColumnCount,
-  VideoRadarTabCoordinator,
-  type VideoRadarPerspective,
+  VideoRadarScopeCoordinator,
+  type VideoRadarScope,
 } from '../utils/videoRadarFeedState';
 
 const FEED_PAGE_SIZE = 16;
@@ -268,7 +268,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [activeTab, setActiveTab] = useState<ReelsFeedTabOption>(
     initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all'
   );
-  const [feedPerspective, setFeedPerspective] = useState<'discover' | 'for_you'>('discover');
+  const [radarScope, setRadarScope] = useState<VideoRadarScope>('my_niche');
   const [activeNicheLabel, setActiveNicheLabel] = useState<string>('');
   const [savedTopics, setSavedTopics] = useState<SavedRadarTopic[]>(() =>
     loadSavedTopics(userId, activeProfileId)
@@ -375,6 +375,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [trackedHandles, setTrackedHandles] = useState<string[]>([]);
   const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
   const [isAdaptingNiche, setIsAdaptingNiche] = useState<boolean>(false);
+  const [coldStartSeeding, setColdStartSeeding] = useState<boolean>(false);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [liveFetchError, setLiveFetchError] = useState<{
     kind: 'exhausted' | 'rate_limited' | 'error';
@@ -453,8 +454,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     allowAutoLive: boolean;
     livePage: number;
   } | null>(null);
-  const tabCoordinatorRef = useRef<VideoRadarTabCoordinator<GlobalReelItem>>(
-    new VideoRadarTabCoordinator<GlobalReelItem>('discover')
+  const scopeCoordinatorRef = useRef<VideoRadarScopeCoordinator<GlobalReelItem>>(
+    new VideoRadarScopeCoordinator<GlobalReelItem>('my_niche')
   );
   const feedAbortControllerRef = useRef<AbortController | null>(null);
   const loadMoreAbortControllerRef = useRef<AbortController | null>(null);
@@ -462,11 +463,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const radarStatusRequestIdRef = useRef<number>(0);
   const searchAbortControllerRef = useRef<AbortController | null>(null);
   const searchRequestIdRef = useRef<number>(0);
-  const activePerspectiveRef = useRef<VideoRadarPerspective>(feedPerspective);
-  activePerspectiveRef.current = feedPerspective;
+  const activeScopeRef = useRef<VideoRadarScope>(radarScope);
+  activeScopeRef.current = radarScope;
   const radarNicheLabelRef = useRef<string>(radarStatus?.nicheLabel || '');
   radarNicheLabelRef.current = radarStatus?.nicheLabel || '';
-  const skipNextAutoFetchPerspectiveRef = useRef<VideoRadarPerspective | null>(null);
+  const skipNextAutoFetchScopeRef = useRef<VideoRadarScope | null>(null);
   const universalQueryRef = useRef<string>(universalQuery);
   universalQueryRef.current = universalQuery;
   const activeSearchQueryRef = useRef<string | null>(activeSearchQuery);
@@ -486,6 +487,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const gridContainerRef = useRef<HTMLDivElement | null>(null);
   const failedThumbCodesRef = useRef<Set<string>>(new Set());
   const viewedSentRef = useRef<Set<string>>(new Set());
+  const pendingSeenIdsRef = useRef<Set<string>>(new Set());
+  const sentSeenIdsRef = useRef<Set<string>>(new Set());
   const pendingImpressionsRef = useRef<Map<string, ReelInteractionType>>(new Map());
   const dwellTimersRef = useRef<Map<string, number>>(new Map());
   const cardRefsMap = useRef<Map<string, HTMLElement>>(new Map());
@@ -518,7 +521,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }, [
     activeMode,
     activeTab,
-    feedPerspective,
+    radarScope,
+    selectedFormat,
     sortBy,
     activeSearchQuery,
     activeNicheLabel,
@@ -692,7 +696,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     lastProfileScopeRef.current = nextScope;
     lastNicheSignatureRef.current = activeNicheSignature;
 
-    tabCoordinatorRef.current.invalidateAll();
+    scopeCoordinatorRef.current.invalidateAll();
     feedAbortControllerRef.current?.abort();
     loadMoreAbortControllerRef.current?.abort();
     searchAbortControllerRef.current?.abort();
@@ -703,7 +707,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     inFlightFeedRef.current = null;
     lastCompletedFeedRef.current = null;
     isLoadingMoreRef.current = false;
-    skipNextAutoFetchPerspectiveRef.current = null;
+    skipNextAutoFetchScopeRef.current = null;
 
     reelsRef.current = [];
     setReels([]);
@@ -715,6 +719,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     setUnseenRemaining(null);
     setPlayingReelId(null);
     setRadarStatus(null);
+    setColdStartSeeding(false);
     setFeedError(null);
     setLiveFetchError(null);
     setMatchedCreators([]);
@@ -730,14 +735,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setTrainedShortcodes({});
       setTrainingShortcodes({});
       setSelectedChannels([]);
+      viewedSentRef.current.clear();
+      pendingSeenIdsRef.current.clear();
+      sentSeenIdsRef.current.clear();
     }
 
     setNicheScoutInput(canonicalProfileNiche);
-    setActiveNicheLabel((prev) =>
-      feedPerspective === 'for_you' ? canonicalProfileNiche : prev ? canonicalProfileNiche : ''
-    );
+    setActiveNicheLabel(canonicalProfileNiche);
     setSessionSeed(Math.random().toString(36).slice(2, 10));
-  }, [userId, activeProfileId, activeNicheSignature, canonicalProfileNiche, feedPerspective]);
+  }, [userId, activeProfileId, activeNicheSignature, canonicalProfileNiche]);
 
   // Hydrate personal-trained Reel shortcodes for the active (userId, activeProfileId)
   useEffect(() => {
@@ -795,11 +801,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     if (preferred) {
       upsertSavedTopic(preferred);
       setNicheScoutInput(preferred);
-      if (feedPerspective === 'for_you') {
-        setActiveNicheLabel(preferred);
-      }
+      setActiveNicheLabel((prev) => prev || preferred);
     }
-  }, [canonicalProfileNiche, feedPerspective, upsertSavedTopic]);
+  }, [canonicalProfileNiche, upsertSavedTopic]);
 
   const fetchRadarStatus = useCallback(async (): Promise<UserRadarStatusPayload | null> => {
     const statusReqId = ++radarStatusRequestIdRef.current;
@@ -847,29 +851,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         qs.set('username', canonicalProfileHandle);
       }
       if (activeTab === 'all') {
-        qs.set('perspective', feedPerspective);
-        if (feedPerspective === 'discover' && !activeNicheLabel.trim()) {
-          qs.set('includeAllNiches', 'true');
+        qs.set('scope', radarScope);
+        const hintTerms = Array.from(
+          new Set(
+            [activeNicheLabel.trim(), ...canonicalProfileKeywords].filter(Boolean)
+          )
+        );
+        if (hintTerms.length > 0) {
+          qs.set('dnaKeywords', hintTerms.join(','));
         }
-        if (feedPerspective === 'for_you') {
-          const hintTerms = Array.from(
-            new Set(
-              [
-                activeNicheLabel.trim(),
-                ...canonicalProfileKeywords,
-              ].filter(Boolean)
-            )
-          );
-          if (hintTerms.length > 0) {
-            qs.set('dnaKeywords', hintTerms.join(','));
-          }
-        }
-      }
-      if (activeTab === 'all') {
-        const targetNicheForKey =
-          feedPerspective === 'for_you'
-            ? activeNicheLabel.trim() || canonicalProfileNiche
-            : activeNicheLabel.trim();
+        const targetNicheForKey = activeNicheLabel.trim() || canonicalProfileNiche;
         if (targetNicheForKey) {
           const canonicalKey = normalizeNicheKey(targetNicheForKey);
           if (canonicalKey) qs.set('nicheKey', canonicalKey);
@@ -911,7 +902,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       normalizedTargetAudience,
       canonicalProfileHandle,
       canonicalProfileKeywords,
-      feedPerspective,
+      radarScope,
       activeNicheLabel,
       selectedChannels,
       selectedFormat,
@@ -940,6 +931,37 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     []
   );
 
+  const queueSeenVideoIds = useCallback((shortcodes: string[]) => {
+    for (const raw of shortcodes) {
+      const code = String(raw || '').trim();
+      if (!code || sentSeenIdsRef.current.has(code)) continue;
+      pendingSeenIdsRef.current.add(code);
+    }
+  }, []);
+
+  const flushSeenVideoIds = useCallback(async () => {
+    if (pendingSeenIdsRef.current.size === 0) return;
+    const batch = Array.from(pendingSeenIdsRef.current).slice(0, 200);
+    for (const id of batch) {
+      pendingSeenIdsRef.current.delete(id);
+      sentSeenIdsRef.current.add(id);
+    }
+    try {
+      await aiFetch('/api/reels/seen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoIds: batch }),
+        keepalive: true,
+      });
+    } catch {
+      // Non-fatal: restore unsent IDs for next flush
+      for (const id of batch) {
+        sentSeenIdsRef.current.delete(id);
+        pendingSeenIdsRef.current.add(id);
+      }
+    }
+  }, []);
+
   const flushImpressions = useCallback(async () => {
     if (pendingImpressionsRef.current.size === 0) return;
     const items = Array.from(pendingImpressionsRef.current.entries()).map(
@@ -964,7 +986,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   useEffect(() => {
     const intervalId = window.setInterval(() => {
       void flushImpressions();
-    }, 3000);
+      void flushSeenVideoIds();
+    }, 2000);
     return () => {
       window.clearInterval(intervalId);
       for (const timer of dwellTimersRef.current.values()) {
@@ -972,26 +995,32 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
       dwellTimersRef.current.clear();
       void flushImpressions();
+      void flushSeenVideoIds();
     };
-  }, [flushImpressions]);
+  }, [flushImpressions, flushSeenVideoIds]);
 
   const openReelModal = useCallback(
     (reel: GlobalReelItem) => {
       setPlayingReelId(null);
       setActiveReel(reel);
+      recordClientSeenVideoIds(userId, [reel.shortcode]);
+      queueSeenVideoIds([reel.shortcode]);
       queueImpression(reel.shortcode, 'played');
       void flushImpressions();
+      void flushSeenVideoIds();
     },
-    [queueImpression, flushImpressions]
+    [userId, queueSeenVideoIds, queueImpression, flushImpressions, flushSeenVideoIds]
   );
 
   const handleStartInlinePlay = useCallback(
     (e: React.MouseEvent, reel: GlobalReelItem) => {
       e.stopPropagation();
       setPlayingReelId(reel.shortcode);
+      recordClientSeenVideoIds(userId, [reel.shortcode]);
+      queueSeenVideoIds([reel.shortcode]);
       queueImpression(reel.shortcode, 'played');
     },
-    [queueImpression]
+    [userId, queueSeenVideoIds, queueImpression]
   );
 
   const [loadedBatches, setLoadedBatches] = useState<LoadedFeedBatch[]>([]);
@@ -1002,7 +1031,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       [
         activeMode,
         activeTab,
-        feedPerspective,
+        radarScope,
         selectedFormat,
         activeProfileId || 'default',
         activeNicheSignature || '',
@@ -1015,7 +1044,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     [
       activeMode,
       activeTab,
-      feedPerspective,
+      radarScope,
       selectedFormat,
       activeProfileId,
       activeNicheSignature,
@@ -1030,22 +1059,21 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const activePrefetchViewKeyRef = useRef<string>(activePrefetchViewKey);
   activePrefetchViewKeyRef.current = activePrefetchViewKey;
 
-  const buildTabFilterKey = useCallback(
+  const buildScopeFilterKey = useCallback(
     (
-      perspective: VideoRadarPerspective,
-      overrides?: { nicheLabel?: string; sort?: ReelsFeedSortOption }
+      _scope: VideoRadarScope,
+      overrides?: { nicheLabel?: string; sort?: ReelsFeedSortOption; format?: VideoRadarFormatFilter }
     ) => {
       const effectiveSort = overrides?.sort ?? sortBy;
+      const effectiveFmt = overrides?.format ?? selectedFormat;
       const effectiveNiche =
         overrides?.nicheLabel !== undefined
           ? overrides.nicheLabel.trim()
-          : perspective === 'for_you'
-            ? (activeNicheLabel.trim() || canonicalProfileNiche)
-            : activeNicheLabel.trim();
+          : activeNicheLabel.trim() || canonicalProfileNiche;
       return [
         activeProfileId || 'default',
         activeNicheSignature || '',
-        selectedFormat,
+        effectiveFmt,
         effectiveSort,
         minViews,
         maxViews,
@@ -1084,31 +1112,45 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   const prefetchParamsRef = useRef({
     activeTab,
-    feedPerspective,
+    radarScope,
     selectedFormat,
+    activeProfileId,
+    activeNicheSignature,
     activeNicheLabel,
     canonicalProfileNiche,
+    normalizedSecondaryNiches,
+    normalizedTargetAudience,
+    canonicalProfileKeywords,
     radarNicheLabel: radarStatus?.nicheLabel || '',
     defaultNicheLabel,
     minViews,
+    sortBy,
     sessionSeed,
     effectiveTargetLanguage,
     userId,
     queueImpression,
+    queueSeenVideoIds,
   });
   prefetchParamsRef.current = {
     activeTab,
-    feedPerspective,
+    radarScope,
     selectedFormat,
+    activeProfileId,
+    activeNicheSignature,
     activeNicheLabel,
     canonicalProfileNiche,
+    normalizedSecondaryNiches,
+    normalizedTargetAudience,
+    canonicalProfileKeywords,
     radarNicheLabel: radarStatus?.nicheLabel || '',
     defaultNicheLabel,
     minViews,
+    sortBy,
     sessionSeed,
     effectiveTargetLanguage,
     userId,
     queueImpression,
+    queueSeenVideoIds,
   };
 
   if (!prefetchControllerRef.current) {
@@ -1139,12 +1181,21 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           signal,
           body: JSON.stringify({
             tab: ctx.activeTab,
-            perspective: ctx.feedPerspective,
+            scope: ctx.radarScope,
             format: ctx.selectedFormat,
-            nicheLabel: effectiveNiche,
-            nicheKey: normalizeNicheKey(effectiveNiche),
+            profileId: ctx.activeProfileId || 'default',
+            nicheSignature: ctx.activeNicheSignature || undefined,
+            nicheLabel: effectiveNiche || undefined,
+            nicheKey: normalizeNicheKey(effectiveNiche) || undefined,
+            primaryNiche: ctx.canonicalProfileNiche || effectiveNiche || undefined,
+            secondaryNiches:
+              ctx.normalizedSecondaryNiches.length > 0 ? ctx.normalizedSecondaryNiches : undefined,
+            targetAudience: ctx.normalizedTargetAudience || undefined,
+            dnaKeywords:
+              ctx.canonicalProfileKeywords.length > 0 ? ctx.canonicalProfileKeywords : undefined,
             page,
-            batchSize: 12,
+            batchSize: 10,
+            sort: ctx.sortBy,
             minViews: parseNumericMinViews(ctx.minViews),
             excludeIds: mergedExcludeIds,
             excludeShortcodes: mergedExcludeIds,
@@ -1217,14 +1268,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         };
       },
       onBatchReady: ({ viewKey, batch, newReels, result }) => {
-        // Strictly reject late batch commits if the user already switched perspective/tab/filter
         if (viewKey !== activePrefetchViewKeyRef.current) return;
         const ctx = prefetchParamsRef.current;
         if (newReels.length > 0) {
-          recordClientSeenVideoIds(
-            ctx.userId,
-            newReels.map((r) => r.shortcode)
-          );
+          const codes = newReels.map((r) => r.shortcode);
+          recordClientSeenVideoIds(ctx.userId, codes);
+          ctx.queueSeenVideoIds(codes);
           for (const r of newReels) {
             if (!viewedSentRef.current.has(r.shortcode)) {
               viewedSentRef.current.add(r.shortcode);
@@ -1236,8 +1285,6 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           const actuallyAdded = merged.length - prevSet.size;
           reelsRef.current = merged;
           setReels(merged);
-          // Sliding-window virtualization bounds mounted DOM cards automatically; do NOT
-          // force-mount every prefetched reel into the DOM here.
           setNewShortcodes((prev) => {
             const next = { ...prev };
             for (const r of newReels) next[r.shortcode] = true;
@@ -1248,7 +1295,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             setNextDbOffset((prev) => prev + actuallyAdded);
           }
           const snapBatches = prefetchControllerRef.current?.getSnapshot().batches ?? [];
-          tabCoordinatorRef.current.saveBucketSnapshot(ctx.feedPerspective, {
+          scopeCoordinatorRef.current.saveBucketSnapshot(ctx.radarScope, {
             reels: merged,
             canFetchMoreLive: Boolean(result.hasMore) && !result.keysExhausted,
             livePage: typeof result.nextPage === 'number' ? result.nextPage : undefined,
@@ -1275,10 +1322,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const fetchFeed = useCallback(
     async (opts?: { silent?: boolean; force?: boolean }) => {
       const qs = buildFeedQueryParams(0, FEED_PAGE_SIZE);
-      const targetPerspective = feedPerspective;
-      const targetFilterKey = buildTabFilterKey(targetPerspective);
+      const targetScope = radarScope;
+      const targetFilterKey = buildScopeFilterKey(targetScope);
       const isFreshFirstDiscovery = activeTab === 'all' && selectedChannels.length === 0;
-      const requestKey = `${isFreshFirstDiscovery ? 'fresh-first' : 'db'}:${qs.toString()}`;
+      const requestKey = `${isFreshFirstDiscovery ? 'v2-dna' : 'db'}:${qs.toString()}`;
 
       if (!opts?.force) {
         if (inFlightFeedRef.current?.key === requestKey) {
@@ -1294,12 +1341,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
 
       const reqId = ++feedRequestIdRef.current;
-      const { generation: tabGen, controller } = tabCoordinatorRef.current.beginFeedRequest();
+      const { generation: scopeGen, controller } = scopeCoordinatorRef.current.beginFeedRequest();
       feedAbortControllerRef.current?.abort();
       loadMoreAbortControllerRef.current?.abort();
       isLoadingMoreRef.current = false;
       setIsLoadingMore(false);
-      // Immediately cancel any stale sliding-window prefetch from a previous tab, perspective, or format filter
       prefetchControllerRef.current?.abortAndReset(
         isFreshFirstDiscovery ? activePrefetchViewKey : ''
       );
@@ -1331,13 +1377,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               headers: { 'Content-Type': 'application/json' },
               signal: controller.signal,
               body: JSON.stringify({
-                perspective: targetPerspective,
+                scope: targetScope,
                 format: selectedFormat,
                 profileId: activeProfileId || 'default',
                 nicheSignature: activeNicheSignature || undefined,
                 nicheLabel: effectiveNiche || undefined,
                 nicheKey: normalizeNicheKey(effectiveNiche) || undefined,
-                primaryNiche: canonicalProfileNiche || undefined,
+                primaryNiche: canonicalProfileNiche || effectiveNiche || undefined,
                 secondaryNiches:
                   normalizedSecondaryNiches.length > 0 ? normalizedSecondaryNiches : undefined,
                 targetAudience: normalizedTargetAudience || undefined,
@@ -1349,7 +1395,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 sort: sortBy,
                 language: effectiveTargetLanguage,
                 page: 1,
-                batchSize: 12,
+                batchSize: 10,
                 excludeIds,
                 sessionSeed,
                 ...(opts?.force ? { freshPull: true } : {}),
@@ -1365,10 +1411,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           if (
             controller.signal.aborted ||
             feedRequestIdRef.current !== reqId ||
-            (activeTab === 'all' && activePerspectiveRef.current !== targetPerspective)
+            (activeTab === 'all' && activeScopeRef.current !== targetScope)
           ) {
             return;
           }
+          setColdStartSeeding(Boolean(data.coldStartSeeding));
           if (!res.ok) {
             if (res.status === 503 || data.code === 'REELS_BACKEND_UNCONFIGURED') {
               setBackendUnconfigured(true);
@@ -1389,7 +1436,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   data.error ||
                   (isExhausted
                     ? 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
-                    : 'All ScrapeCreators API keys are temporarily rate limited. Please wait a moment and try again.'),
+                    : 'All ScrapeCreators API keys are temporarily rate limited. Please wait a moment and click Try Fresh Pull.'),
               });
               setCanFetchMoreLive(false);
             }
@@ -1407,10 +1454,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
           let nextBadges: Record<string, boolean> = {};
           if (isFreshFirstDiscovery && loadedReels.length > 0) {
-            recordClientSeenVideoIds(
-              userId,
-              loadedReels.map((r) => r.shortcode)
-            );
+            const codes = loadedReels.map((r) => r.shortcode);
+            recordClientSeenVideoIds(userId, codes);
+            queueSeenVideoIds(codes);
             for (const r of loadedReels) {
               if (!viewedSentRef.current.has(r.shortcode)) {
                 viewedSentRef.current.add(r.shortcode);
@@ -1451,7 +1497,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               ? data.total_matching
               : typeof data.totalMatchingCount === 'number'
                 ? data.totalMatchingCount
-                : loadedReels.length;
+                : typeof data.total === 'number'
+                  ? data.total
+                  : loadedReels.length;
           const dbHasMore = isFreshFirstDiscovery
             ? false
             : typeof data.has_more_local === 'boolean'
@@ -1470,12 +1518,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             (typeof data.hasMore === 'boolean' ? data.hasMore : true);
           const resolvedNextPage = typeof data.nextPage === 'number' ? data.nextPage : 2;
           const resolvedUnseen =
-            typeof data.unseen_remaining === 'number' ? data.unseen_remaining : null;
+            typeof data.unseenRemaining === 'number'
+              ? data.unseenRemaining
+              : typeof data.unseen_remaining === 'number'
+                ? data.unseen_remaining
+                : null;
           setCanFetchMoreLive(nextCanFetchMoreLive);
           setLivePage(resolvedNextPage);
           setUnseenRemaining(resolvedUnseen);
 
-          // Batch 0 ready on For You / Discover -> immediately prefetch Batch 1 silently in the background
+          // Batch 0 ready -> immediately prefetch Batch 1 silently in the background
           if (isFreshFirstDiscovery && loadedReels.length > 0) {
             void prefetchControllerRef.current?.registerInitialBatch(
               activePrefetchViewKey,
@@ -1487,9 +1539,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 autoPrefetchBatch1: true,
               }
             );
-            tabCoordinatorRef.current.commitFeedResponse(
-              tabGen,
-              targetPerspective,
+            scopeCoordinatorRef.current.commitFeedResponse(
+              scopeGen,
+              targetScope,
               targetFilterKey,
               {
                 reels: loadedReels,
@@ -1536,12 +1588,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       activeTab,
       selectedChannels.length,
       buildFeedQueryParams,
-      buildTabFilterKey,
+      buildScopeFilterKey,
       activeNicheLabel,
       canonicalProfileNiche,
       defaultNicheLabel,
       userId,
-      feedPerspective,
+      radarScope,
       selectedFormat,
       activeProfileId,
       activeNicheSignature,
@@ -1555,6 +1607,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       effectiveTargetLanguage,
       sessionSeed,
       queueImpression,
+      queueSeenVideoIds,
       activePrefetchViewKey,
     ]
   );
@@ -1791,18 +1844,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     searchAbortControllerRef.current?.abort();
     if (
       activeTab === 'all' &&
-      skipNextAutoFetchPerspectiveRef.current === feedPerspective &&
+      skipNextAutoFetchScopeRef.current === radarScope &&
       reelsRef.current.length > 0
     ) {
-      skipNextAutoFetchPerspectiveRef.current = null;
+      skipNextAutoFetchScopeRef.current = null;
       return;
     }
-    skipNextAutoFetchPerspectiveRef.current = null;
+    skipNextAutoFetchScopeRef.current = null;
     void fetchFeed();
   }, [
     activeMode,
     activeTab,
-    feedPerspective,
+    radarScope,
     activeSearchQuery,
     universalScope,
     sortBy,
@@ -2032,7 +2085,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     if (!canFeedStageA && !canFeedStageB) return;
 
     const loadMoreReqId = feedRequestIdRef.current;
-    const loadMorePerspective = feedPerspective;
+    const loadMoreScope = radarScope;
     loadMoreAbortControllerRef.current?.abort();
     const loadMoreController = new AbortController();
     loadMoreAbortControllerRef.current = loadMoreController;
@@ -2050,7 +2103,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         if (
           loadMoreController.signal.aborted ||
           feedRequestIdRef.current !== loadMoreReqId ||
-          activePerspectiveRef.current !== loadMorePerspective
+          activeScopeRef.current !== loadMoreScope
         ) {
           return;
         }
@@ -2084,7 +2137,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
 
       const effectiveNiche =
-        activeNicheLabel.trim() || radarNicheLabelRef.current || defaultNicheLabel || '';
+        activeNicheLabel.trim() ||
+        canonicalProfileNiche ||
+        radarNicheLabelRef.current ||
+        defaultNicheLabel ||
+        '';
       const effectiveDiscoveryMinViews = parseNumericMinViews(minViews);
       const requestPage =
         typeof opts?.pageOverride === 'number'
@@ -2102,13 +2159,22 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         signal: loadMoreController.signal,
         body: JSON.stringify({
           tab: activeTab,
-          perspective: loadMorePerspective,
+          scope: loadMoreScope,
           format: selectedFormat,
-          nicheLabel: effectiveNiche,
-          nicheKey: normalizeNicheKey(effectiveNiche),
+          profileId: activeProfileId || 'default',
+          nicheSignature: activeNicheSignature || undefined,
+          nicheLabel: effectiveNiche || undefined,
+          nicheKey: normalizeNicheKey(effectiveNiche) || undefined,
+          primaryNiche: canonicalProfileNiche || effectiveNiche || undefined,
+          secondaryNiches:
+            normalizedSecondaryNiches.length > 0 ? normalizedSecondaryNiches : undefined,
+          targetAudience: normalizedTargetAudience || undefined,
+          dnaKeywords:
+            canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
           channels: selectedChannels.length > 0 ? selectedChannels : undefined,
           page: requestPage,
-          batchSize: 12,
+          batchSize: 10,
+          sort: sortBy,
           minViews: effectiveDiscoveryMinViews,
           excludeIds,
           excludeShortcodes: excludeIds,
@@ -2121,7 +2187,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       if (
         loadMoreController.signal.aborted ||
         feedRequestIdRef.current !== loadMoreReqId ||
-        activePerspectiveRef.current !== loadMorePerspective
+        activeScopeRef.current !== loadMoreScope
       ) {
         return;
       }
@@ -2158,10 +2224,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       const newlyAdded = Array.isArray(data.reels) ? (data.reels as GlobalReelItem[]) : [];
       let actuallyAdded = 0;
       if (newlyAdded.length > 0) {
-        recordClientSeenVideoIds(
-          userId,
-          newlyAdded.map((r) => r.shortcode)
-        );
+        const newlyAddedCodes = newlyAdded.map((r) => r.shortcode);
+        recordClientSeenVideoIds(userId, newlyAddedCodes);
+        queueSeenVideoIds(newlyAddedCodes);
         for (const r of newlyAdded) {
           if (!viewedSentRef.current.has(r.shortcode)) {
             viewedSentRef.current.add(r.shortcode);
@@ -2259,8 +2324,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     nextDbOffset,
     sessionSeed,
     activeTab,
-    feedPerspective,
+    radarScope,
     selectedFormat,
+    activeProfileId,
+    activeNicheSignature,
+    canonicalProfileNiche,
+    normalizedSecondaryNiches,
+    normalizedTargetAudience,
+    canonicalProfileKeywords,
     buildFeedQueryParams,
     activeNicheLabel,
     radarStatus?.nicheLabel,
@@ -2269,6 +2340,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     effectiveTargetLanguage,
     userId,
     queueImpression,
+    queueSeenVideoIds,
     activePrefetchViewKey,
   ]);
 
@@ -2385,20 +2457,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     consecutiveEmptyLiveRef.current = 0;
   }, []);
 
-  const handleFeedPerspectiveChange = useCallback(
-    (nextPerspective: VideoRadarPerspective) => {
-      const prevPerspective = activePerspectiveRef.current;
+  const handleRadarScopeChange = useCallback(
+    (nextScope: VideoRadarScope) => {
+      const prevScope = activeScopeRef.current;
       const nextNicheLabel =
-        nextPerspective === 'for_you'
-          ? (canonicalProfileNiche || savedTopics[0]?.label || '').trim()
-          : '';
-      const nextSort: ReelsFeedSortOption =
-        nextPerspective === 'for_you' ? 'fresh_mix' : sortBy;
+        activeNicheLabel.trim() || canonicalProfileNiche || savedTopics[0]?.label || '';
 
-      // 1. Snapshot the outgoing tab's isolated state before leaving it (if in feed mode)
       if (activeTab === 'all' && activeMode === 'feed' && reelsRef.current.length > 0) {
-        tabCoordinatorRef.current.saveBucketSnapshot(prevPerspective, {
-          filterKey: buildTabFilterKey(prevPerspective),
+        scopeCoordinatorRef.current.saveBucketSnapshot(prevScope, {
+          filterKey: buildScopeFilterKey(prevScope),
           reels: reelsRef.current,
           newShortcodes,
           totalMatching,
@@ -2414,8 +2481,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         });
       }
 
-      // 2. Immediately abort previous tab's in-flight feed, load-more, search & prefetch requests
-      //    and reset any stuck in-flight dedupe locks so stale responses can NEVER overwrite the new tab.
+      // Immediately abort previous scope's in-flight feed, load-more, search & prefetch requests
+      // and bump monotonic request ID so stale responses can NEVER overwrite the new scope.
       feedAbortControllerRef.current?.abort();
       loadMoreAbortControllerRef.current?.abort();
       searchAbortControllerRef.current?.abort();
@@ -2429,35 +2496,31 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       searchOriginRef.current = 'universal';
       pendingSearchFetchOptsRef.current = null;
 
-      // 3. Switch isolated per-tab bucket: restore cached reels instantly OR swap to empty + skeleton immediately
-      const nextFilterKey = buildTabFilterKey(nextPerspective, {
+      const nextFilterKey = buildScopeFilterKey(nextScope, {
         nicheLabel: nextNicheLabel,
-        sort: nextSort,
+        sort: sortBy,
       });
-      const switchResult = tabCoordinatorRef.current.switchPerspective(
-        nextPerspective,
-        nextFilterKey
-      );
+      const switchResult = scopeCoordinatorRef.current.switchScope(nextScope, nextFilterKey);
       const bucket = switchResult.bucket;
       const nextPrefetchViewKey = [
         'feed',
         'all',
-        nextPerspective,
+        nextScope,
         selectedFormat,
         activeProfileId || 'default',
         activeNicheSignature || '',
         nextNicheLabel,
-        nextSort,
+        sortBy,
         minViews,
         selectedChannels.join(','),
         sessionSeed,
       ].join('|');
 
-      activePerspectiveRef.current = nextPerspective;
+      activeScopeRef.current = nextScope;
       activePrefetchViewKeyRef.current = nextPrefetchViewKey;
 
       if (switchResult.mode === 'restored_cache') {
-        skipNextAutoFetchPerspectiveRef.current = nextPerspective;
+        skipNextAutoFetchScopeRef.current = nextScope;
         reelsRef.current = bucket.reels;
         setReels(bucket.reels);
         setNewShortcodes(bucket.newShortcodes);
@@ -2484,8 +2547,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           }
         );
       } else {
-        // Immediately clear old tab's videos so skeleton cards render instantaneously while fetching
-        skipNextAutoFetchPerspectiveRef.current = null;
+        skipNextAutoFetchScopeRef.current = null;
         reelsRef.current = [];
         setReels([]);
         setNewShortcodes({});
@@ -2501,7 +2563,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         setIsLoadingInitial(true);
       }
 
-      setFeedPerspective(nextPerspective);
+      setRadarScope(nextScope);
       setActiveTab('all');
       setActiveMode('feed');
       setActiveSearchQuery(null);
@@ -2511,20 +2573,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setSearchEmptyNeedsClick(false);
       hasAutoRetriedEmptyRef.current = false;
       consecutiveEmptyLiveRef.current = 0;
-
-      if (nextPerspective === 'for_you') {
-        setSortBy('fresh_mix');
-        setActiveNicheLabel(nextNicheLabel);
-      } else {
-        setActiveNicheLabel('');
-      }
     },
     [
       activeTab,
       activeMode,
       activeProfileId,
+      activeNicheLabel,
       activeNicheSignature,
-      buildTabFilterKey,
+      buildScopeFilterKey,
       canonicalProfileNiche,
       canFetchMoreLive,
       feedError,
@@ -2543,6 +2599,37 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       totalMatching,
       unseenRemaining,
     ]
+  );
+
+  const handleFormatChange = useCallback(
+    (nextFormat: VideoRadarFormatFilter) => {
+      const resolvedFormat: VideoRadarFormatFilter =
+        nextFormat === 'all' ? 'all' : selectedFormat === nextFormat ? 'all' : nextFormat;
+      if (resolvedFormat === selectedFormat) return;
+      feedAbortControllerRef.current?.abort();
+      loadMoreAbortControllerRef.current?.abort();
+      prefetchControllerRef.current?.abortAndReset('');
+      feedRequestIdRef.current += 1;
+      inFlightFeedRef.current = null;
+      lastCompletedFeedRef.current = null;
+      skipNextAutoFetchScopeRef.current = null;
+      scopeCoordinatorRef.current.invalidateAll();
+      isLoadingMoreRef.current = false;
+      setIsLoadingMore(false);
+      setPlayingReelId(null);
+      reelsRef.current = [];
+      setReels([]);
+      setLoadedBatches([]);
+      setNewShortcodes({});
+      setLiveFetchError(null);
+      setFeedError(null);
+      setIsLoadingInitial(true);
+      setLivePage(2);
+      setCanFetchMoreLive(activeTab !== 'vault');
+      consecutiveEmptyLiveRef.current = 0;
+      setSelectedFormat(resolvedFormat);
+    },
+    [selectedFormat, activeTab]
   );
 
   const handleSortChange = useCallback(
@@ -2833,7 +2920,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   useEffect(() => {
     return () => {
-      tabCoordinatorRef.current.abortAllRequests();
+      scopeCoordinatorRef.current.abortAllRequests();
       feedAbortControllerRef.current?.abort();
       loadMoreAbortControllerRef.current?.abort();
       searchAbortControllerRef.current?.abort();
@@ -2865,6 +2952,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             const timerId = window.setTimeout(() => {
               dwellTimersRef.current.delete(shortcode);
               recordClientSeenVideoIds(userId, [shortcode]);
+              queueSeenVideoIds([shortcode]);
               if (!viewedSentRef.current.has(shortcode)) {
                 viewedSentRef.current.add(shortcode);
                 queueImpression(shortcode, 'viewed');
@@ -2894,7 +2982,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
       dwellTimersRef.current.clear();
     };
-  }, [isLoadingInitial, visibleReels, queueImpression, userId]);
+  }, [isLoadingInitial, visibleReels, queueImpression, queueSeenVideoIds, userId]);
 
   // Sliding-window Batch-Ahead trigger:
   // Observes Video #1 of each loaded batch (batchIndex >= 1) AND also fires cleanly when
@@ -3082,7 +3170,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   const extraFilterCount = useMemo(() => {
     let count = 0;
-    if (feedPerspective === 'discover' && activeNicheLabel.trim()) count += 1;
+    if (radarScope === 'adjacent_craft') count += 1;
+    if (
+      activeNicheLabel.trim() &&
+      normalizeNicheKey(activeNicheLabel) !== normalizeNicheKey(canonicalProfileNiche)
+    ) {
+      count += 1;
+    }
     if (minViews.trim() !== '25000') count += 1;
     if (universalScope !== 'auto') count += 1;
     if (selectedChannels.length > 0) count += selectedChannels.length;
@@ -3094,8 +3188,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     if (sortBy !== 'fresh_mix') count += 1;
     return count;
   }, [
-    feedPerspective,
+    radarScope,
     activeNicheLabel,
+    canonicalProfileNiche,
     minViews,
     universalScope,
     selectedChannels.length,
@@ -3110,23 +3205,28 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   ]);
 
   const hasActiveFilters = Boolean(
-    activeNicheLabel.trim() || extraFilterCount > 0 || minViews !== '25000'
+    selectedFormat !== 'all' ||
+      (activeNicheLabel.trim() &&
+        normalizeNicheKey(activeNicheLabel) !== normalizeNicheKey(canonicalProfileNiche)) ||
+      extraFilterCount > 0 ||
+      minViews !== '25000'
   );
 
   const handleResetFilters = () => {
-    tabCoordinatorRef.current.invalidateAll();
+    scopeCoordinatorRef.current.invalidateAll();
     feedAbortControllerRef.current?.abort();
     loadMoreAbortControllerRef.current?.abort();
     prefetchControllerRef.current?.abortAndReset('');
     inFlightFeedRef.current = null;
     lastCompletedFeedRef.current = null;
-    skipNextAutoFetchPerspectiveRef.current = null;
+    skipNextAutoFetchScopeRef.current = null;
     reelsRef.current = [];
     setReels([]);
     setLoadedBatches([]);
     setIsLoadingInitial(true);
-    setFeedPerspective('discover');
-    setActiveNicheLabel('');
+    setRadarScope('my_niche');
+    setSelectedFormat('all');
+    setActiveNicheLabel(canonicalProfileNiche);
     setUniversalScope('auto');
     setSelectedChannels([]);
     setMinOutlier('');
@@ -3315,20 +3415,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   );
 
   const handleBatchNewVideos = async () => {
-    const batchPerspective = feedPerspective;
+    const batchScope = radarScope;
     const batchReqId = feedRequestIdRef.current;
-    const isDiscoverFeed = activeTab === 'all' && batchPerspective === 'discover';
     const effectiveNiche =
       activeNicheLabel.trim() ||
+      canonicalProfileNiche ||
       radarNicheLabelRef.current ||
       defaultNicheLabel ||
       savedTopics[0]?.label ||
-      (isDiscoverFeed ? 'Cross-Niche Viral Formats' : '');
-    if (!isDiscoverFeed && !normalizeNicheKey(effectiveNiche)) {
-      setNicheModalError(null);
-      setShowScoutNicheModal(true);
-      return;
-    }
+      'Creator Growth & Storytelling';
 
     setIsBatchingMore(true);
     setLiveFetchError(null);
@@ -3337,16 +3432,29 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       const parsedMinViews = minViews.trim() ? Number(minViews.trim()) : 0;
       const effectiveMinViews =
         Number.isFinite(parsedMinViews) && parsedMinViews >= 0 ? parsedMinViews : 25_000;
-      const excludeShortcodes = reelsRef.current.map((r) => r.shortcode);
+      const excludeShortcodes = normalizeExcludeVideoIds(
+        [...readClientSeenVideoIds(userId), ...reelsRef.current.map((r) => r.shortcode)],
+        VIDEO_RADAR_SEEN_MAX_IDS
+      );
       const res = await aiFetch('/api/reels/batch-more', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          perspective: batchPerspective,
+          scope: batchScope,
           format: selectedFormat,
+          profileId: activeProfileId || 'default',
+          nicheSignature: activeNicheSignature || undefined,
           nicheLabel: effectiveNiche,
           nicheKey: normalizeNicheKey(effectiveNiche),
+          primaryNiche: canonicalProfileNiche || effectiveNiche,
+          secondaryNiches:
+            normalizedSecondaryNiches.length > 0 ? normalizedSecondaryNiches : undefined,
+          targetAudience: normalizedTargetAudience || undefined,
+          dnaKeywords:
+            canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
+          batchSize: 10,
           minViews: effectiveMinViews,
+          excludeIds: excludeShortcodes,
           excludeShortcodes,
           freshPull: true,
           language: effectiveTargetLanguage,
@@ -3355,7 +3463,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       const data = await res.json().catch(() => ({}));
       if (
         feedRequestIdRef.current !== batchReqId ||
-        activePerspectiveRef.current !== batchPerspective
+        activeScopeRef.current !== batchScope
       ) {
         return;
       }
@@ -3400,6 +3508,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         const seen = new Set(reelsRef.current.map((r) => r.shortcode));
         const fresh = newReels.filter((r) => !seen.has(r.shortcode));
         if (fresh.length > 0) {
+          const freshCodes = fresh.map((r) => r.shortcode);
+          recordClientSeenVideoIds(userId, freshCodes);
+          queueSeenVideoIds(freshCodes);
           const merged = [...fresh, ...reelsRef.current];
           reelsRef.current = merged;
           setReels(merged);
@@ -3408,7 +3519,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             for (const r of fresh) next[r.shortcode] = true;
             return next;
           });
-          tabCoordinatorRef.current.saveBucketSnapshot(batchPerspective, {
+          scopeCoordinatorRef.current.saveBucketSnapshot(batchScope, {
             reels: merged,
             hasLoaded: true,
             loadedAt: Date.now(),
@@ -3837,7 +3948,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         dwellTimersRef.current.delete(reel.shortcode);
       }
       pendingImpressionsRef.current.delete(reel.shortcode);
-      setReels((prev) => prev.filter((item) => item.shortcode !== reel.shortcode));
+      recordClientSeenVideoIds(userId, [reel.shortcode]);
+      queueSeenVideoIds([reel.shortcode]);
+      void flushSeenVideoIds();
+      setReels((prev) => {
+        const next = prev.filter((item) => item.shortcode !== reel.shortcode);
+        reelsRef.current = next;
+        return next;
+      });
       setActiveReel((curr) => (curr && curr.shortcode === reel.shortcode ? null : curr));
       try {
         await aiFetch('/api/reels/impressions', {
@@ -3851,7 +3969,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         // Non-fatal
       }
     },
-    []
+    [userId, queueSeenVideoIds, flushSeenVideoIds]
   );
 
   const handleQuickAddToBoard = useCallback(
@@ -3939,22 +4057,39 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           data-testid="videoradar-compact-controls"
           className="scroll-mt-28 md:scroll-mt-20 flex flex-col gap-2.5 pb-3 border-b border-[#222B35] min-w-0 max-w-full"
         >
-          {/* Row 1: Centered Floating Glass Discover | For You Pill Switcher (feed mode only) */}
+          {/* Row 1: Unified DNA VideoRadar Scope Switcher (My Niche | Adjacent Craft) */}
           {activeTab === 'all' && (
-            <div className="flex flex-col items-center justify-center gap-1.5 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
+                <span
+                  data-testid="videoradar-dna-subtitle"
+                  className="font-mono text-[11px] text-[#8D99A6] truncate max-w-[300px] sm:max-w-[520px]"
+                >
+                  {radarScope === 'my_niche'
+                    ? sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche) ||
+                      'DNA-tailored creators & fresh breakout videos'
+                    : 'Adjacent high-craft storytelling & creative peers outside your core niche'}
+                </span>
+              </div>
+
               <div
-                data-testid="videoradar-perspective-switcher"
+                data-testid="videoradar-scope-switcher"
                 role="tablist"
-                aria-label="Feed perspective"
-                className="scroll-mt-28 md:scroll-mt-20 relative z-20 mx-auto w-fit inline-flex items-center p-1 rounded-full bg-[#111419]/90 md:bg-[#111419]/60 md:backdrop-blur-xl border border-white/[0.10] shadow-lg gap-1"
+                aria-label="Creator radar scope"
+                className="relative z-20 w-fit inline-flex items-center p-1 rounded-full bg-[#111419]/90 md:bg-[#111419]/60 md:backdrop-blur-xl border border-white/[0.10] shadow-lg gap-1 shrink-0"
               >
                 {(
                   [
-                    { id: 'discover', label: 'Discover', testId: 'videoradar-mode-discover' },
-                    { id: 'for_you', label: 'For You', testId: 'videoradar-mode-for-you' },
+                    { id: 'my_niche', label: 'My Niche', testId: 'videoradar-scope-my-niche' },
+                    {
+                      id: 'adjacent_craft',
+                      label: 'Adjacent Craft',
+                      testId: 'videoradar-scope-adjacent-craft',
+                    },
                   ] as const
                 ).map((item) => {
-                  const isSelected = feedPerspective === item.id && activeMode === 'feed';
+                  const isSelected = radarScope === item.id && activeMode === 'feed';
                   return (
                     <button
                       key={item.id}
@@ -3962,8 +4097,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       role="tab"
                       aria-selected={isSelected}
                       data-testid={item.testId}
-                      onClick={() => handleFeedPerspectiveChange(item.id)}
-                      className={`relative px-4 py-1.5 rounded-full font-body text-[12px] font-semibold transition-colors duration-[120ms] whitespace-nowrap cursor-pointer ${
+                      onClick={() => handleRadarScopeChange(item.id)}
+                      className={`relative px-3.5 py-1 rounded-full font-body text-[12px] font-semibold transition-colors duration-[120ms] whitespace-nowrap cursor-pointer ${
                         isSelected
                           ? 'text-[#F8FAFC]'
                           : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
@@ -3971,38 +4106,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     >
                       {isSelected && (
                         <motion.span
-                          layoutId="videoradar-perspective-pill"
+                          layoutId="videoradar-scope-pill"
                           transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                           className="pointer-events-none absolute inset-0 rounded-full bg-white/[0.12] border border-white/[0.16] shadow-sm"
                         />
                       )}
                       <span className="relative z-10 inline-flex items-center gap-1.5 pointer-events-none">
-                        {item.id === 'for_you' && (
-                          <Sparkles className="w-3 h-3 text-[#F59E0B]" />
-                        )}
                         <span>{item.label}</span>
                       </span>
                     </button>
                   );
                 })}
               </div>
-
-              {feedPerspective === 'for_you' && activeMode === 'feed' && (
-                <span
-                  data-testid="videoradar-for-you-niche-label"
-                  className="font-mono text-[11px] text-[#8D99A6] truncate max-w-[260px] sm:max-w-[380px]"
-                >
-                  {sanitizeForYouNicheSubtitle(activeNicheLabel)}
-                </span>
-              )}
-              {feedPerspective === 'discover' && activeMode === 'feed' && (
-                <span
-                  data-testid="videoradar-discover-subtitle"
-                  className="font-mono text-[11px] text-[#8D99A6] text-center"
-                >
-                  Cross-niche viral formats outside your niche · ~90% fresh industries
-                </span>
-              )}
             </div>
           )}
 
@@ -4119,11 +4234,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 type="button"
                 data-testid="videoradar-format-all"
                 aria-pressed={selectedFormat === 'all'}
-                onClick={() => {
-                  setSelectedFormat('all');
-                  setLivePage(2);
-                  setCanFetchMoreLive(activeTab !== 'vault');
-                }}
+                onClick={() => handleFormatChange('all')}
                 className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
                   selectedFormat === 'all'
                     ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
@@ -4141,11 +4252,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     data-testid={`videoradar-format-${fmt.id}`}
                     aria-pressed={isSelected}
                     title={fmt.description}
-                    onClick={() => {
-                      setSelectedFormat((prev) => (prev === fmt.id ? 'all' : fmt.id));
-                      setLivePage(2);
-                      setCanFetchMoreLive(activeTab !== 'vault');
-                    }}
+                    onClick={() => handleFormatChange(fmt.id)}
                     className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
                       isSelected
                         ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
@@ -4430,7 +4537,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          handleFeedPerspectiveChange('discover');
+                          setActiveNicheLabel(canonicalProfileNiche);
+                          handleRadarScopeChange('my_niche');
                         }}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[7px] border text-[12px] font-medium transition-colors cursor-pointer ${
                           !activeNicheLabel.trim()
@@ -4833,22 +4941,34 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           </div>
         )}
 
-        {/* Clean Adapting State Banner on Profile Switch or Creator DNA Niche Change */}
-        {isAdaptingNiche && isLoadingInitial && (
-          <div
-            data-testid="videoradar-adapting-banner"
-            className="flex items-center gap-2.5 rounded-[10px] border border-[#E89D3C]/35 bg-[#1C140A]/75 px-3.5 py-2.5 text-[12px] text-[#FDE3C2]"
-          >
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C] shrink-0" />
-            <span className="truncate">
-              Adapting VideoRadar to{' '}
-              <strong className="text-[#F8FAFC] font-semibold">
-                {canonicalProfileNiche || activeTopicDisplay || 'your profile'}
-              </strong>
-              ...
-            </span>
-          </div>
-        )}
+        {/* Cold-start DNA Seeding or Adapting Banner */}
+        {(coldStartSeeding || radarStatus?.radarStatus === 'seeding' || isAdaptingNiche) &&
+          isLoadingInitial &&
+          reels.length === 0 && (
+            <div
+              data-testid={
+                coldStartSeeding || radarStatus?.radarStatus === 'seeding'
+                  ? 'videoradar-cold-start-banner'
+                  : 'videoradar-adapting-banner'
+              }
+              className="flex items-center gap-2.5 rounded-[10px] border border-[#E89D3C]/35 bg-[#1C140A]/75 px-3.5 py-2.5 text-[12px] text-[#FDE3C2]"
+            >
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C] shrink-0" />
+              <span className="truncate">
+                {coldStartSeeding || radarStatus?.radarStatus === 'seeding'
+                  ? 'Building your DNA Radar — scouting similar creators & fresh breakout videos...'
+                  : (
+                    <>
+                      Adapting VideoRadar to{' '}
+                      <strong className="text-[#F8FAFC] font-semibold">
+                        {canonicalProfileNiche || activeTopicDisplay || 'your profile'}
+                      </strong>
+                      ...
+                    </>
+                  )}
+              </span>
+            </div>
+          )}
 
         {/* Responsive Centered VideoRadar Grid */}
         {shouldRenderVideoRadarSkeletons(isLoadingInitial, reels.length) ? (
@@ -4890,17 +5010,35 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               Retry connection
             </button>
           </div>
-        ) : reels.length === 0 && feedError ? (
-          <div className="rounded-[10px] border border-[#E04F4F]/40 bg-[#13181E] p-6 text-center">
-            <p className="text-[13px] font-medium text-[#E04F4F]">{feedError}</p>
-            <button
-              type="button"
-              onClick={() => void fetchFeed()}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] px-3.5 py-1.5 text-[12px] font-medium text-[#F3F5F7] hover:border-[#E89D3C] cursor-pointer"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Try again
-            </button>
+        ) : reels.length === 0 && (feedError || liveFetchError) ? (
+          <div
+            data-testid="videoradar-live-fetch-error"
+            className="rounded-[10px] border border-[#E04F4F]/40 bg-[#13181E] p-6 text-center"
+          >
+            <p className="text-[13px] font-medium text-[#FCA5A5]">
+              {liveFetchError?.message || feedError}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              {activeTab !== 'vault' && (
+                <button
+                  type="button"
+                  data-testid="videoradar-try-fresh-pull-btn"
+                  onClick={() => void fetchFeed({ force: true })}
+                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-3.5 py-1.5 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Try Fresh Pull
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void fetchFeed()}
+                className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] px-3.5 py-1.5 text-[12px] font-medium text-[#F3F5F7] hover:border-[#E89D3C] cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Try again
+              </button>
+            </div>
           </div>
         ) : filteredReels.length === 0 ? (
           <div className="rounded-[10px] border border-dashed border-[#222B35] bg-[#13181E] p-10 text-center">

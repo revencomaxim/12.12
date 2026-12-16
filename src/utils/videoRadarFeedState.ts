@@ -254,6 +254,242 @@ export class VideoRadarTabCoordinator<T extends { shortcode: string }> {
   }
 }
 
+export type VideoRadarScope = 'my_niche' | 'adjacent_craft';
+
+export interface VideoRadarScopeBucket<T extends { shortcode: string }> {
+  scope: VideoRadarScope;
+  filterKey: string;
+  reels: T[];
+  newShortcodes: Record<string, boolean>;
+  totalMatching: number;
+  nextDbOffset: number;
+  hasMoreLocal: boolean;
+  canFetchMoreLive: boolean;
+  livePage: number;
+  hasLoaded: boolean;
+  loadedAt: number;
+  liveFetchError: VideoRadarLiveError | null;
+  feedError: string | null;
+  unseenRemaining: number | null;
+  loadedBatches: LoadedFeedBatch[];
+}
+
+export function createEmptyScopeBucket<T extends { shortcode: string }>(
+  scope: VideoRadarScope,
+  filterKey = ''
+): VideoRadarScopeBucket<T> {
+  return {
+    scope,
+    filterKey,
+    reels: [],
+    newShortcodes: {},
+    totalMatching: 0,
+    nextDbOffset: 0,
+    hasMoreLocal: false,
+    canFetchMoreLive: true,
+    livePage: 2,
+    hasLoaded: false,
+    loadedAt: 0,
+    liveFetchError: null,
+    feedError: null,
+    unseenRemaining: null,
+    loadedBatches: [],
+  };
+}
+
+export interface SwitchScopeResult<T extends { shortcode: string }> {
+  generation: number;
+  scope: VideoRadarScope;
+  mode: 'restored_cache' | 'needs_fetch';
+  shouldFetch: boolean;
+  bucket: VideoRadarScopeBucket<T>;
+  abortedPreviousFeed: boolean;
+  abortedPreviousLoadMore: boolean;
+}
+
+/**
+ * Isolated per-scope state & monotonic generation coordinator for VideoRadar V2
+ * (`my_niche` vs `adjacent_craft`).
+ */
+export class VideoRadarScopeCoordinator<T extends { shortcode: string }> {
+  private activeScope: VideoRadarScope;
+  private generation = 0;
+  private buckets: Record<VideoRadarScope, VideoRadarScopeBucket<T>>;
+  private activeFeedAbort: AbortController | null = null;
+  private activeLoadMoreAbort: AbortController | null = null;
+
+  constructor(initialScope: VideoRadarScope = 'my_niche') {
+    this.activeScope = initialScope;
+    this.buckets = {
+      my_niche: createEmptyScopeBucket<T>('my_niche'),
+      adjacent_craft: createEmptyScopeBucket<T>('adjacent_craft'),
+    };
+  }
+
+  public getActiveScope(): VideoRadarScope {
+    return this.activeScope;
+  }
+
+  public getGeneration(): number {
+    return this.generation;
+  }
+
+  public getBucket(scope: VideoRadarScope): VideoRadarScopeBucket<T> {
+    return this.buckets[scope];
+  }
+
+  public isCurrent(generation: number, scope?: VideoRadarScope): boolean {
+    if (generation !== this.generation) return false;
+    if (scope !== undefined && scope !== this.activeScope) return false;
+    return true;
+  }
+
+  public saveBucketSnapshot(
+    scope: VideoRadarScope,
+    patch: Partial<Omit<VideoRadarScopeBucket<T>, 'scope'>>
+  ): VideoRadarScopeBucket<T> {
+    const prev = this.buckets[scope];
+    const next: VideoRadarScopeBucket<T> = {
+      ...prev,
+      ...patch,
+      scope,
+    };
+    this.buckets[scope] = next;
+    return next;
+  }
+
+  public beginFeedRequest(): { generation: number; controller: AbortController } {
+    this.generation += 1;
+    if (this.activeFeedAbort) {
+      try {
+        this.activeFeedAbort.abort();
+      } catch {
+        // ignore abort error
+      }
+    }
+    const controller = new AbortController();
+    this.activeFeedAbort = controller;
+    return { generation: this.generation, controller };
+  }
+
+  public beginLoadMoreRequest(): { generation: number; controller: AbortController } {
+    if (this.activeLoadMoreAbort) {
+      try {
+        this.activeLoadMoreAbort.abort();
+      } catch {
+        // ignore abort error
+      }
+    }
+    const controller = new AbortController();
+    this.activeLoadMoreAbort = controller;
+    return { generation: this.generation, controller };
+  }
+
+  public abortAllRequests(): { abortedFeed: boolean; abortedLoadMore: boolean } {
+    let abortedFeed = false;
+    let abortedLoadMore = false;
+    if (this.activeFeedAbort && !this.activeFeedAbort.signal.aborted) {
+      try {
+        this.activeFeedAbort.abort();
+        abortedFeed = true;
+      } catch {
+        // ignore
+      }
+    }
+    this.activeFeedAbort = null;
+
+    if (this.activeLoadMoreAbort && !this.activeLoadMoreAbort.signal.aborted) {
+      try {
+        this.activeLoadMoreAbort.abort();
+        abortedLoadMore = true;
+      } catch {
+        // ignore
+      }
+    }
+    this.activeLoadMoreAbort = null;
+    return { abortedFeed, abortedLoadMore };
+  }
+
+  public switchScope(
+    nextScope: VideoRadarScope,
+    nextFilterKey: string,
+    opts?: { forceRefresh?: boolean; maxCacheAgeMs?: number; nowMs?: number }
+  ): SwitchScopeResult<T> {
+    const { abortedFeed, abortedLoadMore } = this.abortAllRequests();
+    this.generation += 1;
+    this.activeScope = nextScope;
+
+    const existing = this.buckets[nextScope];
+    const nowMs = opts?.nowMs ?? Date.now();
+    const maxCacheAgeMs = opts?.maxCacheAgeMs ?? 5 * 60_000;
+    const isFreshEnough =
+      existing.loadedAt > 0 && nowMs - existing.loadedAt <= maxCacheAgeMs;
+
+    const canRestoreCache =
+      !opts?.forceRefresh &&
+      existing.hasLoaded &&
+      existing.reels.length > 0 &&
+      existing.filterKey === nextFilterKey &&
+      isFreshEnough;
+
+    if (canRestoreCache) {
+      return {
+        generation: this.generation,
+        scope: nextScope,
+        mode: 'restored_cache',
+        shouldFetch: false,
+        bucket: existing,
+        abortedPreviousFeed: abortedFeed,
+        abortedPreviousLoadMore: abortedLoadMore,
+      };
+    }
+
+    const cleared = createEmptyScopeBucket<T>(nextScope, nextFilterKey);
+    this.buckets[nextScope] = cleared;
+    return {
+      generation: this.generation,
+      scope: nextScope,
+      mode: 'needs_fetch',
+      shouldFetch: true,
+      bucket: cleared,
+      abortedPreviousFeed: abortedFeed,
+      abortedPreviousLoadMore: abortedLoadMore,
+    };
+  }
+
+  public commitFeedResponse(
+    generation: number,
+    scope: VideoRadarScope,
+    filterKey: string,
+    payload: Partial<Omit<VideoRadarScopeBucket<T>, 'scope' | 'filterKey'>> & {
+      reels: T[];
+    },
+    nowMs = Date.now()
+  ): boolean {
+    if (!this.isCurrent(generation, scope)) {
+      return false;
+    }
+    this.saveBucketSnapshot(scope, {
+      ...payload,
+      filterKey,
+      hasLoaded: true,
+      loadedAt: nowMs,
+    });
+    return true;
+  }
+
+  public invalidateAll(opts?: { bumpGeneration?: boolean }): void {
+    this.abortAllRequests();
+    if (opts?.bumpGeneration !== false) {
+      this.generation += 1;
+    }
+    this.buckets = {
+      my_niche: createEmptyScopeBucket<T>('my_niche'),
+      adjacent_craft: createEmptyScopeBucket<T>('adjacent_craft'),
+    };
+  }
+}
+
 /**
  * Matches `getVideoRadarGridClass(isAiDrawerOpen)` responsive column counts exactly
  * so sliding-window start indices remain aligned to row boundaries (zero horizontal column shift).

@@ -69,6 +69,15 @@ import {
 } from '../services/reelsDatabaseService.ts';
 import type { VideoRadarFeedComposition } from '../types/reelsFeed.ts';
 import {
+  buildDnaRadarPlan,
+  normalizeVideoRadarScope,
+  recordUserSeenVideoIds,
+  serveVideoRadarV2Feed,
+  triggerBackgroundRadarScout,
+  type VideoRadarScope,
+} from '../services/radar/index.ts';
+import { getSupabaseAdminClient } from '../services/reelsDatabaseService.ts';
+import {
   normalizeExcludeVideoIds,
   VIDEO_RADAR_SEEN_MAX_IDS,
 } from '../utils/videoRadarSeenHistory.ts';
@@ -147,11 +156,22 @@ function logVideoRadarFeedTiming(
   composition?: VideoRadarFeedComposition
 ): void {
   const compPart = composition
-    ? ` liveNew=${composition.freshLiveNewCount} dbRecycled=${composition.dbRecycledCount} dbRatio=${composition.dbRatioPercent}% first=${composition.firstSlotSource} exclSeen=${composition.excludedSeenCount} offLang=${composition.filteredOffLanguageCount ?? 0} memeSpam=${composition.filteredMemeSpamCount ?? 0}`
+    ? ` scope=${composition.scope ?? 'my_niche'} fmt=${composition.activeFormat ?? 'all'} creatorMatch=${composition.creatorMatchCount ?? 0} openDisc=${composition.openDiscoveryCount ?? 0} uniqueCreators=${composition.uniqueCreatorsCount ?? 0} buf=${composition.remainingUnseenBuffer ?? 0} bgScout=${composition.backgroundScoutTriggered ? '1' : '0'} exclSeen=${composition.excludedSeenCount} offLang=${composition.filteredOffLanguageCount ?? 0} memeSpam=${composition.filteredMemeSpamCount ?? 0}`
     : '';
   console.log(
-    `[VideoRadar] ${method} ${routePath} mode=${timings.mode} total=${timings.totalMs}ms cache=${timings.cacheMs}ms search=${timings.searchMs}ms filter=${timings.filterMs}ms enrich=${timings.enrichMs}ms classify=${timings.classifyMs}ms db=${timings.dbMs}ms waves=${timings.wavesRun} calls=${timings.parallelCalls} reels=${reelCount}${compPart}`
+    `[VideoRadarV2] ${method} ${routePath} mode=${timings.mode} total=${timings.totalMs}ms db=${timings.dbMs}ms rank=${timings.rankMs ?? timings.filterMs}ms coldScout=${timings.coldScoutMs ?? timings.searchMs}ms reels=${reelCount}${compPart}`
   );
+}
+
+function resolveScopeFromBody(body: Record<string, unknown>): VideoRadarScope {
+  if (typeof body.scope === 'string' && body.scope.trim()) {
+    return normalizeVideoRadarScope(body.scope);
+  }
+  const perspectiveRaw = String(body.perspective || '').trim().toLowerCase();
+  if (perspectiveRaw === 'adjacent_craft' || perspectiveRaw === 'adjacent') {
+    return 'adjacent_craft';
+  }
+  return 'my_niche';
 }
 
 function checkStreamRateLimit(ip: string): boolean {
@@ -863,23 +883,21 @@ export function createReelsFeedRouter() {
           await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
         }
 
+        const scope = resolveScopeFromBody(body);
         const minViews =
           String(body.minViews ?? '')
             .trim()
             .toLowerCase() === 'all'
             ? 0
-            : parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ??
-              DEFAULT_DISCOVERY_MIN_VIEWS;
+            : parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ?? 0;
 
-        const result = await fetchFreshFirstVideoRadarFeed({
+        const result = await serveVideoRadarV2Feed({
           userId,
           profileId,
-          perspective,
-          videoFormat,
+          scope,
+          formatFilter: videoFormat,
           creatorDna,
-          nicheKey,
-          nicheLabel: rawNicheLabel,
-          primaryNiche,
+          primaryNiche: primaryNiche || rawNicheLabel,
           secondaryNiches,
           targetAudience,
           dnaKeywords,
@@ -888,7 +906,7 @@ export function createReelsFeedRouter() {
           keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
           sortBy: parseSortBy(body.sort ?? body.sortBy),
           page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
-          batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 12,
+          batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 10,
           excludeIds,
           freshPull: isFreshPull,
           sessionSeed:
@@ -897,18 +915,10 @@ export function createReelsFeedRouter() {
               : typeof body.seed === 'string'
                 ? body.seed.trim().slice(0, 80)
                 : undefined,
-          nicheSignature,
           targetLanguage,
         });
 
-        if (Array.isArray(result.reels) && result.reels.length > 0) {
-          enqueueReelsForBackgroundR2Mirror(result.reels, {
-            maxItems: Math.min(32, result.reels.length),
-            resolveIfMissing: false,
-          });
-        }
-
-        const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, 'live_parallel');
+        const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, result.timings.mode);
         logVideoRadarFeedTiming(
           'POST',
           '/api/reels/feed',
@@ -925,6 +935,49 @@ export function createReelsFeedRouter() {
           ...(keyExhausted ? { keyExhausted: true, keysExhausted: true } : {}),
           ...(rateLimited ? { rateLimited: true } : {}),
         });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/seen
+   * Lightweight debounced seen-video tracker wired directly to `public.user_seen_videos`.
+   * Triggered by frontend IntersectionObserver when a user actually views VideoRadar cards.
+   */
+  router.post(
+    '/api/reels/seen',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req) || 'guest';
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const rawIds: unknown[] = [
+          ...(Array.isArray(body.videoIds) ? body.videoIds : []),
+          ...(Array.isArray(body.video_ids) ? body.video_ids : []),
+          ...(Array.isArray(body.shortcodes) ? body.shortcodes : []),
+          ...(typeof body.videoId === 'string' ? [body.videoId] : []),
+          ...(typeof body.shortcode === 'string' ? [body.shortcode] : []),
+        ];
+        if (rawIds.length === 0) {
+          return res.status(400).json({
+            error: 'Provide a videoIds or shortcodes array.',
+            code: 'INVALID_SEEN_PAYLOAD',
+          });
+        }
+        const supabase = getSupabaseAdminClient();
+        const result = await recordUserSeenVideoIds({
+          userId,
+          videoIds: rawIds.slice(0, 200),
+          supabase,
+          awaitDb: false,
+        });
+        return res.json({ ok: true, ...result });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
       }
     }
   );
@@ -1271,6 +1324,58 @@ export function createReelsFeedRouter() {
           await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
         }
 
+        // Route discovery VideoRadar (`tab === 'all'` without explicit channel filter) through V2 ranker
+        const isDiscoveryV2 = tab === 'all' && (!channels || channels.length === 0);
+        if (isDiscoveryV2) {
+          const scope = resolveScopeFromBody(body);
+          const v2Result = await serveVideoRadarV2Feed({
+            userId,
+            profileId,
+            scope,
+            formatFilter: videoFormat,
+            creatorDna,
+            primaryNiche: primaryNiche || nicheLabel,
+            secondaryNiches,
+            targetAudience,
+            dnaKeywords,
+            minViews:
+              String(body.minViews ?? '')
+                .trim()
+                .toLowerCase() === 'all'
+                ? 0
+                : parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ?? 0,
+            sortBy: parseSortBy(body.sort ?? body.sortBy),
+            page: Math.max(1, Math.min(11, page)),
+            batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 10,
+            excludeIds,
+            freshPull: isFreshPull,
+            sessionSeed:
+              typeof body.sessionSeed === 'string'
+                ? body.sessionSeed.trim().slice(0, 80)
+                : typeof body.seed === 'string'
+                  ? body.seed.trim().slice(0, 80)
+                  : undefined,
+            targetLanguage,
+          });
+          const timings = finalizeVideoRadarTimings(
+            v2Result.timings,
+            routeStartPerf,
+            v2Result.timings.mode
+          );
+          logVideoRadarFeedTiming(
+            'POST',
+            '/api/reels/load-more',
+            timings,
+            v2Result.reels.length,
+            v2Result.composition
+          );
+          return res.json({
+            ...v2Result,
+            newlyAddedCount: v2Result.reels.length,
+            timings,
+          });
+        }
+
         const result = await loadMoreReelsFromApi({
           userId,
           profileId,
@@ -1430,32 +1535,41 @@ export function createReelsFeedRouter() {
           await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
         }
 
-        const result = await batchMoreNicheReels({
+        const scope = resolveScopeFromBody(body);
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim().slice(0, 80)
+            : 'default';
+        const v2Result = await serveVideoRadarV2Feed({
           userId,
-          nicheLabel,
-          nicheKey,
-          perspective,
-          videoFormat,
+          profileId,
+          scope,
+          formatFilter: videoFormat,
           creatorDna,
+          primaryNiche: nicheLabel,
           minViews,
-          excludeShortcodes,
-          freshPull: isFreshPull,
+          excludeIds: excludeShortcodes,
+          freshPull: true,
+          batchSize: 12,
           targetLanguage,
         });
-        if (Array.isArray(result.reels) && result.reels.length > 0) {
-          enqueueReelsForBackgroundR2Mirror(result.reels, {
-            maxItems: Math.min(32, result.reels.length),
-            resolveIfMissing: false,
-          });
-        }
-        const timings = finalizeVideoRadarTimings(result.timings, routeStartPerf, 'live_parallel');
+        const timings = finalizeVideoRadarTimings(
+          v2Result.timings,
+          routeStartPerf,
+          v2Result.timings.mode
+        );
         logVideoRadarFeedTiming(
           'POST',
           '/api/reels/batch-more',
           timings,
-          Array.isArray(result.reels) ? result.reels.length : 0
+          v2Result.reels.length,
+          v2Result.composition
         );
-        return res.json({ ...result, timings });
+        return res.json({
+          ...v2Result,
+          newlyAddedCount: v2Result.reels.length,
+          timings,
+        });
       } catch (err) {
         const { status, error, code, keyExhausted, rateLimited } = classifyReelsRouteError(err);
         return res.status(status).json({
@@ -1565,6 +1679,23 @@ export function createReelsFeedRouter() {
             voiceSummary: analyzed.voice_summary,
             awaitBackground: false,
           });
+        }
+
+        // Proactively warm the V2 shared niche cluster pool in the background on DNA analysis
+        try {
+          const plan = buildDnaRadarPlan({
+            primaryNiche: analyzed.niche_label,
+            secondaryNiches: analysisInput.niches,
+            dnaKeywords: analyzed.interest_tags,
+            targetAudience: analysisInput.targetAudience,
+          });
+          triggerBackgroundRadarScout({
+            plan,
+            scope: 'my_niche',
+            formatFilter: 'all',
+          });
+        } catch {
+          // Non-fatal
         }
 
         return res.json({

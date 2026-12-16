@@ -1595,6 +1595,8 @@ async function createServer() {
       !req.path.startsWith('/api/docs/') &&
       req.path !== '/api/reels' &&
       !req.path.startsWith('/api/reels/') &&
+      req.path !== '/api/radar/status' &&
+      req.path !== '/api/radar/bootstrap' &&
       req.path !== '/api/sfx' &&
       !req.path.startsWith('/api/sfx/') &&
       req.path !== '/api/image-notes' &&

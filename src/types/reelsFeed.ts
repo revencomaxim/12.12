@@ -1,4 +1,4 @@
-import type { VideoRadarFormatId } from '../utils/videoRadarFormats.ts';
+import type { VideoRadarFormatFilter, VideoRadarFormatId } from '../utils/videoRadarFormats.ts';
 export { normalizeNicheKey } from '../utils/nicheKeyUtils.ts';
 export type { VideoRadarFormatFilter, VideoRadarFormatId } from '../utils/videoRadarFormats.ts';
 
@@ -295,17 +295,21 @@ export function formatRelativeReelAge(iso: string | null | undefined): string {
   return `${years}y ago`;
 }
 
+export type VideoRadarScope = 'my_niche' | 'adjacent_craft';
+
 export type VideoRadarFeedTimingMode = 'cache_instant' | 'cache_plus_live' | 'live_parallel';
 
 export interface VideoRadarFeedTimings {
+  dbMs: number;
+  rankMs?: number;
+  coldScoutMs?: number;
+  totalMs: number;
   cacheMs: number;
   searchMs: number;
   filterMs: number;
   enrichMs: number;
   scrapeMs: number;
   classifyMs: number;
-  dbMs: number;
-  totalMs: number;
   mode: VideoRadarFeedTimingMode;
   wavesRun: number;
   parallelCalls: number;
@@ -313,6 +317,15 @@ export interface VideoRadarFeedTimings {
 
 export interface VideoRadarFeedComposition {
   totalReturned: number;
+  creatorMatchCount?: number;
+  openDiscoveryCount?: number;
+  adjacentCraftCount?: number;
+  uniqueCreatorsCount?: number;
+  remainingUnseenBuffer?: number;
+  backgroundScoutTriggered?: boolean;
+  scope?: VideoRadarScope;
+  activeFormat?: VideoRadarFormatFilter;
+  nicheClusters?: string[];
   freshLiveNewCount: number;
   dbRecycledCount: number;
   dbRatioPercent: number;
@@ -323,5 +336,6 @@ export interface VideoRadarFeedComposition {
   firstSlotSource: 'live_new' | 'db_fallback';
   queriesUsed: string[];
 }
+
 
 

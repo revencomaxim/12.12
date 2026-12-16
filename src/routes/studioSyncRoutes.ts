@@ -20,6 +20,10 @@ import {
   type StudioCollectionName,
 } from '../db/studioSyncRepo.ts';
 import { getUserProfile, upsertUserProfile } from '../db/userProfilesRepo.ts';
+import {
+  buildDnaRadarPlan,
+  triggerBackgroundRadarScout,
+} from '../services/radar/index.ts';
 import { invalidateBrainCache } from '../../server/creatorBrain.ts';
 
 interface ConnectedSyncSocket {
@@ -321,6 +325,30 @@ export function createStudioSyncRouter() {
         type: 'profile:upsert',
         profile: saved,
       });
+
+      // Proactively warm VideoRadar V2 shared niche clusters asynchronously on DNA create/edit
+      try {
+        const plan = buildDnaRadarPlan({
+          creatorDna: saved as unknown as Record<string, unknown>,
+          primaryNiche: saved?.niche || saved?.aiContext?.nicheLabel || undefined,
+          secondaryNiches: saved?.niches || undefined,
+          targetAudience:
+            saved?.brandIdentity?.targetAudience ||
+            saved?.brandVoiceStyle?.targetAudience ||
+            undefined,
+          targetLanguage:
+            typeof (payload as Record<string, unknown>).contentOutputLanguage === 'string'
+              ? String((payload as Record<string, unknown>).contentOutputLanguage)
+              : undefined,
+        });
+        triggerBackgroundRadarScout({
+          plan,
+          scope: 'my_niche',
+          formatFilter: 'all',
+        });
+      } catch {
+        // Non-fatal background warm
+      }
 
       return res.json({ ok: true, profile: saved });
     } catch (err) {
