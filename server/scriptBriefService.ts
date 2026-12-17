@@ -34,6 +34,10 @@ import type {
   BriefQuestionsResponse,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
+  BriefSparksResponse,
+  DeliveryToneKey,
+  EndingStyleKey,
+  FootageRealityKey,
   HookSelectionMode,
   ReferenceAnalysisDepth,
   ReferenceBeatSkeletonItem,
@@ -41,15 +45,179 @@ import type {
   ScriptBriefMode,
   ScriptCreativeBrief,
   SelectedHookBankItem,
+  StoryAngleKey,
 } from '../src/types/scriptBrief.ts';
 
 export const ALLOWED_BRIEF_DURATIONS = [20, 35, 45, 60, 90] as const;
 export const DEFAULT_BRIEF_DURATION_SEC: BriefDurationSec = 35;
 export const MAX_DYNAMIC_QUESTIONS = 3;
 export const BRIEF_QUESTIONS_BACKEND_TIMEOUT_MS = 45_000;
+export const BRIEF_SPARKS_TIMEOUT_MS = 12_000;
+export const SCRIPT_GENERATE_ATTEMPT_TIMEOUT_MS = 75_000;
+export const SCRIPT_GENERATE_ROUTE_BUDGET_MS = 110_000;
+export const SCRIPT_GENERATE_REPAIR_MIN_TIMEOUT_MS = 20_000;
+export const SCRIPT_GENERATE_TIMEOUT_MESSAGE =
+  'Script generation took longer than expected. Please click Generate My Script to try again.';
 const MAX_AVOID_RECENT_ANGLES = 35;
 const MAX_VIDEO_INLINE_BYTES = 12 * 1024 * 1024;
 const BLUEPRINT_CACHE_MAX = 80;
+
+const STORY_ANGLE_SPECS: Record<
+  StoryAngleKey,
+  { label: string; question: string; roleInScript: string }
+> = {
+  turning_point: {
+    label: 'The Turning Point / Payoff',
+    question: "What changed your mind—or what's the one rule the viewer walks away with?",
+    roleInScript:
+      'Build the middle beats toward this exact turning point and make it the unmistakable realization or rule the viewer remembers.',
+  },
+  visual_proof: {
+    label: 'Your Visual Proof / Receipt',
+    question: 'What real clip, timeline, or before/after proves your point on screen?',
+    roleInScript:
+      'Anchor the middle proof beats around this exact on-screen receipt, comparison, or real-world demonstration without fabricating extra stats.',
+  },
+  friction_mistake: {
+    label: 'The Friction / Honest Mistake',
+    question: 'What went wrong, felt awkward, or do most people get wrong here?',
+    roleInScript:
+      'Lean into this candid friction or mistake early in the middle beats so the story earns authenticity before delivering the takeaway.',
+  },
+  debatable_take: {
+    label: 'The Debatable Take',
+    question: 'What opinion here will make half the comments agree and half push back?',
+    roleInScript:
+      'State this sharp, defensible opinion clearly in the core argument beats and back it with grounded reasoning that sparks genuine discussion.',
+  },
+};
+
+const ENDING_STYLE_DIRECTIVES: Record<EndingStyleKey, { label: string; directive: string }> = {
+  clean_cut: {
+    label: 'No CTA (Clean Cut)',
+    directive:
+      'ENDING STYLE — NO CTA (CLEAN CUT): End sharply on the strongest final thought, punchline, or visual image. STRICTLY FORBID generic "follow for more", "like and subscribe", "save this post", or "drop a comment below" endings.',
+  },
+  comment_debate: {
+    label: 'Comment Debate',
+    directive:
+      'ENDING STYLE — COMMENT DEBATE: Close the final beat with one crisp, low-friction either/or or stance question directly tied to the story tension so viewers naturally reply with their take.',
+  },
+  dm_keyword: {
+    label: 'DM Keyword',
+    directive:
+      'ENDING STYLE — DM KEYWORD: Close with one natural, specific keyword callout tied to the creator’s core offer or workflow breakdown (never sound spammy or pushy).',
+  },
+  loop_to_hook: {
+    label: 'Loop to Hook',
+    directive:
+      'ENDING STYLE — LOOP TO HOOK: Craft the very last spoken clause so it syntactically and rhythmically loops straight back into Beat 1’s Opening Hook when the reel replays.',
+  },
+  soft_follow: {
+    label: 'Soft Follow',
+    directive:
+      'ENDING STYLE — SOFT FOLLOW: End with a brief, grounded, non-pushy follow cue anchored to what the viewer will learn next from this creator.',
+  },
+};
+
+const DELIVERY_TONE_DIRECTIVES: Record<DeliveryToneKey, { label: string; directive: string }> = {
+  raw_unfiltered: {
+    label: 'Raw & Unfiltered',
+    directive:
+      'DELIVERY TONE — RAW & UNFILTERED: Write like a real creator speaking candidly to a peer—short natural contractions, honest admissions, zero scripted stiffness or polished brochure phrasing.',
+  },
+  cinematic_calm: {
+    label: 'Cinematic & Calm',
+    directive:
+      'DELIVERY TONE — CINEMATIC & CALM: Use measured, unhurried cadence, sensory visual detail, intentional pauses in deliveryNote, and reflective restraint.',
+  },
+  sharp_contrarian: {
+    label: 'Sharp & Contrarian',
+    directive:
+      'DELIVERY TONE — SHARP & CONTRARIAN: Open and pivot with crisp contrast, challenge conventional wisdom directly, and keep sentences tight and decisive.',
+  },
+  tactical_fast: {
+    label: 'Tactical & Fast',
+    directive:
+      'DELIVERY TONE — TACTICAL & FAST: Pack dense, immediately usable steps with zero fluff, crisp transitions, and brisk momentum across every beat.',
+  },
+};
+
+const FOOTAGE_REALITY_DIRECTIVES: Record<FootageRealityKey, { label: string; directive: string }> = {
+  shooting_fresh: {
+    label: 'Shooting Fresh',
+    directive:
+      'FOOTAGE REALITY — SHOOTING FRESH: Write concrete, filmable A-cam framing, movement, and B-roll blocking cues tailored strictly to the creator’s saved camera gear.',
+  },
+  existing_broll: {
+    label: 'Already Have B-Roll',
+    directive:
+      'FOOTAGE REALITY — ALREADY HAVE B-ROLL: Write adaptable voiceover-over-B-roll pacing and shot-selection cues (e.g., wide establishing clip, detail cut, motion clip) so the creator can cut this from existing clips—STRICTLY DO NOT fabricate elaborate studio setups, multiple actors, or complex new shoots.',
+  },
+  screen_timeline: {
+    label: 'Screen / Timeline',
+    directive:
+      'FOOTAGE REALITY — SCREEN / TIMELINE: Anchor every beat’s visualDirection around screen recordings, NLE timeline scrubs, before/after toggles, and zoomed-in UI callouts matching the creator’s saved NLE.',
+  },
+  image_notes: {
+    label: 'From Image Notes',
+    directive:
+      'FOOTAGE REALITY — FROM IMAGE NOTES: Direct visualDirection around still photos, screenshots, handwritten/digital notes, subtle Ken Burns push-ins, and clean text overlays.',
+  },
+};
+
+export function normalizeStoryAngleKey(raw: unknown): StoryAngleKey | undefined {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (
+    s === 'turning_point' ||
+    s === 'visual_proof' ||
+    s === 'friction_mistake' ||
+    s === 'debatable_take'
+  ) {
+    return s;
+  }
+  return undefined;
+}
+
+export function normalizeEndingStyleKey(raw: unknown): EndingStyleKey | undefined {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (
+    s === 'clean_cut' ||
+    s === 'comment_debate' ||
+    s === 'dm_keyword' ||
+    s === 'loop_to_hook' ||
+    s === 'soft_follow'
+  ) {
+    return s;
+  }
+  return undefined;
+}
+
+export function normalizeDeliveryToneKey(raw: unknown): DeliveryToneKey | undefined {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (
+    s === 'raw_unfiltered' ||
+    s === 'cinematic_calm' ||
+    s === 'sharp_contrarian' ||
+    s === 'tactical_fast'
+  ) {
+    return s;
+  }
+  return undefined;
+}
+
+export function normalizeFootageRealityKey(raw: unknown): FootageRealityKey | undefined {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (
+    s === 'shooting_fresh' ||
+    s === 'existing_broll' ||
+    s === 'screen_timeline' ||
+    s === 'image_notes'
+  ) {
+    return s;
+  }
+  return undefined;
+}
 
 export const BRIEF_WORD_BUDGETS: Record<BriefDurationSec, readonly [number, number]> = {
   20: [42, 52],
@@ -169,6 +337,25 @@ export interface GenerateScriptFromBriefParams {
   targetDurationSec: BriefDurationSec;
   shootStyle?: string;
   extraDirection?: string;
+  storyAngleKey?: StoryAngleKey;
+  storyAngleLabel?: string;
+  storyAngleAnswer?: string;
+  endingStyle?: EndingStyleKey;
+  deliveryTone?: DeliveryToneKey;
+  footageReality?: FootageRealityKey;
+  mustIncludeLine?: string;
+  creatorDna?: Record<string, unknown> | null;
+}
+
+export interface GenerateIdeaLockedBriefSparksParams {
+  userId: string;
+  profileId: string;
+  idea: string;
+  targetLength?: BriefDurationSec;
+  deliveryFormat?: string;
+  videoGoal?: string;
+  angleKey?: StoryAngleKey;
+  excludeSuggestions?: string[];
   creatorDna?: Record<string, unknown> | null;
 }
 
@@ -217,12 +404,12 @@ export interface ScriptBriefServiceDeps {
   }) => Promise<CachedReferenceSignals>;
   fetchReferenceMediaFn?: (videoUrl: string) => Promise<StructuredAiMediaPart | null>;
   callStructuredAiFn?: (params: {
-    task: 'questions' | 'script-generate' | 'video-analyze';
+    task: 'questions' | 'sparks' | 'script-generate' | 'video-analyze';
     prompt: string;
     systemInstruction?: string;
     mediaParts?: StructuredAiMediaPart[];
     responseSchema?: Record<string, unknown>;
-    reasoningOverride?: 'low' | 'medium' | 'high';
+    reasoningOverride?: 'minimal' | 'low' | 'medium' | 'high';
     maxOutputTokens?: number;
     timeoutMs?: number;
   }) => Promise<Record<string, unknown>>;
@@ -1020,12 +1207,12 @@ async function defaultFetchReferenceMedia(
 }
 
 async function defaultCallStructuredAi(params: {
-  task: 'questions' | 'script-generate' | 'video-analyze';
+  task: 'questions' | 'sparks' | 'script-generate' | 'video-analyze';
   prompt: string;
   systemInstruction?: string;
   mediaParts?: StructuredAiMediaPart[];
   responseSchema?: Record<string, unknown>;
-  reasoningOverride?: 'low' | 'medium' | 'high';
+  reasoningOverride?: 'minimal' | 'low' | 'medium' | 'high';
   maxOutputTokens?: number;
   timeoutMs?: number;
 }): Promise<Record<string, unknown>> {
@@ -1060,9 +1247,24 @@ async function defaultCallStructuredAi(params: {
   });
 
   if (!result.ok || result.usedFallback) {
-    throw new Error(
-      result.failureReason || 'AI generation returned an invalid response.'
-    );
+    const rawReason = String(result.failureReason || '');
+    const isTimeoutOrAbort =
+      /this operation was aborted|timed out|longer than expected|deadline_exceeded/i.test(rawReason);
+    if (isTimeoutOrAbort) {
+      console.error(
+        `[scriptBriefService] abortSource=server-vertex-timeout task=${params.task} timeoutMs=${params.timeoutMs ?? 'default'} reason=${rawReason}`
+      );
+      const timeoutErr = new Error(SCRIPT_GENERATE_TIMEOUT_MESSAGE) as Error & {
+        statusCode?: number;
+        code?: string;
+        abortSource?: string;
+      };
+      timeoutErr.statusCode = 504;
+      timeoutErr.code = 'SERVER_VERTEX_TIMEOUT';
+      timeoutErr.abortSource = 'server-vertex-timeout';
+      throw timeoutErr;
+    }
+    throw new Error(rawReason || 'AI generation returned an invalid response.');
   }
   return result.data;
 }
@@ -2145,6 +2347,13 @@ export interface BuildScriptGenerationPromptParams {
   targetDurationSec: BriefDurationSec;
   shootStyle: string;
   extraDirection?: string;
+  storyAngleKey?: StoryAngleKey;
+  storyAngleLabel?: string;
+  storyAngleAnswer?: string;
+  endingStyle?: EndingStyleKey;
+  deliveryTone?: DeliveryToneKey;
+  footageReality?: FootageRealityKey;
+  mustIncludeLine?: string;
 }
 
 /**
@@ -2165,12 +2374,30 @@ export function buildScriptGenerationPrompt(
     targetDurationSec,
     shootStyle,
     extraDirection = '',
+    storyAngleKey,
+    storyAngleLabel,
+    storyAngleAnswer,
+    endingStyle,
+    deliveryTone,
+    footageReality,
+    mustIncludeLine = '',
   } = params;
 
   const [minWords, maxWords] = BRIEF_WORD_BUDGETS[targetDurationSec];
   const subject = extractAnswerString(answers, 'subject');
   const videoGoal = extractAnswerString(answers, 'video_goal');
-  const personalProof = extractAnswerString(answers, 'personal_proof');
+  const personalProof =
+    cleanText(storyAngleAnswer || '', 800) || extractAnswerString(answers, 'personal_proof');
+  const resolvedAngleKey: StoryAngleKey | undefined = normalizeStoryAngleKey(storyAngleKey);
+  const resolvedAngleSpec = resolvedAngleKey ? STORY_ANGLE_SPECS[resolvedAngleKey] : null;
+  const resolvedAngleLabel =
+    cleanText(storyAngleLabel || '', 120) ||
+    resolvedAngleSpec?.label ||
+    'Personal Proof / Real Example';
+  const resolvedEnding = normalizeEndingStyleKey(endingStyle);
+  const resolvedTone = normalizeDeliveryToneKey(deliveryTone);
+  const resolvedFootage = normalizeFootageRealityKey(footageReality);
+  const cleanMustInclude = cleanText(mustIncludeLine, 400);
   const compiledBrainBlock = compileBrainPromptBlock(brainCtx);
 
   const normalizedBp =
@@ -2255,6 +2482,31 @@ export function buildScriptGenerationPrompt(
         .join('\n')
     : '';
 
+  const polishDirectiveLines: string[] = [];
+  if (resolvedAngleSpec && personalProof) {
+    polishDirectiveLines.push(
+      `- STORY ENGINE PIVOT (${resolvedAngleLabel} [${resolvedAngleKey}]): "${personalProof}" — ${resolvedAngleSpec.roleInScript}`
+    );
+  }
+  if (resolvedEnding) {
+    polishDirectiveLines.push(`- ${ENDING_STYLE_DIRECTIVES[resolvedEnding].directive}`);
+  }
+  if (resolvedTone) {
+    polishDirectiveLines.push(`- ${DELIVERY_TONE_DIRECTIVES[resolvedTone].directive}`);
+  }
+  if (resolvedFootage) {
+    polishDirectiveLines.push(`- ${FOOTAGE_REALITY_DIRECTIVES[resolvedFootage].directive}`);
+  }
+  if (cleanMustInclude) {
+    polishDirectiveLines.push(
+      `- MUST-INCLUDE DETAIL / LINE: Naturally weave this exact detail, line, gear, or moment into the spoken script or visual direction: "${cleanMustInclude}"`
+    );
+  }
+  const polishDirectiveBlock =
+    polishDirectiveLines.length > 0
+      ? `POLISH, STORY ENGINE & FOOTAGE DIRECTIVES (STRICTLY HONOR EVERY ITEM BELOW):\n${polishDirectiveLines.join('\n')}`
+      : '';
+
   const beatCountDirective = normalizedBp
     ? `Match the reference beatSkeleton BEAT-FOR-BEAT (${normalizedBp.beatSkeleton.length} sequential beats in exact order), preserving each beat's durationRatio, wordRatio, emotional shift, open loops, pattern interrupts, visual grammar rhythm, and CTA architecture. Set each beat's "referenceBeatLabel" to the EXACT corresponding reference beat label from beatSkeleton.`
     : `Output 4 to 6 tightly paced sequential beats (each 3–10 seconds for <=60s or 8–18s for 90s; keep each beat concise <=24 spoken words when duration <=60s).`;
@@ -2266,12 +2518,14 @@ ${compiledBrainBlock}
 CREATIVE BRIEF ANSWERS (NON-NEGOTIABLE SOURCE TRUTH — BUILD AROUND THESE EXACTLY):
 - Subject / Core Takeaway: ${subject}
 - Video Goal: ${videoGoal || 'Position / Show Expertise'}
-- Personal Proof / Real Example: ${personalProof || '(grounded in the creator’s actual workflow without fabricating fake stats)'}
+- ${resolvedAngleLabel}: ${personalProof || '(grounded in the creator’s actual workflow without fabricating fake stats)'}
 - Shoot Style: ${shootStyle}
 - Target Duration: ${targetDurationSec} seconds
 ${extraDirection ? `- Extra Direction from Creator: ${extraDirection}` : ''}
 
 ${hookResolution.promptInstruction}
+
+${polishDirectiveBlock}
 
 ${dynamicSectionLines.join('\n')}
 
@@ -2316,6 +2570,13 @@ function normalizeAndPackScriptFromAi(params: {
   targetDurationSec: BriefDurationSec;
   shootStyle?: string;
   extraDirection?: string;
+  storyAngleKey?: StoryAngleKey;
+  storyAngleLabel?: string;
+  storyAngleAnswer?: string;
+  endingStyle?: EndingStyleKey;
+  deliveryTone?: DeliveryToneKey;
+  footageReality?: FootageRealityKey;
+  mustIncludeLine?: string;
 }): GeneratedBriefScript {
   const {
     rawAi,
@@ -2331,6 +2592,13 @@ function normalizeAndPackScriptFromAi(params: {
     targetDurationSec,
     shootStyle,
     extraDirection,
+    storyAngleKey,
+    storyAngleLabel,
+    storyAngleAnswer,
+    endingStyle,
+    deliveryTone,
+    footageReality,
+    mustIncludeLine,
   } = params;
 
   const nowIso = new Date().toISOString();
@@ -2531,6 +2799,13 @@ function normalizeAndPackScriptFromAi(params: {
     targetDurationSec,
     ...(shootStyle ? { shootStyle } : {}),
     ...(extraDirection ? { extraDirection } : {}),
+    ...(storyAngleKey ? { storyAngleKey } : {}),
+    ...(storyAngleLabel ? { storyAngleLabel } : {}),
+    ...(storyAngleAnswer ? { storyAngleAnswer } : {}),
+    ...(endingStyle ? { endingStyle } : {}),
+    ...(deliveryTone ? { deliveryTone } : {}),
+    ...(footageReality ? { footageReality } : {}),
+    ...(mustIncludeLine ? { mustIncludeLine } : {}),
     generatedAt: nowIso,
   };
 
@@ -2650,6 +2925,19 @@ export async function generateScriptFromBrief(
     }
   }
 
+  const resolvedStoryAngleKey = normalizeStoryAngleKey(params.storyAngleKey);
+  const resolvedStoryAngleLabel =
+    cleanText(params.storyAngleLabel || '', 120) ||
+    (resolvedStoryAngleKey ? STORY_ANGLE_SPECS[resolvedStoryAngleKey].label : undefined);
+  const resolvedStoryAngleAnswer =
+    cleanText(params.storyAngleAnswer || '', 800) ||
+    extractAnswerString(params.answers, 'personal_proof') ||
+    undefined;
+  const resolvedEndingStyle = normalizeEndingStyleKey(params.endingStyle);
+  const resolvedDeliveryTone = normalizeDeliveryToneKey(params.deliveryTone);
+  const resolvedFootageReality = normalizeFootageRealityKey(params.footageReality);
+  const resolvedMustIncludeLine = cleanText(params.mustIncludeLine || '', 400) || undefined;
+
   const basePrompt = buildScriptGenerationPrompt({
     brainCtx,
     mode: params.mode,
@@ -2662,6 +2950,13 @@ export async function generateScriptFromBrief(
     targetDurationSec,
     shootStyle,
     extraDirection,
+    storyAngleKey: resolvedStoryAngleKey,
+    storyAngleLabel: resolvedStoryAngleLabel,
+    storyAngleAnswer: resolvedStoryAngleAnswer,
+    endingStyle: resolvedEndingStyle,
+    deliveryTone: resolvedDeliveryTone,
+    footageReality: resolvedFootageReality,
+    mustIncludeLine: resolvedMustIncludeLine,
   });
 
   const responseSchema: Record<string, unknown> = {
@@ -2724,11 +3019,14 @@ export async function generateScriptFromBrief(
     ],
   };
 
+  const routeDeadlineMs = Date.now() + SCRIPT_GENERATE_ROUTE_BUDGET_MS;
+
   const rawAttempt1 = await callAi({
     task: 'script-generate',
     prompt: basePrompt,
     responseSchema,
     maxOutputTokens: 8192,
+    timeoutMs: SCRIPT_GENERATE_ATTEMPT_TIMEOUT_MS,
   });
 
   let candidateScript = normalizeAndPackScriptFromAi({
@@ -2746,6 +3044,13 @@ export async function generateScriptFromBrief(
     targetDurationSec,
     shootStyle,
     extraDirection,
+    storyAngleKey: resolvedStoryAngleKey,
+    storyAngleLabel: resolvedStoryAngleLabel,
+    storyAngleAnswer: resolvedStoryAngleAnswer,
+    endingStyle: resolvedEndingStyle,
+    deliveryTone: resolvedDeliveryTone,
+    footageReality: resolvedFootageReality,
+    mustIncludeLine: resolvedMustIncludeLine,
   });
 
   let validation = validateGeneratedScriptOutput({
@@ -2783,11 +3088,20 @@ ${JSON.stringify({
   socialCaption: candidateScript.caption,
 })}`;
 
+    // Run lightweight validation repair on fast Vertex AI gemini-3.8-flash (low)
+    // within the remaining 110s route budget instead of stacking a second heavy gemini-4-hydrogen pass.
+    const remainingRouteMs = Math.max(
+      SCRIPT_GENERATE_REPAIR_MIN_TIMEOUT_MS,
+      Math.min(45_000, routeDeadlineMs - Date.now())
+    );
+
     const rawAttempt2 = await callAi({
       task: 'script-generate',
       prompt: correctivePrompt,
       responseSchema,
+      reasoningOverride: 'minimal',
       maxOutputTokens: 8192,
+      timeoutMs: remainingRouteMs,
     });
 
     candidateScript = normalizeAndPackScriptFromAi({
@@ -2805,6 +3119,13 @@ ${JSON.stringify({
       targetDurationSec,
       shootStyle,
       extraDirection,
+      storyAngleKey: resolvedStoryAngleKey,
+      storyAngleLabel: resolvedStoryAngleLabel,
+      storyAngleAnswer: resolvedStoryAngleAnswer,
+      endingStyle: resolvedEndingStyle,
+      deliveryTone: resolvedDeliveryTone,
+      footageReality: resolvedFootageReality,
+      mustIncludeLine: resolvedMustIncludeLine,
     });
 
     validation = validateGeneratedScriptOutput({
@@ -2830,4 +3151,232 @@ ${JSON.stringify({
     validationPassed: true,
     retriedForValidation,
   };
+}
+
+function buildDeterministicIdeaLockedSparksFallback(params: {
+  idea: string;
+  angleKey: StoryAngleKey;
+  deliveryFormat: string;
+  videoGoal: string;
+  excludeSet: Set<string>;
+}): { hooks: string[]; angleSuggestions: string[] } {
+  const shortIdea = params.idea.replace(/[.?!]+$/, '').trim().slice(0, 88);
+  const hookCandidates = [
+    `Everyone gets "${shortIdea}" backwards on their first try.`,
+    `I almost skipped the moment that made "${shortIdea}" click.`,
+    `Here is what actually changed once I slowed down on "${shortIdea}".`,
+    `If you are still forcing "${shortIdea}" the usual way, watch this first.`,
+    `The quiet detail inside "${shortIdea}" nobody talks about until after.`,
+  ];
+
+  const angleMap: Record<StoryAngleKey, string[]> = {
+    turning_point: [
+      `The exact shift when "${shortIdea}" stopped feeling forced and started clicking`,
+      `The one simple rule I now follow every time I approach "${shortIdea}"`,
+      `What changed my mind mid-way through "${shortIdea}"`,
+      `Why doing half as much on "${shortIdea}" produced a cleaner result`,
+    ],
+    visual_proof: [
+      `Side-by-side clip showing the difference before and after fixing "${shortIdea}"`,
+      `Raw unedited clip from "${shortIdea}" vs the final cut`,
+      `Real timeline breakdown of how "${shortIdea}" actually played out`,
+      `Close-up visual receipt proving why "${shortIdea}" worked`,
+    ],
+    friction_mistake: [
+      `The awkward mistake I made early on with "${shortIdea}" before catching it`,
+      `What went sideways right in the middle of "${shortIdea}"`,
+      `The hidden friction almost everyone hits with "${shortIdea}"`,
+      `Why trying to make "${shortIdea}" look perfect almost ruined it`,
+    ],
+    debatable_take: [
+      `Unpopular take: most popular advice on "${shortIdea}" makes it worse`,
+      `Doing "${shortIdea}" slower beats trying to optimize every second`,
+      `You do not need fancy gear or rigid rules to pull off "${shortIdea}"`,
+      `Half of creators swear by over-planning "${shortIdea}"—I think that kills the moment`,
+    ],
+  };
+
+  const filterFresh = (items: string[]) => {
+    const fresh = items.filter((item) => !params.excludeSet.has(item.toLowerCase()));
+    return (fresh.length >= 3 ? fresh : items).slice(0, 4);
+  };
+
+  return {
+    hooks: filterFresh(hookCandidates),
+    angleSuggestions: filterFresh(angleMap[params.angleKey] || angleMap.visual_proof),
+  };
+}
+
+/**
+ * Fast, idea-locked Tab 2 sparks generator strictly routed to Vertex AI `gemini-3.8-flash` (`low` thinking)
+ * with a 12s timeout and deterministic idea-locked fallback so Tab 2 suggestions ALWAYS match the exact Idea
+ * chosen on Tab 1 and never leak off-topic prompts or unhandled abort errors.
+ */
+export async function generateIdeaLockedBriefSparks(
+  params: GenerateIdeaLockedBriefSparksParams,
+  deps: ScriptBriefServiceDeps = {}
+): Promise<BriefSparksResponse> {
+  const startedAt = Date.now();
+  const idea = cleanText(params.idea, 320);
+  if (!idea) {
+    throw new Error('idea is required to generate idea-locked sparks.');
+  }
+
+  const userId = cleanText(params.userId || 'local-user', 128) || 'local-user';
+  const profileId = cleanText(params.profileId || 'default', 120) || 'default';
+  const targetLength =
+    normalizeBriefDurationSec(params.targetLength) ?? DEFAULT_BRIEF_DURATION_SEC;
+  const deliveryFormat = cleanText(params.deliveryFormat || '', 120) || 'Talking Head + B-Roll';
+  const videoGoal = cleanText(params.videoGoal || '', 120) || 'Position / Show Expertise';
+  const angleKey: StoryAngleKey = normalizeStoryAngleKey(params.angleKey) || 'visual_proof';
+  const angleSpec = STORY_ANGLE_SPECS[angleKey];
+
+  const excludeSuggestions = Array.isArray(params.excludeSuggestions)
+    ? params.excludeSuggestions
+        .map((s) => cleanText(s, 180))
+        .filter(Boolean)
+        .slice(0, 24)
+    : [];
+  const excludeSet = new Set(excludeSuggestions.map((s) => s.toLowerCase()));
+
+  const creatorDnaInput =
+    params.creatorDna && typeof params.creatorDna === 'object' && !Array.isArray(params.creatorDna)
+      ? params.creatorDna
+      : null;
+
+  const brainCtx = deps.buildBrainContextFn
+    ? await deps.buildBrainContextFn({
+        userId,
+        profileId,
+        topicHint: idea,
+        formatHint: deliveryFormat,
+        goalHint: videoGoal,
+        creatorDna: creatorDnaInput,
+      })
+    : await buildBrainContext({
+        userId,
+        profileId,
+        taskType: 'script_studio',
+        topicHint: idea,
+        formatHint: deliveryFormat,
+        goalHint: videoGoal,
+        creatorDna: creatorDnaInput,
+      });
+
+  const compactDnaBlock = buildCompactBriefDnaBlock(brainCtx);
+  const tabooWords = brainCtx.dna.tabooWords || [];
+
+  const prompt = `You are a sharp short-form story producer generating ultra-fast, IDEA-LOCKED suggestions for Tab 2 of a video brief.
+
+${compactDnaBlock}
+
+LOCKED TAB 1 BRIEF CONTEXT (100% MANDATORY — STAY STRICTLY ON THIS EXACT IDEA):
+- Exact Video Idea: "${idea}"
+- Target Length: ${targetLength}s
+- Delivery Format: ${deliveryFormat}
+- Video Goal: ${videoGoal}
+- Active Story Angle (${angleSpec.label}): "${angleSpec.question}"
+${
+  excludeSuggestions.length > 0
+    ? `- DO NOT REPEAT OR CLOSELY PARAPHRASE ANY OF THESE PREVIOUSLY SHOWN SUGGESTIONS:\n${excludeSuggestions.map((s) => `  * ${s}`).join('\n')}`
+    : ''
+}
+
+TASK:
+Return ONLY valid JSON with this exact shape:
+{
+  "hooks": ["3 to 4 crisp, scroll-stopping opening hooks (<= 16 words each) 100% locked to the Exact Video Idea above"],
+  "angleSuggestions": ["3 to 4 concrete, specific answers (<= 20 words each) to the Active Story Angle question above, 100% locked to the Exact Video Idea above"]
+}
+
+STRICT RULES:
+1. EVERY SINGLE hook and angleSuggestion MUST explicitly connect to "${idea}". NEVER drift into unrelated niches, gym/fitness clichés, or generic advice.
+2. Match the creator's Tone of Voice and write strictly in "${brainCtx.dna.contentOutputLanguage || 'English'}".
+3. Zero placeholders like "[insert ...]", zero generic labels like "Contrarian myth-bust" or "Side-by-side comparison"—write real usable lines/beats.
+${tabooWords.length > 0 ? `4. NEVER use these taboo words: ${tabooWords.join(', ')}.` : ''}`;
+
+  const callAi = deps.callStructuredAiFn || defaultCallStructuredAi;
+
+  const sanitizeList = (raw: unknown, maxItems = 4): string[] => {
+    if (!Array.isArray(raw)) return [];
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const item of raw) {
+      const cleaned = cleanText(
+        tabooWords.length > 0
+          ? sanitizeTabooWordsDeterministic(String(item || ''), tabooWords).text
+          : String(item || ''),
+        180
+      );
+      if (!cleaned || cleaned.length < 8) continue;
+      if (PLACEHOLDER_BRACKET_REGEX.test(cleaned)) continue;
+      const lower = cleaned.toLowerCase();
+      if (seen.has(lower) || excludeSet.has(lower)) continue;
+      seen.add(lower);
+      out.push(cleaned);
+      if (out.length >= maxItems) break;
+    }
+    return out;
+  };
+
+  try {
+    const raw = await callAi({
+      task: 'sparks',
+      prompt,
+      reasoningOverride: 'minimal',
+      maxOutputTokens: 1024,
+      timeoutMs: BRIEF_SPARKS_TIMEOUT_MS,
+    });
+
+    const hooks = sanitizeList(raw?.hooks, 4);
+    const angleSuggestions = sanitizeList(raw?.angleSuggestions, 4);
+
+    if (hooks.length >= 2 && angleSuggestions.length >= 2) {
+      return {
+        ok: true,
+        hooks,
+        angleSuggestions,
+        angleKey,
+        usedFallback: false,
+        latencyMs: Date.now() - startedAt,
+      };
+    }
+
+    const fallback = buildDeterministicIdeaLockedSparksFallback({
+      idea,
+      angleKey,
+      deliveryFormat,
+      videoGoal,
+      excludeSet,
+    });
+    return {
+      ok: true,
+      hooks: hooks.length >= 2 ? hooks : fallback.hooks,
+      angleSuggestions:
+        angleSuggestions.length >= 2 ? angleSuggestions : fallback.angleSuggestions,
+      angleKey,
+      usedFallback: true,
+      latencyMs: Date.now() - startedAt,
+    };
+  } catch (err) {
+    console.warn(
+      `[scriptBriefService] generateIdeaLockedBriefSparks fallback used after ${Date.now() - startedAt}ms:`,
+      err instanceof Error ? err.message : String(err)
+    );
+    const fallback = buildDeterministicIdeaLockedSparksFallback({
+      idea,
+      angleKey,
+      deliveryFormat,
+      videoGoal,
+      excludeSet,
+    });
+    return {
+      ok: true,
+      hooks: fallback.hooks,
+      angleSuggestions: fallback.angleSuggestions,
+      angleKey,
+      usedFallback: true,
+      latencyMs: Date.now() - startedAt,
+    };
+  }
 }

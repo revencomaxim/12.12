@@ -1322,6 +1322,14 @@ export function sanitizeAiErrorMessageForUi(err: unknown): string {
       ? `AI configuration error${ctxTag}: ${safeReason}`
       : 'AI configuration error. Check Settings > AI Engine & Quota.';
   }
+  if (
+    (err as any)?.__abortSource === 'server-vertex-timeout' ||
+    (err as any)?.code === 'VERTEX_TIMEOUT' ||
+    (err as any)?.name === 'AbortError' ||
+    /this operation was aborted|timed out|deadline_exceeded/i.test(info.rawMessage)
+  ) {
+    return 'Script generation took longer than expected. Please click Generate My Script to try again.';
+  }
   return info.cleanSummary
     .replace(/gemini-4-hydrogen|Gemini 4 Hydrogen/gi, 'AI engine')
     .replace(/switch Reasoning to LOW/gi, 'try again');
@@ -1663,9 +1671,29 @@ const sdkClientCache = new Map<string, GoogleGenAI>();
 
 const DEFAULT_INTERACTIVE_AI_TIMEOUT_MS = 30_000;
 const DEFAULT_HEAVY_AI_TIMEOUT_MS = 60_000;
+export const DEFAULT_SCRIPT_GENERATION_AI_TIMEOUT_MS = 75_000;
 
-function resolveDefaultAiTimeoutMs(tier: AiRouterTier): number {
+const LONG_FORM_SCRIPT_TASKS = new Set<AiRouterTask>([
+  'script-generate',
+  'script-revise',
+  'script-from-chat',
+]);
+
+export function resolveDefaultAiTimeoutMs(tier: AiRouterTier, task?: AiRouterTask): number {
+  if (task && LONG_FORM_SCRIPT_TASKS.has(task)) {
+    return DEFAULT_SCRIPT_GENERATION_AI_TIMEOUT_MS;
+  }
   return tier === 'heavy' ? DEFAULT_HEAVY_AI_TIMEOUT_MS : DEFAULT_INTERACTIVE_AI_TIMEOUT_MS;
+}
+
+function createServerVertexTimeoutError(timeoutMs: number, label = 'AI request'): Error {
+  const err = new Error(
+    `${label} timed out after ${Math.max(1, Math.round(timeoutMs / 1000))}s.`
+  ) as Error & { code?: string; __abortSource?: string; statusCode?: number };
+  err.code = 'VERTEX_TIMEOUT';
+  err.__abortSource = 'server-vertex-timeout';
+  err.statusCode = 504;
+  return err;
 }
 
 export function normalizeAiProviderMode(raw: unknown): AiProviderMode | null {
@@ -2297,7 +2325,7 @@ export async function executeRoutedGenerateContent<T = any>(
         Number.isFinite(options.timeoutMs) &&
         options.timeoutMs > 0
           ? Math.max(1_000, Math.round(options.timeoutMs))
-          : resolveDefaultAiTimeoutMs(route.tier);
+          : resolveDefaultAiTimeoutMs(route.tier, task);
       const attemptController = new AbortController();
       const callerSignal = options.signal;
       let timedOut = false;
@@ -2312,12 +2340,13 @@ export async function executeRoutedGenerateContent<T = any>(
         }
       }
       let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
-      const timeoutError = new Error(
-        `AI request timed out after ${Math.max(1, Math.round(effectiveTimeoutMs / 1000))}s.`
-      );
+      const timeoutError = createServerVertexTimeoutError(effectiveTimeoutMs, 'AI request');
       const timeoutPromise = new Promise<never>((_, reject) => {
         timeoutHandle = setTimeout(() => {
           timedOut = true;
+          console.warn(
+            `[aiRouter] abortSource=server-vertex-timeout provider=${effectiveProvider} model=${step.model} task=${task} timeoutMs=${effectiveTimeoutMs}`
+          );
           attemptController.abort(timeoutError);
           reject(timeoutError);
         }, effectiveTimeoutMs);
@@ -2374,7 +2403,11 @@ export async function executeRoutedGenerateContent<T = any>(
           usedByok,
         };
       } catch (err) {
-        const effectiveErr = timedOut ? timeoutError : err;
+        const effectiveErr = timedOut
+          ? timeoutError
+          : callerSignal?.aborted && callerSignal.reason instanceof Error
+            ? callerSignal.reason
+            : err;
         if (callerSignal?.aborted && !timedOut) {
           throw effectiveErr instanceof Error
             ? effectiveErr
@@ -3011,7 +3044,7 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
   const timeoutMs =
     typeof options.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
       ? Math.max(1000, Math.round(options.timeoutMs))
-      : resolveDefaultAiTimeoutMs(resolvedRoute.tier);
+      : resolveDefaultAiTimeoutMs(resolvedRoute.tier, options.task);
   const deadlineMs = timeoutMs > 0 ? Date.now() + timeoutMs : 0;
   const deadlineController = new AbortController();
   const callerSignal = options.signal;
@@ -3028,9 +3061,11 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
   let deadlineTimerId: ReturnType<typeof setTimeout> | null = null;
   if (timeoutMs > 0) {
     deadlineTimerId = setTimeout(() => {
-      deadlineController.abort(
-        new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`)
+      const deadlineErr = createServerVertexTimeoutError(timeoutMs, 'Request');
+      console.warn(
+        `[aiRouter] abortSource=server-vertex-timeout scope=safeStructuredCall task=${options.task} timeoutMs=${timeoutMs}`
       );
+      deadlineController.abort(deadlineErr);
     }, timeoutMs);
   }
 
@@ -3043,10 +3078,9 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
     if (!deadlineMs) return promise;
     const remainingMs = deadlineMs - Date.now();
     if (remainingMs <= 0) {
-      deadlineController.abort(
-        new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`)
-      );
-      throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`);
+      const deadlineErr = createServerVertexTimeoutError(timeoutMs, 'Request');
+      deadlineController.abort(deadlineErr);
+      throw deadlineErr;
     }
     let timerId: ReturnType<typeof setTimeout> | null = null;
     try {
@@ -3054,9 +3088,7 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
         promise,
         new Promise<never>((_, reject) => {
           timerId = setTimeout(() => {
-            const timeoutErr = new Error(
-              `Request timed out after ${Math.round(timeoutMs / 1000)}s.`
-            );
+            const timeoutErr = createServerVertexTimeoutError(timeoutMs, 'Request');
             deadlineController.abort(timeoutErr);
             reject(timeoutErr);
           }, remainingMs);
@@ -3137,8 +3169,18 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
     ) {
       throw err;
     }
-    const diag = formatAdminDiagnosticError(err);
-    const reason = diag.summary || sanitizeAiErrorMessageForUi(err);
+    const effectiveErr =
+      deadlineController.signal.aborted &&
+      !callerSignal?.aborted &&
+      deadlineController.signal.reason instanceof Error
+        ? deadlineController.signal.reason
+        : err;
+    const diag = formatAdminDiagnosticError(effectiveErr);
+    const reason =
+      (effectiveErr as any)?.__abortSource === 'server-vertex-timeout' ||
+      /this operation was aborted/i.test(diag.summary || '')
+        ? sanitizeAiErrorMessageForUi(effectiveErr)
+        : diag.summary || sanitizeAiErrorMessageForUi(effectiveErr);
     recordAiRouterStructuredFailure({
       byokApiKey: effectiveByok,
       task: options.task,
@@ -4165,7 +4207,7 @@ export async function executeRoutedGenerateContentStream(
         Number.isFinite(options.timeoutMs) &&
         options.timeoutMs > 0
           ? Math.max(1_000, Math.round(options.timeoutMs))
-          : resolveDefaultAiTimeoutMs(route.tier);
+          : resolveDefaultAiTimeoutMs(route.tier, task);
 
       const attemptController = new AbortController();
       const callerSignal = options.signal;

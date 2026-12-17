@@ -1,14 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BRIEF_SPARKS_CLIENT_TIMEOUT_MS,
+  SCRIPT_GENERATE_CLIENT_TIMEOUT_MS,
+  SCRIPT_GENERATE_TIMEOUT_USER_MESSAGE,
   buildDefaultBriefQuestions,
+  classifyScriptGenerationError,
   computeBriefTabStatus,
+  evaluateBriefGenerationReadiness,
   isCustomBriefOptionValue,
   mapGlobalReelToBriefInput,
   normalizeGeneratedScriptForStudio,
+  resolveDefaultStoryAngleKey,
   resolveInitialBriefState,
   sliceProgressiveOptions,
   snapBriefDurationSec,
+  suggestDefaultEndingStyle,
   toggleChipAnswerValue,
 } from './scriptBriefModalUtils.ts';
 import type { GlobalReelItem } from '../types/reelsFeed.ts';
@@ -206,7 +213,7 @@ test('isCustomBriefOptionValue detects custom non-preset answers', () => {
   assert.equal(isCustomBriefOptionValue('Green screen teardown', presets), true);
 });
 
-test('computeBriefTabStatus summarizes readiness and optional counts accurately', () => {
+test('computeBriefTabStatus summarizes strict Tab 1 + Tab 2 readiness and optional beat counts accurately', () => {
   const dynamicQuestions = [
     {
       id: 'dq1',
@@ -232,19 +239,335 @@ test('computeBriefTabStatus summarizes readiness and optional counts accurately'
     answers: {},
     dynamicQuestions,
     dynamicAnswers: {},
+    targetDurationSec: 35,
+    shootStyle: 'Talking Head + B-Roll',
   });
   assert.equal(initial.ideaReady, false);
+  assert.equal(initial.hookProofReady, false);
   assert.equal(initial.hookProofFilledCount, 0);
   assert.equal(initial.beatDetailsTotal, 2);
   assert.equal(initial.beatDetailsFilledCount, 0);
 
-  const populated = computeBriefTabStatus({
+  // Subject without Video Goal must NOT mark Tab 1 complete
+  const missingGoal = computeBriefTabStatus({
     answers: { subject: 'Channeling fix', hook_angle: 'Stop ruining shots' },
     dynamicQuestions,
     dynamicAnswers: { dq1: 'Light roast Ethiopian' },
+    targetDurationSec: 35,
+    shootStyle: 'Talking Head + B-Roll',
   });
-  assert.equal(populated.ideaReady, true);
-  assert.equal(populated.hookProofFilledCount, 1);
-  assert.equal(populated.beatDetailsTotal, 2);
-  assert.equal(populated.beatDetailsFilledCount, 1);
+  assert.equal(missingGoal.ideaReady, false);
+  assert.equal(missingGoal.hookProofReady, false);
+  assert.equal(missingGoal.hookProofFilledCount, 1);
+  assert.equal(missingGoal.beatDetailsTotal, 2);
+  assert.equal(missingGoal.beatDetailsFilledCount, 1);
+
+  // Full Tab 1 + Tab 2 marks both tabs complete even when Beat Details are blank
+  const ready = computeBriefTabStatus({
+    answers: {
+      subject: 'Channeling fix',
+      video_goal: 'Spark Discussion',
+      shoot_style: 'Voiceover + B-Roll',
+      hook_angle: 'Stop ruining shots',
+      personal_proof: 'Pulled 14 shots on our bottomless portafilter',
+    },
+    dynamicQuestions,
+    dynamicAnswers: {},
+    targetDurationSec: 90,
+    shootStyle: 'Voiceover + B-Roll',
+  });
+  assert.equal(ready.ideaReady, true);
+  assert.equal(ready.hookProofReady, true);
+  assert.equal(ready.hookProofFilledCount, 2);
+  assert.equal(ready.beatDetailsFilledCount, 0);
 });
+
+test('evaluateBriefGenerationReadiness enforces every required Tab 1 & Tab 2 field while keeping Tab 3 optional', () => {
+  const fullAnswers = {
+    subject: '90-second cinematography lighting breakdown',
+    video_goal: 'Spark Discussion',
+    shoot_style: 'Voiceover + B-Roll',
+    hook_angle: 'Your B-roll looks flat because you light the subject instead of the shadows.',
+    personal_proof: 'Side-by-side comparison from my Sony FX3 studio shoot.',
+  };
+
+  // Ready when all 6 required fields (4 in Tab 1 + 2 in Tab 2) are filled, even with zero Tab 3 beat details
+  const allReady = evaluateBriefGenerationReadiness({
+    answers: fullAnswers,
+    targetDurationSec: 90,
+    shootStyle: 'Voiceover + B-Roll',
+    isGenerating: false,
+  });
+  assert.equal(allReady.canGenerateScript, true);
+  assert.equal(allReady.isIdeaStepComplete, true);
+  assert.equal(allReady.isHookAndProofStepComplete, true);
+  assert.equal(allReady.hookProofFilledCount, 2);
+  assert.deepEqual(allReady.missingFields, []);
+  assert.equal(allReady.missingHint, '');
+
+  // Disabled when Idea is empty
+  const noIdea = evaluateBriefGenerationReadiness({
+    answers: { ...fullAnswers, subject: '   ' },
+    targetDurationSec: 90,
+    shootStyle: 'Voiceover + B-Roll',
+  });
+  assert.equal(noIdea.canGenerateScript, false);
+  assert.equal(noIdea.isIdeaStepComplete, false);
+  assert.ok(noIdea.missingFields.includes('Idea'));
+  assert.match(noIdea.missingHint, /Idea/);
+
+  // Disabled when Target Length is invalid/missing
+  const noLength = evaluateBriefGenerationReadiness({
+    answers: fullAnswers,
+    targetDurationSec: 0,
+    shootStyle: 'Voiceover + B-Roll',
+  });
+  assert.equal(noLength.canGenerateScript, false);
+  assert.equal(noLength.isIdeaStepComplete, false);
+  assert.ok(noLength.missingFields.includes('Target Length'));
+
+  // Disabled when Delivery Format is deselected/empty
+  const noDelivery = evaluateBriefGenerationReadiness({
+    answers: { ...fullAnswers, shoot_style: '' },
+    targetDurationSec: 90,
+    shootStyle: '',
+  });
+  assert.equal(noDelivery.canGenerateScript, false);
+  assert.equal(noDelivery.isIdeaStepComplete, false);
+  assert.ok(noDelivery.missingFields.includes('Delivery Format'));
+
+  // Disabled when Video Goal is missing
+  const noGoal = evaluateBriefGenerationReadiness({
+    answers: { ...fullAnswers, video_goal: '' },
+    targetDurationSec: 90,
+    shootStyle: 'Voiceover + B-Roll',
+  });
+  assert.equal(noGoal.canGenerateScript, false);
+  assert.equal(noGoal.isIdeaStepComplete, false);
+  assert.ok(noGoal.missingFields.includes('Video Goal'));
+
+  // Disabled when Opening Hook is missing (Tab 1 complete, Tab 2 1/2)
+  const noHook = evaluateBriefGenerationReadiness({
+    answers: { ...fullAnswers, hook_angle: '' },
+    targetDurationSec: 90,
+    shootStyle: 'Voiceover + B-Roll',
+  });
+  assert.equal(noHook.canGenerateScript, false);
+  assert.equal(noHook.isIdeaStepComplete, true);
+  assert.equal(noHook.isHookAndProofStepComplete, false);
+  assert.equal(noHook.hookProofFilledCount, 1);
+  assert.deepEqual(noHook.missingFields, ['Opening Hook']);
+  assert.equal(noHook.missingHint, 'Complete Opening Hook to generate');
+
+  // Disabled when Visual Proof is missing (Tab 1 complete, Tab 2 1/2)
+  const noProof = evaluateBriefGenerationReadiness({
+    answers: { ...fullAnswers, personal_proof: '  ' },
+    targetDurationSec: 90,
+    shootStyle: 'Voiceover + B-Roll',
+  });
+  assert.equal(noProof.canGenerateScript, false);
+  assert.equal(noProof.isIdeaStepComplete, true);
+  assert.equal(noProof.isHookAndProofStepComplete, false);
+  assert.equal(noProof.hookProofFilledCount, 1);
+  assert.deepEqual(noProof.missingFields, ['Visual Proof']);
+  assert.equal(noProof.missingHint, 'Complete Visual Proof to generate');
+
+  // Disabled when BOTH Opening Hook and Visual Proof are missing
+  const noHookOrProof = evaluateBriefGenerationReadiness({
+    answers: { ...fullAnswers, hook_angle: '', personal_proof: '' },
+    targetDurationSec: 90,
+    shootStyle: 'Voiceover + B-Roll',
+  });
+  assert.equal(noHookOrProof.canGenerateScript, false);
+  assert.equal(noHookOrProof.missingHint, 'Complete Opening Hook and Visual Proof to generate');
+
+  // Disabled while generation is in-flight even when all fields are filled
+  const generating = evaluateBriefGenerationReadiness({
+    answers: fullAnswers,
+    targetDurationSec: 90,
+    shootStyle: 'Voiceover + B-Roll',
+    isGenerating: true,
+  });
+  assert.equal(generating.canGenerateScript, false);
+  assert.equal(generating.isIdeaStepComplete, true);
+  assert.equal(generating.isHookAndProofStepComplete, true);
+
+  // Pre-filled initialBrief values count toward completion immediately
+  const prefilled = resolveInitialBriefState({
+    mode: 'from_scratch',
+    initialBrief: {
+      answers: {
+        subject: 'Pre-filled idea',
+        video_goal: 'Attract / Reach',
+        hook_angle: 'Pre-filled opening hook',
+        personal_proof: 'Pre-filled visual proof clip',
+      },
+      targetDurationSec: 60,
+      shootStyle: 'Voiceover + B-Roll',
+    },
+  });
+  const prefilledReadiness = evaluateBriefGenerationReadiness({
+    answers: prefilled.answers,
+    targetDurationSec: prefilled.targetDurationSec,
+    shootStyle: prefilled.shootStyle,
+  });
+  assert.equal(prefilledReadiness.canGenerateScript, true);
+});
+
+test('classifyScriptGenerationError never exposes raw "This operation was aborted" and aligns client timeout > 120s', () => {
+  assert.equal(SCRIPT_GENERATE_CLIENT_TIMEOUT_MS, 125_000);
+
+  // Raw DOMException("This operation was aborted") -> friendly timeout message
+  const rawAbort = new DOMException('This operation was aborted', 'AbortError');
+  const classifiedRaw = classifyScriptGenerationError(rawAbort);
+  assert.equal(classifiedRaw.suppressBanner, false);
+  assert.equal(classifiedRaw.userMessage, SCRIPT_GENERATE_TIMEOUT_USER_MESSAGE);
+  assert.equal(classifiedRaw.userMessage.includes('This operation was aborted'), false);
+
+  // Client timeout signal
+  const clientTimeout = classifyScriptGenerationError(rawAbort, {
+    abortSource: 'client-timeout',
+  });
+  assert.equal(clientTimeout.abortSource, 'client-timeout');
+  assert.equal(clientTimeout.suppressBanner, false);
+  assert.equal(clientTimeout.userMessage, SCRIPT_GENERATE_TIMEOUT_USER_MESSAGE);
+
+  // Server HTTP 504 Vertex timeout
+  const serverTimeout = classifyScriptGenerationError(new Error('This operation was aborted'), {
+    httpStatus: 504,
+    serverAbortSource: 'server-vertex-timeout',
+  });
+  assert.equal(serverTimeout.abortSource, 'server-vertex-timeout');
+  assert.equal(serverTimeout.suppressBanner, false);
+  assert.equal(serverTimeout.userMessage, SCRIPT_GENERATE_TIMEOUT_USER_MESSAGE);
+  assert.equal(serverTimeout.userMessage.includes('This operation was aborted'), false);
+
+  // Explicit user cancel suppresses red error banner cleanly
+  const userCancel = classifyScriptGenerationError(rawAbort, {
+    abortSource: 'user-cancel',
+  });
+  assert.equal(userCancel.abortSource, 'user-cancel');
+  assert.equal(userCancel.suppressBanner, true);
+});
+
+test('resolveDefaultStoryAngleKey maps Format + Goal to the right adaptive Story Engine angle', () => {
+  assert.equal(
+    resolveDefaultStoryAngleKey('Voiceover + B-Roll', 'Attract / Reach'),
+    'turning_point'
+  );
+  assert.equal(
+    resolveDefaultStoryAngleKey('Talking Head + B-Roll', 'Position / Show Expertise'),
+    'visual_proof'
+  );
+  assert.equal(
+    resolveDefaultStoryAngleKey('POV / Walk & Talk', 'Nurture / Build Trust'),
+    'friction_mistake'
+  );
+  assert.equal(
+    resolveDefaultStoryAngleKey('Raw 1-Take to Camera', 'Attract / Reach'),
+    'friction_mistake'
+  );
+  assert.equal(
+    resolveDefaultStoryAngleKey('Voiceover + B-Roll', 'Spark Discussion'),
+    'debatable_take'
+  );
+  assert.equal(
+    resolveDefaultStoryAngleKey('Talking Head + B-Roll', 'Spark Discussion'),
+    'debatable_take'
+  );
+});
+
+test('suggestDefaultEndingStyle offers soft goal/format defaults without forcing selection', () => {
+  assert.equal(suggestDefaultEndingStyle('Spark Discussion', 'Talking Head + B-Roll'), 'comment_debate');
+  assert.equal(suggestDefaultEndingStyle('Attract / Reach', 'Voiceover + B-Roll'), 'clean_cut');
+  assert.equal(suggestDefaultEndingStyle('Attract / Reach', 'Talking Head + B-Roll'), 'loop_to_hook');
+  assert.equal(suggestDefaultEndingStyle('Nurture / Build Trust', 'POV / Walk & Talk'), 'clean_cut');
+  assert.equal(suggestDefaultEndingStyle('Position / Show Expertise', 'Talking Head + B-Roll'), 'dm_keyword');
+});
+
+test('evaluateBriefGenerationReadiness & computeBriefTabStatus enforce Tab 2 Story Angle required gating and keep Tab 3 Polish optional', () => {
+  assert.ok(BRIEF_SPARKS_CLIENT_TIMEOUT_MS >= 12_000 && BRIEF_SPARKS_CLIENT_TIMEOUT_MS <= 16_000);
+
+  const missingAngle = evaluateBriefGenerationReadiness({
+    answers: {
+      subject: 'Why solo travel feels calmer after day 4',
+      video_goal: 'Spark Discussion',
+      shoot_style: 'Voiceover + B-Roll',
+      hook_angle: 'Nobody warns you how weird the first 48 hours of solo travel feel.',
+    },
+    targetDurationSec: 60,
+    shootStyle: 'Voiceover + B-Roll',
+    storyAngleKey: 'turning_point',
+    storyAngleAnswer: '',
+  });
+  assert.equal(missingAngle.canGenerateScript, false);
+  assert.equal(missingAngle.hookProofFilledCount, 1);
+  assert.ok(missingAngle.missingFields.includes('Turning Point'));
+  assert.ok(missingAngle.missingHint.includes('Turning Point'));
+
+  const readyWithoutTab3 = evaluateBriefGenerationReadiness({
+    answers: {
+      subject: 'Why solo travel feels calmer after day 4',
+      video_goal: 'Spark Discussion',
+      shoot_style: 'Voiceover + B-Roll',
+      hook_angle: 'Nobody warns you how weird the first 48 hours of solo travel feel.',
+    },
+    targetDurationSec: 60,
+    shootStyle: 'Voiceover + B-Roll',
+    storyAngleKey: 'turning_point',
+    storyAngleAnswer: 'Day 4 is when you stop curating every hour and let the city surprise you.',
+  });
+  assert.equal(readyWithoutTab3.canGenerateScript, true);
+  assert.equal(readyWithoutTab3.hookProofFilledCount, 2);
+
+  const tabStatus = computeBriefTabStatus({
+    answers: {
+      subject: 'Why solo travel feels calmer after day 4',
+      video_goal: 'Spark Discussion',
+      shoot_style: 'Voiceover + B-Roll',
+      hook_angle: 'Nobody warns you how weird the first 48 hours of solo travel feel.',
+    },
+    dynamicQuestions: [],
+    dynamicAnswers: {},
+    targetDurationSec: 60,
+    shootStyle: 'Voiceover + B-Roll',
+    storyAngleKey: 'turning_point',
+    storyAngleAnswer: 'Day 4 is when you stop curating every hour and let the city surprise you.',
+    endingStyle: 'clean_cut',
+    deliveryTone: 'cinematic_calm',
+    footageReality: 'existing_broll',
+    mustIncludeLine: 'Mention the 6 AM train out of Kyoto',
+  });
+  assert.equal(tabStatus.ideaReady, true);
+  assert.equal(tabStatus.hookProofReady, true);
+  assert.equal(tabStatus.polishFilledCount, 4);
+});
+
+test('resolveInitialBriefState restores new storyAngle and Tab 3 Polish & Footage fields cleanly', () => {
+  const restored = resolveInitialBriefState({
+    mode: 'from_scratch',
+    initialBrief: {
+      answers: {
+        subject: 'Slow solo travel in Lisbon',
+        video_goal: 'Spark Discussion',
+      },
+      targetDurationSec: 60,
+      shootStyle: 'Voiceover + B-Roll',
+      storyAngleKey: 'debatable_take',
+      storyAngleAnswer: 'Packing 5 cities into 7 days ruins the trip.',
+      endingStyle: 'loop_to_hook',
+      deliveryTone: 'sharp_contrarian',
+      footageReality: 'existing_broll',
+      mustIncludeLine: 'Include the tram 28 B-roll shot',
+    },
+  });
+  assert.equal(restored.storyAngleKey, 'debatable_take');
+  assert.equal(restored.storyAngleAnswer, 'Packing 5 cities into 7 days ruins the trip.');
+  assert.equal(restored.answers.personal_proof, 'Packing 5 cities into 7 days ruins the trip.');
+  assert.equal(restored.endingStyle, 'loop_to_hook');
+  assert.equal(restored.deliveryTone, 'sharp_contrarian');
+  assert.equal(restored.footageReality, 'existing_broll');
+  assert.equal(restored.mustIncludeLine, 'Include the tram 28 B-roll shot');
+});
+
+

@@ -466,8 +466,13 @@ import {
 import { createStudioInspirationRouter } from './src/routes/studioInspirationRoutes.ts';
 import {
   generateBriefQuestions,
+  generateIdeaLockedBriefSparks,
   generateScriptFromBrief,
   normalizeBriefDurationSec,
+  normalizeDeliveryToneKey,
+  normalizeEndingStyleKey,
+  normalizeFootageRealityKey,
+  normalizeStoryAngleKey,
 } from './server/scriptBriefService.ts';
 import { rankHookBankForBrief } from './server/hookBankRankService.ts';
 import type {
@@ -479,6 +484,7 @@ import type {
   HookSelectionMode,
   ScriptBriefMode,
   SelectedHookBankItem,
+  StoryAngleKey,
 } from './src/types/scriptBrief.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -4795,6 +4801,78 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
     }
   });
 
+  // 3-brief-sparks. Fast, idea-locked Tab 2 sparks (Opening Hooks + Active Story Angle suggestions)
+  // Strictly routed on Vertex AI gemini-3.8-flash (low thinking) with 12s timeout & deterministic fallback.
+  app.post('/api/scripts/brief-sparks', async (req: AuthRequest, res) => {
+    try {
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+
+      const idea = typeof body.idea === 'string' ? body.idea.trim().slice(0, 320) : '';
+      if (!idea) {
+        return res.status(400).json({
+          ok: false,
+          error: 'idea is required to generate idea-locked Tab 2 sparks.',
+        });
+      }
+
+      const brainIdentity = resolveBrainRequestIdentity(req);
+      const bodyProfileId =
+        typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+      const resolvedProfileId =
+        bodyProfileId && bodyProfileId !== 'default'
+          ? bodyProfileId
+          : brainIdentity.profileId || bodyProfileId || 'default';
+      const verifiedUserId =
+        String(
+          req.verifiedActor?.uid ||
+            req.verifiedActor?.id ||
+            req.user?.uid ||
+            brainIdentity.userId ||
+            'local-user'
+        ).trim() || 'local-user';
+
+      const targetLength = normalizeBriefDurationSec(body.targetLength) ?? 35;
+      const deliveryFormat =
+        typeof body.deliveryFormat === 'string'
+          ? body.deliveryFormat.trim().slice(0, 120)
+          : undefined;
+      const videoGoal =
+        typeof body.videoGoal === 'string' ? body.videoGoal.trim().slice(0, 120) : undefined;
+      const angleKey: StoryAngleKey = normalizeStoryAngleKey(body.angleKey) || 'visual_proof';
+      const excludeSuggestions = Array.isArray(body.excludeSuggestions)
+        ? body.excludeSuggestions
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .map((item) => item.trim().slice(0, 180))
+            .slice(0, 24)
+        : undefined;
+      const creatorDna = buildBrainDnaInputFromRequest(req);
+
+      const result = await generateIdeaLockedBriefSparks({
+        userId: verifiedUserId,
+        profileId: resolvedProfileId,
+        idea,
+        targetLength,
+        deliveryFormat,
+        videoGoal,
+        angleKey,
+        excludeSuggestions,
+        creatorDna,
+      });
+
+      console.info(
+        `[scripts/brief-sparks] latencyMs=${result.latencyMs ?? 0} angleKey=${result.angleKey} usedFallback=${Boolean(result.usedFallback)} hooks=${result.hooks.length} angles=${result.angleSuggestions.length}`
+      );
+
+      return res.json(result);
+    } catch (err) {
+      const { status, message, code } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message, code, retryable: true });
+    }
+  });
+
   // 3-brief-hook-rank. Real-time context-aware Hook Bank ranking for Q4 ("Opening Hook Angle")
   app.post('/api/scripts/rank-hook-bank', async (req: AuthRequest, res) => {
     try {
@@ -4866,6 +4944,9 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
 
   // 3-brief-b. Generate validated DNA-adapted script from Interactive Creative Brief answers
   app.post('/api/scripts/generate-from-brief', async (req: AuthRequest, res) => {
+    // Long-form 60s–90s multi-beat scripts on Vertex AI require a generous HTTP socket budget
+    req.setTimeout(120_000);
+    res.setTimeout(120_000);
     try {
       const verifiedUserId = String(
         req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
@@ -4966,6 +5047,23 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
             )
           : undefined;
 
+      const storyAngleKey = normalizeStoryAngleKey(body.storyAngleKey);
+      const storyAngleLabel =
+        typeof body.storyAngleLabel === 'string'
+          ? body.storyAngleLabel.trim().slice(0, 120)
+          : undefined;
+      const storyAngleAnswer =
+        typeof body.storyAngleAnswer === 'string'
+          ? body.storyAngleAnswer.trim().slice(0, 800)
+          : undefined;
+      const endingStyle = normalizeEndingStyleKey(body.endingStyle);
+      const deliveryTone = normalizeDeliveryToneKey(body.deliveryTone);
+      const footageReality = normalizeFootageRealityKey(body.footageReality);
+      const mustIncludeLine =
+        typeof body.mustIncludeLine === 'string'
+          ? body.mustIncludeLine.trim().slice(0, 320)
+          : undefined;
+
       const brainIdentity = resolveBrainRequestIdentity(req);
       const resolvedProfileId =
         profileId && profileId !== 'default'
@@ -4988,6 +5086,13 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         targetDurationSec,
         shootStyle,
         extraDirection,
+        storyAngleKey,
+        storyAngleLabel,
+        storyAngleAnswer,
+        endingStyle,
+        deliveryTone,
+        footageReality,
+        mustIncludeLine,
         creatorDna,
       });
 
@@ -4997,12 +5102,40 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         validationPassed: outcome.validationPassed,
       });
     } catch (err) {
-      const errWithMeta = err as Error & { statusCode?: number; violations?: string[] };
+      const errWithMeta = err as Error & {
+        statusCode?: number;
+        violations?: string[];
+        code?: string;
+        abortSource?: string;
+        __abortSource?: string;
+      };
       if (errWithMeta?.statusCode === 502 && Array.isArray(errWithMeta.violations)) {
         return res.status(502).json({
           ok: false,
           error: errWithMeta.message,
           violations: errWithMeta.violations,
+          retryable: true,
+        });
+      }
+      const rawErrText = String(errWithMeta?.message || err || '');
+      const isTimeoutOrAbort =
+        errWithMeta?.statusCode === 504 ||
+        errWithMeta?.code === 'SERVER_VERTEX_TIMEOUT' ||
+        errWithMeta?.code === 'VERTEX_TIMEOUT' ||
+        errWithMeta?.abortSource === 'server-vertex-timeout' ||
+        errWithMeta?.__abortSource === 'server-vertex-timeout' ||
+        errWithMeta?.name === 'AbortError' ||
+        /this operation was aborted|timed out|deadline_exceeded|longer than expected/i.test(rawErrText);
+      if (isTimeoutOrAbort) {
+        console.error(
+          `[scripts/generate-from-brief] abortSource=server-vertex-timeout message=${rawErrText}`
+        );
+        return res.status(504).json({
+          ok: false,
+          error:
+            'Script generation took longer than expected. Please click Generate My Script to try again.',
+          code: 'SERVER_VERTEX_TIMEOUT',
+          abortSource: 'server-vertex-timeout',
           retryable: true,
         });
       }
@@ -20188,6 +20321,7 @@ Return JSON with:
   const httpServer = http.createServer(app);
   httpServer.keepAliveTimeout = 65000;
   httpServer.headersTimeout = 66000;
+  httpServer.requestTimeout = 135000;
 
   // 23. True Bidirectional Hands-Free Gemini 3.8 Live Co-Director WebSocket Bridge & Studio Sync WS
   const liveWss = new WebSocketServer({ noServer: true });

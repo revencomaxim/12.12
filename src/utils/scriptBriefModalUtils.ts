@@ -7,14 +7,244 @@ import type {
   BriefQuestionSelectionMode,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
+  DeliveryToneKey,
+  EndingStyleKey,
+  FootageRealityKey,
   HookSelectionMode,
   ScriptBriefMode,
   ScriptCreativeBrief,
   SelectedHookBankItem,
+  StoryAngleKey,
 } from '../types/scriptBrief';
 
 export const BRIEF_DURATION_OPTIONS: readonly BriefDurationSec[] = [20, 35, 45, 60, 90];
 export const BRIEF_QUESTIONS_TIMEOUT_MS = 45_000;
+export const BRIEF_SPARKS_CLIENT_TIMEOUT_MS = 14_000;
+export const SCRIPT_GENERATE_CLIENT_TIMEOUT_MS = 125_000;
+export const SCRIPT_GENERATE_TIMEOUT_USER_MESSAGE =
+  'Script generation took longer than expected. Please click Generate My Script to try again.';
+
+export interface StoryAngleMeta {
+  key: StoryAngleKey;
+  label: string;
+  shortLabel: string;
+  missingFieldLabel: string;
+  question: string;
+  placeholder: string;
+  defaultHint: string;
+}
+
+export const STORY_ANGLE_OPTIONS: readonly StoryAngleMeta[] = [
+  {
+    key: 'turning_point',
+    label: 'The Turning Point / Payoff',
+    shortLabel: 'Turning Point',
+    missingFieldLabel: 'Turning Point',
+    question: "What changed your mind—or what's the one rule the viewer walks away with?",
+    placeholder: 'e.g., The second I stopped forcing 5 stops a day, every clip felt like cinema.',
+    defaultHint: 'Voiceover + B-Roll',
+  },
+  {
+    key: 'visual_proof',
+    label: 'Your Visual Proof / Receipt',
+    shortLabel: 'Visual Proof',
+    missingFieldLabel: 'Visual Proof',
+    question: 'What real clip, timeline, or before/after proves your point on screen?',
+    placeholder: 'e.g., Side-by-side timeline cut comparing raw footage vs graded pacing.',
+    defaultHint: 'Talking Head + B-Roll · Expertise',
+  },
+  {
+    key: 'friction_mistake',
+    label: 'The Friction / Honest Mistake',
+    shortLabel: 'Friction / Mistake',
+    missingFieldLabel: 'Friction / Mistake',
+    question: 'What went wrong, felt awkward, or do most people get wrong here?',
+    placeholder: 'e.g., I packed 18lbs of gear and missed the only golden-hour moment.',
+    defaultHint: 'POV / Walk & Talk · Raw 1-Take',
+  },
+  {
+    key: 'debatable_take',
+    label: 'The Debatable Take',
+    shortLabel: 'Debatable Take',
+    missingFieldLabel: 'Debatable Take',
+    question: 'What opinion here will make half the comments agree and half push back?',
+    placeholder: 'e.g., Fast-cut itineraries ruin solo travel—slow footage wins every time.',
+    defaultHint: 'Spark Discussion',
+  },
+];
+
+export const STORY_ANGLE_MAP: Record<StoryAngleKey, StoryAngleMeta> = {
+  turning_point: STORY_ANGLE_OPTIONS[0],
+  visual_proof: STORY_ANGLE_OPTIONS[1],
+  friction_mistake: STORY_ANGLE_OPTIONS[2],
+  debatable_take: STORY_ANGLE_OPTIONS[3],
+};
+
+export interface BriefPolishOption<K extends string> {
+  key: K;
+  label: string;
+  shortHint: string;
+}
+
+export const ENDING_STYLE_OPTIONS: readonly BriefPolishOption<EndingStyleKey>[] = [
+  { key: 'clean_cut', label: 'No CTA (Clean Cut)', shortHint: 'End sharp on the final thought' },
+  { key: 'comment_debate', label: 'Comment Debate', shortHint: 'Low-friction polarizing prompt' },
+  { key: 'dm_keyword', label: 'DM Keyword', shortHint: 'Trigger a specific keyword reply' },
+  { key: 'loop_to_hook', label: 'Loop to Hook', shortHint: 'Last line loops back to Beat 1' },
+  { key: 'soft_follow', label: 'Soft Follow', shortHint: 'Natural, non-pushy follow cue' },
+];
+
+export const DELIVERY_TONE_OPTIONS: readonly BriefPolishOption<DeliveryToneKey>[] = [
+  { key: 'raw_unfiltered', label: 'Raw & Unfiltered', shortHint: 'Conversational, candid voice' },
+  { key: 'cinematic_calm', label: 'Cinematic & Calm', shortHint: 'Measured, reflective pacing' },
+  { key: 'sharp_contrarian', label: 'Sharp & Contrarian', shortHint: 'Punchy, direct challenges' },
+  { key: 'tactical_fast', label: 'Tactical & Fast', shortHint: 'High-density practical steps' },
+];
+
+export const FOOTAGE_REALITY_OPTIONS: readonly BriefPolishOption<FootageRealityKey>[] = [
+  { key: 'shooting_fresh', label: 'Shooting Fresh', shortHint: 'Filming new A-cam & B-roll' },
+  { key: 'existing_broll', label: 'Already Have B-Roll', shortHint: 'Voiceover over clips you shot' },
+  { key: 'screen_timeline', label: 'Screen / Timeline', shortHint: 'NLE timeline or screen walk' },
+  { key: 'image_notes', label: 'From Image Notes', shortHint: 'Stills, screenshots, or notes' },
+];
+
+export function resolveDefaultStoryAngleKey(
+  deliveryFormat?: string | null,
+  videoGoal?: string | null
+): StoryAngleKey {
+  const normGoal = String(videoGoal || '').trim().toLowerCase();
+  const normDelivery = String(deliveryFormat || '').trim().toLowerCase();
+
+  if (normGoal.includes('spark discussion') || normGoal.includes('debate')) {
+    return 'debatable_take';
+  }
+  if (
+    normDelivery.includes('pov') ||
+    normDelivery.includes('walk') ||
+    normDelivery.includes('1-take') ||
+    normDelivery.includes('one-take') ||
+    normDelivery.includes('raw')
+  ) {
+    return 'friction_mistake';
+  }
+  if (normDelivery.includes('voiceover')) {
+    return 'turning_point';
+  }
+  if (
+    normDelivery.includes('talking head') ||
+    normGoal.includes('expertise') ||
+    normGoal.includes('position')
+  ) {
+    return 'visual_proof';
+  }
+  return 'visual_proof';
+}
+
+export function suggestDefaultEndingStyle(
+  videoGoal?: string | null,
+  deliveryFormat?: string | null
+): EndingStyleKey {
+  const normGoal = String(videoGoal || '').trim().toLowerCase();
+  const normDelivery = String(deliveryFormat || '').trim().toLowerCase();
+  if (normGoal.includes('spark discussion') || normGoal.includes('debate')) {
+    return 'comment_debate';
+  }
+  if (normDelivery.includes('voiceover') || normDelivery.includes('pov')) {
+    return 'clean_cut';
+  }
+  if (normGoal.includes('expertise') || normGoal.includes('position')) {
+    return 'dm_keyword';
+  }
+  if (normGoal.includes('attract') || normGoal.includes('reach')) {
+    return 'loop_to_hook';
+  }
+  return 'clean_cut';
+}
+
+export function getStoryAngleMeta(key?: StoryAngleKey | string | null): StoryAngleMeta {
+  if (key && key in STORY_ANGLE_MAP) {
+    return STORY_ANGLE_MAP[key as StoryAngleKey];
+  }
+  return STORY_ANGLE_MAP.visual_proof;
+}
+
+export type ScriptGenerationAbortSource =
+  | 'user-cancel'
+  | 'client-timeout'
+  | 'server-vertex-timeout'
+  | 'other';
+
+export interface ClassifiedScriptGenerationError {
+  abortSource: ScriptGenerationAbortSource;
+  suppressBanner: boolean;
+  userMessage: string;
+}
+
+/**
+ * Classifies frontend script-generation errors so raw JS `"This operation was aborted"`
+ * never leaks into the UI banner, explicit user cancellations stay silent, and genuine
+ * client/server timeouts show a clear actionable retry message.
+ */
+export function classifyScriptGenerationError(
+  err: unknown,
+  context?: {
+    abortSource?: ScriptGenerationAbortSource | null;
+    serverAbortSource?: string | null;
+    httpStatus?: number | null;
+  }
+): ClassifiedScriptGenerationError {
+  if (context?.abortSource === 'user-cancel') {
+    return {
+      abortSource: 'user-cancel',
+      suppressBanner: true,
+      userMessage: '',
+    };
+  }
+  if (context?.abortSource === 'client-timeout') {
+    return {
+      abortSource: 'client-timeout',
+      suppressBanner: false,
+      userMessage: SCRIPT_GENERATE_TIMEOUT_USER_MESSAGE,
+    };
+  }
+
+  const rawMessage =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'string'
+        ? err
+        : String((err as Record<string, unknown>)?.message || '');
+  const isAbortException =
+    (typeof DOMException !== 'undefined' &&
+      err instanceof DOMException &&
+      err.name === 'AbortError') ||
+    (err instanceof Error && err.name === 'AbortError');
+  const mentionsAbortOrTimeout =
+    /this operation was aborted|the user aborted a request|timed out|deadline_exceeded|longer than expected/i.test(
+      rawMessage
+    );
+
+  if (
+    context?.serverAbortSource === 'server-vertex-timeout' ||
+    context?.httpStatus === 504 ||
+    isAbortException ||
+    mentionsAbortOrTimeout
+  ) {
+    return {
+      abortSource: 'server-vertex-timeout',
+      suppressBanner: false,
+      userMessage: SCRIPT_GENERATE_TIMEOUT_USER_MESSAGE,
+    };
+  }
+
+  return {
+    abortSource: 'other',
+    suppressBanner: false,
+    userMessage:
+      rawMessage.trim() ||
+      'Script generation failed. Your brief answers are preserved—please try again.',
+  };
+}
 
 function readNonEmptyString(val: unknown, maxLen = 300): string {
   return typeof val === 'string' ? val.trim().slice(0, maxLen) : '';
@@ -254,7 +484,7 @@ export function buildDefaultBriefQuestions(
       prompt:
         mode === 'adapt_reference'
           ? adaptPrompt
-          : 'What specific topic, mistake, or insight should this video deliver?',
+          : 'What specific moment, realization, or mistake are we turning into a story today?',
       helperText: 'Required — gives the script your exact point of view instead of generic filler.',
       required: true,
       selectionMode: 'text_with_chips',
@@ -269,7 +499,7 @@ export function buildDefaultBriefQuestions(
       id: 'video_goal',
       label: 'Video Goal',
       prompt: 'What is the primary job of this video?',
-      required: false,
+      required: true,
       selectionMode: 'single',
       quickOptions: [
         'Attract / Reach',
@@ -280,35 +510,35 @@ export function buildDefaultBriefQuestions(
     },
     {
       id: 'personal_proof',
-      label: 'Your Concrete Proof or Example',
+      label: 'Your Visual Proof',
       prompt: 'What real result, client story, gear test, or visual proof anchors this claim?',
-      required: false,
+      required: true,
       selectionMode: 'text_with_chips',
       quickOptions: [
         'Side-by-side A/B comparison on camera',
         'Specific metric or client outcome',
         'Live setup walkthrough in my workspace',
       ],
-      placeholder: 'Optional — e.g., Dropped average cut time from 2h to 28m on my A7IV',
+      placeholder: 'e.g., Dropped average cut time from 2h to 28m on my A7IV',
     },
     {
       id: 'hook_angle',
-      label: 'Opening Hook Angle',
+      label: 'Opening Hook',
       prompt: 'How should the first 2 seconds earn attention?',
-      required: false,
+      required: true,
       selectionMode: 'text_with_chips',
       quickOptions: [
         'Contrarian myth-bust',
         'Direct mistake callout',
         'Show final outcome first',
       ],
-      placeholder: 'Optional — pick a hook style or write your own opening contrast',
+      placeholder: 'Pick a hook angle, use Hook Bank, or type your own opening hook...',
     },
     {
       id: 'shoot_style',
       label: 'Shoot & Delivery Style',
       prompt: 'How will you shoot and deliver this video?',
-      required: false,
+      required: true,
       selectionMode: 'single',
       quickOptions: [
         'Talking Head + B-Roll',
@@ -329,6 +559,12 @@ export interface BriefInitialFormState {
   selectedHookBankItem: SelectedHookBankItem | null;
   dynamicQuestions: BriefDynamicQuestion[];
   dynamicAnswers: Record<string, string>;
+  storyAngleKey?: StoryAngleKey;
+  storyAngleAnswer?: string;
+  endingStyle?: EndingStyleKey;
+  deliveryTone?: DeliveryToneKey;
+  footageReality?: FootageRealityKey;
+  mustIncludeLine?: string;
 }
 
 export function deriveHookSelectionMode(params: {
@@ -362,6 +598,13 @@ export function resolveInitialBriefState(params: {
     additionalQuestions?: BriefDynamicQuestion[];
     dynamicQuestions?: BriefDynamicQuestion[];
     dynamicAnswers?: Record<string, string>;
+    storyAngleKey?: StoryAngleKey;
+    storyAngleLabel?: string;
+    storyAngleAnswer?: string;
+    endingStyle?: EndingStyleKey;
+    deliveryTone?: DeliveryToneKey;
+    footageReality?: FootageRealityKey;
+    mustIncludeLine?: string;
   } | null;
 }): BriefInitialFormState {
   const normalizedAnswers: Record<string, string> = {};
@@ -419,6 +662,15 @@ export function resolveInitialBriefState(params: {
     }
   }
 
+  const storyAngleAnswer =
+    typeof params.initialBrief?.storyAngleAnswer === 'string' &&
+    params.initialBrief.storyAngleAnswer.trim()
+      ? params.initialBrief.storyAngleAnswer.trim()
+      : normalizedAnswers.personal_proof || undefined;
+  if (storyAngleAnswer && !normalizedAnswers.personal_proof) {
+    normalizedAnswers.personal_proof = storyAngleAnswer;
+  }
+
   return {
     answers: normalizedAnswers,
     targetDurationSec,
@@ -428,6 +680,15 @@ export function resolveInitialBriefState(params: {
     selectedHookBankItem,
     dynamicQuestions,
     dynamicAnswers,
+    storyAngleKey: params.initialBrief?.storyAngleKey,
+    storyAngleAnswer,
+    endingStyle: params.initialBrief?.endingStyle,
+    deliveryTone: params.initialBrief?.deliveryTone,
+    footageReality: params.initialBrief?.footageReality,
+    mustIncludeLine:
+      typeof params.initialBrief?.mustIncludeLine === 'string'
+        ? params.initialBrief.mustIncludeLine.trim()
+        : undefined,
   };
 }
 
@@ -495,21 +756,131 @@ export function isCustomBriefOptionValue(
   return !presets.some((preset) => preset.trim() === cleanVal);
 }
 
+export interface BriefGenerationReadiness {
+  hasIdea: boolean;
+  hasTargetLength: boolean;
+  hasDeliveryFormat: boolean;
+  hasVideoGoal: boolean;
+  hasOpeningHook: boolean;
+  hasVisualProof: boolean;
+  isIdeaStepComplete: boolean;
+  isHookAndProofStepComplete: boolean;
+  hookProofFilledCount: number;
+  canGenerateScript: boolean;
+  missingFields: string[];
+  missingHint: string;
+}
+
+function formatMissingFieldsList(fields: ReadonlyArray<string>): string {
+  if (fields.length === 0) return '';
+  if (fields.length === 1) return fields[0];
+  if (fields.length === 2) return `${fields[0]} and ${fields[1]}`;
+  return `${fields.slice(0, -1).join(', ')}, and ${fields[fields.length - 1]}`;
+}
+
+/**
+ * Single source of truth for required-field gating on "Generate My Script ->".
+ * - Tab 1 (1. Idea & Setup) REQUIRED: Idea, Target Length, Delivery Format, Video Goal.
+ * - Tab 2 (2. Hook & Story Engine) REQUIRED: Opening Hook + Active Story Angle answer.
+ * - Tab 3 (3. Polish & Footage) OPTIONAL: never blocks script generation.
+ */
+export function evaluateBriefGenerationReadiness(params: {
+  answers: Record<string, string>;
+  targetDurationSec?: BriefDurationSec | number | null;
+  shootStyle?: string | null;
+  storyAngleKey?: StoryAngleKey | null;
+  storyAngleAnswer?: string | null;
+  isGenerating?: boolean;
+}): BriefGenerationReadiness {
+  const hasIdea = String(params.answers.subject || '').trim().length > 0;
+  const hasTargetLength =
+    typeof params.targetDurationSec === 'number' &&
+    Number.isFinite(params.targetDurationSec) &&
+    BRIEF_DURATION_OPTIONS.includes(params.targetDurationSec as BriefDurationSec);
+  const rawDelivery =
+    params.answers.shoot_style !== undefined
+      ? params.answers.shoot_style
+      : (params.shootStyle ?? '');
+  const hasDeliveryFormat = String(rawDelivery || '').trim().length > 0;
+  const hasVideoGoal = String(params.answers.video_goal || '').trim().length > 0;
+
+  const hasOpeningHook = String(params.answers.hook_angle || '').trim().length > 0;
+  const rawAngleAnswer =
+    params.storyAngleAnswer !== undefined && params.storyAngleAnswer !== null
+      ? params.storyAngleAnswer
+      : (params.answers.personal_proof ?? '');
+  const hasVisualProof = String(rawAngleAnswer || '').trim().length > 0;
+
+  const isIdeaStepComplete = hasIdea && hasTargetLength && hasDeliveryFormat && hasVideoGoal;
+  const hookProofFilledCount = (hasOpeningHook ? 1 : 0) + (hasVisualProof ? 1 : 0);
+  const isHookAndProofStepComplete = hasOpeningHook && hasVisualProof;
+  const canGenerateScript =
+    isIdeaStepComplete && isHookAndProofStepComplete && !Boolean(params.isGenerating);
+
+  const angleMissingLabel = params.storyAngleKey
+    ? getStoryAngleMeta(params.storyAngleKey).missingFieldLabel
+    : 'Visual Proof';
+
+  const missingFields: string[] = [];
+  if (!hasIdea) missingFields.push('Idea');
+  if (!hasTargetLength) missingFields.push('Target Length');
+  if (!hasDeliveryFormat) missingFields.push('Delivery Format');
+  if (!hasVideoGoal) missingFields.push('Video Goal');
+  if (!hasOpeningHook) missingFields.push('Opening Hook');
+  if (!hasVisualProof) missingFields.push(angleMissingLabel);
+
+  const missingHint =
+    missingFields.length > 0
+      ? `Complete ${formatMissingFieldsList(missingFields)} to generate`
+      : '';
+
+  return {
+    hasIdea,
+    hasTargetLength,
+    hasDeliveryFormat,
+    hasVideoGoal,
+    hasOpeningHook,
+    hasVisualProof,
+    isIdeaStepComplete,
+    isHookAndProofStepComplete,
+    hookProofFilledCount,
+    canGenerateScript,
+    missingFields,
+    missingHint,
+  };
+}
+
 export interface BriefTabStatusSummary {
   ideaReady: boolean;
+  hookProofReady: boolean;
   hookProofFilledCount: number;
   beatDetailsTotal: number;
   beatDetailsFilledCount: number;
+  polishFilledCount: number;
 }
 
 export function computeBriefTabStatus(params: {
   answers: Record<string, string>;
   dynamicQuestions: ReadonlyArray<BriefDynamicQuestion>;
   dynamicAnswers: Record<string, string>;
+  targetDurationSec?: BriefDurationSec | number | null;
+  shootStyle?: string | null;
+  storyAngleKey?: StoryAngleKey | null;
+  storyAngleAnswer?: string | null;
+  endingStyle?: EndingStyleKey | null;
+  deliveryTone?: DeliveryToneKey | null;
+  footageReality?: FootageRealityKey | null;
+  mustIncludeLine?: string | null;
 }): BriefTabStatusSummary {
-  const ideaReady = String(params.answers.subject || '').trim().length > 0;
-  const hasHook = String(params.answers.hook_angle || '').trim().length > 0;
-  const hasProof = String(params.answers.personal_proof || '').trim().length > 0;
+  const readiness = evaluateBriefGenerationReadiness({
+    answers: params.answers,
+    targetDurationSec:
+      params.targetDurationSec !== undefined ? params.targetDurationSec : 35,
+    shootStyle:
+      params.shootStyle !== undefined ? params.shootStyle : 'Talking Head + B-Roll',
+    storyAngleKey: params.storyAngleKey,
+    storyAngleAnswer: params.storyAngleAnswer,
+  });
   const beatDetailsTotal = params.dynamicQuestions.length;
   let beatDetailsFilledCount = 0;
   for (const dq of params.dynamicQuestions) {
@@ -517,11 +888,19 @@ export function computeBriefTabStatus(params: {
       beatDetailsFilledCount += 1;
     }
   }
+  const polishFilledCount =
+    (params.endingStyle ? 1 : 0) +
+    (params.deliveryTone ? 1 : 0) +
+    (params.footageReality ? 1 : 0) +
+    (String(params.mustIncludeLine || '').trim().length > 0 ? 1 : 0);
+
   return {
-    ideaReady,
-    hookProofFilledCount: (hasHook ? 1 : 0) + (hasProof ? 1 : 0),
+    ideaReady: readiness.isIdeaStepComplete,
+    hookProofReady: readiness.isHookAndProofStepComplete,
+    hookProofFilledCount: readiness.hookProofFilledCount,
     beatDetailsTotal,
     beatDetailsFilledCount,
+    polishFilledCount,
   };
 }
 

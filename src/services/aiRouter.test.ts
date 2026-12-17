@@ -4,6 +4,7 @@ import { ThinkingLevel } from '@google/genai';
 import {
   AllModelsExhaustedError,
   DEFAULT_MODEL_COOLDOWN_MS,
+  DEFAULT_SCRIPT_GENERATION_AI_TIMEOUT_MS,
   DEFAULT_VERTEX_LOCATION,
   MAX_VERTEX_INLINE_MEDIA_BYTES,
   ModelCooldownTracker,
@@ -27,6 +28,7 @@ import {
   parseVertexCredentialsJson,
   recordAiRouterCacheHit,
   resolveActiveAiRoutingProfile,
+  resolveDefaultAiTimeoutMs,
   resolveEffectiveProviderAndKey,
   resolveMaxOutputTokensForTask,
   resolveTaskTierAndCascade,
@@ -1373,9 +1375,63 @@ test('executeRoutedGenerateContent and safeStructuredCall wire AbortController t
   assert.equal(structuredRes.ok, false);
   assert.equal(structuredRes.usedFallback, true);
   assert.equal(structuredAbortSignal?.aborted, true);
-  assert.ok(/timed out/i.test(structuredRes.failureReason || ''));
+  assert.ok(/timed out|longer than expected/i.test(structuredRes.failureReason || ''));
   assert.ok(Date.now() - startedAt < 2500);
 });
+
+test('resolveDefaultAiTimeoutMs gives script-generate 75s and raw DOMException("This operation was aborted") never leaks to UI', async () => {
+  assert.equal(DEFAULT_SCRIPT_GENERATION_AI_TIMEOUT_MS, 75_000);
+  assert.equal(resolveDefaultAiTimeoutMs('creative', 'script-generate'), 75_000);
+  assert.equal(resolveDefaultAiTimeoutMs('creative', 'script-revise'), 75_000);
+  assert.equal(resolveDefaultAiTimeoutMs('creative', 'script-from-chat'), 75_000);
+  assert.equal(resolveDefaultAiTimeoutMs('creative', 'questions'), 30_000);
+  assert.equal(resolveDefaultAiTimeoutMs('heavy', 'video-analyze'), 60_000);
+
+  // Corrective retry reasoningOverride: 'minimal' on Vertex AI stays strictly on Vertex gemini-3.8-flash (low)
+  const fastRepairRoute = resolveTaskTierAndCascade('script-generate', {
+    provider: 'vertex_ai',
+    routingProfile: 'vertex_power',
+    reasoningOverride: 'minimal',
+  });
+  assert.equal(fastRepairRoute.primaryModel, TIER_2_CREATIVE_MODEL);
+  assert.equal(fastRepairRoute.primaryThinking, 'low');
+
+  // sanitizeAiErrorMessageForUi translates raw DOMException("This operation was aborted") cleanly
+  const rawAbort = new DOMException('This operation was aborted', 'AbortError');
+  const sanitized = sanitizeAiErrorMessageForUi(rawAbort);
+  assert.equal(sanitized.includes('This operation was aborted'), false);
+  assert.match(sanitized, /took longer than expected/i);
+
+  // safeStructuredCall when invokeModelFn rejects with raw DOMException("This operation was aborted") on deadline abort
+  const structuredAbortRes = await safeStructuredCall<{ ok: boolean }>({
+    task: 'script-generate',
+    provider: 'vertex_ai',
+    contents: 'Long 90s script timeout simulation',
+    timeoutMs: 1000,
+    backoffDelayMs: 0,
+    validate: () => ({ ok: true }),
+    buildFallback: () => ({ ok: false }),
+    invokeModelFn: async ({ requestParams }) => {
+      const sig = requestParams?.config?.abortSignal;
+      return await new Promise((_resolve, reject) => {
+        sig?.addEventListener(
+          'abort',
+          () => reject(new DOMException('This operation was aborted', 'AbortError')),
+          { once: true }
+        );
+      });
+    },
+  });
+  assert.equal(structuredAbortRes.ok, false);
+  assert.equal(structuredAbortRes.usedFallback, true);
+  assert.equal(
+    String(structuredAbortRes.failureReason || '').includes('This operation was aborted'),
+    false,
+    `failureReason must never leak raw "This operation was aborted", got: ${structuredAbortRes.failureReason}`
+  );
+  assert.match(structuredAbortRes.failureReason || '', /took longer than expected/i);
+});
+
 
 
 

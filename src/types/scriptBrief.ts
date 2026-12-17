@@ -11,6 +11,51 @@ export type ReferenceAnalysisDepth =
 
 export type HookSelectionMode = 'hook_bank' | 'custom' | 'reference_default';
 
+export type StoryAngleKey =
+  | 'turning_point'
+  | 'visual_proof'
+  | 'friction_mistake'
+  | 'debatable_take';
+
+export type EndingStyleKey =
+  | 'clean_cut'
+  | 'comment_debate'
+  | 'dm_keyword'
+  | 'loop_to_hook'
+  | 'soft_follow';
+
+export type DeliveryToneKey =
+  | 'raw_unfiltered'
+  | 'cinematic_calm'
+  | 'sharp_contrarian'
+  | 'tactical_fast';
+
+export type FootageRealityKey =
+  | 'shooting_fresh'
+  | 'existing_broll'
+  | 'screen_timeline'
+  | 'image_notes';
+
+export interface BriefSparksRequest {
+  profileId?: string;
+  idea: string;
+  targetLength?: BriefDurationSec;
+  deliveryFormat?: string;
+  videoGoal?: string;
+  angleKey?: StoryAngleKey;
+  excludeSuggestions?: string[];
+  creatorDna?: Record<string, unknown> | null;
+}
+
+export interface BriefSparksResponse {
+  ok: boolean;
+  hooks: string[];
+  angleSuggestions: string[];
+  angleKey: StoryAngleKey;
+  usedFallback?: boolean;
+  latencyMs?: number;
+}
+
 export interface BriefReferenceReelInput {
   id?: string;
   shortcode?: string;
@@ -159,6 +204,13 @@ export interface ScriptCreativeBrief {
   targetDurationSec: BriefDurationSec;
   shootStyle?: string;
   extraDirection?: string;
+  storyAngleKey?: StoryAngleKey;
+  storyAngleLabel?: string;
+  storyAngleAnswer?: string;
+  endingStyle?: EndingStyleKey;
+  deliveryTone?: DeliveryToneKey;
+  footageReality?: FootageRealityKey;
+  mustIncludeLine?: string;
   generatedAt: string;
 }
 

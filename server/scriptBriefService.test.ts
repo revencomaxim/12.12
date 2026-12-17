@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { CreatorBrainContext } from './creatorBrain.ts';
 import {
+  BRIEF_SPARKS_TIMEOUT_MS,
+  SCRIPT_GENERATE_ATTEMPT_TIMEOUT_MS,
+  SCRIPT_GENERATE_ROUTE_BUDGET_MS,
   buildScriptGenerationPrompt,
   generateBriefQuestions,
+  generateIdeaLockedBriefSparks,
   generateScriptFromBrief,
   normalizeBriefDurationSec,
   normalizeReferenceVideoBlueprint,
@@ -1110,5 +1114,246 @@ test('generateBriefQuestions uses fast minimal thinking without nested responseS
   const q1 = res.questions.find((q) => q.id === 'subject');
   assert.ok(q1?.quickOptions.some((o) => o.toLowerCase().includes('espresso')));
 });
+
+test('generateScriptFromBrief allocates 75s Vertex timeout on Attempt 1 (90s Voiceover + B-Roll) and uses fast minimal/Flash retry within 110s route budget', async () => {
+  assert.equal(SCRIPT_GENERATE_ATTEMPT_TIMEOUT_MS, 75_000);
+  assert.equal(SCRIPT_GENERATE_ROUTE_BUDGET_MS, 110_000);
+
+  const capturedCalls: Array<{
+    task: string;
+    timeoutMs?: number;
+    reasoningOverride?: string;
+  }> = [];
+
+  const clean = buildCleanScriptFixture();
+  const res = await generateScriptFromBrief(
+    {
+      userId: 'user-verified-1',
+      profileId: 'prof-cafe-1',
+      mode: 'from_scratch',
+      answers: {
+        subject: '90-second espresso roast calibration walkthrough',
+        video_goal: 'Spark Discussion',
+        shoot_style: 'Voiceover + B-Roll',
+        hook_angle: 'Your light roast espresso tastes sour because you stopped blooming too early.',
+        personal_proof: 'Split-screen extraction shot comparing 2s vs 8s pre-infusion on our bar.',
+      },
+      targetDurationSec: 90,
+      shootStyle: 'Voiceover + B-Roll',
+    },
+    {
+      buildBrainContextFn: async () => buildMockBrainContext(),
+      callStructuredAiFn: async ({ task, timeoutMs, reasoningOverride }) => {
+        capturedCalls.push({ task, timeoutMs, reasoningOverride });
+        if (capturedCalls.length === 1) {
+          // Force a deterministic validation retry on Attempt 2
+          return {
+            title: 'Bad [insert topic] draft',
+            episodeGoal: 'Fix sour espresso',
+            studioSetup: { framingLighting: 'Key light', bRollNeeded: 'Macro shot' },
+            activeOnScreenHook: 'Rewrite your opening hook',
+            hookAlternatives: ['Alt 1', 'Alt 2', 'Alt 3'],
+            beats: [
+              {
+                label: 'Hook',
+                startSec: 0,
+                endSec: 15,
+                spokenText: 'Rewrite your opening hook right now.',
+                deliveryNote: '',
+                visualDirection: 'Close-up',
+                audioOrCutCue: 'Whoosh',
+                onScreenText: 'HOOK',
+              },
+            ],
+            socialCaption: 'Save this breakdown for your next shoot.',
+          };
+        }
+        return {
+          title: clean.title,
+          episodeGoal: clean.episodeGoal,
+          studioSetup: clean.studioSetup,
+          activeOnScreenHook: clean.activeOnScreenHook,
+          hookAlternatives: clean.hookAlternatives,
+          beats: clean.timeline.map((b, i) => ({
+            label: b.section,
+            startSec: i * 22,
+            endSec: (i + 1) * 22,
+            spokenText: b.spokenScript,
+            deliveryNote: b.deliveryNote,
+            visualDirection: b.visualCue,
+            audioOrCutCue: b.audioOrCutCue,
+            onScreenText: b.onScreenText,
+          })),
+          socialCaption: clean.socialCaption,
+        };
+      },
+    }
+  );
+
+  assert.equal(capturedCalls.length, 2);
+  assert.equal(capturedCalls[0].task, 'script-generate');
+  assert.equal(capturedCalls[0].timeoutMs, 75_000);
+  assert.equal(capturedCalls[0].reasoningOverride, undefined);
+
+  // Corrective retry MUST run on fast Vertex Flash (reasoningOverride: 'minimal') within bounded route budget
+  assert.equal(capturedCalls[1].task, 'script-generate');
+  assert.equal(capturedCalls[1].reasoningOverride, 'minimal');
+  assert.ok((capturedCalls[1].timeoutMs || 0) >= 20_000 && (capturedCalls[1].timeoutMs || 0) <= 45_000);
+  assert.equal(res.validationPassed, true);
+  assert.equal(res.retriedForValidation, true);
+  assert.equal(res.script.targetDurationSeconds, 90);
+});
+
+test('buildScriptGenerationPrompt injects storyAngle, endingStyle (clean_cut forbids generic follow CTA), deliveryTone, footageReality, and mustIncludeLine', () => {
+  const answers = {
+    subject: 'Why I stopped rushing 5 cities in 7 days when traveling solo',
+    video_goal: 'Spark Discussion',
+    shoot_style: 'Voiceover + B-Roll',
+    hook_angle: 'Everyone treats solo travel like a checklist and misses the whole point.',
+  };
+  const prompt = buildScriptGenerationPrompt({
+    brainCtx: buildMockBrainContext({
+      primaryNiche: 'Slow Solo Travel & Visual Storytelling',
+      toneOfVoice: 'Calm, reflective, cinematic',
+    }),
+    mode: 'from_scratch',
+    answers,
+    hookResolution: resolveHookSelection({ mode: 'from_scratch', answers }),
+    targetDurationSec: 60,
+    shootStyle: 'Voiceover + B-Roll',
+    storyAngleKey: 'turning_point',
+    storyAngleLabel: 'The Turning Point / Payoff',
+    storyAngleAnswer: 'Staying 4 nights in one neighborhood made every frame feel lived-in.',
+    endingStyle: 'clean_cut',
+    deliveryTone: 'cinematic_calm',
+    footageReality: 'existing_broll',
+    mustIncludeLine: 'Mention the rainy 6 AM Kyoto train window',
+  });
+
+  assert.ok(prompt.includes('THE TURNING POINT / PAYOFF') || prompt.includes('The Turning Point / Payoff'));
+  assert.ok(prompt.includes('Staying 4 nights in one neighborhood'));
+  assert.ok(prompt.includes('NO CTA (CLEAN CUT)'));
+  assert.ok(prompt.includes('FORBID generic "follow for more"'));
+  assert.ok(prompt.includes('CINEMATIC & CALM'));
+  assert.ok(prompt.includes('ALREADY HAVE B-ROLL'));
+  assert.ok(prompt.includes('Mention the rainy 6 AM Kyoto train window'));
+
+  // Backwards-compatible when all new optional fields are omitted
+  const legacyAnswers = {
+    subject: 'Dialing in a 93C morning espresso shot',
+    video_goal: 'Position / Show Expertise',
+    shoot_style: 'Talking Head + B-Roll',
+    hook_angle: 'Your morning espresso tastes sour for one fixable reason.',
+    personal_proof: 'Split-screen extraction comparison.',
+  };
+  const legacyPrompt = buildScriptGenerationPrompt({
+    brainCtx: buildMockBrainContext(),
+    mode: 'from_scratch',
+    answers: legacyAnswers,
+    hookResolution: resolveHookSelection({ mode: 'from_scratch', answers: legacyAnswers }),
+    targetDurationSec: 35,
+    shootStyle: 'Talking Head + B-Roll',
+  });
+  assert.ok(legacyPrompt.includes('Dialing in a 93C morning espresso shot'));
+  assert.equal(legacyPrompt.includes('POLISH & FOOTAGE PRODUCTION CONSTRAINTS'), false);
+});
+
+test('generateIdeaLockedBriefSparks routes strictly to Vertex fast sparks (minimal/Flash, 12s timeout), filters excludeSuggestions, and falls back deterministically on timeout', async () => {
+  const { resolveTaskTierAndCascade, TIER_2_CREATIVE_MODEL } = await import(
+    '../src/services/aiRouter.ts'
+  );
+  const route = resolveTaskTierAndCascade('sparks', {
+    routingProfile: 'vertex_power',
+    reasoningOverride: 'minimal',
+  });
+  assert.equal(route.primaryModel, TIER_2_CREATIVE_MODEL);
+  assert.equal(route.primaryThinking, 'low');
+  assert.equal(BRIEF_SPARKS_TIMEOUT_MS, 12_000);
+
+  let capturedCall: {
+    task?: string;
+    reasoningOverride?: string;
+    timeoutMs?: number;
+    prompt?: string;
+  } = {};
+
+  const okRes = await generateIdeaLockedBriefSparks(
+    {
+      userId: 'user-1',
+      profileId: 'prof-travel',
+      idea: 'Why slowing down to one city per week ruined fast-paced travel for me',
+      targetLength: 60,
+      deliveryFormat: 'Voiceover + B-Roll',
+      videoGoal: 'Spark Discussion',
+      angleKey: 'debatable_take',
+      excludeSuggestions: ['Already shown hook line that should be filtered'],
+    },
+    {
+      buildBrainContextFn: async () =>
+        buildMockBrainContext({
+          primaryNiche: 'Cinematic Solo Travel',
+          toneOfVoice: 'Reflective, direct',
+        }),
+      callStructuredAiFn: async (args) => {
+        capturedCall = args;
+        return {
+          hooks: [
+            'Already shown hook line that should be filtered',
+            'Visiting 5 cities in 7 days is not travel, it is airport cardio.',
+            'I cut my itinerary in half and finally remembered a trip.',
+            'Nobody admits how exhausting fast-paced solo itineraries actually feel.',
+          ],
+          angleSuggestions: [
+            'Staying one full week in one neighborhood beats checking off six capitals.',
+            'Half of travelers hate slow days because silence forces them to actually be present.',
+            'Most bucket-list trips look better on Instagram than they feel in real life.',
+          ],
+        };
+      },
+    }
+  );
+
+  assert.equal(capturedCall.task, 'sparks');
+  assert.equal(capturedCall.reasoningOverride, 'minimal');
+  assert.equal(capturedCall.timeoutMs, 12_000);
+  assert.ok(capturedCall.prompt?.includes('one city per week'));
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.usedFallback, false);
+  assert.equal(okRes.angleKey, 'debatable_take');
+  assert.equal(okRes.hooks.includes('Already shown hook line that should be filtered'), false);
+  assert.equal(okRes.hooks.length, 3);
+  assert.equal(okRes.angleSuggestions.length, 3);
+
+  // Timeout fallback returns idea-locked deterministic suggestions without throwing
+  const fallbackRes = await generateIdeaLockedBriefSparks(
+    {
+      userId: 'user-1',
+      profileId: 'prof-travel',
+      idea: 'Why slowing down to one city per week ruined fast-paced travel for me',
+      targetLength: 60,
+      deliveryFormat: 'Voiceover + B-Roll',
+      videoGoal: 'Spark Discussion',
+      angleKey: 'turning_point',
+    },
+    {
+      buildBrainContextFn: async () => buildMockBrainContext({ primaryNiche: 'Solo Travel' }),
+      callStructuredAiFn: async () => {
+        throw new Error('Vertex request timed out after 12000ms');
+      },
+    }
+  );
+
+  assert.equal(fallbackRes.ok, true);
+  assert.equal(fallbackRes.usedFallback, true);
+  assert.equal(fallbackRes.angleKey, 'turning_point');
+  assert.ok(fallbackRes.hooks.length >= 3);
+  assert.ok(fallbackRes.angleSuggestions.length >= 3);
+  assert.ok(
+    fallbackRes.hooks.some((h) => h.toLowerCase().includes('slowing down')),
+    'Deterministic fallback hooks must stay locked to the user idea'
+  );
+});
+
+
 
 
