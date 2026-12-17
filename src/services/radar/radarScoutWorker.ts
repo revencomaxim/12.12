@@ -29,6 +29,7 @@ import {
   computeOutlierScore,
   deriveHumanReadableReelTitle,
   enqueueReelsForBackgroundR2Mirror,
+  getEphemeralMediaUrls,
   getSupabaseAdminClient,
   normalizeInstagramHandle,
   parseScrapeCreatorsPopularSearchPayload,
@@ -37,6 +38,12 @@ import {
   type GlobalReelRow,
   type ParsedScrapeCreatorsReel,
 } from '../reelsDatabaseService.ts';
+import {
+  getR2Config,
+  getR2TlsCircuitStatus,
+  mirrorImageToR2,
+  type R2MirrorOptions,
+} from '../r2Media.ts';
 import {
   buildSafeRadarSearchQuery,
   type DnaRadarPlan,
@@ -47,6 +54,16 @@ import {
   hasPositiveTopicalRelevanceForClusters,
   isDomainMismatchForClusters,
 } from './radarDomainGuard.ts';
+import {
+  classifyReelsNicheBatch,
+  doesVerifiedNicheMatchClusters,
+  hasPositiveNicheEvidence,
+  isShockOrGraphicReel,
+  mapCanonicalNicheToDefaultClusters,
+  mapClustersToCanonicalNiches,
+  NICHE_VERIFIED_MIN_CONFIDENCE,
+  type NicheClassifierDependencies,
+} from './nicheClassifier.ts';
 import type { RadarTasteProfile } from './radarTasteService.ts';
 
 export type RadarScoutChannel = 'creator_match' | 'open_discovery' | 'adjacent_craft';
@@ -69,6 +86,8 @@ export interface RadarScoutDependencies {
   /** Skip async Vertex AI Vision classification (useful in isolated unit tests) */
   skipVisionClassification?: boolean;
   visionDeps?: VisionClassifierDependencies;
+  /** Optional override for single-call batch Vertex AI niche & shock classifier */
+  nicheClassifierDeps?: NicheClassifierDependencies;
   /** Override ScrapeCreators HTTP JSON fetcher for deterministic unit tests */
   scrapeJsonImpl?: (pathAndQuery: string, opts: { signal?: AbortSignal; timeoutMs: number }) => Promise<unknown>;
 }
@@ -92,7 +111,9 @@ export const CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS = 45_000; // 45 seconds when eff
 const CLUSTER_SCOUT_LOCK_TTL_MS = 60_000;
 const SCOUT_MAP_MAX_ENTRIES = 500;
 const COLD_WAVE_TIMEOUT_MS = 9_000;
+export const COLD_WAVE_MANUAL_TIMEOUT_MS = 8_000;
 const BACKGROUND_CALL_TIMEOUT_MS = 14_000;
+export const THUMB_R2_MIRROR_CONCURRENCY = 4;
 
 export const INGEST_FLOP_MIN_VIEWS_AFTER_48H = 1_500;
 export const INGEST_FLOP_LOW_OUTLIER_VIEWS = 5_000;
@@ -109,11 +130,13 @@ interface InFlightClusterScoutEntry {
 const inFlightClusterScouts = new Map<string, InFlightClusterScoutEntry>();
 const lastClusterScoutAt = new Map<string, number>();
 const queryPageCursorMap = new Map<string, number>();
+const inFlightThumbR2Mirrors = new Set<string>();
 
 export function clearRadarScoutStateForTests(): void {
   inFlightClusterScouts.clear();
   lastClusterScoutAt.clear();
   queryPageCursorMap.clear();
+  inFlightThumbR2Mirrors.clear();
 }
 
 export function getRadarScoutStateCountsForTests(): {
@@ -128,6 +151,97 @@ export function getRadarScoutStateCountsForTests(): {
   };
 }
 
+/**
+ * Bounded concurrent (max 4), fire-and-forget background R2 thumbnail mirror.
+ * Mirrors lightweight cover images for newly scouted or served reels where `thumb_r2_url` is null
+ * and persists the resulting `thumb_r2_url` back to `global_reels` without blocking feed responses.
+ */
+export function enqueueThumbnailsForBackgroundR2Mirror(
+  reels: ReadonlyArray<Pick<RadarScoutReelRow, 'shortcode' | 'thumb_r2_url' | 'thumb_source_url'>>,
+  options?: {
+    supabase?: SupabaseClient | null;
+    env?: NodeJS.ProcessEnv;
+    maxItems?: number;
+    concurrency?: number;
+    mirrorImageImpl?: (
+      sourceUrl: string,
+      key: string,
+      opts?: R2MirrorOptions
+    ) => Promise<string | null>;
+    r2Options?: R2MirrorOptions;
+  }
+): string[] {
+  const env = options?.env ?? process.env;
+  const mirrorFn = options?.mirrorImageImpl ?? mirrorImageToR2;
+  if (!options?.mirrorImageImpl) {
+    const r2Cfg = getR2Config(env);
+    if (
+      !r2Cfg.configured ||
+      (!r2Cfg.workerConfigured && getR2TlsCircuitStatus(r2Cfg.endpoint, env).tripped)
+    ) {
+      return [];
+    }
+  }
+
+  const supabase = options?.supabase !== undefined ? options.supabase : getSupabaseAdminClient(env);
+  const limit = Math.max(1, Math.min(32, options?.maxItems ?? 16));
+  const concurrency = Math.max(1, Math.min(THUMB_R2_MIRROR_CONCURRENCY, options?.concurrency ?? THUMB_R2_MIRROR_CONCURRENCY));
+  const nowMs = Date.now();
+
+  const queue: Array<{ shortcode: string; sourceUrl: string }> = [];
+  const seen = new Set<string>();
+  for (const row of reels) {
+    if (queue.length >= limit) break;
+    const code = String(row.shortcode || '').trim();
+    if (!code || seen.has(code)) continue;
+    if (row.thumb_r2_url && /^https?:\/\//i.test(row.thumb_r2_url.trim())) continue;
+    if (inFlightThumbR2Mirrors.has(code)) continue;
+
+    const ephemeral = getEphemeralMediaUrls(code, nowMs);
+    const sourceUrl = (row.thumb_source_url || ephemeral.thumbUrl || '').trim();
+    if (!sourceUrl || !/^https?:\/\//i.test(sourceUrl)) continue;
+
+    seen.add(code);
+    inFlightThumbR2Mirrors.add(code);
+    queue.push({ shortcode: code, sourceUrl });
+  }
+
+  if (queue.length === 0) return [];
+
+  let cursor = 0;
+  const workerCount = Math.min(concurrency, queue.length);
+  const runWorker = async () => {
+    while (cursor < queue.length) {
+      const idx = cursor;
+      cursor += 1;
+      const item = queue[idx];
+      if (!item) break;
+      try {
+        const mirroredUrl = await mirrorFn(item.sourceUrl, `thumbs/${item.shortcode}.jpg`, {
+          env,
+          ...options?.r2Options,
+        });
+        if (mirroredUrl && supabase) {
+          await supabase
+            .from('global_reels')
+            .update({
+              thumb_r2_url: mirroredUrl,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('shortcode', item.shortcode);
+        }
+      } catch {
+        // Best-effort background thumbnail mirror must never reject or block feed responses
+      } finally {
+        inFlightThumbR2Mirrors.delete(item.shortcode);
+      }
+    }
+  };
+
+  void Promise.all(Array.from({ length: workerCount }, () => runWorker())).catch(() => undefined);
+  return queue.map((q) => q.shortcode);
+}
+
 const OPTIONAL_V2_REEL_COLUMNS = [
   'niche_clusters',
   'language',
@@ -136,6 +250,9 @@ const OPTIONAL_V2_REEL_COLUMNS = [
   'video_format_secondary',
   'format_source',
   'format_confidence',
+  'verified_niche',
+  'niche_confidence',
+  'is_shock_or_graphic',
   'duration_sec',
   'audio_title',
   'audio_artist',
@@ -151,6 +268,100 @@ const OPTIONAL_V2_REEL_COLUMNS = [
   'audio_id',
   'media_unavailable',
 ] as const;
+
+const VAGUE_AMBIGUOUS_SINGLE_WORD_QUERIES = new Set([
+  'cinematic',
+  'project',
+  'story',
+  'stories',
+  'viral',
+  'lifting',
+  'tips',
+  'video',
+  'reel',
+  'reels',
+  'design',
+  'creative',
+  'bold',
+  'performance',
+  'holiday',
+  'holidays',
+  'niche',
+  'content',
+  'life',
+  'creator',
+]);
+
+const UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE: Record<string, readonly string[]> = {
+  filmmaking: [
+    'cinematography',
+    'filmmaking tips',
+    'color grading',
+    'videography',
+    'broll tutorial',
+    'camera lighting',
+    'davinci resolve',
+    'filmmaker',
+  ],
+  fitness: [
+    'hypertrophy workout',
+    'strength training form',
+    'gym biomechanics',
+    'squat deadlift cues',
+  ],
+  business_marketing: [
+    'startup founder lessons',
+    'business marketing strategy',
+    'saas growth breakdown',
+    'agency client acquisition',
+  ],
+  creator_growth: [
+    'content strategy tips',
+    'youtube retention breakdown',
+    'video scripting tips',
+    'instagram reels strategy',
+  ],
+  tech_ai: [
+    'software engineering tips',
+    'ai workflow automation',
+    'coding app tutorial',
+    'developer productivity',
+  ],
+  cooking_food: [
+    'chef cooking technique',
+    'homemade pasta recipe',
+    'specialty coffee espresso',
+    'culinary knife skills',
+  ],
+};
+
+/**
+ * Rewrites vague single-word or ambiguous search terms (like "cinematic", "project", "story",
+ * "viral", "lifting") into concrete, unambiguous niche craft queries before calling ScrapeCreators.
+ */
+export function enforceUnambiguousCraftSearchQuery(
+  rawQuery: string,
+  targetClusters: readonly string[],
+  seedIdx = 0
+): string {
+  const cleaned = String(rawQuery || '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  const lower = cleaned.toLowerCase();
+  const words = lower.split(' ').filter(Boolean);
+  const isVague =
+    words.length === 0 ||
+    (words.length === 1 && VAGUE_AMBIGUOUS_SINGLE_WORD_QUERIES.has(words[0])) ||
+    (words.length <= 2 && words.every((w) => VAGUE_AMBIGUOUS_SINGLE_WORD_QUERIES.has(w)));
+
+  if (!isVague) return cleaned;
+
+  const canonical = mapClustersToCanonicalNiches(targetClusters)[0];
+  const craftPool =
+    (canonical && UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE[canonical]) ||
+    UNAMBIGUOUS_CRAFT_FALLBACK_BY_NICHE.filmmaking;
+  return craftPool[Math.abs(seedIdx) % craftPool.length] || 'cinematography';
+}
 
 const OPTIONAL_V2_CREATOR_COLUMNS = [
   'niche_clusters',
@@ -368,6 +579,7 @@ export function filterAndNormalizeScoutedReel(params: {
   formatFilter?: VideoRadarFormatFilter;
   queryTag?: string;
   creatorMedianViews?: number;
+  deferNicheClassification?: boolean;
   nowIso: string;
 }):
   | { accepted: true; row: RadarScoutReelRow }
@@ -439,6 +651,15 @@ export function filterAndNormalizeScoutedReel(params: {
     niche_clusters: [],
   };
 
+  // Hard shock/gross/podiatry ban across all channels
+  if (isShockOrGraphicReel(domainCandidate)) {
+    return {
+      accepted: false,
+      category: 'low_quality',
+      reason: 'shock_or_graphic',
+    };
+  }
+
   // Hard off-domain mismatch rejection across all channels (catches @_nail_art_house_, @thesmartstudyhub, @sold_by_henrygalasso)
   if (isDomainMismatchForClusters(domainCandidate, clusters)) {
     return {
@@ -448,10 +669,12 @@ export function filterAndNormalizeScoutedReel(params: {
     };
   }
 
-  // Gate Track B open_discovery cluster stamping on positive topical relevance to targetClusters
+  // Gate Track B open_discovery cluster stamping on positive niche evidence (unless caller opts into batch AI classification)
   if (
+    !params.deferNicheClassification &&
     scoutChannel === 'open_discovery' &&
     clusters.length > 0 &&
+    !hasPositiveNicheEvidence(domainCandidate, clusters) &&
     !hasPositiveTopicalRelevanceForClusters(domainCandidate, clusters, plan)
   ) {
     return {
@@ -630,6 +853,9 @@ async function bulkUpsertScoutedReels(
       video_format_secondary: r.video_format_secondary || null,
       format_source: r.format_source || 'heuristic',
       format_confidence: typeof r.format_confidence === 'number' ? r.format_confidence : 0.2,
+      ...(r.verified_niche !== undefined ? { verified_niche: r.verified_niche } : {}),
+      ...(typeof r.niche_confidence === 'number' ? { niche_confidence: r.niche_confidence } : {}),
+      is_shock_or_graphic: Boolean(r.is_shock_or_graphic),
       ...(typeof r.duration_sec === 'number' ? { duration_sec: r.duration_sec } : {}),
       ...(r.audio_id ? { audio_id: r.audio_id } : {}),
       ...(r.audio_title ? { audio_title: r.audio_title } : {}),
@@ -805,18 +1031,32 @@ export async function executeHybridRadarScout(params: {
   scope: VideoRadarScope;
   formatFilter?: VideoRadarFormatFilter;
   freshPull?: boolean;
+  manualTrigger?: boolean;
   lowPool?: boolean;
   mode: 'cold_wave' | 'background_refill';
   requestedPage?: number;
   tasteProfile?: RadarTasteProfile | null;
   deps?: RadarScoutDependencies;
 }): Promise<RadarScoutResult> {
-  const { plan, scope, freshPull = false, lowPool = false, mode, deps, tasteProfile } = params;
+  const {
+    plan,
+    scope,
+    freshPull = false,
+    manualTrigger = false,
+    lowPool = false,
+    mode,
+    deps,
+    tasteProfile,
+  } = params;
   const formatFilter = normalizeVideoRadarFormat(params.formatFilter);
   const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient(deps?.env);
   const nowIso = new Date().toISOString();
-  const timeoutMs = mode === 'cold_wave' ? COLD_WAVE_TIMEOUT_MS : BACKGROUND_CALL_TIMEOUT_MS;
-  const bypassCache = freshPull || lowPool;
+  const timeoutMs = manualTrigger
+    ? COLD_WAVE_MANUAL_TIMEOUT_MS
+    : mode === 'cold_wave'
+      ? COLD_WAVE_TIMEOUT_MS
+      : BACKGROUND_CALL_TIMEOUT_MS;
+  const bypassCache = freshPull || lowPool || manualTrigger;
 
   const targetClusters = deriveFallbackClustersFromPlan(plan, scope);
 
@@ -841,6 +1081,17 @@ export async function executeHybridRadarScout(params: {
   const openDiscoveryRows: RadarScoutReelRow[] = [];
   const adjacentCraftRows: RadarScoutReelRow[] = [];
   const seenCodesInRun = new Set<string>();
+
+  const candidateCreatorMeta = new Map<
+    string,
+    {
+      handle: string;
+      fullName?: string | null;
+      followersCount?: number;
+      medianViews?: number;
+      pulledReelsNow?: boolean;
+    }
+  >();
 
   const recordParsedReels = (
     parsedList: ParsedScrapeCreatorsReel[],
@@ -867,6 +1118,9 @@ export async function executeHybridRadarScout(params: {
         formatFilter,
         queryTag,
         creatorMedianViews,
+        // Defer topical niche gate to the single-call batch Vertex AI classifier below
+        // so off-niche reels get saved under their REAL verified_niche instead of being lost or mis-stamped
+        deferNicheClassification: true,
         nowIso,
       });
       if (!evaluated.accepted) {
@@ -882,7 +1136,8 @@ export async function executeHybridRadarScout(params: {
   };
 
   const buildSearchPath = (rawQuery: string, regionIdx: number): { path: string; cleanQuery: string } => {
-    const safeQuery = buildSafeRadarSearchQuery(rawQuery, formatFilter);
+    const unambiguous = enforceUnambiguousCraftSearchQuery(rawQuery, targetClusters, regionIdx);
+    const safeQuery = buildSafeRadarSearchQuery(unambiguous, formatFilter);
     const pageKey = `${scope}:${plan.targetLanguageCode}:${safeQuery.toLowerCase()}`;
     const page = nextQueryPage(pageKey, params.requestedPage);
     const region = pickMarketRegion(plan.marketRegions, regionIdx + page);
@@ -1038,20 +1293,11 @@ export async function executeHybridRadarScout(params: {
                   median
                 );
                 if (acceptedReels.length > 0) {
-                  await upsertScoutedCreators(
-                    supabase,
-                    [
-                      {
-                        handle: creator.handle,
-                        medianViews: median,
-                        nicheClusters: targetClusters,
-                        archetypes: plan.archetypes,
-                        language: plan.targetLanguageCode,
-                        pulledReelsNow: true,
-                      },
-                    ],
-                    nowIso
-                  );
+                  candidateCreatorMeta.set(normalizeInstagramHandle(creator.handle), {
+                    handle: creator.handle,
+                    medianViews: median,
+                    pulledReelsNow: true,
+                  });
                 }
               } catch (err) {
                 handleCallError(err);
@@ -1060,7 +1306,7 @@ export async function executeHybridRadarScout(params: {
           );
         }
       } else {
-        // Discover matching creators first, save verified creators to global_creators, and pull top creator's strongest reels
+        // Discover matching creators first, pull lead creator's strongest reels, and verify niche before saving to global_creators
         const creatorSeed =
           plan.creatorDiscoveryQueries[rotationOffset % Math.max(1, plan.creatorDiscoveryQueries.length)] ||
           plan.primaryNiche;
@@ -1102,22 +1348,13 @@ export async function executeHybridRadarScout(params: {
                     median
                   );
                   if (acceptedReels.length > 0) {
-                    await upsertScoutedCreators(
-                      supabase,
-                      [
-                        {
-                          handle: lead.handle,
-                          fullName: lead.fullName,
-                          followersCount: lead.followersCount,
-                          medianViews: median,
-                          nicheClusters: targetClusters,
-                          archetypes: plan.archetypes,
-                          language: plan.targetLanguageCode,
-                          pulledReelsNow: true,
-                        },
-                      ],
-                      nowIso
-                    );
+                    candidateCreatorMeta.set(normalizeInstagramHandle(lead.handle), {
+                      handle: lead.handle,
+                      fullName: lead.fullName,
+                      followersCount: lead.followersCount,
+                      medianViews: median,
+                      pulledReelsNow: true,
+                    });
                   }
                 }
               }
@@ -1144,31 +1381,7 @@ export async function executeHybridRadarScout(params: {
                 deps,
               });
               const parsed = parseScrapeCreatorsPopularSearchPayload(payload);
-              const acceptedOpenReels = recordParsedReels(parsed.reels, 'open_discovery', q);
-
-              // ONLY harvest creators into global_creators if >= 1 high-quality, topically verified
-              // reel from that creator passed the domain & quality gatekeeper!
-              if (acceptedOpenReels.length > 0) {
-                const verifiedHandles = Array.from(
-                  new Set(
-                    acceptedOpenReels
-                      .map((r) => normalizeInstagramHandle(r.creator_handle))
-                      .filter(Boolean)
-                  )
-                ).slice(0, 8);
-                if (verifiedHandles.length > 0) {
-                  void upsertScoutedCreators(
-                    supabase,
-                    verifiedHandles.map((handle) => ({
-                      handle,
-                      nicheClusters: targetClusters,
-                      archetypes: plan.archetypes,
-                      language: plan.targetLanguageCode,
-                    })),
-                    nowIso
-                  ).catch(() => undefined);
-                }
-              }
+              recordParsedReels(parsed.reels, 'open_discovery', q);
             } catch (err) {
               handleCallError(err);
             }
@@ -1179,22 +1392,120 @@ export async function executeHybridRadarScout(params: {
       await Promise.all(tasks);
     }
 
-    const allSaved = [...openDiscoveryRows, ...creatorMatchRows, ...adjacentCraftRows];
-    if (allSaved.length > 0) {
-      await bulkUpsertScoutedReels(supabase, allSaved);
-      if (!deps?.skipR2Mirror) {
-        enqueueReelsForBackgroundR2Mirror(allSaved, {
-          maxItems: Math.min(24, allSaved.length),
-          resolveIfMissing: false,
-        });
+    // =========================================================================
+    // POSITIVE NICHE & SHOCK BATCH VERIFICATION BEFORE STAMPING CLUSTERS OR CREATORS
+    // =========================================================================
+    const rawCandidateRows = [...openDiscoveryRows, ...creatorMatchRows, ...adjacentCraftRows];
+    const verifiedTargetRows: RadarScoutReelRow[] = [];
+    const allRowsToPersist: RadarScoutReelRow[] = [];
+    let verifiedCreatorMatchCount = 0;
+    let verifiedOpenDiscoveryCount = 0;
+    let verifiedAdjacentCraftCount = 0;
+
+    if (rawCandidateRows.length > 0) {
+      const classifiedList = await classifyReelsNicheBatch(rawCandidateRows, {
+        ...deps?.nicheClassifierDeps,
+        supabase,
+        persistToDb: false,
+        targetClusters,
+      });
+      const classifiedByCode = new Map(classifiedList.map((c) => [c.shortcode, c]));
+      const hasCanonicalTarget = mapClustersToCanonicalNiches(targetClusters).length > 0;
+      const verifiedCreatorHandles = new Set<string>();
+
+      for (const row of rawCandidateRows) {
+        const cls = classifiedByCode.get(row.shortcode);
+        const isShock = Boolean(cls?.is_shock_or_graphic) || isShockOrGraphicReel(row);
+        const verifiedNiche = isShock ? 'medical_shock' : cls?.verified_niche ?? 'other';
+        const confidence = cls?.confidence ?? 0;
+
+        const matchesTarget =
+          !isShock &&
+          !isDomainMismatchForClusters(row, targetClusters) &&
+          (hasCanonicalTarget
+            ? confidence >= NICHE_VERIFIED_MIN_CONFIDENCE &&
+              doesVerifiedNicheMatchClusters(verifiedNiche, targetClusters, scope)
+            : hasPositiveNicheEvidence(row, targetClusters));
+
+        if (matchesTarget) {
+          const stampedRow: RadarScoutReelRow = {
+            ...row,
+            verified_niche: verifiedNiche,
+            niche_confidence: confidence,
+            is_shock_or_graphic: false,
+            niche_clusters: targetClusters,
+            niche_tags: targetClusters,
+          };
+          verifiedTargetRows.push(stampedRow);
+          allRowsToPersist.push(stampedRow);
+
+          if (row.scout_channel === 'creator_match') verifiedCreatorMatchCount += 1;
+          else if (row.scout_channel === 'adjacent_craft') verifiedAdjacentCraftCount += 1;
+          else verifiedOpenDiscoveryCount += 1;
+
+          const h = normalizeInstagramHandle(row.creator_handle);
+          if (h) verifiedCreatorHandles.add(h);
+        } else {
+          // Off-niche OR shock reel: save under its REAL verified_niche (NEVER user's targetClusters!)
+          // and NEVER add the creator to global_creators under targetClusters.
+          const realClusters = isShock
+            ? ['medical-shock']
+            : cls && cls.fits_clusters.length > 0
+              ? cls.fits_clusters
+              : mapCanonicalNicheToDefaultClusters(verifiedNiche);
+          allRowsToPersist.push({
+            ...row,
+            verified_niche: verifiedNiche,
+            niche_confidence: confidence,
+            is_shock_or_graphic: isShock,
+            niche_clusters: realClusters,
+            niche_tags: realClusters,
+          });
+        }
       }
-      // Tier B: strictly asynchronous Vertex AI Vision classification (NEVER blocks feed reads)
-      if (!deps?.skipVisionClassification) {
-        triggerBackgroundFormatClassification(allSaved, {
-          ...deps?.visionDeps,
-          supabase,
-          fetchImpl: deps?.visionDeps?.fetchImpl ?? deps?.fetchImpl,
-        });
+
+      await bulkUpsertScoutedReels(supabase, allRowsToPersist);
+
+      // ONLY stamp verified target-niche creators into `global_creators` under `targetClusters`
+      if (verifiedCreatorHandles.size > 0 && scope === 'my_niche') {
+        const creatorsToUpsert = Array.from(verifiedCreatorHandles)
+          .slice(0, 10)
+          .map((handle) => {
+            const meta = candidateCreatorMeta.get(handle);
+            return {
+              handle,
+              fullName: meta?.fullName ?? null,
+              followersCount: meta?.followersCount,
+              medianViews: meta?.medianViews,
+              nicheClusters: targetClusters,
+              archetypes: plan.archetypes,
+              language: plan.targetLanguageCode,
+              pulledReelsNow: Boolean(meta?.pulledReelsNow),
+            };
+          });
+        await upsertScoutedCreators(supabase, creatorsToUpsert, nowIso).catch(() => undefined);
+      }
+
+      if (verifiedTargetRows.length > 0) {
+        if (!deps?.skipR2Mirror) {
+          enqueueThumbnailsForBackgroundR2Mirror(verifiedTargetRows, {
+            supabase,
+            env: deps?.env,
+            maxItems: Math.min(24, verifiedTargetRows.length),
+          });
+          enqueueReelsForBackgroundR2Mirror(verifiedTargetRows, {
+            maxItems: Math.min(24, verifiedTargetRows.length),
+            resolveIfMissing: false,
+          });
+        }
+        // Tier B: strictly asynchronous Vertex AI Vision classification (NEVER blocks feed reads)
+        if (!deps?.skipVisionClassification) {
+          triggerBackgroundFormatClassification(verifiedTargetRows, {
+            ...deps?.visionDeps,
+            supabase,
+            fetchImpl: deps?.visionDeps?.fetchImpl ?? deps?.fetchImpl,
+          });
+        }
       }
     }
 
@@ -1208,10 +1519,10 @@ export async function executeHybridRadarScout(params: {
     }
 
     return {
-      savedReels: allSaved,
-      creatorMatchSavedCount: creatorMatchRows.length,
-      openDiscoverySavedCount: openDiscoveryRows.length,
-      adjacentCraftSavedCount: adjacentCraftRows.length,
+      savedReels: verifiedTargetRows,
+      creatorMatchSavedCount: verifiedCreatorMatchCount,
+      openDiscoverySavedCount: verifiedOpenDiscoveryCount,
+      adjacentCraftSavedCount: verifiedAdjacentCraftCount,
       filteredOffLanguageCount,
       filteredMemeSpamCount,
       apiCallsMade,

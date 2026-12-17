@@ -18,13 +18,19 @@ export interface PrefetchFetchRequest {
   excludeIds: string[];
   signal: AbortSignal;
   freshPull?: boolean;
+  manualTrigger?: boolean;
 }
 
 export interface PrefetchFetchResult<T extends PrefetchReelRef = PrefetchReelRef> {
   reels: T[];
   hasMore: boolean;
+  scoutingInProgress?: boolean;
   keysExhausted?: boolean;
   nextPage?: number | null;
+  filterEmptyReason?: string | null;
+  warning?: string;
+  /** Number of unique net-new shortcodes accepted by the controller for this response */
+  addedCount?: number;
 }
 
 export interface PrefetchControllerSnapshot {
@@ -304,9 +310,10 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
    */
   public attachOrLoadNext(opts?: {
     freshPull?: boolean;
+    manualTrigger?: boolean;
     pageOverride?: number;
   }): Promise<PrefetchFetchResult<T> | null> {
-    if (!opts?.freshPull) {
+    if (!opts?.freshPull && !opts?.manualTrigger) {
       if (this.inFlight && this.inFlight.generation === this.generation) {
         return this.inFlight.promise;
       }
@@ -314,10 +321,14 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
         return Promise.resolve(null);
       }
       const latestLoadedBatchIndex = this.batches[this.batches.length - 1].batchIndex;
-      return this.startPrefetch(latestLoadedBatchIndex + 1, { freshPull: false });
+      return this.startPrefetch(latestLoadedBatchIndex + 1, {
+        freshPull: false,
+        manualTrigger: false,
+      });
     }
 
-    // Manual freshPull: abort any existing in-flight request cleanly and force one single-flight pull
+    // Manual trigger or freshPull: if an identical manual request is already in-flight, attach;
+    // otherwise abort any stale background prefetch and fire one single-flight request.
     if (!this.activeViewKey) {
       return Promise.resolve(null);
     }
@@ -341,7 +352,10 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
     }
     const latestLoadedBatchIndex =
       this.batches.length > 0 ? this.batches[this.batches.length - 1].batchIndex : -1;
-    return this.startPrefetch(latestLoadedBatchIndex + 1, { freshPull: true });
+    return this.startPrefetch(latestLoadedBatchIndex + 1, {
+      freshPull: Boolean(opts.freshPull),
+      manualTrigger: Boolean(opts.manualTrigger),
+    });
   }
 
   /**
@@ -368,7 +382,7 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
 
   private startPrefetch(
     targetBatchIndex: number,
-    opts?: { freshPull?: boolean }
+    opts?: { freshPull?: boolean; manualTrigger?: boolean }
   ): Promise<PrefetchFetchResult<T> | null> {
     const viewKey = this.activeViewKey;
     const gen = this.generation;
@@ -385,6 +399,7 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
           excludeIds,
           signal: controller.signal,
           freshPull: Boolean(opts?.freshPull),
+          manualTrigger: Boolean(opts?.manualTrigger),
         });
 
         // Discard late response if aborted or view changed
@@ -415,6 +430,11 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
           this.nextPage = requestPage >= 11 ? 1 : requestPage + 1;
         }
 
+        const enrichedResult: PrefetchFetchResult<T> = {
+          ...result,
+          addedCount: uniqueNewReels.length,
+        };
+
         if (uniqueNewReels.length > 0) {
           let batchStartIndex = 0;
           for (const b of this.batches) {
@@ -432,14 +452,14 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
             viewKey,
             batch: newBatch,
             newReels: uniqueNewReels,
-            result,
+            result: enrichedResult,
           });
         } else if (!this.hasMore) {
           // No more results available -> stop prefetching cleanly
           this.hasMore = false;
         }
 
-        return result;
+        return enrichedResult;
       } catch (err) {
         const isAbort =
           controller.signal.aborted ||

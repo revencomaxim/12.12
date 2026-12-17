@@ -243,6 +243,9 @@ export interface GlobalReelRow {
   video_format_secondary?: VideoRadarFormatId | null;
   format_source?: VideoRadarFormatSource | null;
   format_confidence?: number | null;
+  verified_niche?: string | null;
+  niche_confidence?: number | null;
+  is_shock_or_graphic?: boolean | null;
   transcript?: string | null;
   ai_breakdown?: ReelAiBreakdown | Record<string, unknown> | string | null;
   audio_id?: string | null;

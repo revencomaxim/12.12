@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
 import express, { type Response } from 'express';
@@ -123,6 +124,25 @@ const STREAM_RATE_WINDOW_MS = 60_000;
 const STREAM_RATE_MAX_PER_IP = 120;
 const STREAM_RATE_MAX_ENTRIES = 5_000;
 const streamRateByIp = new Map<string, { count: number; resetAt: number }>();
+
+export const THUMB_UPSTREAM_TIMEOUT_MS = 6_000;
+export const THUMB_CACHE_CONTROL_REDIRECT = 'public, max-age=3600';
+export const THUMB_CACHE_CONTROL_STREAM = 'public, max-age=86400, stale-while-revalidate=604800';
+const THUMB_R2_MEM_CACHE_TTL_MS = 60 * 60_000;
+const THUMB_R2_MEM_CACHE_MAX = 2_000;
+
+type ThumbSingleFlightResult =
+  | { kind: 'redirect'; url: string }
+  | { kind: 'image'; buffer: Buffer; contentType: string; etag: string }
+  | { kind: 'not_found' };
+
+const resolvedThumbR2Cache = new Map<string, { url: string; expiresAt: number }>();
+const inFlightThumbRequests = new Map<string, Promise<ThumbSingleFlightResult>>();
+
+export function clearThumbRouteCachesForTests(): void {
+  resolvedThumbR2Cache.clear();
+  inFlightThumbRequests.clear();
+}
 
 const DOWNLOAD_RATE_WINDOW_MS = 60_000;
 const DOWNLOAD_RATE_MAX_PER_ACTOR = 30;
@@ -382,6 +402,8 @@ function classifyReelsRouteError(err: unknown): {
 
 export function createReelsFeedRouter(routerOpts?: {
   getSupabaseClient?: () => SupabaseClient | null;
+  resolveThumbSourceImpl?: typeof resolveReelThumbSource;
+  fetchThumbUpstreamImpl?: (url: string, timeoutMs: number) => Promise<{ response: globalThis.Response }>;
 }) {
   const router = express.Router();
   const resolveSupabase = () =>
@@ -1549,6 +1571,7 @@ export function createReelsFeedRouter(routerOpts?: {
         );
 
         const isFreshPull = body.freshPull === true || body.fresh_pull === true;
+        const isManualTrigger = body.manualTrigger === true || body.manual_trigger === true;
         if (isFreshPull) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
         } else if (!hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
@@ -1586,6 +1609,7 @@ export function createReelsFeedRouter(routerOpts?: {
               excludeIds,
               excludeHandles,
               freshPull: isFreshPull,
+              manualTrigger: isManualTrigger,
               sessionSeed:
                 typeof body.sessionSeed === 'string'
                   ? body.sessionSeed.trim().slice(0, 80)
@@ -2799,11 +2823,11 @@ export function createReelsFeedRouter(routerOpts?: {
 
   /**
    * GET /api/reels/:shortcode/thumb
-   * Fast fallback cover endpoint (Outcome 1):
-   * - If `thumb_r2_url` exists in Supabase -> immediate 302 redirect to `thumb_r2_url`.
-   * - If `thumb_r2_url` is missing -> fetches a fresh cover URL from ScrapeCreators
-   *   `/v1/instagram/post?url=${permalink}&cache_max_age=7d&download_media=false`,
-   *   streams the image bytes back to the browser immediately, and mirrors to R2 + updates Supabase in background.
+   * Fast cached cover endpoint with single-flight deduplication:
+   * - If `thumb_r2_url` exists in memory cache or Supabase -> immediate 302 redirect with `public, max-age=3600`.
+   * - Concurrent requests for the same `:shortcode` share one single-flight upstream promise (strict 6s timeout).
+   * - Streams validated image bytes with `ETag`, `304` support, and
+   *   `Cache-Control: public, max-age=86400, stale-while-revalidate=604800`, while mirroring to R2 in background.
    */
   router.get('/api/reels/:shortcode/thumb', async (req: AuthRequest, res: Response) => {
     const ip = getTrustedClientIp(req);
@@ -2817,17 +2841,25 @@ export function createReelsFeedRouter(routerOpts?: {
 
     try {
       const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
-      let resolved = await resolveReelThumbSource(shortcode, { forceFresh });
-      if (!resolved) {
-        return res.status(404).end();
-      }
-      if (resolved.mode === 'redirect') {
-        res.setHeader('Cache-Control', 'private, max-age=3600');
-        return res.redirect(302, resolved.redirectUrl);
+
+      // Fast path: in-memory direct R2 redirect cache (0 DB / 0 network hops)
+      if (!forceFresh) {
+        const cachedR2 = resolvedThumbR2Cache.get(shortcode);
+        if (cachedR2 && cachedR2.expiresAt > Date.now()) {
+          res.setHeader('Cache-Control', THUMB_CACHE_CONTROL_REDIRECT);
+          return res.redirect(302, cachedR2.url);
+        }
+        if (cachedR2) {
+          resolvedThumbR2Cache.delete(shortcode);
+        }
       }
 
-      const fetchThumbUpstream = async (url: string) =>
-        safeFetchPublicUrl(url, {
+      const resolveSource = routerOpts?.resolveThumbSourceImpl ?? resolveReelThumbSource;
+      const fetchThumbUpstream = async (url: string) => {
+        if (routerOpts?.fetchThumbUpstreamImpl) {
+          return routerOpts.fetchThumbUpstreamImpl(url, THUMB_UPSTREAM_TIMEOUT_MS);
+        }
+        return safeFetchPublicUrl(url, {
           method: 'GET',
           headers: {
             'User-Agent':
@@ -2835,46 +2867,102 @@ export function createReelsFeedRouter(routerOpts?: {
             Accept: '*/*',
           },
           maxRedirects: 5,
-          timeoutMs: 12_000,
+          timeoutMs: THUMB_UPSTREAM_TIMEOUT_MS,
           allowedHostCheck: isAllowedMediaSourceHost,
         });
+      };
 
-      let { response: imgRes } = await fetchThumbUpstream(resolved.upstreamThumbUrl);
-      if (!imgRes.ok && !forceFresh) {
-        resolved = await resolveReelThumbSource(shortcode, { forceFresh: true });
-        if (!resolved) {
-          return res.status(404).end();
-        }
-        if (resolved.mode === 'redirect') {
-          res.setHeader('Cache-Control', 'private, max-age=3600');
-          return res.redirect(302, resolved.redirectUrl);
-        }
-        ({ response: imgRes } = await fetchThumbUpstream(resolved.upstreamThumbUrl));
+      const singleFlightKey = `${shortcode}:${forceFresh ? 'fresh' : 'cached'}`;
+      let pending = inFlightThumbRequests.get(singleFlightKey);
+      if (!pending) {
+        pending = (async (): Promise<ThumbSingleFlightResult> => {
+          let resolved = await resolveSource(shortcode, { forceFresh });
+          if (!resolved) {
+            return { kind: 'not_found' };
+          }
+          if (resolved.mode === 'redirect') {
+            setBoundedMapEntry(
+              resolvedThumbR2Cache,
+              shortcode,
+              { url: resolved.redirectUrl, expiresAt: Date.now() + THUMB_R2_MEM_CACHE_TTL_MS },
+              THUMB_R2_MEM_CACHE_MAX
+            );
+            return { kind: 'redirect', url: resolved.redirectUrl };
+          }
+
+          let { response: imgRes } = await fetchThumbUpstream(resolved.upstreamThumbUrl);
+          if (!imgRes.ok && !forceFresh) {
+            resolved = await resolveSource(shortcode, { forceFresh: true });
+            if (!resolved) {
+              return { kind: 'not_found' };
+            }
+            if (resolved.mode === 'redirect') {
+              setBoundedMapEntry(
+                resolvedThumbR2Cache,
+                shortcode,
+                { url: resolved.redirectUrl, expiresAt: Date.now() + THUMB_R2_MEM_CACHE_TTL_MS },
+                THUMB_R2_MEM_CACHE_MAX
+              );
+              return { kind: 'redirect', url: resolved.redirectUrl };
+            }
+            ({ response: imgRes } = await fetchThumbUpstream(resolved.upstreamThumbUrl));
+          }
+
+          if (!imgRes.ok) {
+            return { kind: 'not_found' };
+          }
+          const rawContentType = (imgRes.headers.get('content-type') || '').toLowerCase();
+          if (rawContentType && !rawContentType.startsWith('image/')) {
+            return { kind: 'not_found' };
+          }
+          const buf = await readResponseBufferWithLimit(imgRes, MAX_IMAGE_BYTES);
+          if (!buf || buf.byteLength < 256) {
+            return { kind: 'not_found' };
+          }
+          const hasValidImageMagic =
+            (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) || // JPEG
+            (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) || // PNG
+            (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) || // RIFF/WEBP
+            (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) || // GIF
+            (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70); // AVIF/HEIC
+          if (!hasValidImageMagic) {
+            return { kind: 'not_found' };
+          }
+          const digest = createHash('sha1').update(buf).digest('hex').slice(0, 16);
+          const etag = `W/"${shortcode}-${buf.byteLength}-${digest}"`;
+          return {
+            kind: 'image',
+            buffer: buf,
+            contentType: rawContentType || 'image/jpeg',
+            etag,
+          };
+        })()
+          .catch((): ThumbSingleFlightResult => ({ kind: 'not_found' }))
+          .finally(() => {
+            if (inFlightThumbRequests.get(singleFlightKey) === pending) {
+              inFlightThumbRequests.delete(singleFlightKey);
+            }
+          });
+        inFlightThumbRequests.set(singleFlightKey, pending);
       }
 
-      if (!imgRes.ok) {
+      const outcome = await pending;
+      if (outcome.kind === 'not_found') {
         return res.status(404).end();
       }
-      const rawContentType = (imgRes.headers.get('content-type') || '').toLowerCase();
-      if (rawContentType && !rawContentType.startsWith('image/')) {
-        return res.status(404).end();
+      if (outcome.kind === 'redirect') {
+        res.setHeader('Cache-Control', THUMB_CACHE_CONTROL_REDIRECT);
+        return res.redirect(302, outcome.url);
       }
-      const buf = await readResponseBufferWithLimit(imgRes, MAX_IMAGE_BYTES);
-      if (!buf || buf.byteLength < 256) {
-        return res.status(404).end();
+
+      res.setHeader('ETag', outcome.etag);
+      res.setHeader('Cache-Control', THUMB_CACHE_CONTROL_STREAM);
+      const ifNoneMatch = String(req.headers['if-none-match'] || '').trim();
+      if (ifNoneMatch && ifNoneMatch === outcome.etag) {
+        return res.status(304).end();
       }
-      const hasValidImageMagic =
-        (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) || // JPEG
-        (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) || // PNG
-        (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) || // RIFF/WEBP
-        (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) || // GIF
-        (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70); // AVIF/HEIC
-      if (!hasValidImageMagic) {
-        return res.status(404).end();
-      }
-      res.setHeader('Content-Type', rawContentType || 'image/jpeg');
-      res.setHeader('Cache-Control', 'private, max-age=3600');
-      return res.send(buf);
+      res.setHeader('Content-Type', outcome.contentType);
+      return res.send(outcome.buffer);
     } catch {
       return res.status(404).end();
     }
