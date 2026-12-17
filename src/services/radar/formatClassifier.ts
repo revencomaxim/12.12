@@ -46,7 +46,7 @@ export interface VisionFormatClassificationResult {
   shortcode: string;
   format: VideoRadarStoredFormat;
   confidence: number;
-  source: 'ai_vision';
+  source: 'ai_vision' | 'ai_text';
   hasVisibleSpeaker: boolean;
   isMusicBroll: boolean;
   persisted: boolean;
@@ -335,7 +335,7 @@ function parseVisionJsonResponse(
 async function persistVisionClassificationToSupabase(
   supabase: SupabaseClient | null,
   reel: VisionClassifierInputReel,
-  result: { format: VideoRadarStoredFormat; confidence: number }
+  result: { format: VideoRadarStoredFormat; confidence: number; source: 'ai_vision' | 'ai_text' }
 ): Promise<boolean> {
   if (!supabase || !reel.shortcode) return false;
   const nextSearchTags = attachCachedFormatsToSearchTags(reel.search_tags, {
@@ -345,7 +345,7 @@ async function persistVisionClassificationToSupabase(
 
   const fullUpdate: Record<string, unknown> = {
     video_format: result.format,
-    format_source: 'ai_vision',
+    format_source: result.source,
     format_confidence: result.confidence,
     search_tags: nextSearchTags,
     updated_at: nowIso,
@@ -370,10 +370,24 @@ async function persistVisionClassificationToSupabase(
         .from('global_reels')
         .update(fallbackUpdate)
         .eq('shortcode', reel.shortcode);
+      if (fbErr) {
+        console.warn(
+          `[FormatClassifier] Fallback format update failed for ${reel.shortcode}:`,
+          fbErr.message
+        );
+      }
       return !fbErr;
     }
+    console.warn(
+      `[FormatClassifier] Failed to persist format update for ${reel.shortcode}:`,
+      error.message
+    );
     return false;
-  } catch {
+  } catch (err) {
+    console.warn(
+      `[FormatClassifier] Unexpected DB error persisting format for ${reel.shortcode}:`,
+      err instanceof Error ? err.message : String(err)
+    );
     return false;
   }
 }
@@ -458,21 +472,30 @@ async function classifySingleReelWithVision(
     const parsed = parseVisionJsonResponse(rawModelOutput);
     if (!parsed) return null;
 
+    // Never mark a reel as `ai_vision` when no thumbnail image was actually fetched — keep `'ai_text'`
+    // so the row stays eligible for real multimodal Vision upgrade once a thumbnail is available.
+    const effectiveSource: 'ai_vision' | 'ai_text' = thumb ? 'ai_vision' : 'ai_text';
+
     const persisted = await persistVisionClassificationToSupabase(deps.supabase, reel, {
       format: parsed.format,
       confidence: parsed.confidence,
+      source: effectiveSource,
     });
 
     return {
       shortcode: reel.shortcode,
       format: parsed.format,
       confidence: parsed.confidence,
-      source: 'ai_vision',
+      source: effectiveSource,
       hasVisibleSpeaker: parsed.hasVisibleSpeaker,
       isMusicBroll: parsed.isMusicBroll,
       persisted,
     };
-  } catch {
+  } catch (err) {
+    console.warn(
+      `[FormatClassifier] Vision classification failed for ${reel.shortcode}:`,
+      err instanceof Error ? err.message : String(err)
+    );
     return null;
   } finally {
     clearTimeout(timer);
@@ -558,12 +581,71 @@ export function triggerBackgroundFormatClassification(
   deps?: VisionClassifierDependencies
 ): void {
   if (!Array.isArray(reels) || reels.length === 0) return;
-  void classifyReelsFormatWithVision(reels, deps).catch(() => undefined);
+  void classifyReelsFormatWithVision(reels, deps).catch((err) => {
+    console.warn(
+      '[FormatClassifier] Background classification error:',
+      err instanceof Error ? err.message : String(err)
+    );
+  });
+}
+
+const BACKFILL_SELECT_WITH_SOURCE_THUMB =
+  'shortcode, title, caption, transcript, thumb_r2_url, thumb_source_url, media_unavailable, search_tags, trend_keywords, video_format, format_source, format_confidence, duration_sec, audio_title, audio_artist, audio_is_original';
+
+const BACKFILL_SELECT_NO_SOURCE_THUMB =
+  'shortcode, title, caption, transcript, thumb_r2_url, media_unavailable, search_tags, trend_keywords, video_format, format_source, format_confidence, duration_sec, audio_title, audio_artist, audio_is_original';
+
+const BACKFILL_SELECT_LEGACY =
+  'shortcode, title, caption, transcript, thumb_r2_url, media_unavailable, search_tags, trend_keywords, video_format';
+
+async function fetchBackfillBatchWithSingleOr(
+  supabase: SupabaseClient,
+  orFilter: string,
+  fetchLimit: number
+): Promise<VisionClassifierInputReel[]> {
+  // Use strictly ONE `.or(...)` clause per query (never chain double `.or()` on PostgREST!)
+  const runSelect = async (columns: string) =>
+    supabase
+      .from('global_reels')
+      .select(columns)
+      .or(orFilter)
+      .order('views', { ascending: false, nullsFirst: false })
+      .limit(fetchLimit);
+
+  let { data, error } = await runSelect(BACKFILL_SELECT_WITH_SOURCE_THUMB);
+  if (error) {
+    const errMsg = String(error.message || '').toLowerCase();
+    if (errMsg.includes('thumb_source_url')) {
+      ({ data, error } = await runSelect(BACKFILL_SELECT_NO_SOURCE_THUMB));
+    }
+  }
+  if (error) {
+    const errMsg = String(error.message || '').toLowerCase();
+    if (
+      errMsg.includes('format_source') ||
+      errMsg.includes('audio_') ||
+      errMsg.includes('duration_sec')
+    ) {
+      if (!orFilter.includes('format_source')) {
+        ({ data, error } = await runSelect(BACKFILL_SELECT_LEGACY));
+      }
+    }
+  }
+  if (error) {
+    console.warn(`[FormatClassifier] Backfill query warning (${orFilter}):`, error.message);
+    return [];
+  }
+  if (!Array.isArray(data)) return [];
+
+  return (data as unknown as Array<VisionClassifierInputReel & { media_unavailable?: boolean | null }>).filter(
+    (row) => row.media_unavailable !== true && row.format_source !== 'ai_vision'
+  );
 }
 
 /**
- * Bounded background backfill: scans up to 12 existing `heuristic` / `unclassified`
- * reels in `global_reels` per cycle and upgrades them via Vertex AI `gemini-3.8-flash` Vision.
+ * Bounded background backfill: scans up to 12 existing `unclassified`, `heuristic`, or `ai_text`
+ * reels in `global_reels` per cycle using clean sequential single-`.or()` queries (no chained double `.or()`),
+ * selecting both `thumb_r2_url` and `thumb_source_url`, and upgrading them via Vertex AI `gemini-3.8-flash` Vision.
  * Protected by single-flight lock + 2-minute cooldown.
  */
 export function triggerBackgroundFormatBackfill(
@@ -587,43 +669,54 @@ export function triggerBackgroundFormatBackfill(
     1,
     Math.min(VISION_BACKFILL_MAX_PER_CYCLE, deps?.maxItems ?? VISION_BACKFILL_MAX_PER_CYCLE)
   );
+  const queryLimit = Math.min(48, maxItems * 2);
 
   const runPromise = (async (): Promise<VisionFormatClassificationResult[]> => {
     try {
-      // Query rows that are unclassified or still heuristic (not yet verified by ai_vision)
-      let rows: GlobalReelRow[] = [];
-      const { data, error } = await supabase
-        .from('global_reels')
-        .select(
-          'shortcode, title, caption, transcript, thumb_r2_url, search_tags, trend_keywords, video_format, format_source, format_confidence, duration_sec, audio_title, audio_artist, audio_is_original'
-        )
-        .or('format_source.is.null,format_source.eq.heuristic,video_format.is.null,video_format.eq.unclassified')
-        .or('media_unavailable.is.null,media_unavailable.eq.false')
-        .order('views', { ascending: false, nullsFirst: false })
-        .limit(maxItems);
+      // Pass 1: Prioritize rows missing a format (`video_format IS NULL` or `'unclassified'`)
+      const unclassifiedRows = await fetchBackfillBatchWithSingleOr(
+        supabase,
+        'video_format.is.null,video_format.eq.unclassified',
+        queryLimit
+      );
 
-      if (!error && Array.isArray(data)) {
-        rows = data as GlobalReelRow[];
-      } else {
-        // Fallback query if format_source / audio_* columns aren't migrated yet
-        const { data: legacyData } = await supabase
-          .from('global_reels')
-          .select('shortcode, title, caption, transcript, thumb_r2_url, search_tags, trend_keywords, video_format')
-          .or('video_format.is.null,video_format.eq.unclassified')
-          .order('views', { ascending: false, nullsFirst: false })
-          .limit(maxItems);
-        if (Array.isArray(legacyData)) {
-          rows = legacyData as GlobalReelRow[];
+      const combined: VisionClassifierInputReel[] = [];
+      const seenCodes = new Set<string>();
+      for (const row of unclassifiedRows) {
+        const code = String(row.shortcode || '').trim();
+        if (!code || seenCodes.has(code)) continue;
+        seenCodes.add(code);
+        combined.push(row);
+        if (combined.length >= maxItems) break;
+      }
+
+      // Pass 2: Reclassify `heuristic` and text-only `ai_text` rows so mislabeled reels self-heal
+      if (combined.length < maxItems) {
+        const heuristicRows = await fetchBackfillBatchWithSingleOr(
+          supabase,
+          'format_source.is.null,format_source.eq.heuristic,format_source.eq.ai_text',
+          queryLimit
+        );
+        for (const row of heuristicRows) {
+          const code = String(row.shortcode || '').trim();
+          if (!code || seenCodes.has(code)) continue;
+          seenCodes.add(code);
+          combined.push(row);
+          if (combined.length >= maxItems) break;
         }
       }
 
-      if (rows.length === 0) return [];
-      return await classifyReelsFormatWithVision(rows, {
+      if (combined.length === 0) return [];
+      return await classifyReelsFormatWithVision(combined, {
         ...deps,
         supabase,
         maxItems,
       });
-    } catch {
+    } catch (err) {
+      console.warn(
+        '[FormatClassifier] Background backfill error:',
+        err instanceof Error ? err.message : String(err)
+      );
       return [];
     } finally {
       inFlightBackfillPromise = null;

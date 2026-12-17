@@ -42,11 +42,17 @@ import {
   type DnaRadarPlan,
   type VideoRadarScope,
 } from './dnaRadarPlanner.ts';
+import {
+  deriveFallbackClustersFromPlan,
+  hasPositiveTopicalRelevanceForClusters,
+  isDomainMismatchForClusters,
+} from './radarDomainGuard.ts';
 import type { RadarTasteProfile } from './radarTasteService.ts';
 
 export type RadarScoutChannel = 'creator_match' | 'open_discovery' | 'adjacent_craft';
 
 export interface RadarScoutReelRow extends GlobalReelRow {
+  thumb_source_url?: string | null;
   niche_clusters?: string[] | null;
   language?: string | null;
   scout_channel?: RadarScoutChannel | null;
@@ -81,11 +87,19 @@ export interface RadarScoutResult {
   error?: string;
 }
 
-const CLUSTER_SCOUT_COOLDOWN_MS = 3 * 60_000; // 3 minutes per cluster/scope/lang
+export const CLUSTER_SCOUT_COOLDOWN_MS = 3 * 60_000; // 3 minutes per cluster/scope/lang
+export const CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS = 45_000; // 45 seconds when effective unseen unique-creator pool < 12
 const CLUSTER_SCOUT_LOCK_TTL_MS = 60_000;
 const SCOUT_MAP_MAX_ENTRIES = 500;
 const COLD_WAVE_TIMEOUT_MS = 9_000;
 const BACKGROUND_CALL_TIMEOUT_MS = 14_000;
+
+export const INGEST_FLOP_MIN_VIEWS_AFTER_48H = 1_500;
+export const INGEST_FLOP_LOW_OUTLIER_VIEWS = 5_000;
+export const INGEST_FLOP_LOW_OUTLIER_SCORE = 0.5;
+export const INGEST_FLOP_LOW_ENGAGEMENT_PCT = 1.5;
+export const INGEST_MAX_AGE_DAYS = 120;
+export const INGEST_EVERGREEN_MIN_VIEWS = 50_000;
 
 interface InFlightClusterScoutEntry {
   promise: Promise<RadarScoutResult>;
@@ -248,8 +262,103 @@ function pickMarketRegion(regions: readonly string[], seedIdx: number): string {
 }
 
 /**
- * Evaluates a parsed reel against the strict deterministic Language + Anti-Meme / Creator-Craft Gate
- * (<5ms per batch) and tags `video_format` before persistence.
+ * Evaluates view, outlier, engagement, and recency quality floors at ingestion so
+ * clear flops (e.g., 122/236-view duds, 9mo-old 822-view clips, 0.4x low-engagement flops)
+ * are rejected or flagged `is_low_craft = true` instead of polluting `global_reels`.
+ */
+export function evaluateScoutedReelQualityFloor(params: {
+  views: number | null;
+  outlierScore: number | null;
+  engagementRate: number;
+  postedAt?: string | null;
+  nowMs?: number;
+}): { isLowCraft: boolean; reject: boolean; reason?: string } {
+  const nowMs = params.nowMs ?? Date.now();
+  const postedTs = params.postedAt ? Date.parse(params.postedAt) : NaN;
+  const ageHours = Number.isFinite(postedTs) ? Math.max(0, (nowMs - postedTs) / 3_600_000) : null;
+  const ageDays = ageHours !== null ? ageHours / 24 : null;
+
+  const views = typeof params.views === 'number' && Number.isFinite(params.views) ? params.views : null;
+  const outlier =
+    typeof params.outlierScore === 'number' && Number.isFinite(params.outlierScore)
+      ? params.outlierScore
+      : null;
+  const engagement =
+    typeof params.engagementRate === 'number' && Number.isFinite(params.engagementRate)
+      ? params.engagementRate
+      : 0;
+
+  // Reject stale reels > 120d unless they are strong evergreen outliers (>= 50K views)
+  if (ageDays !== null && ageDays > INGEST_MAX_AGE_DAYS && (views === null || views < INGEST_EVERGREEN_MIN_VIEWS)) {
+    return { isLowCraft: true, reject: true, reason: 'stale_non_evergreen_flop' };
+  }
+
+  // Reject clear low-view flops (< 1,500 views once older than 48h, or unknown age)
+  if (views !== null && views < INGEST_FLOP_MIN_VIEWS_AFTER_48H && (ageHours === null || ageHours >= 48)) {
+    return { isLowCraft: true, reject: true, reason: 'low_views_flop' };
+  }
+
+  // Reject clear underperformers (< 5K views + < 0.5x outlier + < 1.5% engagement)
+  if (
+    views !== null &&
+    views < INGEST_FLOP_LOW_OUTLIER_VIEWS &&
+    outlier !== null &&
+    outlier < INGEST_FLOP_LOW_OUTLIER_SCORE &&
+    engagement < INGEST_FLOP_LOW_ENGAGEMENT_PCT
+  ) {
+    return { isLowCraft: true, reject: true, reason: 'underperforming_low_engagement_flop' };
+  }
+
+  return { isLowCraft: false, reject: false };
+}
+
+/**
+ * Selects a creator's strongest recent reels for Track A ingestion instead of blindly slicing
+ * the first 12 items (which often include 122-view duds and 9mo-old clips).
+ */
+export function selectStrongestRecentCreatorReels(
+  parsedReels: ParsedScrapeCreatorsReel[],
+  limit = 12,
+  nowMs = Date.now()
+): ParsedScrapeCreatorsReel[] {
+  if (!Array.isArray(parsedReels) || parsedReels.length === 0) return [];
+  const scored = parsedReels.map((r) => {
+    const views = typeof r.views === 'number' && Number.isFinite(r.views) ? r.views : 0;
+    const likes = Math.max(0, Number(r.likes || 0));
+    const comments = Math.max(0, Number(r.comments || 0));
+    const eng = computeEngagementRate(views > 0 ? views : null, likes, comments);
+    const postedTs = r.postedAt ? Date.parse(r.postedAt) : NaN;
+    const ageDays = Number.isFinite(postedTs)
+      ? Math.max(0, (nowMs - postedTs) / (24 * 60 * 60 * 1000))
+      : 14;
+
+    const quality = evaluateScoutedReelQualityFloor({
+      views: views > 0 ? views : null,
+      outlierScore: null,
+      engagementRate: eng,
+      postedAt: r.postedAt,
+      nowMs,
+    });
+    const viewScore = views > 0 ? Math.log10(views + 1) * 20 : 0;
+    const recencyScore = Math.max(0, 25 - Math.min(25, ageDays * 0.4));
+    const engScore = Math.min(15, eng * 2);
+    return {
+      reel: r,
+      rejected: quality.reject,
+      score: viewScore + recencyScore + engScore,
+    };
+  });
+
+  return scored
+    .filter((entry) => !entry.rejected)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, Math.max(1, limit))
+    .map((entry) => entry.reel);
+}
+
+/**
+ * Evaluates a parsed reel against the strict deterministic Language + Anti-Meme / Creator-Craft Gate,
+ * quality/recency floor, and domain/topical relevance gate before persistence.
  */
 export function filterAndNormalizeScoutedReel(params: {
   parsed: ParsedScrapeCreatorsReel;
@@ -305,6 +414,52 @@ export function filterAndNormalizeScoutedReel(params: {
     views !== null && views > 0 ? computeOutlierScore(views, medianBase) : null;
   const engagementRate = computeEngagementRate(views, likes, comments);
   const title = deriveHumanReadableReelTitle(parsed.caption || parsed.title, handle, shortcode);
+
+  const nowMs = Date.parse(nowIso) || Date.now();
+  const floorCheck = evaluateScoutedReelQualityFloor({
+    views,
+    outlierScore,
+    engagementRate,
+    postedAt: parsed.postedAt || nowIso,
+    nowMs,
+  });
+  if (floorCheck.reject) {
+    return {
+      accepted: false,
+      category: 'low_quality',
+      reason: floorCheck.reason || 'quality_floor_rejected',
+    };
+  }
+
+  const domainCandidate = {
+    title,
+    caption: parsed.caption || null,
+    creator_handle: handle,
+    niche_tags: [],
+    niche_clusters: [],
+  };
+
+  // Hard off-domain mismatch rejection across all channels (catches @_nail_art_house_, @thesmartstudyhub, @sold_by_henrygalasso)
+  if (isDomainMismatchForClusters(domainCandidate, clusters)) {
+    return {
+      accepted: false,
+      category: 'low_quality',
+      reason: 'off_domain_mismatch',
+    };
+  }
+
+  // Gate Track B open_discovery cluster stamping on positive topical relevance to targetClusters
+  if (
+    scoutChannel === 'open_discovery' &&
+    clusters.length > 0 &&
+    !hasPositiveTopicalRelevanceForClusters(domainCandidate, clusters, plan)
+  ) {
+    return {
+      accepted: false,
+      category: 'low_quality',
+      reason: 'off_niche_no_topical_match',
+    };
+  }
 
   const fmt = classifyReelFormatDeterministic({
     title,
@@ -371,7 +526,7 @@ export function filterAndNormalizeScoutedReel(params: {
     ...(typeof parsed.durationSec === 'number' ? { duration_sec: parsed.durationSec } : {}),
     language: plan.targetLanguageCode,
     scout_channel: scoutChannel,
-    is_low_craft: false,
+    is_low_craft: floorCheck.isLowCraft,
     serve_count: 0,
     last_served_at: null,
     updated_at: nowIso,
@@ -484,7 +639,7 @@ async function bulkUpsertScoutedReels(
         : {}),
       language: r.language || 'en',
       scout_channel: r.scout_channel || 'open_discovery',
-      is_low_craft: false,
+      is_low_craft: Boolean(r.is_low_craft),
       updated_at: r.updated_at || new Date().toISOString(),
     };
     return rec;
@@ -567,7 +722,10 @@ async function selectStaleMatchingCreators(
   return [];
 }
 
-function extractHandlesFromProfileSearch(payload: unknown): Array<{
+function extractHandlesFromProfileSearch(
+  payload: unknown,
+  targetClusters?: string[]
+): Array<{
   handle: string;
   fullName: string | null;
   followersCount: number;
@@ -607,6 +765,20 @@ function extractHandlesFromProfileSearch(payload: unknown): Array<{
       { requireNarrativeSubstance: false }
     );
     if (!quality.allowed) continue;
+    if (
+      targetClusters &&
+      targetClusters.length > 0 &&
+      isDomainMismatchForClusters(
+        {
+          title: fullName,
+          caption: bio,
+          creator_handle: handle,
+        },
+        targetClusters
+      )
+    ) {
+      continue;
+    }
 
     const followers = Number(u.follower_count ?? u.followers_count ?? 0);
     out.push({
@@ -633,19 +805,20 @@ export async function executeHybridRadarScout(params: {
   scope: VideoRadarScope;
   formatFilter?: VideoRadarFormatFilter;
   freshPull?: boolean;
+  lowPool?: boolean;
   mode: 'cold_wave' | 'background_refill';
   requestedPage?: number;
   tasteProfile?: RadarTasteProfile | null;
   deps?: RadarScoutDependencies;
 }): Promise<RadarScoutResult> {
-  const { plan, scope, freshPull = false, mode, deps, tasteProfile } = params;
+  const { plan, scope, freshPull = false, lowPool = false, mode, deps, tasteProfile } = params;
   const formatFilter = normalizeVideoRadarFormat(params.formatFilter);
   const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient(deps?.env);
   const nowIso = new Date().toISOString();
   const timeoutMs = mode === 'cold_wave' ? COLD_WAVE_TIMEOUT_MS : BACKGROUND_CALL_TIMEOUT_MS;
+  const bypassCache = freshPull || lowPool;
 
-  const targetClusters =
-    scope === 'adjacent_craft' ? plan.adjacentClusters : plan.nicheClusters;
+  const targetClusters = deriveFallbackClustersFromPlan(plan, scope);
 
   const controller = new AbortController();
   const globalDeadline = setTimeout(() => {
@@ -674,13 +847,14 @@ export async function executeHybridRadarScout(params: {
     channel: RadarScoutChannel,
     queryTag?: string,
     creatorMedianViews?: number
-  ) => {
+  ): RadarScoutReelRow[] => {
     const targetArr =
       channel === 'creator_match'
         ? creatorMatchRows
         : channel === 'adjacent_craft'
           ? adjacentCraftRows
           : openDiscoveryRows;
+    const acceptedForCall: RadarScoutReelRow[] = [];
 
     for (const parsed of parsedList) {
       const code = String(parsed.shortcode || '').trim();
@@ -702,7 +876,9 @@ export async function executeHybridRadarScout(params: {
       }
       seenCodesInRun.add(code);
       targetArr.push(evaluated.row);
+      acceptedForCall.push(evaluated.row);
     }
+    return acceptedForCall;
   };
 
   const buildSearchPath = (rawQuery: string, regionIdx: number): { path: string; cleanQuery: string } => {
@@ -714,9 +890,10 @@ export async function executeHybridRadarScout(params: {
     qs.set('query', safeQuery);
     qs.set('page', String(page));
     qs.set('region', region);
-    // Routine background scouts use cache_max_age to save ScrapeCreators credits; omit on explicit freshPull.
+    // Routine healthy-buffer background scouts use cache_max_age=12h; omit on explicit freshPull
+    // OR low-pool replenishment so scouts rotate queries/pages and return net-new shortcodes.
     // NEVER combine date_posted with start_date/end_date.
-    if (!freshPull) {
+    if (!bypassCache) {
       qs.set('cache_max_age', '12h');
     }
     return {
@@ -830,9 +1007,12 @@ export async function executeHybridRadarScout(params: {
           tasks.push(
             (async () => {
               if (controller.signal.aborted || keysExhausted || rateLimited) return;
+              if (isDomainMismatchForClusters({ creator_handle: creator.handle }, targetClusters)) {
+                return;
+              }
               const qs = new URLSearchParams();
               qs.set('handle', creator.handle);
-              if (!freshPull) qs.set('cache_max_age', '12h');
+              if (!bypassCache) qs.set('cache_max_age', '12h');
               queriesUsed.push(`@${creator.handle}`);
               try {
                 apiCallsMade += 1;
@@ -850,21 +1030,29 @@ export async function executeHybridRadarScout(params: {
                           .map((r) => r.views)
                           .filter((v): v is number => typeof v === 'number' && v > 0)
                       );
-                recordParsedReels(parsedReels.slice(0, 12), 'creator_match', `@${creator.handle}`, median);
-                await upsertScoutedCreators(
-                  supabase,
-                  [
-                    {
-                      handle: creator.handle,
-                      medianViews: median,
-                      nicheClusters: targetClusters,
-                      archetypes: plan.archetypes,
-                      language: plan.targetLanguageCode,
-                      pulledReelsNow: true,
-                    },
-                  ],
-                  nowIso
+                const strongestReels = selectStrongestRecentCreatorReels(parsedReels, 12);
+                const acceptedReels = recordParsedReels(
+                  strongestReels,
+                  'creator_match',
+                  `@${creator.handle}`,
+                  median
                 );
+                if (acceptedReels.length > 0) {
+                  await upsertScoutedCreators(
+                    supabase,
+                    [
+                      {
+                        handle: creator.handle,
+                        medianViews: median,
+                        nicheClusters: targetClusters,
+                        archetypes: plan.archetypes,
+                        language: plan.targetLanguageCode,
+                        pulledReelsNow: true,
+                      },
+                    ],
+                    nowIso
+                  );
+                }
               } catch (err) {
                 handleCallError(err);
               }
@@ -872,7 +1060,7 @@ export async function executeHybridRadarScout(params: {
           );
         }
       } else {
-        // Discover matching creators first, save to global_creators, and pull top creator's reels
+        // Discover matching creators first, save verified creators to global_creators, and pull top creator's strongest reels
         const creatorSeed =
           plan.creatorDiscoveryQueries[rotationOffset % Math.max(1, plan.creatorDiscoveryQueries.length)] ||
           plan.primaryNiche;
@@ -881,7 +1069,7 @@ export async function executeHybridRadarScout(params: {
             if (controller.signal.aborted || keysExhausted || rateLimited) return;
             const qs = new URLSearchParams();
             qs.set('query', creatorSeed);
-            if (!freshPull) qs.set('cache_max_age', '24h');
+            if (!bypassCache) qs.set('cache_max_age', '24h');
             queriesUsed.push(`creator:${creatorSeed}`);
             try {
               apiCallsMade += 1;
@@ -889,24 +1077,12 @@ export async function executeHybridRadarScout(params: {
                 `/v1/instagram/search/profiles?${qs.toString()}`,
                 { timeoutMs, signal: controller.signal, deps }
               );
-              const discovered = extractHandlesFromProfileSearch(profilePayload);
+              const discovered = extractHandlesFromProfileSearch(profilePayload, targetClusters);
               if (discovered.length > 0) {
-                await upsertScoutedCreators(
-                  supabase,
-                  discovered.map((c) => ({
-                    handle: c.handle,
-                    fullName: c.fullName,
-                    followersCount: c.followersCount,
-                    nicheClusters: targetClusters,
-                    archetypes: plan.archetypes,
-                    language: plan.targetLanguageCode,
-                  })),
-                  nowIso
-                );
                 const lead = discovered[0];
                 if (!controller.signal.aborted && !keysExhausted && !rateLimited) {
                   const reelQs = new URLSearchParams({ handle: lead.handle });
-                  if (!freshPull) reelQs.set('cache_max_age', '12h');
+                  if (!bypassCache) reelQs.set('cache_max_age', '12h');
                   apiCallsMade += 1;
                   const reelPayload = await fetchScoutJson(
                     `/v1/instagram/user/reels?${reelQs.toString()}`,
@@ -918,23 +1094,31 @@ export async function executeHybridRadarScout(params: {
                       .map((r) => r.views)
                       .filter((v): v is number => typeof v === 'number' && v > 0)
                   );
-                  recordParsedReels(parsedReels.slice(0, 12), 'creator_match', `@${lead.handle}`, median);
-                  await upsertScoutedCreators(
-                    supabase,
-                    [
-                      {
-                        handle: lead.handle,
-                        fullName: lead.fullName,
-                        followersCount: lead.followersCount,
-                        medianViews: median,
-                        nicheClusters: targetClusters,
-                        archetypes: plan.archetypes,
-                        language: plan.targetLanguageCode,
-                        pulledReelsNow: true,
-                      },
-                    ],
-                    nowIso
+                  const strongestReels = selectStrongestRecentCreatorReels(parsedReels, 12);
+                  const acceptedReels = recordParsedReels(
+                    strongestReels,
+                    'creator_match',
+                    `@${lead.handle}`,
+                    median
                   );
+                  if (acceptedReels.length > 0) {
+                    await upsertScoutedCreators(
+                      supabase,
+                      [
+                        {
+                          handle: lead.handle,
+                          fullName: lead.fullName,
+                          followersCount: lead.followersCount,
+                          medianViews: median,
+                          nicheClusters: targetClusters,
+                          archetypes: plan.archetypes,
+                          language: plan.targetLanguageCode,
+                          pulledReelsNow: true,
+                        },
+                      ],
+                      nowIso
+                    );
+                  }
                 }
               }
             } catch (err) {
@@ -960,27 +1144,30 @@ export async function executeHybridRadarScout(params: {
                 deps,
               });
               const parsed = parseScrapeCreatorsPopularSearchPayload(payload);
-              recordParsedReels(parsed.reels, 'open_discovery', q);
+              const acceptedOpenReels = recordParsedReels(parsed.reels, 'open_discovery', q);
 
-              // Also harvest newly spotted creators passively into global_creators (0 extra API calls)
-              if (parsed.reels.length > 0) {
-                const discoveredHandles = Array.from(
+              // ONLY harvest creators into global_creators if >= 1 high-quality, topically verified
+              // reel from that creator passed the domain & quality gatekeeper!
+              if (acceptedOpenReels.length > 0) {
+                const verifiedHandles = Array.from(
                   new Set(
-                    parsed.reels
-                      .map((r) => normalizeInstagramHandle(r.creatorHandle))
+                    acceptedOpenReels
+                      .map((r) => normalizeInstagramHandle(r.creator_handle))
                       .filter(Boolean)
                   )
                 ).slice(0, 8);
-                void upsertScoutedCreators(
-                  supabase,
-                  discoveredHandles.map((handle) => ({
-                    handle,
-                    nicheClusters: targetClusters,
-                    archetypes: plan.archetypes,
-                    language: plan.targetLanguageCode,
-                  })),
-                  nowIso
-                ).catch(() => undefined);
+                if (verifiedHandles.length > 0) {
+                  void upsertScoutedCreators(
+                    supabase,
+                    verifiedHandles.map((handle) => ({
+                      handle,
+                      nicheClusters: targetClusters,
+                      archetypes: plan.archetypes,
+                      language: plan.targetLanguageCode,
+                    })),
+                    nowIso
+                  ).catch(() => undefined);
+                }
               }
             } catch (err) {
               handleCallError(err);
@@ -1038,36 +1225,45 @@ export async function executeHybridRadarScout(params: {
   }
 }
 
+export interface TriggerBackgroundScoutResponse {
+  triggered: boolean;
+  inFlight?: boolean;
+  onCooldown?: boolean;
+  promise: Promise<RadarScoutResult> | null;
+}
+
 /**
- * Fires a non-blocking per-cluster single-flight background scout with cooldown protection
+ * Fires a non-blocking per-cluster single-flight background scout with dynamic cooldown protection
+ * (3 minutes when pool is healthy; shortened to 45 seconds when effective unseen unique-creator pool < 12)
  * so concurrent users in the same shared niche cluster NEVER duplicate ScrapeCreators spend.
- *
- * Returns `true` if a new background scout was triggered (or joined), `false` if skipped by cooldown.
  */
 export function triggerBackgroundRadarScout(params: {
   plan: DnaRadarPlan;
   scope: VideoRadarScope;
   formatFilter?: VideoRadarFormatFilter;
   forceBypassCooldown?: boolean;
+  lowPool?: boolean;
   tasteProfile?: RadarTasteProfile | null;
   deps?: RadarScoutDependencies;
-}): { triggered: boolean; promise: Promise<RadarScoutResult> | null } {
-  const clusters =
-    params.scope === 'adjacent_craft' ? params.plan.adjacentClusters : params.plan.nicheClusters;
+}): TriggerBackgroundScoutResponse {
+  const clusters = deriveFallbackClustersFromPlan(params.plan, params.scope);
   const clusterKey = `${params.scope}:${params.plan.targetLanguageCode}:${[...clusters].sort().join(',')}:${normalizeVideoRadarFormat(params.formatFilter)}`;
 
   const now = Date.now();
   const existing = inFlightClusterScouts.get(clusterKey);
   if (existing && now - existing.createdAt < CLUSTER_SCOUT_LOCK_TTL_MS) {
-    return { triggered: true, promise: existing.promise };
+    return { triggered: true, inFlight: true, onCooldown: false, promise: existing.promise };
   }
   if (existing) {
     inFlightClusterScouts.delete(clusterKey);
   }
 
+  const effectiveCooldownMs = params.lowPool
+    ? CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS
+    : CLUSTER_SCOUT_COOLDOWN_MS;
   const lastAt = lastClusterScoutAt.get(clusterKey) ?? 0;
-  if (!params.forceBypassCooldown && now - lastAt < CLUSTER_SCOUT_COOLDOWN_MS) {
-    return { triggered: false, promise: null };
+  if (!params.forceBypassCooldown && now - lastAt < effectiveCooldownMs) {
+    return { triggered: false, inFlight: false, onCooldown: true, promise: null };
   }
 
   setBoundedMapEntry(lastClusterScoutAt, clusterKey, now, SCOUT_MAP_MAX_ENTRIES);
@@ -1077,6 +1273,7 @@ export function triggerBackgroundRadarScout(params: {
     scope: params.scope,
     formatFilter: params.formatFilter,
     freshPull: false,
+    lowPool: Boolean(params.lowPool),
     mode: 'background_refill',
     tasteProfile: params.tasteProfile,
     deps: params.deps,
@@ -1107,5 +1304,5 @@ export function triggerBackgroundRadarScout(params: {
     { promise: runPromise, createdAt: now },
     SCOUT_MAP_MAX_ENTRIES
   );
-  return { triggered: true, promise: runPromise };
+  return { triggered: true, inFlight: true, onCooldown: false, promise: runPromise };
 }

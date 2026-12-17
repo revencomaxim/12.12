@@ -15,7 +15,7 @@ export type VideoRadarStoredFormat = VideoRadarFormatId | 'unclassified';
 
 export type VideoRadarFormatFilter = 'all' | VideoRadarFormatId;
 
-export type VideoRadarFormatSource = 'ai_vision' | 'heuristic';
+export type VideoRadarFormatSource = 'ai_vision' | 'ai_text' | 'heuristic';
 
 export const MIN_STRICT_HEURISTIC_FORMAT_CONFIDENCE = 0.55;
 
@@ -487,7 +487,11 @@ export function classifyReelVideoFormat(
   options?: { ignoreCachedFormat?: boolean }
 ): VideoFormatClassification {
   const rawSource: VideoRadarFormatSource =
-    reel.format_source === 'ai_vision' ? 'ai_vision' : 'heuristic';
+    reel.format_source === 'ai_vision'
+      ? 'ai_vision'
+      : reel.format_source === 'ai_text'
+        ? 'ai_text'
+        : 'heuristic';
 
   if (!options?.ignoreCachedFormat) {
     const rawStored = typeof reel.video_format === 'string' ? reel.video_format.trim().toLowerCase() : '';

@@ -25,7 +25,7 @@ import {
   formatRelativeReelAge,
   getSafeR2MediaUrl,
   getSafeStreamProxyUrl,
-  isTrendOnlyOutlier,
+  getVideoRadarOutlierBadgeState,
   type GlobalReelItem,
 } from '../types/reelsFeed';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
@@ -254,7 +254,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     );
 
     const safeThumb = rawSafeThumb && !thumbFailed ? rawSafeThumb : null;
-    const trendOnly = isTrendOnlyOutlier(reel.outlier_score);
+    const outlierBadge = getVideoRadarOutlierBadgeState(reel.outlier_score);
     const instagramPermalink =
       reel.permalink || `https://www.instagram.com/reel/${reel.shortcode}/`;
 
@@ -574,13 +574,10 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             {/* Top-left Outlier Badge + NEW Live Pull Badge */}
             <div className="flex flex-wrap items-center gap-1 min-w-0 pointer-events-auto">
               <span
-                className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-medium tabular-nums max-w-full truncate shrink-0 md:shrink ${
-                  trendOnly
-                    ? 'bg-[#123138] border border-[#1D4D57] text-[#F3F5F7]'
-                    : 'bg-[#E89D3C] text-[#0B0E11]'
-                }`}
+                data-testid={`videoradar-outlier-badge-${reel.shortcode}`}
+                className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-medium tabular-nums max-w-full truncate shrink-0 md:shrink ${outlierBadge.pillClass}`}
               >
-                {trendOnly ? 'TREND' : `${formatOutlierMultiplier(reel.outlier_score)} OUTLIER`}
+                {outlierBadge.label}
               </span>
               {isNew && (
                 <span
@@ -737,7 +734,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             </div>
             <div className="flex flex-col text-right">
               <span className="text-[9.5px] text-[#8D99A6]">OUTLIER</span>
-              <span className="text-[#E89D3C]">
+              <span className={outlierBadge.footerValueClass}>
                 {formatOutlierMultiplier(reel.outlier_score)}
               </span>
             </div>

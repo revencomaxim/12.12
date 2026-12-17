@@ -39,7 +39,13 @@ import {
   type RadarScoutDependencies,
   type RadarScoutReelRow,
   type RadarScoutResult,
+  type TriggerBackgroundScoutResponse,
 } from './radarScoutWorker.ts';
+import {
+  deriveFallbackClustersFromPlan,
+  isDomainMismatchForClusters,
+} from './radarDomainGuard.ts';
+import { triggerBackgroundFormatBackfill } from './formatClassifier.ts';
 import {
   computeTasteAffinityScore,
   getRadarTasteProfile,
@@ -47,12 +53,23 @@ import {
 } from './radarTasteService.ts';
 import type { RadarFeedTasteDiagnostics } from '../../types/reelsFeed.ts';
 
+export { isDomainMismatchForClusters } from './radarDomainGuard.ts';
+
 export const V2_DEFAULT_BATCH_SIZE = 10;
+export const V2_DB_FETCH_LIMIT = 350;
 export const V2_COLD_START_MIN_POOL = 6;
 export const V2_REPLENISH_BUFFER_THRESHOLD = 25;
 export const V2_CHANNEL_LOW_THRESHOLD = 10;
+export const V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD = 12;
 export const V2_MAX_CREATOR_MATCH_RATIO = 0.45; // Max 40–45% creator_match -> min 55–60% open_discovery
 export const V2_MAX_SINGLE_FORMAT_RATIO = 0.35; // Max 30–35% of any single format on All Formats
+export const V2_DISCOVERY_DEFAULT_MIN_VIEWS = 2_500;
+export const V2_DISCOVERY_DB_PREFILTER_MIN_VIEWS = 1_500;
+export const V2_DISCOVERY_FRESH_OUTLIER_MAX_AGE_DAYS = 7;
+export const V2_DISCOVERY_FRESH_MIN_OUTLIER = 1.5;
+export const V2_DISCOVERY_DEFAULT_MAX_AGE_DAYS = 120;
+export const V2_DISCOVERY_EVERGREEN_MIN_VIEWS = 50_000;
+export const V2_EXCLUDE_HANDLES_RELAX_STEPS = [30, 12, 5] as const;
 
 const IN_FLIGHT_USER_LOCK_MAX = 1_000;
 const IN_FLIGHT_LOCK_TTL_MS = 45_000;
@@ -111,45 +128,9 @@ export interface StrictRadarFilterCriteria {
   postedWithinDays?: number;
   keyword?: string;
   targetClusters?: string[];
+  /** Enforces sensible discovery baseline (`views >= 2500` or fresh `<7d` `>= 1.5x` outlier, max age `120d` unless evergreen `>= 50K`) when `minViews === 0`. Defaults to `true`. */
+  enforceDiscoveryQualityFloor?: boolean;
   nowMs?: number;
-}
-
-const FITNESS_CLUSTER_RE =
-  /\b(fitness|gym|workout|strength|bodybuilding|weightlifting|powerlifting|hypertrophy|calisthenics|crossfit|athletic|personal\s+trainer|running|cardio|fat\s+loss|muscle)\b/i;
-
-const BEAUTY_NAIL_CLUSTER_RE =
-  /\b(beauty|nail|nails|manicure|pedicure|salon|makeup|skincare|hair|lash|brow|cosmetic|esthetician|crochet|knitting)\b/i;
-
-const OFF_DOMAIN_BEAUTY_NAIL_RE =
-  /\b(nail\s*tech|nails|manicure|pedicure|acrylics?|biab|gel[\s-]?x|gel\s+polish|builder\s+gel|cuticle|press[\s-]?on\s+nails|nail\s+prep|nail\s+lifting|gel\s+lifting|lash\s*tech|eyelash|lash\s+extensions|brow\s+lamination|microblading|balayage|hair\s+salon|hairstylist|wigs?\b|lip\s+gloss|eyeshadow|foundation\s+shade|makeup\s+tutorial|sephora|skincare\s+routine|esthetician|facial\s+massage|crochet|knitting)\b/i;
-
-const STRONG_FITNESS_ANCHOR_RE =
-  /\b(gym|workout|barbell|dumbbell|deadlift|squat|bench\s*press|hypertrophy|glutes|hamstrings|quads|biceps|triceps|calisthenics|cardio|marathon|treadmill|protein|macros|creatine|personal\s+trainer|physique|bodybuilding|powerlifting|crossfit|kettlebell|pull[\s-]?ups?|push[\s-]?ups?|pilates|yoga|mobility|fitness\s+coach|weightlifting)\b/i;
-
-/**
- * Rejects homonym domain pollution (e.g. nail-tech "gel lifting" reels tagged under "lifting"
- * matching a user's Fitness / Gym niche) unless genuine fitness anchors are also present.
- */
-export function isDomainMismatchForClusters(
-  row: Pick<RadarScoutReelRow, 'title' | 'caption' | 'creator_handle' | 'niche_tags' | 'niche_clusters'>,
-  targetClusters?: string[] | null
-): boolean {
-  if (!Array.isArray(targetClusters) || targetClusters.length === 0) return false;
-  const clusterText = targetClusters.join(' ');
-  const isFitnessTarget =
-    FITNESS_CLUSTER_RE.test(clusterText) && !BEAUTY_NAIL_CLUSTER_RE.test(clusterText);
-  if (!isFitnessTarget) return false;
-
-  const haystack = [
-    row.title || '',
-    row.caption || '',
-    row.creator_handle || '',
-    ...(Array.isArray(row.niche_tags) ? row.niche_tags : []),
-    ...(Array.isArray(row.niche_clusters) ? row.niche_clusters : []),
-  ].join(' ');
-
-  if (!haystack.trim()) return false;
-  return OFF_DOMAIN_BEAUTY_NAIL_RE.test(haystack) && !STRONG_FITNESS_ANCHOR_RE.test(haystack);
 }
 
 /**
@@ -160,10 +141,12 @@ export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
   rows: T[],
   criteria: StrictRadarFilterCriteria
 ): T[] {
+  const nowMs = criteria.nowMs ?? Date.now();
   const minViews =
     typeof criteria.minViews === 'number' && Number.isFinite(criteria.minViews) && criteria.minViews > 0
       ? Math.round(criteria.minViews)
       : 0;
+  const enforceDiscoveryFloor = criteria.enforceDiscoveryQualityFloor !== false;
   const canonicalFormat = normalizeVideoRadarFormat(criteria.formatFilter);
   const postedWithinDays =
     typeof criteria.postedWithinDays === 'number' &&
@@ -172,22 +155,41 @@ export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
       ? criteria.postedWithinDays
       : 0;
   const cutoffMs =
-    postedWithinDays > 0 ? (criteria.nowMs ?? Date.now()) - postedWithinDays * 24 * 60 * 60 * 1000 : 0;
+    postedWithinDays > 0 ? nowMs - postedWithinDays * 24 * 60 * 60 * 1000 : 0;
   const kw = String(criteria.keyword || '').trim().toLowerCase();
 
   return rows.filter((row) => {
     if (row.media_unavailable === true) return false;
     if (row.is_low_craft === true) return false;
 
-    // 0. Domain homonym guard (e.g. prevent nail-tech "lifting" reels leaking into fitness feeds)
+    // 0. Broadened domain mismatch guard (underscore-normalized: blocks nail art, real estate, study hubs, publishing promos)
     if (isDomainMismatchForClusters(row, criteria.targetClusters)) {
       return false;
     }
 
-    // 1. Hard minimum views check (rejects null / 0 / below-threshold rows)
+    const viewsNum = typeof row.views === 'number' ? row.views : Number(row.views);
+    const hasFiniteViews = Number.isFinite(viewsNum);
+    const outlierNum =
+      typeof row.outlier_score === 'number' ? row.outlier_score : Number(row.outlier_score);
+    const postedMs = row.posted_at ? Date.parse(row.posted_at) : NaN;
+    const ageDays = Number.isFinite(postedMs)
+      ? Math.max(0, (nowMs - postedMs) / (24 * 60 * 60 * 1000))
+      : null;
+
+    // 1. Hard minimum views check (explicit user filter is strictly authoritative;
+    //    when minViews === 0 on discovery feeds, enforce baseline quality & recency floor)
     if (minViews > 0) {
-      const viewsNum = typeof row.views === 'number' ? row.views : Number(row.views);
-      if (!Number.isFinite(viewsNum) || viewsNum < minViews) {
+      if (!hasFiniteViews || viewsNum < minViews) {
+        return false;
+      }
+    } else if (enforceDiscoveryFloor) {
+      const isFreshOutlier =
+        ageDays !== null &&
+        ageDays < V2_DISCOVERY_FRESH_OUTLIER_MAX_AGE_DAYS &&
+        Number.isFinite(outlierNum) &&
+        outlierNum >= V2_DISCOVERY_FRESH_MIN_OUTLIER;
+      const meetsDefaultViews = hasFiniteViews && viewsNum >= V2_DISCOVERY_DEFAULT_MIN_VIEWS;
+      if (!meetsDefaultViews && !isFreshOutlier) {
         return false;
       }
     }
@@ -204,10 +206,14 @@ export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
       }
     }
 
-    // 3. Hard postedWithinDays recency check
+    // 3. Hard postedWithinDays recency check (or default 120d discovery max age unless evergreen >= 50K views)
     if (cutoffMs > 0) {
-      const postedMs = row.posted_at ? Date.parse(row.posted_at) : NaN;
       if (!Number.isFinite(postedMs) || postedMs < cutoffMs) {
+        return false;
+      }
+    } else if (enforceDiscoveryFloor && ageDays !== null && ageDays > V2_DISCOVERY_DEFAULT_MAX_AGE_DAYS) {
+      const isEvergreenOutlier = hasFiniteViews && viewsNum >= V2_DISCOVERY_EVERGREEN_MIN_VIEWS;
+      if (!isEvergreenOutlier) {
         return false;
       }
     }
@@ -291,6 +297,7 @@ export interface VideoRadarV2Composition {
   uniqueCreatorsCount: number;
   remainingUnseenBuffer: number;
   backgroundScoutTriggered: boolean;
+  scoutingInProgress?: boolean;
   scope: VideoRadarScope;
   activeFormat: VideoRadarFormatFilter;
   nicheClusters: string[];
@@ -311,6 +318,7 @@ export interface VideoRadarV2FeedResult {
   reels: GlobalReelRow[];
   total: number;
   hasMore: boolean;
+  scoutingInProgress?: boolean;
   nextPage: number;
   unseenRemaining: number;
   coldStartSeeding: boolean;
@@ -349,7 +357,7 @@ export interface VideoRadarV2FeedParams {
   batchSize?: number;
   page?: number;
   excludeIds?: string[];
-  /** Rolling window of recently rendered normalized lowercase @creator_handle values to strictly exclude from adjacent batches */
+  /** Rolling window of recently rendered normalized lowercase @creator_handle values to exclude from adjacent batches */
   excludeHandles?: string[];
   freshPull?: boolean;
   sessionSeed?: string;
@@ -360,9 +368,34 @@ export interface RadarFeedRankerDependencies {
   scoutDeps?: RadarScoutDependencies;
   /** Optional custom scout runner for deterministic tests */
   runColdScoutImpl?: typeof executeHybridRadarScout;
-  triggerBackgroundScoutImpl?: typeof triggerBackgroundRadarScout;
+  triggerBackgroundScoutImpl?: (
+    params: Parameters<typeof triggerBackgroundRadarScout>[0]
+  ) => TriggerBackgroundScoutResponse;
+  triggerFormatBackfillImpl?: typeof triggerBackgroundFormatBackfill;
+  skipFormatBackfill?: boolean;
   skipR2Mirror?: boolean;
   awaitSeenWrite?: boolean;
+}
+
+/**
+ * Pure outlier ranking boost:
+ * - Underperformers (`outlier_score < 1.0`) MUST receive `0` (never a positive boost like `+4.68`).
+ * - True performers (`>= 1.0x`) scale logarithmically up to 42.
+ */
+export function computeRadarOutlierBoost(
+  outlierScore: number | null | undefined,
+  views: number | null | undefined
+): number {
+  const outlier = typeof outlierScore === 'number' ? outlierScore : Number(outlierScore);
+  const viewsNum = typeof views === 'number' ? views : Number(views);
+  if (Number.isFinite(outlier) && outlier > 0) {
+    if (outlier < 1.0) return 0;
+    return Math.min(42, Math.log10(outlier + 1) * 32);
+  }
+  if (Number.isFinite(viewsNum) && viewsNum >= V2_DISCOVERY_DEFAULT_MIN_VIEWS) {
+    return Math.min(26, Math.log10(viewsNum + 1) * 4.2);
+  }
+  return 0;
 }
 
 function deterministicUnitJitter(seed: string, shortcode: string): number {
@@ -581,15 +614,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     }
     const dnaClusterOverlapBoost = Math.min(36, overlapHits * 14);
 
-    // Outlier & performance boost
-    const outlier = Number(reel.outlier_score || 0);
-    const views = Number(reel.views || 0);
-    const outlierBoost =
-      outlier > 0
-        ? Math.min(42, Math.log10(outlier + 1) * 32)
-        : views > 0
-          ? Math.min(26, Math.log10(views + 1) * 4.2)
-          : 6;
+    // Outlier & performance boost (underperformers < 1.0x receive 0, never positive boost)
+    const outlierBoost = computeRadarOutlierBoost(reel.outlier_score, reel.views);
 
     // Recency score (decays smoothly over 30 days)
     const postedTs = reel.posted_at ? Date.parse(reel.posted_at) : NaN;
@@ -835,16 +861,26 @@ async function queryIndexedRadarCandidates(params: {
   postedWithinDays?: number;
   keyword?: string;
   sortBy?: ReelsFeedSortBy;
+  enforceDiscoveryQualityFloor?: boolean;
   limit?: number;
 }): Promise<RadarScoutReelRow[]> {
   const { supabase, targetClusters, languageCode, formatFilter } = params;
-  if (!supabase) return [];
+  // Never run an unfiltered global scan across all niches if targetClusters is empty
+  if (!supabase || !Array.isArray(targetClusters) || targetClusters.length === 0) return [];
 
-  const fetchLimit = Math.max(40, Math.min(200, params.limit ?? 150));
+  const fetchLimit = Math.max(40, Math.min(400, params.limit ?? V2_DB_FETCH_LIMIT));
   const minViews =
     typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews > 0
       ? Math.round(params.minViews)
       : 0;
+  const enforceDiscoveryQualityFloor = params.enforceDiscoveryQualityFloor !== false;
+  // Push baseline view floor into Postgres so 122/236/822-view duds never consume fetch slots
+  const dbMinViews =
+    minViews > 0
+      ? minViews
+      : enforceDiscoveryQualityFloor
+        ? V2_DISCOVERY_DB_PREFILTER_MIN_VIEWS
+        : 0;
   const postedSinceIso =
     typeof params.postedWithinDays === 'number' && params.postedWithinDays > 0
       ? new Date(Date.now() - params.postedWithinDays * 24 * 60 * 60 * 1000).toISOString()
@@ -866,16 +902,14 @@ async function queryIndexedRadarCandidates(params: {
       .select('*')
       .eq('is_low_craft', false)
       .eq('language', languageCode)
+      .overlaps('niche_clusters', targetClusters)
       .or('media_unavailable.is.null,media_unavailable.eq.false');
 
-    if (targetClusters.length > 0) {
-      q = q.overlaps('niche_clusters', targetClusters);
-    }
     if (formatFilter !== 'all') {
       q = q.eq('video_format', formatFilter);
     }
-    if (minViews > 0) {
-      q = q.gte('views', minViews);
+    if (dbMinViews > 0) {
+      q = q.gte('views', dbMinViews);
     }
     if (postedSinceIso) {
       q = q.gte('posted_at', postedSinceIso);
@@ -891,6 +925,8 @@ async function queryIndexedRadarCandidates(params: {
         formatFilter,
         postedWithinDays: params.postedWithinDays,
         keyword: params.keyword,
+        targetClusters,
+        enforceDiscoveryQualityFloor,
       });
     }
 
@@ -916,13 +952,11 @@ async function queryIndexedRadarCandidates(params: {
     let q = supabase
       .from('global_reels')
       .select('*')
+      .overlaps('niche_tags', targetClusters)
       .or('media_unavailable.is.null,media_unavailable.eq.false');
 
-    if (targetClusters.length > 0) {
-      q = q.overlaps('niche_tags', targetClusters);
-    }
-    if (minViews > 0) {
-      q = q.gte('views', minViews);
+    if (dbMinViews > 0) {
+      q = q.gte('views', dbMinViews);
     }
     if (postedSinceIso) {
       q = q.gte('posted_at', postedSinceIso);
@@ -942,6 +976,8 @@ async function queryIndexedRadarCandidates(params: {
         formatFilter,
         postedWithinDays: params.postedWithinDays,
         keyword: params.keyword,
+        targetClusters,
+        enforceDiscoveryQualityFloor,
       });
     }
   } catch {
@@ -1090,8 +1126,9 @@ async function executeServeVideoRadarV2Feed(
     supabase,
   });
 
-  const targetClusters =
-    params.scope === 'adjacent_craft' ? plan.adjacentClusters : plan.nicheClusters;
+  // Always derive fallback clusters from the user's Creator DNA plan so we NEVER run an unfiltered global scan
+  const targetClusters = deriveFallbackClustersFromPlan(plan, params.scope);
+  const enforceDiscoveryQualityFloor = (params.scope as string) !== 'tracked';
 
   const strictFilterCriteria: StrictRadarFilterCriteria = {
     minViews: params.minViews,
@@ -1099,9 +1136,41 @@ async function executeServeVideoRadarV2Feed(
     postedWithinDays: params.postedWithinDays,
     keyword: params.keyword,
     targetClusters,
+    enforceDiscoveryQualityFloor,
   };
 
-  // Step 1: Parallel fast indexed DB read + single-source seen set read + taste profile read
+  // Preserve most-recent-first ordering of client excludeHandles (deduped, capped at 30)
+  const normalizedExcludeHandles: string[] = [];
+  const seenExcludeHandleSet = new Set<string>();
+  for (const rawHandle of params.excludeHandles || []) {
+    const h = normalizeInstagramHandle(rawHandle);
+    if (!h || seenExcludeHandleSet.has(h)) continue;
+    seenExcludeHandleSet.add(h);
+    normalizedExcludeHandles.push(h);
+    if (normalizedExcludeHandles.length >= 30) break;
+  }
+
+  const countEffectiveUniqueCreators = (
+    rows: RadarScoutReelRow[],
+    excludedHandles: readonly string[]
+  ): number => {
+    const excludedSet = new Set(excludedHandles);
+    const uniqueCreators = new Set<string>();
+    let anonymousIndex = 0;
+    for (const row of rows) {
+      const creator = normalizeInstagramHandle(row.creator_handle || '');
+      if (creator) {
+        if (excludedSet.has(creator)) continue;
+        uniqueCreators.add(creator);
+      } else {
+        anonymousIndex += 1;
+        uniqueCreators.add(`__anon_${row.shortcode || anonymousIndex}`);
+      }
+    }
+    return uniqueCreators.size;
+  };
+
+  // Step 1: Parallel fast indexed DB read (up to 350 rows) + single-source seen set read + taste profile read
   const dbStart = performance.now();
   const [rawCandidates, seenSet, tasteProfile] = await Promise.all([
     queryIndexedRadarCandidates({
@@ -1113,7 +1182,8 @@ async function executeServeVideoRadarV2Feed(
       postedWithinDays: params.postedWithinDays,
       keyword: params.keyword,
       sortBy: params.sortBy,
-      limit: 150,
+      enforceDiscoveryQualityFloor,
+      limit: V2_DB_FETCH_LIMIT,
     }),
     loadUserSeenVideoIds({
       userId,
@@ -1152,7 +1222,15 @@ async function executeServeVideoRadarV2Feed(
   const strictDbCandidates = applyStrictRadarFilters(rawCandidates, strictFilterCriteria);
   let { unseen: unseenCandidates, excludedCount: excludedSeenCount } = filterUnseen(strictDbCandidates);
 
-  // Step 2: Decide between instant DB read vs. bounded Wave 1 cold scout (ONLY if < 6 unseen or explicit freshPull)
+  // Compute effective post-dedup unique-creator candidates (using the minimum 5-handle adjacent guard window)
+  const minExcludeWindow = normalizedExcludeHandles.slice(0, 5);
+  let effectiveUniqueCreatorsBeforeCold = countEffectiveUniqueCreators(
+    unseenCandidates,
+    minExcludeWindow
+  );
+
+  // Step 2: Decide between instant DB read vs. bounded Wave 1 cold scout
+  // Uses effective post-dedup unique-creator count so duplicate reels from the same creators never mask exhaustion.
   let coldScoutMs = 0;
   let coldScoutResult: RadarScoutResult | null = null;
   let coldStartSeeding = false;
@@ -1166,13 +1244,12 @@ async function executeServeVideoRadarV2Feed(
     Boolean(params.postedWithinDays && params.postedWithinDays > 0) ||
     Boolean(params.keyword && params.keyword.trim());
 
-  // Never block filtered warm/sparse reads on a multi-second synchronous ScrapeCreators cold wave;
-  // return matching warm DB reels (or an honest empty state) immediately (<400ms) and let Step 5
-  // trigger non-blocking background replenishment via radarScoutWorker.
+  const coldWaveMinCreators = Math.min(V2_COLD_START_MIN_POOL, batchSize);
   const needsColdWave =
-    params.freshPull || (!hasStrictFilter && unseenCandidates.length < V2_COLD_START_MIN_POOL);
+    params.freshPull ||
+    (!hasStrictFilter && effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators);
   if (needsColdWave) {
-    coldStartSeeding = !params.freshPull && unseenCandidates.length === 0;
+    coldStartSeeding = !params.freshPull && effectiveUniqueCreatorsBeforeCold === 0;
     const coldStart = performance.now();
     const runColdScout = deps?.runColdScoutImpl || executeHybridRadarScout;
     coldScoutResult = await runColdScout({
@@ -1180,6 +1257,7 @@ async function executeServeVideoRadarV2Feed(
       scope: params.scope,
       formatFilter: params.formatFilter,
       freshPull: params.freshPull,
+      lowPool: effectiveUniqueCreatorsBeforeCold < V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD,
       mode: 'cold_wave',
       requestedPage: currentPage,
       deps: {
@@ -1204,6 +1282,10 @@ async function executeServeVideoRadarV2Feed(
         const merged = filterUnseen([...strictColdReels, ...unseenCandidates]);
         unseenCandidates = merged.unseen;
         excludedSeenCount += merged.excludedCount;
+        effectiveUniqueCreatorsBeforeCold = countEffectiveUniqueCreators(
+          unseenCandidates,
+          minExcludeWindow
+        );
       }
     }
 
@@ -1224,12 +1306,27 @@ async function executeServeVideoRadarV2Feed(
     }
   }
 
-  // Step 3: Hybrid mix & diversity re-ranking (or exact metric sort)
+  // Step 3: Hybrid mix & diversity re-ranking with progressive `excludeHandles` relaxation (30 -> 12 -> 5).
+  // ONLY the excludeHandles window steps down if full window yields < batchSize; user_seen_videos,
+  // max 1 reel per creator per batch, minViews, videoFormat, and niche relevance stay 100% strict!
   const rankStart = performance.now();
   const recentKey = `${userId || 'anon'}:${profileId}:${params.scope}`;
   const recentCreators = touchBoundedMapEntry(recentCreatorsByUserScope, recentKey) || [];
 
-  const ranked = rankAndComposeHybridBatch({
+  const excludeWindowCandidates: string[][] = [];
+  if (normalizedExcludeHandles.length === 0) {
+    excludeWindowCandidates.push([]);
+  } else {
+    excludeWindowCandidates.push(normalizedExcludeHandles);
+    if (normalizedExcludeHandles.length > 12) {
+      excludeWindowCandidates.push(normalizedExcludeHandles.slice(0, 12));
+    }
+    if (normalizedExcludeHandles.length > 5) {
+      excludeWindowCandidates.push(normalizedExcludeHandles.slice(0, 5));
+    }
+  }
+
+  let ranked = rankAndComposeHybridBatch({
     candidates: unseenCandidates,
     targetClusters,
     scope: params.scope,
@@ -1237,16 +1334,44 @@ async function executeServeVideoRadarV2Feed(
     batchSize,
     sortBy: params.sortBy,
     recentCreatorHandles: recentCreators,
-    excludeCreatorHandles: params.excludeHandles,
+    excludeCreatorHandles: excludeWindowCandidates[0],
     sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
     tasteProfile,
   });
+
+  let activeExcludeHandles = excludeWindowCandidates[0];
+  for (let stepIdx = 1; stepIdx < excludeWindowCandidates.length; stepIdx += 1) {
+    if (ranked.selected.length >= batchSize) break;
+    const nextWindow = excludeWindowCandidates[stepIdx];
+    const relaxedRanked = rankAndComposeHybridBatch({
+      candidates: unseenCandidates,
+      targetClusters,
+      scope: params.scope,
+      formatFilter: params.formatFilter,
+      batchSize,
+      sortBy: params.sortBy,
+      recentCreatorHandles: recentCreators,
+      excludeCreatorHandles: nextWindow,
+      sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
+      tasteProfile,
+    });
+    if (relaxedRanked.selected.length > ranked.selected.length) {
+      ranked = relaxedRanked;
+      activeExcludeHandles = nextWindow;
+    }
+  }
   const rankMs = Math.max(0, Math.round(performance.now() - rankStart));
 
-  // Hard final assertion: guarantee ZERO reels violating minViews / videoFormat / postedWithinDays / keyword ever leave the server
+  // Hard final assertion: guarantee ZERO reels violating minViews / videoFormat / postedWithinDays / keyword / quality floor ever leave the server
   const strictlyVerifiedSelected = applyStrictRadarFilters(ranked.selected, strictFilterCriteria);
   const selectedReels = strictlyVerifiedSelected.map(sanitizeReelForClient);
-  const remainingUnseenBuffer = Math.max(0, unseenCandidates.length - selectedReels.length);
+  const selectedCodeSet = new Set(selectedReels.map((r) => r.shortcode));
+  const remainingUnseenRows = unseenCandidates.filter((r) => !selectedCodeSet.has(r.shortcode));
+  const remainingUnseenBuffer = remainingUnseenRows.length;
+  const effectiveRemainingUniqueCreators = countEffectiveUniqueCreators(
+    remainingUnseenRows,
+    activeExcludeHandles.slice(0, 5)
+  );
 
   // Update bounded recent-creator window for next batch diversity
   if (selectedReels.length > 0) {
@@ -1273,10 +1398,38 @@ async function executeServeVideoRadarV2Feed(
         resolveIfMissing: false,
       });
     }
+
+    // Fire-and-forget format backfill on warm reads whenever delivered cards still have unclassified/heuristic labels
+    const hasNeedsVisionUpgrade = selectedReels.some(
+      (r) =>
+        !r.video_format ||
+        r.video_format === 'unclassified' ||
+        r.format_source !== 'ai_vision'
+    );
+    if (
+      hasNeedsVisionUpgrade &&
+      !deps?.skipFormatBackfill &&
+      !deps?.scoutDeps?.skipVisionClassification &&
+      (deps?.triggerFormatBackfillImpl || Boolean(process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.GCP_SERVICE_ACCOUNT_JSON || process.env.VERTEX_AI_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT))
+    ) {
+      const triggerBackfill = deps?.triggerFormatBackfillImpl || triggerBackgroundFormatBackfill;
+      try {
+        triggerBackfill({
+          ...deps?.scoutDeps?.visionDeps,
+          supabase,
+          fetchImpl: deps?.scoutDeps?.visionDeps?.fetchImpl ?? deps?.scoutDeps?.fetchImpl,
+        });
+      } catch {
+        // Non-blocking warm-read backfill must never fail a feed response
+      }
+    }
   }
 
-  // Step 5: Non-blocking background replenishment if buffer < 25 or either channel < 10
+  // Step 5: Non-blocking background replenishment if buffer < 25, unique creators < 12, or either channel < 10
   let backgroundScoutTriggered = false;
+  let backgroundScoutInFlight = false;
+  let backgroundScoutOnCooldown = false;
+  const isLowPool = effectiveRemainingUniqueCreators < V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD;
   const channelRunningLow =
     params.scope === 'my_niche' &&
     (ranked.remainingCreatorMatchCount < V2_CHANNEL_LOW_THRESHOLD ||
@@ -1284,7 +1437,7 @@ async function executeServeVideoRadarV2Feed(
   const shouldTriggerBackground =
     !keysExhausted &&
     !rateLimited &&
-    (remainingUnseenBuffer < V2_REPLENISH_BUFFER_THRESHOLD || channelRunningLow);
+    (remainingUnseenBuffer < V2_REPLENISH_BUFFER_THRESHOLD || isLowPool || channelRunningLow);
 
   if (shouldTriggerBackground) {
     const triggerBg = deps?.triggerBackgroundScoutImpl || triggerBackgroundRadarScout;
@@ -1292,6 +1445,7 @@ async function executeServeVideoRadarV2Feed(
       plan,
       scope: params.scope,
       formatFilter: params.formatFilter,
+      lowPool: isLowPool,
       tasteProfile,
       deps: {
         ...deps?.scoutDeps,
@@ -1299,8 +1453,19 @@ async function executeServeVideoRadarV2Feed(
         skipR2Mirror: deps?.skipR2Mirror,
       },
     });
-    backgroundScoutTriggered = bgRes.triggered;
+    backgroundScoutTriggered = Boolean(bgRes?.triggered);
+    backgroundScoutInFlight = Boolean(bgRes?.inFlight ?? bgRes?.triggered);
+    backgroundScoutOnCooldown = Boolean(bgRes?.onCooldown);
   }
+
+  // Do NOT flip hasMore to false merely because a background scout is in-flight or on cooldown when !keysExhausted
+  const scoutingInProgress =
+    !keysExhausted &&
+    !rateLimited &&
+    (backgroundScoutTriggered ||
+      backgroundScoutInFlight ||
+      backgroundScoutOnCooldown ||
+      shouldTriggerBackground);
 
   const filterEmptyReason =
     selectedReels.length === 0
@@ -1309,7 +1474,7 @@ async function executeServeVideoRadarV2Feed(
           minViews: params.minViews,
           postedWithinDays: params.postedWithinDays,
           keyword: params.keyword,
-          backgroundScoutTriggered,
+          backgroundScoutTriggered: scoutingInProgress,
         })
       : null;
 
@@ -1329,8 +1494,10 @@ async function executeServeVideoRadarV2Feed(
     total: unseenCandidates.length,
     hasMore:
       !keysExhausted &&
-      selectedReels.length > 0 &&
-      (remainingUnseenBuffer > 0 || backgroundScoutTriggered || selectedReels.length >= batchSize),
+      (selectedReels.length > 0
+        ? remainingUnseenBuffer > 0 || scoutingInProgress || selectedReels.length >= batchSize
+        : scoutingInProgress),
+    scoutingInProgress,
     nextPage: currentPage >= 11 ? 1 : currentPage + 1,
     unseenRemaining: remainingUnseenBuffer,
     coldStartSeeding: coldStartSeeding && selectedReels.length === 0,
@@ -1377,9 +1544,10 @@ async function executeServeVideoRadarV2Feed(
       uniqueCreatorsCount: ranked.uniqueCreatorsCount,
       remainingUnseenBuffer,
       backgroundScoutTriggered,
+      scoutingInProgress,
       scope: params.scope,
       activeFormat: params.formatFilter,
-      nicheClusters: plan.nicheClusters,
+      nicheClusters: targetClusters,
       freshLiveNewCount,
       dbRecycledCount,
       dbRatioPercent,

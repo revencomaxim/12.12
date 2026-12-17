@@ -21,25 +21,46 @@ export {
 
 export {
   clearRadarScoutStateForTests,
+  CLUSTER_SCOUT_COOLDOWN_MS,
+  CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS,
+  evaluateScoutedReelQualityFloor,
   executeHybridRadarScout,
   filterAndNormalizeScoutedReel,
   getRadarScoutStateCountsForTests,
+  selectStrongestRecentCreatorReels,
   triggerBackgroundRadarScout,
   type RadarScoutChannel,
   type RadarScoutDependencies,
   type RadarScoutReelRow,
   type RadarScoutResult,
+  type TriggerBackgroundScoutResponse,
 } from './radarScoutWorker.ts';
+
+export {
+  deriveFallbackClustersFromPlan,
+  hasPositiveTopicalRelevanceForClusters,
+  isDomainMismatchForClusters,
+  normalizeDomainMatchText,
+  type DomainGuardReelLike,
+} from './radarDomainGuard.ts';
 
 export {
   applyStrictRadarFilters,
   buildUserFeedLockKey,
   clearRadarFeedRankerCachesForTests,
+  computeRadarOutlierBoost,
   rankAndComposeHybridBatch,
   serveVideoRadarV2Feed,
   V2_CHANNEL_LOW_THRESHOLD,
   V2_COLD_START_MIN_POOL,
+  V2_DB_FETCH_LIMIT,
   V2_DEFAULT_BATCH_SIZE,
+  V2_DISCOVERY_DEFAULT_MAX_AGE_DAYS,
+  V2_DISCOVERY_DEFAULT_MIN_VIEWS,
+  V2_DISCOVERY_EVERGREEN_MIN_VIEWS,
+  V2_DISCOVERY_FRESH_MIN_OUTLIER,
+  V2_DISCOVERY_FRESH_OUTLIER_MAX_AGE_DAYS,
+  V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD,
   V2_MAX_CREATOR_MATCH_RATIO,
   V2_MAX_SINGLE_FORMAT_RATIO,
   V2_REPLENISH_BUFFER_THRESHOLD,

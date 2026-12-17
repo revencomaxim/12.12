@@ -263,13 +263,54 @@ export function formatCompactMetric(n: number | null | undefined): string {
   return String(Math.round(value));
 }
 
+export const OUTLIER_BADGE_MIN_MULTIPLIER = 1.5;
+
 export function isTrendOnlyOutlier(score: number | null | undefined): boolean {
   return typeof score !== 'number' || !Number.isFinite(score) || score <= 0;
+}
+
+export function isTrueOutlierScore(score: number | null | undefined): boolean {
+  return (
+    typeof score === 'number' &&
+    Number.isFinite(score) &&
+    score >= OUTLIER_BADGE_MIN_MULTIPLIER
+  );
 }
 
 export function formatOutlierMultiplier(score: number | null | undefined): string {
   if (isTrendOnlyOutlier(score)) return 'Trend';
   return `${(score as number).toFixed(1)}x`;
+}
+
+export interface VideoRadarOutlierBadgeState {
+  isOutlier: boolean;
+  label: string;
+  pillClass: string;
+  footerValueClass: string;
+}
+
+/**
+ * Only reels with `outlier_score >= 1.5` earn the bright amber `X.Xx OUTLIER` badge and
+ * amber footer highlight. Sub-1.5x (e.g. `0.4x`, `0.5x`, `1.2x`) or missing scores render
+ * a neutral `TREND` pill and muted footer metric so underperformers are never mislabeled.
+ */
+export function getVideoRadarOutlierBadgeState(
+  score: number | null | undefined
+): VideoRadarOutlierBadgeState {
+  if (isTrueOutlierScore(score)) {
+    return {
+      isOutlier: true,
+      label: `${formatOutlierMultiplier(score)} OUTLIER`,
+      pillClass: 'bg-[#E89D3C] text-[#0B0E11]',
+      footerValueClass: 'text-[#E89D3C]',
+    };
+  }
+  return {
+    isOutlier: false,
+    label: 'TREND',
+    pillClass: 'bg-[#123138] border border-[#1D4D57] text-[#F3F5F7]',
+    footerValueClass: 'text-[#8D99A6]',
+  };
 }
 
 export function formatEngagementPercent(
@@ -338,6 +379,7 @@ export interface VideoRadarFeedComposition {
   uniqueCreatorsCount?: number;
   remainingUnseenBuffer?: number;
   backgroundScoutTriggered?: boolean;
+  scoutingInProgress?: boolean;
   scope?: VideoRadarScope;
   activeFormat?: VideoRadarFormatFilter;
   nicheClusters?: string[];
