@@ -7,7 +7,7 @@ import type {
   TextLayer,
   VisualKitSummary,
   VisualSlide,
-} from './types';
+} from './types.ts';
 
 export interface CuratedFontOption {
   id: CuratedFontId;

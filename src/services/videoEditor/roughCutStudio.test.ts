@@ -17,6 +17,23 @@ import {
   formatCutSheetText,
   generateFcpxmlV110,
 } from './fcpxmlExporter.ts';
+import {
+  PEAK_CEILING_DBTP,
+  PEAK_CEILING_LINEAR,
+  createAudioBufferLike,
+  encodeStereoPcmWavBytes,
+  masterRoughCutAudio,
+  measureIntegratedLufs,
+  stitchSegmentsWithMicroCrossfades,
+} from './offlineAudioMaster.ts';
+import {
+  computeEvenExportDimensions,
+  detectExportCapabilities,
+} from './exportCapabilities.ts';
+import {
+  buildTimelineFrameSchedule,
+  exportRoughCutVideo,
+} from './webCodecsMp4Exporter.ts';
 import { analyzeRoughCutAudio } from '../../../server/roughCutAnalyzeService.ts';
 
 function buildSyntheticSpeechWithSilences(sampleRate = 16_000): {
@@ -349,3 +366,215 @@ test('analyzeRoughCutAudio routes strictly to Vertex gemini-3.8-flash (low), val
   assert.equal(timeoutFallback.fallbackToLocalSilence, true);
   assert.match(timeoutFallback.error || '', /timed out|local silence cuts remain ready/i);
 });
+
+test('stitchSegmentsWithMicroCrossfades removes disabled segments gaplessly and applies smooth non-clipping boundary fades', () => {
+  const sampleRate = 48_000;
+  const durationSec = 3.0;
+  const totalSamples = sampleRate * durationSec;
+  const mono = new Float32Array(totalSamples);
+  // Constant non-zero tone across entire timeline so any splice without fade would create a harsh step
+  for (let i = 0; i < totalSamples; i += 1) {
+    mono[i] = 0.4 * Math.sin((2 * Math.PI * 330 * i) / sampleRate);
+  }
+  const sourceBuffer = createAudioBufferLike([mono], sampleRate);
+
+  const segments = [
+    { id: 'seg-1', startSec: 0.2, endSec: 1.0, kind: 'speech' as const, enabled: true },
+    { id: 'seg-cut', startSec: 1.0, endSec: 1.8, kind: 'silence' as const, enabled: false },
+    { id: 'seg-2', startSec: 1.8, endSec: 2.6, kind: 'speech' as const, enabled: true },
+  ];
+
+  const stitched = stitchSegmentsWithMicroCrossfades(sourceBuffer, segments, 12);
+  assert.equal(stitched.length, Math.round(1.6 * sampleRate));
+  assert.ok(Math.abs(stitched.durationSec - 1.6) < 0.001);
+  assert.equal(stitched.spliceOffsetsSamples.length, 1);
+
+  const spliceIdx = stitched.spliceOffsetsSamples[0];
+  const ch0 = stitched.channels[0];
+  // Both sides of the splice boundary must be faded close to 0 so jump cuts never click
+  assert.ok(Math.abs(ch0[spliceIdx - 1]) < 0.02, 'Pre-splice sample faded smoothly toward zero');
+  assert.ok(Math.abs(ch0[spliceIdx]) < 0.02, 'Post-splice sample faded smoothly from zero');
+  assert.ok(Math.abs(ch0[0]) < 0.02, 'Clip start fades in cleanly');
+  assert.ok(Math.abs(ch0[ch0.length - 1]) < 0.02, 'Clip end fades out cleanly');
+
+  // Verify mid-segment samples retain full energy without distortion
+  let maxAbs = 0;
+  for (let i = 0; i < ch0.length; i += 1) {
+    const a = Math.abs(ch0[i]);
+    if (a > maxAbs) maxAbs = a;
+  }
+  assert.ok(maxAbs > 0.35 && maxAbs <= 0.41);
+});
+
+test('masterRoughCutAudio normalizes quiet speech (~-24 LUFS) to -14 LUFS and enforces strict -1.5 dBTP ceiling on loud spikes', async () => {
+  const sampleRate = 48_000;
+  const durationSec = 2.4;
+  const totalSamples = Math.round(durationSec * sampleRate);
+  const left = new Float32Array(totalSamples);
+  const right = new Float32Array(totalSamples);
+
+  // Synthetic quiet voice (~ -24 LUFS) around 1 kHz + 280 Hz speech-like harmonics
+  for (let i = 0; i < totalSamples; i += 1) {
+    const t = i / sampleRate;
+    const wave =
+      0.068 * Math.sin(2 * Math.PI * 260 * t) +
+      0.042 * Math.sin(2 * Math.PI * 1050 * t);
+    left[i] = wave;
+    right[i] = wave;
+  }
+  // Inject a sharp transient spike near 0.99 amplitude that must be capped at -1.5 dBTP (0.841)
+  for (let k = 0; k < 24; k += 1) {
+    left[Math.round(1.1 * sampleRate) + k] = 0.99;
+    right[Math.round(1.1 * sampleRate) + k] = -0.99;
+  }
+
+  const sourceBuffer = createAudioBufferLike([left, right], sampleRate);
+  const measuredRaw = measureIntegratedLufs(sourceBuffer);
+  assert.ok(
+    measuredRaw > -28 && measuredRaw < -19,
+    `Expected quiet raw speech around -24 LUFS, got ${measuredRaw.toFixed(2)}`
+  );
+
+  const mastered = await masterRoughCutAudio({
+    sourceBuffer,
+    segments: [{ id: 's1', startSec: 0, endSec: durationSec, kind: 'speech', enabled: true }],
+    voicePreset: 'clean_voice',
+    normalizeTo14Lufs: true,
+  });
+
+  assert.ok(
+    Math.abs(mastered.outputLufs - -14.0) <= 1.0,
+    `Expected normalized output within +-1.0 LU of -14.0 LUFS, got ${mastered.outputLufs}`
+  );
+  assert.ok(
+    mastered.peakLinear <= PEAK_CEILING_LINEAR + 1e-4,
+    `Peak linear ${mastered.peakLinear} exceeded -1.5 dBTP ceiling ${PEAK_CEILING_LINEAR}`
+  );
+  assert.ok(
+    mastered.peakDbTp <= PEAK_CEILING_DBTP + 0.02,
+    `Peak dBTP ${mastered.peakDbTp} exceeded -1.50 dBTP`
+  );
+
+  const wavBytes = encodeStereoPcmWavBytes(mastered.masteredBuffer);
+  assert.equal(wavBytes.byteLength, 44 + mastered.masteredBuffer.length * 4);
+  const riff = String.fromCharCode(...wavBytes.slice(0, 4));
+  const wave = String.fromCharCode(...wavBytes.slice(8, 12));
+  const view = new DataView(wavBytes.buffer);
+  assert.equal(riff, 'RIFF');
+  assert.equal(wave, 'WAVE');
+  assert.equal(view.getUint16(22, true), 2); // stereo
+  assert.equal(view.getUint32(24, true), sampleRate);
+  assert.equal(view.getUint16(34, true), 16);
+});
+
+test('exportCapabilities computes valid even dimensions and negotiates MP4, WebM fallback, or legacy notice cleanly', async () => {
+  // Odd dimensions -> even preserving aspect ratio
+  assert.deepEqual(computeEvenExportDimensions(1081, 1921, '1080p'), {
+    width: 1080,
+    height: 1920,
+  });
+  assert.deepEqual(computeEvenExportDimensions(1080, 1920, '720p'), {
+    width: 720,
+    height: 1280,
+  });
+  assert.deepEqual(computeEvenExportDimensions(1920, 1080, '1080p'), {
+    width: 1920,
+    height: 1080,
+  });
+  const landscape720 = computeEvenExportDimensions(1920, 1080, '720p');
+  assert.equal(landscape720.width % 2, 0);
+  assert.equal(landscape720.height % 2, 0);
+  assert.deepEqual(landscape720, { width: 1280, height: 720 });
+
+  // Chrome / Safari 26+: H.264 + AAC -> MP4
+  const mp4Caps = await detectExportCapabilities({
+    width: 1081,
+    height: 1921,
+    fps: 30,
+    resolution: '1080p',
+    videoEncoder: {
+      isConfigSupported: async (cfg) => ({
+        supported: cfg.codec.startsWith('avc1.') || cfg.codec.startsWith('vp09'),
+      }),
+    },
+    audioEncoder: {
+      isConfigSupported: async (cfg) => ({
+        supported: cfg.codec === 'mp4a.40.2' || cfg.codec === 'opus',
+      }),
+    },
+  });
+  assert.equal(mp4Caps.canExportVideo, true);
+  assert.equal(mp4Caps.container, 'mp4');
+  assert.equal(mp4Caps.videoCodec, 'avc');
+  assert.equal(mp4Caps.audioCodec, 'aac');
+  assert.equal(mp4Caps.width, 1080);
+  assert.equal(mp4Caps.height, 1920);
+
+  // Firefox / Desktop Linux (no AAC): VP9 + Opus -> WebM fallback
+  const webmCaps = await detectExportCapabilities({
+    width: 1080,
+    height: 1920,
+    fps: 30,
+    resolution: '720p',
+    videoEncoder: {
+      isConfigSupported: async (cfg) => ({
+        supported: cfg.codec.startsWith('vp09'),
+      }),
+    },
+    audioEncoder: {
+      isConfigSupported: async (cfg) => ({
+        supported: cfg.codec === 'opus',
+      }),
+    },
+  });
+  assert.equal(webmCaps.canExportVideo, true);
+  assert.equal(webmCaps.container, 'webm');
+  assert.equal(webmCaps.videoCodec, 'vp9');
+  assert.equal(webmCaps.audioCodec, 'opus');
+  assert.equal(webmCaps.width, 720);
+  assert.equal(webmCaps.height, 1280);
+
+  // Legacy Safari < 26 (no WebCodecs)
+  const unsupportedCaps = await detectExportCapabilities({
+    videoEncoder: null,
+    audioEncoder: null,
+  });
+  assert.equal(unsupportedCaps.canExportVideo, false);
+  assert.match(unsupportedCaps.reason || '', /Safari 26\+|FCPXML/i);
+});
+
+test('buildTimelineFrameSchedule maps kept intervals continuously and exportRoughCutVideo respects AbortSignal cleanly', async () => {
+  const schedule = buildTimelineFrameSchedule(
+    [
+      { id: 'k1', startSec: 1.0, endSec: 2.0, kind: 'speech', enabled: true },
+      { id: 'cut', startSec: 2.0, endSec: 4.0, kind: 'silence', enabled: false },
+      { id: 'k2', startSec: 4.0, endSec: 5.0, kind: 'speech', enabled: true },
+    ],
+    30,
+    6.0
+  );
+  assert.equal(schedule.totalEditedSec, 2.0);
+  assert.equal(schedule.frames.length, 60);
+  assert.equal(schedule.frames[0].srcTimestampSec, 1.0);
+  assert.ok(schedule.frames[30].srcTimestampSec >= 4.0);
+  for (let i = 1; i < schedule.frames.length; i += 1) {
+    assert.ok(schedule.frames[i].srcTimestampSec >= schedule.frames[i - 1].srcTimestampSec);
+    assert.ok(schedule.frames[i].outTimestampSec > schedule.frames[i - 1].outTimestampSec);
+  }
+
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    exportRoughCutVideo({
+      videoFile: { name: 'take.mp4' } as File,
+      keptSegments: [{ id: 'k1', startSec: 0, endSec: 1, kind: 'speech', enabled: true }],
+      fps: 30,
+      resolution: '1080p',
+      voicePreset: 'clean_voice',
+      normalizeTo14Lufs: true,
+      signal: controller.signal,
+    }),
+    (err: unknown) => err instanceof Error && err.name === 'AbortError'
+  );
+});
+

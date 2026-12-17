@@ -1,5 +1,5 @@
-import type { GlobalReelItem } from '../types/reelsFeed';
-import type { ScriptBlueprint, TextHookOption, TimelineBeat } from '../types/script';
+import type { GlobalReelItem } from '../types/reelsFeed.ts';
+import type { ScriptBlueprint, TextHookOption, TimelineBeat } from '../types/script.ts';
 import type {
   BlueprintDnaPreviewResponse,
   BlueprintPromptStructure,
@@ -17,12 +17,12 @@ import type {
   ScriptCreativeBrief,
   SelectedHookBankItem,
   StoryAngleKey,
-} from '../types/scriptBrief';
+} from '../types/scriptBrief.ts';
 import {
   toPromptBlueprintStructure,
   type BlueprintGoalCategory,
   type ProvenScriptBlueprint,
-} from '../data/provenScriptBlueprints';
+} from '../data/provenScriptBlueprints.ts';
 
 export const BRIEF_DURATION_OPTIONS: readonly BriefDurationSec[] = [20, 35, 45, 60, 90];
 export const DEFAULT_DELIVERY_PRESETS: readonly string[] = [

@@ -1,11 +1,11 @@
-import { createInitialSlide } from './tastePacks';
+import { createInitialSlide } from './tastePacks.ts';
 import type {
   TastePackId,
   VisualAspectRatio,
   VisualKitSummary,
   VisualProjectState,
   VisualStudioSeedPayload,
-} from './types';
+} from './types.ts';
 
 function getStorageKey(userId: string, profileId: string): string {
   const safeUser = (userId || 'local').trim().slice(0, 80);

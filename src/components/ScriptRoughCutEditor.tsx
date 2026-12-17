@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  AudioLines,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   Film,
@@ -16,6 +18,7 @@ import {
   Upload,
   Volume2,
   Wand2,
+  X,
 } from 'lucide-react';
 import type { ScriptBlueprint } from '../types/script';
 import { aiFetch } from '../utils/aiClientUtils';
@@ -46,9 +49,28 @@ import {
   generateFcpxmlV110,
   type SupportedFcpxmlFps,
 } from '../services/videoEditor/fcpxmlExporter';
+import {
+  detectExportCapabilities,
+  type ExportCapabilities,
+  type ExportResolutionPreset,
+} from '../services/videoEditor/exportCapabilities';
+import type { RoughCutExportProgress } from '../services/videoEditor/webCodecsMp4Exporter';
 
 export interface ScriptRoughCutEditorProps {
   script: ScriptBlueprint;
+}
+
+interface ExportReceiptState {
+  url: string;
+  fileName: string;
+  containerLabel: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  inputLufs: number;
+  outputLufs: number;
+  peakDbTp: number;
+  durationSec: number;
 }
 
 function formatTimeMMSS(seconds: number): string {
@@ -64,6 +86,25 @@ function formatDetailedTime(seconds: number): string {
   const rem = (safe % 60).toFixed(1).padStart(4, '0');
   return `${mins}:${rem}`;
 }
+
+function formatBytesCompact(bytes: number): string {
+  const safe = Math.max(0, Number.isFinite(bytes) ? bytes : 0);
+  if (safe >= 1024 * 1024) {
+    return `${(safe / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(safe / 1024))} KB`;
+}
+
+function triggerBlobDownload(url: string, fileName: string): void {
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+}
+
+const SUPPORTED_FPS_OPTIONS: readonly SupportedFcpxmlFps[] = [24, 25, 30, 60];
 
 export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ script }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -102,10 +143,31 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
   const [missingBeats, setMissingBeats] = useState<number[]>([]);
 
   // Export & Mobile Drawer state
+  const [exportResolution, setExportResolution] = useState<ExportResolutionPreset>('1080p');
   const [exportFps, setExportFps] = useState<SupportedFcpxmlFps>(30);
+  const [normalizeTo14Lufs, setNormalizeTo14Lufs] = useState(true);
+  const [videoDimensions, setVideoDimensions] = useState<{ width: number; height: number } | null>(
+    null
+  );
+  const [exportCapabilities, setExportCapabilities] = useState<ExportCapabilities | null>(null);
+  const [isExportingVideo, setIsExportingVideo] = useState(false);
+  const [isExportingWav, setIsExportingWav] = useState(false);
+  const [exportProgress, setExportProgress] = useState<RoughCutExportProgress | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportReceipt, setExportReceipt] = useState<ExportReceiptState | null>(null);
   const [copiedCutSheet, setCopiedCutSheet] = useState(false);
   const [exportFeedback, setExportFeedback] = useState<string | null>(null);
   const [mobileTuneSheetOpen, setMobileTuneSheetOpen] = useState(false);
+
+  const exportAbortRef = useRef<AbortController | null>(null);
+  const receiptUrlRef = useRef<string | null>(null);
+
+  const revokeReceiptUrl = useCallback(() => {
+    if (receiptUrlRef.current) {
+      URL.revokeObjectURL(receiptUrlRef.current);
+      receiptUrlRef.current = null;
+    }
+  }, []);
 
   const scriptBeats = useMemo(
     () =>
@@ -125,6 +187,32 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
       }
     };
   }, [videoObjectUrl]);
+
+  // Clean up export receipt URL and any active export on unmount
+  useEffect(() => {
+    return () => {
+      exportAbortRef.current?.abort();
+      revokeReceiptUrl();
+    };
+  }, [revokeReceiptUrl]);
+
+  // Probe WebCodecs GPU capabilities for the active resolution/FPS/dimensions
+  useEffect(() => {
+    let cancelled = false;
+    void detectExportCapabilities({
+      width: videoDimensions?.width ?? 1080,
+      height: videoDimensions?.height ?? 1920,
+      fps: exportFps,
+      resolution: exportResolution,
+    }).then((caps) => {
+      if (!cancelled) {
+        setExportCapabilities(caps);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [exportFps, exportResolution, videoDimensions]);
 
   // Bind WebAudio Voice Polish chain safely (WeakMap prevents InvalidStateError across mounts)
   useEffect(() => {
@@ -265,6 +353,14 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
         return;
       }
 
+      exportAbortRef.current?.abort();
+      exportAbortRef.current = null;
+      revokeReceiptUrl();
+      setExportReceipt(null);
+      setExportProgress(null);
+      setExportError(null);
+      setVideoDimensions(null);
+
       if (videoObjectUrl) {
         URL.revokeObjectURL(videoObjectUrl);
       }
@@ -295,10 +391,13 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
         setIsDecodingAudio(false);
       }
     },
-    [silenceOptions, videoObjectUrl]
+    [revokeReceiptUrl, silenceOptions, videoObjectUrl]
   );
 
   const handleClearVideo = () => {
+    exportAbortRef.current?.abort();
+    exportAbortRef.current = null;
+    revokeReceiptUrl();
     if (videoRef.current) {
       videoRef.current.pause();
     }
@@ -307,6 +406,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     }
     setVideoFile(null);
     setVideoObjectUrl(null);
+    setVideoDimensions(null);
     setDecodedAudioBuffer(null);
     setDurationSec(0);
     setWaveformPeaks([]);
@@ -316,6 +416,10 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     setAiError(null);
     setAiSummary(null);
     setMissingBeats([]);
+    setExportError(null);
+    setExportProgress(null);
+    setExportReceipt(null);
+    setExportFeedback(null);
     setCurrentTimeSec(0);
     setIsPlaying(false);
   };
@@ -468,6 +572,123 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     window.setTimeout(() => setExportFeedback(null), 3200);
   };
 
+  const handleExportMasteredWav = async () => {
+    if (!videoFile || !decodedAudioBuffer || segments.length === 0 || isExportingWav) return;
+    setIsExportingWav(true);
+    setExportError(null);
+    setExportFeedback(null);
+    try {
+      const { masterRoughCutAudio, encodeStereoWavBlob } = await import(
+        '../services/videoEditor/offlineAudioMaster'
+      );
+      const mastered = await masterRoughCutAudio({
+        sourceBuffer: decodedAudioBuffer,
+        segments,
+        voicePreset,
+        normalizeTo14Lufs,
+      });
+      const wavBlob = encodeStereoWavBlob(mastered.masteredBuffer);
+      const wavUrl = URL.createObjectURL(wavBlob);
+      const baseName = (script.title || videoFile.name || 'rough-cut')
+        .replace(/\.[^/.]+$/, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48);
+      triggerBlobDownload(
+        wavUrl,
+        `${baseName || 'rough-cut'}-mastered-${normalizeTo14Lufs ? '14lufs' : 'polish'}.wav`
+      );
+      window.setTimeout(() => URL.revokeObjectURL(wavUrl), 4000);
+      setExportFeedback(
+        `Downloaded Mastered .WAV · ${mastered.inputLufs.toFixed(1)} → ${mastered.outputLufs.toFixed(1)} LUFS (${mastered.peakDbTp.toFixed(1)} dBTP)`
+      );
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : 'Unable to export mastered .WAV audio.'
+      );
+    } finally {
+      setIsExportingWav(false);
+    }
+  };
+
+  const handleExportVideo = async () => {
+    if (!videoFile || segments.length === 0 || isExportingVideo) return;
+    exportAbortRef.current?.abort();
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
+
+    revokeReceiptUrl();
+    setExportReceipt(null);
+    setExportError(null);
+    setExportFeedback(null);
+    setIsExportingVideo(true);
+    setExportProgress({
+      phase: 'audio',
+      pct: 2,
+      label: normalizeTo14Lufs
+        ? '1/3 Mastering voice to -14 LUFS...'
+        : '1/3 Preparing GPU video pipeline...',
+    });
+
+    try {
+      const { exportRoughCutVideo } = await import(
+        '../services/videoEditor/webCodecsMp4Exporter'
+      );
+      const result = await exportRoughCutVideo({
+        videoFile,
+        decodedAudioBuffer,
+        keptSegments: segments,
+        fps: exportFps,
+        resolution: exportResolution,
+        voicePreset,
+        normalizeTo14Lufs,
+        signal: controller.signal,
+        onProgress: (prog) => {
+          setExportProgress(prog);
+        },
+      });
+
+      if (controller.signal.aborted) return;
+
+      const nextUrl = URL.createObjectURL(result.blob);
+      receiptUrlRef.current = nextUrl;
+      setExportReceipt({
+        url: nextUrl,
+        fileName: result.fileName,
+        containerLabel: result.container.toUpperCase(),
+        width: result.stats.width,
+        height: result.stats.height,
+        sizeBytes: result.stats.sizeBytes,
+        inputLufs: result.stats.inputLufs,
+        outputLufs: result.stats.outputLufs,
+        peakDbTp: result.stats.peakDbTp,
+        durationSec: result.stats.durationSec,
+      });
+      triggerBlobDownload(nextUrl, result.fileName);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        setExportFeedback('GPU video export canceled.');
+      } else {
+        setExportError(
+          err instanceof Error
+            ? err.message
+            : 'GPU video export failed — try 720p or Export .FCPXML + Mastered .WAV.'
+        );
+      }
+    } finally {
+      if (exportAbortRef.current === controller) {
+        exportAbortRef.current = null;
+      }
+      setIsExportingVideo(false);
+      setExportProgress(null);
+    }
+  };
+
+  const handleCancelVideoExport = () => {
+    exportAbortRef.current?.abort();
+  };
+
   const handleCopyCutSheet = async () => {
     if (!videoFile || segments.length === 0) return;
     const txt = formatCutSheetText({
@@ -578,7 +799,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
   return (
     <div
       data-testid="rough-cut-studio"
-      className="space-y-4 min-w-0 max-w-full pb-6 md:pb-2"
+      className="space-y-4 min-w-0 max-w-full pb-20 md:pb-2"
     >
       <input
         ref={fileInputRef}
@@ -640,8 +861,10 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
               </h3>
               <p className="text-xs sm:text-sm text-[#8CA0AB] leading-relaxed">
                 Processed 100% locally in your browser — your raw video never uploads. Auto-cuts
-                dead air, matches takes to your script beats, previews Studio Voice Polish live, and
-                exports an <span className="font-mono text-[#F1F5F6]">.FCPXML</span> timeline.
+                dead air, aligns takes to script beats, masters voice to{' '}
+                <span className="font-mono text-[#F1F5F6]">-14 LUFS</span>, and exports GPU{' '}
+                <span className="font-mono text-[#F1F5F6]">MP4</span> or{' '}
+                <span className="font-mono text-[#F1F5F6]">.FCPXML</span>.
               </p>
             </div>
 
@@ -735,6 +958,13 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                 src={videoObjectUrl}
                 playsInline
                 preload="metadata"
+                onLoadedMetadata={(e) => {
+                  const vw = e.currentTarget.videoWidth;
+                  const vh = e.currentTarget.videoHeight;
+                  if (vw > 0 && vh > 0) {
+                    setVideoDimensions({ width: vw, height: vh });
+                  }
+                }}
                 onClick={handleTogglePlayPause}
                 className="max-h-[340px] sm:max-h-[400px] w-auto max-w-full object-contain cursor-pointer"
               />
@@ -1199,49 +1429,314 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
             )}
           </section>
 
-          {/* Export Bar */}
-          <section className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-[#F1F5F6]">
-                  Export Timeline
-                </span>
+        </div>
+      )}
+
+      {/* Export Studio Panel (Browser GPU MP4/WebM + -14 LUFS Audio Master + .FCPXML) */}
+      {(() => {
+        const hasLoadedVideo = Boolean(videoFile && videoObjectUrl);
+        const hasKeptSegments = timelineStats.keptRanges.length > 0;
+        const activeVoiceLabel =
+          VOICE_POLISH_PRESETS.find((p) => p.id === voicePreset)?.label ?? 'Clean Voice';
+        const isWebmFallback = exportCapabilities?.container === 'webm';
+        const gpuBlockedByBrowser = Boolean(
+          exportCapabilities && !exportCapabilities.canExportVideo
+        );
+        const gpuButtonDisabled =
+          !hasLoadedVideo ||
+          !hasKeptSegments ||
+          isDecodingAudio ||
+          isExportingVideo ||
+          gpuBlockedByBrowser;
+        const secondaryDisabled = !hasLoadedVideo || !hasKeptSegments || isDecodingAudio;
+
+        return (
+          <section
+            data-testid="rough-cut-export-studio"
+            className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-3.5"
+          >
+            {/* Header row */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h4 className="text-xs font-mono uppercase tracking-wider text-[#F28C28]">
+                  Export Studio
+                </h4>
                 <span aria-hidden="true" className="text-[#475569]">
                   ·
                 </span>
-                <span className="text-[11px] font-mono text-[#7D939E]">
-                  MP4 Export (Coming Next · Sprint 3)
+                <span className="text-[11px] font-mono tabular-nums text-[#7DE3ED]">
+                  {exportCapabilities
+                    ? `${exportCapabilities.width}×${exportCapabilities.height} · ${exportCapabilities.container.toUpperCase()} (${exportCapabilities.videoCodec.toUpperCase()} + ${exportCapabilities.audioCodec.toUpperCase()})`
+                    : '100% Local GPU · Zero Upload'}
                 </span>
               </div>
-              {exportFeedback && (
-                <p role="status" className="text-xs text-[#34D399]">
-                  {exportFeedback}
-                </p>
-              )}
+
+              <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#94A3B8]">
+                <AudioLines className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                <span>Voice DSP:</span>
+                <span className="text-[#F1F5F6] font-medium">{activeVoiceLabel}</span>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <label htmlFor="rc-fps-select" className="sr-only">
-                Timeline frame rate
-              </label>
-              <select
-                id="rc-fps-select"
-                aria-label="Timeline frame rate"
-                value={exportFps}
-                onChange={(e) => setExportFps(Number(e.target.value) as SupportedFcpxmlFps)}
-                className="min-h-[44px] md:min-h-0 md:h-9 px-2.5 text-base md:text-xs font-mono text-[#F1F5F6] bg-[#0D1418] border border-white/[0.12] rounded-lg focus:outline-none focus:border-[#2BB3C0] cursor-pointer"
+            {/* Settings Controls Row: Resolution + FPS + -14 LUFS Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+                {/* Resolution Segmented Control */}
+                <div
+                  role="group"
+                  aria-label="Export resolution"
+                  className="inline-flex flex-wrap items-center rounded-lg bg-[#0D1418] border border-white/[0.08] p-1 max-w-full"
+                >
+                  {(
+                    [
+                      { id: '1080p', label: '1080p (IG Ready)' },
+                      { id: '720p', label: '720p (Fast)' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = exportResolution === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        data-testid={`export-resolution-${opt.id}`}
+                        aria-pressed={active}
+                        disabled={isExportingVideo}
+                        onClick={() => setExportResolution(opt.id)}
+                        className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] font-mono rounded-md transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                          active
+                            ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                            : 'text-[#94A3B8] hover:text-[#F1F5F6]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* FPS Segmented Control */}
+                <div
+                  role="group"
+                  aria-label="Timeline frame rate"
+                  className="inline-flex flex-wrap items-center rounded-lg bg-[#0D1418] border border-white/[0.08] p-1 max-w-full"
+                >
+                  {SUPPORTED_FPS_OPTIONS.map((fpsOpt) => {
+                    const active = exportFps === fpsOpt;
+                    return (
+                      <button
+                        key={fpsOpt}
+                        type="button"
+                        data-testid={`export-fps-${fpsOpt}`}
+                        aria-pressed={active}
+                        disabled={isExportingVideo}
+                        onClick={() => setExportFps(fpsOpt)}
+                        className={`min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-7 px-2.5 text-xs md:text-[11px] font-mono tabular-nums rounded-md transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                          active
+                            ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
+                            : 'text-[#94A3B8] hover:text-[#F1F5F6]'
+                        }`}
+                      >
+                        {fpsOpt} fps
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* -14 LUFS Normalization Toggle */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={normalizeTo14Lufs}
+                data-testid="export-lufs-toggle"
+                disabled={isExportingVideo}
+                onClick={() => setNormalizeTo14Lufs((prev) => !prev)}
+                className={`inline-flex items-center justify-between sm:justify-start gap-2.5 min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-lg border text-xs transition-colors cursor-pointer disabled:opacity-60 max-w-full shrink-0 ${
+                  normalizeTo14Lufs
+                    ? 'bg-[#10242A] border-[#2BB3C0]/55 text-[#E2F7FA]'
+                    : 'bg-[#0D1418] border-white/[0.1] text-[#94A3B8]'
+                }`}
               >
-                <option value={24}>24 fps</option>
-                <option value={25}>25 fps</option>
-                <option value={30}>30 fps</option>
-                <option value={60}>60 fps</option>
-              </select>
+                <span className="font-mono tabular-nums truncate">
+                  Master to -14 LUFS (-1.5 dBTP)
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded shrink-0 ${
+                    normalizeTo14Lufs
+                      ? 'bg-[#2BB3C0] text-[#070B0E]'
+                      : 'bg-[#1E293B] text-[#94A3B8]'
+                  }`}
+                >
+                  {normalizeTo14Lufs ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            </div>
+
+            {/* Live Export Progress Strip */}
+            {isExportingVideo && exportProgress && (
+              <div
+                data-testid="rough-cut-export-progress"
+                className="rounded-lg border border-[#2BB3C0]/40 bg-[#0B161B] p-3 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs text-[#E2F7FA] min-w-0">
+                    <Loader2
+                      className="w-3.5 h-3.5 animate-spin text-[#2BB3C0] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{exportProgress.label}</span>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-mono text-xs tabular-nums text-[#7DE3ED]">
+                      {exportProgress.pct}%
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="rough-cut-cancel-export-btn"
+                      onClick={handleCancelVideoExport}
+                      className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs font-medium text-[#FCA5A5] bg-[#1C1013] hover:bg-[#271519] border border-[#EF4444]/40 rounded-md cursor-pointer whitespace-nowrap"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Cancel</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="h-1.5 w-full rounded-full bg-[#060A0D] overflow-hidden">
+                  <div
+                    className="h-full bg-[#F28C28] transition-[width] duration-150"
+                    style={{ width: `${Math.max(2, Math.min(100, exportProgress.pct))}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Legacy / Unsupported WebCodecs Notice */}
+            {gpuBlockedByBrowser && exportCapabilities?.reason && (
+              <p
+                data-testid="rough-cut-gpu-unsupported-note"
+                className="text-xs text-[#FDE68A] bg-[#1B1408] border border-[#F59E0B]/35 rounded-lg px-3 py-2"
+              >
+                {exportCapabilities.reason}
+              </p>
+            )}
+
+            {exportError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-[#EF4444]/40 bg-[#231013] px-3 py-2 text-xs text-[#FCA5A5]"
+              >
+                {exportError}
+              </div>
+            )}
+
+            {exportFeedback && (
+              <p role="status" className="text-xs text-[#34D399] font-mono tabular-nums">
+                {exportFeedback}
+              </p>
+            )}
+
+            {/* Export Ready Receipt */}
+            {exportReceipt && (
+              <div
+                data-testid="rough-cut-export-receipt"
+                className="rounded-lg border border-[#34D399]/40 bg-[#0A1E18] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#6EE7B7]">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Export Ready</span>
+                    <span aria-hidden="true" className="text-[#34D399]/60">
+                      ·
+                    </span>
+                    <span className="font-mono tabular-nums text-[#F1F5F6]">
+                      {exportReceipt.containerLabel} · {exportReceipt.width}×{exportReceipt.height} ·{' '}
+                      {formatBytesCompact(exportReceipt.sizeBytes)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-mono tabular-nums text-[#A7F3D0]">
+                    Audio: {exportReceipt.inputLufs.toFixed(1)} LUFS &rarr;{' '}
+                    {exportReceipt.outputLufs.toFixed(1)} LUFS ({exportReceipt.peakDbTp.toFixed(1)}{' '}
+                    dBTP)
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="rough-cut-download-again-btn"
+                  onClick={() => triggerBlobDownload(exportReceipt.url, exportReceipt.fileName)}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#34D399] hover:bg-[#6EE7B7] rounded-md cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Download Again</span>
+                </button>
+              </div>
+            )}
+
+            {/* Primary GPU CTA + Pro NLE Secondary Actions */}
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                data-testid="rough-cut-export-mp4-btn"
+                disabled={gpuButtonDisabled}
+                title={
+                  isWebmFallback
+                    ? 'AAC AudioEncoder is unavailable on this browser — exporting WebM (VP9 + Opus) locally via WebCodecs.'
+                    : gpuBlockedByBrowser
+                      ? exportCapabilities?.reason
+                      : 'Render hardware-accelerated video + -14 LUFS mastered voice locally via WebCodecs'
+                }
+                onClick={() => void handleExportVideo()}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 md:h-10 px-4 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                {isExportingVideo ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {isExportingVideo
+                    ? 'Rendering GPU Video...'
+                    : isWebmFallback
+                      ? 'Export WebM (GPU)'
+                      : 'Export MP4 (GPU)'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="rough-cut-export-fcpxml-btn"
+                disabled={secondaryDisabled}
+                onClick={handleExportFcpxml}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-10 px-3.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                <span>Export .FCPXML</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="rough-cut-export-wav-btn"
+                disabled={secondaryDisabled || !decodedAudioBuffer || isExportingWav || isExportingVideo}
+                onClick={() => void handleExportMasteredWav()}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-10 px-3.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                {isExportingWav ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                ) : (
+                  <AudioLines className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                )}
+                <span>Export Mastered .WAV</span>
+              </button>
 
               <button
                 type="button"
                 data-testid="rough-cut-copy-sheet-btn"
+                disabled={secondaryDisabled}
                 onClick={() => void handleCopyCutSheet()}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium text-[#CBD5E1] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-10 px-3.5 text-xs font-medium text-[#CBD5E1] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
               >
                 {copiedCutSheet ? (
                   <>
@@ -1251,25 +1746,21 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Copy Cut Sheet (.TXT)</span>
+                    <span>Copy Cut Sheet</span>
                   </>
                 )}
               </button>
-
-              <button
-                type="button"
-                data-testid="rough-cut-export-fcpxml-btn"
-                disabled={timelineStats.keptRanges.length === 0}
-                onClick={handleExportFcpxml}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-4 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-              >
-                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Export .FCPXML (DaVinci / Premiere)</span>
-              </button>
             </div>
+
+            {!hasLoadedVideo && (
+              <p className="text-[11px] text-[#7D939E]">
+                Load a local raw video above to unlock 100% in-browser GPU MP4, Mastered .WAV, and
+                .FCPXML exports.
+              </p>
+            )}
           </section>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Mobile Sheet for Silence Tuning Sliders (<768px) */}
       <MobileSheet
