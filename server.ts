@@ -480,8 +480,14 @@ import {
   normalizeFootageRealityKey,
   normalizeStoryAngleKey,
 } from './server/scriptBriefService.ts';
+import { previewBlueprintInCreatorDna } from './server/blueprintPreviewService.ts';
+import {
+  MAX_ROUGH_CUT_AUDIO_BASE64_BYTES,
+  analyzeRoughCutAudio,
+} from './server/roughCutAnalyzeService.ts';
 import { rankHookBankForBrief } from './server/hookBankRankService.ts';
 import type {
+  BlueprintPromptStructure,
   BriefDynamicQuestion,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
@@ -4948,6 +4954,152 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
     }
   });
 
+  // 3-brief-blueprint-preview. Fast Creator-DNA beat adaptation preview using Vertex AI gemini-3.8-flash (low thinking)
+  app.post(
+    '/api/scripts/blueprint-dna-preview',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res) => {
+      try {
+        const verifiedUserId = String(
+          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+        ).trim();
+        if (!verifiedUserId) {
+          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+        }
+
+        const body =
+          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+            ? (req.body as Record<string, unknown>)
+            : {};
+
+        const blueprintId =
+          typeof body.blueprintId === 'string' ? body.blueprintId.trim().slice(0, 80) : '';
+        if (!blueprintId) {
+          return res.status(400).json({ ok: false, error: 'blueprintId is required.' });
+        }
+
+        const brainIdentity = resolveBrainRequestIdentity(req);
+        const bodyProfileId =
+          typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+        const resolvedProfileId =
+          bodyProfileId && bodyProfileId !== 'default'
+            ? bodyProfileId
+            : brainIdentity.profileId || bodyProfileId || 'default';
+        const creatorDna = buildBrainDnaInputFromRequest(req);
+
+        const result = await previewBlueprintInCreatorDna({
+          userId: verifiedUserId,
+          profileId: resolvedProfileId,
+          blueprintId,
+          creatorDna,
+        });
+
+        return res.json(result);
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err || '');
+        if (/unknown proven blueprintId/i.test(errMsg)) {
+          return res.status(404).json({ ok: false, error: 'Blueprint not found.' });
+        }
+        const { status, message, code } = formatErrorMessage(err);
+        return res.status(status).json({ ok: false, error: message, code, retryable: true });
+      }
+    }
+  );
+
+  // 3-brief-rough-cut-analyze. Aligns compact 16kHz mono WAV audio against active script beats via Vertex AI gemini-3.8-flash (low thinking, 35s timeout)
+  app.post(
+    '/api/scripts/rough-cut-analyze',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res) => {
+      req.setTimeout(45_000);
+      res.setTimeout(45_000);
+      try {
+        const verifiedUserId = String(
+          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+        ).trim();
+        if (!verifiedUserId) {
+          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+        }
+
+        const body =
+          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+            ? (req.body as Record<string, unknown>)
+            : {};
+
+        const rawAudioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
+        if (!rawAudioBase64 || rawAudioBase64.length < 120) {
+          return res.status(400).json({
+            ok: false,
+            error: 'Extracted 16 kHz mono audio payload is required.',
+          });
+        }
+        if (Buffer.byteLength(rawAudioBase64, 'utf8') > MAX_ROUGH_CUT_AUDIO_BASE64_BYTES) {
+          return res.status(413).json({
+            ok: false,
+            error: 'Audio payload exceeds 15 MB limit. Trim clip under ~7 minutes and retry.',
+          });
+        }
+
+        const mimeType =
+          typeof body.mimeType === 'string' && body.mimeType.trim()
+            ? body.mimeType.trim().slice(0, 40)
+            : 'audio/wav';
+        const durationSec = Number(body.durationSec);
+        if (!Number.isFinite(durationSec) || durationSec <= 0) {
+          return res.status(400).json({ ok: false, error: 'Valid positive durationSec is required.' });
+        }
+
+        const scriptTitle =
+          typeof body.scriptTitle === 'string' ? body.scriptTitle.trim().slice(0, 140) : 'Untitled Script';
+
+        const beats = Array.isArray(body.beats)
+          ? (body.beats as Array<Record<string, unknown>>).slice(0, 24).map((b, idx) => ({
+              index: Number.isFinite(Number(b?.index)) ? Math.round(Number(b.index)) : idx + 1,
+              label: typeof b?.label === 'string' ? b.label : `Beat ${idx + 1}`,
+              spokenText: typeof b?.spokenText === 'string' ? b.spokenText : '',
+            }))
+          : [];
+
+        const existingSilences = Array.isArray(body.existingSilences)
+          ? (body.existingSilences as Array<Record<string, unknown>>)
+              .slice(0, 80)
+              .map((s) => ({
+                startSec: Number(s?.startSec) || 0,
+                endSec: Number(s?.endSec) || 0,
+              }))
+              .filter((s) => s.endSec > s.startSec)
+          : [];
+
+        const result = await analyzeRoughCutAudio({
+          audioBase64: rawAudioBase64,
+          mimeType,
+          durationSec,
+          scriptTitle,
+          beats,
+          existingSilences,
+        });
+
+        return res.json(result);
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err || '');
+        if (/PAYLOAD_TOO_LARGE/i.test(errMsg)) {
+          return res.status(413).json({ ok: false, error: 'Extracted audio exceeds 15 MB limit.' });
+        }
+        if (/INVALID_AUDIO_PAYLOAD/i.test(errMsg)) {
+          return res.status(400).json({ ok: false, error: 'Extracted mono audio is invalid.' });
+        }
+        return res.json({
+          ok: false,
+          segments: [],
+          bestTakeSummary: '',
+          missingBeats: [],
+          error: 'AI alignment failed — local silence cuts remain ready.',
+          fallbackToLocalSilence: true,
+        });
+      }
+    }
+  );
+
   // 3-brief-b. Generate validated DNA-adapted script from Interactive Creative Brief answers
   app.post('/api/scripts/generate-from-brief', async (req: AuthRequest, res) => {
     // Long-form 60s–90s multi-beat scripts on Vertex AI require a generous HTTP socket budget
@@ -5070,6 +5222,24 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
           ? body.mustIncludeLine.trim().slice(0, 320)
           : undefined;
 
+      const blueprintId =
+        typeof body.blueprintId === 'string' && body.blueprintId.trim()
+          ? body.blueprintId.trim().slice(0, 80)
+          : undefined;
+      const rawBpStruct =
+        body.blueprintStructure &&
+        typeof body.blueprintStructure === 'object' &&
+        !Array.isArray(body.blueprintStructure)
+          ? (body.blueprintStructure as BlueprintPromptStructure)
+          : null;
+      const blueprintStructure =
+        rawBpStruct &&
+        typeof rawBpStruct.blueprintId === 'string' &&
+        Array.isArray(rawBpStruct.beats) &&
+        rawBpStruct.beats.length > 0
+          ? rawBpStruct
+          : null;
+
       const brainIdentity = resolveBrainRequestIdentity(req);
       const resolvedProfileId =
         profileId && profileId !== 'default'
@@ -5083,6 +5253,8 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         mode: rawMode as ScriptBriefMode,
         referenceReel,
         referenceBlueprint,
+        blueprintId,
+        blueprintStructure,
         answers,
         hookSelectionMode,
         selectedHookBankItem,

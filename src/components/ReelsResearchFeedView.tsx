@@ -62,13 +62,16 @@ import {
   canAutoTriggerSearchLoadMore,
   extractRecentCreatorHandles,
   filterReelsBySearchInput,
+  buildBatchEnterDelayMap,
   formatSearchSourceBannerText,
   getVideoRadarGridClass,
   mergeDeduplicatedReels,
   parseNumericMinViews,
+  resolveBatchEmptyReason,
   shouldAutoPausePlayingCard,
   shouldRenderVideoRadarSkeletons,
   toSearchApiSortParam,
+  type VideoRadarEmptyReason,
   type VideoRadarMode,
 } from '../utils/videoRadarStateUtils';
 import {
@@ -359,6 +362,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const [keywordInput, setKeywordInput] = useState<string>('');
   const [debouncedKeyword, setDebouncedKeyword] = useState<string>('');
   const [filterEmptyReason, setFilterEmptyReason] = useState<string | null>(null);
+  const [emptyReason, setEmptyReason] = useState<VideoRadarEmptyReason | null>(null);
+  const [batchEnterDelays, setBatchEnterDelays] = useState<Record<string, number>>({});
   const [showFiltersPanel, setShowFiltersPanel] = useState(false);
 
   // Unified VideoRadar mode & Universal Search state
@@ -531,6 +536,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const lastHandledFreshResetNonceRef = useRef<number>(freshResetNonce);
   const pendingFreshForcePullRef = useRef<boolean>(false);
   const pendingScrollTopAfterApplyRef = useRef<boolean>(false);
+  const batchPollAbortRef = useRef<AbortController | null>(null);
+  const batchPollTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setActiveTab(initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all');
@@ -542,6 +549,23 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       scoutingPollTimerRef.current = null;
     }
   }, []);
+
+  const clearBatchPoll = useCallback(() => {
+    if (batchPollTimerRef.current !== null) {
+      window.clearTimeout(batchPollTimerRef.current);
+      batchPollTimerRef.current = null;
+    }
+    if (batchPollAbortRef.current) {
+      batchPollAbortRef.current.abort();
+      batchPollAbortRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearBatchPoll();
+    };
+  }, [clearBatchPoll]);
 
   const resetAutoScrollGuard = useCallback(() => {
     clearScoutingPollTimer();
@@ -1573,14 +1597,23 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             newReels,
             15
           );
+          const existingCodes = new Set(reelsRef.current.map((r) => r.shortcode));
+          const brandNewCodes = merged
+            .filter((r) => !existingCodes.has(r.shortcode))
+            .map((r) => r.shortcode);
           reelsRef.current = merged;
           setReels(merged);
+          if (brandNewCodes.length > 0) {
+            setBatchEnterDelays(buildBatchEnterDelayMap(brandNewCodes));
+          }
           setNewShortcodes((prev) => {
             const next = { ...prev };
             for (const r of newReels) next[r.shortcode] = true;
             return next;
           });
           if (actuallyAdded > 0) {
+            setEmptyReason(null);
+            setFilterEmptyReason(null);
             consecutiveEmptyLiveRef.current = 0;
             consecutiveEmptyLoadMoreRef.current = 0;
             setNextDbOffset((prev) => prev + actuallyAdded);
@@ -1758,6 +1791,19 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 ? data.composition.filterEmptyReason.trim()
                 : null;
           setFilterEmptyReason(loadedReels.length === 0 ? nextFilterEmptyReason : null);
+          setEmptyReason(
+            loadedReels.length === 0
+              ? resolveBatchEmptyReason(
+                  data as Record<string, unknown>,
+                  hasNonDefaultVideoRadarFilters(liveFilterSnapshot, canonicalProfileNiche)
+                )
+              : null
+          );
+          setBatchEnterDelays(
+            loadedReels.length > 0
+              ? buildBatchEnterDelayMap(loadedReels.map((r) => r.shortcode))
+              : {}
+          );
           lastCompletedFeedRef.current = { key: requestKey, at: Date.now() };
 
           let nextBadges: Record<string, boolean> = {};
@@ -3253,11 +3299,15 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       loadMoreAbortControllerRef.current?.abort();
       searchAbortControllerRef.current?.abort();
       prefetchControllerRef.current?.abortAndReset('');
+      clearBatchPoll();
       feedRequestIdRef.current += 1;
       inFlightFeedRef.current = null;
       lastCompletedFeedRef.current = null;
       isLoadingMoreRef.current = false;
       setIsLoadingMore(false);
+      setEmptyReason(null);
+      setFilterEmptyReason(null);
+      setBatchEnterDelays({});
       setPlayingReelId(null);
       searchOriginRef.current = 'universal';
       pendingSearchFetchOptsRef.current = null;
@@ -3377,6 +3427,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       feedAbortControllerRef.current?.abort();
       loadMoreAbortControllerRef.current?.abort();
       prefetchControllerRef.current?.abortAndReset('');
+      clearBatchPoll();
       feedRequestIdRef.current += 1;
       inFlightFeedRef.current = null;
       lastCompletedFeedRef.current = null;
@@ -3389,9 +3440,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setReels([]);
       setLoadedBatches([]);
       setNewShortcodes({});
+      setBatchEnterDelays({});
       setLiveFetchError(null);
       setFeedError(null);
       setFilterEmptyReason(null);
+      setEmptyReason(null);
       setIsLoadingInitial(true);
       setLivePage(2);
       setCanFetchMoreLive(activeTab !== 'vault');
@@ -4351,6 +4404,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const handleResetFilters = () => {
     const defaults = createDefaultVideoRadarFilterSnapshot(canonicalProfileNiche);
     scopeCoordinatorRef.current.invalidateAll();
+    clearBatchPoll();
     feedAbortControllerRef.current?.abort();
     loadMoreAbortControllerRef.current?.abort();
     prefetchControllerRef.current?.abortAndReset('');
@@ -4361,6 +4415,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     setReels([]);
     setLoadedBatches([]);
     setFilterEmptyReason(null);
+    setEmptyReason(null);
+    setBatchEnterDelays({});
     setIsLoadingInitial(true);
     activeScopeRef.current = defaults.radarScope;
     setRadarScope(defaults.radarScope);
@@ -4554,6 +4610,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   );
 
   const handleBatchNewVideos = async () => {
+    if (isBatchingMore) return;
     const batchScope = radarScope;
     const batchReqId = feedRequestIdRef.current;
     const effectiveNiche =
@@ -4564,43 +4621,76 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       savedTopics[0]?.label ||
       'Creator Growth & Storytelling';
 
+    clearBatchPoll();
+    const pollController = new AbortController();
+    batchPollAbortRef.current = pollController;
+
     setIsBatchingMore(true);
     setLiveFetchError(null);
+    setFilterEmptyReason(null);
+    setEmptyReason(null);
+    resetAutoScrollGuard();
     consecutiveEmptyLiveRef.current = 0;
+
     try {
-      const parsedMinViews = minViews.trim() ? Number(minViews.trim()) : 0;
-      const effectiveMinViews =
-        Number.isFinite(parsedMinViews) && parsedMinViews >= 0 ? parsedMinViews : 25_000;
+      await flushSeenVideoIds().catch(() => undefined);
+      await resetRadarSessionQueueKey(activeQueueKeyRef.current, {
+        profileId: activeProfileId || 'default',
+      }).catch(() => undefined);
+
+      if (
+        pollController.signal.aborted ||
+        feedRequestIdRef.current !== batchReqId ||
+        activeScopeRef.current !== batchScope
+      ) {
+        return;
+      }
+
+      const effectiveMinViews = parseNumericMinViews(minViews);
       const excludeShortcodes = normalizeExcludeVideoIds(
         [...readClientSeenVideoIds(userId), ...reelsRef.current.map((r) => r.shortcode)],
         VIDEO_RADAR_SEEN_MAX_IDS
       );
+      const excludeHandles = extractRecentCreatorHandles(reelsRef.current, 15);
+      const requestBody = {
+        scope: batchScope,
+        format: selectedFormat,
+        profileId: activeProfileId || 'default',
+        nicheSignature: activeNicheSignature || undefined,
+        nicheLabel: effectiveNiche,
+        nicheKey: normalizeNicheKey(effectiveNiche),
+        primaryNiche: canonicalProfileNiche || effectiveNiche,
+        secondaryNiches:
+          normalizedSecondaryNiches.length > 0 ? normalizedSecondaryNiches : undefined,
+        targetAudience: normalizedTargetAudience || undefined,
+        dnaKeywords:
+          canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
+        batchSize: 12,
+        minViews: effectiveMinViews,
+        postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
+        keyword: debouncedKeyword || undefined,
+        sort: sortBy,
+        excludeIds: excludeShortcodes,
+        excludeShortcodes,
+        excludeHandles,
+        sessionSeed,
+        manualTrigger: true,
+        forceFresh: true,
+        bypassSearchCooldown: true,
+        freshPull: true,
+        deferSeenTracking: true,
+        language: effectiveTargetLanguage,
+      };
+
       const res = await aiFetch('/api/reels/batch-more', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          scope: batchScope,
-          format: selectedFormat,
-          profileId: activeProfileId || 'default',
-          nicheSignature: activeNicheSignature || undefined,
-          nicheLabel: effectiveNiche,
-          nicheKey: normalizeNicheKey(effectiveNiche),
-          primaryNiche: canonicalProfileNiche || effectiveNiche,
-          secondaryNiches:
-            normalizedSecondaryNiches.length > 0 ? normalizedSecondaryNiches : undefined,
-          targetAudience: normalizedTargetAudience || undefined,
-          dnaKeywords:
-            canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
-          batchSize: 10,
-          minViews: effectiveMinViews,
-          excludeIds: excludeShortcodes,
-          excludeShortcodes,
-          freshPull: true,
-          language: effectiveTargetLanguage,
-        }),
+        signal: pollController.signal,
+        body: JSON.stringify(requestBody),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (
+        pollController.signal.aborted ||
         feedRequestIdRef.current !== batchReqId ||
         activeScopeRef.current !== batchScope
       ) {
@@ -4616,87 +4706,199 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           res.status === 429 ||
           Boolean(data.rateLimited) ||
           data.code === 'ALL_SCRAPECREATORS_KEYS_RATE_LIMITED';
+        const msg =
+          (typeof data.error === 'string' && data.error) ||
+          (isExhausted
+            ? 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
+            : isRateLimited
+              ? 'All ScrapeCreators API keys are temporarily rate limited. Wait a moment and click Batch New.'
+              : 'Could not batch fresh viral Reels.');
         if (isExhausted || isRateLimited) {
-          const msg =
-            data.error ||
-            (isExhausted
-              ? 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
-              : 'All ScrapeCreators API keys are temporarily rate limited. Wait a moment and click Try Fresh Pull.');
           setLiveFetchError({
             kind: isExhausted ? 'exhausted' : 'rate_limited',
             message: msg,
           });
           setCanFetchMoreLive(false);
         }
-        throw new Error(data.error || 'Could not batch fresh viral Reels.');
+        setEmptyReason('upstream_error');
+        setFilterEmptyReason(msg);
+        throw new Error(msg);
       }
-      const newReels = Array.isArray(data.reels) ? (data.reels as GlobalReelItem[]) : [];
+
+      let lastPayload: Record<string, unknown> = data;
+      let newReels = Array.isArray(data.reels) ? (data.reels as GlobalReelItem[]) : [];
+
+      const responseExhaustedKeys = Boolean(data.keysExhausted || data.keyExhausted);
+      const responseRateLimited = Boolean(data.rateLimited);
+
+      // If background scouting started cleanly after 0 immediate hits, perform up to 3 short polls (3.5s)
+      if (
+        newReels.length === 0 &&
+        Boolean(data.scoutingInProgress) &&
+        !responseExhaustedKeys &&
+        !responseRateLimited
+      ) {
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+          await new Promise<void>((resolve) => {
+            if (pollController.signal.aborted) {
+              resolve();
+              return;
+            }
+            const timerId = window.setTimeout(() => {
+              batchPollTimerRef.current = null;
+              resolve();
+            }, 3_500);
+            batchPollTimerRef.current = timerId;
+            pollController.signal.addEventListener(
+              'abort',
+              () => {
+                window.clearTimeout(timerId);
+                batchPollTimerRef.current = null;
+                resolve();
+              },
+              { once: true }
+            );
+          });
+
+          if (
+            pollController.signal.aborted ||
+            feedRequestIdRef.current !== batchReqId ||
+            activeScopeRef.current !== batchScope
+          ) {
+            return;
+          }
+
+          const pollRes = await aiFetch('/api/reels/feed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: pollController.signal,
+            body: JSON.stringify({
+              ...requestBody,
+              page: 1,
+              manualTrigger: false,
+              forceFresh: false,
+              bypassSearchCooldown: false,
+              freshPull: false,
+            }),
+          });
+          if (!pollRes.ok) break;
+          const pollData = (await pollRes.json().catch(() => ({}))) as Record<string, unknown>;
+          if (
+            pollController.signal.aborted ||
+            feedRequestIdRef.current !== batchReqId ||
+            activeScopeRef.current !== batchScope
+          ) {
+            return;
+          }
+          lastPayload = pollData;
+          const polled = Array.isArray(pollData.reels)
+            ? (pollData.reels as GlobalReelItem[])
+            : [];
+          if (polled.length > 0) {
+            newReels = polled;
+            break;
+          }
+          if (!pollData.scoutingInProgress || pollData.keysExhausted || pollData.rateLimited) {
+            break;
+          }
+        }
+      }
+
       const existingTopic = savedTopics.find((t) => t.key === normalizeNicheKey(effectiveNiche));
       const nextBatchCount =
-        typeof data.totalBatches === 'number'
-          ? data.totalBatches
+        typeof lastPayload.totalBatches === 'number'
+          ? lastPayload.totalBatches
           : (existingTopic?.batches || 0) + 1;
       upsertSavedTopic(effectiveNiche, {
         batches: nextBatchCount,
-        usedQueries: Array.isArray(data.usedQueries)
-          ? (data.usedQueries as string[])
+        usedQueries: Array.isArray(lastPayload.usedQueries)
+          ? (lastPayload.usedQueries as string[])
           : existingTopic?.usedQueries,
       });
+
+      const finalExhaustedKeys = Boolean(lastPayload.keysExhausted || lastPayload.keyExhausted);
+      const finalRateLimited = Boolean(lastPayload.rateLimited);
 
       if (newReels.length > 0) {
         const seen = new Set(reelsRef.current.map((r) => r.shortcode));
         const fresh = newReels.filter((r) => !seen.has(r.shortcode));
-        if (fresh.length > 0) {
-          const freshCodes = fresh.map((r) => r.shortcode);
-          recordClientSeenVideoIds(userId, freshCodes);
-          queueSeenVideoIds(freshCodes);
-          const merged = [...fresh, ...reelsRef.current];
-          reelsRef.current = merged;
-          setReels(merged);
-          setNewShortcodes((prev) => {
-            const next = { ...prev };
-            for (const r of fresh) next[r.shortcode] = true;
-            return next;
-          });
-          scopeCoordinatorRef.current.saveBucketSnapshot(batchScope, {
-            reels: merged,
-            hasLoaded: true,
-            loadedAt: Date.now(),
-          });
-        }
+        const itemsToRender = fresh.length > 0 ? fresh : newReels;
+        const freshCodes = itemsToRender.map((r) => r.shortcode);
+        const merged =
+          fresh.length > 0
+            ? [...fresh, ...reelsRef.current]
+            : reelsRef.current.length === 0
+              ? [...newReels]
+              : reelsRef.current;
+
+        reelsRef.current = merged;
+        setReels(merged);
+        setBatchEnterDelays(buildBatchEnterDelayMap(freshCodes));
+        setNewShortcodes((prev) => {
+          const next = { ...prev };
+          for (const code of freshCodes) next[code] = true;
+          return next;
+        });
+        setEmptyReason(null);
+        setFilterEmptyReason(null);
+        appendRadarSessionQueueItems(activeQueueKeyRef.current, itemsToRender, {
+          hasMore: typeof lastPayload.hasMore === 'boolean' ? lastPayload.hasMore : true,
+          nextPage:
+            typeof lastPayload.nextPage === 'number' ? lastPayload.nextPage : undefined,
+        });
+        scopeCoordinatorRef.current.saveBucketSnapshot(batchScope, {
+          reels: merged,
+          hasLoaded: true,
+          loadedAt: Date.now(),
+        });
+      } else {
+        const nextFilterEmpty =
+          typeof lastPayload.filterEmptyReason === 'string' && lastPayload.filterEmptyReason.trim()
+            ? lastPayload.filterEmptyReason.trim()
+            : null;
+        setFilterEmptyReason(nextFilterEmpty);
+        setEmptyReason(
+          resolveBatchEmptyReason(
+            lastPayload,
+            hasNonDefaultVideoRadarFilters(liveFilterSnapshot, canonicalProfileNiche)
+          )
+        );
       }
 
-      const responseExhaustedKeys = Boolean(data.keysExhausted || data.keyExhausted);
-      const responseRateLimited = Boolean(data.rateLimited);
-      if (responseExhaustedKeys || responseRateLimited) {
+      if (finalExhaustedKeys || finalRateLimited) {
         setLiveFetchError({
-          kind: responseExhaustedKeys ? 'exhausted' : 'rate_limited',
+          kind: finalExhaustedKeys ? 'exhausted' : 'rate_limited',
           message:
-            data.keyError ||
-            (responseExhaustedKeys
+            (typeof lastPayload.keyError === 'string' && lastPayload.keyError) ||
+            (finalExhaustedKeys
               ? 'All ScrapeCreators API keys are currently exhausted. Add or top up a key in Doppler.'
-              : 'All ScrapeCreators API keys are temporarily rate limited. Wait a moment and click Try Fresh Pull.'),
+              : 'All ScrapeCreators API keys are temporarily rate limited. Wait a moment and click Batch New.'),
         });
         setCanFetchMoreLive(false);
       } else {
         const serverHasMore =
-          typeof data.hasMore === 'boolean' ? data.hasMore : !data.exhausted;
+          typeof lastPayload.hasMore === 'boolean'
+            ? lastPayload.hasMore
+            : !lastPayload.exhausted;
         setCanFetchMoreLive(serverHasMore);
       }
 
-      if (newReels.length === 0 && !responseExhaustedKeys && !responseRateLimited) {
-        await fetchFeed({ silent: true });
-      }
       showToast(
         newReels.length > 0
-          ? `Batched ${newReels.length} high-view Reels (${formatCompactMetric(effectiveMinViews)}+) for "${effectiveNiche}".`
-          : responseExhaustedKeys
+          ? `Batched ${newReels.length} fresh Reels for "${effectiveNiche}".`
+          : finalExhaustedKeys
             ? 'All ScrapeCreators API keys are currently exhausted.'
-            : `Checked "${effectiveNiche}" batch — feed is up to date.`
+            : typeof lastPayload.filterEmptyReason === 'string' && lastPayload.filterEmptyReason.trim()
+              ? lastPayload.filterEmptyReason.trim()
+              : `No additional unseen Reels found right now for "${effectiveNiche}".`
       );
     } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
       showToast(err instanceof Error ? err.message : 'Batch discovery failed.');
     } finally {
+      if (batchPollAbortRef.current === pollController) {
+        batchPollAbortRef.current = null;
+      }
       setIsBatchingMore(false);
     }
   };
@@ -6233,44 +6435,58 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         ) : filteredReels.length === 0 ? (
           <div
             data-testid="videoradar-filter-empty-state"
-            className="rounded-[10px] border border-dashed border-[#222B35] bg-[#13181E] p-10 text-center"
+            className="rounded-[10px] border border-dashed border-[#222B35] bg-[#13181E] p-8 sm:p-10 text-center"
           >
             <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#222B35] bg-[#0B0E11] text-[#8D99A6]">
-              <Film className="h-5 w-5" />
+              {isBatchingMore ? (
+                <Loader2 className="h-5 w-5 animate-spin text-[#E89D3C]" />
+              ) : (
+                <Film className="h-5 w-5" />
+              )}
             </div>
             <h3 className="mt-4 text-[15px] font-semibold text-[#F3F5F7]">
-              {isSearchActive && matchedCreators.length > 0
-                ? `${matchedCreators.length} creator ${matchedCreators.length === 1 ? 'profile' : 'profiles'} matched above`
-                : isSearchActive
-                  ? `No matching Reels found for "${activeSearchQuery}"`
-                  : universalQuery.trim()
-                    ? `No loaded Reels match "${universalQuery.trim()}"`
-                    : activeTab === 'vault'
-                      ? 'Your Vault is empty'
-                      : activeTab === 'tracked'
-                        ? 'No tracked channels yet'
-                        : filterEmptyReason
-                          ? 'Scouting more matching Reels'
-                          : hasActiveFilters
+              {isBatchingMore
+                ? 'Scouting fresh niche videos...'
+                : isSearchActive && matchedCreators.length > 0
+                  ? `${matchedCreators.length} creator ${matchedCreators.length === 1 ? 'profile' : 'profiles'} matched above`
+                  : isSearchActive
+                    ? `No matching Reels found for "${activeSearchQuery}"`
+                    : universalQuery.trim()
+                      ? `No loaded Reels match "${universalQuery.trim()}"`
+                      : activeTab === 'vault'
+                        ? 'Your Vault is empty'
+                        : activeTab === 'tracked'
+                          ? 'No tracked channels yet'
+                          : emptyReason === 'filters_too_strict' || hasActiveFilters
                             ? 'No Reels match those filters'
-                            : 'Start building your Reels research feed'}
+                            : emptyReason === 'upstream_error'
+                              ? 'Live discovery temporarily unavailable'
+                              : emptyReason === 'scout_exhausted'
+                                ? 'No unseen Reels available right now'
+                                : filterEmptyReason
+                                  ? 'Scouting more matching Reels'
+                                  : 'Start building your Reels research feed'}
             </h3>
             <p className="mt-1.5 mx-auto max-w-md text-[13px] text-[#8D99A6]">
-              {isSearchActive && matchedCreators.length > 0
-                ? 'Click Preview Reels on any creator card above to load their Instagram Reels, or pull more live results.'
-                : isSearchActive
-                  ? 'Try pulling fresh results from Instagram, searching a broader keyword, or clearing search.'
-                  : universalQuery.trim()
-                    ? 'Press Enter or click Search Live Instagram below to search the full library and live creators.'
-                    : activeTab === 'vault'
-                      ? 'Save standout Reels from VideoRadar, paste an Instagram Reel link, or sync DMs from @youtumaxapp.'
-                      : activeTab === 'tracked'
-                        ? 'Track any public Instagram creator to automatically score every Reel against their channel median.'
-                        : filterEmptyReason
-                          ? filterEmptyReason
-                          : hasActiveFilters
-                            ? 'Try lowering the Minimum Views threshold, switching to All Formats, or resetting filters.'
-                            : 'Click Batch New Videos, add a new niche topic, or paste a single Reel URL.'}
+              {isBatchingMore
+                ? 'Searching verified creators and high-performing reels in your niche...'
+                : isSearchActive && matchedCreators.length > 0
+                  ? 'Click Preview Reels on any creator card above to load their Instagram Reels, or pull more live results.'
+                  : isSearchActive
+                    ? 'Try pulling fresh results from Instagram, searching a broader keyword, or clearing search.'
+                    : universalQuery.trim()
+                      ? 'Press Enter or click Search Live Instagram below to search the full library and live creators.'
+                      : activeTab === 'vault'
+                        ? 'Save standout Reels from VideoRadar, paste an Instagram Reel link, or sync DMs from @youtumaxapp.'
+                        : activeTab === 'tracked'
+                          ? 'Track any public Instagram creator to automatically score every Reel against their channel median.'
+                          : filterEmptyReason
+                            ? filterEmptyReason
+                            : emptyReason === 'filters_too_strict' || hasActiveFilters
+                              ? 'Your current Minimum Views, Format, or search filters are too narrow for the unseen pool. Reset filters or try Adjacent Craft.'
+                              : emptyReason === 'upstream_error'
+                                ? 'Live search hit a temporary limit or error. Retry batching or switch to Adjacent Craft.'
+                                : 'Click Batch New Videos, switch to Adjacent Craft, or paste a single Reel URL.'}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               {universalQuery.trim() && !isSearchActive && (
@@ -6278,7 +6494,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   type="button"
                   onClick={() => submitUniversalSearch(universalQuery, universalScope, { live: true })}
                   disabled={isLoadingInitial}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                 >
                   <Search className="h-3.5 w-3.5" />
                   Search &ldquo;{universalQuery.trim()}&rdquo;
@@ -6298,7 +6514,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     })
                   }
                   disabled={isLoadingInitial}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                 >
                   <Search className="h-3.5 w-3.5" />
                   Pull More
@@ -6309,7 +6525,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   type="button"
                   data-testid="videoradar-empty-clear-search-btn"
                   onClick={handleExitSearchMode}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#123138] border border-[#1D4D57] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#123138] border border-[#1D4D57] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Clear Search
@@ -6319,7 +6535,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleFormatChange('all')}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
                   All Formats
                 </button>
@@ -6328,29 +6544,53 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleMinViewsChange('')}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
                   Show All Views
                 </button>
               )}
-              {hasActiveFilters && (
+              {(hasActiveFilters || emptyReason === 'filters_too_strict') && (
                 <button
                   type="button"
+                  data-testid="videoradar-empty-reset-filters-btn"
                   onClick={handleResetFilters}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Reset filters
+                  Reset Filters
                 </button>
               )}
               {!isSearchActive && activeTab === 'all' && (
                 <button
                   type="button"
+                  data-testid="videoradar-empty-batch-new-btn"
+                  disabled={isBatchingMore}
                   onClick={() => void handleBatchNewVideos()}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 disabled:opacity-60 cursor-pointer"
                 >
-                  <Compass className="h-3.5 w-3.5" />
-                  Batch New Videos
+                  {isBatchingMore ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Compass className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {isBatchingMore
+                      ? 'Scouting...'
+                      : emptyReason === 'upstream_error'
+                        ? 'Retry Batch'
+                        : 'Batch New Videos'}
+                  </span>
+                </button>
+              )}
+              {!isSearchActive && activeTab === 'all' && radarScope === 'my_niche' && (
+                <button
+                  type="button"
+                  data-testid="videoradar-empty-adjacent-btn"
+                  onClick={() => handleRadarScopeChange('adjacent_craft')}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#123138] border border-[#1D4D57] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#E89D3C]" />
+                  Try Adjacent Craft
                 </button>
               )}
               {activeTab === 'tracked' && (
@@ -6358,7 +6598,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   type="button"
                   data-testid="tracked-empty-add-channel-btn"
                   onClick={() => setShowTrackChannelModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   + Track Channel
@@ -6368,7 +6608,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddUrlModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#1D4D57] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#1D4D57] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
                   <Link2 className="h-3.5 w-3.5" />
                   + Add URL
@@ -6396,12 +6636,18 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   const creator = creatorsByHandle.get(handleLower);
                   const isTracked =
                     trackedHandlesSet.has(handleLower) || Boolean(creator?.is_tracked);
+                  const hasEnterDelay = Object.prototype.hasOwnProperty.call(
+                    batchEnterDelays,
+                    reel.shortcode
+                  );
 
                   return (
                     <VideoRadarCard
                       key={reel.shortcode}
                       reel={reel}
                       cardIndex={slidingWindow.startIndex + localIdx}
+                      animateEntrance={hasEnterDelay}
+                      enterDelayMs={hasEnterDelay ? batchEnterDelays[reel.shortcode] : 0}
                       isTracked={isTracked}
                       isAddedToBoard={Boolean(addedToBoardCodes[reel.shortcode])}
                       isNew={Boolean(newShortcodes[reel.shortcode])}

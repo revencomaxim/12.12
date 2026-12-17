@@ -1,7 +1,7 @@
 import type { ScriptBlueprint, TimelineBeat } from '../types/script';
 import type { ScriptCreativeBrief } from '../types/scriptBrief';
 
-export type DesktopScriptCanvasMode = 'spoken' | 'two_column' | 'teleprompter';
+export type DesktopScriptCanvasMode = 'spoken' | 'two_column' | 'teleprompter' | 'rough_cut';
 export type DesktopInspectorTab = 'brief' | 'shoot' | 'caption' | 'edit' | 'results';
 
 export interface QuickRewritePreset {

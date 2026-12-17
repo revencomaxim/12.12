@@ -194,6 +194,67 @@ export interface BriefQuestionsResponse {
   fallbackUsed?: boolean;
 }
 
+export interface BlueprintPromptBeat {
+  index: number;
+  label: string;
+  timeRange: string;
+  durationPct: number;
+  purpose: string;
+  visualDirection: string;
+  audioCue: string;
+}
+
+export interface BlueprintPromptStructure {
+  blueprintId: string;
+  name: string;
+  idealFormat: string;
+  durationSec: BriefDurationSec;
+  retentionHookMechanic: string;
+  whyItWorks: string;
+  beats: BlueprintPromptBeat[];
+}
+
+export interface BlueprintDnaPreviewBeat {
+  index: number;
+  label: string;
+  spokenLine: string;
+  visualShot: string;
+}
+
+export interface BlueprintDnaPreviewResponse {
+  ok: boolean;
+  blueprintId: string;
+  topicExample: string;
+  whyItFitsYourDna: string;
+  ideaSparks: string[];
+  hookSparks: string[];
+  adaptedBeats: BlueprintDnaPreviewBeat[];
+  cached?: boolean;
+  usedFallback?: boolean;
+  latencyMs?: number;
+}
+
+export interface BlueprintReferenceClipExample {
+  shortcode: string;
+  handle: string;
+  title: string;
+  captionSnippet: string;
+  views: number;
+  outlierScore: number | null;
+  videoFormat: string | null;
+  durationSec: number | null;
+  thumbUrl: string;
+  videoUrl: string;
+  permalink: string;
+}
+
+export interface BlueprintExamplesResponse {
+  ok: boolean;
+  blueprintId: string;
+  clips: BlueprintReferenceClipExample[];
+  hasClips: boolean;
+}
+
 export interface ScriptCreativeBrief {
   mode: ScriptBriefMode;
   referenceReel?: {
@@ -207,6 +268,12 @@ export interface ScriptCreativeBrief {
     thumbnailUrl?: string;
   } | null;
   referenceBlueprint?: BriefReferenceBlueprint | null;
+  blueprintId?: string;
+  blueprintName?: string;
+  blueprintStructure?: BlueprintPromptStructure | null;
+  preloadedIdeaSparks?: string[];
+  preloadedHookSparks?: string[];
+  whyItFitsYourDna?: string | null;
   answers: Record<string, string | string[]>;
   hookSelectionMode?: HookSelectionMode;
   selectedHookBankItem?: SelectedHookBankItem | null;

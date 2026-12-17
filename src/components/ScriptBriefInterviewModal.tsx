@@ -27,6 +27,7 @@ import {
 import { OverlayPortal } from './OverlayPortal';
 import { BriefHookBankPickerModal } from './BriefHookBankPickerModal';
 import type {
+  BlueprintPromptStructure,
   BriefDnaSnapshot,
   BriefDurationSec,
   BriefDynamicQuestion,
@@ -96,6 +97,12 @@ export interface ScriptBriefInterviewModalProps {
     targetDurationSec?: BriefDurationSec;
     shootStyle?: string;
     referenceBlueprint?: BriefReferenceBlueprint | null;
+    blueprintId?: string;
+    blueprintName?: string;
+    blueprintStructure?: BlueprintPromptStructure | null;
+    preloadedIdeaSparks?: string[];
+    preloadedHookSparks?: string[];
+    whyItFitsYourDna?: string | null;
     hookSelectionMode?: HookSelectionMode;
     selectedHookBankItem?: SelectedHookBankItem | null;
     additionalQuestions?: BriefDynamicQuestion[];
@@ -258,6 +265,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const [isVaultDnaStale, setIsVaultDnaStale] = useState(false);
   const [isRefreshingVaultDna, setIsRefreshingVaultDna] = useState(false);
   const [isAwaitingVaultBackground, setIsAwaitingVaultBackground] = useState(false);
+  const [activeBlueprintId, setActiveBlueprintId] = useState<string | undefined>(undefined);
+  const [activeBlueprintName, setActiveBlueprintName] = useState<string | undefined>(undefined);
+  const [activeBlueprintStructure, setActiveBlueprintStructure] =
+    useState<BlueprintPromptStructure | null>(null);
+  const [preloadedHookSparks, setPreloadedHookSparks] = useState<string[]>([]);
+  const [blueprintDnaFitNote, setBlueprintDnaFitNote] = useState<string | null>(null);
+  const [showProvenBlueprintBeats, setShowProvenBlueprintBeats] = useState(false);
 
   const questionsAbortRef = useRef<AbortController | null>(null);
   const sparksAbortRef = useRef<AbortController | null>(null);
@@ -286,10 +300,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   latestBlueprintRef.current = referenceBlueprint;
 
   const referenceKey =
-    referenceReel?.shortcode || referenceReel?.id || referenceReel?.url || '';
+    referenceReel?.shortcode ||
+    referenceReel?.id ||
+    referenceReel?.url ||
+    initialBrief?.blueprintId ||
+    '';
   const initialBriefAnswersKey = useMemo(
-    () => JSON.stringify(initialBrief?.answers || null),
-    [initialBrief?.answers]
+    () => JSON.stringify({ answers: initialBrief?.answers || null, blueprintId: initialBrief?.blueprintId || null }),
+    [initialBrief?.answers, initialBrief?.blueprintId]
   );
 
   const resolveLiveCreatorDnaPayload = useCallback(() => {
@@ -385,10 +403,21 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           );
         }
 
-        setQuestions(payload.questions);
-        recordShownSparkAngles(profileId, collectSparkOptionsFromQuestions(payload.questions));
+        const mergedQuestions =
+          Array.isArray(activeInitBrief?.preloadedIdeaSparks) &&
+          activeInitBrief.preloadedIdeaSparks.length > 0
+            ? payload.questions.map((q) => {
+                if (q.id !== 'subject') return q;
+                const combined = Array.from(
+                  new Set([...activeInitBrief.preloadedIdeaSparks!, ...(q.quickOptions || [])])
+                ).slice(0, 6);
+                return { ...q, quickOptions: combined };
+              })
+            : payload.questions;
+        setQuestions(mergedQuestions);
+        recordShownSparkAngles(profileId, collectSparkOptionsFromQuestions(mergedQuestions));
 
-        if (!refreshSparksOnly) {
+        if (!refreshSparksOnly && !activeInitBrief?.blueprintId) {
           const extraQs = Array.isArray(payload.additionalQuestions)
             ? payload.additionalQuestions
             : Array.isArray(payload.dynamicQuestions)
@@ -618,6 +647,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setIsVaultDnaStale(false);
       setIsRefreshingVaultDna(false);
       setIsAwaitingVaultBackground(false);
+      setActiveBlueprintId(undefined);
+      setActiveBlueprintName(undefined);
+      setActiveBlueprintStructure(null);
+      setPreloadedHookSparks([]);
+      setBlueprintDnaFitNote(null);
+      setShowProvenBlueprintBeats(false);
       setSwapAngleMenuOpen(false);
       setIsGenerating(false);
       setGenerateError(null);
@@ -800,6 +835,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setFootageReality(initialState.footageReality);
     setMustIncludeLine(initialState.mustIncludeLine || '');
     setReferenceBlueprint(initialState.referenceBlueprint);
+    setActiveBlueprintId(initialState.blueprintId);
+    setActiveBlueprintName(initialState.blueprintName);
+    setActiveBlueprintStructure(initialState.blueprintStructure ?? null);
+    setPreloadedHookSparks(initialState.preloadedHookSparks || []);
+    setBlueprintDnaFitNote(initialState.whyItFitsYourDna || null);
+    setShowProvenBlueprintBeats(false);
     setHookSelectionMode(initialState.hookSelectionMode);
     setSelectedHookBankItem(initialState.selectedHookBankItem);
     setDynamicQuestions(initialState.dynamicQuestions);
@@ -813,7 +854,21 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setShowCustomGoalInput(false);
     setHookBankOpen(false);
     setDnaSnapshot(null);
-    setQuestions(buildDefaultBriefQuestions(mode, activeRefReel));
+    const defaultQs = buildDefaultBriefQuestions(mode, activeRefReel);
+    setQuestions(
+      initialState.preloadedIdeaSparks && initialState.preloadedIdeaSparks.length > 0
+        ? defaultQs.map((q) =>
+            q.id === 'subject'
+              ? {
+                  ...q,
+                  quickOptions: Array.from(
+                    new Set([...initialState.preloadedIdeaSparks!, ...(q.quickOptions || [])])
+                  ).slice(0, 6),
+                }
+              : q
+          )
+        : defaultQs
+    );
     setQuestionsError(null);
     setGenerateError(null);
     setIsGenerating(false);
@@ -1147,6 +1202,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             mode,
             referenceReel: mode === 'adapt_reference' ? referenceReel : null,
             referenceBlueprint: mode === 'adapt_reference' ? referenceBlueprint : null,
+            ...(activeBlueprintId ? { blueprintId: activeBlueprintId } : {}),
+            ...(activeBlueprintStructure ? { blueprintStructure: activeBlueprintStructure } : {}),
             ...(Object.keys(liveCreatorDna).length > 0 ? { creatorDna: liveCreatorDna } : {}),
             answers: cleanAnswers,
             hookSelectionMode: effectiveHookMode,
@@ -1730,6 +1787,72 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         </button>
                       )}
                     </div>
+                  )}
+
+                  {/* Proven Script Blueprint Pre-Hydration Banner */}
+                  {activeBlueprintId && activeBlueprintStructure && (
+                    <section
+                      aria-label="Selected Proven Viral Script Blueprint"
+                      data-testid="brief-proven-blueprint-strip"
+                      className="rounded-lg border border-[#E89D3C]/40 bg-[#15120B] overflow-hidden"
+                    >
+                      <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                            <span className="font-mono text-[10px] uppercase tracking-wider text-[#E89D3C] font-semibold">
+                              Proven Blueprint
+                            </span>
+                            <span className="text-[#64748B]" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="font-semibold text-[#FEF3C7] truncate">
+                              {activeBlueprintName || activeBlueprintStructure.name}
+                            </span>
+                            <span className="font-mono text-[11px] text-[#94A3B8]">
+                              ({activeBlueprintStructure.beats.length} beats)
+                            </span>
+                          </div>
+                          {blueprintDnaFitNote && (
+                            <p className="text-[11px] text-[#D8F3E5] leading-snug">
+                              {blueprintDnaFitNote}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowProvenBlueprintBeats((prev) => !prev)}
+                          aria-expanded={showProvenBlueprintBeats}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#E89D3C]/35 bg-[#0B0E11] hover:border-[#E89D3C] text-[11px] font-medium text-[#FDE68A] cursor-pointer shrink-0"
+                        >
+                          <Layers className="w-3 h-3 text-[#E89D3C]" aria-hidden="true" />
+                          <span>Arc</span>
+                          {showProvenBlueprintBeats ? (
+                            <ChevronUp className="w-3 h-3" aria-hidden="true" />
+                          ) : (
+                            <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      {showProvenBlueprintBeats && (
+                        <div className="px-3.5 pb-3 pt-2 border-t border-white/[0.06] space-y-1 text-[11px]">
+                          {activeBlueprintStructure.beats.map((b) => (
+                            <div
+                              key={b.index}
+                              className="flex items-baseline justify-between gap-2 text-[#CBD5E1]"
+                            >
+                              <span className="truncate">
+                                <span className="font-mono text-[#E89D3C] mr-1.5">{b.index}.</span>
+                                <span className="font-medium text-[#F8FAFC]">{b.label}</span>
+                                <span className="text-[#94A3B8] ml-1.5">· {b.timeRange}</span>
+                              </span>
+                              <span className="font-mono text-[10px] text-[#94A3B8] shrink-0">
+                                {b.durationPct}%
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
                   )}
 
                   {/* Collapsible Reference Blueprint Strip */}
@@ -2326,7 +2449,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     const currentHook = String(answers.hook_angle || '');
                     const activeHookOptions = subjectTextForSparks
                       ? ideaLockedHooks
-                      : hookAngleQuestion?.quickOptions || [];
+                      : preloadedHookSparks.length > 0
+                        ? Array.from(
+                            new Set([
+                              ...preloadedHookSparks,
+                              ...(hookAngleQuestion?.quickOptions || []),
+                            ])
+                          )
+                        : hookAngleQuestion?.quickOptions || [];
                     const progressive = sliceProgressiveOptions(
                       activeHookOptions,
                       Boolean(expandedSparkGroups.hook_angle),

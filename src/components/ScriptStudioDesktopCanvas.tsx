@@ -30,6 +30,7 @@ import {
   type InjectedRhythmPhrase,
 } from '../utils/scriptRhythmUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
+import { ScriptRoughCutEditor } from './ScriptRoughCutEditor';
 
 interface ScriptStudioDesktopCanvasProps {
   script: ScriptBlueprint;
@@ -221,6 +222,15 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
       </div>
     );
   };
+
+  // Mode 4: Rough Cut & Voice Studio
+  if (canvasMode === 'rough_cut') {
+    return (
+      <div data-testid="desktop-canvas-rough-cut" className="min-w-0">
+        <ScriptRoughCutEditor script={script} />
+      </div>
+    );
+  }
 
   // Mode 3: Clean Read / Teleprompter
   if (canvasMode === 'teleprompter') {

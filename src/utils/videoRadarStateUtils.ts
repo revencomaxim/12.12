@@ -566,3 +566,57 @@ export function getCompactAdaptLabel(adaptButtonLabel: string): string {
   return trimmed;
 }
 
+export type VideoRadarEmptyReason =
+  | 'filters_too_strict'
+  | 'scout_exhausted'
+  | 'upstream_error';
+
+export const RADAR_CARD_ENTER_STAGGER_STEP_MS = 38;
+export const RADAR_CARD_ENTER_STAGGER_MAX_MS = 304;
+
+/**
+ * Computes hardware-accelerated CSS entrance delay (capped at ~304ms)
+ * for newly batched VideoRadar cards so batches cascade smoothly without lag.
+ */
+export function computeBatchEnterDelayMs(
+  batchOrderIndex: number,
+  stepMs = RADAR_CARD_ENTER_STAGGER_STEP_MS,
+  maxDelayMs = RADAR_CARD_ENTER_STAGGER_MAX_MS
+): number {
+  if (!Number.isFinite(batchOrderIndex) || batchOrderIndex <= 0) return 0;
+  return Math.min(maxDelayMs, Math.floor(batchOrderIndex) * Math.max(0, stepMs));
+}
+
+export function buildBatchEnterDelayMap(
+  shortcodes: readonly string[]
+): Record<string, number> {
+  const next: Record<string, number> = {};
+  let index = 0;
+  for (const raw of shortcodes) {
+    const code = String(raw || '').trim();
+    if (!code || code in next) continue;
+    next[code] = computeBatchEnterDelayMs(index);
+    index += 1;
+  }
+  return next;
+}
+
+export function resolveBatchEmptyReason(
+  payload: Record<string, unknown> | null | undefined,
+  hasActiveFilters: boolean
+): VideoRadarEmptyReason {
+  if (payload) {
+    const explicit = payload.emptyReason ?? (payload.composition as Record<string, unknown> | undefined)?.emptyReason;
+    if (
+      explicit === 'filters_too_strict' ||
+      explicit === 'scout_exhausted' ||
+      explicit === 'upstream_error'
+    ) {
+      return explicit;
+    }
+    if (payload.keysExhausted || payload.keyExhausted || payload.rateLimited) {
+      return 'upstream_error';
+    }
+  }
+  return hasActiveFilters ? 'filters_too_strict' : 'scout_exhausted';
+}

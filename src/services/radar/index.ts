@@ -53,6 +53,7 @@ export {
   buildUserFeedLockKey,
   clearRadarFeedRankerCachesForTests,
   computeRadarOutlierBoost,
+  expandTargetClustersForQuery,
   rankAndComposeHybridBatch,
   sanitizeReelForClient,
   serveVideoRadarV2Feed,

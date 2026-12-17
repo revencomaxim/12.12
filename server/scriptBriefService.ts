@@ -38,6 +38,7 @@ import type {
   TimelineBeat,
 } from '../src/types/script.ts';
 import type {
+  BlueprintPromptStructure,
   BriefDnaSnapshot,
   BriefDurationSec,
   BriefDynamicQuestion,
@@ -58,6 +59,10 @@ import type {
   SelectedHookBankItem,
   StoryAngleKey,
 } from '../src/types/scriptBrief.ts';
+import {
+  getProvenScriptBlueprintById,
+  toPromptBlueprintStructure,
+} from '../src/data/provenScriptBlueprints.ts';
 
 export const ALLOWED_BRIEF_DURATIONS = [20, 35, 45, 60, 90] as const;
 export const DEFAULT_BRIEF_DURATION_SEC: BriefDurationSec = 35;
@@ -340,6 +345,8 @@ export interface GenerateScriptFromBriefParams {
   mode: ScriptBriefMode;
   referenceReel?: BriefReferenceReelInput | null;
   referenceBlueprint?: BriefReferenceBlueprint | null;
+  blueprintId?: string;
+  blueprintStructure?: BlueprintPromptStructure | null;
   answers: Record<string, string | string[]>;
   hookSelectionMode?: HookSelectionMode;
   selectedHookBankItem?: SelectedHookBankItem | null;
@@ -2392,6 +2399,8 @@ export interface BuildScriptGenerationPromptParams {
   mode: ScriptBriefMode;
   referenceReel?: BriefReferenceReelInput | null;
   referenceBlueprint?: ReferenceVideoBlueprint | null;
+  blueprintId?: string;
+  blueprintStructure?: BlueprintPromptStructure | null;
   answers: Record<string, string | string[]>;
   hookResolution: ResolvedHookSelection;
   dynamicQuestions?: BriefDynamicQuestion[];
@@ -2420,6 +2429,8 @@ export function buildScriptGenerationPrompt(
     mode,
     referenceReel,
     referenceBlueprint,
+    blueprintId,
+    blueprintStructure,
     answers,
     hookResolution,
     dynamicQuestions = [],
@@ -2561,9 +2572,35 @@ export function buildScriptGenerationPrompt(
       ? `POLISH, STORY ENGINE & FOOTAGE DIRECTIVES (STRICTLY HONOR EVERY ITEM BELOW):\n${polishDirectiveLines.join('\n')}`
       : '';
 
+  const resolvedProvenStructure: BlueprintPromptStructure | null =
+    blueprintStructure && Array.isArray(blueprintStructure.beats) && blueprintStructure.beats.length > 0
+      ? blueprintStructure
+      : blueprintId
+        ? (() => {
+            const found = getProvenScriptBlueprintById(blueprintId);
+            return found ? toPromptBlueprintStructure(found) : null;
+          })()
+        : null;
+
+  const provenBlueprintBlock =
+    !normalizedBp && resolvedProvenStructure
+      ? [
+          `PROVEN VIRAL SCRIPT BLUEPRINT ARCHITECTURE (${resolvedProvenStructure.name} — FOLLOW EXACTLY BEAT-FOR-BEAT):`,
+          `- Ideal Format: ${resolvedProvenStructure.idealFormat} | Retention Hook Mechanic: ${resolvedProvenStructure.retentionHookMechanic}`,
+          `- Why This Blueprint Works: ${resolvedProvenStructure.whyItWorks}`,
+          `- ORDERED BEAT TIMELINE (${resolvedProvenStructure.beats.length} EXACT BEATS — PRESERVE COUNT, TIMING RATIOS, RETENTION TURNS & AUDIO/VISUAL RHYTHM):`,
+          ...resolvedProvenStructure.beats.map((b) => {
+            const targetBeatSec = Math.max(2, Math.round((b.durationPct / 100) * targetDurationSec));
+            return `  ${b.index}. [${b.label}] (${b.timeRange}, ~${targetBeatSec}s / ${b.durationPct}% runtime) — Retention Psychology: ${b.purpose} | Visual Direction Pattern: ${b.visualDirection} | SFX/Cut Pattern: ${b.audioCue}`;
+          }),
+        ].join('\n')
+      : '';
+
   const beatCountDirective = normalizedBp
     ? `Match the reference beatSkeleton BEAT-FOR-BEAT (${normalizedBp.beatSkeleton.length} sequential beats in exact order), preserving each beat's durationRatio, wordRatio, emotional shift, open loops, pattern interrupts, visual grammar rhythm, and CTA architecture. Set each beat's "referenceBeatLabel" to the EXACT corresponding reference beat label from beatSkeleton.`
-    : `Output 4 to 6 tightly paced sequential beats (each 3–10 seconds for <=60s or 8–18s for 90s; keep each beat concise <=24 spoken words when duration <=60s).`;
+    : resolvedProvenStructure
+      ? `Match the Proven Viral Blueprint structure BEAT-FOR-BEAT (${resolvedProvenStructure.beats.length} exact sequential beats in exact order), preserving each beat's durationPct timing ratio, retention psychology turn, visual contrast, and SFX/cut rhythm. Set each beat's "referenceBeatLabel" to the EXACT matching blueprint beat label (${resolvedProvenStructure.beats.map((b) => `"${b.label}"`).join(', ')}).`
+      : `Output 4 to 6 tightly paced sequential beats (each 3–10 seconds for <=60s or 8–18s for 90s; keep each beat concise <=24 spoken words when duration <=60s).`;
 
   return `You are a sharp Short-Form Scriptwriter drafting an original, shoot-ready ${targetDurationSec}-second script tailored strictly to this creator's DNA, Creative Brief answers, and Reference Video Blueprint.
 
@@ -2583,7 +2620,7 @@ ${polishDirectiveBlock}
 
 ${dynamicSectionLines.join('\n')}
 
-${refBlueprintBlock}
+${refBlueprintBlock || provenBlueprintBlock}
 
 STRICT WRITING, PACING & COMPLETENESS RULES:
 1. Spoken word budget: calibrate total spoken words across ALL beats combined to ${minWords}–${maxWords} words (~2.4 words/sec for ${targetDurationSec}s).
@@ -2592,7 +2629,7 @@ STRICT WRITING, PACING & COMPLETENESS RULES:
 4. ZERO PLACEHOLDERS OR STUBS: Never write "[insert ...]", "[your ...]", "Rewrite your opening hook", "Core points from reference", "Tight 2-second cuts with crisp visual proof", "Save this breakdown for your next shoot", "Inspired by @", or duplicate episodeGoal verbatim inside any beat's spokenText.
 5. Every single beat MUST include concrete non-empty:
    - label (e.g. "Visual Hook", "Tension Setup", "Proof Beat", "Payoff & CTA")
-   - referenceBeatLabel (${normalizedBp ? 'exact matching beat label from reference beatSkeleton' : 'concise structural role label'})
+   - referenceBeatLabel (${normalizedBp ? 'exact matching beat label from reference beatSkeleton' : resolvedProvenStructure ? 'exact matching beat label from proven blueprint' : 'concise structural role label'})
    - spokenText (exact spoken lines)
    - deliveryNote (pacing, pause, vocal emphasis, or eye-line cue aligned to reference tonalRegister)
    - visualDirection (concrete shootable shot & B-roll direction reflecting reference visualGrammar using ONLY saved gear: "${brainCtx.dna.gearFormat || 'smartphone + natural light'}")
@@ -2616,6 +2653,8 @@ function normalizeAndPackScriptFromAi(params: {
   mode: ScriptBriefMode;
   referenceReel?: BriefReferenceReelInput | null;
   referenceBlueprint?: BriefReferenceBlueprint | null;
+  blueprintId?: string;
+  blueprintStructure?: BlueprintPromptStructure | null;
   answers: Record<string, string | string[]>;
   hookSelectionMode?: HookSelectionMode;
   selectedHookBankItem?: SelectedHookBankItem | null;
@@ -2638,6 +2677,8 @@ function normalizeAndPackScriptFromAi(params: {
     mode,
     referenceReel,
     referenceBlueprint,
+    blueprintId,
+    blueprintStructure,
     answers,
     hookSelectionMode,
     selectedHookBankItem,
@@ -2843,6 +2884,8 @@ function normalizeAndPackScriptFromAi(params: {
           }
         : null,
     referenceBlueprint: normalizedBlueprint,
+    ...(blueprintId ? { blueprintId } : {}),
+    ...(blueprintStructure ? { blueprintStructure } : {}),
     answers,
     ...(hookSelectionMode ? { hookSelectionMode } : {}),
     ...(selectedHookBankItem ? { selectedHookBankItem } : {}),
@@ -3002,12 +3045,30 @@ export async function generateScriptFromBrief(
   }).catch(() => [] as EpisodicMemoryRow[]);
   const performanceRulesBlock = formatPerformanceRulesPromptBlock(verifiedPerfRules, 5);
 
+  const normalizedProvenStructure =
+    params.blueprintStructure &&
+    Array.isArray(params.blueprintStructure.beats) &&
+    params.blueprintStructure.beats.length > 0
+      ? params.blueprintStructure
+      : params.blueprintId
+        ? (() => {
+            const found = getProvenScriptBlueprintById(params.blueprintId);
+            return found ? toPromptBlueprintStructure(found) : null;
+          })()
+        : null;
+  const normalizedBlueprintId =
+    cleanText(params.blueprintId || '', 80) ||
+    normalizedProvenStructure?.blueprintId ||
+    undefined;
+
   const basePrompt = buildScriptGenerationPrompt({
     brainCtx,
     performanceRulesBlock,
     mode: params.mode,
     referenceReel: params.referenceReel,
     referenceBlueprint: normalizedBlueprint,
+    blueprintId: normalizedBlueprintId,
+    blueprintStructure: normalizedProvenStructure,
     answers: params.answers,
     hookResolution,
     dynamicQuestions: sanitizedDynamicQuestions,
@@ -3100,6 +3161,8 @@ export async function generateScriptFromBrief(
     mode: params.mode,
     referenceReel: params.referenceReel,
     referenceBlueprint: normalizedBlueprint,
+    blueprintId: normalizedBlueprintId,
+    blueprintStructure: normalizedProvenStructure,
     answers: params.answers,
     hookSelectionMode: hookResolution.mode,
     selectedHookBankItem:
@@ -3175,6 +3238,8 @@ ${JSON.stringify({
       mode: params.mode,
       referenceReel: params.referenceReel,
       referenceBlueprint: normalizedBlueprint,
+      blueprintId: normalizedBlueprintId,
+      blueprintStructure: normalizedProvenStructure,
       answers: params.answers,
       hookSelectionMode: hookResolution.mode,
       selectedHookBankItem:

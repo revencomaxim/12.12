@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { aiFetch } from '../utils/aiClientUtils';
+import { aiFetch, getActiveCreatorAIContext, getActiveVoiceDna } from '../utils/aiClientUtils';
 import { LinkToAgentButton } from './LinkToAgentButton';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { AnchoredPopover, OverlayPortal } from './OverlayPortal';
@@ -7,7 +7,18 @@ import { MobileSheet } from './layout/MobileSheet';
 import { updateLiveWorkspaceState } from '../utils/ecosystemBus';
 import { ObsidianSelect } from './ObsidianSelect';
 import { ScriptBriefInterviewModal } from './ScriptBriefInterviewModal';
-import type { ScriptBriefMode } from '../types/scriptBrief';
+import { ProvenBlueprintsGallery } from './ProvenBlueprintsGallery';
+import { BlueprintInteractiveModal } from './BlueprintInteractiveModal';
+import type {
+  BlueprintDnaPreviewResponse,
+  ScriptBriefMode,
+  ScriptCreativeBrief,
+} from '../types/scriptBrief';
+import type { ProvenScriptBlueprint } from '../data/provenScriptBlueprints';
+import {
+  buildBriefCreatorDnaPayload,
+  buildInitialBriefFromProvenBlueprint,
+} from '../utils/scriptBriefModalUtils';
 import {
   DEFAULT_VIDEO_TAXONOMY_UI_STATE,
   type VideoTaxonomyUiState,
@@ -367,7 +378,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
     isOpen: boolean;
     mode: ScriptBriefMode;
     editingScript: ScriptBlueprint | null;
+    initialBrief?: Partial<ScriptCreativeBrief> | null;
   } | null>(null);
+  const [selectedProvenBlueprint, setSelectedProvenBlueprint] =
+    useState<ProvenScriptBlueprint | null>(null);
   const seriesModeEnabled = productionSettings.seriesModeEnabled;
   const activeScript = useMemo(
     () =>
@@ -505,14 +519,33 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
 
   const [internalStudioViewMode, setInternalStudioViewMode] = useState<'editor' | 'pipeline'>('editor');
+  const [isBlueprintsTabActive, setIsBlueprintsTabActive] = useState(false);
   const studioViewMode = viewMode ?? internalStudioViewMode;
   const setStudioViewMode = (nextMode: 'editor' | 'pipeline') => {
+    setIsBlueprintsTabActive(false);
     if (onChangeViewMode) {
       onChangeViewMode(nextMode);
     } else {
       setInternalStudioViewMode(nextMode);
     }
   };
+  useEffect(() => {
+    if (viewMode === 'pipeline') {
+      setIsBlueprintsTabActive(false);
+    }
+  }, [viewMode]);
+  const liveAiCtx = getActiveCreatorAIContext();
+  const liveVoiceDna = getActiveVoiceDna();
+  const activeCreatorDnaSummary = useMemo<Record<string, unknown> | null>(() => {
+    const payload = buildBriefCreatorDnaPayload({
+      aiContext: (liveAiCtx ?? null) as unknown as Record<string, unknown> | null,
+      voiceDna: (liveVoiceDna ?? null) as unknown as Record<string, unknown> | null,
+    });
+    if (activeStyle?.name && !payload.toneOfVoice) {
+      payload.toneOfVoice = activeStyle.name;
+    }
+    return Object.keys(payload).length > 0 ? payload : null;
+  }, [liveAiCtx, liveVoiceDna, activeStyle]);
   const docErrorIds = useMemo(
     () => new Set(Object.keys(docSyncErrorMap || {}).filter((k) => Boolean(docSyncErrorMap?.[k]))),
     [docSyncErrorMap]
@@ -836,7 +869,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
     if (beatIdx >= 0) {
       updateLiveWorkspaceState({ activeBeatIndex: beatIdx });
     }
-    if (desktopCanvasMode === 'teleprompter') {
+    if (desktopCanvasMode === 'teleprompter' || desktopCanvasMode === 'rough_cut') {
       setDesktopCanvasMode('spoken');
     }
     if (!isDesktopViewport) {
@@ -1622,6 +1655,18 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Guided Script</span>
         </button>
+        <button
+          type="button"
+          data-testid={isMobileSheet ? 'mobile-proven-blueprints-btn' : 'desktop-proven-blueprints-btn'}
+          onClick={() => {
+            if (isMobileSheet) setMobileLibraryOpen(false);
+            setIsBlueprintsTabActive(true);
+          }}
+          className="inline-flex items-center justify-center gap-1.5 w-full min-h-[44px] md:min-h-0 px-3 py-2 text-xs font-semibold text-[#FDE68A] bg-[#16130D] hover:bg-[#221C11] border border-[#E89D3C]/45 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+          <span>Start from 10 Proven Blueprints</span>
+        </button>
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -2010,19 +2055,20 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
   return (
     <div className="max-w-[1520px] mx-auto px-3 sm:px-6 py-3.5 sm:py-6 space-y-4 sm:space-y-5 overflow-x-hidden">
-      {/* Studio Mode Switcher: Blueprint Editor vs Visual Pipeline Board */}
+      {/* Studio Mode Switcher: Blueprint Editor vs Proven Blueprints (10) vs Visual Pipeline Board */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div
-          className="inline-flex bg-[#0D1418] border border-[#1C2A32] rounded-lg p-1 gap-1 w-full sm:w-auto"
+          className="inline-flex flex-wrap sm:flex-nowrap bg-[#0D1418] border border-[#1C2A32] rounded-lg p-1 gap-1 w-full sm:w-auto"
           role="group"
           aria-label="Script Studio view mode"
         >
           <button
             type="button"
-            aria-pressed={studioViewMode === 'editor'}
+            data-testid="studio-mode-editor-tab"
+            aria-pressed={!isBlueprintsTabActive && studioViewMode === 'editor'}
             onClick={() => setStudioViewMode('editor')}
             className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 text-xs font-semibold rounded-md cursor-pointer whitespace-nowrap ${
-              studioViewMode === 'editor'
+              !isBlueprintsTabActive && studioViewMode === 'editor'
                 ? 'bg-[#F28C28] text-[#070B0E]'
                 : 'bg-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
             }`}
@@ -2032,10 +2078,25 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           </button>
           <button
             type="button"
-            aria-pressed={studioViewMode === 'pipeline'}
+            data-testid="studio-mode-blueprints-tab"
+            aria-pressed={isBlueprintsTabActive}
+            onClick={() => setIsBlueprintsTabActive(true)}
+            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 text-xs font-semibold rounded-md cursor-pointer whitespace-nowrap ${
+              isBlueprintsTabActive
+                ? 'bg-[#E89D3C] text-[#0B0E11]'
+                : 'bg-transparent text-[#FDE68A]/90 hover:text-[#FEF3C7]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>✦ Blueprints (10)</span>
+          </button>
+          <button
+            type="button"
+            data-testid="studio-mode-pipeline-tab"
+            aria-pressed={!isBlueprintsTabActive && studioViewMode === 'pipeline'}
             onClick={() => setStudioViewMode('pipeline')}
             className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 text-xs font-semibold rounded-md cursor-pointer whitespace-nowrap ${
-              studioViewMode === 'pipeline'
+              !isBlueprintsTabActive && studioViewMode === 'pipeline'
                 ? 'bg-[#F28C28] text-[#070B0E]'
                 : 'bg-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
             }`}
@@ -2046,7 +2107,16 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         </div>
       </div>
 
-      {studioViewMode === 'pipeline' ? (
+      {isBlueprintsTabActive ? (
+        <ProvenBlueprintsGallery
+          onSelectBlueprint={(bp) => setSelectedProvenBlueprint(bp)}
+          activeCreatorNiche={
+            typeof activeCreatorDnaSummary?.primaryNiche === 'string'
+              ? activeCreatorDnaSummary.primaryNiche
+              : undefined
+          }
+        />
+      ) : studioViewMode === 'pipeline' ? (
         <PipelineBoardSection
           scripts={activeScripts}
           carouselDecks={carouselDecks}
@@ -2189,6 +2259,15 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>Guided Script</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="empty-state-proven-blueprints-btn"
+                  onClick={() => setIsBlueprintsTabActive(true)}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 text-sm font-semibold text-[#FDE68A] bg-[#16130D] hover:bg-[#221C11] border border-[#E89D3C]/50 rounded-lg cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 text-[#E89D3C]" aria-hidden="true" />
+                  <span>Browse 10 Proven Blueprints</span>
                 </button>
                 <button
                   type="button"
@@ -2382,7 +2461,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     <div
                       role="tablist"
                       aria-label="Script canvas view"
-                      className="grid grid-cols-3 w-full md:w-auto md:inline-flex items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-0.5 gap-0.5 shrink-0"
+                      className="grid grid-cols-2 sm:grid-cols-4 w-full md:w-auto md:inline-flex items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-0.5 gap-0.5 shrink-0"
                     >
                       {(
                         [
@@ -2404,6 +2483,12 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             desktopLabel: 'Teleprompter',
                             title: 'Clean Read / Teleprompter',
                           },
+                          {
+                            id: 'rough_cut',
+                            mobileLabel: 'Rough Cut',
+                            desktopLabel: 'Rough Cut',
+                            title: 'Rough Cut & Voice Studio',
+                          },
                         ] as const
                       ).map((modeOption) => {
                         const isActive = desktopCanvasMode === modeOption.id;
@@ -2417,7 +2502,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                             aria-selected={isActive}
                             data-testid={`desktop-view-tab-${modeOption.id}`}
                             onClick={() => setDesktopCanvasMode(modeOption.id)}
-                            className={`min-h-[44px] md:min-h-0 px-2 py-2 md:py-1 text-[11.5px] md:text-[11px] rounded-md cursor-pointer whitespace-nowrap truncate ${
+                            className={`min-h-[44px] md:min-h-0 px-2.5 py-2 md:py-1 text-[11.5px] md:text-[11px] rounded-md cursor-pointer whitespace-nowrap truncate ${
                               isActive
                                 ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
                                 : 'text-[#8CA0AB] hover:text-[#F1F5F6] font-medium'
@@ -3940,16 +4025,42 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           setPendingDeleteScript(null);
         }}
       />
+      <BlueprintInteractiveModal
+        blueprint={selectedProvenBlueprint}
+        profileId={activeProfileId || 'default'}
+        creatorDna={activeCreatorDnaSummary}
+        onClose={() => setSelectedProvenBlueprint(null)}
+        onAdaptBlueprint={(blueprint, dnaPreview: BlueprintDnaPreviewResponse | null) => {
+          const preHydratedBrief = buildInitialBriefFromProvenBlueprint({
+            blueprint,
+            dnaPreview,
+          });
+          setSelectedProvenBlueprint(null);
+          setStudioBriefModalState({
+            isOpen: true,
+            mode: 'from_scratch',
+            editingScript: null,
+            initialBrief: preHydratedBrief,
+          });
+        }}
+      />
+
       <ScriptBriefInterviewModal
         isOpen={Boolean(studioBriefModalState?.isOpen)}
         mode={studioBriefModalState?.mode || 'from_scratch'}
         profileId={activeProfileId || 'default'}
+        creatorDna={activeCreatorDnaSummary}
         referenceReel={
           studioBriefModalState?.editingScript?.creativeBrief?.referenceReel || null
         }
-        initialBrief={studioBriefModalState?.editingScript?.creativeBrief || null}
+        initialBrief={
+          studioBriefModalState?.initialBrief ??
+          studioBriefModalState?.editingScript?.creativeBrief ??
+          null
+        }
         onClose={() => setStudioBriefModalState(null)}
         onScriptGenerated={(rawScript) => {
+          setIsBlueprintsTabActive(false);
           if (onSaveBriefScript) {
             onSaveBriefScript(rawScript, studioBriefModalState?.editingScript || null);
           }

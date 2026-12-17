@@ -367,9 +367,9 @@ test('2a. Progressive excludeHandles relaxation steps all the way down 30 -> 12 
   assert.equal(uniqueCreators.size, 2, 'Still enforces max 1 reel per creator inside returned batch');
 });
 
-test('2b. manualTrigger with empty warm DB awaits bounded 8s single-flight fresh scout, re-queries DB ONCE, and coalesces concurrent clicks', async () => {
+test('2b. manualTrigger with empty warm DB awaits bounded 12s single-flight fresh scout, re-queries DB ONCE, and coalesces concurrent clicks', async () => {
   resetAll();
-  assert.equal(COLD_WAVE_MANUAL_TIMEOUT_MS, 8_000);
+  assert.equal(COLD_WAVE_MANUAL_TIMEOUT_MS, 12_000);
 
   const mock = createMutableMockSupabase([]);
   let scoutCalls = 0;

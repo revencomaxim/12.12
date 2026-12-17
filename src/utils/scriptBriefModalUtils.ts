@@ -1,6 +1,8 @@
 import type { GlobalReelItem } from '../types/reelsFeed';
 import type { ScriptBlueprint, TextHookOption, TimelineBeat } from '../types/script';
 import type {
+  BlueprintDnaPreviewResponse,
+  BlueprintPromptStructure,
   BriefDurationSec,
   BriefDynamicQuestion,
   BriefInterviewQuestion,
@@ -16,6 +18,11 @@ import type {
   SelectedHookBankItem,
   StoryAngleKey,
 } from '../types/scriptBrief';
+import {
+  toPromptBlueprintStructure,
+  type BlueprintGoalCategory,
+  type ProvenScriptBlueprint,
+} from '../data/provenScriptBlueprints';
 
 export const BRIEF_DURATION_OPTIONS: readonly BriefDurationSec[] = [20, 35, 45, 60, 90];
 export const DEFAULT_DELIVERY_PRESETS: readonly string[] = [
@@ -577,6 +584,12 @@ export interface BriefInitialFormState {
   targetDurationSec: BriefDurationSec;
   shootStyle: string;
   referenceBlueprint: BriefReferenceBlueprint | null;
+  blueprintId?: string;
+  blueprintName?: string;
+  blueprintStructure?: BlueprintPromptStructure | null;
+  preloadedIdeaSparks?: string[];
+  preloadedHookSparks?: string[];
+  whyItFitsYourDna?: string | null;
   hookSelectionMode: HookSelectionMode;
   selectedHookBankItem: SelectedHookBankItem | null;
   dynamicQuestions: BriefDynamicQuestion[];
@@ -615,6 +628,12 @@ export function resolveInitialBriefState(params: {
     targetDurationSec?: BriefDurationSec;
     shootStyle?: string;
     referenceBlueprint?: BriefReferenceBlueprint | null;
+    blueprintId?: string;
+    blueprintName?: string;
+    blueprintStructure?: BlueprintPromptStructure | null;
+    preloadedIdeaSparks?: string[];
+    preloadedHookSparks?: string[];
+    whyItFitsYourDna?: string | null;
     hookSelectionMode?: HookSelectionMode;
     selectedHookBankItem?: SelectedHookBankItem | null;
     additionalQuestions?: BriefDynamicQuestion[];
@@ -698,6 +717,33 @@ export function resolveInitialBriefState(params: {
     targetDurationSec,
     shootStyle: initialShoot,
     referenceBlueprint,
+    blueprintId:
+      typeof params.initialBrief?.blueprintId === 'string' && params.initialBrief.blueprintId.trim()
+        ? params.initialBrief.blueprintId.trim()
+        : undefined,
+    blueprintName:
+      typeof params.initialBrief?.blueprintName === 'string' &&
+      params.initialBrief.blueprintName.trim()
+        ? params.initialBrief.blueprintName.trim()
+        : undefined,
+    blueprintStructure: params.initialBrief?.blueprintStructure ?? null,
+    preloadedIdeaSparks: Array.isArray(params.initialBrief?.preloadedIdeaSparks)
+      ? params.initialBrief.preloadedIdeaSparks
+          .map((s) => String(s || '').trim())
+          .filter(Boolean)
+          .slice(0, 6)
+      : undefined,
+    preloadedHookSparks: Array.isArray(params.initialBrief?.preloadedHookSparks)
+      ? params.initialBrief.preloadedHookSparks
+          .map((s) => String(s || '').trim())
+          .filter(Boolean)
+          .slice(0, 6)
+      : undefined,
+    whyItFitsYourDna:
+      typeof params.initialBrief?.whyItFitsYourDna === 'string' &&
+      params.initialBrief.whyItFitsYourDna.trim()
+        ? params.initialBrief.whyItFitsYourDna.trim()
+        : null,
     hookSelectionMode,
     selectedHookBankItem,
     dynamicQuestions,
@@ -1093,3 +1139,69 @@ export function normalizeGeneratedScriptForStudio(
     updatedAt: nowIso,
   };
 }
+
+const BLUEPRINT_GOAL_PRESET_MAP: Record<BlueprintGoalCategory, string> = {
+  'Viral Reach': 'Attract / Reach',
+  'Authority / Proof': 'Position / Show Expertise',
+  'Story / Trust': 'Nurture / Build Trust',
+  Debate: 'Spark Discussion',
+};
+
+export function buildInitialBriefFromProvenBlueprint(params: {
+  blueprint: ProvenScriptBlueprint;
+  dnaPreview?: BlueprintDnaPreviewResponse | null;
+}): ScriptCreativeBrief {
+  const { blueprint, dnaPreview } = params;
+  const blueprintStructure = toPromptBlueprintStructure(blueprint);
+  const videoGoalPreset = BLUEPRINT_GOAL_PRESET_MAP[blueprint.goalCategory] || blueprint.videoGoal;
+
+  // Populate Tab 3 dynamic beat questions directly from the blueprint beats' adaptQuestion & adaptPlaceholder prompts (top 3 high-leverage beats)
+  const prioritizedBeats =
+    blueprint.beats.length >= 4
+      ? [blueprint.beats[0], blueprint.beats[2], blueprint.beats[blueprint.beats.length - 1]]
+      : blueprint.beats.slice(0, 3);
+
+  const dynamicQuestions: BriefDynamicQuestion[] = prioritizedBeats.map((beat) => ({
+    id: `bp_${blueprint.id}_beat_${beat.index}`,
+    label: beat.label,
+    question: beat.adaptQuestion,
+    whyNeeded: beat.retentionPsychology,
+    targetBeatIndex: beat.index,
+    targetBeatLabel: beat.label,
+    quickOptions: [],
+    placeholder: beat.adaptPlaceholder,
+  }));
+
+  const preloadedIdeaSparks = Array.isArray(dnaPreview?.ideaSparks)
+    ? dnaPreview.ideaSparks.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 4)
+    : undefined;
+  const preloadedHookSparks = Array.isArray(dnaPreview?.hookSparks)
+    ? dnaPreview.hookSparks.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 4)
+    : undefined;
+
+  return {
+    mode: 'from_scratch',
+    referenceReel: null,
+    referenceBlueprint: null,
+    blueprintId: blueprint.id,
+    blueprintName: blueprint.name,
+    blueprintStructure,
+    ...(preloadedIdeaSparks && preloadedIdeaSparks.length > 0 ? { preloadedIdeaSparks } : {}),
+    ...(preloadedHookSparks && preloadedHookSparks.length > 0 ? { preloadedHookSparks } : {}),
+    ...(dnaPreview?.whyItFitsYourDna ? { whyItFitsYourDna: dnaPreview.whyItFitsYourDna } : {}),
+    answers: {
+      shoot_style: blueprint.idealFormat,
+      video_goal: videoGoalPreset,
+    },
+    targetDurationSec: blueprint.durationSec,
+    shootStyle: blueprint.idealFormat,
+    storyAngleKey: blueprint.storyAngleKey,
+    endingStyle: blueprint.endingStyle,
+    deliveryTone: blueprint.deliveryTone,
+    additionalQuestions: dynamicQuestions,
+    dynamicQuestions,
+    dynamicAnswers: {},
+    generatedAt: new Date().toISOString(),
+  };
+}
+

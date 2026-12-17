@@ -68,7 +68,12 @@ import {
   type UniversalSearchScope,
   type VideoRadarFeedTimings,
 } from '../services/reelsDatabaseService.ts';
-import type { VideoRadarFeedComposition } from '../types/reelsFeed.ts';
+import { getSafeR2MediaUrl, type VideoRadarFeedComposition } from '../types/reelsFeed.ts';
+import {
+  getProvenScriptBlueprintById,
+  type ProvenScriptBlueprint,
+} from '../data/provenScriptBlueprints.ts';
+import type { BlueprintReferenceClipExample } from '../types/scriptBrief.ts';
 import {
   buildDnaRadarPlan,
   getRadarTasteProfile,
@@ -964,7 +969,15 @@ export function createReelsFeedRouter(routerOpts?: {
         );
 
         const isFreshPull = body.freshPull === true || body.fresh_pull === true;
-        if (isFreshPull) {
+        const isForceFresh = body.forceFresh === true || body.force_fresh === true;
+        const isManualTrigger = body.manualTrigger === true || body.manual_trigger === true;
+        const isBypassCooldown =
+          body.bypassSearchCooldown === true ||
+          body.bypass_search_cooldown === true ||
+          isManualTrigger ||
+          isForceFresh ||
+          isFreshPull;
+        if (isFreshPull || isForceFresh) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
         } else if (!hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
           await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
@@ -999,6 +1012,9 @@ export function createReelsFeedRouter(routerOpts?: {
             excludeIds,
             excludeHandles,
             freshPull: isFreshPull,
+            forceFresh: isForceFresh,
+            bypassSearchCooldown: isBypassCooldown,
+            manualTrigger: isManualTrigger,
             deferSeenTracking:
               body.deferSeenTracking === true || body.defer_seen_tracking === true,
             backgroundPrefetch:
@@ -1028,6 +1044,7 @@ export function createReelsFeedRouter(routerOpts?: {
         return res.status(status).json({
           error,
           code,
+          emptyReason: 'upstream_error',
           ...(keyExhausted ? { keyExhausted: true, keysExhausted: true } : {}),
           ...(rateLimited ? { rateLimited: true } : {}),
         });
@@ -1629,8 +1646,15 @@ export function createReelsFeedRouter(routerOpts?: {
         );
 
         const isFreshPull = body.freshPull === true || body.fresh_pull === true;
+        const isForceFresh = body.forceFresh === true || body.force_fresh === true;
         const isManualTrigger = body.manualTrigger === true || body.manual_trigger === true;
-        if (isFreshPull) {
+        const isBypassCooldown =
+          body.bypassSearchCooldown === true ||
+          body.bypass_search_cooldown === true ||
+          isManualTrigger ||
+          isForceFresh ||
+          isFreshPull;
+        if (isFreshPull || isForceFresh) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
         } else if (!hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
           await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
@@ -1667,6 +1691,8 @@ export function createReelsFeedRouter(routerOpts?: {
               excludeIds,
               excludeHandles,
               freshPull: isFreshPull,
+              forceFresh: isForceFresh,
+              bypassSearchCooldown: isBypassCooldown,
               manualTrigger: isManualTrigger,
               deferSeenTracking:
                 body.deferSeenTracking === true || body.defer_seen_tracking === true,
@@ -1774,97 +1800,143 @@ export function createReelsFeedRouter(routerOpts?: {
           string,
           unknown
         >;
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim().slice(0, 80)
+            : 'default';
         const nicheLabel =
           typeof body.nicheLabel === 'string'
             ? body.nicheLabel.trim().slice(0, 120)
             : typeof body.niche === 'string'
               ? body.niche.trim().slice(0, 120)
               : undefined;
-        const nicheKey =
-          normalizeNicheKey(
-            typeof body.nicheKey === 'string' ? body.nicheKey : nicheLabel || ''
-          ) || undefined;
+        const primaryNiche =
+          typeof body.primaryNiche === 'string' && body.primaryNiche.trim()
+            ? body.primaryNiche.trim().slice(0, 120)
+            : undefined;
+        const secondaryNiches = parseStringListParam(body.secondaryNiches, 6);
+        const targetAudience =
+          typeof body.targetAudience === 'string' && body.targetAudience.trim()
+            ? body.targetAudience.trim().slice(0, 300)
+            : undefined;
+        const dnaKeywords = parseStringListParam(body.dnaKeywords, 16);
+        const bodyDna =
+          body.creatorDna && typeof body.creatorDna === 'object'
+            ? (body.creatorDna as CreatorDnaRadarInput)
+            : null;
+        const rawBatchMinViews = body.minViews ?? body.min_views;
         const minViews =
-          parseOptionalNumber(body.minViews, { min: 0, max: 10_000_000_000 }) ??
-          DEFAULT_DISCOVERY_MIN_VIEWS;
+          String(rawBatchMinViews ?? '')
+            .trim()
+            .toLowerCase() === 'all'
+            ? 0
+            : parseOptionalNumber(rawBatchMinViews, { min: 0, max: 10_000_000_000 }) ?? 0;
 
-        const perspectiveRaw = String(body.perspective || '').trim().toLowerCase();
-        const perspective =
-          perspectiveRaw === 'discover'
-            ? ('discover' as const)
-            : perspectiveRaw === 'for_you'
-              ? ('for_you' as const)
-              : undefined;
-        const videoFormat = normalizeVideoRadarFormat(body.format ?? body.videoFormat);
+        const videoFormat = normalizeVideoRadarFormat(
+          body.format ?? body.videoFormat ?? body.video_format
+        );
 
         const [targetLanguage, userProfile] = await Promise.all([
-          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId),
+          resolveRequestTargetLanguage(body.language ?? body.targetLanguage, userId, profileId),
           userId ? getUserProfile(userId).catch(() => null) : Promise.resolve(null),
         ]);
-        const creatorDna: CreatorDnaRadarInput | null = userProfile
-          ? {
-              primaryNiche: nicheLabel || userProfile.niche || userProfile.aiContext?.nicheLabel || undefined,
-              secondaryNiches: [
-                ...(userProfile.niches || []),
-                ...(userProfile.aiContext?.selectedNiches || []),
-              ],
-              subNiches: [
-                ...(userProfile.customNiches || []),
-                ...(userProfile.aiContext?.customNiches || []),
-              ],
-              occupationsSkills: userProfile.occupationsSkills || [],
-              businessModels: [
-                ...(userProfile.businessModels || []),
-                ...(userProfile.businessType ? [userProfile.businessType] : []),
-              ],
-              coreOffers: [
-                ...(userProfile.brandIdentity?.coreOffers
-                  ? userProfile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
-                  : []),
-                ...(userProfile.brandVoiceStyle?.coreOffer
-                  ? [userProfile.brandVoiceStyle.coreOffer]
-                  : []),
-              ],
-              brandVoices: [
-                ...(userProfile.brandVoices || []),
-                ...(userProfile.aiContext?.brandVoices || []),
-                ...(userProfile.brandVoiceStyle?.toneAttributes || []),
-              ],
-              toneOfVoice: userProfile.brandIdentity?.toneOfVoice || undefined,
-              visualVibe:
-                userProfile.brandIdentity?.visualVibe ||
-                userProfile.aiContext?.visualFramingGuidance ||
-                undefined,
-              targetAudience:
-                userProfile.brandIdentity?.targetAudience ||
-                userProfile.brandVoiceStyle?.targetAudience ||
-                undefined,
-              primaryGrowthObjective: userProfile.primaryGrowthObjective || undefined,
-              contentPillars: [
-                ...(userProfile.viralVideoInsights?.winningTopics || []),
-                ...(userProfile.aiContext?.audienceTriggers || []),
-              ],
-            }
-          : null;
+        const creatorDna: CreatorDnaRadarInput | null =
+          userProfile || bodyDna || primaryNiche || secondaryNiches?.length || dnaKeywords?.length
+            ? {
+                primaryNiche:
+                  bodyDna?.primaryNiche ||
+                  primaryNiche ||
+                  nicheLabel ||
+                  userProfile?.niche ||
+                  userProfile?.aiContext?.nicheLabel ||
+                  undefined,
+                secondaryNiches: [
+                  ...(bodyDna?.secondaryNiches || []),
+                  ...(secondaryNiches || []),
+                  ...(userProfile?.niches || []),
+                  ...(userProfile?.aiContext?.selectedNiches || []),
+                ],
+                subNiches: [
+                  ...(bodyDna?.subNiches || []),
+                  ...(userProfile?.customNiches || []),
+                  ...(userProfile?.aiContext?.customNiches || []),
+                ],
+                occupationsSkills: [
+                  ...(bodyDna?.occupationsSkills || []),
+                  ...(userProfile?.occupationsSkills || []),
+                ],
+                businessModels: [
+                  ...(bodyDna?.businessModels || []),
+                  ...(userProfile?.businessModels || []),
+                  ...(userProfile?.businessType ? [userProfile.businessType] : []),
+                ],
+                coreOffers: [
+                  ...(bodyDna?.coreOffers || []),
+                  ...(userProfile?.brandIdentity?.coreOffers
+                    ? userProfile.brandIdentity.coreOffers.split(/[,;/\n]+/).map((s) => s.trim()).filter(Boolean)
+                    : []),
+                  ...(userProfile?.brandVoiceStyle?.coreOffer
+                    ? [userProfile.brandVoiceStyle.coreOffer]
+                    : []),
+                ],
+                brandVoices: [
+                  ...(bodyDna?.brandVoices || []),
+                  ...(userProfile?.brandVoices || []),
+                  ...(userProfile?.aiContext?.brandVoices || []),
+                  ...(userProfile?.brandVoiceStyle?.toneAttributes || []),
+                ],
+                toneOfVoice:
+                  bodyDna?.toneOfVoice || userProfile?.brandIdentity?.toneOfVoice || undefined,
+                visualVibe:
+                  bodyDna?.visualVibe ||
+                  userProfile?.brandIdentity?.visualVibe ||
+                  userProfile?.aiContext?.visualFramingGuidance ||
+                  undefined,
+                gearFormat: bodyDna?.gearFormat || undefined,
+                targetAudience:
+                  bodyDna?.targetAudience ||
+                  targetAudience ||
+                  userProfile?.brandIdentity?.targetAudience ||
+                  userProfile?.brandVoiceStyle?.targetAudience ||
+                  undefined,
+                primaryGrowthObjective:
+                  bodyDna?.primaryGrowthObjective ||
+                  userProfile?.primaryGrowthObjective ||
+                  undefined,
+                interestTags: [...(bodyDna?.interestTags || []), ...(dnaKeywords || [])],
+                contentPillars: [
+                  ...(bodyDna?.contentPillars || []),
+                  ...(userProfile?.viralVideoInsights?.winningTopics || []),
+                  ...(userProfile?.aiContext?.audienceTriggers || []),
+                ],
+              }
+            : null;
 
-        const excludeShortcodes = Array.isArray(body.excludeShortcodes ?? body.exclude_shortcodes)
-          ? ((body.excludeShortcodes ?? body.exclude_shortcodes) as unknown[])
-              .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
-              .map((c) => c.trim().slice(0, 48))
-              .slice(0, 500)
-          : undefined;
-        const isFreshPull = body.freshPull === true || body.fresh_pull === true;
-        if (isFreshPull) {
+        const excludeIds = normalizeExcludeVideoIds(
+          [
+            ...(Array.isArray(body.excludeIds) ? body.excludeIds : []),
+            ...(Array.isArray(body.excludeShortcodes) ? body.excludeShortcodes : []),
+            ...(Array.isArray(body.exclude_shortcodes) ? body.exclude_shortcodes : []),
+          ],
+          VIDEO_RADAR_SEEN_MAX_IDS
+        );
+        const excludeHandles = parseStringListParam(
+          body.excludeHandles ?? body.exclude_handles,
+          30
+        );
+        const isForceFresh = body.forceFresh !== false && body.force_fresh !== false;
+        const isManualTrigger = body.manualTrigger !== false && body.manual_trigger !== false;
+        const isFreshPull = body.freshPull !== false && body.fresh_pull !== false;
+        const isBypassCooldown =
+          body.bypassSearchCooldown !== false && body.bypass_search_cooldown !== false;
+
+        if (isFreshPull || isForceFresh) {
           await prepareScrapeCreatorsPoolForFreshPull().catch(() => undefined);
         } else if (!hasAnyScrapeCreatorsKey() && process.env.DOPPLER_TOKEN) {
           await ensureScrapeCreatorsPoolSynced().catch(() => undefined);
         }
 
         const scope = resolveScopeFromBody(body);
-        const profileId =
-          typeof body.profileId === 'string' && body.profileId.trim()
-            ? body.profileId.trim().slice(0, 80)
-            : 'default';
         const v2Result = await serveVideoRadarV2Feed(
           {
             userId,
@@ -1872,11 +1944,30 @@ export function createReelsFeedRouter(routerOpts?: {
             scope,
             formatFilter: videoFormat,
             creatorDna,
-            primaryNiche: nicheLabel,
+            primaryNiche: primaryNiche || nicheLabel,
+            secondaryNiches,
+            targetAudience,
+            dnaKeywords,
             minViews,
-            excludeIds: excludeShortcodes,
-            freshPull: true,
-            batchSize: 12,
+            postedWithinDays: parseOptionalNumber(body.postedWithinDays, { min: 1, max: 3650 }),
+            keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
+            sortBy: parseSortBy(body.sort ?? body.sortBy),
+            page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
+            batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 12,
+            excludeIds,
+            excludeHandles,
+            freshPull: isFreshPull,
+            forceFresh: isForceFresh,
+            bypassSearchCooldown: isBypassCooldown,
+            manualTrigger: isManualTrigger,
+            deferSeenTracking:
+              body.deferSeenTracking === true || body.defer_seen_tracking === true,
+            sessionSeed:
+              typeof body.sessionSeed === 'string'
+                ? body.sessionSeed.trim().slice(0, 80)
+                : typeof body.seed === 'string'
+                  ? body.seed.trim().slice(0, 80)
+                  : undefined,
             targetLanguage,
           },
           routerOpts?.getSupabaseClient ? { supabase: resolveSupabase() } : undefined
@@ -1903,6 +1994,7 @@ export function createReelsFeedRouter(routerOpts?: {
         return res.status(status).json({
           error,
           code,
+          emptyReason: 'upstream_error',
           ...(keyExhausted ? { keyExhausted: true, keysExhausted: true } : {}),
           ...(rateLimited ? { rateLimited: true } : {}),
         });
@@ -3435,5 +3527,206 @@ export function createReelsFeedRouter(routerOpts?: {
     }
   );
 
+  /**
+   * GET /api/reels/blueprint-example
+   * Lightweight lookup of up to 2 verified global_reels examples matching a Proven Blueprint format & active niche.
+   * Strictly excludes `is_shock_or_graphic = true`, `is_low_craft = true`, and `media_unavailable = true`.
+   */
+  router.get(
+    '/api/reels/blueprint-example',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const blueprintId =
+          typeof req.query.blueprintId === 'string' ? req.query.blueprintId.trim().slice(0, 80) : '';
+        const blueprint = getProvenScriptBlueprintById(blueprintId);
+        if (!blueprint) {
+          return res.status(400).json({
+            ok: false,
+            error: 'Invalid or unknown blueprintId.',
+            code: 'INVALID_BLUEPRINT_ID',
+          });
+        }
+
+        const niche =
+          typeof req.query.niche === 'string' ? req.query.niche.trim().slice(0, 120) : '';
+        const supabase = resolveSupabase();
+        const clips = await querySafeBlueprintExampleClips({
+          supabase,
+          blueprint,
+          niche,
+          limit: 2,
+        });
+
+        return res.json({
+          ok: true,
+          blueprintId: blueprint.id,
+          clips,
+          hasClips: clips.length > 0,
+        });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ ok: false, error, code });
+      }
+    }
+  );
+
   return router;
 }
+
+export async function querySafeBlueprintExampleClips(params: {
+  supabase: SupabaseClient | null;
+  blueprint: ProvenScriptBlueprint;
+  niche?: string;
+  limit?: number;
+}): Promise<BlueprintReferenceClipExample[]> {
+  const { supabase, blueprint, niche = '', limit = 2 } = params;
+  if (!supabase) return [];
+
+  const targetFormats = new Set(blueprint.matchFormats.map((f) => f.toLowerCase()));
+  const nicheTokens = niche
+    .toLowerCase()
+    .split(/[\s,/|&+]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3);
+
+  interface RawExampleRow {
+    shortcode?: string | null;
+    creator_handle?: string | null;
+    title?: string | null;
+    caption?: string | null;
+    views?: number | null;
+    outlier_score?: number | null;
+    video_format?: string | null;
+    duration_sec?: number | null;
+    thumb_r2_url?: string | null;
+    video_r2_url?: string | null;
+    permalink?: string | null;
+    verified_niche?: string | null;
+    niche_tags?: string[] | null;
+    niche_clusters?: string[] | null;
+    is_shock_or_graphic?: boolean | null;
+    is_low_craft?: boolean | null;
+    media_unavailable?: boolean | null;
+  }
+
+  let rows: RawExampleRow[] = [];
+
+  try {
+    let q = supabase
+      .from('global_reels')
+      .select(
+        'shortcode,creator_handle,title,caption,views,outlier_score,video_format,duration_sec,thumb_r2_url,video_r2_url,permalink,verified_niche,niche_tags,niche_clusters,is_shock_or_graphic,is_low_craft,media_unavailable'
+      );
+
+    if (typeof (q as unknown as { not?: unknown }).not === 'function') {
+      q = q.not('is_shock_or_graphic', 'is', true).not('is_low_craft', 'is', true);
+    }
+    if (typeof (q as unknown as { or?: unknown }).or === 'function') {
+      q = q.or('media_unavailable.is.null,media_unavailable.eq.false');
+    }
+    if (
+      blueprint.matchFormats.length > 0 &&
+      typeof (q as unknown as { in?: unknown }).in === 'function'
+    ) {
+      q = q.in('video_format', blueprint.matchFormats);
+    }
+
+    const { data, error } = await q
+      .order('outlier_score', { ascending: false, nullsFirst: false })
+      .limit(24);
+
+    if (!error && Array.isArray(data)) {
+      rows = data as RawExampleRow[];
+    }
+  } catch {
+    rows = [];
+  }
+
+  // Soft format-broad fallback inside verified non-shock/non-low-craft pool if format tag pool was sparse
+  if (rows.length === 0) {
+    try {
+      let q2 = supabase
+        .from('global_reels')
+        .select(
+          'shortcode,creator_handle,title,caption,views,outlier_score,video_format,duration_sec,thumb_r2_url,video_r2_url,permalink,verified_niche,niche_tags,niche_clusters,is_shock_or_graphic,is_low_craft,media_unavailable'
+        );
+      if (typeof (q2 as unknown as { not?: unknown }).not === 'function') {
+        q2 = q2.not('is_shock_or_graphic', 'is', true).not('is_low_craft', 'is', true);
+      }
+      if (typeof (q2 as unknown as { or?: unknown }).or === 'function') {
+        q2 = q2.or('media_unavailable.is.null,media_unavailable.eq.false');
+      }
+      const { data } = await q2
+        .order('outlier_score', { ascending: false, nullsFirst: false })
+        .limit(24);
+      if (Array.isArray(data)) {
+        rows = data as RawExampleRow[];
+      }
+    } catch {
+      rows = [];
+    }
+  }
+
+  // Hard JS safety & media availability guard (never return shock/low-craft or unplayable rows)
+  const safeRows = rows.filter((row) => {
+    if (!row || !row.shortcode) return false;
+    if (row.is_shock_or_graphic === true) return false;
+    if (row.is_low_craft === true) return false;
+    if (row.media_unavailable === true) return false;
+    return true;
+  });
+
+  const scored = safeRows.map((row) => {
+    let score = Number(row.outlier_score || 0);
+    const fmt = String(row.video_format || '').toLowerCase();
+    if (fmt && targetFormats.has(fmt)) score += 20;
+    if (getSafeR2MediaUrl(row.video_r2_url)) score += 8;
+    if (nicheTokens.length > 0) {
+      const text = [
+        row.verified_niche || '',
+        ...(Array.isArray(row.niche_tags) ? row.niche_tags : []),
+        ...(Array.isArray(row.niche_clusters) ? row.niche_clusters : []),
+        row.caption || '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      const matchedTokens = nicheTokens.filter((t) => text.includes(t)).length;
+      score += matchedTokens * 12;
+    }
+    return { row, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+
+  return scored.slice(0, Math.max(1, Math.min(4, limit))).map(({ row }) => {
+    const shortcode = String(row.shortcode || '').trim();
+    const handle = String(row.creator_handle || '').replace(/^@+/, '').trim() || 'creator';
+    const rawCaption = String(row.caption || row.title || '').replace(/\s+/g, ' ').trim();
+    const thumbUrl =
+      getSafeR2MediaUrl(row.thumb_r2_url) || `/api/reels/${encodeURIComponent(shortcode)}/thumb`;
+    const videoUrl =
+      getSafeR2MediaUrl(row.video_r2_url) || `/api/reels/${encodeURIComponent(shortcode)}/stream`;
+    return {
+      shortcode,
+      handle,
+      title: String(row.title || rawCaption.slice(0, 80) || `${blueprint.name} Example`).trim(),
+      captionSnippet: rawCaption.slice(0, 140),
+      views: Number(row.views || 0),
+      outlierScore:
+        typeof row.outlier_score === 'number' && Number.isFinite(row.outlier_score)
+          ? Number(row.outlier_score.toFixed(1))
+          : null,
+      videoFormat: row.video_format || null,
+      durationSec:
+        typeof row.duration_sec === 'number' && Number.isFinite(row.duration_sec)
+          ? Math.round(row.duration_sec)
+          : null,
+      thumbUrl,
+      videoUrl,
+      permalink:
+        String(row.permalink || '').trim() || `https://www.instagram.com/reel/${shortcode}/`,
+    };
+  });
+}
+

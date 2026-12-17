@@ -387,10 +387,22 @@ export function clearDnaRadarPlanCacheForTests(): void {
 }
 
 export function normalizeLanguageCode(raw?: string | null): { code: string; label: string } {
-  const norm = String(raw || '')
-    .trim()
-    .toLowerCase();
-  if (!norm || norm === 'en' || norm === 'eng' || norm.startsWith('en-') || norm.startsWith('en_') || norm.startsWith('english')) {
+  const cleanedRaw = String(raw || '').trim();
+  const strippedAutoSuffix = cleanedRaw
+    .replace(/(?:\s*[·•|/()-]+\s*|\s+)auto(?:-filtered)?$/i, '')
+    .trim();
+  const norm = (strippedAutoSuffix || cleanedRaw).toLowerCase();
+  if (
+    !cleanedRaw ||
+    cleanedRaw.toLowerCase() === 'auto' ||
+    norm === 'auto' ||
+    norm === 'all' ||
+    norm === 'any' ||
+    norm === 'default'
+  ) {
+    return !cleanedRaw ? { code: 'en', label: 'English' } : { code: 'auto', label: 'Auto' };
+  }
+  if (norm === 'en' || norm === 'eng' || norm.startsWith('en-') || norm.startsWith('en_') || norm.startsWith('english')) {
     return { code: 'en', label: 'English' };
   }
   if (norm === 'de' || norm === 'deu' || norm === 'ger' || norm.startsWith('de-') || norm.startsWith('de_') || norm.includes('german') || norm.includes('deutsch')) {
@@ -409,7 +421,7 @@ export function normalizeLanguageCode(raw?: string | null): { code: string; labe
     return { code: 'it', label: 'Italian' };
   }
   const cleanCode = norm.replace(/[^a-z]/g, '').slice(0, 2) || 'en';
-  const cleanLabel = String(raw || 'English').trim().slice(0, 32) || 'English';
+  const cleanLabel = (strippedAutoSuffix || cleanedRaw || 'English').slice(0, 32) || 'English';
   return { code: cleanCode, label: cleanLabel };
 }
 

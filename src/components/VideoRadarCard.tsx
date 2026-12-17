@@ -72,6 +72,8 @@ export interface VideoRadarCardProps {
   onToggleMoreLikeThis?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
   hideMoreLikeThis?: boolean;
   cardIndex?: number;
+  animateEntrance?: boolean;
+  enterDelayMs?: number;
   isVaultView?: boolean;
   isRetryingVaultAnalysis?: boolean;
   onRetryVaultAnalysis?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
@@ -144,6 +146,8 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     onToggleMoreLikeThis,
     hideMoreLikeThis = false,
     cardIndex,
+    animateEntrance = false,
+    enterDelayMs = 0,
     isVaultView = false,
     isRetryingVaultAnalysis = false,
     onRetryVaultAnalysis,
@@ -306,6 +310,14 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
       <article
         ref={(node) => registerCardRef(reel.shortcode, node)}
         data-shortcode={reel.shortcode}
+        data-entering={animateEntrance ? 'true' : undefined}
+        style={
+          animateEntrance
+            ? ({
+                '--ytm-radar-enter-delay': `${Math.max(0, Math.round(enterDelayMs))}ms`,
+              } as React.CSSProperties)
+            : undefined
+        }
         onClick={() => onOpenDetails(reel)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -317,7 +329,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
         tabIndex={0}
         className={`group ${VIDEO_RADAR_CARD_SHELL_CLASS} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E89D3C] [contain:layout_style_paint] ${
           enableMobileCardSnap ? 'snap-center snap-always md:snap-align-none' : ''
-        }`}
+        } ${animateEntrance ? 'ytm-radar-card-enter' : ''}`}
       >
         {/* Uncropped Height-First Media Stage (Lazy Poster Idle / Inline Video on Tap) */}
         <div
