@@ -10,6 +10,7 @@ import {
   Layers,
   LayoutGrid,
   Loader2,
+  MoreHorizontal,
   Pin,
   Plus,
   Redo2,
@@ -20,6 +21,8 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { MobileSheet } from '../layout/MobileSheet';
+import { ensureDisplayFontsLoaded } from '../../utils/fontLoader';
 import { emitEcosystemEvent } from '../../utils/ecosystemBus';
 import {
   createImageNote,
@@ -134,6 +137,12 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
   const [isRunningAiDirector, setIsRunningAiDirector] = useState(false);
   const [aiDirection, setAiDirection] = useState<AiArtDirectorResult | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [mobileActionsSheetOpen, setMobileActionsSheetOpen] = useState(false);
+
+  // Defer specialty display fonts (Bebas Neue, Caveat, Oswald, Playfair Display) until Visual Studio mounts
+  useEffect(() => {
+    ensureDisplayFontsLoaded();
+  }, []);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hitBoxesRef = useRef<LayerHitBox[]>([]);
@@ -1100,7 +1109,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 onClick={() =>
                   commitProject((prev) => ({ ...prev, aspectRatio: ratio }))
                 }
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                className={`min-h-[44px] md:min-h-0 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                   project.aspectRatio === ratio
                     ? 'bg-[#1D2734] text-[#F5F7FA] border border-[#E89D3C]/50'
                     : 'text-[#899AA9] hover:text-[#E2E8F0] border border-transparent'
@@ -1111,7 +1120,7 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
             ))}
           </div>
 
-          {/* Undo / Redo / Reset / Compare / Safe Zones */}
+          {/* Undo / Redo / Compare / Safe Zones / Reset */}
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -1119,9 +1128,9 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               title="Undo (Cmd/Ctrl+Z)"
               disabled={historyPast.length === 0}
               onClick={handleUndo}
-              className="p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
             >
-              <Undo2 className="w-3.5 h-3.5" />
+              <Undo2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
             </button>
             <button
               type="button"
@@ -1129,31 +1138,34 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               title="Redo (Cmd/Ctrl+Shift+Z)"
               disabled={historyFuture.length === 0}
               onClick={handleRedo}
-              className="p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
             >
-              <Redo2 className="w-3.5 h-3.5" />
+              <Redo2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
             </button>
             <button
               type="button"
+              aria-label="Hold Original"
               title="Hold to compare raw original photo"
               data-testid="vs-compare-original-btn"
               onPointerDown={() => setCompareOriginal(true)}
               onPointerUp={() => setCompareOriginal(false)}
               onPointerLeave={() => setCompareOriginal(false)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer select-none ${
+              onPointerCancel={() => setCompareOriginal(false)}
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-2.5 md:px-2 py-1.5 rounded-lg border text-xs md:text-[11px] font-medium cursor-pointer select-none ${
                 compareOriginal
                   ? 'bg-[#E89D3C] text-[#0B0E11] border-[#E89D3C]'
                   : 'bg-[#0C1016] border-white/[0.08] text-[#B8C7D6] hover:text-white'
               }`}
             >
-              <Eye className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Hold Original</span>
+              <Eye className="w-4 h-4 md:w-3.5 md:h-3.5" />
+              <span>Hold Original</span>
             </button>
             <button
               type="button"
+              aria-label="Toggle Safe Zones"
               data-testid="vs-safe-zones-toggle"
               onClick={() => setShowSafeZones((v) => !v)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer ${
+              className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer ${
                 showSafeZones
                   ? 'bg-red-500/15 border-red-400/50 text-red-200'
                   : 'bg-[#0C1016] border-white/[0.08] text-[#B8C7D6] hover:text-white'
@@ -1161,10 +1173,11 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               title="Toggle Instagram Safe-Zone guide (never included in export)"
             >
               <Shield className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Safe Zones</span>
+              <span>Safe Zones</span>
             </button>
             <button
               type="button"
+              aria-label="Reset active slide"
               title="Reset active slide"
               onClick={() => {
                 const fresh = createInitialSlide(
@@ -1175,21 +1188,22 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
                 updateActiveSlide(() => fresh);
                 setAiDirection(null);
               }}
-              className="p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#9EB0C0] hover:text-white cursor-pointer"
+              className="hidden md:inline-flex items-center justify-center p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#9EB0C0] hover:text-white cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Right Actions: AI Art Director + Export / Save */}
+        {/* Right Actions: AI Art Director + Export / Save (Desktop full bar, Mobile compact Export + Actions sheet) */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            aria-label="AI Art Director"
             data-testid="vs-ai-art-director-btn"
             disabled={isRunningAiDirector}
             onClick={() => void handleRunAiArtDirector()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1A2430] hover:bg-[#233142] border border-[#2BB3C0]/45 text-xs font-semibold text-[#A5F3FC] cursor-pointer disabled:opacity-50"
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1A2430] hover:bg-[#233142] border border-[#2BB3C0]/45 text-xs font-semibold text-[#A5F3FC] cursor-pointer disabled:opacity-50"
           >
             {isRunningAiDirector ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1201,57 +1215,72 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
 
           <button
             type="button"
+            aria-label="Save to Notes"
             data-testid="vs-save-image-notes-btn"
             disabled={isSavingNote}
             onClick={() => void handleSaveToImageNotes()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131B24] hover:bg-[#1B2734] border border-white/[0.10] text-xs font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131B24] hover:bg-[#1B2734] border border-white/[0.10] text-xs font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
           >
             {isSavingNote ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <BookmarkPlus className="w-3.5 h-3.5 text-[#2BB3C0]" />
             )}
-            <span className="hidden md:inline">Save to Notes</span>
+            <span>Save to Notes</span>
           </button>
 
           <button
             type="button"
+            aria-label="Pin to Board"
             data-testid="vs-pin-strategy-board-btn"
             disabled={isPinningBoard}
             onClick={() => void handlePinToStrategyBoard()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131B24] hover:bg-[#1B2734] border border-white/[0.10] text-xs font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131B24] hover:bg-[#1B2734] border border-white/[0.10] text-xs font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
           >
             {isPinningBoard ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
               <Pin className="w-3.5 h-3.5 text-[#E89D3C]" />
             )}
-            <span className="hidden md:inline">Pin to Board</span>
+            <span>Pin to Board</span>
           </button>
 
           <button
             type="button"
+            aria-label="Export PNG"
             data-testid="vs-export-png-btn"
             disabled={isExporting}
             onClick={() => void handleDownload('png')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E89D3C] hover:bg-[#F3AE52] text-[#0B0E11] text-xs font-bold cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg bg-[#E89D3C] hover:bg-[#F3AE52] text-[#0B0E11] text-xs font-bold cursor-pointer disabled:opacity-50"
           >
             {isExporting ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-4 h-4 md:w-3.5 md:h-3.5 animate-spin" />
             ) : (
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4 md:w-3.5 md:h-3.5" />
             )}
-            <span>Export PNG</span>
+            <span>Export</span>
           </button>
 
           <button
             type="button"
+            aria-label="Export JPG"
             data-testid="vs-export-jpg-btn"
             disabled={isExporting}
             onClick={() => void handleDownload('jpeg')}
-            className="px-2 py-1.5 rounded-lg bg-[#161F2A] hover:bg-[#202C3B] border border-white/[0.10] text-[11px] font-mono text-[#CBD5E1] cursor-pointer disabled:opacity-50"
+            className="hidden md:inline-flex items-center justify-center px-2 py-1.5 rounded-lg bg-[#161F2A] hover:bg-[#202C3B] border border-white/[0.10] text-[11px] font-mono text-[#CBD5E1] cursor-pointer disabled:opacity-50"
           >
             JPG
+          </button>
+
+          <button
+            type="button"
+            aria-label="Export and Actions"
+            data-testid="vs-mobile-actions-btn"
+            onClick={() => setMobileActionsSheetOpen(true)}
+            className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-lg bg-[#131B24] border border-white/[0.12] text-xs font-semibold text-[#E2E8F0] cursor-pointer"
+          >
+            <MoreHorizontal className="w-4 h-4 text-[#E89D3C]" />
+            <span>Actions</span>
           </button>
         </div>
       </header>
@@ -1595,8 +1624,9 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="Close Image Notes picker"
                 onClick={() => setNotesPickerSlot(null)}
-                className="p-1 rounded hover:bg-white/[0.08] text-[#9EB0C0] cursor-pointer"
+                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1 rounded hover:bg-white/[0.08] text-[#9EB0C0] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1651,6 +1681,154 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Mobile Export / Actions Sheet (< md) */}
+      <MobileSheet
+        open={mobileActionsSheetOpen}
+        onClose={() => setMobileActionsSheetOpen(false)}
+        overlayId="vs-mobile-actions-sheet"
+        title="Export & Studio Actions"
+        subtitle={`${exportDims.width}×${exportDims.height} · ${project.aspectRatio}`}
+        testId="vs-mobile-actions-sheet"
+      >
+        <div className="space-y-2 pb-2">
+          <button
+            type="button"
+            aria-label="AI Art Director"
+            data-testid="vs-sheet-ai-art-director-btn"
+            disabled={isRunningAiDirector}
+            onClick={() => {
+              setMobileActionsSheetOpen(false);
+              void handleRunAiArtDirector();
+            }}
+            className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#1A2430] border border-[#2BB3C0]/45 text-left flex items-center justify-between gap-3 text-sm font-semibold text-[#A5F3FC] cursor-pointer disabled:opacity-50"
+          >
+            <span className="inline-flex items-center gap-2.5">
+              {isRunningAiDirector ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#2BB3C0]" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-[#2BB3C0]" />
+              )}
+              <span>AI Art Director</span>
+            </span>
+            <span className="text-[11px] font-mono text-[#7DD3FC]">1-Tap Polish</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="Save to Notes"
+            data-testid="vs-sheet-save-notes-btn"
+            disabled={isSavingNote}
+            onClick={() => {
+              setMobileActionsSheetOpen(false);
+              void handleSaveToImageNotes();
+            }}
+            className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#131B24] border border-white/[0.1] text-left flex items-center justify-between gap-3 text-sm font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+          >
+            <span className="inline-flex items-center gap-2.5">
+              {isSavingNote ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#2BB3C0]" />
+              ) : (
+                <BookmarkPlus className="w-4 h-4 text-[#2BB3C0]" />
+              )}
+              <span>Save to Notes</span>
+            </span>
+            <span className="text-[11px] text-[#8A9AA8]">Image Notes</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="Pin to Board"
+            data-testid="vs-sheet-pin-board-btn"
+            disabled={isPinningBoard}
+            onClick={() => {
+              setMobileActionsSheetOpen(false);
+              void handlePinToStrategyBoard();
+            }}
+            className="w-full min-h-[48px] px-3.5 rounded-xl bg-[#131B24] border border-white/[0.1] text-left flex items-center justify-between gap-3 text-sm font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+          >
+            <span className="inline-flex items-center gap-2.5">
+              {isPinningBoard ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C]" />
+              ) : (
+                <Pin className="w-4 h-4 text-[#E89D3C]" />
+              )}
+              <span>Pin to Board</span>
+            </span>
+            <span className="text-[11px] text-[#8A9AA8]">Strategy Board</span>
+          </button>
+
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              aria-label="Export PNG"
+              data-testid="vs-sheet-export-png-btn"
+              disabled={isExporting}
+              onClick={() => {
+                setMobileActionsSheetOpen(false);
+                void handleDownload('png');
+              }}
+              className="min-h-[48px] px-3 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Download className="w-4 h-4" />
+              <span>Export PNG</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Export JPG"
+              data-testid="vs-sheet-export-jpg-btn"
+              disabled={isExporting}
+              onClick={() => {
+                setMobileActionsSheetOpen(false);
+                void handleDownload('jpeg');
+              }}
+              className="min-h-[48px] px-3 rounded-xl bg-[#161F2A] border border-white/[0.12] text-[#E2E8F0] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Download className="w-4 h-4 text-[#E89D3C]" />
+              <span>Export JPG</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/[0.08]">
+            <button
+              type="button"
+              aria-label="Toggle Safe Zones"
+              data-testid="vs-sheet-safe-zones-btn"
+              onClick={() => {
+                setShowSafeZones((v) => !v);
+                setMobileActionsSheetOpen(false);
+              }}
+              className={`min-h-[44px] px-3 rounded-xl border text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                showSafeZones
+                  ? 'bg-red-500/15 border-red-400/50 text-red-200'
+                  : 'bg-[#0C1016] border-white/[0.1] text-[#CBD5E1]'
+              }`}
+            >
+              <Shield className="w-4 h-4" />
+              <span>{showSafeZones ? 'Hide Safe Zones' : 'Safe Zones'}</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Reset active slide"
+              data-testid="vs-sheet-reset-slide-btn"
+              onClick={() => {
+                const fresh = createInitialSlide(
+                  project.activeSlideIndex,
+                  activeSlide.tastePackId,
+                  visualKit
+                );
+                updateActiveSlide(() => fresh);
+                setAiDirection(null);
+                setMobileActionsSheetOpen(false);
+              }}
+              className="min-h-[44px] px-3 rounded-xl bg-[#0C1016] border border-white/[0.1] text-xs font-medium text-[#CBD5E1] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reset Slide</span>
+            </button>
+          </div>
+        </div>
+      </MobileSheet>
     </div>
   );
 };

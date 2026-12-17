@@ -97,7 +97,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
               type="button"
               onClick={onOpenSettings}
               aria-label="Open studio settings"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] hover:border-[#2BB3C0] rounded-md transition-colors cursor-pointer whitespace-nowrap"
             >
               <Settings className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
               <span>Settings</span>
@@ -108,7 +108,7 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
               type="button"
               onClick={() => setShowBreakdown((prev) => !prev)}
               aria-expanded={showBreakdown}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] rounded-md transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] rounded-md transition-colors cursor-pointer"
             >
               <span>Breakdown</span>
               {showBreakdown ? (
@@ -133,19 +133,21 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
               Videos Done / Goal
             </span>
             {onUpdateProductionSettings && (
-              <div className="inline-flex items-center gap-1">
+              <div className="inline-flex items-center gap-1.5 md:gap-1">
                 <button
                   type="button"
+                  data-testid="calendar-videos-decrement-btn"
                   aria-label="Decrease videos done count"
                   onClick={() =>
                     updateSettingsField('videosDone', Math.max(0, productionSettings.videosDone - 1))
                   }
-                  className="p-1 text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] rounded cursor-pointer"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 md:p-1 text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] rounded-lg md:rounded cursor-pointer"
                 >
-                  <Minus className="w-3 h-3" aria-hidden="true" />
+                  <Minus className="w-4 h-4 md:w-3 md:h-3" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
+                  data-testid="calendar-videos-increment-btn"
                   aria-label="Increase videos done count"
                   onClick={() =>
                     updateSettingsField(
@@ -153,9 +155,9 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
                       Math.min(9999, productionSettings.videosDone + 1)
                     )
                   }
-                  className="p-1 text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded cursor-pointer"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 md:p-1 text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg md:rounded cursor-pointer"
                 >
-                  <Plus className="w-3 h-3" aria-hidden="true" />
+                  <Plus className="w-4 h-4 md:w-3 md:h-3" aria-hidden="true" />
                 </button>
               </div>
             )}

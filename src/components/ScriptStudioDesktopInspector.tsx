@@ -98,8 +98,10 @@ interface ScriptStudioDesktopInspectorProps {
   isAnalyzingScriptPerformance: boolean;
   scriptAnalysisError: string | null;
   onAnalyzeScriptPerformance?: (input: AnalyzeScriptPerformanceInput) => Promise<void>;
-  /** Optional close button handler when rendered inside slide-over drawer on tablet/mobile */
+  /** Optional close button handler when rendered inside slide-over drawer on tablet */
   onCloseDrawer?: () => void;
+  /** When true, rendered inside Wave 1 MobileSheet (skips redundant outer chrome/header and lets MobileSheet scroll) */
+  embeddedInSheet?: boolean;
 }
 
 const INSPECTOR_TABS: Array<{
@@ -160,6 +162,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
   scriptAnalysisError,
   onAnalyzeScriptPerformance,
   onCloseDrawer,
+  embeddedInSheet = false,
 }) => {
   const [paceExpanded, setPaceExpanded] = useState(false);
 
@@ -172,13 +175,15 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
       data-testid="desktop-script-inspector"
       aria-label="Script Studio inspector"
       className={
-        onCloseDrawer
-          ? 'h-full flex flex-col bg-[#090F13] overflow-hidden'
-          : 'sticky top-4 max-h-[calc(100dvh-2rem)] flex flex-col rounded-xl border border-white/[0.08] bg-[#090F13] overflow-hidden'
+        embeddedInSheet
+          ? 'flex flex-col bg-transparent min-w-0 max-w-full overflow-x-hidden'
+          : onCloseDrawer
+            ? 'h-full flex flex-col bg-[#090F13] overflow-hidden'
+            : 'sticky top-4 max-h-[calc(100dvh-2rem)] flex flex-col rounded-xl border border-white/[0.08] bg-[#090F13] overflow-hidden'
       }
     >
-      {/* Optional Drawer Header on Tablet/Mobile */}
-      {onCloseDrawer && (
+      {/* Optional Drawer Header on Tablet */}
+      {onCloseDrawer && !embeddedInSheet && (
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-[#0B1217] shrink-0">
           <span className="text-xs font-mono uppercase tracking-[0.12em] text-[#A2B3BC]">
             Script Inspector
@@ -195,11 +200,15 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
         </div>
       )}
 
-      {/* 5 Crisp Single-Row Segmented Tabs */}
+      {/* 5 Crisp Single-Row Segmented Tabs (>= 44px touch target on mobile, zero horizontal overflow) */}
       <div
         role="tablist"
         aria-label="Inspector sections"
-        className="flex items-center border-b border-white/[0.08] bg-[#0B1217] p-1 gap-0.5 shrink-0"
+        className={
+          embeddedInSheet
+            ? 'sticky -top-3.5 z-10 -mx-4 px-2 py-1.5 mb-3 grid grid-cols-5 border-b border-white/[0.08] bg-[#11151B]/95 backdrop-blur-md gap-1 shrink-0'
+            : 'grid grid-cols-5 border-b border-white/[0.08] bg-[#0B1217] p-1 gap-0.5 shrink-0'
+        }
       >
         {INSPECTOR_TABS.map(({ id, label, Icon }) => {
           const isSelected = activeTab === id;
@@ -211,26 +220,32 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
               aria-selected={isSelected}
               data-testid={`inspector-tab-${id}`}
               onClick={() => onChangeTab(id)}
-              className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1 px-1.5 py-2 text-[11px] leading-none rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-w-0 min-h-[44px] md:min-h-0 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 py-1.5 md:px-1.5 md:py-2 text-[10.5px] sm:text-[11px] leading-none rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                 isSelected
                   ? 'bg-[#14232C] text-[#F1F5F6] border border-[#2BB3C0]/45 font-semibold'
                   : 'text-[#8CA0AB] hover:text-[#F1F5F6] border border-transparent font-medium'
               }`}
             >
               <Icon
-                className={`w-3 h-3 shrink-0 ${
+                className={`w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0 ${
                   isSelected ? 'text-[#2BB3C0]' : 'text-[#6D828D]'
                 }`}
                 aria-hidden={true}
               />
-              <span>{label}</span>
+              <span className="truncate max-w-full">{label}</span>
             </button>
           );
         })}
       </div>
 
       {/* Scrollable Tab Content */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-5">
+      <div
+        className={
+          embeddedInSheet
+            ? 'space-y-5 min-w-0 overflow-x-hidden pb-2'
+            : 'flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-5'
+        }
+      >
         {/* TAB 1: Brief & DNA */}
         {activeTab === 'brief' && (
           <div data-testid="inspector-panel-brief" className="space-y-5">

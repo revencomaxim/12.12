@@ -80,23 +80,31 @@ export function StudioBottomDock<TId extends string>({
           data-active-group={activeItem.id}
           className={
             isContainedFloating
-              ? 'border-b border-[#19252D] bg-[#0B1217]/98 backdrop-blur-md flex flex-col md:w-[calc(100%-2rem)] md:max-w-5xl md:mx-auto md:mb-3 md:rounded-3xl md:border md:border-white/[0.09] md:bg-[#0D1016]/92 md:backdrop-blur-2xl md:shadow-[0_20px_60px_rgba(0,0,0,0.72)] md:overflow-hidden'
+              ? 'border-b border-[#19252D] bg-[#0B1217]/98 flex flex-col md:w-[calc(100%-2rem)] md:max-w-5xl md:mx-auto md:mb-3 md:rounded-3xl md:border md:border-white/[0.09] md:bg-[#0D1016]/92 md:backdrop-blur-2xl md:shadow-[0_20px_60px_rgba(0,0,0,0.72)] md:overflow-hidden'
               : isFloatingPill
-                ? 'border-b border-[#19252D] bg-[#0B1217]/98 backdrop-blur-md flex flex-col md:pointer-events-auto md:w-[min(90vw,920px)] md:mb-3 md:rounded-3xl md:border md:border-white/[0.09] md:bg-[#0D1016]/92 md:backdrop-blur-2xl md:shadow-[0_20px_60px_rgba(0,0,0,0.72)] md:overflow-hidden'
-                : 'border-b border-[#19252D] bg-[#0B1217]/98 backdrop-blur-md flex flex-col'
+                ? 'border-b border-[#19252D] bg-[#0B1217]/98 flex flex-col md:pointer-events-auto md:w-[min(90vw,920px)] md:mb-3 md:rounded-3xl md:border md:border-white/[0.09] md:bg-[#0D1016]/92 md:backdrop-blur-2xl md:shadow-[0_20px_60px_rgba(0,0,0,0.72)] md:overflow-hidden'
+                : 'border-b border-[#19252D] bg-[#0B1217]/98 flex flex-col'
           }
         >
+          {/* Mobile Sheet Handle (< 640px, consistent with Wave 1 MobileSheet) */}
+          <div
+            aria-hidden="true"
+            className="sm:hidden flex justify-center pt-1.5 pb-0.5 bg-[#0D151B]/95"
+          >
+            <span className="w-9 h-1 rounded-full bg-white/20" />
+          </div>
+
           {/* Compartment Tray Header */}
           <div
             className={
               isFloatingPill
-                ? 'px-3 sm:px-4 py-1.5 md:px-5 md:py-2.5 border-b border-[#162229] md:border-white/[0.08] flex items-center justify-between gap-2 bg-[#0D151B]/90 md:bg-white/[0.02]'
-                : 'px-3 sm:px-4 py-1.5 border-b border-[#162229] flex items-center justify-between gap-2 bg-[#0D151B]/90'
+                ? 'px-3 sm:px-4 py-1.5 md:px-5 md:py-2.5 border-b border-[#162229] md:border-white/[0.08] flex items-center justify-between gap-2 bg-[#0D151B]/95 md:bg-white/[0.02]'
+                : 'px-3 sm:px-4 py-1.5 border-b border-[#162229] flex items-center justify-between gap-2 bg-[#0D151B]/95'
             }
           >
             <div className="flex items-center gap-2 min-w-0">
               <span
-                className={`flex items-center justify-center w-5 h-5 rounded-md shrink-0 ${
+                className={`flex items-center justify-center w-6 h-6 sm:w-5 sm:h-5 rounded-md shrink-0 ${
                   isFloatingPill
                     ? 'bg-[#F59E0B]/15 text-[#F59E0B]'
                     : activeItem.accent === 'teal'
@@ -106,27 +114,37 @@ export function StudioBottomDock<TId extends string>({
               >
                 {activeItem.icon}
               </span>
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F1F5F6] whitespace-nowrap shrink-0">
-                {activeItem.label}
-              </span>
-              <span className="hidden sm:inline text-[11px] text-[#7D94A1] md:text-[#9CA3AF] truncate">
-                {traySubtitleOverride || activeItem.subtitle}
-              </span>
+              <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-2">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F1F5F6] whitespace-nowrap shrink-0">
+                  {activeItem.label}
+                </span>
+                {(traySubtitleOverride || activeItem.subtitle) && (
+                  <span
+                    data-testid={`${testIdPrefix}-tray-subtitle`}
+                    className="text-[11px] text-[#7D94A1] md:text-[#9CA3AF] truncate"
+                  >
+                    {traySubtitleOverride || activeItem.subtitle}
+                  </span>
+                )}
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
               {trayHeaderActions}
               {allowTallToggle && onToggleTallTray && (
                 <button
                   type="button"
+                  data-testid={`${testIdPrefix}-tall-toggle-btn`}
                   onClick={onToggleTallTray}
                   title={isTallTray ? 'Compact compartment height' : 'Expand compartment height'}
-                  className="hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg text-[#8CA0AC] hover:text-[#F1F5F6] hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  aria-label={isTallTray ? 'Compact compartment height' : 'Expand compartment height'}
+                  aria-pressed={isTallTray}
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-7 sm:h-7 rounded-lg text-[#8CA0AC] hover:text-[#F1F5F6] hover:bg-white/[0.06] transition-colors cursor-pointer"
                 >
                   {isTallTray ? (
-                    <Minimize2 className="w-3.5 h-3.5" />
+                    <Minimize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   ) : (
-                    <Maximize2 className="w-3.5 h-3.5" />
+                    <Maximize2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   )}
                 </button>
               )}
@@ -136,9 +154,9 @@ export function StudioBottomDock<TId extends string>({
                 onClick={onCollapse}
                 title="Collapse tools to maximize live preview"
                 aria-label="Collapse tool compartment"
-                className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 sm:h-7 px-2.5 sm:px-2.5 rounded-lg text-[11px] font-medium text-[#9BB0BC] hover:text-[#F1F5F6] hover:bg-white/[0.06] border border-transparent hover:border-white/[0.10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-7 px-2.5 rounded-lg text-[11px] font-medium text-[#9BB0BC] hover:text-[#F1F5F6] hover:bg-white/[0.06] border border-transparent hover:border-white/[0.10] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <ChevronDown className="w-3.5 h-3.5" />
+                <ChevronDown className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 <span className="hidden sm:inline">Hide</span>
               </button>
             </div>
@@ -148,7 +166,7 @@ export function StudioBottomDock<TId extends string>({
           <div
             className={`px-3 sm:px-4 md:px-5 py-2.5 md:py-3 overflow-y-auto overscroll-contain transition-[max-height] duration-150 ${
               isTallTray
-                ? 'max-h-[min(260px,42dvh)] sm:max-h-[330px] lg:max-h-[370px]'
+                ? 'max-h-[min(320px,48dvh)] sm:max-h-[330px] lg:max-h-[370px]'
                 : 'max-h-[min(176px,32dvh)] sm:max-h-[225px] lg:max-h-[250px]'
             }`}
           >

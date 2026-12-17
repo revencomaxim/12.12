@@ -595,7 +595,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                             handleAuditionSynthMix(activeTrack, st.id);
                           }
                         }}
-                        className={`px-2.5 py-1 text-[11px] font-mono rounded border cursor-pointer transition-colors ${
+                        className={`min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1 text-xs md:text-[11px] font-mono rounded border cursor-pointer transition-colors ${
                           activeStem === st.id
                             ? 'bg-[#2BB3C0] text-[#070B0E] border-[#2BB3C0] font-semibold'
                             : 'bg-[#090F13] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
@@ -611,7 +611,7 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                       type="button"
                       data-testid="sound-audition-btn"
                       onClick={() => handleAuditionSynthMix(activeTrack)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer ${
                         isAuditioning
                           ? 'bg-[#2B1712] border-[#F28C28] text-[#F28C28]'
                           : 'bg-[#0C1D22] border-[#2BB3C0]/60 text-[#2BB3C0] hover:border-[#2BB3C0]'
@@ -634,16 +634,16 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                       type="button"
                       data-testid="sound-download-wav-btn"
                       onClick={() => handleDownloadWavStem(activeStem)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9D3D] rounded-md cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9D3D] rounded-md cursor-pointer ${
                         preferredAudioFormat === 'wav'
-                          ? 'md:ring-2 md:ring-[#F59E0B]/60 md:shadow-[0_0_16px_rgba(245,158,11,0.35)]'
+                          ? 'ring-2 ring-[#F59E0B]/60 shadow-[0_0_16px_rgba(245,158,11,0.35)]'
                           : ''
                       }`}
                     >
                       <Download className="w-3.5 h-3.5" />
                       Download {STEM_MODES.find((s) => s.id === activeStem)?.label.split(' ')[0]} WAV
                       {preferredAudioFormat === 'wav' && (
-                        <span className="hidden md:inline text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-black/20 text-[#070B0E]">
+                        <span className="inline text-[9px] font-mono uppercase tracking-wider px-1 py-0.5 rounded bg-black/20 text-[#070B0E]">
                           Pref
                         </span>
                       )}
@@ -652,18 +652,18 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleDownloadWavStem('riser')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono text-[#D8E3E8] bg-[#090F13] hover:bg-[#14232C] border border-[#24353F] rounded-md cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs md:text-[11px] font-mono text-[#D8E3E8] bg-[#090F13] hover:bg-[#14232C] border border-[#24353F] rounded-md cursor-pointer"
                     >
-                      <FileAudio className="w-3 h-3 text-[#2BB3C0]" />
+                      <FileAudio className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#2BB3C0]" />
                       Riser WAV
                     </button>
 
                     <button
                       type="button"
                       onClick={() => handleDownloadWavStem('subdrop')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-mono text-[#D8E3E8] bg-[#090F13] hover:bg-[#14232C] border border-[#24353F] rounded-md cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs md:text-[11px] font-mono text-[#D8E3E8] bg-[#090F13] hover:bg-[#14232C] border border-[#24353F] rounded-md cursor-pointer"
                     >
-                      <FileAudio className="w-3 h-3 text-[#F28C28]" />
+                      <FileAudio className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#F28C28]" />
                       Sub-Drop WAV
                     </button>
                   </div>
@@ -675,20 +675,20 @@ export const SoundLabView: React.FC<SoundLabViewProps> = ({
                 <span className="text-[11px] font-mono text-[#7D939E]">
                   NLE Beat Markers ({uploadedBeatGrid?.analysis.beatTimesSec.length || synthPreview?.beatGrid.beatTimesSec.length || 0} beats):
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     data-testid="sound-export-fcpxml-btn"
                     onClick={() => handleExportSoundMarkers('fcpxml')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono font-semibold text-[#7DE3ED] bg-[#0F242D] hover:bg-[#163440] border border-[#2BB3C0]/45 rounded cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1 text-xs md:text-[11px] font-mono font-semibold text-[#7DE3ED] bg-[#0F242D] hover:bg-[#163440] border border-[#2BB3C0]/45 rounded cursor-pointer"
                   >
-                    <Film className="w-3 h-3" />
+                    <Film className="w-3.5 h-3.5 md:w-3 md:h-3" />
                     Resolve .fcpxml
                   </button>
                   <button
                     type="button"
                     onClick={() => handleExportSoundMarkers('edl')}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono text-[#D8E3E8] bg-[#090F13] hover:bg-[#14232C] border border-[#24353F] rounded cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1 text-xs md:text-[11px] font-mono text-[#D8E3E8] bg-[#090F13] hover:bg-[#14232C] border border-[#24353F] rounded cursor-pointer"
                   >
                     Marker .edl
                   </button>

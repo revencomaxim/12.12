@@ -86,6 +86,13 @@ import {
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdminClient } from '../services/reelsDatabaseService.ts';
 import {
+  awaitInFlightVaultAnalysisForShortcode,
+  cancelVaultAutoAnalysis,
+  enqueueVaultAutoAnalysis,
+  getVaultAnalysisStatuses,
+  reanalyzeVaultReel,
+} from '../../server/vaultAutoAnalysisService.ts';
+import {
   normalizeExcludeVideoIds,
   VIDEO_RADAR_SEEN_MAX_IDS,
 } from '../utils/videoRadarSeenHistory.ts';
@@ -2359,6 +2366,8 @@ export function createReelsFeedRouter(routerOpts?: {
   /**
    * POST /api/reels/vault & DELETE /api/reels/vault
    * Per-user saved Vault Reels stored in `public.user_vault_reels`.
+   * Immediately queues non-blocking 2-layer background auto-analysis on save,
+   * and immediately cancels pending analysis on unsave.
    */
   router.post(
     '/api/reels/vault',
@@ -2366,18 +2375,42 @@ export function createReelsFeedRouter(routerOpts?: {
     async (req: AuthRequest, res: Response) => {
       try {
         const userId = getAuthenticatedUserId(req);
+        const isGuest = req.verifiedActor?.kind === 'guest' || !userId || userId === 'guest';
         const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
           string,
           unknown
         >;
         const shortcode = typeof body.shortcode === 'string' ? body.shortcode.trim() : undefined;
         const url = typeof body.url === 'string' ? body.url.trim() : undefined;
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim().slice(0, 120)
+            : 'default';
+        const creatorDna =
+          body.creatorDna && typeof body.creatorDna === 'object' && !Array.isArray(body.creatorDna)
+            ? (body.creatorDna as Record<string, unknown>)
+            : null;
         const savedFrom =
           typeof body.savedFrom === 'string' && body.savedFrom.trim()
             ? body.savedFrom.trim().slice(0, 40)
             : 'manual';
         const result = await saveUserVaultReel({ userId, shortcode, url, savedFrom });
-        return res.json(result);
+        let analysisStatus = result.analysisStatus || 'queued';
+        if (userId && result.reel?.shortcode && analysisStatus !== 'ready') {
+          const queued = enqueueVaultAutoAnalysis({
+            userId,
+            profileId,
+            shortcode: result.reel.shortcode,
+            isGuest,
+            creatorDna,
+          });
+          analysisStatus = queued.status;
+        }
+        return res.json({
+          ...result,
+          analysisStatus,
+          reel: { ...result.reel, analysis_status: analysisStatus },
+        });
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
@@ -2403,6 +2436,9 @@ export function createReelsFeedRouter(routerOpts?: {
           code: 'INVALID_SHORTCODE',
         });
       }
+      if (userId) {
+        cancelVaultAutoAnalysis({ userId, shortcode });
+      }
       const result = await removeUserVaultReel({ userId, shortcode });
       return res.json(result);
     } catch (err) {
@@ -2412,6 +2448,100 @@ export function createReelsFeedRouter(routerOpts?: {
   };
   router.delete('/api/reels/vault', requireVerifiedUserOrGuest, handleDeleteVaultReel);
   router.delete('/api/reels/vault/:shortcode', requireVerifiedUserOrGuest, handleDeleteVaultReel);
+
+  /**
+   * GET /api/reels/vault/analysis-status?shortcodes=a,b,c
+   * Lightweight status poll endpoint strictly scoped to verified userId.
+   * Also performs safe stale-job (>4 min) recovery.
+   */
+  router.get(
+    '/api/reels/vault/analysis-status',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const isGuest = req.verifiedActor?.kind === 'guest' || !userId || userId === 'guest';
+        const rawCodes =
+          typeof req.query.shortcodes === 'string' ? req.query.shortcodes : '';
+        const shortcodes = rawCodes
+          .split(',')
+          .map((s) => extractExactInstagramShortcode(s) || s.trim())
+          .filter((s) => Boolean(s) && /^[A-Za-z0-9_-]{3,64}$/.test(s))
+          .slice(0, 50);
+        const profileId =
+          typeof req.query.profileId === 'string' && req.query.profileId.trim()
+            ? req.query.profileId.trim().slice(0, 120)
+            : 'default';
+
+        if (!userId || shortcodes.length === 0) {
+          return res.json({ ok: true, statuses: {} });
+        }
+
+        const statuses = await getVaultAnalysisStatuses({
+          userId,
+          shortcodes,
+          profileId,
+          isGuest,
+        });
+        return res.json({ ok: true, statuses });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/vault/:shortcode/reanalyze
+   * Retries a failed Vault analysis or refreshes Layer 2 for updated Creator DNA
+   * without re-running ready Layer 1 unless explicitly requested.
+   */
+  router.post(
+    '/api/reels/vault/:shortcode/reanalyze',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req);
+        const isGuest = req.verifiedActor?.kind === 'guest' || !userId || userId === 'guest';
+        const shortcode = extractExactInstagramShortcode(req.params.shortcode);
+        if (!shortcode) {
+          return res.status(400).json({
+            error: 'Invalid Instagram Reel shortcode.',
+            code: 'INVALID_SHORTCODE',
+          });
+        }
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim().slice(0, 120)
+            : 'default';
+        const creatorDna =
+          body.creatorDna && typeof body.creatorDna === 'object' && !Array.isArray(body.creatorDna)
+            ? (body.creatorDna as Record<string, unknown>)
+            : null;
+        const forceLayer1 = body.forceLayer1 === true;
+
+        const result = await reanalyzeVaultReel({
+          userId,
+          profileId,
+          shortcode,
+          isGuest,
+          creatorDna,
+          forceLayer1,
+        });
+        if (!result.ok && result.error === 'Reel not found in your Vault.') {
+          return res.status(404).json({ error: result.error, code: 'VAULT_REEL_NOT_FOUND' });
+        }
+        return res.json(result);
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
 
   /**
    * POST /api/reels/ingest-url
@@ -2425,12 +2555,21 @@ export function createReelsFeedRouter(routerOpts?: {
     async (req: AuthRequest, res: Response) => {
       try {
         const userId = getAuthenticatedUserId(req);
+        const isGuest = req.verifiedActor?.kind === 'guest' || !userId || userId === 'guest';
         const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
           string,
           unknown
         >;
         const url = typeof body.url === 'string' ? body.url.trim() : '';
         const shortcodeInput = typeof body.shortcode === 'string' ? body.shortcode.trim() : '';
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim().slice(0, 120)
+            : 'default';
+        const creatorDna =
+          body.creatorDna && typeof body.creatorDna === 'object' && !Array.isArray(body.creatorDna)
+            ? (body.creatorDna as Record<string, unknown>)
+            : null;
 
         const resolved =
           (url ? await resolveInstagramShortcode(url) : null) ||
@@ -2455,7 +2594,22 @@ export function createReelsFeedRouter(routerOpts?: {
           markVaultSaved,
           savedFrom,
         });
-        return res.json(result);
+        let analysisStatus: 'idle' | 'queued' | 'analyzing' | 'ready' | 'failed' = 'idle';
+        if (markVaultSaved && userId && result.reel?.shortcode) {
+          const queued = enqueueVaultAutoAnalysis({
+            userId,
+            profileId,
+            shortcode: result.reel.shortcode,
+            isGuest,
+            creatorDna,
+          });
+          analysisStatus = queued.status;
+        }
+        return res.json({
+          ...result,
+          analysisStatus,
+          reel: { ...result.reel, analysis_status: analysisStatus },
+        });
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
@@ -3062,6 +3216,7 @@ export function createReelsFeedRouter(routerOpts?: {
     async (req: AuthRequest, res: Response) => {
       try {
         const userId = getAuthenticatedUserId(req);
+        const isGuest = req.verifiedActor?.kind === 'guest' || !userId || userId === 'guest';
         const shortcode = extractExactInstagramShortcode(req.params.shortcode);
         if (!shortcode) {
           return res.status(400).json({
@@ -3074,6 +3229,17 @@ export function createReelsFeedRouter(routerOpts?: {
           unknown
         >;
         const saved = body.saved !== false;
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim().slice(0, 120)
+            : 'default';
+        const creatorDna =
+          body.creatorDna && typeof body.creatorDna === 'object' && !Array.isArray(body.creatorDna)
+            ? (body.creatorDna as Record<string, unknown>)
+            : null;
+        if (!saved && userId) {
+          cancelVaultAutoAnalysis({ userId, shortcode });
+        }
         const reel = await toggleReelVaultSaved(shortcode, saved, {
           userId,
           savedFrom: 'manual',
@@ -3084,7 +3250,27 @@ export function createReelsFeedRouter(routerOpts?: {
             code: 'REEL_NOT_FOUND',
           });
         }
-        return res.json({ reel });
+        let analysisStatus: 'idle' | 'queued' | 'analyzing' | 'ready' | 'failed' = 'idle';
+        if (saved && userId) {
+          const existingReady =
+            reel.analysis_status === 'ready' && Boolean(reel.dna_adapt_prep_json);
+          if (existingReady) {
+            analysisStatus = 'ready';
+          } else {
+            const queued = enqueueVaultAutoAnalysis({
+              userId,
+              profileId,
+              shortcode,
+              isGuest,
+              creatorDna,
+            });
+            analysisStatus = queued.status;
+          }
+        }
+        return res.json({
+          reel: { ...reel, analysis_status: analysisStatus },
+          analysisStatus,
+        });
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
@@ -3196,6 +3382,13 @@ export function createReelsFeedRouter(routerOpts?: {
         >;
         const force = body.force === true;
         const userId = getAuthenticatedUserId(req);
+        // Single-flight coalescing: if Vault background Layer 1 is already analyzing this shortcode,
+        // wait briefly for it to persist ai_breakdown/deep_analysis_json instead of starting a duplicate Gemini call.
+        if (!force) {
+          await awaitInFlightVaultAnalysisForShortcode(shortcode, { timeoutMs: 12_000 }).catch(
+            () => null
+          );
+        }
         const dnaEnvelope = await buildDnaEnvelope(userId).catch(() => null);
         const result = await analyzeReelWithAi(shortcode, {
           force,

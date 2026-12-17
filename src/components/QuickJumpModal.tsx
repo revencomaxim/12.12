@@ -1,38 +1,82 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AudioWaveform,
   Bookmark,
   Calendar,
   Clapperboard,
-  Compass,
+  Dna,
   FileText,
-  Film,
+  Kanban,
   Layers,
   LayoutGrid,
+  Lightbulb,
   MessageSquare,
   Music,
+  Palette,
   Plus,
   Radar,
+  Repeat,
+  ScanEye,
   Search,
+  Settings,
   Sparkles,
-  TrendingUp,
-  UserCheck,
+  StickyNote,
   Users,
   X,
 } from 'lucide-react';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
-import type { ActiveTab } from './TopBar';
-import type { ScriptBlueprint } from '../types/script';
+import { useVisualViewport } from '../hooks/useVisualViewport';
+import {
+  WORKSPACE_TOOL_REGISTRY,
+  mapWorkspaceToLegacyTab,
+  type ActiveTab,
+  type WorkspaceToolIconKey,
+  type WorkspaceToolRegistryItem,
+} from './layout/workspaceNavigation';
+import type { ScriptBlueprint, IdeaNote } from '../types/script';
 import type { GlobalCreatorItem, GlobalReelItem } from '../types/reelsFeed';
 import { formatCompactMetric, formatOutlierMultiplier } from '../types/reelsFeed';
-import type { IdeaNote } from '../types/script';
 import { stripMarkdownForPreview } from '../utils/personalHelperBrief';
 
-interface QuickJumpModalProps {
+const TOOL_ICON_MAP: Record<WorkspaceToolIconKey, React.ComponentType<{ className?: string }>> = {
+  radar: Radar,
+  music: Music,
+  sparkles: Sparkles,
+  'audio-waveform': AudioWaveform,
+  users: Users,
+  'scan-eye': ScanEye,
+  activity: Activity,
+  'file-text': FileText,
+  palette: Palette,
+  layers: Layers,
+  clapperboard: Clapperboard,
+  repeat: Repeat,
+  lightbulb: Lightbulb,
+  'layout-grid': LayoutGrid,
+  bookmark: Bookmark,
+  'sticky-note': StickyNote,
+  kanban: Kanban,
+  calendar: Calendar,
+  'message-square': MessageSquare,
+  dna: Dna,
+  settings: Settings,
+};
+
+const QUICK_JUMP_BADGE_MAP: Partial<Record<string, string>> = {
+  videoradar: 'LIVE',
+  aiboard: 'BOARD',
+  'visual-studio': 'STUDIO',
+  'content-studio': 'REPURPOSE',
+};
+
+export interface QuickJumpModalProps {
   isOpen: boolean;
   onClose: () => void;
   onNavigateTab: (tab: ActiveTab, subView?: string) => void;
+  /** Canonical Wave 1/3 tool navigator backed by `navigateWorkspace` in App.tsx */
+  onNavigateWorkspaceTool?: (tool: WorkspaceToolRegistryItem) => void;
   onOpenScript: (scriptId: string) => void;
   onOpenNote?: (noteId: string) => void;
   onOpenQuickNote: () => void;
@@ -45,7 +89,7 @@ interface QuickJumpModalProps {
   canViewSystemStatus?: boolean;
 }
 
-interface QuickJumpEntry {
+export interface QuickJumpEntry {
   id: string;
   group:
     | 'Views & Tools'
@@ -56,15 +100,68 @@ interface QuickJumpEntry {
     | 'Tracked Creators';
   title: string;
   subtitle: string;
+  keywords?: string[];
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
   onSelect: () => void;
+}
+
+export function buildQuickJumpToolEntries(params: {
+  onNavigateTab: (tab: ActiveTab, subView?: string) => void;
+  onNavigateWorkspaceTool?: (tool: WorkspaceToolRegistryItem) => void;
+  canViewSystemStatus?: boolean;
+}): QuickJumpEntry[] {
+  const { onNavigateTab, onNavigateWorkspaceTool, canViewSystemStatus = false } = params;
+
+  const registryEntries: QuickJumpEntry[] = WORKSPACE_TOOL_REGISTRY.map((tool) => ({
+    id: `view-${tool.id}`,
+    group: 'Views & Tools',
+    title: tool.label,
+    subtitle: tool.description,
+    keywords: [...tool.keywords, tool.id, tool.surfaceKey, tool.section, tool.subTab],
+    icon: TOOL_ICON_MAP[tool.icon] || LayoutGrid,
+    badge: QUICK_JUMP_BADGE_MAP[tool.id],
+    onSelect: () => {
+      if (onNavigateWorkspaceTool) {
+        onNavigateWorkspaceTool(tool);
+      } else {
+        onNavigateTab(mapWorkspaceToLegacyTab(tool.section, tool.subTab));
+      }
+    },
+  }));
+
+  const hookBankEntry: QuickJumpEntry = {
+    id: 'view-hook-bank',
+    group: 'Views & Tools',
+    title: 'Hook Bank',
+    subtitle: 'Saved high-retention viral hooks & blueprints',
+    keywords: ['hook', 'hooks', 'hook bank', 'vault', 'blueprints', 'openers'],
+    icon: Sparkles,
+    onSelect: () => onNavigateTab('library', 'hooks'),
+  };
+
+  const systemStatusEntry: QuickJumpEntry[] = canViewSystemStatus
+    ? [
+        {
+          id: 'view-system-status',
+          group: 'Views & Tools',
+          title: 'System Status',
+          subtitle: 'Live Supabase, Cloudflare R2, ScrapeCreators & AI diagnostics',
+          keywords: ['status', 'system', 'health', 'diagnostics', 'r2', 'supabase'],
+          icon: Activity,
+          onSelect: () => onNavigateTab('system-status'),
+        },
+      ]
+    : [];
+
+  return [...registryEntries, hookBankEntry, ...systemStatusEntry];
 }
 
 export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
   isOpen,
   onClose,
   onNavigateTab,
+  onNavigateWorkspaceTool,
   onOpenScript,
   onOpenNote,
   onOpenQuickNote,
@@ -79,6 +176,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const { height: visualViewportHeight, keyboardInset } = useVisualViewport();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -91,126 +189,11 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
   }, [isOpen]);
 
   const entries = useMemo<QuickJumpEntry[]>(() => {
-    const viewEntries: QuickJumpEntry[] = [
-      {
-        id: 'view-board',
-        group: 'Views & Tools',
-        title: 'AI Agent Board',
-        subtitle: 'Spatial boards, prompts, vault, templates & AI Agent',
-        icon: LayoutGrid,
-        badge: 'HOME',
-        onSelect: () => onNavigateTab('aiboard'),
-      },
-      {
-        id: 'view-studio',
-        group: 'Views & Tools',
-        title: 'Script Studio',
-        subtitle: 'Write, timecode, and refine scripts',
-        icon: FileText,
-        onSelect: () => onNavigateTab('studio'),
-      },
-      {
-        id: 'view-schedule',
-        group: 'Views & Tools',
-        title: 'Schedule & Focus',
-        subtitle: 'Calendar, priority notes, and focus sprint',
-        icon: Calendar,
-        onSelect: () => onNavigateTab('schedule'),
-      },
-      {
-        id: 'view-videoradar',
-        group: 'Views & Tools',
-        title: 'VideoRadar',
-        subtitle: 'All Niche Winners, Tracked Channels & My Vault',
-        icon: Radar,
-        badge: 'LIVE',
-        onSelect: () => onNavigateTab('videoradar'),
-      },
-      {
-        id: 'view-analyzer',
-        group: 'Views & Tools',
-        title: 'Video Analyzer',
-        subtitle: 'Shot-by-shot teardown & script learnings',
-        icon: Film,
-        onSelect: () => onNavigateTab('analyzer'),
-      },
-      {
-        id: 'view-dm-inbox',
-        group: 'Views & Tools',
-        title: 'DM Inbox',
-        subtitle: 'Instagram Reel DMs, transcripts & pairing inbox',
-        icon: MessageSquare,
-        onSelect: () => onNavigateTab('library', 'dm-inbox'),
-      },
-      {
-        id: 'view-notes',
-        group: 'Views & Tools',
-        title: 'Notes',
-        subtitle: 'Quick Notes, photo captures & reminders',
-        icon: FileText,
-        onSelect: () => onNavigateTab('notes'),
-      },
-      {
-        id: 'view-performance',
-        group: 'Views & Tools',
-        title: 'My Channel',
-        subtitle: 'Connected handle & outlier performance tracking',
-        icon: TrendingUp,
-        onSelect: () => onNavigateTab('performance'),
-      },
-      {
-        id: 'view-profile',
-        group: 'Views & Tools',
-        title: 'Profile & Brand DNA',
-        subtitle: 'Brand Identity, Voice DNA, interests & account controls',
-        icon: UserCheck,
-        onSelect: () => onNavigateTab('profile'),
-      },
-      ...(canViewSystemStatus
-        ? [
-            {
-              id: 'view-status',
-              group: 'Views & Tools' as const,
-              title: 'System Status',
-              subtitle: 'Live Supabase, Cloudflare R2, ScrapeCreators & AI diagnostics',
-              icon: Activity,
-              onSelect: () => onNavigateTab('system-status'),
-            },
-          ]
-        : []),
-      {
-        id: 'view-brainstorm',
-        group: 'Views & Tools',
-        title: 'Brainstorm',
-        subtitle: 'Generate high-retention video angles',
-        icon: Sparkles,
-        onSelect: () => onNavigateTab('brainstorm'),
-      },
-      {
-        id: 'view-storyboard',
-        group: 'Views & Tools',
-        title: 'Storyboard',
-        subtitle: '6-frame visual & lighting shot plan',
-        icon: Clapperboard,
-        onSelect: () => onNavigateTab('storyboard'),
-      },
-      {
-        id: 'view-carousels',
-        group: 'Views & Tools',
-        title: 'Carousels',
-        subtitle: 'IG slide deck designer & planner',
-        icon: Layers,
-        onSelect: () => onNavigateTab('carousels'),
-      },
-      {
-        id: 'view-sound',
-        group: 'Views & Tools',
-        title: 'Sound Lab',
-        subtitle: 'SFX & soundtrack blueprints',
-        icon: Music,
-        onSelect: () => onNavigateTab('sound'),
-      },
-    ];
+    const viewEntries = buildQuickJumpToolEntries({
+      onNavigateTab,
+      onNavigateWorkspaceTool,
+      canViewSystemStatus,
+    });
 
     const quickActions: QuickJumpEntry[] = [
       {
@@ -218,6 +201,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
         group: 'Quick Actions',
         title: 'Capture Quick Idea Note',
         subtitle: 'Save a note or hook to your workspace',
+        keywords: ['note', 'capture', 'idea', 'quick'],
         icon: Plus,
         onSelect: () => onOpenQuickNote(),
       },
@@ -228,6 +212,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
               group: 'Quick Actions' as const,
               title: 'Quick IG Stories',
               subtitle: 'Generate daily Story sparks or repurpose scripts & notes',
+              keywords: ['stories', 'ig', 'instagram', 'quick'],
               icon: Sparkles,
               badge: 'STORIES',
               onSelect: () => onOpenQuickIgStories(),
@@ -303,16 +288,31 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
     ];
 
     const q = query.trim().toLowerCase();
-    if (!q) return all.slice(0, 18);
+    if (!q) return all.slice(0, 26);
     return all
       .filter(
         (entry) =>
           entry.title.toLowerCase().includes(q) ||
           entry.subtitle.toLowerCase().includes(q) ||
-          entry.group.toLowerCase().includes(q)
+          entry.group.toLowerCase().includes(q) ||
+          (entry.keywords && entry.keywords.some((kw) => kw.toLowerCase().includes(q)))
       )
-      .slice(0, 20);
-  }, [query, scripts, notes, cachedReels, trackedCreators, canViewSystemStatus, onNavigateTab, onOpenScript, onOpenNote, onOpenQuickNote, onOpenQuickIgStories, onOpenReel]);
+      .slice(0, 24);
+  }, [
+    query,
+    scripts,
+    notes,
+    cachedReels,
+    trackedCreators,
+    canViewSystemStatus,
+    onNavigateTab,
+    onNavigateWorkspaceTool,
+    onOpenScript,
+    onOpenNote,
+    onOpenQuickNote,
+    onOpenQuickIgStories,
+    onOpenReel,
+  ]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -342,6 +342,17 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
     }
   };
 
+  // Keyboard-safe sizing via VisualViewport so results never clip behind the iOS keyboard
+  const availableViewportHeight =
+    visualViewportHeight !== null && visualViewportHeight > 0 ? visualViewportHeight : undefined;
+  const resultsMaxHeightPx = availableViewportHeight
+    ? Math.max(160, Math.min(440, Math.floor(availableViewportHeight - 136)))
+    : undefined;
+  const topOffsetStyle: React.CSSProperties =
+    keyboardInset > 40
+      ? { paddingTop: 'max(12px, env(safe-area-inset-top, 12px))', paddingBottom: `${keyboardInset + 12}px` }
+      : { paddingTop: 'min(10dvh, 88px)' };
+
   return (
     <OverlayPortal
       tier="MODAL_DIALOG"
@@ -350,47 +361,62 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
       lockScroll
     >
       <div
-        className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} flex items-start justify-center pt-[12vh] px-4 bg-[#0B0E11]/75 backdrop-blur-xs`}
+        className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} flex items-start justify-center px-3 sm:px-4 bg-[#0B0E11]/78 md:backdrop-blur-xs`}
+        style={topOffsetStyle}
         onClick={onClose}
       >
         <div
           role="dialog"
+          aria-modal="true"
           aria-label="Quick Jump Command Palette"
           data-testid="quick-jump-modal"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={handleKeyDown}
-          className="w-full max-w-[600px] bg-[#13181E] border border-[#222B35] rounded-[12px] overflow-hidden shadow-2xl"
+          className="w-full max-w-[600px] bg-[#13181E] border border-[#222B35] rounded-[14px] overflow-hidden shadow-2xl flex flex-col"
+          style={
+            availableViewportHeight
+              ? { maxHeight: `${Math.max(240, availableViewportHeight - 24)}px` }
+              : { maxHeight: '82dvh' }
+          }
         >
-          {/* Search Input */}
-          <div className="flex items-center gap-3 px-4 py-3 border-b border-[#222B35]">
+          {/* Search Input (>= 16px on mobile to prevent iOS Safari auto-zoom) */}
+          <div className="flex items-center gap-2.5 px-3.5 sm:px-4 py-2.5 border-b border-[#222B35] shrink-0">
             <Search className="w-4 h-4 text-[#8D99A6] shrink-0" />
             <input
               ref={inputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Jump to view, script, note, DM Inbox, Reel..."
+              placeholder="Jump to tool, Visual Studio, Repurpose, script, note..."
               data-testid="quick-jump-input"
-              className="flex-1 bg-transparent text-[14px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent text-base sm:text-[14px] text-[#F3F5F7] placeholder:text-[#5B6773] focus:outline-none min-h-[36px]"
             />
-            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#0B0E11] border border-[#222B35] text-[#8D99A6]">
+            <span className="hidden md:inline [@media(pointer:coarse)]:hidden font-mono text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[#0B0E11] border border-[#222B35] text-[#8D99A6]">
               ESC
             </span>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close Quick Jump"
-              className="p-1 text-[#8D99A6] hover:text-[#F3F5F7] rounded cursor-pointer"
+              className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 text-[#8D99A6] hover:text-[#F3F5F7] rounded-lg cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* Results */}
-          <div className="max-h-[52vh] overflow-y-auto p-2 space-y-1">
+          <div
+            data-testid="quick-jump-results"
+            className="overflow-y-auto overscroll-contain p-2 space-y-1 flex-1"
+            style={
+              resultsMaxHeightPx
+                ? { maxHeight: `${resultsMaxHeightPx}px` }
+                : { maxHeight: '56dvh' }
+            }
+          >
             {entries.length === 0 ? (
               <div className="py-10 text-center text-[13px] text-[#8D99A6]">
-                No matching views, scripts, or Reels found for "{query}".
+                No matching tools, scripts, or Reels found for "{query}".
               </div>
             ) : (
               entries.map((entry, idx) => {
@@ -406,7 +432,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
                       entry.onSelect();
                       onClose();
                     }}
-                    className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-[6px] text-left transition-colors cursor-pointer ${
+                    className={`w-full min-h-[44px] flex items-center justify-between gap-3 px-3 py-2.5 rounded-[8px] text-left transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#123138] border border-[#1D4D57] text-[#F3F5F7]'
                         : 'border border-transparent text-[#D6DEE6] hover:bg-[#192029]'
@@ -429,7 +455,7 @@ export const QuickJumpModal: React.FC<QuickJumpModalProps> = ({
                           {entry.badge}
                         </span>
                       )}
-                      <span className="font-label text-[10px] uppercase tracking-[0.06em] text-[#5B6773]">
+                      <span className="hidden sm:inline font-label text-[10px] uppercase tracking-[0.06em] text-[#5B6773]">
                         {entry.group}
                       </span>
                     </div>

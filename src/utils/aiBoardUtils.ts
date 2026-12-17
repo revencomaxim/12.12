@@ -4444,12 +4444,26 @@ export function parseStructuredAiReply(rawText: string): ParsedStructuredAiReply
  * and progressively expand one step at a time via "Next Step →" or "AI Suggest Next", finishing with `/done` Ready Post.
  */
 export function createDefaultGuidedBoard(params: {
-  brand: BrandProfile;
+  brand?: BrandProfile | null;
   boardCount?: number;
   folderId?: string;
   nowIso?: string;
 }): AiBoard {
-  const { brand, boardCount = 1, folderId, nowIso = new Date().toISOString() } = params;
+  const { boardCount = 1, folderId, nowIso = new Date().toISOString() } = params;
+  const brand = params.brand ?? {
+    id: 'brand-workspace',
+    name: 'My Workspace',
+    handle: '@creator',
+    niche: 'Short-form content',
+    businessSummary: '',
+    brandSummary: '',
+    targetAudience: '',
+    coreOffer: '',
+    contentPillars: [],
+    toneAttributes: [],
+  };
+  const brandName = (brand.name || 'My Workspace').trim() || 'My Workspace';
+  const brandId = brand.id || 'brand-workspace';
   const stamp = Date.now();
   const grpInspId = `grp-${stamp}-insp`;
   const grpBizId = `grp-${stamp}-biz`;
@@ -4458,7 +4472,7 @@ export function createDefaultGuidedBoard(params: {
   const businessLines = [
     brand.businessSummary ||
       brand.brandSummary ||
-      `${brand.name}${brand.handle && brand.handle !== '@creator' ? ` (${brand.handle})` : ''} — ${brand.niche}.`,
+      `${brandName}${brand.handle && brand.handle !== '@creator' ? ` (${brand.handle})` : ''} — ${brand.niche || 'Short-form content'}.`,
     brand.targetAudience ? `Audience: ${brand.targetAudience}` : '',
     brand.coreOffer ? `Core Offer: ${brand.coreOffer}` : '',
   ]
@@ -4467,9 +4481,9 @@ export function createDefaultGuidedBoard(params: {
 
   return {
     id: `board-${stamp}-${Math.random().toString(36).slice(2, 5)}`,
-    title: `${brand.name} Board ${boardCount}`,
+    title: `${brandName} Board ${boardCount}`,
     description: 'Progressive guided board: Inspiration + My Business wired to YouTuMax AI Agent. Click Next Step or AI Suggest to expand.',
-    brandId: brand.id,
+    brandId,
     ...(folderId ? { folderId } : {}),
     viewport: { x: 40, y: 104, zoom: 0.84 },
     groups: [
@@ -4490,7 +4504,7 @@ export function createDefaultGuidedBoard(params: {
         icon: '🏢',
         title: 'Step 2 · My Business & What I Do',
         subtitle: 'Auto-loaded from your Brand DNA so every draft stays on-brand',
-        brandId: brand.id,
+        brandId,
         x: 44,
         y: 388,
         width: 390,
@@ -4519,14 +4533,14 @@ export function createDefaultGuidedBoard(params: {
       {
         id: `node-${stamp}-biz`,
         kind: 'note',
-        title: `${brand.name} — What I Do & Offer`,
+        title: `${brandName} — What I Do & Offer`,
         x: 68,
         y: 456,
         width: 342,
         height: 205,
         zIndex: 3,
         accentColor: '#2BB3C0',
-        brandTagId: brand.id,
+        brandTagId: brandId,
         content: businessLines,
         highlights: (brand.contentPillars || brand.toneAttributes || []).slice(0, 3),
         createdAt: nowIso,
@@ -4536,10 +4550,10 @@ export function createDefaultGuidedBoard(params: {
         id: chatId,
         kind: 'chat',
         title:
-          brand.name.trim().toLowerCase() === 'youtumax' ||
-          brand.name.trim().toLowerCase() === 'my workspace'
+          brandName.toLowerCase() === 'youtumax' ||
+          brandName.toLowerCase() === 'my workspace'
             ? 'YouTuMax AI Agent'
-            : `${brand.name} · YouTuMax AI Agent`,
+            : `${brandName} · YouTuMax AI Agent`,
         x: 512,
         y: 52,
         width: 530,
@@ -4548,12 +4562,12 @@ export function createDefaultGuidedBoard(params: {
         accentColor: '#6366F1',
         content: '',
         chatFocusPreset: 'poppy-balanced',
-        chatBrandId: brand.id,
+        chatBrandId: brandId,
         chatMessages: [
           {
             id: `msg-${stamp}-init`,
             role: 'assistant',
-            text: `**${brand.name} Guided Board Ready**\n\n**Step 1 · Inspiration** and **Step 2 · My Business & What I Do** are wired into this chat.\n\n• Drop your idea or video into **Inspiration**, then click **Next Step →** (or **AI Suggest Next**) to generate the next context group.\n• When we finish crafting your script or post, type \`/done\` or **"I'm done"** and I will automatically create your **Ready Post** card for Content Studio.`,
+            text: `**${brandName} Guided Board Ready**\n\n**Step 1 · Inspiration** and **Step 2 · My Business & What I Do** are wired into this chat.\n\n• Drop your idea or video into **Inspiration**, then click **Next Step →** (or **AI Suggest Next**) to generate the next context group.\n• When we finish crafting your script or post, type \`/done\` or **"I'm done"** and I will automatically create your **Ready Post** card for Content Studio.`,
             toolMode: 'chat',
             connectedSourceCount: 2,
             createdAt: nowIso,

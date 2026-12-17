@@ -14,6 +14,10 @@ import {
   untrackUserChannel,
   type ReelsFeedSortBy,
 } from '../reelsDatabaseService.ts';
+import {
+  cancelVaultAutoAnalysis,
+  enqueueVaultAutoAnalysis,
+} from '../../../server/vaultAutoAnalysisService.ts';
 import { serveVideoRadarV2Feed } from '../radar/radarFeedRanker.ts';
 import {
   getRadarTasteProfile,
@@ -620,7 +624,12 @@ export const FOUR_HANDS_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         },
         targetView: {
           type: Type.STRING,
-          description: 'For navigate: "home", "aiboard", "videoradar", "studio", "vault", "sounds", or "calendar".',
+          description:
+            'For navigate: "home", "aiboard", "videoradar", "studio", "visual-studio", "vault", "sounds", "sfx", "sound-lab", "pulse", "video-analyzer", "dm-inbox", "pipeline", "calendar", "notes", "carousels", "brainstorm", "storyboard", "content-studio", or "dna".',
+        },
+        subTarget: {
+          type: Type.STRING,
+          description: 'Optional for navigate to sounds: "sfx" or "lab".',
         },
         studioMode: {
           type: Type.STRING,
@@ -1140,6 +1149,14 @@ export async function executeFourHandsToolCall(
       }
       try {
         await saveVaultFn({ userId, shortcode, savedFrom: 'brain_agent' });
+        if (!ctx.deps?.saveUserVaultReel) {
+          enqueueVaultAutoAnalysis({
+            userId,
+            profileId: ctx.profileId || 'default',
+            shortcode,
+            isGuest: userId === 'guest' || userId.startsWith('guest:'),
+          });
+        }
         ledgerMutations.push({
           toolName,
           targetTable: 'user_vault_reels',
@@ -1159,7 +1176,7 @@ export async function executeFourHandsToolCall(
         return {
           toolName,
           ok: true,
-          response: { ok: true, action: 'save', shortcode },
+          response: { ok: true, action: 'save', shortcode, analysisStatus: 'queued' },
           receipt: {
             id: `rcpt_${crypto.randomUUID().slice(0, 8)}`,
             toolName,
@@ -1219,6 +1236,9 @@ export async function executeFourHandsToolCall(
       }
 
       try {
+        if (!ctx.deps?.removeUserVaultReel) {
+          cancelVaultAutoAnalysis({ userId, shortcode });
+        }
         await removeVaultFn({ userId, shortcode });
         ledgerMutations.push({
           toolName,
@@ -3885,11 +3905,37 @@ export async function executeFourHandsToolCall(
 
     if (cmdType === 'navigate') {
       const rawView = String(args.targetView || 'home').trim().toLowerCase();
-      const validViews = new Set(['home', 'aiboard', 'videoradar', 'studio', 'vault', 'sounds', 'calendar']);
+      const validViews = new Set([
+        'home',
+        'aiboard',
+        'videoradar',
+        'studio',
+        'visual-studio',
+        'vault',
+        'sounds',
+        'sfx',
+        'sound-lab',
+        'pulse',
+        'video-analyzer',
+        'dm-inbox',
+        'pipeline',
+        'calendar',
+        'notes',
+        'carousels',
+        'brainstorm',
+        'storyboard',
+        'content-studio',
+        'dna',
+      ]);
       const view = (validViews.has(rawView) ? rawView : 'home') as Extract<
         AgentUiCommand,
         { command: 'navigate' }
       >['targetView'];
+      const rawSubTarget = String(args.subTarget || '').trim().toLowerCase();
+      const subTarget =
+        rawSubTarget === 'sfx' || rawSubTarget === 'lab'
+          ? (rawSubTarget as 'sfx' | 'lab')
+          : undefined;
       const rawStudioMode = String(args.studioMode || '').trim().toLowerCase();
       const studioMode =
         rawStudioMode === 'filming' || rawStudioMode === 'pipeline' || rawStudioMode === 'editor'
@@ -3898,11 +3944,27 @@ export async function executeFourHandsToolCall(
       uiCmd = {
         command: 'navigate',
         targetView: view,
+        subTarget,
         studioMode,
         entityId: args.entityId ? String(args.entityId).trim() : undefined,
       };
       label = studioMode ? `Opened Studio (${studioMode} mode)` : `Navigated to ${view}`;
-      targetView = view === 'videoradar' ? 'radar' : view === 'calendar' ? 'home' : view;
+      targetView =
+        view === 'videoradar' || view === 'pulse' || view === 'video-analyzer'
+          ? 'radar'
+          : view === 'sounds' || view === 'sfx' || view === 'sound-lab'
+            ? 'sounds'
+            : view === 'vault' || view === 'notes' || view === 'dm-inbox'
+              ? 'vault'
+              : view === 'aiboard' || view === 'content-studio'
+                ? 'aiboard'
+                : view === 'studio' ||
+                    view === 'visual-studio' ||
+                    view === 'carousels' ||
+                    view === 'brainstorm' ||
+                    view === 'storyboard'
+                  ? 'studio'
+                  : 'home';
     } else if (cmdType === 'radar_set_filters') {
       const minViews =
         typeof args.minViews === 'number' && Number.isFinite(args.minViews) && args.minViews >= 0

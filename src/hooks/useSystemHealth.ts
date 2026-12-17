@@ -207,12 +207,54 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
       setLoading(false);
       return;
     }
-    void refresh();
-    if (pollIntervalMs <= 0) return;
-    const timer = window.setInterval(() => {
+
+    const isVisible = () =>
+      typeof document === 'undefined' ? true : document.visibilityState === 'visible';
+
+    let timer: number | null = null;
+
+    const stopPolling = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const startPolling = () => {
+      if (pollIntervalMs <= 0 || timer !== null || !isVisible()) return;
+      timer = window.setInterval(() => {
+        if (!isVisible()) {
+          stopPolling();
+          return;
+        }
+        void refresh();
+      }, pollIntervalMs);
+    };
+
+    if (isVisible()) {
       void refresh();
-    }, pollIntervalMs);
-    return () => window.clearInterval(timer);
+      startPolling();
+    }
+
+    const handleVisibilityChange = () => {
+      if (isVisible()) {
+        void refresh();
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    return () => {
+      stopPolling();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
   }, [refresh, pollIntervalMs, enabled]);
 
   return {

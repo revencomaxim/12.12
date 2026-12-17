@@ -1,4 +1,7 @@
 import type { LibrarySubTab, StudioTab } from '../../utils/mobileNavUtils';
+import type { AgentNavigateTargetView } from '../../utils/ecosystemBus';
+
+export type ActiveTab = StudioTab;
 
 export type WorkspaceSection =
   | 'discover'
@@ -448,7 +451,23 @@ export function syncWorkspaceUrl(
       url.searchParams.set('section', section);
       url.searchParams.set('tab', tab);
     }
-    window.history.replaceState({}, '', url.toString());
+    const existingState =
+      window.history.state && typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : {};
+    const nextState = existingState.ytmWorkspaceNav
+      ? existingState
+      : {
+          ...existingState,
+          ...serializeWorkspaceHistoryState({
+            section,
+            subTab: tab,
+            discoverTrackedMode: options?.discoverTrackedMode,
+            studioScriptsMode: options?.studioScriptsMode,
+            pipelineMode: options?.pipelineMode,
+          }),
+        };
+    window.history.replaceState(nextState, '', url.toString());
   } catch {
     // ignore history API errors in sandboxed iframes
   }
@@ -458,7 +477,7 @@ export interface LegacyTabRouteResolution {
   section: WorkspaceSection;
   subTab: WorkspaceSubTab;
   discoverTrackedMode?: 'creators' | 'my-channel';
-  discoverSoundsMode?: 'library' | 'sound-lab';
+  discoverSoundsMode?: 'library' | 'sfx-vault' | 'sound-lab';
   vaultBlueprintsMode?: 'blueprints' | 'hooks' | 'analyzer' | 'dm-inbox' | 'docs';
   studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
   pipelineMode?: 'shoot-board' | 'timeline';
@@ -567,3 +586,563 @@ export function mapWorkspaceToLegacyTab(
   }
   return 'videoradar';
 }
+
+/* ============================================================================
+ * SINGLE-SOURCE WORKSPACE TOOL REGISTRY (DESKTOP + MOBILE COMMAND HUB + BRAIN V2)
+ * ========================================================================== */
+
+export type WorkspaceToolGroup = 'discover' | 'create' | 'plan' | 'system';
+
+export type WorkspaceToolIconKey =
+  | 'radar'
+  | 'music'
+  | 'sparkles'
+  | 'audio-waveform'
+  | 'users'
+  | 'scan-eye'
+  | 'activity'
+  | 'file-text'
+  | 'palette'
+  | 'layers'
+  | 'clapperboard'
+  | 'repeat'
+  | 'lightbulb'
+  | 'layout-grid'
+  | 'bookmark'
+  | 'sticky-note'
+  | 'kanban'
+  | 'calendar'
+  | 'message-square'
+  | 'dna'
+  | 'settings';
+
+export interface WorkspaceToolRegistryItem {
+  id: string;
+  section: WorkspaceSection;
+  subTab: WorkspaceSubTab;
+  label: string;
+  description: string;
+  icon: WorkspaceToolIconKey;
+  group: WorkspaceToolGroup;
+  surfaceKey: string;
+  keywords: string[];
+  discoverTrackedMode?: 'creators' | 'my-channel';
+  discoverSoundsMode?: 'library' | 'sfx-vault' | 'sound-lab';
+  studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
+  pipelineMode?: 'shoot-board' | 'timeline';
+  /** Action-only entry (e.g., Settings modal) that does not switch the underlying workspace section */
+  actionType?: 'open-settings';
+}
+
+export const WORKSPACE_TOOL_GROUP_LABELS: Record<WorkspaceToolGroup, string> = {
+  discover: 'Discover',
+  create: 'Create',
+  plan: 'Plan',
+  system: 'System',
+};
+
+export const WORKSPACE_TOOL_GROUP_ORDER: readonly WorkspaceToolGroup[] = [
+  'discover',
+  'create',
+  'plan',
+  'system',
+] as const;
+
+export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
+  // DISCOVER
+  {
+    id: 'videoradar',
+    section: 'discover',
+    subTab: 'videoradar',
+    label: 'VideoRadar',
+    description: 'Viral short-form winners feed',
+    icon: 'radar',
+    group: 'discover',
+    surfaceKey: 'videoradar',
+    keywords: ['radar', 'reels', 'discover', 'feed', 'viral', 'trending'],
+  },
+  {
+    id: 'sounds',
+    section: 'discover',
+    subTab: 'sounds',
+    label: 'Sounds Library',
+    description: 'Trending audio and tracks',
+    icon: 'music',
+    group: 'discover',
+    surfaceKey: 'sounds',
+    discoverSoundsMode: 'library',
+    keywords: ['music', 'audio', 'sounds', 'tracks', 'trending audio'],
+  },
+  {
+    id: 'sfx-vault',
+    section: 'discover',
+    subTab: 'sounds',
+    label: 'SFX Vault',
+    description: 'Sound effects and risers',
+    icon: 'audio-waveform',
+    group: 'discover',
+    surfaceKey: 'sfx-vault',
+    discoverSoundsMode: 'sfx-vault',
+    keywords: ['sfx', 'sound effects', 'risers', 'whoosh', 'hits'],
+  },
+  {
+    id: 'sound-lab',
+    section: 'discover',
+    subTab: 'sounds',
+    label: 'AI Sound Lab',
+    description: 'Custom soundtrack bed builder',
+    icon: 'sparkles',
+    group: 'discover',
+    surfaceKey: 'sound-lab',
+    discoverSoundsMode: 'sound-lab',
+    keywords: ['sound lab', 'ai music', 'generate audio', 'score'],
+  },
+  {
+    id: 'video-analyzer',
+    section: 'video-analyzer',
+    subTab: 'analyzer',
+    label: 'Video Analyzer',
+    description: 'Dissect hooks and pacing',
+    icon: 'scan-eye',
+    group: 'discover',
+    surfaceKey: 'video-analyzer',
+    keywords: ['analyze', 'breakdown', 'blueprint', 'hooks', 'pacing'],
+  },
+  {
+    id: 'pulse',
+    section: 'discover',
+    subTab: 'tracked',
+    label: 'My Channel Pulse',
+    description: 'Views and outlier analytics',
+    icon: 'activity',
+    group: 'discover',
+    surfaceKey: 'pulse',
+    discoverTrackedMode: 'my-channel',
+    keywords: ['pulse', 'analytics', 'channel', 'performance', 'outliers'],
+  },
+  {
+    id: 'tracked',
+    section: 'discover',
+    subTab: 'tracked',
+    label: 'Tracked Channels',
+    description: 'Monitor niche creator feeds',
+    icon: 'users',
+    group: 'discover',
+    surfaceKey: 'tracked',
+    discoverTrackedMode: 'creators',
+    keywords: ['tracked', 'creators', 'competitors', 'watchlist'],
+  },
+
+  // CREATE
+  {
+    id: 'studio',
+    section: 'studio',
+    subTab: 'scripts',
+    label: 'Script Studio',
+    description: 'Write and film beat scripts',
+    icon: 'file-text',
+    group: 'create',
+    surfaceKey: 'studio',
+    studioScriptsMode: 'scripts',
+    keywords: ['script', 'write', 'teleprompter', 'beats', 'editor'],
+  },
+  {
+    id: 'visual-studio',
+    section: 'studio',
+    subTab: 'visual-studio',
+    label: 'Visual Studio',
+    description: 'Story and post visual canvas',
+    icon: 'palette',
+    group: 'create',
+    surfaceKey: 'visual-studio',
+    keywords: ['visual', 'design', 'graphics', 'stories', 'frames'],
+  },
+  {
+    id: 'carousels',
+    section: 'studio',
+    subTab: 'carousels',
+    label: 'Carousels',
+    description: 'Multi-slide photo deck designer',
+    icon: 'layers',
+    group: 'create',
+    surfaceKey: 'carousels',
+    keywords: ['carousel', 'slides', 'instagram', 'deck', 'photos'],
+  },
+  {
+    id: 'storyboard',
+    section: 'studio',
+    subTab: 'scripts',
+    label: 'Storyboard',
+    description: 'Shot list and visual beats',
+    icon: 'clapperboard',
+    group: 'create',
+    surfaceKey: 'storyboard',
+    studioScriptsMode: 'storyboard',
+    keywords: ['storyboard', 'shots', 'scenes', 'b-roll', 'filming'],
+  },
+  {
+    id: 'content-studio',
+    section: 'content-studio',
+    subTab: 'studio',
+    label: 'Repurpose',
+    description: 'Cross-platform post adaptations',
+    icon: 'repeat',
+    group: 'create',
+    surfaceKey: 'content-studio',
+    keywords: ['repurpose', 'content studio', 'threads', 'linkedin', 'posts'],
+  },
+  {
+    id: 'brainstorm',
+    section: 'studio',
+    subTab: 'scripts',
+    label: 'Brainstorm',
+    description: 'Sparks, angles and hooks',
+    icon: 'lightbulb',
+    group: 'create',
+    surfaceKey: 'brainstorm',
+    studioScriptsMode: 'brainstorm',
+    keywords: ['brainstorm', 'ideas', 'angles', 'hooks', 'sparks'],
+  },
+
+  // PLAN
+  {
+    id: 'aiboard',
+    section: 'studio',
+    subTab: 'ai-agent',
+    label: 'Strategy Board',
+    description: 'Visual canvas and AI Agent',
+    icon: 'layout-grid',
+    group: 'plan',
+    surfaceKey: 'aiboard',
+    keywords: ['board', 'strategy', 'canvas', 'agent', 'ai'],
+  },
+  {
+    id: 'vault',
+    section: 'vault',
+    subTab: 'saved-reels',
+    label: 'Vault',
+    description: 'Saved reels, hooks and docs',
+    icon: 'bookmark',
+    group: 'plan',
+    surfaceKey: 'vault',
+    keywords: ['vault', 'saved', 'bookmarks', 'blueprints', 'hook bank'],
+  },
+  {
+    id: 'notes',
+    section: 'vault',
+    subTab: 'quick-notes',
+    label: 'Image & Idea Notes',
+    description: 'Quick capture and reminders',
+    icon: 'sticky-note',
+    group: 'plan',
+    surfaceKey: 'notes',
+    keywords: ['notes', 'ideas', 'photos', 'reminders', 'capture'],
+  },
+  {
+    id: 'pipeline',
+    section: 'pipeline',
+    subTab: 'board',
+    label: 'Pipeline / Shoot Board',
+    description: 'Filming and edit production',
+    icon: 'kanban',
+    group: 'plan',
+    surfaceKey: 'pipeline',
+    pipelineMode: 'shoot-board',
+    keywords: ['pipeline', 'shoot', 'board', 'kanban', 'production'],
+  },
+  {
+    id: 'calendar',
+    section: 'pipeline',
+    subTab: 'board',
+    label: 'Content Timeline / Calendar',
+    description: 'Schedule shoots and posts',
+    icon: 'calendar',
+    group: 'plan',
+    surfaceKey: 'calendar',
+    pipelineMode: 'timeline',
+    keywords: ['calendar', 'timeline', 'schedule', 'dates', 'plan'],
+  },
+  {
+    id: 'dm-inbox',
+    section: 'dm-inbox',
+    subTab: 'inbox',
+    label: 'DM Inbox',
+    description: 'Instagram DMs and replies',
+    icon: 'message-square',
+    group: 'plan',
+    surfaceKey: 'dm-inbox',
+    keywords: ['dm', 'inbox', 'messages', 'instagram', 'replies'],
+  },
+
+  // SYSTEM
+  {
+    id: 'dna',
+    section: 'dna',
+    subTab: 'profile',
+    label: 'Creator DNA & Visual Kit',
+    description: 'Voice, niche, gear and brand',
+    icon: 'dna',
+    group: 'system',
+    surfaceKey: 'dna',
+    keywords: ['dna', 'profile', 'brand', 'voice', 'visual kit', 'niche'],
+  },
+  {
+    id: 'settings',
+    section: 'dna',
+    subTab: 'profile',
+    label: 'Settings',
+    description: 'Sync, backup and preferences',
+    icon: 'settings',
+    group: 'system',
+    surfaceKey: 'settings',
+    keywords: ['settings', 'preferences', 'sync', 'backup', 'account'],
+    actionType: 'open-settings',
+  },
+] as const;
+
+export interface WorkspaceRuntimeRouteState {
+  activeSection: WorkspaceSection;
+  activeSubTabs: WorkspaceSubTabMap;
+  discoverTrackedMode?: 'creators' | 'my-channel';
+  discoverSoundsMode?: 'library' | 'sfx-vault' | 'sound-lab';
+  studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
+  pipelineMode?: 'shoot-board' | 'timeline';
+}
+
+/**
+ * Resolves the canonical, non-collapsing surface key for Brain V2 `liveSurfaceContext`
+ * and active-item highlighting in the Mobile Command Hub.
+ */
+export function resolveCanonicalSurfaceKey({
+  activeSection,
+  activeSubTabs,
+  discoverTrackedMode = 'creators',
+  discoverSoundsMode = 'library',
+  studioScriptsMode = 'scripts',
+  pipelineMode = 'shoot-board',
+}: WorkspaceRuntimeRouteState): string {
+  if (activeSection === 'content-studio') return 'content-studio';
+  if (activeSection === 'dm-inbox') return 'dm-inbox';
+  if (activeSection === 'video-analyzer') return 'video-analyzer';
+  if (activeSection === 'dna') return 'dna';
+  if (activeSection === 'pipeline') {
+    return pipelineMode === 'timeline' ? 'calendar' : 'pipeline';
+  }
+  if (activeSection === 'discover') {
+    if (activeSubTabs.discover === 'sounds') {
+      if (discoverSoundsMode === 'sfx-vault') return 'sfx-vault';
+      if (discoverSoundsMode === 'sound-lab') return 'sound-lab';
+      return 'sounds';
+    }
+    if (activeSubTabs.discover === 'tracked') {
+      return discoverTrackedMode === 'my-channel' ? 'pulse' : 'tracked';
+    }
+    return 'videoradar';
+  }
+  if (activeSection === 'vault') {
+    if (activeSubTabs.vault === 'quick-notes') return 'notes';
+    return 'vault';
+  }
+  if (activeSection === 'studio') {
+    if (activeSubTabs.studio === 'visual-studio') return 'visual-studio';
+    if (activeSubTabs.studio === 'carousels') return 'carousels';
+    if (activeSubTabs.studio === 'ai-agent') return 'aiboard';
+    if (studioScriptsMode === 'brainstorm') return 'brainstorm';
+    if (studioScriptsMode === 'storyboard') return 'storyboard';
+    return 'studio';
+  }
+  return 'videoradar';
+}
+
+/**
+ * Returns true when the active workspace is a secondary destination reached via the
+ * Mobile OS Command Hub (DNA, DM Inbox, Video Analyzer, Repurpose, Pulse, Calendar,
+ * Brainstorm, Storyboard, Notes, Visual Studio, Carousels), so the 5th thumb dock slot
+ * (`Hub`) highlights cleanly.
+ */
+export function isSecondaryMobileHubDestination(state: WorkspaceRuntimeRouteState): boolean {
+  const key = resolveCanonicalSurfaceKey(state);
+  return (
+    key === 'dna' ||
+    key === 'dm-inbox' ||
+    key === 'video-analyzer' ||
+    key === 'content-studio' ||
+    key === 'pulse' ||
+    key === 'calendar' ||
+    key === 'brainstorm' ||
+    key === 'storyboard' ||
+    key === 'notes'
+  );
+}
+
+export interface AgentNavigateResolution {
+  section: WorkspaceSection;
+  subTab: WorkspaceSubTab;
+  discoverTrackedMode?: 'creators' | 'my-channel';
+  discoverSoundsMode?: 'library' | 'sfx-vault' | 'sound-lab';
+  studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
+  pipelineMode?: 'shoot-board' | 'timeline';
+  studioViewMode?: 'editor' | 'pipeline';
+  openFilming?: boolean;
+}
+
+/**
+ * Single canonical resolver for Brain V2 `AgentUiCommand` (`command === 'navigate'`).
+ * Fixes:
+ * - `calendar` explicitly sets `pipelineMode: 'timeline'` (not stuck on shoot-board)
+ * - `sounds` defaults to Music Library (`discoverSoundsMode: 'library'`) unless
+ *   `subTarget === 'sfx'` or `subTarget === 'lab'` is explicitly requested
+ * - Full coverage of all 20 workspace destinations across desktop and mobile
+ */
+export function resolveAgentNavigateTarget(
+  targetView: AgentNavigateTargetView | string,
+  subTarget?: 'sfx' | 'lab',
+  studioMode?: 'editor' | 'pipeline' | 'filming'
+): AgentNavigateResolution {
+  switch (targetView) {
+    case 'videoradar':
+      return { section: 'discover', subTab: 'videoradar' };
+    case 'sounds':
+      return {
+        section: 'discover',
+        subTab: 'sounds',
+        discoverSoundsMode:
+          subTarget === 'sfx' ? 'sfx-vault' : subTarget === 'lab' ? 'sound-lab' : 'library',
+      };
+    case 'sfx':
+      return {
+        section: 'discover',
+        subTab: 'sounds',
+        discoverSoundsMode: 'sfx-vault',
+      };
+    case 'sound-lab':
+      return {
+        section: 'discover',
+        subTab: 'sounds',
+        discoverSoundsMode: 'sound-lab',
+      };
+    case 'pulse':
+      return {
+        section: 'discover',
+        subTab: 'tracked',
+        discoverTrackedMode: 'my-channel',
+      };
+    case 'video-analyzer':
+      return { section: 'video-analyzer', subTab: 'analyzer' };
+    case 'dm-inbox':
+      return { section: 'dm-inbox', subTab: 'inbox' };
+    case 'vault':
+      return { section: 'vault', subTab: 'saved-reels' };
+    case 'notes':
+      return { section: 'vault', subTab: 'quick-notes' };
+    case 'aiboard':
+      return { section: 'studio', subTab: 'ai-agent' };
+    case 'visual-studio':
+      return { section: 'studio', subTab: 'visual-studio' };
+    case 'carousels':
+      return { section: 'studio', subTab: 'carousels' };
+    case 'brainstorm':
+      return {
+        section: 'studio',
+        subTab: 'scripts',
+        studioScriptsMode: 'brainstorm',
+      };
+    case 'storyboard':
+      return {
+        section: 'studio',
+        subTab: 'scripts',
+        studioScriptsMode: 'storyboard',
+      };
+    case 'content-studio':
+      return { section: 'content-studio', subTab: 'studio' };
+    case 'studio':
+      return {
+        section: 'studio',
+        subTab: 'scripts',
+        studioScriptsMode: 'scripts',
+        studioViewMode: studioMode === 'pipeline' ? 'pipeline' : 'editor',
+        openFilming: studioMode === 'filming',
+      };
+    case 'pipeline':
+      return {
+        section: 'pipeline',
+        subTab: 'board',
+        pipelineMode: 'shoot-board',
+      };
+    case 'calendar':
+    case 'home':
+      return {
+        section: 'pipeline',
+        subTab: 'board',
+        pipelineMode: 'timeline',
+      };
+    case 'dna':
+      return { section: 'dna', subTab: 'profile' };
+    default:
+      return { section: 'discover', subTab: 'videoradar' };
+  }
+}
+
+export type PersonalHelperAskAction =
+  | 'board-mobile-chat'
+  | 'board-desktop-agent'
+  | 'global-copilot-sheet';
+
+/**
+ * Resolves how tapping "Ask [Helper]" opens AI Agent chat without hitting the
+ * mobile Strategy Board dead no-op (where `!isStudioAiAgent` unmounts the global sheet).
+ */
+export function resolveAskPersonalHelperAction(params: {
+  isMobileViewport: boolean;
+  isStudioAiAgent: boolean;
+}): PersonalHelperAskAction {
+  if (params.isStudioAiAgent) {
+    return params.isMobileViewport ? 'board-mobile-chat' : 'board-desktop-agent';
+  }
+  return 'global-copilot-sheet';
+}
+
+/**
+ * Resets scroll position to top on the real `[data-workspace-scroll-container="true"]`
+ * scroller (with `window.scrollTo(0, 0)` fallback).
+ */
+export function resetWorkspaceScrollPosition(
+  doc: Pick<Document, 'querySelector'> | null = typeof document !== 'undefined' ? document : null,
+  win: Pick<Window, 'scrollTo'> | null = typeof window !== 'undefined' ? window : null
+): void {
+  const scroller = doc?.querySelector?.('[data-workspace-scroll-container="true"]') as
+    | (HTMLElement & { scrollTo?: (opts: ScrollToOptions | number, y?: number) => void })
+    | null;
+  if (scroller) {
+    if (typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top: 0 });
+    } else {
+      scroller.scrollTop = 0;
+    }
+    return;
+  }
+  if (win && typeof win.scrollTo === 'function') {
+    win.scrollTo(0, 0);
+  }
+}
+
+export function serializeWorkspaceHistoryState(state: {
+  section: WorkspaceSection;
+  subTab: WorkspaceSubTab;
+  discoverTrackedMode?: 'creators' | 'my-channel';
+  discoverSoundsMode?: 'library' | 'sfx-vault' | 'sound-lab';
+  studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
+  pipelineMode?: 'shoot-board' | 'timeline';
+}) {
+  return {
+    ytmWorkspaceNav: {
+      section: state.section,
+      subTab: state.subTab,
+      ...(state.discoverTrackedMode ? { discoverTrackedMode: state.discoverTrackedMode } : {}),
+      ...(state.discoverSoundsMode ? { discoverSoundsMode: state.discoverSoundsMode } : {}),
+      ...(state.studioScriptsMode ? { studioScriptsMode: state.studioScriptsMode } : {}),
+      ...(state.pipelineMode ? { pipelineMode: state.pipelineMode } : {}),
+    },
+  };
+}
+

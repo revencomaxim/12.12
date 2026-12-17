@@ -83,6 +83,7 @@
 @layer base {
   html {
     color-scheme: dark;
+    background-color: #0B0E11;
     overflow-x: clip;
     overscroll-behavior-y: none;
     scroll-behavior: smooth;
@@ -788,4 +789,15 @@
   }
 }
 
-
+/* ==========================================================================
+   iOS Safari Auto-Zoom Safeguard (Unlayered so it wins over Tailwind v4
+   utilities like text-xs / text-sm on coarse touch devices while keeping
+   desktop typography 100% untouched).
+   ========================================================================== */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='hidden']),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}

@@ -1,0 +1,551 @@
+================================================================================
+YOUTUMAX MOBILE OS — ARCHITECTURAL PARITY, BINDING & PERFORMANCE AUDIT
+================================================================================
+
+Audit scope: strictly file-read-only evidence pass across index.html,
+src/index.css, src/App.tsx, shell/navigation (WorkspaceShell, FloatingNavDock,
+WorkspaceTopStrip, PersonalHelperPill, OverlayPortal, StudioBottomDock, TopBar,
+NavigationDrawer), routing/event contracts (workspaceNavigation.ts,
+floatingDockUtils.ts, mobileNavUtils.ts, ecosystemBus.ts, layerScale.ts), and
+every active workspace (ReelsResearchFeedView, VideoRadarCard,
+VideoRadarFiltersSheet, ReelDownloadMenu, ScriptStudioView,
+ScriptStudioDesktopCanvas, ScriptStudioDesktopInspector,
+ScriptStudioAdaptiveEditor, ScriptBriefInterviewModal, AiBoardWorkspaceView,
+AiBoardMobileView, AiBoardCopilotDrawer, PipelineBoardSection,
+VisualStoryStudioView, VisualStudioInspector, SavedVaultHooksView,
+IdeaNotesView, ProductionCalendarDashboard, SoundsLibraryView, SoundLabView,
+ProfileVoiceDnaView, QuickJumpModal, StudioSettingsModal).
+
+
+--------------------------------------------------------------------------------
+1. MASTER FEATURE PARITY MATRIX (MISSING / PARTIAL / HOVER-ONLY ON MOBILE)
+--------------------------------------------------------------------------------
+
+1) 9 Secondary Workspace Destinations ("More Tools" flyout)
+   Destinations: video-analyzer, brainstorm, carousels, storyboard,
+   content-studio, dm-inbox, pulse, notes, calendar
+   - Desktop file:line: src/components/layout/FloatingNavDock.tsx:45-57, 103, 165-232 (hidden md:flex)
+   - Current Mobile Status: Partial / Missing (content-studio is 100% Missing from shell)
+   - Exact Reason: Mobile bottom nav (WorkspaceShell.tsx:1171-1221) is a fixed
+     5-tab bar (Discover, Vault, Studio, Pipeline, DNA) with no More Tools /
+     Command Hub trigger. Secondary views are scattered as ad-hoc md:hidden
+     pills (App.tsx:14900-14929, 15009-15036, 15436-15460, 15924-15949), and
+     content-studio (Repurpose — App.tsx:15829-15916) has ZERO shell entry point
+     on < 768px (only reachable via an output card in AiBoardMobileView.tsx:456-461).
+   - Proposed Mobile OS Home: Unified Command Hub swipe-up sheet (accessible from
+     bottom dock 5th slot / swipe-up handle + header launcher) organized into
+     Discover · Create · Plan · System, exposing all 14+ tools in 1 tap.
+
+2) Named Personal AI Helper Pill & Daily Brief Popover
+   Includes: Daily Brief, Next Best Move CTAs, Today/Carried-Over/Tomorrow Tasks,
+   Weekly Goal badge, Helper Rename, Ask Helper
+   - Desktop file:line: src/components/layout/PersonalHelperPill.tsx:167 (hidden md:flex),
+     src/components/layout/WorkspaceShell.tsx:1074-1095, 1124-1131
+   - Current Mobile Status: Missing (100%)
+   - Exact Reason: Hard-hidden below md (768px). Mobile only sees ReminderBanner
+     (WorkspaceShell.tsx:1066-1070, App.tsx:14750-14763) when reminders are overdue.
+   - Proposed Mobile OS Home: Compact Helper chip in Mobile OS top bar + Daily
+     Brief swipe-down bottom sheet (also pinned as top card in Command Hub).
+
+3) Header Quick IG Stories & Capture Note (Image Camera) shortcuts
+   - Desktop file:line: src/components/layout/WorkspaceShell.tsx:657-696, 699-730, 732-743 (hidden md:inline-flex)
+   - Current Mobile Status: Missing (100%)
+   - Exact Reason: Mobile header (WorkspaceShell.tsx:956-965) only renders + Note,
+     omitting Quick IG Stories and 1-tap Image Note camera capture.
+   - Proposed Mobile OS Home: Unified "+" Quick-Create bottom sheet in Mobile OS
+     header/dock (+ Quick Note, + Photo Note, + Quick IG Stories, + Guided Script, + New Board).
+
+4) VideoRadar Card "Train Brain" Button
+   - Desktop file:line: src/components/VideoRadarCard.tsx:858-917 (hidden md:flex)
+   - Current Mobile Status: Missing (on Card)
+   - Exact Reason: Mobile card top-right action strip (VideoRadarCard.tsx:615-668)
+     includes Skip, Vault, + Board, LinkToAgent, and DownloadMenu, omitting Train
+     Brain (only reachable inside Reel Details modal).
+   - Proposed Mobile OS Home: Add Train Brain to card quick-action sheet (•••)
+     and/or compact card footer action bar alongside More Like This & Adapt.
+
+5) VideoRadar Card "Hide / Skip" Button at 640px-767px
+   - Desktop file:line: src/components/VideoRadarCard.tsx:625
+   - Current Mobile Status: Hover-Only (640-767px)
+   - Exact Reason: Uses sm:opacity-0 sm:group-hover:opacity-100 inside a md:hidden
+     bar — completely invisible without hover on landscape iPhones / small tablets
+     (640px-767px).
+   - Proposed Mobile OS Home: Remove sm:opacity-0 sm:group-hover:opacity-100;
+     always visible on coarse-pointer (pointer: coarse) or inside card action row.
+
+6) VideoRadar Language Auto-Filter Badge & DNA Niche Strip
+   - Desktop file:line: src/components/ReelsResearchFeedView.tsx:5675 (hidden md:inline-flex),
+     5408 (hidden sm:flex)
+   - Current Mobile Status: Missing (< 768px / < 640px)
+   - Exact Reason: Hidden below breakpoint instead of compacting into the filter
+     summary or VideoRadarFiltersSheet.
+   - Proposed Mobile OS Home: Display active language & DNA niche chip inside
+     VideoRadarFiltersSheet header + subtle feed sub-pill.
+
+7) Script Studio "Guided Script" (From-Scratch Brief Interview Modal)
+   - Desktop file:line: src/components/ScriptStudioView.tsx:1773-1788 (hidden md:flex),
+     2195-2209 (hidden md:inline-flex)
+   - Current Mobile Status: Missing (100%)
+   - Exact Reason: Both desktop-guided-script-btn and empty-state-guided-script-btn
+     are hidden md:*. Mobile only gets Blank and legacy quick AI draft (1749-1770).
+   - Proposed Mobile OS Home: Make Guided Script the primary CTA in Mobile Studio
+     + New sheet and empty state.
+
+8) Script Studio V2 Workspace (ScriptStudioDesktopCanvas + 5-tab ScriptStudioDesktopInspector + Edit Brief & Regenerate)
+   - Desktop file:line: src/components/ScriptStudioView.tsx:2219 (isDesktopViewport),
+     2400-2418, ScriptStudioDesktopCanvas.tsx:121-173, 223-340, 594-670,
+     ScriptStudioDesktopInspector.tsx:1-813
+   - Current Mobile Status: Missing / Divergent Legacy Fallback
+   - Exact Reason: ScriptStudioView.tsx:2219 branches on isDesktopViewport: mobile
+     falls back to legacy ScriptStudioAdaptiveEditor.tsx, losing Clean Read /
+     Teleprompter + Rehearsal Timer, Copy Full Spoken Script, Quick Rewrite Presets,
+     4-box Director Metadata Grid (Visual/Delivery/SFX/On-Screen), Edit Brief &
+     Regenerate, and the 5-tab Inspector (Brief | Shoot | Caption | Edit | Results).
+   - Proposed Mobile OS Home: Retire legacy mobile fallback; render unified
+     responsive Script Canvas with segmented mode pills (Edit | Teleprompter)
+     and a swipe-up Script Inspector Sheet hosting all 5 tabs.
+
+9) Script Studio "Shot List" Table
+   - Desktop file:line: src/components/ScriptStudioAdaptiveEditor.tsx:405
+   - Current Mobile Status: Clipped / Horizontal Scroll
+   - Exact Reason: Renders a rigid min-w-[680px] HTML <table> inside mobile Studio.
+   - Proposed Mobile OS Home: Replace with stacked beat cards (Beat #, Timecode,
+     Spoken, Visual, Delivery/SFX) on < md.
+
+10) Strategy Board Top Floating Bar Utilities
+    Includes: Search Board Cards, Share Board, Board Notes Drawer, Version History
+    Drawer, Save as Template, Export Markdown, 5-Step Content System, Quick Switcher Cmd+K
+    - Desktop file:line: src/components/AiBoardWorkspaceView.tsx:1916-2252 (hidden md:flex),
+      drawers at 3014-3126
+    - Current Mobile Status: Missing (100% on Canvas)
+    - Exact Reason: Mobile sub-header (AiBoardWorkspaceView.tsx:1765-1897) only
+      renders Menu, Title, Pin, Archive, Delete, and Fullscreen; All Boards (1784)
+      and Repurpose (1860) are hidden sm:inline-flex (hidden on < 640px iPhone
+      portrait!). All 8 utility actions in aiboard-desktop-floating-bar have zero
+      mobile trigger even though their modals/drawers (3014-3126) are mounted!
+    - Proposed Mobile OS Home: Add a single "••• Board Actions" bottom sheet in the
+      Strategy Board mobile header wiring all 8 actions + Repurpose + All Boards
+      directly to existing state handlers.
+
+11) Strategy Board "Recent Boards" Pin / Archive / Trash Actions in Sidebar Drawer
+    - Desktop file:line: src/components/AiBoardWorkspaceView.tsx:1690-1729
+    - Current Mobile Status: Hover-Only
+    - Exact Reason: Wrapped in hidden group-hover/rb:flex group-focus-within/rb:flex
+      — unreachable by touch inside the mobile Boards drawer.
+    - Proposed Mobile OS Home: Always show compact ••• action button (or swipe-left
+      actions) on touch devices.
+
+12) Strategy Board "Folders Wheel" & "Library Dock" (Templates, Vault, Notes, Scripts, Prompts drag-drop)
+    - Desktop file:line: src/components/AiBoardWorkspaceView.tsx:2336-2406
+    - Current Mobile Status: Missing (Canvas Bottom Slots)
+    - Exact Reason: Passed as bottomLeftSlot / bottomRightSlot to AiBoardCanvas,
+      which swaps to AiBoardMobileView on < 768px without mounting those docks.
+    - Proposed Mobile OS Home: Expose Library Dock (Vault, Notes, Scripts, Prompts,
+      Templates) via a + Add to Board bottom sheet inside AiBoardMobileView.
+
+13) Storyboard "Script Source Picker Bar" (Select Script, Open Script Board, Create Script in Studio)
+    - Desktop file:line: src/App.tsx:15527-15593 (hidden md:flex)
+    - Current Mobile Status: Missing (100%)
+    - Exact Reason: desktop-storyboard-script-bar is hidden below md, leaving
+      mobile users unable to switch source scripts or jump back to Studio from Storyboard.
+    - Proposed Mobile OS Home: Render compact sticky script-selector pill bar at
+      top of Mobile Storyboard opening a script picker sheet.
+
+14) Sounds Library "Peak Drop" Jump Button
+    - Desktop file:line: src/components/SoundsLibraryView.tsx:382-395 (hidden md:inline-flex)
+    - Current Mobile Status: Missing (100%)
+    - Exact Reason: Explicitly hidden below md on every SoundTrackCard.
+    - Proposed Mobile OS Home: Include Peak Drop button inside card action row
+      (or inside SoundScrubber bar) on mobile.
+
+15) Sounds Library .WAV (NLE) Download & Creator DNA Preferred Audio Format
+    - Desktop file:line: src/components/SoundsLibraryView.tsx:399-412 (md:hidden)
+      vs 415-499 (hidden md:inline-flex)
+    - Current Mobile Status: Missing (100%)
+    - Exact Reason: Mobile is hard-locked to a single Download .m4a button (404);
+      Creator DNA preferredAudioFormat and uncompressed .WAV download are hidden below md.
+    - Proposed Mobile OS Home: Replace single button with a format-aware Download
+      button + split chevron popover (Download .WAV (NLE) / Download .M4A)
+      respecting preferredAudioFormat.
+
+16) Pipeline Board "Columns" Overview Toggle & Drag-and-Drop
+    - Desktop file:line: src/components/PipelineBoardSection.tsx:165, 444, 460, 676 (hidden md:inline-flex)
+    - Current Mobile Status: Partial
+    - Exact Reason: Mobile forces effectiveViewMode = 'carousel' (165) and hides
+      Carousel | Columns toggle (676). Touch Move popover (539-596) + Advance
+      (599-615) preserve stage-move parity, but horizontal overview is absent.
+    - Proposed Mobile OS Home: Add a compact Stage Overview / List toggle on mobile
+      so creators can scan all stages without swiping 1 card at a time.
+
+17) Visual Story Studio Action Labels (Hold Original, Save to Notes, Pin to Board, Export Dims)
+    - Desktop file:line: src/components/visual-studio/VisualStoryStudioView.tsx:1084,
+      1140-1151, 1214, 1229
+    - Current Mobile Status: Partial (Unlabeled Icons)
+    - Exact Reason: Labels are hidden sm:inline / hidden md:inline and Save to Notes
+      / Pin to Board lack aria-label; VisualStudioInspector.tsx:189 displays desktop
+      "Drop or Cmd+V" copy on iPhone.
+    - Proposed Mobile OS Home: Move secondary export/save actions into an
+      Export/Actions bottom sheet with clear labels; replace "Drop or Cmd+V" with
+      "Tap Frame to Upload or Paste" on touch.
+
+18) Creator DNA "Default Start Page" Preference
+    - Desktop file:line: src/App.tsx:3229
+    - Current Mobile Status: Missing (100%)
+    - Exact Reason: Explicitly bails out when window.innerWidth < 768, ignoring
+      the user's configured default start page on iPhone.
+    - Proposed Mobile OS Home: Honor defaultStartPage across all viewports via the
+      unified route controller.
+
+19) Studio Bottom Dock Expand/Collapse & Subtitle
+    - Desktop file:line: src/components/StudioBottomDock.tsx:112, 124 (hidden sm:inline*)
+    - Current Mobile Status: Partial
+    - Exact Reason: Hidden below 640px.
+    - Proposed Mobile OS Home: Convert StudioBottomDock on mobile into a standard
+      swipe-up sheet with drag handle.
+
+20) Desktop vs Mobile Route Divergence (dm-inbox, video-analyzer, ?tab=tracked)
+    - Desktop file:line: src/App.tsx:1297-1303, 1522-1530, 3201-3211
+    - Current Mobile Status: Partial / Inconsistent
+    - Exact Reason: Branches on window.innerWidth >= 768, routing the same
+      destination to different tabs/wrappers depending on screen width.
+    - Proposed Mobile OS Home: Eliminate viewport-conditional routing; use one
+      canonical (section, subTab) target everywhere.
+
+
+--------------------------------------------------------------------------------
+2. SINGLE-SOURCE BINDING & ui_command / ecosystemBus / liveSurfaceContext GAPS
+--------------------------------------------------------------------------------
+
+1. Three Parallel Navigation Taxonomies Causing Binding Drift:
+   - Canonical shell taxonomy: WorkspaceSection & WorkspaceSubTab
+     (src/components/layout/workspaceNavigation.ts:3-30).
+   - Legacy tab taxonomy: ActiveTab & StudioTab
+     (src/utils/mobileNavUtils.ts:1-80, src/components/TopBar.tsx — note
+     TopBar.tsx (442 lines) and NavigationDrawer.tsx (286 lines) are DEAD CODE
+     with only `type ActiveTab` imported at src/App.tsx:16).
+   - Desktop dock taxonomy: FloatingDockItemId
+     (src/components/layout/floatingDockUtils.ts:3-18).
+   - App.tsx:11947-11958 and 2630-2663 interleave all three systems.
+
+2. Broken iOS Safari Edge-Swipe Back Navigation:
+   - navigateTab pushes window.history.pushState entries (src/App.tsx:1479-1671),
+     whereas handleSelectWorkspaceSection, handleSelectWorkspaceSubTab, and
+     handleSelectFloatingDockItem mutate React state directly without pushing
+     history — breaking native iPhone back-swipe history across sections and
+     sub-tabs.
+
+3. CRITICAL Mobile Overlay Non-Dismissal Bug (Commands Execute Invisibly Behind
+   Full-Screen AI Sheet):
+   - subscribeAgentUiCommand (src/App.tsx:2629-2723) handles navigate,
+     radar_set_filters, open_entity, and highlight_element WITHOUT closing
+     mrCopilotOpen (the 100dvh full-screen mobile AI Agent sheet at
+     src/components/AiBoardCopilotDrawer.tsx:5384) or open bottom sheets!
+   - Identical bug exists in handleNavigateCopilotAssetLink (src/App.tsx:10185-10222),
+     handleOpenActionReceipt (src/App.tsx:10224-10267), and
+     handleCreateCarouselFromAiBoard (src/App.tsx:8161-8180). On iPhone, tapping
+     an AI action receipt or receiving a Brain V2 ui_command switches views
+     invisibly behind the open AI drawer.
+
+4. DEAD NO-OP handleAskPersonalHelper on Mobile Strategy Board:
+   - src/App.tsx:13130-13148 sets setMrCopilotOpen(true) whenever
+     window.innerWidth < 768. However, when isStudioAiAgent === true,
+     src/App.tsx:16363 renders {!isStudioAiAgent && renderUnifiedAiAgent('sheet')}
+     — the sheet is unmounted! Tapping "Ask Helper" on Strategy Board mobile does
+     NOTHING instead of dispatching
+     setBoardMobileTabRequest({ tab: 'chat', id: Date.now() }).
+
+5. Brain V2 AgentUiCommand Missing 10 Destinations + 2 Active Routing Bugs:
+   - src/utils/ecosystemBus.ts:350-375 restricts navigate targets to
+     'home' | 'aiboard' | 'videoradar' | 'studio' | 'vault' | 'sounds' | 'calendar'.
+     Brain V2 cannot navigate to visual-studio, carousels, brainstorm,
+     storyboard, dm-inbox, video-analyzer, content-studio, dna, pulse, or notes.
+   - Bug A (src/App.tsx:2639-2641): target === 'calendar' calls
+     handleSelectWorkspaceSection('pipeline') WITHOUT setPipelineMode('timeline')
+     — landing on Shoot Board instead of Timeline/Calendar.
+   - Bug B (src/App.tsx:2635-2636): target === 'sounds' unconditionally calls
+     handleOpenSfxVault(), forcing SFX Vault instead of Music Library or Sound Lab.
+
+6. liveSurfaceContext Blind Spots for Brain V2:
+   - src/utils/ecosystemBus.ts:310-321 and src/App.tsx:2593-2602 collapse
+     content-studio -> 'aiboard' (App.tsx:1379), dm-inbox -> 'library'
+     (App.tsx:1350), and visual-studio -> 'studio' (App.tsx:2094).
+   - Missing fields needed for true mobile/desktop Brain parity:
+     activeSection, activeSubTab, activeBeatIndex, activeStudioInspectorTab,
+     activeCarouselDeckId, activeVisualStudioProjectId, activeNoteId,
+     isMobileViewport, and openMobileSheet.
+
+7. QuickJumpModal Incomplete & Legacy-Bound:
+   - src/components/QuickJumpModal.tsx:94-213 binds to legacy
+     onNavigateTab(ActiveTab) and omits Visual Studio, Repurpose (content-studio),
+     Hook Bank, Music Library, SFX Vault, and Pipeline Shoot Board.
+
+
+--------------------------------------------------------------------------------
+3. PER-WORKSPACE LAYOUT, Z-INDEX, TOUCH-TARGET & iOS AUTO-ZOOM (<16px) FINDINGS
+--------------------------------------------------------------------------------
+
+A. Root Cause of Global iOS Safari Auto-Zoom Failure
+- src/index.css:83, 154-160 declares `font-size: max(16px, 1em)` inside
+  `@layer base`. Because Tailwind v4 (`@import "tailwindcss";` at src/index.css:1)
+  cascades `@layer utilities` ABOVE `@layer base`, EVERY utility class like
+  text-xs (12px), text-[13px], or text-sm (14px) on an <input>, <textarea>, or
+  <select> overrides the base guard and triggers iOS Safari zoom!
+
+Verified < 16px Form Controls Across Workspaces:
+- Helper Pill: PersonalHelperPill.tsx:253 (text-[13px])
+- AI Agent Drawer: AiBoardCopilotDrawer.tsx:2915, 2972, 3231, 4744, 4751, 4770 (text-xs)
+- VideoRadar Modals: ReelsResearchFeedView.tsx:6610, 6707, 6782 (text-[13px] +
+  autoFocus inside Scout / Track / Add URL modals)
+- Script Studio: ScriptStudioView.tsx:3327 (text-xs), 3629 (text-[11px] <select>),
+  3661 (text-sm); ScriptStudioAdaptiveEditor.tsx:96, 216, 223, 256, 270, 320,
+  327, 364, 379, 387, 438, 445, 457, 469, 479 (ALL beat inputs 10px-15px)
+- Script Brief Modal: ScriptBriefInterviewModal.tsx:2051, 2174, 2248 (text-sm = 14px)
+- Strategy Board: AiBoardWorkspaceView.tsx:2672 (text-xs board search input)
+- Visual Story Studio: VisualStudioInspector.tsx:610, 626, 830, 844 (text-xs
+  inputs, textarea, font <select>)
+- Sound Lab: SoundLabView.tsx:468, 480, 495 (text-sm title/mood/prompt fields)
+- Creator DNA: ProfileVoiceDnaView.tsx:947, 957, 967, 1005 (text-xs, with
+  autoFocus at 941), 1138, 1153 (text-sm)
+- QuickJump & Settings: QuickJumpModal.tsx:374 (text-[14px] + auto-focus at 88),
+  StudioSettingsModal.tsx:760 (text-xs BYOK key input)
+(Note: IdeaNotesView.tsx:1029, 1049 and AiBoardWorkspaceView.tsx:1610, 1801
+already correctly use text-base sm:text-sm / text-base md:text-xs — proof that
+the pattern is needed globally via an unlayered @media (pointer: coarse) rule
+or text-base md:text-sm.)
+
+B. Sub-44px Touch Targets & Crowded Tap Zones (< 44x44px Apple HIG Minimum)
+- Global Shell & Strips: WorkspaceShell.tsx:918, 943, 950, 961, 974, 998, 1039,
+  1051 (34px-40px, gap-1); WorkspaceTopStrip.tsx:331, 343, 357 (30px-32px, gap-1);
+  App.tsx:14859, 14910, 14921, 15026, 15450, 15929, 15941, 16678, 16687 (28px-36px)
+- VideoRadar: VideoRadarCard.tsx:625, 634, 649, 684, 735, 925, 945, 962 (28px
+  top-right action icons & More like this, 34px footer buttons);
+  ReelDownloadMenu.tsx:262 (w-7 h-7 = 28x28px)
+- AI Agent Drawer: AiBoardCopilotDrawer.tsx:2639, 2655, 2675, 2696, 5241, 5261,
+  5275, 5290, 5310, 5319 (36x36px, gap-1)
+- Strategy Board: AiBoardWorkspaceView.tsx:1776, 1811, 1826, 1844 (24px-36px
+  mobile header icons); 2775, 2786, 2807, 2816 (p-1 = 22px board card action icons)
+- Pipeline & Calendar: PipelineBoardSection.tsx:527, 549, 610, 727, 752, 784
+  (28px Film/Move/Advance buttons, 36px arrows); ProductionCalendarDashboard.tsx:143,
+  156 (p-1 + w-3 h-3 = 20x20px "-"/"+" counter buttons)
+- Visual Story Studio: VisualStoryStudioView.tsx:1122, 1132, 1143, 1156, 1178,
+  1207, 1222, 1252 (p-1.5 = ~28px); VisualStudioInspector.tsx:259, 529, 544, 589,
+  795, 810, 862, 943, 965 (20px-28px)
+- Sounds & Sound Lab: SoundsLibraryView.tsx:358, 372, 404 (min-h-[32px]);
+  SoundLabView.tsx:598, 614, 655, 683, 691 (~26px-30px)
+- Creator DNA: ProfileVoiceDnaView.tsx:854, 865, 879, 890 (py-1.5 text-[11px] = ~28px)
+
+C. Z-Index Violations & Layout Stacking Bugs
+- Raw Z-Index Collisions Bypassing src/utils/layerScale.ts:
+  * AiBoardCopilotDrawer.tsx:5353, 5384 uses raw z-50 instead of
+    LAYER_CLASS.SIDE_DRAWER (z-[60]), colliding under WorkspaceShell popovers (z-[65]).
+  * ScriptStudioView.tsx:2153 uses raw z-[70] for fullscreen editor, colliding
+    with LAYER_CLASS.MODAL_DIALOG (z-[70]).
+  * App.tsx:16631 and AiBoardWorkspaceView.tsx:1904 use raw z-[85] vs
+    LAYER_CLASS.TOAST_TOOLTIP (z-[90]) at App.tsx:16643, 16655.
+  * ProfileVoiceDnaView.tsx:904 uses createPortal(..., document.body) with raw
+    z-[90] (Toast layer!) instead of OverlayPortal (MODAL_DIALOG).
+- Double Bottom Padding (~148px Dead Space):
+  * AiBoardCopilotDrawer.tsx:4506 applies pb-[calc(76px+env(safe-area-inset-bottom,0px))]
+    while embedded inside WorkspaceShell.tsx:1139 which already applies
+    pb-[calc(72px+env(safe-area-inset-bottom))] on 03 Studio -> AI Agent mobile.
+- Nested Mobile Scroll Trap:
+  * VisualStudioInspector.tsx:179 wraps the inspector body in max-h-[540px]
+    overflow-y-auto inside the main workspace scroll container on mobile,
+    causing dual-scroll fighting on iPhone.
+
+
+--------------------------------------------------------------------------------
+4. iPHONE / iOS SAFARI (index.html, SAFE AREAS, 100vh, OVERLAYS, KEYBOARD)
+--------------------------------------------------------------------------------
+
+1. theme-color & Root Canvas Mismatch (iOS 18-26/27 Safari Chrome / Overscroll Flash):
+   - index.html:6 sets <meta name="theme-color" content="#0B0D10" />, whereas
+     index.html:27 and src/index.css:96 set body background to #0B0E11.
+   - src/index.css:84-92 sets color-scheme: dark on html without an explicit
+     background-color: #0B0E11, causing subtle tint seams during iOS Safari
+     rubber-band overscroll and bottom toolbar tinting.
+
+2. iOS Virtual Keyboard Handling Broken in Sheets & Modals:
+   - index.html:5 declares interactive-widget=resizes-content, which iOS Safari
+     ignores (Chromium-only).
+   - AiBoardCopilotDrawer.tsx:5384 relies on h-[100dvh] with ZERO
+     window.visualViewport height/offset listener, AND auto-focuses the composer
+     textarea inside requestAnimationFrame on open (AiBoardCopilotDrawer.tsx:1335)
+     — pushing the drawer header off-screen or hiding the composer behind the
+     iOS keyboard.
+   - QuickJumpModal.tsx:353, 390 uses pt-[12vh] and max-h-[52vh] (vh instead of
+     dvh / visualViewport) while auto-focusing the input at line 88, clipping
+     search results behind the iPhone keyboard.
+   - VisualStudioInspector.tsx:179 uses lg:max-h-[calc(100vh-220px)] (vh instead of dvh).
+
+3. OverlayPortal Background Scroll Lock Is a No-Op:
+   - src/components/OverlayPortal.tsx:122-129, 271-278 locks
+     document.body.style.overflow = 'hidden'. However, actual workspace scrolling
+     happens inside [data-workspace-scroll-container="true"]
+     (WorkspaceShell.tsx:846, 859).
+   - Only VideoRadarFiltersSheet.tsx:195, AiBoardCopilotDrawer.tsx:641, and
+     IdeaNotesView.tsx:315 call lockWorkspaceBackgroundScroll(). Every other
+     modal (StudioSettingsModal, QuickJumpModal, ScriptBriefInterviewModal,
+     ProfileVoiceDnaView create modal) allows background bleed-through scrolling
+     on iOS Safari.
+
+4. window.scrollTo on Tab Switches Is a No-Op:
+   - src/App.tsx:1700 and 3362 call window.scrollTo({ top: 0 }) when changing
+     views, which does nothing because [data-workspace-scroll-container="true"]
+     owns scroll position. Switching from a scrolled Feed/Vault to Studio/DNA
+     retains the previous scroll offset.
+
+
+--------------------------------------------------------------------------------
+5. MOBILE PERFORMANCE, LAZY-CHUNK & SCROLL/BATTERY BOTTLENECKS
+--------------------------------------------------------------------------------
+
+1. 11 React.lazy() Modals + 5,420-Line AiBoardCopilotDrawer Loaded & Mounted
+   Unconditionally on Boot:
+   - src/App.tsx:16163-16625 unconditionally renders QuickNoteCaptureModal,
+     QuickIgStoriesModal, FilmingModeModal, StudioSettingsModal,
+     InteractiveStudioTour, QuickJumpModal, ImageNoteCaptureModal,
+     ScriptBriefInterviewModal, AiSkillTrainerModal, BoardImportModal, and
+     ReelContextAttachModal with open={false} instead of {isOpen && <Modal />}!
+   - Because JSX evaluates the lazy component type before checking open, React
+     immediately triggers Vite network fetches, JS parse/compile, and hook
+     mounting for all 11 modal chunks plus the 5,420-line AiBoardCopilotDrawer
+     (App.tsx:16363) on cold iPhone page load — inflating TTI and mobile memory
+     footprint.
+
+2. Render-Blocking 7-Family Google Fonts Stylesheet in <head>:
+   - index.html:25 synchronously loads Barlow Condensed, Bebas Neue, Caveat,
+     Inter, JetBrains Mono, Oswald, and Playfair Display on initial paint.
+     Specialty display fonts (Caveat, Playfair Display, Bebas Neue, Oswald) are
+     only needed inside Carousel / Visual Studio editors, not on cold boot.
+
+3. Permanent Background Timers & Root Re-Renders Burning iPhone Battery:
+   - ReelsResearchFeedView.tsx:1221-1224 runs an unconditional 4-second
+     setInterval (flushImpressions + flushSeenVideoIds) forever — even when the
+     user is on Studio, Vault, or DNA (isActiveTab={false}), because
+     WorkspaceShell.tsx:1144-1152 keeps VideoRadar mounted via CSS hidden
+     (display: none).
+   - src/App.tsx:3339-3358 runs a 30-second setInterval updating reminderNowMs
+     state at the root of the 16,707-line App.tsx (80+ useState, 40+ useEffect),
+     forcing full root-tree reconciliation every 30s even when there are 0
+     scheduled reminders.
+   - src/App.tsx:3195 runs useSystemHealth(60_000, canProbeSystemHealth)
+     polling every 60s.
+
+4. Heavy Backdrop Blur + Multi-Card DOM Overhead:
+   - Multiple stacked backdrop-blur-xl surfaces (ProfileVoiceDnaView.tsx:739,
+     1094, WorkspaceShell.tsx, AiBoardWorkspaceView.tsx) plus
+     ProfileVoiceDnaView.tsx:734-736 fixed blur-3xl radial glow trigger
+     expensive GPU offscreen compositing passes on iOS Safari during scroll.
+
+
+--------------------------------------------------------------------------------
+6. RECOMMENDED "MOBILE OS" IMPLEMENTATION BLUEPRINT (PHASED VS. UNIFIED)
+--------------------------------------------------------------------------------
+
+RECOMMENDATION:
+Unified Shell Core (Phase 1) -> Workspace Parity Waves (Phases 2-3) ->
+Performance & Polish Gate (Phase 4)
+
+Attempting a single mega-PR across 25+ components risks regressions in
+VideoRadar V2, Brain V2 streaming, and Desktop Strategy Board. Instead, land the
+single-source OS foundation first so every subsequent workspace upgrade plugs
+cleanly into one router, one sheet engine, and one input/touch contract.
+
+PHASE 1 — Mobile OS Foundation (Navigation, Binding, Sheets, iOS Safari Core)
+1. Single-Source Navigation & History Controller
+   (src/components/layout/workspaceNavigation.ts + App.tsx):
+   - Consolidate ActiveTab, FloatingDockItemId, and
+     WorkspaceSection/WorkspaceSubTab into ONE canonical
+     navigateWorkspace(section, subTab?, opts?) action that:
+     * Pushes browser history (pushState) cleanly for iOS back-swipe support.
+     * Automatically dismisses mrCopilotOpen and any active mobile bottom sheet.
+     * Resets scroll on [data-workspace-scroll-container="true"] (not window.scrollTo).
+     * Honors defaultStartPage on mobile (App.tsx:3229) and removes all
+       innerWidth >= 768 route divergences (App.tsx:1297, 1522, 3201).
+   - Delete dead TopBar.tsx and NavigationDrawer.tsx after migrating ActiveTab
+     references.
+
+2. Brain V2 ui_command & liveSurfaceContext Parity (ecosystemBus.ts + App.tsx):
+   - Expand AgentUiCommand navigate targets to all 14 workspaces (visual-studio,
+     carousels, brainstorm, storyboard, dm-inbox, video-analyzer,
+     content-studio, dna, pulse, notes, etc.).
+   - Fix target === 'calendar' -> pipeline + timeline and target === 'sounds' ->
+     discover + sounds (with optional subTarget: 'sfx' | 'lab').
+   - Fix handleAskPersonalHelper when isStudioAiAgent is true on mobile ->
+     dispatch setBoardMobileTabRequest({ tab: 'chat', id: Date.now() }).
+   - Enrich liveSurfaceContext with activeSection, activeSubTab,
+     isMobileViewport, openMobileSheet, and active entity IDs.
+
+3. 5-Slot Mobile OS Thumb Dock + Unified Command Hub Sheet (WorkspaceShell.tsx):
+   - Keep 5 crisp primary thumb slots (Discover, Vault, Studio, Pipeline, Hub/More
+     — moving DNA + Daily Brief + all 9 secondary tools + Repurpose + Settings
+     into a fast, categorized Command Hub sheet with instant search + Quick
+     Create strip for + Note, + Photo Note, + IG Stories, + Guided Script).
+   - Add Personal AI Helper pill to the mobile top bar opening the full Daily
+     Brief bottom sheet.
+
+4. Universal MobileSheet & iOS Safari Fixes (OverlayPortal.tsx, index.html, src/index.css):
+   - Upgrade OverlayPortal lockScroll to call lockWorkspaceBackgroundScroll()
+     centrally so every modal/sheet locks [data-workspace-scroll-container="true"].
+   - Add a shared useVisualViewportHeight() hook and wire it to
+     AiBoardCopilotDrawer, QuickJumpModal, and MobileSheet so iOS virtual
+     keyboards resize sheets cleanly without clipping inputs.
+   - Add an unlayered `@media (pointer: coarse) { input, textarea, select { font-size: max(16px, 1em) !important; } }`
+     rule in src/index.css so Tailwind v4 utility classes can never re-trigger
+     iOS auto-zoom.
+   - Align index.html:6 theme-color and html background-color to #0B0E11.
+   - Enforce LAYER_CLASS strictly (z-[60] drawer, z-[70] modal, z-[90] toast)
+     and fix the double bottom padding in AiBoardCopilotDrawer.tsx:4506.
+
+PHASE 2 — High-Impact Workspace Parity (Script Studio, Strategy Board, VideoRadar)
+1. Script Studio Unified Canvas + Inspector Sheet:
+   - Retire legacy mobile ScriptStudioAdaptiveEditor fallback (ScriptStudioView.tsx:2219).
+   - Expose Guided Script button (1773, 2195) and Edit Brief & Regenerate
+     (2400) on mobile.
+   - Port ScriptStudioDesktopCanvas (Edit | Teleprompter + Rehearsal Timer +
+     Quick Rewrite Presets + 4-box Director Metadata) responsively and mount the
+     5-tab ScriptStudioDesktopInspector inside a swipe-up mobile Inspector Sheet.
+
+2. Strategy Board Mobile Parity:
+   - Add ••• Board Actions sheet in AiBoardWorkspaceView.tsx:1765-1897 surfacing
+     all 8 desktop floating-bar actions (Search, Share, Board Notes, Version
+     History, Save Template, Export MD, 5-Step System, Quick Switcher) +
+     Repurpose + All Boards.
+   - Add + Add from Library sheet in AiBoardMobileView for Vault, Notes,
+     Scripts, Prompts, and Templates; remove hover-only gating on Recent Boards (1690).
+
+3. VideoRadar Card Parity:
+   - Add Train Brain to mobile card actions (VideoRadarCard.tsx:615-668), remove
+     sm:opacity-0 sm:group-hover:opacity-100 on Skip (625), and enforce
+     >= 44x44px tap zones on all card icons and ReelDownloadMenu.
+
+PHASE 3 — Secondary Workspace Parity (Sounds, Storyboard, Visual Studio, Pipeline, QuickJump)
+1. Sounds Library: Restore Peak Drop button and format-aware .WAV (NLE) / .M4A
+   download selector on mobile (SoundsLibraryView.tsx:382-499).
+2. Storyboard: Show mobile-adapted Script Source Picker bar (App.tsx:15527-15593).
+3. Visual Story Studio: Unwrap max-h-[540px] nested mobile scroll
+   (VisualStudioInspector.tsx:179), label/sheet secondary toolbar actions
+   (VisualStoryStudioView.tsx:1140-1229), and bump touch targets to 44px.
+4. Pipeline & Calendar: Add compact mobile stage overview toggle
+   (PipelineBoardSection.tsx:676) and enlarge -/+ counters
+   (ProductionCalendarDashboard.tsx:143, 156) to 44x44px.
+5. QuickJumpModal: Wire all 14+ workspaces via canonical navigateWorkspace,
+   remove desktop ESC badge on touch, and bind to visualViewport.
+
+PHASE 4 — Mobile Boot Speed, Battery & Verification Gate
+1. Conditional Lazy Mounting (App.tsx:16163-16625): Gate all 11 React.lazy()
+   modals and AiBoardCopilotDrawer sheet behind {isOpen && <Suspense>...} so
+   zero modal chunks download on cold mobile boot.
+2. Defer Specialty Fonts (index.html:25): Keep only Inter, Barlow Condensed,
+   and JetBrains Mono in <head>; lazy-load Caveat, Playfair Display, Bebas
+   Neue, and Oswald when Visual Studio / Carousel editor mounts.
+3. Pause Idle Timers: Gate ReelsResearchFeedView.tsx:1221 4s interval on
+   isActiveTab && document.visibilityState === 'visible' (flushing once on tab
+   blur); move reminderNowMs (App.tsx:3339) into an isolated
+   ReminderClockProvider / banner component and skip the 30s tick when 0
+   reminders are active.
+4. Verification Gate: npx tsc --noEmit, npm run build, full unit test suite,
+   and live Playwright viewport checks at 390x844 (portrait), 844x390
+   (landscape), and 1440x900 (desktop) confirming overflowX: false, zero < 16px
+   inputs, zero raw z-index collisions, and 100% bound mobile parity.

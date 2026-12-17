@@ -21,6 +21,7 @@ import {
   type OverlayRegistryEntry,
   type OverlayTier,
 } from '../utils/layerScale';
+import { lockWorkspaceBackgroundScroll } from '../utils/videoDetailsSheetUtils';
 
 interface OverlayActionsValue {
   openOverlay: (id: string, tier: OverlayTier) => void;
@@ -117,15 +118,11 @@ export const OverlayProvider: React.FC<{
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [dismissAllPopovers]);
 
-  // Lock background document scroll when any modal-tier overlay is active
+  // Lock background document + workspace scroller when any modal-tier overlay is active
   const modalLocked = useMemo(() => hasActiveModalOverlay(registry), [registry]);
   useEffect(() => {
-    if (typeof document === 'undefined' || !modalLocked) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
+    if (!modalLocked) return;
+    return lockWorkspaceBackgroundScroll();
   }, [modalLocked]);
 
   const actionsValue = useMemo<OverlayActionsValue>(
@@ -269,12 +266,8 @@ export const OverlayPortal: React.FC<OverlayPortalProps> = ({
   useOverlayRegistration(effectiveId, effectiveTier, true, onForceClose);
 
   useEffect(() => {
-    if (!lockScroll || typeof document === 'undefined') return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    if (!lockScroll) return;
+    return lockWorkspaceBackgroundScroll();
   }, [lockScroll]);
 
   const root = getOrCreateOverlayRoot();

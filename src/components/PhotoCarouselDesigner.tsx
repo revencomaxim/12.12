@@ -153,6 +153,7 @@ import {
   applySlideLayoutToDesign,
 } from '../utils/carouselSlideLayouts';
 import { ensureDesignStudioFontsLoaded } from '../utils/onDemandFonts';
+import { ensureDisplayFontsLoaded } from '../utils/fontLoader';
 import { SlideLayoutLibraryPanel } from './SlideLayoutLibraryPanel';
 import { CarouselDisplacementOverlayLayer } from './CarouselDisplacementOverlayLayer';
 import { EffectsIntensityPanel } from './EffectsIntensityPanel';
@@ -318,6 +319,7 @@ export const PhotoCarouselDesigner: React.FC<PhotoCarouselDesignerProps> = ({
   defaultCta = '',
 }) => {
   useEffect(() => {
+    ensureDisplayFontsLoaded();
     ensureDesignStudioFontsLoaded();
   }, []);
 

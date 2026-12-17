@@ -118,54 +118,96 @@ export function computeSheetBackdropOpacity(dragOffsetY: number): number {
   return Math.max(SWIPE_MINIMIZE_THRESHOLDS.minBackdropOpacity, Math.min(1, next));
 }
 
+interface SavedScrollLockSnapshot {
+  savedWindowScrollY: number;
+  prevBodyStyles: {
+    position: string;
+    top: string;
+    left: string;
+    right: string;
+    width: string;
+    overflow: string;
+  };
+  workspaceScroller: HTMLElement | null;
+  savedContainerScrollTop: number;
+  prevContainerStyles: {
+    overflowY: string;
+    overscrollBehavior: string;
+    scrollSnapType: string;
+  } | null;
+}
+
+let activeWorkspaceScrollLockCount = 0;
+let activeWorkspaceScrollLockSnapshot: SavedScrollLockSnapshot | null = null;
+
 /**
- * Applies a true iOS Safari background scroll lock to both `document.body` and the
- * unified `[data-workspace-scroll-container="true"]` scroller without triggering
+ * Returns the active reference count for workspace background scroll locks.
+ * Useful for diagnostics and deterministic unit testing of nested modals/sheets.
+ */
+export function getWorkspaceScrollLockCount(): number {
+  return activeWorkspaceScrollLockCount;
+}
+
+/**
+ * Applies a reference-counted iOS Safari background scroll lock to both `document.body`
+ * and the unified `[data-workspace-scroll-container="true"]` scroller without triggering
  * scroll-snap jumps on lock or unlock.
  *
- * Returns a cleanup callback that restores exact scroll offsets BEFORE re-enabling
- * scroll-snap so VideoRadar remains locked to the exact card opened.
+ * Nested callers (e.g., Modal B opened over Sheet A) increment the lock counter;
+ * original styles and scroll offsets are restored ONLY when the final active lock releases.
  */
 export function lockWorkspaceBackgroundScroll(): () => void {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     return () => {};
   }
 
-  const body = document.body;
-  const savedWindowScrollY = window.scrollY;
-  const prevBodyStyles = {
-    position: body.style.position,
-    top: body.style.top,
-    left: body.style.left,
-    right: body.style.right,
-    width: body.style.width,
-    overflow: body.style.overflow,
-  };
+  activeWorkspaceScrollLockCount += 1;
 
-  body.style.position = 'fixed';
-  body.style.top = `-${savedWindowScrollY}px`;
-  body.style.left = '0';
-  body.style.right = '0';
-  body.style.width = '100%';
-  body.style.overflow = 'hidden';
+  if (activeWorkspaceScrollLockCount === 1) {
+    const body = document.body;
+    const savedWindowScrollY = window.scrollY || 0;
+    const prevBodyStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    };
 
-  const workspaceScroller = document.querySelector<HTMLElement>(
-    '[data-workspace-scroll-container="true"]'
-  );
-  const savedContainerScrollTop = workspaceScroller ? workspaceScroller.scrollTop : 0;
-  const prevContainerStyles = workspaceScroller
-    ? {
-        overflowY: workspaceScroller.style.overflowY,
-        overscrollBehavior: workspaceScroller.style.overscrollBehavior,
-        scrollSnapType: workspaceScroller.style.scrollSnapType,
-      }
-    : null;
+    body.style.position = 'fixed';
+    body.style.top = `-${savedWindowScrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+    body.style.overflow = 'hidden';
 
-  if (workspaceScroller) {
-    // Disable scroll-snap BEFORE locking overflow so browsers never snap-jump on lock
-    workspaceScroller.style.scrollSnapType = 'none';
-    workspaceScroller.style.overflowY = 'hidden';
-    workspaceScroller.style.overscrollBehavior = 'none';
+    const workspaceScroller = document.querySelector<HTMLElement>(
+      '[data-workspace-scroll-container="true"]'
+    );
+    const savedContainerScrollTop = workspaceScroller ? workspaceScroller.scrollTop : 0;
+    const prevContainerStyles = workspaceScroller
+      ? {
+          overflowY: workspaceScroller.style.overflowY,
+          overscrollBehavior: workspaceScroller.style.overscrollBehavior,
+          scrollSnapType: workspaceScroller.style.scrollSnapType,
+        }
+      : null;
+
+    if (workspaceScroller) {
+      // Disable scroll-snap BEFORE locking overflow so browsers never snap-jump on lock
+      workspaceScroller.style.scrollSnapType = 'none';
+      workspaceScroller.style.overflowY = 'hidden';
+      workspaceScroller.style.overscrollBehavior = 'none';
+    }
+
+    activeWorkspaceScrollLockSnapshot = {
+      savedWindowScrollY,
+      prevBodyStyles,
+      workspaceScroller,
+      savedContainerScrollTop,
+      prevContainerStyles,
+    };
   }
 
   let released = false;
@@ -173,23 +215,34 @@ export function lockWorkspaceBackgroundScroll(): () => void {
     if (released) return;
     released = true;
 
-    body.style.position = prevBodyStyles.position;
-    body.style.top = prevBodyStyles.top;
-    body.style.left = prevBodyStyles.left;
-    body.style.right = prevBodyStyles.right;
-    body.style.width = prevBodyStyles.width;
-    body.style.overflow = prevBodyStyles.overflow;
-    if (savedWindowScrollY > 0) {
-      window.scrollTo(0, savedWindowScrollY);
+    if (activeWorkspaceScrollLockCount > 0) {
+      activeWorkspaceScrollLockCount -= 1;
     }
 
-    if (workspaceScroller && prevContainerStyles) {
-      // Restore overflow & overscroll while scroll-snap is still disabled
-      workspaceScroller.style.overflowY = prevContainerStyles.overflowY;
-      workspaceScroller.style.overscrollBehavior = prevContainerStyles.overscrollBehavior;
-      // Restore exact scrollTop FIRST, then re-enable scroll-snap cleanly
-      workspaceScroller.scrollTop = savedContainerScrollTop;
-      workspaceScroller.style.scrollSnapType = prevContainerStyles.scrollSnapType;
+    if (activeWorkspaceScrollLockCount === 0 && activeWorkspaceScrollLockSnapshot) {
+      const snap = activeWorkspaceScrollLockSnapshot;
+      activeWorkspaceScrollLockSnapshot = null;
+
+      const body = document.body;
+      body.style.position = snap.prevBodyStyles.position;
+      body.style.top = snap.prevBodyStyles.top;
+      body.style.left = snap.prevBodyStyles.left;
+      body.style.right = snap.prevBodyStyles.right;
+      body.style.width = snap.prevBodyStyles.width;
+      body.style.overflow = snap.prevBodyStyles.overflow;
+      if (snap.savedWindowScrollY > 0 && typeof window.scrollTo === 'function') {
+        window.scrollTo(0, snap.savedWindowScrollY);
+      }
+
+      if (snap.workspaceScroller && snap.prevContainerStyles) {
+        // Restore overflow & overscroll while scroll-snap is still disabled
+        snap.workspaceScroller.style.overflowY = snap.prevContainerStyles.overflowY;
+        snap.workspaceScroller.style.overscrollBehavior =
+          snap.prevContainerStyles.overscrollBehavior;
+        // Restore exact scrollTop FIRST, then re-enable scroll-snap cleanly
+        snap.workspaceScroller.scrollTop = snap.savedContainerScrollTop;
+        snap.workspaceScroller.style.scrollSnapType = snap.prevContainerStyles.scrollSnapType;
+      }
     }
   };
 }

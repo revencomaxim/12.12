@@ -18,6 +18,18 @@ import type {
 } from '../types/scriptBrief';
 
 export const BRIEF_DURATION_OPTIONS: readonly BriefDurationSec[] = [20, 35, 45, 60, 90];
+export const DEFAULT_DELIVERY_PRESETS: readonly string[] = [
+  'Talking Head + B-Roll',
+  'Voiceover + B-Roll',
+  'POV / Walk & Talk',
+  'Raw 1-Take to Camera',
+];
+export const DEFAULT_GOAL_PRESETS: readonly string[] = [
+  'Attract / Reach',
+  'Nurture / Build Trust',
+  'Position / Show Expertise',
+  'Spark Discussion',
+];
 export const BRIEF_QUESTIONS_TIMEOUT_MS = 45_000;
 export const BRIEF_SPARKS_CLIENT_TIMEOUT_MS = 14_000;
 export const SCRIPT_GENERATE_CLIENT_TIMEOUT_MS = 125_000;
@@ -461,10 +473,20 @@ export function mapGlobalReelToBriefInput(
       typeof reel.outlier_score === 'number' && Number.isFinite(reel.outlier_score)
         ? reel.outlier_score
         : undefined,
+    durationSec:
+      typeof reel.duration_sec === 'number' && Number.isFinite(reel.duration_sec)
+        ? reel.duration_sec
+        : undefined,
     url: reel.permalink || undefined,
     videoUrl: reel.video_r2_url || undefined,
     thumbnailUrl: reel.thumb_r2_url || undefined,
     aiBreakdown: reel.ai_breakdown ?? undefined,
+    analysisStatus: reel.analysis_status ?? undefined,
+    vaultCategory: reel.vault_category ?? undefined,
+    vaultTags: Array.isArray(reel.vault_tags) ? reel.vault_tags : undefined,
+    dnaFingerprint: reel.dna_fingerprint ?? undefined,
+    dnaAdaptPrep: reel.dna_adapt_prep_json ?? undefined,
+    deepAnalysis: reel.deep_analysis_json ?? undefined,
   };
 }
 

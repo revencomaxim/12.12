@@ -307,12 +307,34 @@ export interface LiveRadarFilterSnapshot {
   sortOrder?: string;
 }
 
+export type MobileOpenSheetId =
+  | 'command-hub'
+  | 'personal-helper'
+  | 'quick-create'
+  | 'ai-agent'
+  | 'video-details'
+  | 'radar-filters'
+  | 'script-library'
+  | 'script-inspector'
+  | 'board-actions'
+  | 'board-library'
+  | null;
+
 export interface LiveWorkspaceStateSnapshot {
   activePage: string;
+  activeSection?: string | null;
+  activeSubTab?: string | null;
+  isMobileViewport?: boolean;
+  openMobileSheet?: MobileOpenSheetId;
   activeProfileId?: string | null;
   activeReelShortcode: string | null;
   selectedBoardCardIds: string[];
   activeScriptId: string | null;
+  activeBeatIndex?: number | null;
+  activeStudioInspectorTab?: string | null;
+  activeVisualStudioProjectId?: string | null;
+  activeCarouselDeckId?: string | null;
+  activeNoteId?: string | null;
   activeTimelineTab: string | null;
   radarFilters?: LiveRadarFilterSnapshot | null;
   visibleReelShortcodes?: string[];
@@ -347,10 +369,33 @@ export interface EcosystemDomainEventPayload {
   timestamp: number;
 }
 
+export type AgentNavigateTargetView =
+  | 'home'
+  | 'aiboard'
+  | 'videoradar'
+  | 'studio'
+  | 'visual-studio'
+  | 'carousels'
+  | 'storyboard'
+  | 'brainstorm'
+  | 'content-studio'
+  | 'vault'
+  | 'notes'
+  | 'sounds'
+  | 'sfx'
+  | 'sound-lab'
+  | 'calendar'
+  | 'pipeline'
+  | 'dm-inbox'
+  | 'video-analyzer'
+  | 'pulse'
+  | 'dna';
+
 export type AgentUiCommand =
   | {
       command: 'navigate';
-      targetView: 'home' | 'aiboard' | 'videoradar' | 'studio' | 'vault' | 'sounds' | 'calendar';
+      targetView: AgentNavigateTargetView;
+      subTarget?: 'sfx' | 'lab';
       studioMode?: 'editor' | 'pipeline' | 'filming';
       entityId?: string;
     }
@@ -419,10 +464,19 @@ const MAX_RECENT_WORKSPACE_ACTIONS = 5;
 
 let liveWorkspaceStateSnapshot: LiveWorkspaceStateSnapshot = {
   activePage: 'aiboard',
+  activeSection: 'discover',
+  activeSubTab: 'videoradar',
+  isMobileViewport: false,
+  openMobileSheet: null,
   activeProfileId: 'profile-primary',
   activeReelShortcode: null,
   selectedBoardCardIds: [],
   activeScriptId: null,
+  activeBeatIndex: null,
+  activeStudioInspectorTab: null,
+  activeVisualStudioProjectId: null,
+  activeCarouselDeckId: null,
+  activeNoteId: null,
   activeTimelineTab: 'Upcoming',
   radarFilters: null,
   visibleReelShortcodes: [],
@@ -550,6 +604,56 @@ export function updateLiveWorkspaceState(
       : patch.activeSfxCategory
         ? String(patch.activeSfxCategory).trim().slice(0, 60)
         : null;
+  const nextActiveSection =
+    patch.activeSection === undefined
+      ? prev.activeSection ?? null
+      : patch.activeSection
+        ? String(patch.activeSection).trim().slice(0, 48)
+        : null;
+  const nextActiveSubTab =
+    patch.activeSubTab === undefined
+      ? prev.activeSubTab ?? null
+      : patch.activeSubTab
+        ? String(patch.activeSubTab).trim().slice(0, 48)
+        : null;
+  const nextIsMobileViewport =
+    patch.isMobileViewport === undefined
+      ? Boolean(prev.isMobileViewport)
+      : Boolean(patch.isMobileViewport);
+  const nextOpenMobileSheet: MobileOpenSheetId =
+    patch.openMobileSheet === undefined
+      ? prev.openMobileSheet ?? null
+      : patch.openMobileSheet;
+  const nextActiveBeatIndex =
+    patch.activeBeatIndex === undefined
+      ? prev.activeBeatIndex ?? null
+      : typeof patch.activeBeatIndex === 'number' && Number.isFinite(patch.activeBeatIndex)
+        ? Math.max(0, Math.floor(patch.activeBeatIndex))
+        : null;
+  const nextActiveStudioInspectorTab =
+    patch.activeStudioInspectorTab === undefined
+      ? prev.activeStudioInspectorTab ?? null
+      : patch.activeStudioInspectorTab
+        ? String(patch.activeStudioInspectorTab).trim().slice(0, 32)
+        : null;
+  const nextActiveVisualStudioProjectId =
+    patch.activeVisualStudioProjectId === undefined
+      ? prev.activeVisualStudioProjectId ?? null
+      : patch.activeVisualStudioProjectId
+        ? String(patch.activeVisualStudioProjectId).trim().slice(0, 80)
+        : null;
+  const nextActiveCarouselDeckId =
+    patch.activeCarouselDeckId === undefined
+      ? prev.activeCarouselDeckId ?? null
+      : patch.activeCarouselDeckId
+        ? String(patch.activeCarouselDeckId).trim().slice(0, 80)
+        : null;
+  const nextActiveNoteId =
+    patch.activeNoteId === undefined
+      ? prev.activeNoteId ?? null
+      : patch.activeNoteId
+        ? String(patch.activeNoteId).trim().slice(0, 80)
+        : null;
   const nextRecentActions =
     patch.recentActions === undefined
       ? prev.recentActions
@@ -560,9 +664,18 @@ export function updateLiveWorkspaceState(
 
   if (
     nextActivePage === prev.activePage &&
+    nextActiveSection === (prev.activeSection ?? null) &&
+    nextActiveSubTab === (prev.activeSubTab ?? null) &&
+    nextIsMobileViewport === Boolean(prev.isMobileViewport) &&
+    nextOpenMobileSheet === (prev.openMobileSheet ?? null) &&
     nextProfileId === (prev.activeProfileId ?? null) &&
     nextReelShortcode === prev.activeReelShortcode &&
     nextActiveScriptId === prev.activeScriptId &&
+    nextActiveBeatIndex === (prev.activeBeatIndex ?? null) &&
+    nextActiveStudioInspectorTab === (prev.activeStudioInspectorTab ?? null) &&
+    nextActiveVisualStudioProjectId === (prev.activeVisualStudioProjectId ?? null) &&
+    nextActiveCarouselDeckId === (prev.activeCarouselDeckId ?? null) &&
+    nextActiveNoteId === (prev.activeNoteId ?? null) &&
     nextActiveTimelineTab === prev.activeTimelineTab &&
     nextActiveSfxCategory === (prev.activeSfxCategory ?? null) &&
     areRadarFiltersEqual(nextRadarFilters, prev.radarFilters) &&
@@ -575,10 +688,19 @@ export function updateLiveWorkspaceState(
 
   liveWorkspaceStateSnapshot = {
     activePage: nextActivePage,
+    activeSection: nextActiveSection,
+    activeSubTab: nextActiveSubTab,
+    isMobileViewport: nextIsMobileViewport,
+    openMobileSheet: nextOpenMobileSheet,
     activeProfileId: nextProfileId,
     activeReelShortcode: nextReelShortcode,
     selectedBoardCardIds: nextSelectedIds,
     activeScriptId: nextActiveScriptId,
+    activeBeatIndex: nextActiveBeatIndex,
+    activeStudioInspectorTab: nextActiveStudioInspectorTab,
+    activeVisualStudioProjectId: nextActiveVisualStudioProjectId,
+    activeCarouselDeckId: nextActiveCarouselDeckId,
+    activeNoteId: nextActiveNoteId,
     activeTimelineTab: nextActiveTimelineTab,
     radarFilters: nextRadarFilters,
     visibleReelShortcodes: nextVisibleReels,

@@ -14,8 +14,14 @@ import {
 import {
   normalizeReelAiBreakdown,
   type ReelAiBreakdown,
+  type ReelDeepAnalysisJson,
 } from '../src/types/reelsFeed.ts';
 import { ensureReelTranscript } from '../src/services/reelsDatabaseService.ts';
+import { deepAnalysisToReferenceBlueprint } from '../src/utils/vaultAnalysisUtils.ts';
+import {
+  awaitInFlightVaultAnalysisForShortcode,
+  isValidDeepAnalysisJson,
+} from './vaultAutoAnalysisService.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
 import type {
   AgentScriptFormat,
@@ -297,6 +303,7 @@ export interface CachedReferenceSignals {
   transcript: string;
   aiBreakdown: ReelAiBreakdown | null;
   viralPatternMechanics: Record<string, unknown> | null;
+  deepAnalysis?: ReelDeepAnalysisJson | null;
   durationSec: number | null;
   views: number | null;
   likes: number | null;
@@ -940,6 +947,25 @@ async function defaultLookupReferenceSignals(params: {
 
   const supabase = getBriefSupabaseAdminClient();
   const cleanUrl = cleanText(referenceReel.url || '', 600);
+  let deepAnalysis: ReelDeepAnalysisJson | null = isValidDeepAnalysisJson(
+    referenceReel.deepAnalysis
+  )
+    ? referenceReel.deepAnalysis
+    : null;
+
+  // Single-flight coalescing: if Vault background Layer 1 is currently analyzing this shortcode,
+  // await that existing promise instead of triggering duplicate transcript/Gemini work.
+  if (!deepAnalysis && shortcode) {
+    const coalesced = await awaitInFlightVaultAnalysisForShortcode(shortcode, {
+      timeoutMs: 10_000,
+    }).catch(() => null);
+    if (coalesced && isValidDeepAnalysisJson(coalesced)) {
+      deepAnalysis = coalesced;
+      if (!transcript && coalesced.transcript) {
+        transcript = cleanText(coalesced.transcript, 4500);
+      }
+    }
+  }
 
   if (supabase && (shortcode || cleanUrl)) {
     try {
@@ -1061,6 +1087,12 @@ async function defaultLookupReferenceSignals(params: {
         if (!aiBreakdown && gr.ai_breakdown) {
           aiBreakdown = normalizeReelAiBreakdown(gr.ai_breakdown);
         }
+        if (!deepAnalysis && isValidDeepAnalysisJson(gr.deep_analysis_json)) {
+          deepAnalysis = gr.deep_analysis_json;
+          if (!transcript && deepAnalysis.transcript) {
+            transcript = cleanText(deepAnalysis.transcript, 4500);
+          }
+        }
         if (!title && typeof gr.title === 'string') {
           title = cleanText(gr.title, 220);
         }
@@ -1119,7 +1151,7 @@ async function defaultLookupReferenceSignals(params: {
   }
 
   const hasDissection = Boolean(
-    viralPatternMechanics || aiBreakdown || transcript.length >= 20
+    deepAnalysis || viralPatternMechanics || aiBreakdown || transcript.length >= 20
   );
 
   return {
@@ -1127,6 +1159,7 @@ async function defaultLookupReferenceSignals(params: {
     transcript,
     aiBreakdown,
     viralPatternMechanics,
+    deepAnalysis,
     durationSec,
     views,
     likes,
@@ -2081,6 +2114,15 @@ export async function generateBriefQuestions(
         const cacheHit = getCachedBlueprint(blueprintCacheKey);
         if (cacheHit) {
           cachedOrProvidedBlueprint = cacheHit;
+        } else if (refSignals.deepAnalysis) {
+          const fromDeep = deepAnalysisToReferenceBlueprint(refSignals.deepAnalysis, {
+            durationSec: refSignals.durationSec,
+            fallbackCaption: refSignals.caption,
+          });
+          if (fromDeep) {
+            cachedOrProvidedBlueprint = fromDeep;
+            setCachedBlueprint(blueprintCacheKey, fromDeep);
+          }
         }
       }
       // NOTE: Intentionally keep interactive brief question generation strictly fast text/metadata/

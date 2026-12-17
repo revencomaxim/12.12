@@ -5,6 +5,7 @@ import { LAYER_CLASS } from '../utils/layerScale';
 import { useOverlay } from './OverlayPortal';
 import { formatBrandDnaSystemBlock } from '../utils/brandDnaUtils';
 import { lockWorkspaceBackgroundScroll } from '../utils/videoDetailsSheetUtils';
+import { useVisualViewport } from '../hooks/useVisualViewport';
 import { ObsidianSelect, type ObsidianSelectOption } from './ObsidianSelect';
 import {
   clampSwipeDragOffset,
@@ -1330,10 +1331,16 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     return 'Creator';
   }, [isDiscoveryScopeActive, creatorProfile?.instagramHandle, activeBrand?.name]);
 
+
   useEffect(() => {
-    if (isOpen) {
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
+    if (!isOpen) return;
+    const isCoarsePointer =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 ||
+        (typeof window.matchMedia === 'function' &&
+          window.matchMedia('(pointer: coarse)').matches));
+    if (isCoarsePointer) return;
+    requestAnimationFrame(() => inputRef.current?.focus());
   }, [isOpen]);
 
   useLayoutEffect(() => {
@@ -1405,6 +1412,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
   }, []);
+
+  const mobileVisualViewport = useVisualViewport(isOpen && !isDesktopViewport && isSheetMode);
 
   const panelRef = useRef<HTMLElement | null>(null);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
@@ -4503,7 +4512,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           void handleSend();
         }}
         className={`relative px-3 pt-2.5 border-t border-white/[0.08] bg-[#0B0E11] space-y-2 shrink-0 ${
-          isSheetMode ? '' : 'pb-[calc(76px+env(safe-area-inset-bottom,0px))] md:pb-3'
+          isSheetMode ? '' : 'pb-3'
         }`}
         style={
           isSheetMode
@@ -5341,7 +5350,15 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     );
   }
 
-  // Global Quick Sheet mode (portaled to document.body, single fixed geometry, zero jump)
+  // Global Quick Sheet mode (portaled to document.body, single fixed geometry, keyboard-safe on iOS)
+  const mobileSheetViewportStyle: React.CSSProperties | undefined =
+    !isDesktopViewport && mobileVisualViewport.isKeyboardOpen && mobileVisualViewport.height
+      ? {
+          height: `${mobileVisualViewport.height}px`,
+          top: `${mobileVisualViewport.offsetTop}px`,
+        }
+      : undefined;
+
   const sheetTree = (
     <AnimatePresence initial={false}>
       {isOpen && (
@@ -5349,8 +5366,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           data-modal-portal="true"
           className={
             isDesktopViewport
-              ? 'fixed inset-0 z-40 pointer-events-none'
-              : 'fixed inset-0 z-50'
+              ? `fixed inset-0 ${LAYER_CLASS.SIDE_DRAWER} pointer-events-none`
+              : `fixed inset-0 ${LAYER_CLASS.SIDE_DRAWER}`
           }
         >
           {!isDesktopViewport && (
@@ -5378,10 +5395,11 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
             animate={{ x: 0, y: 0, opacity: 1 }}
             exit={isDesktopViewport ? { x: '100%', opacity: 0 } : { y: '100%' }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            style={mobileSheetViewportStyle}
             className={
               isDesktopViewport
-                ? 'pointer-events-auto fixed right-4 top-[68px] bottom-4 z-40 w-[420px] max-w-[calc(100vw-32px)] rounded-2xl border border-white/[0.10] bg-[#0B0E11]/95 backdrop-blur-xl text-[#F3F5F7] flex flex-col shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden'
-                : 'fixed inset-0 z-50 w-full h-[100dvh] bg-[#0B0E11] text-[#F3F5F7] flex flex-col overflow-hidden'
+                ? `pointer-events-auto fixed right-4 top-[68px] bottom-4 ${LAYER_CLASS.SIDE_DRAWER} w-[420px] max-w-[calc(100vw-32px)] rounded-2xl border border-white/[0.10] bg-[#0B0E11]/95 backdrop-blur-xl text-[#F3F5F7] flex flex-col shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden`
+                : `fixed inset-x-0 top-0 ${LAYER_CLASS.SIDE_DRAWER} w-full h-[100dvh] bg-[#0B0E11] text-[#F3F5F7] flex flex-col overflow-hidden`
             }
           >
             {agentInnerContent}

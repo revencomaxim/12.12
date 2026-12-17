@@ -3,6 +3,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowLeft,
+  Bookmark,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -19,6 +20,7 @@ import {
   LayoutGrid,
   LayoutList,
   LayoutTemplate,
+  Library,
   Maximize2,
   Menu,
   Minimize2,
@@ -32,6 +34,7 @@ import {
   Share2,
   Sparkles,
   Star,
+  StickyNote,
   Sun,
   Terminal,
   Trash2,
@@ -41,6 +44,7 @@ import {
 import {
   AGENT_TUTORIAL_COURSES,
   BOARD_TEMPLATES,
+  SLASH_PROMPTS,
   STARTER_STUDIO_POSTS,
   createStarterFiveStepAgentBoard,
 } from '../data/aiBoardTemplates';
@@ -132,6 +136,8 @@ import { AiBoardVaultView } from './AiBoardVaultView';
 import { AiBoardVideoDatabaseView } from './AiBoardVideoDatabaseView';
 import { DailyInstagramPulsePanel } from './DailyInstagramPulsePanel';
 import { FilmingModeModal } from './FilmingModeModal';
+import { MobileSheet } from './layout/MobileSheet';
+import { updateLiveWorkspaceState } from '../utils/ecosystemBus';
 import type { DissectReelPayload, ReelWorkspaceTransferPayload } from '../types/reelsFeed';
 
 import { buildUserStorageKey, getActiveStorageScope } from '../utils/scopedStorage';
@@ -474,6 +480,31 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
   const [hasUsedDiscovery, setHasUsedDiscovery] = useState(false);
   const [hasSharedBoard, setHasSharedBoard] = useState(false);
   const [teleprompterDraft, setTeleprompterDraft] = useState<ScriptBlueprint | null>(null);
+  const [mobileBoardActionsOpen, setMobileBoardActionsOpen] = useState(false);
+  const [mobileLibrarySheetOpen, setMobileLibrarySheetOpen] = useState(false);
+  const [mobileLibraryTab, setMobileLibraryTab] = useState<
+    'vault' | 'notes' | 'scripts' | 'prompts' | 'templates'
+  >('vault');
+  const [mobileLibrarySearch, setMobileLibrarySearch] = useState('');
+  const [mobileBoardItemActionTarget, setMobileBoardItemActionTarget] = useState<AiBoard | null>(
+    null
+  );
+
+  // Sync open Mobile OS sheets to liveSurfaceContext for Brain V2 & Wave 1 parity
+  useEffect(() => {
+    if (isMdViewport) return;
+    const openSheet = mobileBoardActionsOpen
+      ? 'board-actions'
+      : mobileLibrarySheetOpen
+        ? 'board-library'
+        : null;
+    updateLiveWorkspaceState({ openMobileSheet: openSheet });
+  }, [isMdViewport, mobileBoardActionsOpen, mobileLibrarySheetOpen]);
+
+  const runMobileBoardAction = (action: () => void) => {
+    setMobileBoardActionsOpen(false);
+    action();
+  };
 
   // Close floating board menus on outside click
   useEffect(() => {
@@ -661,9 +692,28 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
     }
   }, [externalStudioPosts, localStudioPosts]);
 
-  const activeBrand = useMemo(
-    () => brands.find((b) => b.id === activeBrandId) || brands[0],
-    [brands, activeBrandId]
+  const activeBrand: BrandProfile = useMemo(
+    () =>
+      brands.find((b) => b.id === activeBrandId) ||
+      brands[0] || {
+        id: activeBrandId || 'brand-workspace',
+        name: userDisplayName?.trim() || 'My Workspace',
+        handle: '@creator',
+        niche: 'Short-form content',
+        avatarColor: '#E89D3C',
+        socialLinks: {},
+        voiceSummary: '',
+        toneAttributes: [],
+        speakingStyle: '',
+        topPhrases: [],
+        targetAudience: '',
+        coreOffer: '',
+        avoidRules: [],
+        sampleScripts: [],
+        createdAt: new Date(0).toISOString(),
+        updatedAt: new Date(0).toISOString(),
+      },
+    [brands, activeBrandId, userDisplayName]
   );
 
   const resolvedBrandName = useMemo(
@@ -1338,8 +1388,8 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
 
   const isLightTheme = themeMode === 'light';
   const glassPillClasses = isLightTheme
-    ? 'bg-white/88 backdrop-blur-xl border border-slate-900/12 text-slate-900 shadow-[0_12px_32px_rgba(15,23,42,0.12)]'
-    : 'bg-[#111419]/82 backdrop-blur-xl border border-white/[0.12] text-[#F8FAFC] shadow-[0_14px_38px_rgba(0,0,0,0.52)]';
+    ? 'bg-white/96 md:bg-white/88 md:backdrop-blur-xl border border-slate-900/12 text-slate-900 shadow-[0_12px_32px_rgba(15,23,42,0.12)]'
+    : 'bg-[#10141A]/95 md:bg-[#111419]/82 md:backdrop-blur-xl border border-white/[0.12] text-[#F8FAFC] shadow-[0_14px_38px_rgba(0,0,0,0.52)]';
 
   return (
     <div
@@ -1680,14 +1730,29 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                             setSection('canvas');
                             setMobileSidebarOpen(false);
                           }}
-                          className="flex-1 min-w-0 min-h-[28px] md:min-h-0 text-left text-xs truncate cursor-pointer flex items-center gap-1.5"
+                          className="flex-1 min-w-0 min-h-[44px] md:min-h-[28px] text-left text-xs truncate cursor-pointer flex items-center gap-1.5"
                         >
                           {isPinned && (
                             <Pin className="w-3 h-3 shrink-0 text-[#D6A662] fill-[#D6A662]" />
                           )}
                           <span className="truncate">{b.title}</span>
                         </button>
-                        <div className="hidden group-hover/rb:flex group-focus-within/rb:flex items-center gap-0.5 shrink-0">
+                        {/* Touch-safe always-visible mobile actions trigger (no hover trap) */}
+                        <button
+                          type="button"
+                          data-testid={`mobile-recent-board-actions-${b.id}`}
+                          aria-label={`More actions for ${b.title}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setMobileSidebarOpen(false);
+                            setMobileBoardItemActionTarget(b);
+                          }}
+                          className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[var(--ab-muted)] hover:text-[var(--ab-text)] hover:bg-white/[0.08] cursor-pointer shrink-0"
+                        >
+                          <MoreHorizontal className="w-4 h-4" />
+                        </button>
+                        {/* Desktop hover actions preserved untouched on md+ */}
+                        <div className="hidden md:group-hover/rb:flex md:group-focus-within/rb:flex items-center gap-0.5 shrink-0">
                           <button
                             type="button"
                             title={isPinned ? 'Unpin board' : 'Pin board'}
@@ -1761,137 +1826,104 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
 
       {/* Main Content Container */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-        {/* Mobile-Only Sub-Header (< 768px untouched; replaced on desktop by floating glass chrome) */}
+        {/* Mobile-Only Sub-Header (< 768px — >=44px touch targets, zero wrap/overflow, Board Actions sheet) */}
         <header
-          className="md:hidden h-13 px-3 sm:px-4 border-b border-[var(--ab-border)] flex items-center justify-between gap-2 shrink-0"
+          data-testid="strategy-board-mobile-subheader"
+          className="md:hidden min-h-[56px] px-2.5 py-1.5 border-b border-[var(--ab-border)] flex items-center justify-between gap-1.5 shrink-0"
           style={{ backgroundColor: 'var(--ab-surface)' }}
         >
-          <div className="flex items-center gap-2 min-w-0 flex-1 overflow-x-auto no-scrollbar text-xs">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <button
               type="button"
               data-testid="ai-board-mobile-menu-btn"
               aria-label="Toggle Boards drawer"
               aria-expanded={mobileSidebarOpen}
               onClick={() => setMobileSidebarOpen((open) => !open)}
-              className="min-h-[36px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[44px] min-w-[44px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer whitespace-nowrap shrink-0"
+              style={{ backgroundColor: 'var(--ab-surface-elevated)' }}
             >
-              <Menu className="w-3.5 h-3.5 shrink-0" />
+              <Menu className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Boards</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setSection('boards')}
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--ab-border)] text-[11px] font-semibold text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer whitespace-nowrap shrink-0"
-            >
-              All Boards
-            </button>
-            <ChevronRight className="hidden sm:inline w-3.5 h-3.5 text-[var(--ab-muted)] shrink-0" />
             {section === 'canvas' && activeBoard ? (
-              <div className="flex items-center gap-1.5 shrink-0">
-                <input
-                  aria-label="Board title"
-                  value={activeBoard.title}
-                  onChange={(e) =>
-                    onUpdateBoard(activeBoard.id, (prev) => ({
-                      ...prev,
-                      title: e.target.value,
-                      updatedAt: new Date().toISOString(),
-                    }))
-                  }
-                  className="bg-transparent font-semibold text-base sm:text-sm text-[var(--ab-text)] focus:outline-none truncate w-[110px] sm:w-[155px] shrink-0"
-                />
-                <div className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-lg border border-white/[0.08] bg-[#121417] shrink-0">
-                  <button
-                    type="button"
-                    data-testid="strategy-board-header-pin-btn"
-                    title={activeBoard.pinned || activeBoard.starred ? 'Unpin board' : 'Pin board'}
-                    aria-label={activeBoard.pinned || activeBoard.starred ? `Unpin ${activeBoard.title}` : `Pin ${activeBoard.title}`}
-                    aria-pressed={Boolean(activeBoard.pinned || activeBoard.starred)}
-                    onClick={() => handleTogglePinBoard(activeBoard)}
-                    className={`p-1 rounded-md transition-colors cursor-pointer ${
-                      activeBoard.pinned || activeBoard.starred
-                        ? 'text-[#D6A662] bg-[#D6A662]/10'
-                        : 'text-[var(--ab-muted)] hover:text-[#D6A662]'
-                    }`}
-                  >
-                    <Pin className={`w-3.5 h-3.5 ${activeBoard.pinned || activeBoard.starred ? 'fill-[#D6A662]' : ''}`} />
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="strategy-board-header-archive-btn"
-                    title={activeBoard.archived ? 'Restore board from archive' : 'Archive board'}
-                    aria-label={activeBoard.archived ? `Restore ${activeBoard.title}` : `Archive ${activeBoard.title}`}
-                    aria-pressed={Boolean(activeBoard.archived)}
-                    onClick={() => handleToggleArchiveBoard(activeBoard)}
-                    className={`p-1 rounded-md transition-colors cursor-pointer ${
-                      activeBoard.archived
-                        ? 'text-[#D6A662] bg-[#D6A662]/10'
-                        : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
-                    }`}
-                  >
-                    {activeBoard.archived ? (
-                      <ArchiveRestore className="w-3.5 h-3.5" />
-                    ) : (
-                      <Archive className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="strategy-board-header-delete-btn"
-                    title="Move board to Trash"
-                    aria-label={`Delete ${activeBoard.title}`}
-                    onClick={() => handleSoftDeleteBoard(activeBoard.id)}
-                    className="p-1 rounded-md text-[var(--ab-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+              <input
+                aria-label="Board title"
+                value={activeBoard.title}
+                onChange={(e) =>
+                  onUpdateBoard(activeBoard.id, (prev) => ({
+                    ...prev,
+                    title: e.target.value,
+                    updatedAt: new Date().toISOString(),
+                  }))
+                }
+                className="bg-transparent font-semibold text-base sm:text-sm text-[var(--ab-text)] focus:outline-none truncate flex-1 min-w-0 px-1"
+              />
             ) : (
-              <span className="font-semibold text-sm truncate">{sectionLabelMap[section] || section}</span>
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => setSection('canvas')}
+                  className="min-h-[44px] px-2.5 rounded-xl border border-[#E89D3C]/40 bg-[#E89D3C]/12 text-[#E89D3C] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Canvas</span>
+                </button>
+                <span className="font-semibold text-sm truncate text-[var(--ab-text)]">
+                  {sectionLabelMap[section] || section}
+                </span>
+              </div>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
+            {section === 'canvas' && activeBoard && (
+              <button
+                type="button"
+                data-testid="strategy-board-header-pin-btn"
+                title={activeBoard.pinned || activeBoard.starred ? 'Unpin board' : 'Pin board'}
+                aria-label={
+                  activeBoard.pinned || activeBoard.starred
+                    ? `Unpin ${activeBoard.title}`
+                    : `Pin ${activeBoard.title}`
+                }
+                aria-pressed={Boolean(activeBoard.pinned || activeBoard.starred)}
+                onClick={() => handleTogglePinBoard(activeBoard)}
+                className={`min-h-[44px] min-w-[44px] rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
+                  activeBoard.pinned || activeBoard.starred
+                    ? 'border-[#D6A662]/50 text-[#D6A662] bg-[#D6A662]/12'
+                    : 'border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[#D6A662]'
+                }`}
+              >
+                <Pin
+                  className={`w-4 h-4 ${activeBoard.pinned || activeBoard.starred ? 'fill-[#D6A662]' : ''}`}
+                />
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="mr-header-studio-btn"
+              aria-label="Repurpose Content"
+              title="Repurpose Content"
               onClick={() => setSection(section === 'studio' ? 'canvas' : 'studio')}
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] min-w-[44px] sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold text-[#0B0E11] cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: 'var(--ab-accent)' }}
             >
-              <Wand2 className="w-3.5 h-3.5" />
-              <span>Repurpose</span>
+              <Wand2 className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Repurpose</span>
             </button>
 
             <button
               type="button"
-              data-testid="mr-board-fullscreen-btn"
-              aria-pressed={isBoardFullscreen}
-              onClick={() => setIsBoardFullscreen((v) => !v)}
-              title={isBoardFullscreen ? 'Exit Fullscreen Board (Esc / F)' : 'Fullscreen Board (F)'}
-              className={`min-h-[38px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl sm:rounded-lg text-xs font-semibold border cursor-pointer whitespace-nowrap transition-colors ${
-                isBoardFullscreen
-                  ? 'border-[#2BB3C0] text-[#7DE3ED] bg-[#0F242C]'
-                  : 'border-[var(--ab-border)] text-[var(--ab-text)] hover:border-[#2BB3C0]'
-              }`}
-              style={
-                isBoardFullscreen
-                  ? undefined
-                  : { backgroundColor: 'var(--ab-surface-elevated)' }
-              }
+              data-testid="mobile-board-actions-btn"
+              aria-label="Board Actions"
+              aria-expanded={mobileBoardActionsOpen}
+              title="Board Actions"
+              onClick={() => setMobileBoardActionsOpen(true)}
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-[var(--ab-border)] text-[var(--ab-text)] hover:border-[var(--ab-accent)] cursor-pointer transition-colors"
+              style={{ backgroundColor: 'var(--ab-surface-elevated)' }}
             >
-              {isBoardFullscreen ? (
-                <>
-                  <Minimize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Exit Full</span>
-                </>
-              ) : (
-                <>
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Full</span>
-                </>
-              )}
+              <MoreHorizontal className="w-4 h-4" />
             </button>
           </div>
         </header>
@@ -1901,7 +1933,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           {toastMsg && (
             <div
               role="status"
-              className="pointer-events-none fixed bottom-20 right-5 z-[85] px-3.5 py-1.5 rounded-full border border-[var(--ab-accent)] shadow-lg text-xs font-medium whitespace-nowrap"
+              className={`pointer-events-none fixed bottom-20 right-5 ${LAYER_CLASS.TOAST_TOOLTIP} px-3.5 py-1.5 rounded-full border border-[var(--ab-accent)] shadow-lg text-xs font-medium whitespace-nowrap`}
               style={{ backgroundColor: 'var(--ab-surface)', color: 'var(--ab-accent)' }}
             >
               {toastMsg}
@@ -2333,6 +2365,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
               }}
               onRetryInspirationAnalysis={onRetryInspirationAnalysis}
               externalSearchToggleRequest={canvasSearchToggleReq}
+              onOpenMobileLibrary={() => setMobileLibrarySheetOpen(true)}
               bottomLeftSlot={
                 <AiBoardFoldersWheel
                   embeddedInBottomBar
@@ -2409,7 +2442,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
 
           {section === 'canvas' && !activeBoard && (
             <div className="flex-1 flex flex-col items-center justify-center p-6">
-              <div className="max-w-md w-full rounded-2xl border border-white/[0.08] bg-[#0D1016]/88 backdrop-blur-xl p-8 text-center space-y-4 shadow-[0_24px_64px_rgba(0,0,0,0.55)]">
+              <div className="max-w-md w-full rounded-2xl border border-white/[0.08] bg-[#10141A]/95 md:bg-[#0D1016]/88 md:backdrop-blur-xl p-8 text-center space-y-4 shadow-[0_24px_64px_rgba(0,0,0,0.55)]">
                 <div className="w-11 h-11 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[#F59E0B] flex items-center justify-center mx-auto">
                   <Sparkles className="w-5 h-5" />
                 </div>
@@ -2767,56 +2800,69 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                               {b.title}
                             </button>
                             <div className="flex items-center gap-1 shrink-0">
+                              {/* Mobile touch-safe 44x44px menu trigger replacing 22px p-1 buttons */}
                               <button
                                 type="button"
-                                title={b.pinned || b.starred ? 'Unpin board' : 'Pin board to top'}
-                                aria-label={b.pinned || b.starred ? `Unpin ${b.title}` : `Pin ${b.title}`}
-                                onClick={() => handleTogglePinBoard(b)}
-                                className="p-1 text-[var(--ab-muted)] hover:text-[#D6A662] cursor-pointer"
+                                data-testid={`mobile-board-card-actions-${b.id}`}
+                                aria-label={`Board actions for ${b.title}`}
+                                onClick={() => setMobileBoardItemActionTarget(b)}
+                                className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--ab-border)] text-[var(--ab-muted)] hover:text-[var(--ab-text)] cursor-pointer"
                               >
-                                <Pin
-                                  className={`w-3.5 h-3.5 ${b.pinned || b.starred ? 'fill-[#D6A662] text-[#D6A662]' : ''}`}
-                                />
+                                <MoreHorizontal className="w-4 h-4" />
                               </button>
-                              <button
-                                type="button"
-                                title={b.archived ? 'Unarchive board' : 'Archive board'}
-                                aria-label={b.archived ? `Unarchive ${b.title}` : `Archive ${b.title}`}
-                                onClick={() => handleToggleArchiveBoard(b)}
-                                className={`p-1 cursor-pointer ${
-                                  b.archived
-                                    ? 'text-[#D6A662] hover:text-[#E8C184]'
-                                    : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
-                                }`}
-                              >
-                                {b.archived ? (
-                                  <ArchiveRestore className="w-3.5 h-3.5" />
-                                ) : (
-                                  <Archive className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                title="Save board as reusable template"
-                                aria-label={`Save ${b.title} as template`}
-                                onClick={() => {
-                                  const tpl = createCustomTemplateFromBoard(b);
-                                  saveCustomTemplate(tpl);
-                                  showToast(`Saved "${b.title}" to Custom Templates`);
-                                }}
-                                className="p-1 text-[var(--ab-muted)] hover:text-emerald-400 cursor-pointer"
-                              >
-                                <Star className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                title="Move board to Trash"
-                                aria-label={`Move ${b.title} to Trash`}
-                                onClick={() => handleSoftDeleteBoard(b.id)}
-                                className="p-1 text-[var(--ab-muted)] hover:text-red-400 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              {/* Desktop inline actions preserved on md+ */}
+                              <div className="hidden md:flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  title={b.pinned || b.starred ? 'Unpin board' : 'Pin board to top'}
+                                  aria-label={b.pinned || b.starred ? `Unpin ${b.title}` : `Pin ${b.title}`}
+                                  onClick={() => handleTogglePinBoard(b)}
+                                  className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-[#D6A662] hover:bg-white/[0.06] cursor-pointer"
+                                >
+                                  <Pin
+                                    className={`w-3.5 h-3.5 ${b.pinned || b.starred ? 'fill-[#D6A662] text-[#D6A662]' : ''}`}
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  title={b.archived ? 'Unarchive board' : 'Archive board'}
+                                  aria-label={b.archived ? `Unarchive ${b.title}` : `Archive ${b.title}`}
+                                  onClick={() => handleToggleArchiveBoard(b)}
+                                  className={`p-1.5 rounded-lg hover:bg-white/[0.06] cursor-pointer ${
+                                    b.archived
+                                      ? 'text-[#D6A662] hover:text-[#E8C184]'
+                                      : 'text-[var(--ab-muted)] hover:text-[var(--ab-text)]'
+                                  }`}
+                                >
+                                  {b.archived ? (
+                                    <ArchiveRestore className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Archive className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Save board as reusable template"
+                                  aria-label={`Save ${b.title} as template`}
+                                  onClick={() => {
+                                    const tpl = createCustomTemplateFromBoard(b);
+                                    saveCustomTemplate(tpl);
+                                    showToast(`Saved "${b.title}" to Custom Templates`);
+                                  }}
+                                  className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-emerald-400 hover:bg-white/[0.06] cursor-pointer"
+                                >
+                                  <Star className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Move board to Trash"
+                                  aria-label={`Move ${b.title} to Trash`}
+                                  onClick={() => handleSoftDeleteBoard(b.id)}
+                                  className="p-1.5 rounded-lg text-[var(--ab-muted)] hover:text-red-400 hover:bg-rose-500/10 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
                           </div>
                           <p className="text-xs text-[var(--ab-muted)] line-clamp-2">{b.description}</p>
@@ -2832,7 +2878,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                               onSelectBoard(b.id);
                               setSection('canvas');
                             }}
-                            className="text-[var(--ab-accent)] font-semibold hover:underline cursor-pointer"
+                            className="min-h-[44px] md:min-h-0 px-2 md:px-0 inline-flex items-center text-[var(--ab-accent)] font-semibold hover:underline cursor-pointer"
                           >
                             Open →
                           </button>
@@ -3136,6 +3182,597 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
           }}
         />
       )}
+
+      {/* Wave 2 Mobile OS: Board Actions MobileSheet (All 10 Desktop Utilities + Settings + Danger Zone) */}
+      <MobileSheet
+        open={mobileBoardActionsOpen}
+        onClose={() => setMobileBoardActionsOpen(false)}
+        title="Board Actions"
+        subtitle={activeBoard?.title || 'Strategy Board'}
+        overlayId="board-actions-sheet"
+        testId="mobile-board-actions-sheet"
+        heightMode="auto"
+      >
+        <div className="p-3 space-y-4">
+          <div className="space-y-1">
+            <div className="px-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#7D8C96]">
+              Workspace & Utilities
+            </div>
+            <button
+              type="button"
+              data-testid="mobile-board-action-all-boards"
+              onClick={() => runMobileBoardAction(() => setSection('boards'))}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <LayoutGrid className="w-4 h-4 text-[#E89D3C] shrink-0" />
+              <span>All Boards</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-action-repurpose"
+              onClick={() =>
+                runMobileBoardAction(() => setSection(section === 'studio' ? 'canvas' : 'studio'))
+              }
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <Wand2 className="w-4 h-4 text-[#E89D3C] shrink-0" />
+              <span>Repurpose</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-action-search-cards"
+              onClick={() =>
+                runMobileBoardAction(() => {
+                  setSection('canvas');
+                  setCanvasSearchToggleReq((n) => n + 1);
+                })
+              }
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <Search className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span>Search Board Cards</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-action-board-notes"
+              onClick={() =>
+                runMobileBoardAction(() => {
+                  setHistoryDrawerOpen(false);
+                  setRightDockPanel(null);
+                  setNotesDrawerOpen(true);
+                })
+              }
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>Board Notes</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-action-version-history"
+              onClick={() =>
+                runMobileBoardAction(() => {
+                  setNotesDrawerOpen(false);
+                  setRightDockPanel(null);
+                  setHistoryDrawerOpen(true);
+                })
+              }
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <History className="w-4 h-4 text-indigo-400 shrink-0" />
+              <span>Version History</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-action-five-step"
+              onClick={() => runMobileBoardAction(() => handleLaunchFiveStepSystem())}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-[#E89D3C] shrink-0" />
+              <span>5-Step Content System</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-action-quick-switcher"
+              onClick={() => runMobileBoardAction(() => setQuickSwitcherOpen(true))}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <LayoutList className="w-4 h-4 text-[#9FB0BA] shrink-0" />
+              <span>Quick Switcher</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-action-share"
+              onClick={() => runMobileBoardAction(() => setShareModalOpen(true))}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <Share2 className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>Share Board</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-action-save-template"
+              onClick={() => runMobileBoardAction(() => handleSaveBoardAsTemplate())}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <Star className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>Save as Template</span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-action-export-md"
+              onClick={() => runMobileBoardAction(() => handleExportActiveBoardMarkdown())}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <Download className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span>Export Markdown</span>
+            </button>
+          </div>
+
+          {activeBoard && (
+            <div className="space-y-1 pt-2 border-t border-white/[0.08]">
+              <div className="px-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#7D8C96]">
+                Board Settings
+              </div>
+              <button
+                type="button"
+                data-testid="mobile-board-action-pin"
+                onClick={() => runMobileBoardAction(() => handleTogglePinBoard(activeBoard))}
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+              >
+                <Pin
+                  className={`w-4 h-4 shrink-0 ${
+                    activeBoard.pinned || activeBoard.starred
+                      ? 'text-[#E89D3C] fill-[#E89D3C]'
+                      : 'text-[#9FB0BA]'
+                  }`}
+                />
+                <span>{activeBoard.pinned || activeBoard.starred ? 'Unpin Board' : 'Pin Board'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="mobile-board-action-archive"
+                onClick={() => runMobileBoardAction(() => handleToggleArchiveBoard(activeBoard))}
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+              >
+                {activeBoard.archived ? (
+                  <ArchiveRestore className="w-4 h-4 text-[#E89D3C] shrink-0" />
+                ) : (
+                  <Archive className="w-4 h-4 text-[#9FB0BA] shrink-0" />
+                )}
+                <span>{activeBoard.archived ? 'Restore from Archive' : 'Archive Board'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="mobile-board-action-fullscreen"
+                onClick={() => runMobileBoardAction(() => setIsBoardFullscreen((v) => !v))}
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+              >
+                {isBoardFullscreen ? (
+                  <Minimize2 className="w-4 h-4 text-[#2BB3C0] shrink-0" />
+                ) : (
+                  <Maximize2 className="w-4 h-4 text-[#9FB0BA] shrink-0" />
+                )}
+                <span>{isBoardFullscreen ? 'Exit Fullscreen' : 'Fullscreen Canvas'}</span>
+              </button>
+            </div>
+          )}
+
+          {activeBoard && (
+            <div className="space-y-1 pt-2 border-t border-white/[0.08]">
+              <div className="px-2 text-[10px] font-mono uppercase tracking-[0.14em] text-rose-400/80">
+                Danger Zone
+              </div>
+              <button
+                type="button"
+                data-testid="mobile-board-action-delete"
+                onClick={() => runMobileBoardAction(() => handleSoftDeleteBoard(activeBoard.id))}
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4 shrink-0" />
+                <span>Delete Board</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </MobileSheet>
+
+      {/* Wave 2 Mobile OS: Library Dock MobileSheet (Vault, Notes, Scripts, Prompts, Templates) */}
+      <MobileSheet
+        open={mobileLibrarySheetOpen}
+        onClose={() => setMobileLibrarySheetOpen(false)}
+        title="Add from Library"
+        subtitle="Drop saved assets & templates onto this board"
+        overlayId="board-library-sheet"
+        testId="mobile-board-library-sheet"
+        heightMode="tall"
+      >
+        <div className="p-3 space-y-3">
+          {/* Search input */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#7D8C96] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={mobileLibrarySearch}
+              onChange={(e) => setMobileLibrarySearch(e.target.value)}
+              placeholder={`Search ${mobileLibraryTab}...`}
+              aria-label="Search library"
+              className="w-full min-h-[44px] pl-9 pr-3 py-2 rounded-xl border border-white/[0.1] bg-[#0B0E11] text-sm text-[#E9EEF2] placeholder:text-[#667885] focus:outline-none focus:border-[#E89D3C]"
+            />
+          </div>
+
+          {/* 5 Category Tabs */}
+          <div
+            role="tablist"
+            aria-label="Library categories"
+            className="grid grid-cols-5 gap-1 p-1 rounded-xl border border-white/[0.08] bg-[#0B0E11]"
+          >
+            {(
+              [
+                { id: 'vault', label: 'Vault', Icon: Bookmark },
+                { id: 'notes', label: 'Notes', Icon: StickyNote },
+                { id: 'scripts', label: 'Scripts', Icon: FileText },
+                { id: 'prompts', label: 'Prompts', Icon: Terminal },
+                { id: 'templates', label: 'Templates', Icon: LayoutTemplate },
+              ] as const
+            ).map(({ id, label, Icon }) => {
+              const active = mobileLibraryTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`mobile-library-tab-${id}`}
+                  onClick={() => setMobileLibraryTab(id)}
+                  className={`min-h-[44px] px-1 py-1.5 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#E89D3C]/18 text-[#E89D3C] border border-[#E89D3C]/35'
+                      : 'text-[#8FA0AC] hover:text-[#E9EEF2]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate max-w-full">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Category Lists */}
+          {(() => {
+            const q = mobileLibrarySearch.trim().toLowerCase();
+
+            if (mobileLibraryTab === 'vault') {
+              const items = vaultItems.filter(
+                (v) =>
+                  !q ||
+                  (v.title || '').toLowerCase().includes(q) ||
+                  (v.content || '').toLowerCase().includes(q) ||
+                  (v.whyItWorks || '').toLowerCase().includes(q)
+              );
+              if (items.length === 0) {
+                return (
+                  <div className="rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-xs text-[#8FA0AC]">
+                    No saved Vault items match your search.
+                  </div>
+                );
+              }
+              return (
+                <div className="space-y-2">
+                  {items.slice(0, 40).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid={`mobile-library-vault-item-${item.id}`}
+                      onClick={() => {
+                        handleDropVaultItemOnBoard(item);
+                        setMobileLibrarySheetOpen(false);
+                      }}
+                      className="w-full min-h-[48px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#E89D3C]/50 flex items-center justify-between gap-2.5 cursor-pointer"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-[#E9EEF2] truncate">
+                          {item.title || 'Saved Reel'}
+                        </div>
+                        <div className="text-[11px] text-[#8FA0AC] line-clamp-1 mt-0.5">
+                          {item.content || item.whyItWorks || item.platform || 'Swipe Vault item'}
+                        </div>
+                      </div>
+                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E89D3C]/15 text-[#E89D3C] text-[11px] font-semibold">
+                        <Plus className="w-3.5 h-3.5" /> Add
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              );
+            }
+
+            if (mobileLibraryTab === 'notes') {
+              const items = ideaNotes.filter(
+                (n) =>
+                  !q ||
+                  (n.title || '').toLowerCase().includes(q) ||
+                  (n.content || '').toLowerCase().includes(q)
+              );
+              if (items.length === 0) {
+                return (
+                  <div className="rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-xs text-[#8FA0AC]">
+                    No Quick Notes found. Capture a spark from the + button first.
+                  </div>
+                );
+              }
+              return (
+                <div className="space-y-2">
+                  {items.slice(0, 40).map((note) => (
+                    <button
+                      key={note.id}
+                      type="button"
+                      data-testid={`mobile-library-note-item-${note.id}`}
+                      onClick={() => {
+                        handleDropQuickNoteToBoard(note);
+                        setMobileLibrarySheetOpen(false);
+                      }}
+                      className="w-full min-h-[48px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#E89D3C]/50 flex items-center justify-between gap-2.5 cursor-pointer"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-[#E9EEF2] truncate">
+                          {note.title || 'Quick Note'}
+                        </div>
+                        <div className="text-[11px] text-[#8FA0AC] line-clamp-1 mt-0.5">
+                          {note.content || 'Empty note'}
+                        </div>
+                      </div>
+                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E89D3C]/15 text-[#E89D3C] text-[11px] font-semibold">
+                        <Plus className="w-3.5 h-3.5" /> Add
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              );
+            }
+
+            if (mobileLibraryTab === 'scripts') {
+              const items = scripts
+                .filter((s) => !s.archived)
+                .filter(
+                  (s) =>
+                    !q ||
+                    (s.title || '').toLowerCase().includes(q) ||
+                    (s.full_spoken_script || s.subtitle || '').toLowerCase().includes(q)
+                );
+              if (items.length === 0) {
+                return (
+                  <div className="rounded-xl border border-dashed border-white/[0.1] p-6 text-center text-xs text-[#8FA0AC]">
+                    No scripts match your search.
+                  </div>
+                );
+              }
+              return (
+                <div className="space-y-2">
+                  {items.slice(0, 40).map((script) => (
+                    <button
+                      key={script.id}
+                      type="button"
+                      data-testid={`mobile-library-script-item-${script.id}`}
+                      onClick={() => {
+                        handleDropScriptToBoard(script);
+                        setMobileLibrarySheetOpen(false);
+                      }}
+                      className="w-full min-h-[48px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#E89D3C]/50 flex items-center justify-between gap-2.5 cursor-pointer"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-[#E9EEF2] truncate">
+                          {script.title || 'Untitled Script'}
+                        </div>
+                        <div className="text-[11px] text-[#8FA0AC] line-clamp-1 mt-0.5">
+                          {script.full_spoken_script ||
+                            script.timeline?.[0]?.spokenScript ||
+                            script.subtitle ||
+                            'Script Blueprint'}
+                        </div>
+                      </div>
+                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E89D3C]/15 text-[#E89D3C] text-[11px] font-semibold">
+                        <Plus className="w-3.5 h-3.5" /> Add
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              );
+            }
+
+            if (mobileLibraryTab === 'prompts') {
+              const allPrompts = [
+                ...customPrompts.map((p) => ({ ...p, isCustom: true })),
+                ...SLASH_PROMPTS,
+              ].filter(
+                (p) =>
+                  !q ||
+                  p.label.toLowerCase().includes(q) ||
+                  p.command.toLowerCase().includes(q) ||
+                  p.description.toLowerCase().includes(q)
+              );
+              return (
+                <div className="space-y-2">
+                  {allPrompts.map((prompt) => (
+                    <div
+                      key={prompt.id}
+                      className="p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] space-y-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-mono text-[#E89D3C]">
+                            {prompt.command}
+                          </span>
+                          <span className="text-xs font-semibold text-[#E9EEF2] truncate">
+                            {prompt.label}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#8FA0AC] line-clamp-2 mt-0.5">
+                          {prompt.description}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleAddPromptAsCanvasNode(prompt);
+                            setMobileLibrarySheetOpen(false);
+                          }}
+                          className="flex-1 min-h-[44px] px-3 rounded-xl border border-white/[0.1] bg-[#0B0E11] text-xs font-semibold text-[#E9EEF2] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5 text-[#E89D3C]" /> Add Card
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleRunPromptInChat(prompt);
+                            setMobileLibrarySheetOpen(false);
+                          }}
+                          className="flex-1 min-h-[44px] px-3 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" /> Run AI
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            }
+
+            // templates
+            const allTemplates = [...customTemplates, ...BOARD_TEMPLATES].filter(
+              (t) =>
+                !q ||
+                t.title.toLowerCase().includes(q) ||
+                t.description.toLowerCase().includes(q) ||
+                t.category.toLowerCase().includes(q)
+            );
+            return (
+              <div className="space-y-2">
+                {activeBoard && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSaveBoardAsTemplate();
+                      setMobileLibrarySheetOpen(false);
+                    }}
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-[#E89D3C]/40 bg-[#E89D3C]/12 text-[#E89D3C] text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Star className="w-4 h-4" /> Save Current Board as Template
+                  </button>
+                )}
+                {allTemplates.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    data-testid={`mobile-library-template-item-${tpl.id}`}
+                    onClick={() => {
+                      handleLaunchTemplate(tpl);
+                      setMobileLibrarySheetOpen(false);
+                    }}
+                    className="w-full min-h-[52px] text-left p-3 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:border-[#E89D3C]/50 flex items-center justify-between gap-2.5 cursor-pointer"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-[#E9EEF2] truncate">
+                        {tpl.title}
+                      </div>
+                      <div className="text-[11px] text-[#8FA0AC] line-clamp-1 mt-0.5">
+                        {tpl.description}
+                      </div>
+                    </div>
+                    <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E89D3C]/15 text-[#E89D3C] text-[11px] font-semibold">
+                      Use
+                    </span>
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
+        </div>
+      </MobileSheet>
+
+      {/* Wave 2 Mobile OS: Recent Board / Board Card Touch Actions Sheet (replaces hover-only & 22px buttons) */}
+      <MobileSheet
+        open={Boolean(mobileBoardItemActionTarget)}
+        onClose={() => setMobileBoardItemActionTarget(null)}
+        title={mobileBoardItemActionTarget?.title || 'Board Options'}
+        subtitle="Manage this Strategy Board"
+        overlayId="board-item-actions-sheet"
+        testId="mobile-board-item-actions-sheet"
+        heightMode="auto"
+      >
+        {mobileBoardItemActionTarget && (
+          <div className="p-3 space-y-1.5">
+            <button
+              type="button"
+              data-testid="mobile-board-item-pin-btn"
+              onClick={() => {
+                handleTogglePinBoard(mobileBoardItemActionTarget);
+                setMobileBoardItemActionTarget(null);
+              }}
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <Pin
+                className={`w-4 h-4 ${
+                  mobileBoardItemActionTarget.pinned || mobileBoardItemActionTarget.starred
+                    ? 'text-[#E89D3C] fill-[#E89D3C]'
+                    : 'text-[#9FB0BA]'
+                }`}
+              />
+              <span>
+                {mobileBoardItemActionTarget.pinned || mobileBoardItemActionTarget.starred
+                  ? 'Unpin Board'
+                  : 'Pin Board to Top'}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-item-archive-btn"
+              onClick={() => {
+                handleToggleArchiveBoard(mobileBoardItemActionTarget);
+                setMobileBoardItemActionTarget(null);
+              }}
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              {mobileBoardItemActionTarget.archived ? (
+                <ArchiveRestore className="w-4 h-4 text-[#E89D3C]" />
+              ) : (
+                <Archive className="w-4 h-4 text-[#9FB0BA]" />
+              )}
+              <span>
+                {mobileBoardItemActionTarget.archived ? 'Restore from Archive' : 'Archive Board'}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="mobile-board-item-save-template-btn"
+              onClick={() => {
+                const tpl = createCustomTemplateFromBoard(mobileBoardItemActionTarget);
+                saveCustomTemplate(tpl);
+                showToast(`Saved "${mobileBoardItemActionTarget.title}" to Custom Templates`);
+                setMobileBoardItemActionTarget(null);
+              }}
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-[#E9EEF2] hover:bg-white/[0.06] cursor-pointer"
+            >
+              <Star className="w-4 h-4 text-emerald-400" />
+              <span>Save as Template</span>
+            </button>
+            <div className="my-1 h-px bg-white/[0.08]" />
+            <button
+              type="button"
+              data-testid="mobile-board-item-delete-btn"
+              onClick={() => {
+                handleSoftDeleteBoard(mobileBoardItemActionTarget.id);
+                setMobileBoardItemActionTarget(null);
+              }}
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Move Board to Trash</span>
+            </button>
+          </div>
+        )}
+      </MobileSheet>
     </div>
   );
 };

@@ -232,6 +232,7 @@ interface AiBoardCanvasProps {
   onFocusEmbeddedAgent?: () => void;
   onRetryInspirationAnalysis?: () => void;
   externalSearchToggleRequest?: number;
+  onOpenMobileLibrary?: () => void;
   bottomLeftSlot?: React.ReactNode;
   bottomRightSlot?: React.ReactNode;
   activeProfileId?: string;
@@ -512,6 +513,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
   onFocusEmbeddedAgent,
   onRetryInspirationAnalysis,
   externalSearchToggleRequest = 0,
+  onOpenMobileLibrary,
   bottomLeftSlot,
   bottomRightSlot,
   activeProfileId,
@@ -825,6 +827,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
   useEffect(() => {
     if (externalSearchToggleRequest !== lastSearchToggleReqRef.current) {
       lastSearchToggleReqRef.current = externalSearchToggleRequest;
+      setMobileTab('canvas');
       setSearchOpen((prev) => {
         const next = !prev;
         if (next) {
@@ -3406,6 +3409,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           copilotOpen={copilotOpen}
           onToggleCopilot={onToggleCopilot}
           embeddedAgentChat={embeddedAgentChat}
+          onOpenMobileLibrary={onOpenMobileLibrary}
         />
       )}
 
@@ -3418,6 +3422,7 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
           copilotOpen={copilotOpen}
           onToggleCopilot={onToggleCopilot}
           useEmbeddedAgentTab={Boolean(embeddedAgentChat)}
+          onOpenMobileLibrary={onOpenMobileLibrary}
         />
       )}
 
@@ -3513,14 +3518,15 @@ export const AiBoardCanvas: React.FC<AiBoardCanvasProps> = ({
                 type="button"
                 data-testid="ai-board-search-btn"
                 title="Search cards on board (⌘F)"
+                aria-label="Search cards on board"
                 onClick={() => {
                   setSearchOpen(true);
                   window.setTimeout(() => searchInputRef.current?.focus(), 30);
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-muted)] hover:text-[var(--ab-text)] shadow-lg cursor-pointer"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--ab-border)] text-xs font-medium text-[var(--ab-muted)] hover:text-[var(--ab-text)] shadow-lg cursor-pointer"
                 style={{ backgroundColor: 'var(--ab-surface)' }}
               >
-                <Search className="w-3.5 h-3.5" />
+                <Search className="w-4 h-4" />
               </button>
             )}
 

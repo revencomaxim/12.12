@@ -62,6 +62,7 @@ interface ScriptStudioDesktopCanvasProps {
   onChangeRewriteInstruction: (val: string) => void;
   onApplyRewriteBeat: (beatId: string) => void;
   onCancelRewriteBeat: () => void;
+  onFocusBeatIndex?: (index: number) => void;
 }
 
 export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps> = ({
@@ -91,6 +92,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
   onChangeRewriteInstruction,
   onApplyRewriteBeat,
   onCancelRewriteBeat,
+  onFocusBeatIndex,
 }) => {
   const [openRewriteMenuBeatId, setOpenRewriteMenuBeatId] = useState<string | null>(null);
   const [copiedFullSpoken, setCopiedFullSpoken] = useState(false);
@@ -131,12 +133,12 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
           onClick={() =>
             setOpenRewriteMenuBeatId((curr) => (curr === beat.id ? null : beat.id))
           }
-          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#A2B3BC] hover:text-[#F1F5F6] hover:bg-white/[0.06] rounded-md transition-colors cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-2.5 md:px-2 py-2 md:py-1 text-xs md:text-[11px] font-medium text-[#A2B3BC] hover:text-[#F1F5F6] hover:bg-white/[0.06] rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
         >
           {isThisRewriting ? (
-            <Loader2 className="w-3 h-3 animate-spin text-[#F28C28]" aria-hidden="true" />
+            <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-[#F28C28]" aria-hidden="true" />
           ) : (
-            <Wand2 className="w-3 h-3 text-[#F28C28]" aria-hidden="true" />
+            <Wand2 className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#F28C28]" aria-hidden="true" />
           )}
           <span>{isThisRewriting ? 'Rewriting...' : 'Quick Rewrite'}</span>
         </button>
@@ -145,7 +147,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
           <div
             role="menu"
             aria-label={`Quick rewrite options for ${beat.section}`}
-            className="absolute right-0 mt-1.5 z-30 w-44 rounded-lg border border-white/[0.12] bg-[#0D1418] shadow-2xl p-1 space-y-0.5"
+            className="absolute right-0 mt-1.5 z-30 w-48 max-w-[calc(100vw-2rem)] rounded-lg border border-white/[0.12] bg-[#0D1418] shadow-2xl p-1 space-y-0.5"
           >
             {BEAT_QUICK_REWRITE_PRESETS.map((preset) => (
               <button
@@ -161,7 +163,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     onTriggerQuickRewrite(beat.id, preset.instruction);
                   }
                 }}
-                className="w-full text-left px-2.5 py-1.5 text-xs text-[#E2EBEE] hover:bg-white/[0.07] rounded-md transition-colors cursor-pointer flex items-center justify-between"
+                className="w-full min-h-[44px] md:min-h-0 text-left px-3 md:px-2.5 py-2 md:py-1.5 text-xs text-[#E2EBEE] hover:bg-white/[0.07] rounded-md transition-colors cursor-pointer flex items-center justify-between"
               >
                 <span>{preset.label}</span>
               </button>
@@ -226,10 +228,10 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
     return (
       <div
         data-testid="desktop-canvas-teleprompter"
-        className="rounded-xl border border-white/[0.08] bg-[#090F13] p-6 xl:p-8 space-y-6"
+        className="rounded-xl border border-white/[0.08] bg-[#090F13] p-4 sm:p-6 xl:p-8 space-y-5 sm:space-y-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 min-w-0">
             <h2 className="text-sm font-semibold text-[#F1F5F6]">
               Clean Read &amp; Teleprompter
             </h2>
@@ -237,34 +239,34 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               Pure spoken lines for live rehearsal or straight-to-camera reading.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               data-testid="teleprompter-rehearsal-toggle-btn"
               onClick={onToggleRehearsal}
-              className={`inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+              className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
                 showRehearsal
                   ? 'bg-[#10242A] text-[#7DE3ED] border-[#2BB3C0]/45'
                   : 'bg-[#0D1418] text-[#C6D4DB] border-white/[0.1] hover:border-white/[0.2]'
               }`}
             >
-              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{showRehearsal ? 'Hide Timer' : 'Rehearsal Timer'}</span>
             </button>
             <button
               type="button"
               data-testid="teleprompter-copy-full-btn"
               onClick={() => void handleCopyFullSpoken()}
-              className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
               {copiedFullSpoken ? (
                 <>
-                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Copied Full Script</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Copy Full Spoken Script</span>
                 </>
               )}
@@ -282,7 +284,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               <button
                 type="button"
                 onClick={onToggleTimerRunning}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md cursor-pointer"
               >
                 {timerRunning ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                 <span>{timerRunning ? 'Pause' : 'Start Read'}</span>
@@ -290,7 +292,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               <button
                 type="button"
                 onClick={onResetTimer}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-[#C6D4DB] border border-white/[0.1] hover:bg-white/[0.05] rounded-md cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 text-xs text-[#C6D4DB] border border-white/[0.1] hover:bg-white/[0.05] rounded-md cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Reset</span>
@@ -339,11 +341,14 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
     );
   }
 
-  // Mode 2: Shoot Sheet (2-Col)
+  // Mode 2: Shot Sheet (Responsive: Stacked production cards on < md, 2-column table strictly on md+)
   if (canvasMode === 'two_column') {
     return (
-      <div data-testid="desktop-canvas-two-column" className="space-y-3">
-        <div className="grid grid-cols-12 gap-4 px-4 py-2 rounded-lg bg-[#090F13] border border-white/[0.08] text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
+      <div data-testid="desktop-canvas-two-column" className="space-y-3 min-w-0">
+        <div
+          data-testid="shot-sheet-desktop-header"
+          className="hidden md:grid grid-cols-12 gap-4 px-4 py-2 rounded-lg bg-[#090F13] border border-white/[0.08] text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]"
+        >
           <div className="col-span-6 text-[#F28C28]">Spoken Line (Verbatim)</div>
           <div className="col-span-6 text-[#2BB3C0]">Shot / Visual / On-Screen Text / SFX</div>
         </div>
@@ -353,19 +358,22 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
           const visualVal = beat.visualCue || beat.cameraAndFraming || '';
           const isFocused = focusedBeatId === beat.id;
           return (
-            <div
+            <article
               key={beat.id}
               data-beat-id={beat.id}
+              data-beat-index={idx + 1}
               data-testid={`desktop-shoot-row-${idx}`}
-              className={`rounded-xl border bg-[#090F13] p-4 space-y-3 transition-colors ${
+              onFocus={() => onFocusBeatIndex?.(idx)}
+              className={`rounded-xl border bg-[#090F13] p-3.5 sm:p-4 space-y-3 transition-colors min-w-0 ${
                 isFocused
                   ? 'border-[#F28C28] ring-1 ring-[#F28C28]/40'
                   : 'border-white/[0.08] hover:border-white/[0.14]'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
-                <div className="flex items-center gap-2 flex-1 min-w-[140px]">
-                  <span className="font-mono text-[11px] tabular-nums text-[#6D828D] shrink-0">
+                <div className="flex items-center gap-2 flex-1 min-w-[130px]">
+                  <span className="inline-flex items-center justify-center px-1.5 h-6 rounded-md bg-white/[0.05] border border-white/[0.08] font-mono text-[11px] tabular-nums text-[#F28C28] font-semibold shrink-0">
+                    <span className="md:hidden mr-0.5 text-[#8CA0AB]">#</span>
                     {String(idx + 1).padStart(2, '0')}
                   </span>
                   <input
@@ -381,10 +389,10 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   <input
                     type="text"
                     size={1}
-                    aria-label={`Time segment for ${beat.section}`}
+                    aria-label={`Timecode for ${beat.section}`}
                     value={beat.timeSegment}
                     onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
-                    className="font-mono text-[11px] tabular-nums text-[#8CA0AB] bg-[#0D1418] border border-white/[0.08] rounded px-2 py-0.5 w-[76px] focus:outline-none focus:border-[#2BB3C0]"
+                    className="font-mono text-[11px] tabular-nums text-[#8CA0AB] bg-[#0D1418] border border-white/[0.08] rounded px-2 py-1 md:py-0.5 w-[116px] md:w-[86px] focus:outline-none focus:border-[#2BB3C0]"
                   />
                   {renderQuickRewriteControl(beat)}
                   {script.timeline.length > 1 && (
@@ -392,17 +400,24 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       type="button"
                       aria-label={`Remove ${beat.section}`}
                       onClick={() => onRemoveBeat(beat.id)}
-                      className="p-1.5 text-[#6D828D] hover:text-[#F87171] rounded cursor-pointer transition-colors"
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#6D828D] hover:text-[#F87171] rounded-md cursor-pointer transition-colors"
                     >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" aria-hidden="true" />
                     </button>
                   )}
                 </div>
               </div>
 
-              <div className="grid grid-cols-12 gap-4 items-start">
-                <div className="col-span-6">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-start min-w-0">
+                <div className="md:col-span-6 space-y-1 min-w-0">
+                  <label
+                    htmlFor={`shot-spoken-${beat.id}`}
+                    className="md:hidden block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
+                  >
+                    Spoken
+                  </label>
                   <AutoResizeTextarea
+                    id={`shot-spoken-${beat.id}`}
                     rows={3}
                     aria-label={`Spoken line for ${beat.section}`}
                     value={spokenVal}
@@ -411,38 +426,83 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     className="w-full px-3 py-2 text-[14px] leading-relaxed text-[#F4F6F8] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#F28C28]/70"
                   />
                 </div>
-                <div className="col-span-6 space-y-2">
-                  <AutoResizeTextarea
-                    rows={2}
-                    aria-label={`Visual shot for ${beat.section}`}
-                    value={visualVal}
-                    placeholder="Camera framing, B-roll shot, or action..."
-                    onChange={(e) => onBeatFieldChange(beat.id, 'visualCue', e.target.value)}
-                    className="w-full px-3 py-2 text-[13px] leading-relaxed text-[#CBD5E1] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      aria-label={`On-screen text for ${beat.section}`}
-                      value={beat.onScreenText || ''}
-                      onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
-                      placeholder="On-screen text"
-                      className="px-2.5 py-1.5 text-[11px] font-mono text-[#F28C28] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-md focus:outline-none focus:border-[#F28C28]/60"
+                <div className="md:col-span-6 space-y-2.5 md:space-y-2 min-w-0">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor={`shot-visual-${beat.id}`}
+                      className="md:hidden block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                    >
+                      Visual / Shot
+                    </label>
+                    <AutoResizeTextarea
+                      id={`shot-visual-${beat.id}`}
+                      rows={2}
+                      aria-label={`Visual shot for ${beat.section}`}
+                      value={visualVal}
+                      placeholder="Camera framing, B-roll shot, or action..."
+                      onChange={(e) => onBeatFieldChange(beat.id, 'visualCue', e.target.value)}
+                      className="w-full px-3 py-2 text-[13px] leading-relaxed text-[#CBD5E1] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
                     />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="space-y-1 md:space-y-0">
+                      <label
+                        htmlFor={`shot-onscreen-${beat.id}`}
+                        className="md:hidden block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
+                      >
+                        On-Screen
+                      </label>
+                      <input
+                        id={`shot-onscreen-${beat.id}`}
+                        type="text"
+                        aria-label={`On-screen text for ${beat.section}`}
+                        value={beat.onScreenText || ''}
+                        onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
+                        placeholder="On-screen text"
+                        className="w-full px-2.5 py-2 md:py-1.5 text-xs md:text-[11px] font-mono text-[#F28C28] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-md focus:outline-none focus:border-[#F28C28]/60"
+                      />
+                    </div>
+                    <div className="space-y-1 md:space-y-0">
+                      <label
+                        htmlFor={`shot-sfx-${beat.id}`}
+                        className="md:hidden block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                      >
+                        SFX / Cut
+                      </label>
+                      <input
+                        id={`shot-sfx-${beat.id}`}
+                        type="text"
+                        aria-label={`SFX or cut cue for ${beat.section}`}
+                        value={beat.audioOrCutCue || ''}
+                        onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
+                        placeholder="SFX / cut cue"
+                        className="w-full px-2.5 py-2 md:py-1.5 text-xs md:text-[11px] font-mono text-[#2BB3C0] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-md focus:outline-none focus:border-[#2BB3C0]/60"
+                      />
+                    </div>
+                  </div>
+                  {/* Delivery Note visible cleanly on mobile stacked shot card */}
+                  <div className="md:hidden space-y-1">
+                    <label
+                      htmlFor={`shot-delivery-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/80"
+                    >
+                      Delivery
+                    </label>
                     <input
+                      id={`shot-delivery-${beat.id}`}
                       type="text"
-                      aria-label={`SFX or cut cue for ${beat.section}`}
-                      value={beat.audioOrCutCue || ''}
-                      onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
-                      placeholder="SFX / cut cue"
-                      className="px-2.5 py-1.5 text-[11px] font-mono text-[#2BB3C0] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-md focus:outline-none focus:border-[#2BB3C0]/60"
+                      aria-label={`Delivery note for ${beat.section}`}
+                      value={beat.deliveryNote || ''}
+                      onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
+                      placeholder="Tone, pace, or energy cue..."
+                      className="w-full px-2.5 py-2 text-xs text-[#A7F3D0] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-md focus:outline-none focus:border-[#34D399]/60"
                     />
                   </div>
                 </div>
               </div>
 
               {renderInlineCustomRewriteDrawer(beat)}
-            </div>
+            </article>
           );
         })}
 
@@ -451,7 +511,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             type="button"
             data-testid="desktop-add-beat-btn"
             onClick={onAddBeat}
-            className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#2BB3C0]/60 rounded-xl transition-colors cursor-pointer"
+            className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#2BB3C0]/60 rounded-xl transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
             <span>{addButtonLabel}</span>
@@ -481,7 +541,8 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             data-beat-id={beat.id}
             data-beat-index={idx + 1}
             data-testid={`desktop-beat-card-${idx}`}
-            className={`rounded-xl border bg-[#090F13] p-5 space-y-4 transition-colors ${
+            onFocus={() => onFocusBeatIndex?.(idx)}
+            className={`rounded-xl border bg-[#090F13] p-3.5 sm:p-5 space-y-4 transition-colors min-w-0 ${
               isFocused
                 ? 'border-[#F28C28] ring-1 ring-[#F28C28]/40'
                 : 'border-white/[0.08] hover:border-white/[0.14]'
@@ -489,7 +550,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
           >
             {/* Crisp Beat Header Row */}
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2.5 border-b border-white/[0.06]">
-              <div className="flex items-center gap-2 flex-1 min-w-[140px]">
+              <div className="flex items-center gap-2 flex-1 min-w-[130px]">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-white/[0.05] border border-white/[0.08] font-mono text-[11px] tabular-nums text-[#F28C28] font-semibold shrink-0">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
@@ -515,7 +576,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     aria-label={`Time segment for ${beat.section}`}
                     value={beat.timeSegment}
                     onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
-                    className="w-[78px] font-mono text-[11px] tabular-nums text-[#8CA0AB] bg-transparent focus:text-[#F1F5F6] focus:outline-none"
+                    className="w-[110px] md:w-[82px] font-mono text-[11px] tabular-nums text-[#8CA0AB] bg-transparent focus:text-[#F1F5F6] focus:outline-none"
                   />
                   <span aria-hidden="true" className="text-[#2C404C] text-[11px]">
                     ·
@@ -535,9 +596,9 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     type="button"
                     aria-label={`Remove ${beat.section} beat`}
                     onClick={() => onRemoveBeat(beat.id)}
-                    className="p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded-md cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded-md cursor-pointer transition-colors"
                   >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -677,7 +738,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
           type="button"
           data-testid="desktop-add-beat-btn"
           onClick={onAddBeat}
-          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#2BB3C0]/60 rounded-xl transition-colors cursor-pointer"
+          className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#090F13] hover:bg-[#0D1418] border border-dashed border-white/[0.14] hover:border-[#2BB3C0]/60 rounded-xl transition-colors cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
           <span>{addButtonLabel}</span>

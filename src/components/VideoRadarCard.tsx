@@ -28,6 +28,7 @@ import {
   getVideoRadarOutlierBadgeState,
   type GlobalReelItem,
 } from '../types/reelsFeed';
+import { normalizeVaultAnalysisStatus } from '../utils/vaultAnalysisUtils';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
 import { getCompactAdaptLabel } from '../utils/videoRadarStateUtils';
@@ -71,6 +72,9 @@ export interface VideoRadarCardProps {
   onToggleMoreLikeThis?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
   hideMoreLikeThis?: boolean;
   cardIndex?: number;
+  isVaultView?: boolean;
+  isRetryingVaultAnalysis?: boolean;
+  onRetryVaultAnalysis?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
   onShowToast?: (message: string) => void;
 }
 
@@ -140,6 +144,9 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     onToggleMoreLikeThis,
     hideMoreLikeThis = false,
     cardIndex,
+    isVaultView = false,
+    isRetryingVaultAnalysis = false,
+    onRetryVaultAnalysis,
     onShowToast,
   }) => {
     const isPriorityCard = typeof cardIndex === 'number' && cardIndex < 6;
@@ -604,10 +611,10 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               )}
             </div>
 
-            {/* Top-right Action Buttons (single row on mobile & desktop; 3-dot download menu pinned far right) */}
+            {/* Top-right Action Buttons (single row on mobile & desktop; >=44x44px tap zones on < md with compact visual pills) */}
             <div
               data-testid={`videoradar-card-top-actions-${reel.shortcode}`}
-              className="flex flex-nowrap items-center justify-end gap-1 shrink-0 pointer-events-auto"
+              className="flex flex-nowrap items-center justify-end gap-0 md:gap-1 -mr-1.5 md:mr-0 -mt-1.5 md:mt-0 shrink-0 pointer-events-auto"
             >
               <button
                 type="button"
@@ -615,37 +622,36 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 onClick={(e) => onSkipReel(e, reel)}
                 aria-label={`Hide and skip ${reel.title}`}
                 title="Hide / Skip"
-                className="inline-flex md:hidden items-center justify-center w-7 h-7 rounded-[6px] border bg-[#0B0E11]/85 border-[#222B35] text-[#8D99A6] hover:text-[#E04F4F] hover:border-[#E04F4F]/60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity duration-[120ms] cursor-pointer shrink-0"
+                className="inline-flex md:hidden items-center justify-center min-w-[44px] min-h-[44px] text-[#CBD5E1] hover:text-[#E04F4F] transition-colors duration-[120ms] cursor-pointer shrink-0"
               >
-                <EyeOff className="w-3.5 h-3.5" />
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-[8px] border bg-[#0B0E11]/85 border-[#222B35] hover:border-[#E04F4F]/60">
+                  <EyeOff className="w-3.5 h-3.5" />
+                </span>
               </button>
               <button
                 type="button"
                 onClick={(e) => onQuickVaultToggle(e, reel)}
                 aria-label={reel.vault_saved ? 'Remove from Vault' : 'Save to Vault'}
                 title={reel.vault_saved ? 'Saved in Vault' : 'Save to Vault'}
-                className={`inline-flex items-center justify-center w-7 h-7 rounded-[6px] border transition-colors duration-[120ms] cursor-pointer shrink-0 ${
+                className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 md:rounded-[6px] md:border transition-colors duration-[120ms] cursor-pointer shrink-0 ${
                   reel.vault_saved
-                    ? 'bg-[#123138] border-[#E89D3C] text-[#E89D3C]'
-                    : 'bg-[#0B0E11]/85 border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
+                    ? 'md:bg-[#123138] md:border-[#E89D3C] text-[#E89D3C]'
+                    : 'md:bg-[#0B0E11]/85 md:border-[#222B35] text-[#F3F5F7] md:hover:border-[#E89D3C]'
                 }`}
               >
-                {reel.vault_saved ? (
-                  <BookmarkCheck className="w-3.5 h-3.5" />
-                ) : (
-                  <Bookmark className="w-3.5 h-3.5" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={(e) => onQuickAddToBoard(e, reel)}
-                className={`inline-flex md:hidden items-center px-1.5 h-7 rounded-[6px] border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
-                  isAddedToBoard
-                    ? 'bg-[#123138] border-[#38B27A] text-[#38B27A]'
-                    : 'bg-[#0B0E11]/85 border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
-                }`}
-              >
-                {isAddedToBoard ? '✓ Board' : '+ Board'}
+                <span
+                  className={`inline-flex items-center justify-center w-8 h-8 md:w-auto md:h-auto rounded-[8px] md:rounded-none border md:border-0 transition-colors duration-[120ms] ${
+                    reel.vault_saved
+                      ? 'bg-[#123138]/95 border-[#E89D3C] md:bg-transparent'
+                      : 'bg-[#0B0E11]/85 border-[#222B35] md:bg-transparent'
+                  }`}
+                >
+                  {reel.vault_saved ? (
+                    <BookmarkCheck className="w-3.5 h-3.5" />
+                  ) : (
+                    <Bookmark className="w-3.5 h-3.5" />
+                  )}
+                </span>
               </button>
               <LinkToAgentButton
                 variant="icon"
@@ -661,7 +667,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             </div>
           </div>
 
-          {/* Bottom-left Media Overlay: Compact toggleable "More like this" pill (zero footer height impact) */}
+          {/* Bottom-left Media Overlay: Compact toggleable "More like this" pill (>=44px tap zone on < md) */}
           {!hideMoreLikeThis && onToggleMoreLikeThis && (
             <button
               type="button"
@@ -674,16 +680,20 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 e.stopPropagation();
                 onToggleMoreLikeThis(e, reel);
               }}
-              className={`absolute left-2.5 z-20 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border font-body text-[11px] font-semibold backdrop-blur-sm transition-all duration-[120ms] cursor-pointer disabled:opacity-65 ${
-                isPlayingInline && !videoError ? 'bottom-12' : 'bottom-2.5'
-              } ${
-                isMoreLikeThis
-                  ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] shadow-[0_2px_10px_rgba(232,157,60,0.35)]'
-                  : 'bg-[#0B0E11]/85 border-white/15 text-[#F3F5F7] hover:border-[#E89D3C]/80 hover:text-[#FDE3C2]'
+              className={`absolute left-1.5 md:left-2.5 z-20 inline-flex items-center min-h-[44px] md:min-h-0 cursor-pointer disabled:opacity-65 ${
+                isPlayingInline && !videoError ? 'bottom-11 md:bottom-12' : 'bottom-1 md:bottom-2.5'
               }`}
             >
-              <ThumbsUp className={`w-3 h-3 shrink-0 ${isMoreLikeThis ? 'fill-current' : ''}`} />
-              <span>{isMoreLikeThis ? 'More like this ✓' : 'More like this'}</span>
+              <span
+                className={`inline-flex items-center gap-1.5 h-8 md:h-7 px-3 md:px-2.5 rounded-full border font-body text-[11px] font-semibold backdrop-blur-sm transition-all duration-[120ms] ${
+                  isMoreLikeThis
+                    ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] shadow-[0_2px_10px_rgba(232,157,60,0.35)]'
+                    : 'bg-[#0B0E11]/85 border-white/15 text-[#F3F5F7] hover:border-[#E89D3C]/80 hover:text-[#FDE3C2]'
+                }`}
+              >
+                <ThumbsUp className={`w-3 h-3 shrink-0 ${isMoreLikeThis ? 'fill-current' : ''}`} />
+                <span>{isMoreLikeThis ? 'More like this ✓' : 'More like this'}</span>
+              </span>
             </button>
           )}
         </div>
@@ -725,16 +735,112 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 type="button"
                 onClick={(e) => onQuickToggleTrackCreator(reel.creator_handle, e)}
                 data-testid={`card-track-creator-${reel.creator_handle}`}
-                className={`px-2 py-0.5 rounded-full border font-body text-[10.5px] font-medium shrink-0 transition-colors duration-[120ms] cursor-pointer ${
-                  isTracked
-                    ? 'bg-[#123138] border-[#38B27A]/60 text-[#38B27A]'
-                    : 'bg-[#0B0E11] border-[#222B35] hover:border-[#1D4D57] text-[#F3F5F7]'
-                }`}
+                className="inline-flex items-center min-h-[44px] md:min-h-0 -my-2 md:my-0 shrink-0 cursor-pointer"
               >
-                {isTracked ? '✓ Tracking' : '+ Track'}
+                <span
+                  className={`px-2.5 py-1 md:px-2 md:py-0.5 rounded-full border font-body text-[11px] md:text-[10.5px] font-medium transition-colors duration-[120ms] ${
+                    isTracked
+                      ? 'bg-[#123138] border-[#38B27A]/60 text-[#38B27A]'
+                      : 'bg-[#0B0E11] border-[#222B35] hover:border-[#1D4D57] text-[#F3F5F7]'
+                  }`}
+                >
+                  {isTracked ? '✓ Tracking' : '+ Track'}
+                </span>
               </button>
             )}
           </div>
+
+          {/* Compact Vault Auto-Analysis Live Status Pill & Auto-Categorization */}
+          {isVaultView && (() => {
+            const vaultStatus = normalizeVaultAnalysisStatus(reel.analysis_status);
+            const vaultCategory =
+              reel.vault_category ||
+              reel.dna_adapt_prep_json?.vaultCategory ||
+              reel.deep_analysis_json?.category ||
+              null;
+            const vaultTags = (
+              Array.isArray(reel.vault_tags) && reel.vault_tags.length > 0
+                ? reel.vault_tags
+                : reel.dna_adapt_prep_json?.vaultTags || []
+            ).slice(0, 2);
+
+            if (vaultStatus === 'queued' || vaultStatus === 'analyzing') {
+              return (
+                <div
+                  data-testid={`vault-status-pill-analyzing-${reel.shortcode}`}
+                  className="flex items-center gap-1.5 min-w-0 px-2 py-1 rounded-md border border-[#E89D3C]/35 bg-[#1B140A] text-[10.5px] font-medium text-[#FDE3C2]"
+                >
+                  <Loader2 className="w-3 h-3 animate-spin text-[#E89D3C] shrink-0" />
+                  <span className="truncate">Analyzing &amp; syncing to DNA...</span>
+                </div>
+              );
+            }
+
+            if (vaultStatus === 'ready') {
+              return (
+                <div
+                  data-testid={`vault-status-pill-ready-${reel.shortcode}`}
+                  className="flex flex-col gap-1 min-w-0 px-2 py-1.5 rounded-md border border-[#38B27A]/35 bg-[#0E1E19] text-[10.5px]"
+                >
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#6EE7B7] whitespace-nowrap shrink-0">
+                      <span>✦</span>
+                      <span>Ready to Adapt</span>
+                    </span>
+                    {vaultCategory && (
+                      <span
+                        data-testid={`vault-category-badge-${reel.shortcode}`}
+                        className="px-1.5 py-0.5 rounded bg-[#142A30] border border-[#1D4D57] font-mono text-[9.5px] text-[#CBE7EC] whitespace-nowrap shrink-0"
+                      >
+                        {vaultCategory}
+                      </span>
+                    )}
+                  </div>
+                  {vaultTags.length > 0 && (
+                    <div className="flex items-center gap-1 flex-wrap min-w-0">
+                      {vaultTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-1.5 py-0.5 rounded bg-[#0B0E11]/90 border border-white/[0.08] font-mono text-[9.5px] text-[#9EB1BC] whitespace-nowrap"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            if (vaultStatus === 'failed') {
+              return (
+                <div
+                  data-testid={`vault-status-pill-failed-${reel.shortcode}`}
+                  className="flex items-center justify-between gap-2 min-w-0 px-2 py-1 rounded-md border border-[#2A333E] bg-[#11161C] text-[10.5px] text-[#9EB1BC]"
+                >
+                  <span className="truncate">Analysis paused</span>
+                  {onRetryVaultAnalysis && (
+                    <button
+                      type="button"
+                      data-testid={`vault-retry-analysis-btn-${reel.shortcode}`}
+                      disabled={isRetryingVaultAnalysis}
+                      onClick={(e) => onRetryVaultAnalysis(e, reel)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E89D3C]/50 bg-[#1C140A] hover:bg-[#E89D3C] text-[#FDE3C2] hover:text-[#0B0E11] font-mono text-[10px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {isRetryingVaultAnalysis ? (
+                        <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                      ) : (
+                        <RotateCcw className="w-2.5 h-2.5" />
+                      )}
+                      <span>Retry Analysis</span>
+                    </button>
+                  )}
+                </div>
+              );
+            }
+
+            return null;
+          })()}
 
           <div className="pt-1.5 border-t border-[#222B35] grid grid-cols-3 gap-1 font-mono text-[10.5px] leading-tight tabular-nums">
             <div className="flex flex-col">
@@ -755,14 +861,14 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
             </div>
           </div>
 
-          {/* Desktop Non-Overlapping Quick Actions Row: + Board | Train Brain | Hide */}
-          <div className="hidden md:flex items-center justify-between gap-1 pt-1.5 border-t border-white/[0.06]">
-            <div className="flex items-center gap-1 min-w-0">
+          {/* Unified Non-Overlapping Quick Actions Row: + Board | Train Brain | Hide (desktop) */}
+          <div className="flex items-center justify-between gap-1.5 md:gap-1 pt-1.5 border-t border-white/[0.06] min-w-0">
+            <div className="flex items-center gap-1.5 md:gap-1 min-w-0 flex-1 md:flex-initial">
               <button
                 type="button"
                 data-testid={`videoradar-add-board-btn-${reel.shortcode}`}
                 onClick={(e) => onQuickAddToBoard(e, reel)}
-                className={`inline-flex items-center justify-center px-2 h-6 rounded-md border font-mono text-[10.5px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
+                className={`flex-1 md:flex-none inline-flex items-center justify-center px-2.5 md:px-2 min-h-[44px] md:min-h-0 md:h-6 rounded-lg md:rounded-md border font-mono text-[11px] md:text-[10.5px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
                   isAddedToBoard
                     ? 'bg-[#123138] border-[#38B27A] text-[#38B27A]'
                     : 'bg-[#0B0E11] border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
@@ -782,18 +888,18 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                       ? 'Active in your personal Creator Brain — click to refresh'
                       : 'Dissect and save this Reel into your personal Creator Brain'
                   }
-                  className={`inline-flex items-center gap-1 px-2 h-6 rounded-md border font-mono text-[10.5px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-60 ${
+                  className={`flex-1 md:flex-none inline-flex items-center justify-center gap-1 px-2.5 md:px-2 min-h-[44px] md:min-h-0 md:h-6 rounded-lg md:rounded-md border font-mono text-[11px] md:text-[10.5px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 disabled:opacity-60 ${
                     isTrainedInBrain
                       ? 'bg-[#123138] border-[#38B27A]/60 text-[#38B27A] hover:border-[#38B27A]'
                       : 'bg-[#0B0E11] border-[#222B35] text-[#C8D1DA] hover:border-[#E89D3C] hover:text-[#F3F5F7]'
                   }`}
                 >
                   {isTrainingBrain ? (
-                    <Loader2 className="w-3 h-3 animate-spin shrink-0 text-[#E89D3C]" />
+                    <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin shrink-0 text-[#E89D3C]" />
                   ) : (
-                    <Brain className="w-3 h-3 shrink-0" />
+                    <Brain className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
                   )}
-                  <span>
+                  <span className="truncate">
                     {isTrainingBrain
                       ? 'Training...'
                       : isTrainedInBrain
@@ -810,29 +916,29 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               onClick={(e) => onSkipReel(e, reel)}
               aria-label={`Hide and skip ${reel.title}`}
               title="Hide and skip"
-              className="inline-flex items-center gap-1 px-2 h-6 rounded-md border border-white/[0.08] bg-[#0B0E11] text-[10.5px] font-medium text-[#8D99A6] hover:text-[#E04F4F] hover:border-[#E04F4F]/50 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0"
+              className="hidden md:inline-flex items-center gap-1 px-2 h-6 rounded-md border border-white/[0.08] bg-[#0B0E11] text-[10.5px] font-medium text-[#8D99A6] hover:text-[#E04F4F] hover:border-[#E04F4F]/50 whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0"
             >
               <EyeOff className="w-3 h-3 shrink-0" />
               <span>Hide</span>
             </button>
           </div>
 
-          {/* 3-Button Card Footer: Save | Adapt in Studio | Details */}
-          <div className="pt-1.5 border-t border-white/[0.06] flex items-center gap-1 md:gap-1.5">
+          {/* 3-Button Card Footer: Save | Adapt in Studio | Details (>=44px tap targets on < md) */}
+          <div className="pt-1.5 border-t border-white/[0.06] flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               data-testid={`reel-save-vault-btn-${reel.shortcode}`}
               onClick={(e) => onQuickVaultToggle(e, reel)}
-              className={`inline-flex items-center justify-center gap-1 min-w-0 min-h-[34px] px-1.5 sm:px-2 md:px-2.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 reel.vault_saved
                   ? 'bg-amber-500/12 border-amber-500/45 text-amber-300'
                   : 'bg-[#0B0D10] border-white/[0.08] text-[#D4D4D8] hover:border-amber-500/40 hover:text-[#F8FAFC]'
               }`}
             >
               {reel.vault_saved ? (
-                <BookmarkCheck className="w-3 h-3 shrink-0" />
+                <BookmarkCheck className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
               ) : (
-                <Bookmark className="w-3 h-3 shrink-0" />
+                <Bookmark className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
               )}
               <span>{reel.vault_saved ? 'Saved' : 'Save'}</span>
             </button>
@@ -843,9 +949,9 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               title={adaptButtonLabel}
               aria-label={adaptButtonLabel}
               onClick={(e) => onAdaptInStudio(e, reel)}
-              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 md:gap-1.5 min-h-[34px] px-2 md:px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] md:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
+              className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 md:gap-1.5 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-[11px] md:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
             >
-              <Sparkles className="w-3 h-3 shrink-0" />
+              <Sparkles className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0" />
               <span className="md:hidden truncate">{adaptButtonLabel}</span>
               <span className="hidden md:inline 2xl:hidden truncate">
                 {getCompactAdaptLabel(adaptButtonLabel)}
@@ -860,9 +966,9 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 e.stopPropagation();
                 onOpenDetails(reel);
               }}
-              className="inline-flex items-center justify-center gap-1 min-w-0 min-h-[34px] px-2 md:px-2.5 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#D4D4D8] hover:text-[#F8FAFC] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 min-w-0 min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg border border-white/[0.08] bg-[#0B0D10] hover:border-[#E89D3C]/60 text-[#D4D4D8] hover:text-[#F8FAFC] text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <Info className="w-3 h-3 shrink-0 text-[#8D99A6] md:hidden 2xl:inline" />
+              <Info className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0 text-[#8D99A6] md:hidden 2xl:inline" />
               <span>Details</span>
             </button>
           </div>

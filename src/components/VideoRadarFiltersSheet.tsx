@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Check,
   Film,
+  Globe,
   History,
   Link2,
   Loader2,
@@ -59,6 +60,8 @@ export interface VideoRadarFiltersSheetProps {
   isOpen: boolean;
   liveSnapshot: VideoRadarFilterSnapshot;
   canonicalProfileNiche: string;
+  effectiveTargetLanguage?: string;
+  activeDnaNicheSubtitle?: string;
   savedTopics: ReadonlyArray<SavedRadarTopicSummary>;
   primaryNicheLabel?: string;
   displayedCreators: ReadonlyArray<GlobalCreatorItem>;
@@ -91,6 +94,8 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
   isOpen,
   liveSnapshot,
   canonicalProfileNiche,
+  effectiveTargetLanguage = 'English',
+  activeDnaNicheSubtitle,
   savedTopics,
   primaryNicheLabel = '',
   displayedCreators,
@@ -428,7 +433,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                   data-testid="videoradar-filters-close-btn"
                   onClick={dismissWithAnimation}
                   aria-label="Close filters"
-                  className="flex items-center justify-center min-h-[40px] min-w-[40px] rounded-xl text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
+                  className="flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl text-[#8D99A6] hover:bg-[#0B0E11] hover:text-[#F3F5F7] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -445,6 +450,37 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             onTouchCancel={handleTouchEnd}
             className="flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-24 sm:pb-8 space-y-5"
           >
+            {/* Active Creator DNA Niche & Language Auto-Filter Status */}
+            <div
+              data-testid="videoradar-sheet-context-banner"
+              className="rounded-xl border border-[#222B35] bg-[#0B0E11] px-3.5 py-2.5 flex flex-col gap-2 min-w-0"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#8D99A6] shrink-0">
+                  DNA Niche
+                </span>
+                <span
+                  data-testid="videoradar-sheet-dna-niche-badge"
+                  className="font-body text-[12px] font-semibold text-[#F3F5F7] truncate min-w-0"
+                >
+                  {activeDnaNicheSubtitle ||
+                    draft.activeNicheLabel ||
+                    canonicalProfileNiche ||
+                    'DNA-tailored creators & fresh breakout videos'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 min-w-0 pt-1.5 border-t border-white/[0.06]">
+                <Globe className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                <span
+                  data-testid="videoradar-sheet-language-badge"
+                  className="font-mono text-[11px] text-[#CBE7EC] truncate min-w-0"
+                >
+                  Language: {effectiveTargetLanguage} (Auto-Filtered)
+                </span>
+              </div>
+            </div>
+
             {/* 1. Radar Scope (My Niche | Adjacent Craft) */}
             {activeTab === 'all' && (
               <div>
@@ -1033,7 +1069,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                   type="button"
                   data-testid="videoradar-filters-reset-btn"
                   onClick={handleResetDraftToDefaults}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl border border-[#222B35] bg-[#13181E] text-[12px] font-medium text-[#A1A1AA] hover:text-[#F3F5F7] cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border border-[#222B35] bg-[#13181E] text-[12px] font-medium text-[#A1A1AA] hover:text-[#F3F5F7] cursor-pointer whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset</span>
@@ -1042,7 +1078,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                   type="button"
                   data-testid="videoradar-filters-apply-btn"
                   onClick={handlePrimaryCtaClick}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center min-h-[42px] px-6 py-2 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-[13px] font-semibold hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center min-h-[44px] px-6 py-2 rounded-xl bg-[#E89D3C] text-[#0B0E11] text-[13px] font-semibold hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
                 >
                   Apply Filters
                 </button>
@@ -1052,7 +1088,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
                 type="button"
                 data-testid="videoradar-filters-continue-btn"
                 onClick={handlePrimaryCtaClick}
-                className="w-full inline-flex items-center justify-center min-h-[42px] px-5 py-2 rounded-xl border border-[#222B35] bg-[#1A212B] hover:border-[#E89D3C]/50 text-[#F3F5F7] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-xl border border-[#222B35] bg-[#1A212B] hover:border-[#E89D3C]/50 text-[#F3F5F7] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 Continue Watching
               </button>

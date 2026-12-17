@@ -162,7 +162,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
               aria-selected={active}
               data-testid={`vs-tab-${tab.id}`}
               onClick={() => onChangeTab(tab.id)}
-              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 py-2 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 active
                   ? 'bg-[#1A232E] text-[#F5F7FA] border border-[#E89D3C]/45'
                   : 'text-[#8B9AA8] hover:text-[#DCE4EC] hover:bg-white/[0.04] border border-transparent'
@@ -175,18 +175,28 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
         })}
       </div>
 
-      {/* Panel Body */}
-      <div className="p-3.5 space-y-4 overflow-y-auto max-h-[540px] lg:max-h-[calc(100vh-220px)]">
+      {/* Panel Body (single native scroll flow on < lg; dvh-bounded on lg+) */}
+      <div
+        data-testid="vs-inspector-body"
+        className="p-3.5 space-y-4 lg:overflow-y-auto lg:max-h-[calc(100dvh-220px)]"
+      >
         {/* ======================== PILLAR 1: TASTE & MEDIA ======================== */}
         {activeTab === 'taste' && (
           <>
             {/* Media Slots */}
             <section className="space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
                   Photo &amp; Layout ({slotCount} {slotCount === 1 ? 'Slot' : 'Slots'})
                 </h3>
-                <span className="text-[10px] font-mono text-[#6F8090]">Drop or Cmd+V</span>
+                <span className="text-[10px] font-mono text-[#6F8090] text-right">
+                  <span className="hidden md:inline [@media(pointer:coarse)]:hidden">
+                    Drop or Cmd+V
+                  </span>
+                  <span className="md:hidden [@media(pointer:coarse)]:inline">
+                    Tap Frame to Upload or Paste
+                  </span>
+                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-1.5">
@@ -226,8 +236,8 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           {slot?.label ? ` · ${slot.label}` : ''}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <label className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#18212C] hover:bg-[#222F3E] border border-white/[0.10] text-[11px] font-medium text-[#E6EDF3] cursor-pointer">
-                            <Upload className="w-3 h-3 text-[#E89D3C]" />
+                          <label className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md bg-[#18212C] hover:bg-[#222F3E] border border-white/[0.10] text-xs md:text-[11px] font-medium text-[#E6EDF3] cursor-pointer">
+                            <Upload className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#E89D3C]" />
                             <span>{hasPhoto ? 'Replace' : 'Upload'}</span>
                             <input
                               type="file"
@@ -245,10 +255,10 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                             type="button"
                             data-testid={`vs-pick-image-note-slot-${idx}`}
                             onClick={() => onOpenImageNotesPicker(idx)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#131B24] hover:bg-[#1C2836] border border-white/[0.09] text-[11px] font-medium text-[#B8C7D6] cursor-pointer"
+                            className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md bg-[#131B24] hover:bg-[#1C2836] border border-white/[0.09] text-xs md:text-[11px] font-medium text-[#B8C7D6] cursor-pointer"
                             title="Pick from Image Notes"
                           >
-                            <FolderHeart className="w-3 h-3 text-[#2BB3C0]" />
+                            <FolderHeart className="w-3.5 h-3.5 md:w-3 md:h-3 text-[#2BB3C0]" />
                             <span>Notes</span>
                           </button>
                           {hasPhoto && (
@@ -256,9 +266,9 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                               type="button"
                               aria-label={`Remove frame ${idx + 1} photo`}
                               onClick={() => onClearPhotoSlot(idx)}
-                              className="p-1 rounded-md text-[#8A99A8] hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+                              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1 rounded-md text-[#8A99A8] hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
                             </button>
                           )}
                         </div>
@@ -415,9 +425,9 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
               <button
                 type="button"
                 onClick={onResetGrade}
-                className="inline-flex items-center gap-1 text-[11px] text-[#9EB0C0] hover:text-[#F5F7FA] cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-2.5 md:px-1.5 text-xs md:text-[11px] text-[#9EB0C0] hover:text-[#F5F7FA] cursor-pointer"
               >
-                <RotateCcw className="w-3 h-3" />
+                <RotateCcw className="w-3.5 h-3.5 md:w-3 md:h-3" />
                 <span>Neutral</span>
               </button>
             </div>
@@ -526,12 +536,12 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                               e.stopPropagation();
                               onUpdateGraphic(gfx.id, { visible: !gfx.visible });
                             }}
-                            className="p-1 rounded hover:bg-white/[0.07] text-[#8E9FAD] cursor-pointer"
+                            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1 rounded hover:bg-white/[0.07] text-[#8E9FAD] cursor-pointer"
                           >
                             {gfx.visible ? (
-                              <Eye className="w-3.5 h-3.5" />
+                              <Eye className="w-4 h-4 md:w-3.5 md:h-3.5" />
                             ) : (
-                              <EyeOff className="w-3.5 h-3.5" />
+                              <EyeOff className="w-4 h-4 md:w-3.5 md:h-3.5" />
                             )}
                           </button>
                           <button
@@ -541,9 +551,9 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                               e.stopPropagation();
                               onDeleteGraphic(gfx.id);
                             }}
-                            className="p-1 rounded hover:bg-red-500/15 text-[#8E9FAD] hover:text-red-300 cursor-pointer"
+                            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1 rounded hover:bg-red-500/15 text-[#8E9FAD] hover:text-red-300 cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -565,13 +575,13 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     onClick={() =>
                       onUpdateGraphic(selectedGraphic.id, { flipX: !selectedGraphic.flipX })
                     }
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] border cursor-pointer ${
+                    className={`inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded text-xs md:text-[11px] border cursor-pointer ${
                       selectedGraphic.flipX
                         ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
                         : 'bg-[#141C25] border-white/[0.08] text-[#B8C6D4]'
                     }`}
                   >
-                    <FlipHorizontal2 className="w-3 h-3" />
+                    <FlipHorizontal2 className="w-3.5 h-3.5 md:w-3 md:h-3" />
                     <span>Flip H</span>
                   </button>
                 </div>
@@ -579,20 +589,24 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                 {/* Color swatches */}
                 <div className="space-y-1">
                   <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Color</span>
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1 md:gap-1.5">
                     {colorSwatches.map((hex) => (
                       <button
                         key={hex}
                         type="button"
                         aria-label={`Color ${hex}`}
                         onClick={() => onUpdateGraphic(selectedGraphic.id, { color: hex })}
-                        className={`w-6 h-6 rounded-md border cursor-pointer ${
-                          selectedGraphic.color.toLowerCase() === hex.toLowerCase()
-                            ? 'border-white ring-2 ring-[#E89D3C]'
-                            : 'border-white/20'
-                        }`}
-                        style={{ backgroundColor: hex }}
-                      />
+                        className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 cursor-pointer"
+                      >
+                        <span
+                          className={`w-7 h-7 md:w-6 md:h-6 rounded-md border block ${
+                            selectedGraphic.color.toLowerCase() === hex.toLowerCase()
+                              ? 'border-white ring-2 ring-[#E89D3C]'
+                              : 'border-white/20'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -753,7 +767,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     type="button"
                     data-testid={`vs-add-text-${item.role}`}
                     onClick={() => onAddText(item.role)}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#0C1016] hover:bg-[#17212C] border border-white/[0.08] hover:border-[#E89D3C]/50 text-xs font-medium text-[#E2E8F0] cursor-pointer"
+                    className="min-h-[44px] md:min-h-0 px-2.5 py-2 md:py-1.5 rounded-lg bg-[#0C1016] hover:bg-[#17212C] border border-white/[0.08] hover:border-[#E89D3C]/50 text-xs font-medium text-[#E2E8F0] cursor-pointer"
                   >
                     {item.label}
                   </button>
@@ -792,12 +806,12 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           e.stopPropagation();
                           onUpdateText(layer.id, { visible: !layer.visible });
                         }}
-                        className="p-1 rounded hover:bg-white/[0.07] text-[#8E9FAD] cursor-pointer"
+                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1 rounded hover:bg-white/[0.07] text-[#8E9FAD] cursor-pointer"
                       >
                         {layer.visible ? (
-                          <Eye className="w-3.5 h-3.5" />
+                          <Eye className="w-4 h-4 md:w-3.5 md:h-3.5" />
                         ) : (
-                          <EyeOff className="w-3.5 h-3.5" />
+                          <EyeOff className="w-4 h-4 md:w-3.5 md:h-3.5" />
                         )}
                       </button>
                       <button
@@ -807,9 +821,9 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                           e.stopPropagation();
                           onDeleteText(layer.id);
                         }}
-                        className="p-1 rounded hover:bg-red-500/15 text-[#8E9FAD] hover:text-red-300 cursor-pointer"
+                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1 rounded hover:bg-red-500/15 text-[#8E9FAD] hover:text-red-300 cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -841,7 +855,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         fontId: e.target.value as CuratedFontId,
                       })
                     }
-                    className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#E89D3C]"
+                    className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-2 md:py-1.5 min-h-[44px] md:min-h-0 text-xs text-[#F5F7FA] outline-none focus:border-[#E89D3C]"
                   >
                     {CURATED_FONTS.map((f) => (
                       <option key={f.id} value={f.id}>
@@ -859,18 +873,18 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                       type="button"
                       aria-label={`Align ${align}`}
                       onClick={() => onUpdateText(selectedText.id, { align })}
-                      className={`p-1.5 rounded-md border cursor-pointer ${
+                      className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2 md:p-1.5 rounded-md border cursor-pointer ${
                         selectedText.align === align
                           ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5F7FA]'
                           : 'bg-[#121A23] border-white/[0.08] text-[#8E9FAD]'
                       }`}
                     >
                       {align === 'left' ? (
-                        <AlignLeft className="w-3.5 h-3.5" />
+                        <AlignLeft className="w-4 h-4 md:w-3.5 md:h-3.5" />
                       ) : align === 'center' ? (
-                        <AlignCenter className="w-3.5 h-3.5" />
+                        <AlignCenter className="w-4 h-4 md:w-3.5 md:h-3.5" />
                       ) : (
-                        <AlignRight className="w-3.5 h-3.5" />
+                        <AlignRight className="w-4 h-4 md:w-3.5 md:h-3.5" />
                       )}
                     </button>
                   ))}
@@ -880,7 +894,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     onClick={() =>
                       onUpdateText(selectedText.id, { uppercase: !selectedText.uppercase })
                     }
-                    className={`px-2 py-1 rounded-md text-[11px] font-mono border cursor-pointer ${
+                    className={`min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md text-xs md:text-[11px] font-mono border cursor-pointer ${
                       selectedText.uppercase
                         ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
@@ -893,7 +907,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     onClick={() =>
                       onUpdateText(selectedText.id, { shadow: !selectedText.shadow })
                     }
-                    className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer ${
+                    className={`min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md text-xs md:text-[11px] border cursor-pointer ${
                       selectedText.shadow
                         ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
@@ -906,7 +920,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     onClick={() =>
                       onUpdateText(selectedText.id, { outline: !selectedText.outline })
                     }
-                    className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer ${
+                    className={`min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md text-xs md:text-[11px] border cursor-pointer ${
                       selectedText.outline
                         ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
@@ -921,7 +935,7 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                         pillBackground: !selectedText.pillBackground,
                       })
                     }
-                    className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer ${
+                    className={`min-h-[44px] md:min-h-0 px-3 md:px-2 py-1.5 md:py-1 rounded-md text-xs md:text-[11px] border cursor-pointer ${
                       selectedText.pillBackground
                         ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
                         : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
@@ -934,19 +948,24 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                 {/* Color swatches */}
                 <div className="space-y-1">
                   <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Text Color</span>
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1 md:gap-1.5">
                     {colorSwatches.map((hex) => (
                       <button
                         key={hex}
                         type="button"
+                        aria-label={`Text color ${hex}`}
                         onClick={() => onUpdateText(selectedText.id, { color: hex })}
-                        className={`w-6 h-6 rounded-md border cursor-pointer ${
-                          selectedText.color.toLowerCase() === hex.toLowerCase()
-                            ? 'border-white ring-2 ring-[#E89D3C]'
-                            : 'border-white/20'
-                        }`}
-                        style={{ backgroundColor: hex }}
-                      />
+                        className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 cursor-pointer"
+                      >
+                        <span
+                          className={`w-7 h-7 md:w-6 md:h-6 rounded-md border block ${
+                            selectedText.color.toLowerCase() === hex.toLowerCase()
+                              ? 'border-white ring-2 ring-[#E89D3C]'
+                              : 'border-white/20'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -956,19 +975,24 @@ export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
                     <span className="text-[10px] font-mono uppercase text-[#7E90A0]">
                       Pill Background
                     </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1 md:gap-1.5">
                       {colorSwatches.map((hex) => (
                         <button
                           key={hex}
                           type="button"
+                          aria-label={`Pill background color ${hex}`}
                           onClick={() => onUpdateText(selectedText.id, { pillColor: hex })}
-                          className={`w-5 h-5 rounded-md border cursor-pointer ${
-                            selectedText.pillColor.toLowerCase() === hex.toLowerCase()
-                              ? 'border-white ring-2 ring-[#E89D3C]'
-                              : 'border-white/20'
-                          }`}
-                          style={{ backgroundColor: hex }}
-                        />
+                          className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 cursor-pointer"
+                        >
+                          <span
+                            className={`w-6 h-6 md:w-5 md:h-5 rounded-md border block ${
+                              selectedText.pillColor.toLowerCase() === hex.toLowerCase()
+                                ? 'border-white ring-2 ring-[#E89D3C]'
+                                : 'border-white/20'
+                            }`}
+                            style={{ backgroundColor: hex }}
+                          />
+                        </button>
                       ))}
                     </div>
                   </div>

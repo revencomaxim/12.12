@@ -322,7 +322,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
               data-testid={`sound-save-vault-btn-${track.audio_id}`}
               disabled={isSaving}
               onClick={() => onToggleSave(track)}
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2.5 rounded-lg border text-xs font-medium whitespace-nowrap truncate cursor-pointer transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-2.5 rounded-lg border text-xs font-medium whitespace-nowrap truncate cursor-pointer transition-colors ${
                 track.is_saved
                   ? 'border-amber-500/45 bg-amber-500/12 text-amber-300'
                   : 'border-white/[0.08] bg-[#0B0D10] text-[#D4D4D8] hover:border-amber-500/40 hover:text-[#F8FAFC]'
@@ -340,7 +340,7 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
               type="button"
               data-testid={`sound-adapt-studio-btn-${track.audio_id}`}
               onClick={() => onAdaptSoundInStudio?.(track)}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap truncate cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-2.5 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold whitespace-nowrap truncate cursor-pointer transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">
@@ -349,19 +349,19 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
             </button>
           </div>
 
-          {/* Secondary Sound Utilities */}
+          {/* Secondary Sound Utilities (100% Parity Across Mobile & Desktop) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => onToggleReels(track.audio_id)}
-                className={`inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border text-[11px] font-medium cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border text-xs md:text-[11px] font-medium cursor-pointer transition-colors ${
                   isReelsExpanded
                     ? 'border-white/[0.2] bg-white/[0.06] text-[#F8FAFC]'
                     : 'border-white/[0.08] bg-[#0B0D10] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
-                <Film className="w-3 h-3" />
+                <Film className="w-3.5 h-3.5 md:w-3 md:h-3" />
                 <span>Reels</span>
               </button>
 
@@ -369,13 +369,13 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                 type="button"
                 data-testid={`sound-trim-toggle-btn-${track.audio_id}`}
                 onClick={() => onToggleScrubber(track.audio_id)}
-                className={`inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border text-[11px] font-medium cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border text-xs md:text-[11px] font-medium cursor-pointer transition-colors ${
                   showScrubber
                     ? 'border-amber-500/45 bg-amber-500/12 text-amber-300'
                     : 'border-white/[0.08] bg-[#0B0D10] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
-                <Scissors className="w-3 h-3" />
+                <Scissors className="w-3.5 h-3.5 md:w-3 md:h-3" />
                 <span>Trim Clip</span>
               </button>
 
@@ -384,35 +384,22 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                 data-testid={`sound-peak-drop-btn-${track.audio_id}`}
                 onClick={() => onJumpToPeakDrop(track)}
                 title="Jump straight to the song's Peak Drop and play"
-                className={`hidden md:inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border text-[11px] font-medium cursor-pointer transition-all duration-200 ${
+                className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border text-xs md:text-[11px] font-medium cursor-pointer transition-all duration-200 ${
                   isPeakFlashing
                     ? 'border-[#F59E0B] bg-[#F59E0B]/25 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.35)]'
                     : 'border-amber-500/30 bg-amber-500/[0.08] text-amber-300 hover:border-amber-400/60 hover:bg-amber-500/15'
                 }`}
               >
-                <Flame className="w-3 h-3 shrink-0 text-amber-400" />
+                <Flame className="w-3.5 h-3.5 md:w-3 md:h-3 shrink-0 text-amber-400" />
                 <span>Peak Drop</span>
               </button>
             </div>
 
-            {/* Mobile (<768px) Frozen Single Download Button */}
-            <button
-              type="button"
-              data-testid={`sound-download-m4a-mobile-btn-${track.audio_id}`}
-              disabled={isDownloading}
-              onClick={() => onDownloadAudio(track, 'm4a')}
-              className="inline-flex md:hidden items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border border-white/[0.08] bg-[#0B0D10] text-[11px] font-medium text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
+            {/* Unified Responsive Creator DNA Preferred Audio Format (.WAV NLE or .M4A) + Secondary */}
+            <div
+              data-testid={`sound-download-group-${track.audio_id}`}
+              className="inline-flex flex-wrap items-center gap-1.5"
             >
-              {isDownloading ? (
-                <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
-              ) : (
-                <Download className="w-3 h-3" />
-              )}
-              <span>{isDownloading ? 'Downloading...' : 'Download .m4a'}</span>
-            </button>
-
-            {/* Desktop (>=768px) Creator DNA Preferred Audio Format (.WAV NLE or .M4A) + Secondary */}
-            <div className="hidden md:inline-flex items-center gap-1.5">
               {preferredAudioFormat === 'wav' ? (
                 <>
                   <button
@@ -421,12 +408,12 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     disabled={isDownloading}
                     onClick={() => onDownloadAudio(track, 'wav')}
                     title="Download uncompressed 16-bit PCM .WAV ready for DaVinci Resolve / Premiere / CapCut"
-                    className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border border-amber-500/45 bg-amber-500/[0.12] text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/[0.18] text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border border-amber-500/45 bg-amber-500/[0.12] text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/[0.18] text-xs md:text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'wav' ? (
-                      <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-amber-400" />
                     ) : (
-                      <Download className="w-3 h-3" />
+                      <Download className="w-3.5 h-3.5 md:w-3 md:h-3" />
                     )}
                     <span>
                       {isDownloading && downloadingFormat === 'wav'
@@ -445,10 +432,10 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     disabled={isDownloading}
                     onClick={() => onDownloadAudio(track, 'm4a')}
                     title="Download compact .M4A audio"
-                    className="inline-flex items-center gap-1 min-h-[32px] px-2 rounded-md border border-white/[0.08] bg-[#0B0D10] text-[11px] font-mono text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-3 md:px-2 rounded-md border border-white/[0.08] bg-[#0B0D10] text-xs md:text-[11px] font-mono text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'm4a' ? (
-                      <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-amber-400" />
                     ) : (
                       <span>.M4A</span>
                     )}
@@ -462,12 +449,12 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     disabled={isDownloading}
                     onClick={() => onDownloadAudio(track, 'm4a')}
                     title="Download compact .M4A audio"
-                    className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-md border border-amber-500/45 bg-amber-500/[0.12] text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/[0.18] text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 md:px-2.5 rounded-md border border-amber-500/45 bg-amber-500/[0.12] text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/[0.18] text-xs md:text-[11px] font-medium disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'm4a' ? (
-                      <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-amber-400" />
                     ) : (
-                      <Download className="w-3 h-3" />
+                      <Download className="w-3.5 h-3.5 md:w-3 md:h-3" />
                     )}
                     <span>
                       {isDownloading && downloadingFormat === 'm4a'
@@ -486,10 +473,10 @@ const SoundTrackCard = memo<SoundTrackCardProps>(
                     disabled={isDownloading}
                     onClick={() => onDownloadAudio(track, 'wav')}
                     title="Download uncompressed .WAV for NLE timelines"
-                    className="inline-flex items-center gap-1 min-h-[32px] px-2 rounded-md border border-white/[0.08] bg-[#0B0D10] text-[11px] font-mono text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-3 md:px-2 rounded-md border border-white/[0.08] bg-[#0B0D10] text-xs md:text-[11px] font-mono text-[#A1A1AA] hover:text-[#F8FAFC] hover:border-white/[0.2] disabled:opacity-55 cursor-pointer transition-colors"
                   >
                     {isDownloading && downloadingFormat === 'wav' ? (
-                      <Loader2 className="w-3 h-3 animate-spin text-amber-400" />
+                      <Loader2 className="w-3.5 h-3.5 md:w-3 md:h-3 animate-spin text-amber-400" />
                     ) : (
                       <span>.WAV</span>
                     )}

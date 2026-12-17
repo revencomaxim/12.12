@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -20,6 +20,12 @@ import {
   X,
 } from 'lucide-react';
 import { aiFetch } from '../utils/aiClientUtils';
+import { emitEcosystemEvent } from '../utils/ecosystemBus';
+import {
+  extractVaultCategories,
+  filterVaultReels,
+  normalizeVaultAnalysisStatus,
+} from '../utils/vaultAnalysisUtils';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
 import {
   cancelAllPrewarms,
@@ -27,7 +33,9 @@ import {
 } from '../utils/videoPrewarmer';
 import { sanitizeForYouNicheSubtitle } from '../utils/reelToScriptDraft';
 import { OverlayPortal } from './OverlayPortal';
-import { ReelNativePlayerModal } from './ReelNativePlayerModal';
+const ReelNativePlayerModal = lazy(() =>
+  import('./ReelNativePlayerModal').then((m) => ({ default: m.ReelNativePlayerModal }))
+);
 import { VideoRadarFiltersSheet } from './VideoRadarFiltersSheet';
 import {
   VIDEO_RADAR_CARD_SHELL_CLASS,
@@ -141,6 +149,7 @@ import {
   setRadarSessionQueueItems,
   shouldTriggerMidQueuePrefetch,
 } from '../services/radar/radarSessionQueue';
+import { createRadarFlushScheduler } from '../utils/radarFlushScheduler';
 
 const FEED_PAGE_SIZE = 16;
 const SEARCH_PAGE_SIZE = 20;
@@ -1211,34 +1220,51 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     }
   }, [queueImpression]);
 
+  const flushSchedulerRef = useRef<ReturnType<typeof createRadarFlushScheduler> | null>(null);
+  const flushImpressionsRef = useRef(flushImpressions);
+  flushImpressionsRef.current = flushImpressions;
+  const flushSeenVideoIdsRef = useRef(flushSeenVideoIds);
+  flushSeenVideoIdsRef.current = flushSeenVideoIds;
+  const cancelAllDwellTimersRef = useRef(cancelAllDwellTimers);
+  cancelAllDwellTimersRef.current = cancelAllDwellTimers;
+
   useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      void flushImpressions();
-      void flushSeenVideoIds();
-    }, 4000);
+    const isDocVisible = () =>
+      typeof document === 'undefined' ? true : document.visibilityState === 'visible';
+
+    const scheduler = createRadarFlushScheduler({
+      intervalMs: 4000,
+      isActiveTab: Boolean(isActiveTab),
+      isVisible: isDocVisible(),
+      onFlush: () => {
+        void flushImpressionsRef.current();
+        void flushSeenVideoIdsRef.current();
+      },
+      onPauseOrDeactivate: () => {
+        cancelAllDwellTimersRef.current();
+      },
+    });
+    flushSchedulerRef.current = scheduler;
+
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        cancelAllDwellTimers();
-        void flushImpressions();
-        void flushSeenVideoIds();
-      }
+      scheduler.updateState({ isVisible: isDocVisible() });
     };
     const handlePageHide = () => {
-      cancelAllDwellTimers();
-      void flushImpressions();
-      void flushSeenVideoIds();
+      scheduler.flushNow();
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pagehide', handlePageHide);
     return () => {
-      window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pagehide', handlePageHide);
-      cancelAllDwellTimers();
-      void flushImpressions();
-      void flushSeenVideoIds();
+      scheduler.destroy();
+      flushSchedulerRef.current = null;
     };
-  }, [cancelAllDwellTimers, flushImpressions, flushSeenVideoIds]);
+  }, []);
+
+  useEffect(() => {
+    flushSchedulerRef.current?.updateState({ isActiveTab: Boolean(isActiveTab) });
+  }, [isActiveTab]);
 
   const openReelModal = useCallback(
     (reel: GlobalReelItem) => {
@@ -3582,7 +3608,217 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   const isSearchActive = activeMode === 'search' && Boolean(activeSearchQuery?.trim());
 
+  // Vault Auto-Categorization Filter, Ready-Only Toggle, Instant Search & Smart 3s Poller
+  const [vaultCategoryFilter, setVaultCategoryFilter] = useState<string>('all');
+  const [vaultReadyOnly, setVaultReadyOnly] = useState<boolean>(false);
+  const [vaultSearchQuery, setVaultSearchQuery] = useState<string>('');
+  const [retryingVaultShortcodes, setRetryingVaultShortcodes] = useState<Record<string, boolean>>(
+    {}
+  );
+  const vaultPollCountRef = useRef<number>(0);
+
+  const vaultCategories = useMemo(
+    () => (activeTab === 'vault' ? extractVaultCategories(reels) : []),
+    [activeTab, reels]
+  );
+
+  const vaultReadyCount = useMemo(
+    () =>
+      activeTab === 'vault'
+        ? reels.filter((r) => normalizeVaultAnalysisStatus(r.analysis_status) === 'ready').length
+        : 0,
+    [activeTab, reels]
+  );
+
+  const pendingVaultShortcodesKey = useMemo(() => {
+    if (activeTab !== 'vault') return '';
+    return reels
+      .filter((r) => {
+        const st = normalizeVaultAnalysisStatus(r.analysis_status);
+        return st === 'queued' || st === 'analyzing';
+      })
+      .map((r) => r.shortcode)
+      .slice(0, 30)
+      .join(',');
+  }, [activeTab, reels]);
+
+  // Reset poll budget whenever a new batch of pending Vault items appears
+  useEffect(() => {
+    if (pendingVaultShortcodesKey) {
+      vaultPollCountRef.current = 0;
+    }
+  }, [pendingVaultShortcodesKey]);
+
+  // Bounded 3s Smart Polling: runs ONLY while Vault is active and >=1 card is queued/analyzing (max 30 polls / 90s)
+  useEffect(() => {
+    if (activeTab !== 'vault' || !pendingVaultShortcodesKey) return;
+    let cancelled = false;
+    let activeAbort: AbortController | null = null;
+    const MAX_VAULT_POLLS = 30;
+
+    const runPoll = async () => {
+      if (cancelled) return;
+      if (vaultPollCountRef.current >= MAX_VAULT_POLLS) return;
+      vaultPollCountRef.current += 1;
+
+      activeAbort?.abort();
+      const ctrl = new AbortController();
+      activeAbort = ctrl;
+
+      try {
+        const params = new URLSearchParams({
+          shortcodes: pendingVaultShortcodesKey,
+          profileId: activeProfileId || 'default',
+        });
+        const res = await aiFetch(`/api/reels/vault/analysis-status?${params.toString()}`, {
+          method: 'GET',
+          signal: ctrl.signal,
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          statuses?: Record<
+            string,
+            {
+              status?: string;
+              vaultCategory?: string | null;
+              vaultTags?: string[];
+              dnaFingerprint?: string | null;
+              dnaAdaptPrep?: GlobalReelItem['dna_adapt_prep_json'];
+              deepAnalysis?: GlobalReelItem['deep_analysis_json'];
+              error?: string | null;
+              updatedAt?: string | null;
+            }
+          >;
+        };
+        const statusMap = data?.statuses;
+        if (!statusMap || typeof statusMap !== 'object' || cancelled) return;
+
+        const newlyReadyCodes: string[] = [];
+        setReels((prev) => {
+          let changed = false;
+          const next = prev.map((item) => {
+            const incoming = statusMap[item.shortcode];
+            if (!incoming) return item;
+            const nextStatus = normalizeVaultAnalysisStatus(incoming.status);
+            const prevStatus = normalizeVaultAnalysisStatus(item.analysis_status);
+            const nextCat = incoming.vaultCategory ?? item.vault_category ?? null;
+            const nextTags =
+              Array.isArray(incoming.vaultTags) && incoming.vaultTags.length > 0
+                ? incoming.vaultTags
+                : item.vault_tags ?? null;
+            const nextPrep = incoming.dnaAdaptPrep ?? item.dna_adapt_prep_json ?? null;
+            const nextDeep = incoming.deepAnalysis ?? item.deep_analysis_json ?? null;
+            const nextErr = incoming.error ?? null;
+            if (
+              prevStatus === nextStatus &&
+              item.vault_category === nextCat &&
+              Boolean(item.dna_adapt_prep_json) === Boolean(nextPrep) &&
+              item.analysis_error === nextErr
+            ) {
+              return item;
+            }
+            changed = true;
+            if (prevStatus !== 'ready' && nextStatus === 'ready') {
+              newlyReadyCodes.push(item.shortcode);
+            }
+            return {
+              ...item,
+              analysis_status: nextStatus,
+              analysis_error: nextErr,
+              vault_category: nextCat,
+              vault_tags: nextTags,
+              dna_fingerprint: incoming.dnaFingerprint ?? item.dna_fingerprint ?? null,
+              dna_adapt_prep_json: nextPrep,
+              deep_analysis_json: nextDeep,
+            };
+          });
+          return changed ? next : prev;
+        });
+
+        for (const sc of newlyReadyCodes) {
+          emitEcosystemEvent('vault:updated', {
+            source: 'ui',
+            shortcode: sc,
+            itemId: sc,
+          });
+        }
+      } catch {
+        // Non-fatal polling retry
+      }
+    };
+
+    const timerId = window.setInterval(() => {
+      if (vaultPollCountRef.current >= MAX_VAULT_POLLS) {
+        window.clearInterval(timerId);
+        return;
+      }
+      void runPoll();
+    }, 3000);
+
+    // Quick first poll after 1.5s so fast Layer 1+2 completions snap into Ready immediately
+    const initialTimerId = window.setTimeout(() => {
+      void runPoll();
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timerId);
+      window.clearTimeout(initialTimerId);
+      activeAbort?.abort();
+    };
+  }, [activeTab, pendingVaultShortcodesKey, activeProfileId]);
+
+  const handleRetryVaultAnalysis = useCallback(
+    async (e: React.MouseEvent, reel: GlobalReelItem) => {
+      e.stopPropagation();
+      const sc = reel.shortcode;
+      setRetryingVaultShortcodes((prev) => ({ ...prev, [sc]: true }));
+      setReels((prev) =>
+        prev.map((item) =>
+          item.shortcode === sc
+            ? { ...item, analysis_status: 'queued', analysis_error: null }
+            : item
+        )
+      );
+      vaultPollCountRef.current = 0;
+      try {
+        const res = await aiFetch(`/api/reels/vault/${encodeURIComponent(sc)}/reanalyze`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profileId: activeProfileId || 'default' }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Could not restart analysis.');
+        }
+        showToast('Re-analyzing this Reel for your Creator DNA...');
+      } catch (err) {
+        setReels((prev) =>
+          prev.map((item) =>
+            item.shortcode === sc ? { ...item, analysis_status: 'failed' } : item
+          )
+        );
+        showToast(err instanceof Error ? err.message : 'Could not restart analysis.');
+      } finally {
+        setRetryingVaultShortcodes((prev) => {
+          const next = { ...prev };
+          delete next[sc];
+          return next;
+        });
+      }
+    },
+    [activeProfileId, showToast]
+  );
+
   const filteredReels = useMemo(() => {
+    if (activeTab === 'vault') {
+      return filterVaultReels(reels, {
+        categoryFilter: vaultCategoryFilter,
+        readyOnly: vaultReadyOnly,
+        query: vaultSearchQuery || universalQuery,
+      });
+    }
     // In search mode (or while live search is debouncing), never client-filter 16 loaded cards into a false empty state
     if (isSearchActive || universalQuery.trim().length >= 2) {
       return [...reels];
@@ -3593,7 +3829,17 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       activeMode,
       activeSearchQuery,
     });
-  }, [isSearchActive, reels, universalQuery, activeMode, activeSearchQuery]);
+  }, [
+    activeTab,
+    isSearchActive,
+    reels,
+    universalQuery,
+    activeMode,
+    activeSearchQuery,
+    vaultCategoryFilter,
+    vaultReadyOnly,
+    vaultSearchQuery,
+  ]);
   // Track scroll + viewport metrics via rAF-throttled listener for true sliding-window virtualization
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -4728,7 +4974,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     async (e: React.MouseEvent, reel: GlobalReelItem) => {
       e.stopPropagation();
       const nextSaved = !Boolean(reel.vault_saved);
-      handleReelUpdated({ ...reel, vault_saved: nextSaved });
+      handleReelUpdated({
+        ...reel,
+        vault_saved: nextSaved,
+        ...(nextSaved && normalizeVaultAnalysisStatus(reel.analysis_status) !== 'ready'
+          ? { analysis_status: 'queued', analysis_error: null }
+          : {}),
+      });
+      if (nextSaved) {
+        showToast('Saved to Vault — analyzing for your DNA in the background');
+      }
       markReelViewedAndCheckPrefetch(reel.shortcode, {
         interaction: nextSaved ? 'saved' : 'viewed',
       });
@@ -4740,7 +4995,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           ? await aiFetch('/api/reels/vault', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ shortcode: reel.shortcode, savedFrom: 'manual' }),
+              body: JSON.stringify({
+                shortcode: reel.shortcode,
+                savedFrom: 'manual',
+                profileId: activeProfileId || 'default',
+              }),
             })
           : await aiFetch(`/api/reels/vault/${encodeURIComponent(reel.shortcode)}`, {
               method: 'DELETE',
@@ -4748,14 +5007,29 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Could not update Vault.');
         const resolvedReel: GlobalReelItem = data.reel
-          ? (data.reel as GlobalReelItem)
-          : { ...reel, vault_saved: nextSaved };
-        if (data.reel) {
+          ? ({
+              ...(data.reel as GlobalReelItem),
+              analysis_status:
+                (data.analysisStatus as GlobalReelItem['analysis_status']) ??
+                (data.reel as GlobalReelItem).analysis_status ??
+                (nextSaved ? 'queued' : null),
+            } as GlobalReelItem)
+          : {
+              ...reel,
+              vault_saved: nextSaved,
+              analysis_status: nextSaved ? (data.analysisStatus || 'queued') : null,
+            };
+        if (data.reel || data.analysisStatus) {
           handleReelUpdated(resolvedReel);
         }
         if (activeTab === 'vault' && !nextSaved) {
           setReels((prev) => prev.filter((item) => item.shortcode !== reel.shortcode));
         }
+        emitEcosystemEvent('vault:updated', {
+          source: 'ui',
+          shortcode: reel.shortcode,
+          itemId: reel.shortcode,
+        });
         if (typeof window !== 'undefined') {
           window.dispatchEvent(
             new CustomEvent('youtumax:reel-vault-changed', {
@@ -4772,7 +5046,14 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         showToast(err instanceof Error ? err.message : 'Could not update Vault.');
       }
     },
-    [activeTab, flushImpressions, handleReelUpdated, markReelViewedAndCheckPrefetch, showToast]
+    [
+      activeProfileId,
+      activeTab,
+      flushImpressions,
+      handleReelUpdated,
+      markReelViewedAndCheckPrefetch,
+      showToast,
+    ]
   );
 
   const handleTrainBrainFromReel = useCallback(
@@ -5309,148 +5590,272 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           )}
 
           {/* Row 2: Single Clean Search | Filters | Batch New Action Row */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitUniversalSearch(universalQuery, universalScope, {
-                live: true,
-              });
-            }}
-            className="flex items-center gap-2 min-w-0"
-          >
-            <div className="relative flex-1 min-w-0">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8D99A6]" />
-              <input
-                type="text"
-                data-testid="videoradar-universal-search-input"
-                value={universalQuery}
-                onChange={(e) => {
-                  const nextVal = e.target.value;
-                  setUniversalQuery(nextVal);
-                  if (nextVal.trim() === '') {
-                    if (activeMode === 'search') {
-                      handleExitSearchMode();
-                    } else {
-                      setLocalPreview(null);
-                    }
-                  }
-                }}
-                placeholder="Search topics, niches, or handles..."
-                aria-label="Search topics, creators, hashtags, or audio"
-                className="w-full min-w-0 min-h-[40px] rounded-[8px] border border-[#222B35] bg-[#13181E] pl-9 pr-8 py-2 text-base sm:text-sm text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
-              />
-              {universalQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeMode === 'search') {
-                      handleExitSearchMode();
-                    } else {
-                      setUniversalQuery('');
-                      setLocalPreview(null);
+          {activeTab === 'vault' ? (
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="relative flex-1 min-w-0">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8D99A6]" />
+                <input
+                  type="text"
+                  data-testid="vault-instant-search-input"
+                  value={vaultSearchQuery}
+                  onChange={(e) => setVaultSearchQuery(e.target.value)}
+                  placeholder="Search saved reels: captions, @handles, categories, tags, or hook mechanics..."
+                  aria-label="Search saved Vault reels"
+                  className="w-full min-w-0 min-h-[40px] rounded-[8px] border border-[#222B35] bg-[#13181E] pl-9 pr-8 py-2 text-base sm:text-sm text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                />
+                {vaultSearchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear Vault search"
+                    onClick={() => setVaultSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitUniversalSearch(universalQuery, universalScope, {
+                  live: true,
+                });
+              }}
+              className="flex items-center gap-2 min-w-0"
+            >
+              <div className="relative flex-1 min-w-0">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8D99A6]" />
+                <input
+                  type="text"
+                  data-testid="videoradar-universal-search-input"
+                  value={universalQuery}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setUniversalQuery(nextVal);
+                    if (nextVal.trim() === '') {
+                      if (activeMode === 'search') {
+                        handleExitSearchMode();
+                      } else {
+                        setLocalPreview(null);
+                      }
                     }
                   }}
-                  aria-label="Clear search query"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+                  placeholder="Search topics, niches, or handles..."
+                  aria-label="Search topics, creators, hashtags, or audio"
+                  className="w-full min-w-0 min-h-[44px] md:min-h-[40px] rounded-[8px] border border-[#222B35] bg-[#13181E] pl-9 pr-8 py-2 text-base sm:text-sm text-[#F3F5F7] placeholder:text-[#8D99A6] focus:border-[#E89D3C] focus:outline-none"
+                />
+                {universalQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeMode === 'search') {
+                        handleExitSearchMode();
+                      } else {
+                        setUniversalQuery('');
+                        setLocalPreview(null);
+                      }
+                    }}
+                    aria-label="Clear search query"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8D99A6] hover:text-[#F3F5F7] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
 
-            <button
-              type="button"
-              data-testid="videoradar-filters-btn"
-              onClick={() => setShowFiltersPanel((v) => !v)}
-              aria-expanded={showFiltersPanel}
-              aria-haspopup="dialog"
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 rounded-[8px] border text-[12px] font-semibold transition-colors duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer ${
-                showFiltersPanel || extraFilterCount > 0
-                  ? 'bg-[#123138] border-[#1D4D57] text-[#F3F5F7]'
-                  : 'bg-[#13181E] border-[#222B35] hover:border-[#1D4D57] text-[#F3F5F7]'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
-              <span>Filters</span>
-              {extraFilterCount > 0 && (
-                <span
-                  data-testid="videoradar-filters-count-badge"
-                  className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#E89D3C] text-[#0B0E11] tabular-nums leading-none"
-                >
-                  {extraFilterCount}
-                </span>
-              )}
-            </button>
+              <button
+                type="button"
+                data-testid="videoradar-filters-btn"
+                onClick={() => setShowFiltersPanel((v) => !v)}
+                aria-expanded={showFiltersPanel}
+                aria-haspopup="dialog"
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[40px] px-3 rounded-[8px] border text-[12px] font-semibold transition-colors duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer ${
+                  showFiltersPanel || extraFilterCount > 0
+                    ? 'bg-[#123138] border-[#1D4D57] text-[#F3F5F7]'
+                    : 'bg-[#13181E] border-[#222B35] hover:border-[#1D4D57] text-[#F3F5F7]'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                <span>Filters</span>
+                {extraFilterCount > 0 && (
+                  <span
+                    data-testid="videoradar-filters-count-badge"
+                    className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#E89D3C] text-[#0B0E11] tabular-nums leading-none"
+                  >
+                    {extraFilterCount}
+                  </span>
+                )}
+              </button>
 
-            <span
-              data-testid="videoradar-language-filter-badge"
-              title={`Auto-filtering VideoRadar for ${effectiveTargetLanguage} content and production quality`}
-              className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-2.5 rounded-[8px] border border-[#222B35] bg-[#13181E] text-[11px] font-mono text-[#8D99A6] whitespace-nowrap shrink-0"
-            >
-              <Globe className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
-              <span>Language: {effectiveTargetLanguage} (Auto-Filtered)</span>
-            </span>
+              <span
+                data-testid="videoradar-language-filter-badge"
+                title={`Auto-filtering VideoRadar for ${effectiveTargetLanguage} content and production quality`}
+                className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-2.5 rounded-[8px] border border-[#222B35] bg-[#13181E] text-[11px] font-mono text-[#8D99A6] whitespace-nowrap shrink-0"
+              >
+                <Globe className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
+                <span>Language: {effectiveTargetLanguage} (Auto-Filtered)</span>
+              </span>
 
-            {activeTab !== 'vault' && (
               <button
                 type="button"
                 data-testid="videoradar-batch-new-videos-btn"
                 onClick={() => void handleBatchNewVideos()}
                 disabled={isBatchingMore}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 sm:px-3.5 rounded-[8px] bg-[#E89D3C] text-[#0B0E11] font-body text-[12px] font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[40px] px-3 sm:px-3.5 rounded-[8px] bg-[#E89D3C] text-[#0B0E11] font-body text-[12px] font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer"
               >
                 {isBatchingMore && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
                 <span>{isBatchingMore ? 'Batching…' : 'Batch New'}</span>
               </button>
-            )}
-          </form>
+            </form>
+          )}
 
-          {/* Row 3: Scannable Video Format Filter Bar (desktop/tablet only; mobile uses Filters sheet to avoid duplicate chrome) */}
-          {!isSearchActive && (
+          {/* Mobile Single-Line DNA Niche & Language Auto-Filter Context Pill (< md) */}
+          {activeTab !== 'vault' && (
             <div
-              data-testid="videoradar-format-filter-bar"
-              role="group"
-              aria-label="Filter by video format"
-              className="hidden md:flex items-center flex-wrap gap-1.5 pb-0.5 min-w-0"
+              data-testid="videoradar-mobile-context-strip"
+              className="md:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] border border-white/[0.07] bg-[#10151C]/90 min-w-0 max-w-full overflow-hidden"
             >
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8D99A6] shrink-0 pr-1">
-                <Film className="w-3 h-3 text-[#E89D3C]" />
-                <span>Format</span>
-              </span>
-              <button
-                type="button"
-                data-testid="videoradar-format-all"
-                aria-pressed={selectedFormat === 'all'}
-                onClick={() => handleFormatChange('all')}
-                className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
-                  selectedFormat === 'all'
-                    ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
-                    : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
-                }`}
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <Sparkles className="w-3 h-3 text-[#E89D3C] shrink-0" />
+                <span
+                  data-testid="videoradar-mobile-dna-niche-pill"
+                  className="font-mono text-[10.5px] text-[#CBD5E1] truncate min-w-0"
+                >
+                  {radarScope === 'my_niche'
+                    ? sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche) ||
+                      'DNA-tailored creators'
+                    : 'Adjacent Craft'}
+                </span>
+              </div>
+              <span className="h-3 w-px bg-white/[0.1] shrink-0" aria-hidden="true" />
+              <div
+                data-testid="videoradar-mobile-language-pill"
+                className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#8D99A6] whitespace-nowrap shrink-0"
               >
-                All Formats
-              </button>
-              {VIDEO_RADAR_FORMATS.map((fmt) => {
-                const isSelected = selectedFormat === fmt.id;
-                return (
-                  <button
-                    key={fmt.id}
-                    type="button"
-                    data-testid={`videoradar-format-${fmt.id}`}
-                    aria-pressed={isSelected}
-                    title={fmt.description}
-                    onClick={() => handleFormatChange(fmt.id)}
-                    className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
-                        : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
-                    }`}
-                  >
-                    {fmt.shortLabel}
-                  </button>
-                );
-              })}
+                <Globe className="w-3 h-3 text-[#E89D3C] shrink-0" />
+                <span>{effectiveTargetLanguage} · Auto</span>
+              </div>
             </div>
+          )}
+
+          {/* Row 3: Auto-Categorized Vault Filter Bar (Vault mode) OR Video Format Filter Bar (Discover/Tracked) */}
+          {activeTab === 'vault' ? (
+            <div
+              data-testid="vault-auto-category-filter-bar"
+              className="flex flex-col gap-2 pt-0.5 min-w-0 max-w-full"
+            >
+              <div
+                role="group"
+                aria-label="Filter Vault by auto-detected category"
+                className="flex items-center flex-wrap gap-1.5 min-w-0"
+              >
+                <button
+                  type="button"
+                  data-testid="vault-filter-all"
+                  aria-pressed={vaultCategoryFilter === 'all' && !vaultReadyOnly}
+                  onClick={() => {
+                    setVaultCategoryFilter('all');
+                    setVaultReadyOnly(false);
+                  }}
+                  className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    vaultCategoryFilter === 'all' && !vaultReadyOnly
+                      ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
+                      : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
+                  }`}
+                >
+                  All Saved ({reels.length})
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="vault-filter-ready"
+                  aria-pressed={vaultReadyOnly}
+                  onClick={() => setVaultReadyOnly((prev) => !prev)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    vaultReadyOnly
+                      ? 'bg-[#113026] border-[#38B27A] text-[#6EE7B7] font-semibold'
+                      : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#38B27A]/60'
+                  }`}
+                >
+                  <span className="text-[#38B27A]">✦</span>
+                  <span>Ready to Adapt ({vaultReadyCount})</span>
+                </button>
+
+                {vaultCategories.map(({ category, count }) => {
+                  const isSelected = vaultCategoryFilter.toLowerCase() === category.toLowerCase();
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      data-testid={`vault-category-chip-${category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        setVaultCategoryFilter((prev) =>
+                          prev.toLowerCase() === category.toLowerCase() ? 'all' : category
+                        )
+                      }
+                      className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#123138] border-[#2BB3C0] text-[#E6FAFC] font-semibold'
+                          : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
+                      }`}
+                    >
+                      {category}{' '}
+                      <span className="font-mono text-[10px] opacity-75">({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            !isSearchActive && (
+              <div
+                data-testid="videoradar-format-filter-bar"
+                role="group"
+                aria-label="Filter by video format"
+                className="hidden md:flex items-center flex-wrap gap-1.5 pb-0.5 min-w-0"
+              >
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8D99A6] shrink-0 pr-1">
+                  <Film className="w-3 h-3 text-[#E89D3C]" />
+                  <span>Format</span>
+                </span>
+                <button
+                  type="button"
+                  data-testid="videoradar-format-all"
+                  aria-pressed={selectedFormat === 'all'}
+                  onClick={() => handleFormatChange('all')}
+                  className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
+                    selectedFormat === 'all'
+                      ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
+                      : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
+                  }`}
+                >
+                  All Formats
+                </button>
+                {VIDEO_RADAR_FORMATS.map((fmt) => {
+                  const isSelected = selectedFormat === fmt.id;
+                  return (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      data-testid={`videoradar-format-${fmt.id}`}
+                      aria-pressed={isSelected}
+                      title={fmt.description}
+                      onClick={() => handleFormatChange(fmt.id)}
+                      className={`px-2.5 py-1 rounded-[7px] border font-body text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-[120ms] cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
+                          : 'bg-[#13181E] border-[#222B35] text-[#A1A1AA] hover:text-[#F3F5F7] hover:border-[#3A4756]'
+                      }`}
+                    >
+                      {fmt.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            )
           )}
 
           {/* Instant 0-credit preview hint while typing a query (hidden once search results are active) */}
@@ -5664,6 +6069,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           isOpen={showFiltersPanel}
           liveSnapshot={liveFilterSnapshot}
           canonicalProfileNiche={canonicalProfileNiche}
+          effectiveTargetLanguage={effectiveTargetLanguage}
+          activeDnaNicheSubtitle={
+            radarScope === 'my_niche'
+              ? sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche) ||
+                'DNA-tailored creators & fresh breakout videos'
+              : 'Adjacent high-craft storytelling & creative peers outside your core niche'
+          }
           savedTopics={savedTopics}
           primaryNicheLabel={radarStatus?.nicheLabel || ''}
           displayedCreators={displayedCreators}
@@ -6019,6 +6431,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                         updatingTasteMap[toCanonicalVideoIdKey(reel.shortcode)]
                       )}
                       hideMoreLikeThis={activeTab === 'vault'}
+                      isVaultView={activeTab === 'vault'}
+                      isRetryingVaultAnalysis={Boolean(retryingVaultShortcodes[reel.shortcode])}
+                      onRetryVaultAnalysis={
+                        activeTab === 'vault' ? handleRetryVaultAnalysis : undefined
+                      }
                       onToggleMoreLikeThis={
                         activeTab === 'vault' ? undefined : handleCardToggleMoreLikeThis
                       }
@@ -6166,41 +6583,43 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         )}
       </main>
 
-      {/* Native HTML5 Video Player + Analyzer Modal */}
-      <ReelNativePlayerModal
-        reel={activeReel}
-        creator={activeReel ? creatorsByHandle.get(activeReel.creator_handle.toLowerCase()) || null : null}
-        isCreatorTracked={
-          activeReel ? trackedHandlesSet.has(activeReel.creator_handle.toLowerCase()) : false
-        }
-        onToggleTrackCreator={(handle) => void handleQuickToggleTrackCreator(handle)}
-        onClose={() => setActiveReel(null)}
-        onReelUpdated={handleReelUpdated}
-        onDissectIntoScript={onDissectReelIntoScript}
-        onSendToVideoAnalyzer={onSendReelToVideoAnalyzer}
-        onSendToBoardAgent={onSendReelToBoardAgent}
-        onAddReelToBoard={onAddReelToBoard}
-        onNavigatePrev={
-          activeReelIndex > 0 ? () => openReelModal(reels[activeReelIndex - 1]) : undefined
-        }
-        onNavigateNext={
-          activeReelIndex >= 0 && activeReelIndex < reels.length - 1
-            ? () => openReelModal(reels[activeReelIndex + 1])
-            : undefined
-        }
-        userId={userId}
-        isTrainedInBrain={Boolean(activeReel && trainedShortcodes[activeReel.shortcode])}
-        isTrainingBrain={Boolean(activeReel && trainingShortcodes[activeReel.shortcode])}
-        onTrainBrain={(targetReel) => handleTrainBrainFromReel(targetReel)}
-        isMoreLikeThis={Boolean(
-          activeReel && likedVideoIdsMap[toCanonicalVideoIdKey(activeReel.shortcode)]
-        )}
-        isUpdatingMoreLikeThis={Boolean(
-          activeReel && updatingTasteMap[toCanonicalVideoIdKey(activeReel.shortcode)]
-        )}
-        onToggleMoreLikeThis={(targetReel) => void handleToggleMoreLikeThis(targetReel)}
-        onShowToast={showToast}
-      />
+      {/* Native HTML5 Video Player + Analyzer Modal — lazy-mounted only when a Reel is opened */}
+      {activeReel && (
+        <Suspense fallback={null}>
+          <ReelNativePlayerModal
+            reel={activeReel}
+            creator={creatorsByHandle.get(activeReel.creator_handle.toLowerCase()) || null}
+            isCreatorTracked={trackedHandlesSet.has(activeReel.creator_handle.toLowerCase())}
+            onToggleTrackCreator={(handle) => void handleQuickToggleTrackCreator(handle)}
+            onClose={() => setActiveReel(null)}
+            onReelUpdated={handleReelUpdated}
+            onDissectIntoScript={onDissectReelIntoScript}
+            onSendToVideoAnalyzer={onSendReelToVideoAnalyzer}
+            onSendToBoardAgent={onSendReelToBoardAgent}
+            onAddReelToBoard={onAddReelToBoard}
+            onNavigatePrev={
+              activeReelIndex > 0 ? () => openReelModal(reels[activeReelIndex - 1]) : undefined
+            }
+            onNavigateNext={
+              activeReelIndex >= 0 && activeReelIndex < reels.length - 1
+                ? () => openReelModal(reels[activeReelIndex + 1])
+                : undefined
+            }
+            userId={userId}
+            isTrainedInBrain={Boolean(trainedShortcodes[activeReel.shortcode])}
+            isTrainingBrain={Boolean(trainingShortcodes[activeReel.shortcode])}
+            onTrainBrain={(targetReel) => handleTrainBrainFromReel(targetReel)}
+            isMoreLikeThis={Boolean(
+              likedVideoIdsMap[toCanonicalVideoIdKey(activeReel.shortcode)]
+            )}
+            isUpdatingMoreLikeThis={Boolean(
+              updatingTasteMap[toCanonicalVideoIdKey(activeReel.shortcode)]
+            )}
+            onToggleMoreLikeThis={(targetReel) => void handleToggleMoreLikeThis(targetReel)}
+            onShowToast={showToast}
+          />
+        </Suspense>
+      )}
 
       {/* New Topic / Scout Niche Modal */}
       {showScoutNicheModal && (

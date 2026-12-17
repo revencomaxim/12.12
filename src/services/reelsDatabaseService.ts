@@ -255,6 +255,17 @@ export interface GlobalReelRow {
   duration_sec?: number | null;
   vault_saved?: boolean;
   saved_from?: string | null;
+  analysis_status?: 'idle' | 'queued' | 'analyzing' | 'ready' | 'failed' | null;
+  analysis_error?: string | null;
+  analysis_started_at?: string | null;
+  analysis_completed_at?: string | null;
+  vault_category?: string | null;
+  vault_tags?: string[] | null;
+  dna_fingerprint?: string | null;
+  dna_adapt_prep_json?: Record<string, unknown> | null;
+  deep_analysis_json?: Record<string, unknown> | null;
+  deep_analysis_status?: 'idle' | 'queued' | 'analyzing' | 'ready' | 'failed' | null;
+  deep_analysis_updated_at?: string | null;
   updated_at?: string | null;
 }
 
@@ -5950,25 +5961,79 @@ export async function listUserTrackedHandles(
   );
 }
 
-export async function listUserVaultShortcodes(
+export interface UserVaultRecordMeta {
+  shortcode: string;
+  saved_from: string;
+  analysis_status?: 'idle' | 'queued' | 'analyzing' | 'ready' | 'failed' | null;
+  analysis_error?: string | null;
+  analysis_started_at?: string | null;
+  analysis_completed_at?: string | null;
+  vault_category?: string | null;
+  vault_tags?: string[] | null;
+  dna_fingerprint?: string | null;
+  dna_adapt_prep_json?: Record<string, unknown> | null;
+}
+
+export async function listUserVaultRecords(
   userId: string,
   deps?: ReelsServiceDependencies
-): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
+): Promise<Map<string, UserVaultRecordMeta>> {
+  const map = new Map<string, UserVaultRecordMeta>();
   if (!userId) return map;
   const supabase = requireSupabase(deps);
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('user_vault_reels')
-    .select('shortcode, saved_from')
+    .select(
+      'shortcode, saved_from, analysis_status, analysis_error, analysis_started_at, analysis_completed_at, vault_category, vault_tags, dna_fingerprint, dna_adapt_prep_json'
+    )
     .eq('user_id', userId);
+  if (error) {
+    // Graceful fallback if test mock or legacy schema only exposes basic columns
+    const fallback = await supabase
+      .from('user_vault_reels')
+      .select('shortcode, saved_from')
+      .eq('user_id', userId);
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
   if (error) {
     console.warn('[ReelsUserTables] user_vault_reels read skipped:', error.message);
     return map;
   }
-  for (const row of (data || []) as Array<{ shortcode?: string; saved_from?: string | null }>) {
-    if (row.shortcode) {
-      map.set(row.shortcode.trim(), row.saved_from || 'manual');
-    }
+  for (const row of (data || []) as Array<Record<string, unknown>>) {
+    const shortcode = typeof row.shortcode === 'string' ? row.shortcode.trim() : '';
+    if (!shortcode) continue;
+    map.set(shortcode, {
+      shortcode,
+      saved_from: typeof row.saved_from === 'string' && row.saved_from ? row.saved_from : 'manual',
+      analysis_status: (row.analysis_status as UserVaultRecordMeta['analysis_status']) ?? null,
+      analysis_error: typeof row.analysis_error === 'string' ? row.analysis_error : null,
+      analysis_started_at:
+        typeof row.analysis_started_at === 'string' ? row.analysis_started_at : null,
+      analysis_completed_at:
+        typeof row.analysis_completed_at === 'string' ? row.analysis_completed_at : null,
+      vault_category: typeof row.vault_category === 'string' ? row.vault_category : null,
+      vault_tags: Array.isArray(row.vault_tags)
+        ? row.vault_tags.map((t) => String(t || '').trim()).filter(Boolean)
+        : null,
+      dna_fingerprint: typeof row.dna_fingerprint === 'string' ? row.dna_fingerprint : null,
+      dna_adapt_prep_json:
+        row.dna_adapt_prep_json && typeof row.dna_adapt_prep_json === 'object'
+          ? (row.dna_adapt_prep_json as Record<string, unknown>)
+          : null,
+    });
+  }
+  return map;
+}
+
+export async function listUserVaultShortcodes(
+  userId: string,
+  deps?: ReelsServiceDependencies
+): Promise<Map<string, string>> {
+  const records = await listUserVaultRecords(userId, deps);
+  const map = new Map<string, string>();
+  for (const [sc, rec] of records.entries()) {
+    map.set(sc, rec.saved_from || 'manual');
   }
   return map;
 }
@@ -6040,7 +6105,11 @@ export async function saveUserVaultReel(
     savedFrom?: string;
   },
   deps?: ReelsServiceDependencies
-): Promise<{ reel: GlobalReelRow; saved: boolean }> {
+): Promise<{
+  reel: GlobalReelRow;
+  saved: boolean;
+  analysisStatus: 'idle' | 'queued' | 'analyzing' | 'ready' | 'failed';
+}> {
   const resolved =
     (params.url ? await resolveInstagramShortcode(params.url, deps) : null) ||
     (params.shortcode ? await resolveInstagramShortcode(params.shortcode, deps) : null);
@@ -6049,6 +6118,7 @@ export async function saveUserVaultReel(
   }
   const supabase = requireSupabase(deps);
   const shortcode = resolved.shortcode;
+  const nowIso = new Date((deps?.nowMs ?? Date.now)()).toISOString();
 
   const { data: existingRaw } = await supabase
     .from('global_reels')
@@ -6070,41 +6140,98 @@ export async function saveUserVaultReel(
     );
     reel = ingested.reel;
   } else {
-    // Best-effort lazy MP4 cache when saving to Vault
-    if (!reel.video_cached) {
-      try {
-        const ensured = await ensureReelVideoCached(shortcode, deps);
-        reel = ensured.reel;
-      } catch {
-        // Keep vault save even if MP4 caching cannot complete right now
-      }
-    }
+    // Non-blocking save: NEVER await slow MP4 mirroring inline on Save click.
+    // The background Vault Auto-Analysis worker handles R2 mirroring + dissection asynchronously.
     const [updated] = await safeMergeUpsertReels(supabase, [
       { shortcode, vault_saved: true },
     ]);
-    reel = updated;
+    reel = updated || reel;
   }
 
+  let analysisStatus: 'idle' | 'queued' | 'analyzing' | 'ready' | 'failed' = 'queued';
+  let existingVaultMeta: UserVaultRecordMeta | null = null;
+
   if (params.userId) {
+    try {
+      const { data: existingVaultRow } = await supabase
+        .from('user_vault_reels')
+        .select(
+          'shortcode, saved_from, analysis_status, vault_category, vault_tags, dna_fingerprint, dna_adapt_prep_json'
+        )
+        .eq('user_id', params.userId)
+        .eq('shortcode', shortcode)
+        .maybeSingle();
+      if (existingVaultRow && typeof existingVaultRow === 'object') {
+        const rec = existingVaultRow as Record<string, unknown>;
+        if (rec.analysis_status === 'ready' && rec.dna_adapt_prep_json) {
+          analysisStatus = 'ready';
+          existingVaultMeta = {
+            shortcode,
+            saved_from: params.savedFrom || 'manual',
+            analysis_status: 'ready',
+            vault_category: typeof rec.vault_category === 'string' ? rec.vault_category : null,
+            vault_tags: Array.isArray(rec.vault_tags)
+              ? rec.vault_tags.map((t) => String(t || '').trim()).filter(Boolean)
+              : null,
+            dna_fingerprint: typeof rec.dna_fingerprint === 'string' ? rec.dna_fingerprint : null,
+            dna_adapt_prep_json: rec.dna_adapt_prep_json as Record<string, unknown>,
+          };
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    const upsertPayload: Record<string, unknown> = {
+      user_id: params.userId,
+      shortcode,
+      saved_from: params.savedFrom || 'manual',
+    };
+    if (analysisStatus !== 'ready') {
+      upsertPayload.analysis_status = 'queued';
+      upsertPayload.analysis_error = null;
+      upsertPayload.analysis_started_at = nowIso;
+    }
+
     const { error } = await supabase
       .from('user_vault_reels')
-      .upsert(
-        {
-          user_id: params.userId,
-          shortcode,
-          saved_from: params.savedFrom || 'manual',
-        },
-        { onConflict: 'user_id,shortcode' }
-      );
+      .upsert(upsertPayload, { onConflict: 'user_id,shortcode' });
     if (error) {
-      console.warn('[ReelsUserTables] user_vault_reels upsert warning:', error.message);
+      // Fallback for test mocks or minimal schema
+      const { error: fallbackErr } = await supabase
+        .from('user_vault_reels')
+        .upsert(
+          {
+            user_id: params.userId,
+            shortcode,
+            saved_from: params.savedFrom || 'manual',
+          },
+          { onConflict: 'user_id,shortcode' }
+        );
+      if (fallbackErr) {
+        console.warn('[ReelsUserTables] user_vault_reels upsert warning:', fallbackErr.message);
+      }
     }
     invalidateForYouFeedCache({ userId: params.userId });
   }
 
   return {
-    reel: { ...reel, vault_saved: true, saved_from: params.savedFrom || 'manual' },
+    reel: {
+      ...reel,
+      vault_saved: true,
+      saved_from: params.savedFrom || 'manual',
+      analysis_status: analysisStatus,
+      ...(existingVaultMeta
+        ? {
+            vault_category: existingVaultMeta.vault_category,
+            vault_tags: existingVaultMeta.vault_tags,
+            dna_fingerprint: existingVaultMeta.dna_fingerprint,
+            dna_adapt_prep_json: existingVaultMeta.dna_adapt_prep_json,
+          }
+        : {}),
+    },
     saved: true,
+    analysisStatus,
   };
 }
 
@@ -8227,10 +8354,10 @@ export async function queryReelsFeed(
 
   // Resolve per-user Supabase tables on the server (never rely on huge client query strings)
   const userDbStart = performance.now();
-  const [userTrackedHandles, userVaultMap, userRadarProfile] = userId
+  const [userTrackedHandles, userVaultRecordsMap, userRadarProfile] = userId
     ? await Promise.all([
         listUserTrackedHandles(userId, deps),
-        listUserVaultShortcodes(userId, deps),
+        listUserVaultRecords(userId, deps),
         params.hasPreloadedRadarProfile
           ? Promise.resolve(params.preloadedRadarProfile ?? null)
           : getUserRadarProfile(userId, deps, {
@@ -8239,8 +8366,12 @@ export async function queryReelsFeed(
               expectedNicheSignature: resolvedNicheSignature || undefined,
             }),
       ])
-    : [[], new Map<string, string>(), null];
+    : [[], new Map<string, UserVaultRecordMeta>(), null];
   dbMs += performance.now() - userDbStart;
+  const userVaultMap = new Map<string, string>();
+  for (const [sc, rec] of userVaultRecordsMap.entries()) {
+    userVaultMap.set(sc, rec.saved_from || 'manual');
+  }
 
   const userTrackedSet = new Set(userTrackedHandles);
 
@@ -8590,6 +8721,7 @@ export async function queryReelsFeed(
     })
     .map((r) => {
       const inUserVault = userVaultMap.has(r.shortcode);
+      const vaultMeta = userVaultRecordsMap.get(r.shortcode) ?? null;
       const safeViews =
         typeof r.views === 'number' && Number.isFinite(r.views) && r.views >= 0 ? r.views : null;
       const computedEng = computeEngagementRate(
@@ -8611,7 +8743,19 @@ export async function queryReelsFeed(
         vault_saved: userId
           ? inUserVault || Boolean(r.vault_saved && vaultShortcodes.length === 0)
           : Boolean(r.vault_saved),
-        saved_from: userVaultMap.get(r.shortcode) ?? r.saved_from ?? null,
+        saved_from: vaultMeta?.saved_from ?? userVaultMap.get(r.shortcode) ?? r.saved_from ?? null,
+        ...(vaultMeta
+          ? {
+              analysis_status: vaultMeta.analysis_status ?? null,
+              analysis_error: vaultMeta.analysis_error ?? null,
+              analysis_started_at: vaultMeta.analysis_started_at ?? null,
+              analysis_completed_at: vaultMeta.analysis_completed_at ?? null,
+              vault_category: vaultMeta.vault_category ?? null,
+              vault_tags: vaultMeta.vault_tags ?? null,
+              dna_fingerprint: vaultMeta.dna_fingerprint ?? null,
+              dna_adapt_prep_json: vaultMeta.dna_adapt_prep_json ?? null,
+            }
+          : {}),
       };
     });
 

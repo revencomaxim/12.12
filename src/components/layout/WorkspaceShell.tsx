@@ -7,6 +7,7 @@ import {
   Dna,
   FileText,
   Kanban,
+  LayoutGrid,
   LogIn,
   LogOut,
   Plus,
@@ -19,18 +20,27 @@ import {
 } from 'lucide-react';
 import { LAYER_CLASS } from '../../utils/layerScale';
 import { formatHandle } from '../../utils/handleUtils';
-import { useLinkedAgentAssets } from '../../utils/ecosystemBus';
+import { useLinkedAgentAssets, type MobileOpenSheetId } from '../../utils/ecosystemBus';
 import { useScrollRevealHeader } from '../../hooks/useScrollRevealHeader';
 import {
   getDesktopStandaloneSectionLabel,
   getDesktopSubTabsForView,
   getMobileSubTabsForSection,
+  isSecondaryMobileHubDestination,
+  resolveCanonicalSurfaceKey,
   SECTION_TITLES,
   type WorkspaceSection,
   type WorkspaceSubTab,
   type WorkspaceSubTabMap,
+  type WorkspaceToolRegistryItem,
 } from './workspaceNavigation';
 import { FloatingNavDock } from './FloatingNavDock';
+import { MobileCommandHub } from './MobileCommandHub';
+import { MobileQuickCreateSheet } from './MobileQuickCreateSheet';
+import {
+  PersonalHelperMobileSheet,
+  type PersonalHelperPillProps,
+} from './PersonalHelperPill';
 import { SectionErrorBoundary } from '../ErrorBoundary';
 import {
   resolveActiveDockId,
@@ -51,12 +61,16 @@ export interface WorkspaceShellProps {
   /** Called when tapping active Discover while already near top to flush seen IDs and load fresh VideoRadar batch */
   onRequestFreshRadarReset?: () => void;
   discoverTrackedMode?: 'creators' | 'my-channel';
+  discoverSoundsMode?: 'library' | 'sfx-vault' | 'sound-lab';
   studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
   pipelineMode?: 'shoot-board' | 'timeline';
   isAdmin?: boolean;
   onOpenQuickNote: () => void;
   onOpenQuickIgStories?: () => void;
   onOpenImageNoteCapture?: () => void;
+  onOpenGuidedScript?: () => void;
+  onCreateNewBoard?: () => void;
+  onSelectHubTool?: (item: WorkspaceToolRegistryItem) => void;
   onToggleAiAgent: () => void;
   onOpenQuickJump?: () => void;
   aiAgentOpen: boolean;
@@ -81,6 +95,12 @@ export interface WorkspaceShellProps {
   reminderSlot?: React.ReactNode;
   /** Desktop-only (>= 768px) centered Named Personal AI Helper floating pill + Daily Brief popover */
   desktopHelperSlot?: React.ReactNode;
+  /** Shared Personal AI Helper props powering the mobile top-bar chip, Command Hub card & full Daily Brief sheet */
+  mobileHelperProps?: PersonalHelperPillProps | null;
+  /** Incrementing nonce from canonical navigateWorkspace() to auto-dismiss open mobile sheets on navigation */
+  mobileSheetDismissNonce?: number;
+  /** Reports currently open mobile shell sheet to liveSurfaceContext for Brain V2 awareness */
+  onActiveMobileSheetChange?: (sheet: MobileOpenSheetId) => void;
   banners?: React.ReactNode;
   /** Always-mounted VideoRadar feed slot kept alive via CSS visibility */
   videoRadarSlot: React.ReactNode;
@@ -110,12 +130,16 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   onBrandLogoClick,
   onRequestFreshRadarReset,
   discoverTrackedMode = 'creators',
+  discoverSoundsMode = 'library',
   studioScriptsMode = 'scripts',
   pipelineMode = 'shoot-board',
   isAdmin: isAdminProp,
   onOpenQuickNote,
   onOpenQuickIgStories,
   onOpenImageNoteCapture,
+  onOpenGuidedScript,
+  onCreateNewBoard,
+  onSelectHubTool,
   onToggleAiAgent,
   onOpenQuickJump,
   aiAgentOpen,
@@ -137,12 +161,18 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   dueReminderCount = 0,
   reminderSlot,
   desktopHelperSlot,
+  mobileHelperProps,
+  mobileSheetDismissNonce = 0,
+  onActiveMobileSheetChange,
   banners,
   videoRadarSlot,
   children,
 }) => {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [quickCreateMenuOpen, setQuickCreateMenuOpen] = useState(false);
+  const [mobileHubOpen, setMobileHubOpen] = useState(false);
+  const [mobileHelperSheetOpen, setMobileHelperSheetOpen] = useState(false);
+  const [mobileQuickCreateOpen, setMobileQuickCreateOpen] = useState(false);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLDivElement | null>(null);
@@ -151,6 +181,31 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   const mobileAccountMenuRef = useRef<HTMLDivElement | null>(null);
   const quickCreateMenuRef = useRef<HTMLDivElement | null>(null);
   const lastHeaderHeightRef = useRef<number>(64);
+
+  useEffect(() => {
+    if (mobileSheetDismissNonce <= 0) return;
+    setMobileHubOpen(false);
+    setMobileHelperSheetOpen(false);
+    setMobileQuickCreateOpen(false);
+    setAccountMenuOpen(false);
+  }, [mobileSheetDismissNonce]);
+
+  useEffect(() => {
+    if (!onActiveMobileSheetChange) return;
+    const activeSheet: MobileOpenSheetId = mobileHelperSheetOpen
+      ? 'personal-helper'
+      : mobileHubOpen
+        ? 'command-hub'
+        : mobileQuickCreateOpen
+          ? 'quick-create'
+          : null;
+    onActiveMobileSheetChange(activeSheet);
+  }, [
+    mobileHubOpen,
+    mobileHelperSheetOpen,
+    mobileQuickCreateOpen,
+    onActiveMobileSheetChange,
+  ]);
 
   const linkedAssetsCount = useLinkedAgentAssets().length;
   const resolvedIsAdmin = isAdminProp ?? isAdminUser(userEmail);
@@ -195,6 +250,46 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         pipelineMode,
       }),
     [activeSection, activeSubTabs, discoverTrackedMode, studioScriptsMode, pipelineMode]
+  );
+
+  const activeSurfaceKey = useMemo(
+    () =>
+      resolveCanonicalSurfaceKey({
+        activeSection,
+        activeSubTabs,
+        discoverTrackedMode,
+        discoverSoundsMode,
+        studioScriptsMode,
+        pipelineMode,
+      }),
+    [
+      activeSection,
+      activeSubTabs,
+      discoverTrackedMode,
+      discoverSoundsMode,
+      studioScriptsMode,
+      pipelineMode,
+    ]
+  );
+
+  const isSecondaryHubActive = useMemo(
+    () =>
+      isSecondaryMobileHubDestination({
+        activeSection,
+        activeSubTabs,
+        discoverTrackedMode,
+        discoverSoundsMode,
+        studioScriptsMode,
+        pipelineMode,
+      }),
+    [
+      activeSection,
+      activeSubTabs,
+      discoverTrackedMode,
+      discoverSoundsMode,
+      studioScriptsMode,
+      pipelineMode,
+    ]
   );
 
   const isVideoRadarVisible =
@@ -900,22 +995,22 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 : isVideoRadarVisible
                   ? 'relative max-md:snap-start'
                   : 'sticky top-0'
-            } ${!fullBleedDesktopCanvas ? 'md:hidden ' : ''}${LAYER_CLASS.APP_CHROME} shrink-0 bg-[#0B0D10]/95 backdrop-blur-md border-b border-white/[0.08] md:bg-transparent md:backdrop-blur-none md:border-b-0 md:pointer-events-none transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none will-change-transform translate-y-0 opacity-100 pointer-events-auto data-[header-hidden=true]:-translate-y-full data-[header-hidden=true]:opacity-0 data-[header-hidden=true]:pointer-events-none`}
+            } ${!fullBleedDesktopCanvas ? 'md:hidden ' : ''}${LAYER_CLASS.APP_CHROME} shrink-0 bg-[#0B0D10]/96 border-b border-white/[0.08] md:bg-transparent md:backdrop-blur-none md:border-b-0 md:pointer-events-none transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none will-change-transform translate-y-0 opacity-100 pointer-events-auto data-[header-hidden=true]:-translate-y-full data-[header-hidden=true]:opacity-0 data-[header-hidden=true]:pointer-events-none`}
           >
             {fullBleedDesktopCanvas ? desktopHeaderBar : null}
 
 
             {/* MOBILE 2-ROW TOP BAR (< 768px) */}
             <header className="md:hidden pt-[env(safe-area-inset-top,0px)]">
-              {/* Row 1: Clickable Brand Logo + Section Title | Search, + Note, AI Agent, Account */}
-              <div className="h-[52px] px-3 flex items-center justify-between gap-2 min-w-0">
+              {/* Row 1: Clickable Brand Logo + Section Title | Personal Helper Chip, + Quick Create, AI Agent, Account */}
+              <div className="min-h-[54px] px-2.5 flex items-center justify-between gap-1.5 min-w-0">
                 <button
                   type="button"
                   data-testid="mobile-brand-pill"
                   onClick={triggerBrandLogoReset}
                   aria-label="YouTuMax — Jump to top and load fresh VideoRadar"
                   title="YouTuMax — Load fresh VideoRadar"
-                  className="flex items-center gap-2 min-w-0 min-h-[38px] pr-1.5 rounded-lg text-left hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
+                  className="flex items-center gap-2 min-w-0 min-h-[44px] pr-1 rounded-lg text-left hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
                 >
                   <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.12] bg-[#0B0D10] shrink-0">
                     <svg
@@ -935,33 +1030,77 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       <circle cx="12" cy="12" r="2.2" fill="#F59E0B" stroke="none" />
                     </svg>
                   </div>
-                  <span className="text-sm font-semibold tracking-tight text-[#F8FAFC] truncate">
+                  <span className="text-[13.5px] font-semibold tracking-tight text-[#F8FAFC] truncate">
                     {sectionMeta.label}
                   </span>
                 </button>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  {onOpenQuickJump && (
+                  {mobileHelperProps ? (
+                    <button
+                      type="button"
+                      data-testid="mobile-personal-helper-chip"
+                      aria-label={`${mobileHelperProps.brief.helperName} Daily Brief`}
+                      aria-expanded={mobileHelperSheetOpen}
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        setMobileHubOpen(false);
+                        setMobileQuickCreateOpen(false);
+                        setAccountMenuOpen(false);
+                        setMobileHelperSheetOpen(true);
+                      }}
+                      className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                        mobileHelperSheetOpen
+                          ? 'bg-[#E89D3C]/20 border-[#E89D3C]/60 text-[#FBBF24]'
+                          : 'bg-[#11151B] border-white/[0.1] text-[#F3F5F7]'
+                      }`}
+                    >
+                      <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                        {mobileHelperProps.brief.hasUrgentPulse && (
+                          <span className="absolute inline-flex h-full w-full rounded-full bg-[#E89D3C]/60 animate-ping motion-reduce:hidden" />
+                        )}
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-[#E89D3C]" />
+                      </span>
+                      <span className="max-w-[74px] truncate">
+                        {mobileHelperProps.brief.helperName}
+                      </span>
+                      {mobileHelperProps.brief.badgeCount > 0 && (
+                        <span className="inline-flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-full bg-[#E89D3C]/20 border border-[#E89D3C]/40 font-mono text-[10px] font-semibold text-[#FBBF24]">
+                          {mobileHelperProps.brief.badgeCount}
+                        </span>
+                      )}
+                    </button>
+                  ) : onOpenQuickJump ? (
                     <button
                       type="button"
                       data-testid="mobile-search-btn"
                       onClick={onOpenQuickJump}
                       aria-label="Search workspace"
-                      className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg border border-white/[0.1] bg-[#0B0D10] text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer"
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border border-white/[0.1] bg-[#0B0D10] text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer"
                     >
                       <Search className="w-4 h-4 shrink-0" />
                     </button>
-                  )}
+                  ) : null}
 
                   <button
                     type="button"
-                    data-testid="mobile-quick-note-btn"
-                    onClick={onOpenQuickNote}
-                    aria-label="New Quick Note"
-                    className="inline-flex items-center justify-center gap-1 min-h-[40px] min-w-[40px] px-2 rounded-lg border border-white/[0.1] bg-[#0B0D10] text-xs font-medium text-[#F8FAFC] whitespace-nowrap cursor-pointer"
+                    data-testid="mobile-quick-create-btn"
+                    onClick={() => {
+                      setMobileHubOpen(false);
+                      setMobileHelperSheetOpen(false);
+                      setAccountMenuOpen(false);
+                      setMobileQuickCreateOpen(true);
+                    }}
+                    aria-label="Quick Create"
+                    aria-expanded={mobileQuickCreateOpen}
+                    aria-haspopup="dialog"
+                    className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border transition-colors cursor-pointer ${
+                      mobileQuickCreateOpen
+                        ? 'bg-[#E89D3C]/20 border-[#E89D3C]/55 text-[#FBBF24]'
+                        : 'border-white/[0.1] bg-[#0B0D10] text-[#F8FAFC]'
+                    }`}
                   >
-                    <Plus className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Note</span>
+                    <Plus className="w-4 h-4 text-[#E89D3C] shrink-0" />
                   </button>
 
                   {!hideAiAgentTrigger && (
@@ -971,14 +1110,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       onClick={onToggleAiAgent}
                       aria-label="Open AI Agent"
                       aria-pressed={aiAgentOpen}
-                      className={`inline-flex items-center justify-center gap-1 min-h-[40px] min-w-[40px] px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer ${
                         aiAgentOpen
-                          ? 'bg-[#F59E0B] text-[#0B0D10]'
+                          ? 'bg-[#E89D3C] text-[#0B0E11]'
                           : 'border border-amber-500/40 bg-amber-500/15 text-amber-300'
                       }`}
                     >
                       <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                      <span>AI Agent</span>
+                      <span>AI</span>
                       {linkedAssetsCount > 0 && (
                         <span className="font-mono text-[10px] tabular-nums">
                           {linkedAssetsCount}
@@ -995,7 +1134,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       aria-label="Account and Cloud Sync"
                       aria-expanded={accountMenuOpen}
                       aria-haspopup="menu"
-                      className={`relative inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg border bg-[#0B0D10] cursor-pointer ${
+                      className={`relative inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border bg-[#0B0D10] cursor-pointer ${
                         accountMenuOpen
                           ? 'border-white/[0.28] text-[#F8FAFC]'
                           : 'border-white/[0.1] text-[#D4D4D8]'
@@ -1008,7 +1147,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       )}
                       <span
                         aria-hidden="true"
-                        className={`absolute bottom-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#0B0D10] ${
+                        className={`absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-[#0B0D10] ${
                           pendingCloudSyncCount > 0
                             ? 'bg-[#F59E0B]'
                             : cloudSynced
@@ -1022,7 +1161,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       <div
                         role="menu"
                         data-testid="mobile-account-popover"
-                        className="absolute top-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl bg-[#111419]/95 backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.65)] p-3 text-left"
+                        className="absolute top-[calc(100%+8px)] right-0 z-50 w-64 rounded-2xl bg-[#10141A]/98 md:bg-[#111419]/95 md:backdrop-blur-xl border border-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.65)] p-3 text-left"
                       >
                         {renderAccountPopoverContent()}
                       </div>
@@ -1031,12 +1170,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 </div>
               </div>
 
-              {/* Row 2: Horizontally Scrollable Sub-Tab Pill Strip (tighter mobile padding so all 4 Vault tabs fit cleanly) */}
+              {/* Row 2: Horizontally Scrollable Sub-Tab Pill Strip (>= 44px thumb height) */}
               {currentSubTabs.length > 0 && (
                 <div
                   role="tablist"
                   aria-label={`${sectionMeta.label} sub-navigation`}
-                  className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto scrollbar-none px-3 pb-2.5 pt-0.5"
+                  className="flex items-center gap-1.5 overflow-x-auto scrollbar-none px-3 pb-2 pt-0.5"
                 >
                   {currentSubTabs.map((tab) => {
                     const isActive = currentSubTabId === tab.id;
@@ -1048,10 +1187,10 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                         aria-selected={isActive}
                         data-testid={`mobile-subtab-${activeSection}-${tab.id}`}
                         onClick={() => onSelectSubTab(activeSection, tab.id)}
-                        className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                        className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
                           isActive
-                            ? 'bg-[#F59E0B] border-[#F59E0B] text-[#0B0D10] font-semibold'
-                            : 'bg-[#0B0D10] border-white/[0.08] text-[#A1A1AA]'
+                            ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0E11] font-semibold'
+                            : 'bg-[#0B0E11] border-white/[0.08] text-[#A1A1AA]'
                         }`}
                       >
                         {tab.label}
@@ -1166,18 +1305,20 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       </div>
 
       {/* =========================================================
-          MOBILE FIXED BOTTOM NAVIGATION BAR (< 768px) — UNCHANGED
+          MOBILE OS 5-SLOT THUMB DOCK (< 768px)
+          Discover · Vault · Studio · Pipeline · Hub (⊞)
           ========================================================= */}
       <nav
         aria-label="Mobile workspace navigation"
         data-testid="workspace-mobile-bottom-nav"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#111419]/95 backdrop-blur-md border-t border-white/[0.08]"
-        style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}
+        className={`md:hidden fixed bottom-0 inset-x-0 ${LAYER_CLASS.APP_CHROME} bg-[#0E1217]/98 border-t border-white/[0.08]`}
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <div className="grid grid-cols-5 items-center pt-1.5 px-1">
+        <div className="grid grid-cols-5 items-center min-h-[56px] px-1">
           {PRIMARY_STEPS.map((item) => {
             const Icon = item.icon;
-            const isActive = activeSection === item.id;
+            const isActive =
+              !mobileHubOpen && !isSecondaryHubActive && activeSection === item.id;
             return (
               <button
                 key={item.id}
@@ -1185,14 +1326,17 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                 data-testid={`mobile-nav-${item.id}`}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
+                  setMobileHubOpen(false);
+                  setMobileHelperSheetOpen(false);
+                  setMobileQuickCreateOpen(false);
                   if (item.id === 'discover') {
                     handleDiscoverTabPress(true);
                   } else {
                     onSelectSection(item.id);
                   }
                 }}
-                className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-lg transition-colors cursor-pointer ${
-                  isActive ? 'text-[#F59E0B]' : 'text-[#A1A1AA]'
+                className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[44px] rounded-xl transition-colors cursor-pointer ${
+                  isActive ? 'text-[#E89D3C]' : 'text-[#94A3B8]'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -1205,20 +1349,96 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
           <button
             type="button"
-            data-testid="mobile-nav-dna"
-            aria-current={activeSection === 'dna' ? 'page' : undefined}
-            onClick={() => onSelectSection('dna')}
-            className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] rounded-lg transition-colors cursor-pointer ${
-              activeSection === 'dna' ? 'text-[#F59E0B]' : 'text-[#A1A1AA]'
+            data-testid="mobile-nav-hub"
+            aria-label="Open Command Hub"
+            aria-current={isSecondaryHubActive ? 'page' : undefined}
+            aria-expanded={mobileHubOpen}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setMobileHelperSheetOpen(false);
+              setMobileQuickCreateOpen(false);
+              setAccountMenuOpen(false);
+              setMobileHubOpen((open) => !open);
+            }}
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[44px] rounded-xl transition-colors cursor-pointer ${
+              mobileHubOpen || isSecondaryHubActive
+                ? 'text-[#E89D3C]'
+                : 'text-[#94A3B8]'
             }`}
           >
-            <Dna className="w-5 h-5" />
+            <LayoutGrid className="w-5 h-5" />
             <span className="text-[10px] font-medium tracking-tight leading-none whitespace-nowrap">
-              DNA
+              Hub
             </span>
+            {isSecondaryHubActive && !mobileHubOpen && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 right-1/2 translate-x-3 w-1.5 h-1.5 rounded-full bg-[#E89D3C]"
+              />
+            )}
           </button>
         </div>
       </nav>
+
+      {/* Mobile OS Slide-Up Command Hub (strictly unmounted when closed) */}
+      <MobileCommandHub
+        open={mobileHubOpen}
+        onClose={() => setMobileHubOpen(false)}
+        activeSurfaceKey={activeSurfaceKey}
+        onSelectTool={(item) => {
+          setMobileHubOpen(false);
+          if (item.actionType === 'open-settings') {
+            onOpenSettings?.();
+            return;
+          }
+          if (onSelectHubTool) {
+            onSelectHubTool(item);
+          } else {
+            onSelectSubTab(item.section, item.subTab);
+          }
+        }}
+        helperBrief={mobileHelperProps?.brief ?? null}
+        onOpenDailyBrief={
+          mobileHelperProps
+            ? () => {
+                setMobileHubOpen(false);
+                setMobileHelperSheetOpen(true);
+              }
+            : undefined
+        }
+        onAskHelper={
+          mobileHelperProps
+            ? () => {
+                setMobileHubOpen(false);
+                mobileHelperProps.onAskHelper(mobileHelperProps.brief);
+              }
+            : undefined
+        }
+        onQuickNote={onOpenQuickNote}
+        onQuickPhotoNote={onOpenImageNoteCapture}
+        onQuickIgStories={onOpenQuickIgStories}
+        onQuickGuidedScript={onOpenGuidedScript}
+      />
+
+      {/* Mobile OS Full Daily Brief Sheet (strictly unmounted when closed) */}
+      {mobileHelperProps && (
+        <PersonalHelperMobileSheet
+          {...mobileHelperProps}
+          open={mobileHelperSheetOpen}
+          onClose={() => setMobileHelperSheetOpen(false)}
+        />
+      )}
+
+      {/* Mobile OS + Quick-Create Sheet (strictly unmounted when closed) */}
+      <MobileQuickCreateSheet
+        open={mobileQuickCreateOpen}
+        onClose={() => setMobileQuickCreateOpen(false)}
+        onOpenQuickNote={onOpenQuickNote}
+        onOpenImageNoteCapture={onOpenImageNoteCapture}
+        onOpenQuickIgStories={onOpenQuickIgStories}
+        onOpenGuidedScript={onOpenGuidedScript}
+        onCreateNewBoard={onCreateNewBoard}
+      />
     </div>
   );
 };

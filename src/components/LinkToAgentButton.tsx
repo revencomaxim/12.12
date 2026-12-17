@@ -45,17 +45,25 @@ export const LinkToAgentButton: React.FC<LinkToAgentButtonProps> = ({
         aria-pressed={isLinked}
         aria-label={isLinked ? `Unlink ${asset.title} from AI Agent` : `Link ${asset.title} to AI Agent`}
         title={isLinked ? 'Linked to AI Agent (click to unlink)' : 'Link to AI Agent'}
-        className={`inline-flex items-center justify-center w-7 h-7 rounded-[6px] border transition-colors duration-[120ms] cursor-pointer shrink-0 ${
+        className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 md:rounded-[6px] md:border transition-colors duration-[120ms] cursor-pointer shrink-0 ${
           isLinked
-            ? 'bg-[#123138] border-[#E89D3C]/70 text-[#E89D3C]'
-            : 'bg-[#0B0E11]/85 border-[#222B35] text-[#D6DEE6] hover:border-[#E89D3C] hover:text-[#E89D3C]'
+            ? 'md:bg-[#123138] md:border-[#E89D3C]/70 text-[#E89D3C]'
+            : 'md:bg-[#0B0E11]/85 md:border-[#222B35] text-[#D6DEE6] md:hover:border-[#E89D3C] md:hover:text-[#E89D3C]'
         } ${className}`}
       >
-        {isLinked ? (
-          <Check className="w-3.5 h-3.5 text-[#38B27A]" />
-        ) : (
-          <Link2 className="w-3.5 h-3.5" />
-        )}
+        <span
+          className={`inline-flex items-center justify-center w-8 h-8 md:w-auto md:h-auto rounded-[8px] md:rounded-none border md:border-0 transition-colors duration-[120ms] ${
+            isLinked
+              ? 'bg-[#123138]/95 border-[#E89D3C]/70 md:bg-transparent'
+              : 'bg-[#0B0E11]/85 border-[#222B35] md:bg-transparent'
+          }`}
+        >
+          {isLinked ? (
+            <Check className="w-3.5 h-3.5 text-[#38B27A]" />
+          ) : (
+            <Link2 className="w-3.5 h-3.5" />
+          )}
+        </span>
       </button>
     );
   }

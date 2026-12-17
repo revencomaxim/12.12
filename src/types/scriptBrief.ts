@@ -1,3 +1,9 @@
+import type {
+  ReelDeepAnalysisJson,
+  VaultAnalysisStatus,
+  VaultDnaAdaptPrepJson,
+} from './reelsFeed.ts';
+
 export type ScriptBriefMode = 'adapt_reference' | 'from_scratch';
 
 export type BriefDurationSec = 20 | 35 | 45 | 60 | 90;
@@ -73,6 +79,12 @@ export interface BriefReferenceReelInput {
   videoUrl?: string;
   thumbnailUrl?: string;
   aiBreakdown?: unknown;
+  analysisStatus?: VaultAnalysisStatus | null;
+  vaultCategory?: string | null;
+  vaultTags?: string[] | null;
+  dnaFingerprint?: string | null;
+  dnaAdaptPrep?: VaultDnaAdaptPrepJson | null;
+  deepAnalysis?: ReelDeepAnalysisJson | null;
 }
 
 export interface ReferenceHookBlueprint {

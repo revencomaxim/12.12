@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ObsidianSelect } from './ObsidianSelect';
+import { OverlayPortal } from './OverlayPortal';
+import { LAYER_CLASS } from '../utils/layerScale';
 import type { AuthUser as User } from '../types/auth';
 import {
   Activity,
@@ -730,13 +731,13 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
       data-testid="profile-voice-dna-view"
       className="relative w-full max-w-[1180px] mx-auto px-4 sm:px-6 md:pl-36 md:pr-8 py-6 md:py-8 space-y-6"
     >
-      {/* Subtle Obsidian ambient glow behind main header */}
-      <div className="pointer-events-none fixed inset-x-0 top-12 flex justify-center overflow-hidden opacity-35 -z-10">
+      {/* Subtle Obsidian ambient glow behind main header (desktop only to prevent mobile scroll compositing lag) */}
+      <div className="pointer-events-none hidden md:flex fixed inset-x-0 top-12 justify-center overflow-hidden opacity-35 -z-10">
         <div className="h-56 w-[42rem] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(245,158,11,0.14)_0%,rgba(34,211,238,0.08)_45%,transparent_72%)] blur-3xl" />
       </div>
 
       {/* Floating-Glass Header + Multi-Profile Switcher Bar */}
-      <header className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.45)] space-y-5">
+      <header className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.45)] space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-amber-400 whitespace-nowrap">
@@ -755,7 +756,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <button
               type="button"
               onClick={onOpenDmInbox}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-cyan-400/40 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-cyan-400/40 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
             >
               <Inbox className="w-3.5 h-3.5 text-cyan-400" />
               <span>DM Inbox</span>
@@ -763,7 +764,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             <button
               type="button"
               onClick={onStartTour}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-amber-400/40 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-amber-400/40 text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
             >
               <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
               <span>Replay Tour</span>
@@ -772,7 +773,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               type="button"
               data-testid="profile-open-full-settings-btn"
               onClick={onOpenFullSettings}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-xs font-medium text-[#E2E8F0] transition-colors cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5 text-[#94A3B8]" />
               <span>Studio Settings</span>
@@ -782,7 +783,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               data-testid="save-brand-dna-btn"
               disabled={isSaving}
               onClick={() => void handleSaveAll()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-[#090B0E] text-xs font-semibold shadow-[0_0_24px_rgba(245,158,11,0.3)] active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-400 text-[#090B0E] text-xs font-semibold shadow-[0_0_24px_rgba(245,158,11,0.3)] active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
             >
               {isSaving ? (
                 <>
@@ -822,7 +823,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   type="button"
                   data-testid={`profile-switch-pill-${profile.id}`}
                   onClick={() => onSwitchProfile && void onSwitchProfile(profile.id)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                     isSelected
                       ? 'bg-amber-500/18 border border-amber-400/50 text-amber-200 shadow-[0_0_18px_rgba(245,158,11,0.16)]'
                       : 'bg-white/[0.03] border border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-white/[0.18]'
@@ -844,16 +845,16 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2 md:gap-1.5">
             {onCreateProfile && (
               <button
                 ref={createProfileBtnRef}
                 type="button"
                 data-testid="profile-create-btn"
                 onClick={() => setNewProfileModalOpen((v) => !v)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-cyan-500/12 border border-cyan-400/30 hover:border-cyan-400/60 text-[11px] font-medium text-cyan-200 cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 rounded-full bg-cyan-500/12 border border-cyan-400/30 hover:border-cyan-400/60 text-xs md:text-[11px] font-medium text-cyan-200 cursor-pointer transition-colors"
               >
-                <Plus className="w-3 h-3" />
+                <Plus className="w-3.5 h-3.5 md:w-3 md:h-3" />
                 <span>New Profile</span>
               </button>
             )}
@@ -862,9 +863,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 type="button"
                 data-testid="profile-duplicate-btn"
                 onClick={() => void onDuplicateProfile(draft.id)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-[11px] text-[#CBD5E1] cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-xs md:text-[11px] text-[#CBD5E1] cursor-pointer transition-colors"
               >
-                <Copy className="w-3 h-3" />
+                <Copy className="w-3.5 h-3.5 md:w-3 md:h-3" />
                 <span>Duplicate</span>
               </button>
             )}
@@ -876,9 +877,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                   setRenameDraft(draft.name);
                   setIsRenamingProfile((v) => !v);
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-[11px] text-[#CBD5E1] cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] hover:border-white/[0.2] text-xs md:text-[11px] text-[#CBD5E1] cursor-pointer transition-colors"
               >
-                <Edit3 className="w-3 h-3" />
+                <Edit3 className="w-3.5 h-3.5 md:w-3 md:h-3" />
                 <span>Rename</span>
               </button>
             )}
@@ -887,9 +888,9 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 type="button"
                 data-testid="profile-delete-btn"
                 onClick={() => setConfirmDeleteOpen((v) => !v)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/25 hover:border-red-400/60 text-[11px] text-red-300 cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-1.5 rounded-full bg-red-500/10 border border-red-500/25 hover:border-red-400/60 text-xs md:text-[11px] text-red-300 cursor-pointer transition-colors"
               >
-                <Trash2 className="w-3 h-3" />
+                <Trash2 className="w-3.5 h-3.5 md:w-3 md:h-3" />
                 <span>Delete</span>
               </button>
             )}
@@ -897,99 +898,100 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
         </div>
 
         {/* Portaled Accessible Create Profile Modal */}
-        {newProfileModalOpen &&
-          (() => {
-            const modalNode = (
+        {newProfileModalOpen && (
+          <OverlayPortal
+            tier="MODAL_DIALOG"
+            overlayId="profile-create-modal"
+            onForceClose={closeNewProfileModal}
+            lockScroll
+          >
+            <div
+              className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm`}
+              onClick={closeNewProfileModal}
+            >
               <div
-                className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-                onClick={closeNewProfileModal}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Create Creator Profile"
+                data-testid="profile-create-modal"
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md rounded-2xl bg-[#0D1016] border border-cyan-400/35 p-5 shadow-2xl space-y-4"
               >
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Create Creator Profile"
-                  data-testid="profile-create-modal"
-                  onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-md rounded-2xl bg-[#0D1016] border border-cyan-400/35 p-5 shadow-2xl space-y-4"
+                <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-cyan-300">
+                      Creator DNA
+                    </span>
+                    <h3 className="text-sm font-semibold text-[#F8FAFC] mt-0.5">
+                      Create New Creator Profile
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close new profile modal"
+                    onClick={closeNewProfileModal}
+                    className="inline-flex items-center justify-center min-h-[38px] min-w-[38px] rounded-lg bg-white/[0.05] text-[#94A3B8] hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={(e) => void handleCreateNewProfile(e)}
+                  className="space-y-3"
                 >
-                  <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
-                    <div>
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-cyan-300">
-                        Creator DNA
-                      </span>
-                      <h3 className="text-sm font-semibold text-[#F8FAFC] mt-0.5">
-                        Create New Creator Profile
-                      </h3>
-                    </div>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] text-[#94A3B8]">Profile Name *</span>
+                    <input
+                      autoFocus
+                      type="text"
+                      required
+                      value={newProfileName}
+                      onChange={(e) => setNewProfileName(e.target.value)}
+                      placeholder="e.g. Client Lab or Fitness"
+                      className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] text-[#94A3B8]">Instagram Handle</span>
+                    <input
+                      type="text"
+                      value={newProfileHandle}
+                      onChange={(e) => setNewProfileHandle(e.target.value)}
+                      placeholder="@newhandle"
+                      className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] text-[#94A3B8]">Primary Niche</span>
+                    <input
+                      type="text"
+                      value={newProfileNiche}
+                      onChange={(e) => setNewProfileNiche(e.target.value)}
+                      placeholder="e.g. SaaS Product Growth"
+                      className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
+                    />
+                  </label>
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.08]">
                     <button
                       type="button"
-                      aria-label="Close new profile modal"
                       onClick={closeNewProfileModal}
-                      className="p-1.5 rounded-lg bg-white/[0.05] text-[#94A3B8] hover:text-white cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl border border-white/[0.08] text-xs text-[#94A3B8] hover:text-white cursor-pointer"
                     >
-                      <X className="w-4 h-4" />
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl bg-cyan-400 text-[#090B0E] text-xs font-semibold cursor-pointer hover:bg-cyan-300"
+                    >
+                      Create Profile
                     </button>
                   </div>
-
-                  <form
-                    onSubmit={(e) => void handleCreateNewProfile(e)}
-                    className="space-y-3"
-                  >
-                    <label className="block space-y-1">
-                      <span className="text-[11px] text-[#94A3B8]">Profile Name *</span>
-                      <input
-                        autoFocus
-                        type="text"
-                        required
-                        value={newProfileName}
-                        onChange={(e) => setNewProfileName(e.target.value)}
-                        placeholder="e.g. Client Lab or Fitness"
-                        className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
-                      />
-                    </label>
-                    <label className="block space-y-1">
-                      <span className="text-[11px] text-[#94A3B8]">Instagram Handle</span>
-                      <input
-                        type="text"
-                        value={newProfileHandle}
-                        onChange={(e) => setNewProfileHandle(e.target.value)}
-                        placeholder="@newhandle"
-                        className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
-                      />
-                    </label>
-                    <label className="block space-y-1">
-                      <span className="text-[11px] text-[#94A3B8]">Primary Niche</span>
-                      <input
-                        type="text"
-                        value={newProfileNiche}
-                        onChange={(e) => setNewProfileNiche(e.target.value)}
-                        placeholder="e.g. SaaS Product Growth"
-                        className="w-full rounded-xl bg-[#11161F] border border-white/[0.1] px-3 py-2 text-xs text-[#F8FAFC] focus:border-cyan-400 focus:outline-none"
-                      />
-                    </label>
-                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.08]">
-                      <button
-                        type="button"
-                        onClick={closeNewProfileModal}
-                        className="px-3.5 py-2 rounded-xl border border-white/[0.08] text-xs text-[#94A3B8] hover:text-white cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        className="px-4 py-2 rounded-xl bg-cyan-400 text-[#090B0E] text-xs font-semibold cursor-pointer hover:bg-cyan-300"
-                      >
-                        Create Profile
-                      </button>
-                    </div>
-                  </form>
-                </div>
+                </form>
               </div>
-            );
-            return typeof document !== 'undefined'
-              ? createPortal(modalNode, document.body)
-              : modalNode;
-          })()}
+            </div>
+          </OverlayPortal>
+        )}
 
         {isRenamingProfile && (
           <form
@@ -1069,7 +1071,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
                 type="button"
                 data-testid={`dna-subpill-${tab.id}`}
                 onClick={() => setActiveSubTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-none cursor-pointer ${
+                className={`inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2 rounded-full text-xs font-medium transition-none cursor-pointer ${
                   active
                     ? 'bg-amber-500 text-[#090B0E] font-semibold shadow-[0_0_20px_rgba(245,158,11,0.32)]'
                     : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.04]'
@@ -1091,7 +1093,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           {/* Core Brand Identity + Output Language */}
           <section
             data-testid="profile-brand-identity-section"
-            className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-5"
+            className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-5"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/[0.06]">
               <div className="flex items-center gap-2.5">
@@ -1547,7 +1549,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           {/* Taboo Words + Saved CTAs Library (2 columns on desktop) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Taboo Words */}
-            <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
+            <section className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-semibold text-[#F8FAFC]">
                   Taboo Words / Never-Say List
@@ -1630,7 +1632,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             </section>
 
             {/* Saved CTAs Library */}
-            <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
+            <section className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-semibold text-[#F8FAFC]">Saved CTAs Library</h3>
                 <p className="text-xs text-[#94A3B8] mt-0.5">
@@ -1748,7 +1750,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           </div>
 
           {/* VideoRadar Calibration Card */}
-          <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
+          <section className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-mono uppercase tracking-wider text-amber-400">
@@ -1832,7 +1834,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
             return (
               <section
                 data-testid="dna-learned-preferences-section"
-                className="hidden md:block rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-4"
+                className="hidden md:block rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-4"
               >
                 <div className="flex items-start justify-between gap-4 pb-3 border-b border-white/[0.06]">
                   <div className="flex items-center gap-2.5">
@@ -1977,7 +1979,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           })()}
 
           {/* Voice DNA & Creator Memory */}
-          <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6">
+          <section className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 md:p-6">
             <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-white/[0.06]">
               <Mic className="w-4 h-4 text-amber-400" />
               <h2 className="text-sm font-semibold text-[#F8FAFC]">
@@ -2001,7 +2003,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
       {activeSubTab === 'gear-format' && (
         <section
           data-testid="dna-panel-gear-format"
-          className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-6"
+          className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-6"
         >
           <div className="flex items-center gap-2.5 pb-4 border-b border-white/[0.06]">
             <div className="w-8 h-8 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
@@ -2243,7 +2245,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           data-testid="dna-panel-visual-kit"
           className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
         >
-          <section className="lg:col-span-7 rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-5">
+          <section className="lg:col-span-7 rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-5">
             <div className="flex items-center gap-2.5 pb-4 border-b border-white/[0.06]">
               <div className="w-8 h-8 rounded-2xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center">
                 <Layers className="w-4 h-4 text-cyan-400" />
@@ -2465,7 +2467,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
       {activeSubTab === 'channels-rhythm' && (
         <section
           data-testid="dna-panel-channels-rhythm"
-          className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-6"
+          className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-6"
         >
           <div className="flex items-center gap-2.5 pb-4 border-b border-white/[0.06]">
             <div className="w-8 h-8 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center">
@@ -2698,7 +2700,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           ============================================================ */}
       {activeSubTab === 'ai-workspace' && (
         <div data-testid="dna-panel-ai-workspace" className="space-y-5">
-          <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-6">
+          <section className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 md:p-6 space-y-6">
             <div className="flex items-center gap-2.5 pb-4 border-b border-white/[0.06]">
               <div className="w-8 h-8 rounded-2xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center">
                 <Bot className="w-4 h-4 text-cyan-400" />
@@ -3207,7 +3209,7 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
           </section>
 
           {/* Account & Session Card (with strictly gated Admin-only System Status button) */}
-          <section className="rounded-3xl bg-[#0D1117]/88 backdrop-blur-xl border border-white/[0.08] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <section className="rounded-3xl bg-[#10141A]/95 md:bg-[#0D1117]/88 md:backdrop-blur-xl border border-white/[0.08] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
                 Account &amp; Sync Session

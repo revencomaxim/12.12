@@ -74,6 +74,15 @@ import {
   buildAvoidRecentAngles,
   recordShownSparkAngles,
 } from '../utils/sparkHistoryUtils';
+import {
+  buildInstantHydratedBriefFromVaultPrep,
+  computeCreatorDnaFingerprint,
+  normalizeVaultAnalysisStatus,
+} from '../utils/vaultAnalysisUtils';
+import type {
+  ReelDeepAnalysisJson,
+  VaultDnaAdaptPrepJson,
+} from '../types/reelsFeed';
 
 export interface ScriptBriefInterviewModalProps {
   isOpen: boolean;
@@ -244,6 +253,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateStageIndex, setGenerateStageIndex] = useState<0 | 1>(0);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  const [vaultWhyItFits, setVaultWhyItFits] = useState<string | null>(null);
+  const [isVaultInstantHydrated, setIsVaultInstantHydrated] = useState(false);
+  const [isVaultDnaStale, setIsVaultDnaStale] = useState(false);
+  const [isRefreshingVaultDna, setIsRefreshingVaultDna] = useState(false);
+  const [isAwaitingVaultBackground, setIsAwaitingVaultBackground] = useState(false);
 
   const questionsAbortRef = useRef<AbortController | null>(null);
   const sparksAbortRef = useRef<AbortController | null>(null);
@@ -255,6 +269,12 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const sparksCacheRef = useRef<
     Map<string, { hooks: string[]; angleSuggestions: string[]; latencyMs?: number }>
   >(new Map());
+  const vaultPrehydratedSparksRef = useRef<{
+    ideaSparks: Set<string>;
+    hookSparks: string[];
+    angleSparks: string[];
+    storyAngleKey: StoryAngleKey;
+  } | null>(null);
   const lastSparksKeyRef = useRef('');
   const shownTab2SparksRef = useRef<Set<string>>(new Set());
   const activeSessionKeyRef = useRef('');
@@ -583,6 +603,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       isGeneratingRef.current = false;
       angleManuallySwappedRef.current = false;
       sparksCacheRef.current.clear();
+      vaultPrehydratedSparksRef.current = null;
       lastSparksKeyRef.current = '';
       shownTab2SparksRef.current.clear();
       setIsLoadingQuestions(false);
@@ -592,6 +613,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setTab2SparksError(null);
       setIdeaLockedHooks([]);
       setIdeaLockedAngleSuggestions([]);
+      setVaultWhyItFits(null);
+      setIsVaultInstantHydrated(false);
+      setIsVaultDnaStale(false);
+      setIsRefreshingVaultDna(false);
+      setIsAwaitingVaultBackground(false);
       setSwapAngleMenuOpen(false);
       setIsGenerating(false);
       setGenerateError(null);
@@ -614,6 +640,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     activeSessionKeyRef.current = sessionKey;
     durationTouchedRef.current = false;
     sparksCacheRef.current.clear();
+    vaultPrehydratedSparksRef.current = null;
     lastSparksKeyRef.current = '';
     shownTab2SparksRef.current.clear();
 
@@ -625,6 +652,119 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       referenceReel: activeRefReel,
       initialBrief: activeInitBrief,
     });
+
+    const liveDnaPayload = resolveLiveCreatorDnaPayload();
+    const currentDnaFingerprint = computeCreatorDnaFingerprint(liveDnaPayload);
+
+    const buildLocalDnaSnapshot = (): BriefDnaSnapshot | null => {
+      const primaryNiche = String(liveDnaPayload.primaryNiche || '').trim();
+      if (!primaryNiche) return null;
+      return {
+        primaryNiche,
+        secondaryNiches: Array.isArray(liveDnaPayload.secondaryNiches)
+          ? (liveDnaPayload.secondaryNiches as string[]).slice(0, 4)
+          : [],
+        voiceSummary: String(liveDnaPayload.toneOfVoice || liveDnaPayload.voiceSummary || '').trim(),
+        gearSummary: String(liveDnaPayload.gearFormat || '').trim(),
+        language: String(liveDnaPayload.contentOutputLanguage || 'English').trim() || 'English',
+        activeRulesCount: Array.isArray(liveDnaPayload.styleRules)
+          ? (liveDnaPayload.styleRules as unknown[]).length
+          : 0,
+        tabooWordsCount: Array.isArray(liveDnaPayload.tabooWords)
+          ? (liveDnaPayload.tabooWords as unknown[]).length
+          : 0,
+      };
+    };
+
+    const applyVaultInstantHydration = (
+      hydrated: NonNullable<ReturnType<typeof buildInstantHydratedBriefFromVaultPrep>>
+    ) => {
+      angleManuallySwappedRef.current = true;
+      const mergedAnswers = {
+        ...initialState.answers,
+        shoot_style: initialState.answers.shoot_style || hydrated.shootStyle,
+        video_goal: initialState.answers.video_goal || hydrated.videoGoal,
+      };
+      const initialAngleText =
+        initialState.storyAngleAnswer || initialState.answers.personal_proof || '';
+
+      setAnswers(mergedAnswers);
+      setTargetDurationSec(hydrated.targetDurationSec);
+      setShootStyle(mergedAnswers.shoot_style || hydrated.shootStyle);
+      setStoryAngleKey(hydrated.storyAngleKey);
+      setAngleDrafts({
+        turning_point: hydrated.storyAngleKey === 'turning_point' ? initialAngleText : '',
+        visual_proof: hydrated.storyAngleKey === 'visual_proof' ? initialAngleText : '',
+        friction_mistake: hydrated.storyAngleKey === 'friction_mistake' ? initialAngleText : '',
+        debatable_take: hydrated.storyAngleKey === 'debatable_take' ? initialAngleText : '',
+      });
+      setSwapAngleMenuOpen(false);
+      setIdeaLockedHooks(hydrated.hookSparks);
+      setIdeaLockedAngleSuggestions(hydrated.angleSparks);
+      setIsLoadingTab2Sparks(false);
+      setIsRefreshingTab2Sparks(false);
+      setTab2SparksError(null);
+      setEndingStyle(hydrated.endingStyle);
+      setDeliveryTone(hydrated.deliveryTone);
+      setFootageReality(hydrated.footageReality);
+      setMustIncludeLine(initialState.mustIncludeLine || '');
+      setReferenceBlueprint(hydrated.referenceBlueprint || initialState.referenceBlueprint);
+      setHookSelectionMode(initialState.hookSelectionMode);
+      setSelectedHookBankItem(initialState.selectedHookBankItem);
+      setDynamicQuestions(
+        hydrated.dynamicQuestions.length > 0
+          ? hydrated.dynamicQuestions
+          : initialState.dynamicQuestions
+      );
+      setDynamicAnswers(initialState.dynamicAnswers);
+      setShowBlueprintInspector(false);
+      setShowDnaPopover(false);
+      setActiveTab('idea');
+      setExpandedSparkGroups({});
+      setExpandedWhyIds({});
+      setShowCustomShootInput(false);
+      setShowCustomGoalInput(false);
+      setHookBankOpen(false);
+      setDnaSnapshot(buildLocalDnaSnapshot());
+      setQuestions(hydrated.questions);
+      setQuestionsError(null);
+      setGenerateError(null);
+      setIsGenerating(false);
+      setGenerateStageIndex(0);
+      setIsLoadingQuestions(false);
+      setIsAwaitingVaultBackground(false);
+      setVaultWhyItFits(hydrated.whyItFitsYourDna);
+      setIsVaultInstantHydrated(true);
+      setIsVaultDnaStale(hydrated.isDnaStale);
+
+      const subjectQ = hydrated.questions.find((q) => q.id === 'subject');
+      vaultPrehydratedSparksRef.current = {
+        ideaSparks: new Set(
+          (subjectQ?.quickOptions || []).map((s) => s.trim().toLowerCase()).filter(Boolean)
+        ),
+        hookSparks: hydrated.hookSparks,
+        angleSparks: hydrated.angleSparks,
+        storyAngleKey: hydrated.storyAngleKey,
+      };
+    };
+
+    // ZERO-WAIT 0ms FAST PATH: Vault Reel already has ready Layer 1 + Layer 2 pre-analysis!
+    const instantVaultHydration =
+      mode === 'adapt_reference' && !activeInitBrief
+        ? buildInstantHydratedBriefFromVaultPrep({
+            referenceReel: activeRefReel,
+            currentDnaFingerprint,
+          })
+        : null;
+
+    if (instantVaultHydration && instantVaultHydration.canHydrateInstantly) {
+      applyVaultInstantHydration(instantVaultHydration);
+      return () => {
+        questionsAbortRef.current?.abort();
+        sparksAbortRef.current?.abort();
+      };
+    }
+
     const defaultAngle =
       initialState.storyAngleKey ||
       resolveDefaultStoryAngleKey(
@@ -648,6 +788,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setSwapAngleMenuOpen(false);
     setIdeaLockedHooks([]);
     setIdeaLockedAngleSuggestions([]);
+    setVaultWhyItFits(null);
+    setIsVaultInstantHydrated(false);
+    setIsVaultDnaStale(false);
+    setIsRefreshingVaultDna(false);
     setIsLoadingTab2Sparks(false);
     setIsRefreshingTab2Sparks(false);
     setTab2SparksError(null);
@@ -680,6 +824,89 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         ? initialState.answers.subject.trim().slice(0, 300)
         : undefined;
 
+    // IN-FLIGHT AWAITING PATH: if user clicked Adapt in Studio while Vault background analysis is running,
+    // wait calmly on the existing background job (polling up to 14s) and hydrate the instant it finishes!
+    const vaultStatus = normalizeVaultAnalysisStatus(activeRefReel?.analysisStatus);
+    if (
+      mode === 'adapt_reference' &&
+      !activeInitBrief &&
+      activeRefReel?.shortcode &&
+      (vaultStatus === 'queued' || vaultStatus === 'analyzing')
+    ) {
+      let cancelled = false;
+      const pollAbort = new AbortController();
+      setIsAwaitingVaultBackground(true);
+      setIsLoadingQuestions(true);
+
+      const awaitVaultJob = async () => {
+        const deadline = Date.now() + 14_000;
+        while (!cancelled && Date.now() < deadline) {
+          try {
+            const params = new URLSearchParams({
+              shortcodes: activeRefReel.shortcode!,
+              profileId: profileId || 'default',
+            });
+            const res = await aiFetch(`/api/reels/vault/analysis-status?${params.toString()}`, {
+              method: 'GET',
+              signal: pollAbort.signal,
+            });
+            if (res.ok && !cancelled) {
+              const data = (await res.json().catch(() => ({}))) as {
+                statuses?: Record<
+                  string,
+                  {
+                    status?: string;
+                    dnaFingerprint?: string | null;
+                    dnaAdaptPrep?: VaultDnaAdaptPrepJson | null;
+                    deepAnalysis?: ReelDeepAnalysisJson | null;
+                  }
+                >;
+              };
+              const st = data?.statuses?.[activeRefReel.shortcode!];
+              if (st?.status === 'ready' && st.dnaAdaptPrep) {
+                const hydrated = buildInstantHydratedBriefFromVaultPrep({
+                  referenceReel: {
+                    ...activeRefReel,
+                    dnaFingerprint: st.dnaFingerprint ?? activeRefReel.dnaFingerprint,
+                    dnaAdaptPrep: st.dnaAdaptPrep,
+                    deepAnalysis: st.deepAnalysis ?? activeRefReel.deepAnalysis,
+                  },
+                  currentDnaFingerprint,
+                });
+                if (hydrated && !cancelled) {
+                  applyVaultInstantHydration(hydrated);
+                  return;
+                }
+              }
+              if (st?.status === 'failed') {
+                break;
+              }
+            }
+          } catch {
+            if (cancelled) return;
+          }
+          await new Promise((r) => window.setTimeout(r, 1800));
+        }
+        if (!cancelled) {
+          setIsAwaitingVaultBackground(false);
+          void latestFetchQuestionsRef.current({
+            isRefresh: false,
+            refreshSparksOnly: false,
+            seedIdeaOverride: seedIdea,
+          });
+        }
+      };
+
+      void awaitVaultJob();
+      return () => {
+        cancelled = true;
+        pollAbort.abort();
+        questionsAbortRef.current?.abort();
+        sparksAbortRef.current?.abort();
+      };
+    }
+
+    setIsAwaitingVaultBackground(false);
     void latestFetchQuestionsRef.current({
       isRefresh: false,
       refreshSparksOnly: false,
@@ -690,7 +917,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       questionsAbortRef.current?.abort();
       sparksAbortRef.current?.abort();
     };
-  }, [isOpen, mode, profileId, referenceKey, initialBriefAnswersKey]);
+  }, [isOpen, mode, profileId, referenceKey, initialBriefAnswersKey, resolveLiveCreatorDnaPayload]);
 
   useEffect(() => {
     if (!isGenerating) {
@@ -1103,9 +1330,25 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   }, [isOpen, shootAnswer, goalAnswer, storyAngleKey, angleDrafts]);
 
   // Auto-fetch idea-locked Tab 2 sparks ONCE when entering Tab 2 if (idea, deliveryFormat, videoGoal, angleKey) changed
+  // ZERO-WAIT VAULT GUARD: When hydrated from Vault pre-analysis, keep pre-loaded Hook & Story Angle sparks
+  // with ZERO /api/scripts/brief-sparks round-trips unless the user types a brand-new custom idea or swaps Story Angle!
   const subjectTextForSparks = String(answers.subject || '').trim();
   useEffect(() => {
     if (!isOpen || activeTab !== 'hook_proof') return;
+    const prehydrated = vaultPrehydratedSparksRef.current;
+    if (
+      prehydrated &&
+      prehydrated.storyAngleKey === storyAngleKey &&
+      (!subjectTextForSparks ||
+        prehydrated.ideaSparks.has(subjectTextForSparks.toLowerCase()))
+    ) {
+      const cacheKey = `${subjectTextForSparks.toLowerCase()}::${shootAnswer.trim().toLowerCase()}::${goalAnswer.trim().toLowerCase()}::${storyAngleKey}`;
+      lastSparksKeyRef.current = cacheKey;
+      setIdeaLockedHooks(prehydrated.hookSparks);
+      setIdeaLockedAngleSuggestions(prehydrated.angleSparks);
+      setTab2SparksError(null);
+      return;
+    }
     if (!subjectTextForSparks) {
       setIdeaLockedHooks([]);
       setIdeaLockedAngleSuggestions([]);
@@ -1132,6 +1375,31 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     targetDurationSec,
     fetchTab2Sparks,
   ]);
+
+  const handleRefreshForUpdatedDna = useCallback(async () => {
+    const sc = referenceReel?.shortcode;
+    setIsRefreshingVaultDna(true);
+    try {
+      if (sc) {
+        void aiFetch(`/api/reels/vault/${encodeURIComponent(sc)}/reanalyze`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            profileId: profileId || 'default',
+            creatorDna: resolveLiveCreatorDnaPayload(),
+          }),
+        }).catch(() => null);
+      }
+      vaultPrehydratedSparksRef.current = null;
+      setIsVaultDnaStale(false);
+      await fetchBriefQuestions({
+        isRefresh: true,
+        refreshSparksOnly: Boolean(referenceBlueprint),
+      });
+    } finally {
+      setIsRefreshingVaultDna(false);
+    }
+  }, [fetchBriefQuestions, profileId, referenceBlueprint, referenceReel?.shortcode, resolveLiveCreatorDnaPayload]);
 
   if (!isOpen) return null;
 
@@ -1413,6 +1681,57 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               {/* ==================== TAB 1: IDEA ==================== */}
               {activeTab === 'idea' && (
                 <div className="space-y-5" data-testid="brief-tabpanel-idea">
+                  {/* Calm inline notice when opened while Vault background job is still finishing */}
+                  {isAwaitingVaultBackground && (
+                    <div
+                      data-testid="brief-awaiting-vault-analysis"
+                      className="rounded-lg border border-[#E89D3C]/35 bg-[#1B140A] px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-[#FDE3C2]"
+                    >
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E89D3C] shrink-0" />
+                      <span>
+                        Finishing your Vault DNA analysis — pre-filling your brief automatically...
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Crisp 1-line "Why this fits your DNA" callout from Zero-Wait Vault Prep */}
+                  {vaultWhyItFits && isVaultInstantHydrated && (
+                    <div
+                      data-testid="brief-why-fits-dna-callout"
+                      className="rounded-lg border border-[#38B27A]/35 bg-[#0D1C17] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
+                        <Sparkles
+                          className="w-3.5 h-3.5 text-[#38B27A] shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <p className="text-[#D8F3E5] leading-snug">
+                          <span className="font-semibold text-[#6EE7B7]">
+                            Why this fits your DNA:{' '}
+                          </span>
+                          {vaultWhyItFits}
+                        </p>
+                      </div>
+                      {isVaultDnaStale && (
+                        <button
+                          type="button"
+                          data-testid="brief-refresh-updated-dna-btn"
+                          disabled={isRefreshingVaultDna || isGenerating}
+                          onClick={() => void handleRefreshForUpdatedDna()}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#E89D3C]/50 bg-[#1D150A] hover:bg-[#E89D3C] text-[11px] font-semibold text-[#FDE3C2] hover:text-[#0B0E11] transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={`w-3 h-3 ${isRefreshingVaultDna ? 'animate-spin' : ''}`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {isRefreshingVaultDna ? 'Refreshing...' : 'Refresh for updated DNA'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {/* Collapsible Reference Blueprint Strip */}
                   {mode === 'adapt_reference' && (
                     <section
@@ -1956,7 +2275,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     )}
                   </div>
 
-                  {!subjectTextForSparks && (
+                  {!subjectTextForSparks && !isVaultInstantHydrated && (
                     <div
                       data-testid="brief-tab2-needs-idea-notice"
                       className="rounded-lg border border-[#F28C28]/35 bg-[#19130B] px-3 py-2 text-xs text-[#FDE68A] flex items-center justify-between gap-2"

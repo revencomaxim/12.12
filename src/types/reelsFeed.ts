@@ -44,6 +44,95 @@ export interface ReelAiBreakdown {
   generatedAt?: string;
 }
 
+export type VaultAnalysisStatus = 'idle' | 'queued' | 'analyzing' | 'ready' | 'failed';
+
+export interface ReelDeepAnalysisHookMechanic {
+  type: string;
+  openingLine: string;
+  whyItStopsScroll: string;
+  first3SecVisual: string;
+}
+
+export interface ReelDeepAnalysisBeat {
+  index: number;
+  label: string;
+  startSec: number;
+  endSec: number;
+  summary: string;
+  visualAction: string;
+  retentionRole: string;
+}
+
+export interface ReelDeepAnalysisProductionSpecs {
+  pacing: string;
+  lighting: string;
+  framing: string;
+  audioStyle: string;
+  videoFormat: VideoRadarFormatId | string;
+}
+
+export interface ReelDeepAnalysisJson {
+  transcript: string;
+  onScreenText: string[];
+  hookMechanic: ReelDeepAnalysisHookMechanic;
+  beats: ReelDeepAnalysisBeat[];
+  category: string;
+  tags: string[];
+  productionSpecs: ReelDeepAnalysisProductionSpecs;
+  viralFormula: string;
+  analysisDepth?: 'full_multimodal' | 'transcript_only' | 'metadata_only';
+  analyzedAt?: string;
+}
+
+export interface VaultBeatQuestionItem {
+  id: string;
+  label: string;
+  question: string;
+  whyNeeded: string;
+  targetBeatIndex: number;
+  targetBeatLabel: string;
+  quickOptions: string[];
+  placeholder?: string;
+}
+
+export interface VaultRecommendedBrief {
+  targetLength: 20 | 35 | 45 | 60 | 90;
+  deliveryFormat: string;
+  videoGoal: string;
+  storyAngleKey: 'turning_point' | 'visual_proof' | 'friction_mistake' | 'debatable_take';
+  endingStyle: 'clean_cut' | 'comment_debate' | 'dm_keyword' | 'loop_to_hook' | 'soft_follow';
+  deliveryTone: 'raw_unfiltered' | 'cinematic_calm' | 'sharp_contrarian' | 'tactical_fast';
+  footageReality: 'shooting_fresh' | 'existing_broll' | 'screen_timeline' | 'image_notes';
+  ideaSparks: string[];
+  hookSparks: string[];
+  angleSparks: string[];
+  beatQuestions: VaultBeatQuestionItem[];
+  blueprintSummary: string;
+}
+
+export interface VaultDnaAdaptPrepJson {
+  whyItFitsYourDna: string;
+  vaultCategory: string;
+  vaultTags: string[];
+  recommendedBrief: VaultRecommendedBrief;
+  dnaFingerprint?: string;
+  preparedAt?: string;
+  isLightweightGuestPrep?: boolean;
+}
+
+export interface VaultAnalysisStatusItem {
+  shortcode: string;
+  status: VaultAnalysisStatus;
+  vaultCategory: string | null;
+  vaultTags: string[];
+  hasAdaptPrep: boolean;
+  dnaFingerprint: string | null;
+  dnaAdaptPrep: VaultDnaAdaptPrepJson | null;
+  deepAnalysis: ReelDeepAnalysisJson | null;
+  error: string | null;
+  updatedAt: string | null;
+}
+
 export interface GlobalReelItem {
   shortcode: string;
   permalink: string;
@@ -78,6 +167,17 @@ export interface GlobalReelItem {
   ai_breakdown?: ReelAiBreakdown | Record<string, unknown> | string | null;
   vault_saved?: boolean;
   saved_from?: string | null;
+  analysis_status?: VaultAnalysisStatus | null;
+  analysis_error?: string | null;
+  analysis_started_at?: string | null;
+  analysis_completed_at?: string | null;
+  vault_category?: string | null;
+  vault_tags?: string[] | null;
+  dna_fingerprint?: string | null;
+  dna_adapt_prep_json?: VaultDnaAdaptPrepJson | null;
+  deep_analysis_json?: ReelDeepAnalysisJson | null;
+  deep_analysis_status?: VaultAnalysisStatus | null;
+  deep_analysis_updated_at?: string | null;
   updated_at?: string | null;
 }
 
