@@ -15,7 +15,7 @@ const EXPLICIT_EDIT_VERB_RE =
   /\b(?:update|edit|modify|rewrite|revise|change|replace|shorten|tighten|polish|tweak|fix|overwrite|append\s+to|swap)\b/i;
 
 const EXPLICIT_CREATE_SCRIPT_RE =
-  /\b(?:create|save|add|make|generate|put|store|turn\s+this\s+into)\s+(?:a\s+|an\s+|me\s+a\s+|this\s+as\s+a\s+|it\s+as\s+a\s+)?(?:new\s+|fresh\s+|full\s+|complete\s+)?(?:script|draft|episode)(?:\s+in\s+(?:script\s+)?studio|\s+to\s+(?:script\s+)?studio|\s+draft)?\b|\b(?:script\s+studio|save\s+(?:this|it|that)\s+(?:to|in)\s+(?:my\s+)?scripts?|new\s+script\s+draft|create_script)\b/i;
+  /\b(?:create|save|add|make|generate|build|put|store|turn\s+(?:this|that|it|my(?:\s+\S+){1,6}?)\s+into)\s+(?:a\s+|an\s+|me\s+a\s+|this\s+as\s+a\s+|it\s+as\s+a\s+)?(?:new\s+|fresh\s+|full\s+|complete\s+|(?:\d+s\s+))?(?:script|draft|episode)(?:\s+in\s+(?:script\s+)?studio|\s+to\s+(?:script\s+)?studio|\s+draft)?\b|\b(?:script\s+studio|save\s+(?:this|it|that)\s+(?:to|in)\s+(?:my\s+)?scripts?|new\s+script\s+draft|create_script)\b/i;
 
 const CONVERSATIONAL_DRAFT_RE =
   /\b(?:hook|hooks|cta|ctas|opener|openers|angle|angles|idea|ideas|brainstorm|outline|caption|captions|options|variants|pitch|concept|concepts|line|lines)\b/i;

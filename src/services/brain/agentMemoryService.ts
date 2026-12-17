@@ -117,7 +117,9 @@ export type EpisodicMemoryCategory =
   | 'workflow_preference'
   | 'shoot_schedule'
   | 'goal_commitment'
-  | 'style_note';
+  | 'style_note'
+  | 'winning_pattern'
+  | 'flop_guardrail';
 
 export interface EpisodicMemoryRow {
   id: string;
@@ -136,11 +138,24 @@ export interface EpisodicMemoryRow {
 
 export interface ProactiveDirectorNudge {
   id: string;
-  kind: 'competitor_breakout' | 'stalled_drafts' | 'taste_radar_match' | 'starter_war_room';
+  kind:
+    | 'competitor_breakout'
+    | 'stalled_drafts'
+    | 'taste_radar_match'
+    | 'starter_war_room'
+    | 'log_posted_results';
   label: string;
   detail: string;
   prompt: string;
   priority: number;
+  badge?: string;
+  scriptId?: string;
+  navigateTarget?: {
+    targetView: 'studio';
+    studioMode?: 'editor';
+    inspectorTab?: 'results';
+    entityId?: string;
+  };
 }
 
 export interface StudioUndoDeps {
@@ -214,7 +229,10 @@ function isUuidLike(val: unknown): boolean {
   return typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim());
 }
 
-function mapTableToDomainEvent(table: string): EcosystemDomainEvent | null {
+function mapTableToDomainEvent(
+  table: string,
+  keyJson?: Record<string, unknown> | null
+): EcosystemDomainEvent | null {
   switch (table) {
     case 'strategy_board_items':
       return 'board:updated';
@@ -228,8 +246,11 @@ function mapTableToDomainEvent(table: string): EcosystemDomainEvent | null {
       return 'image_notes:updated';
     case 'user_radar_feedback':
       return 'radar:updated';
-    case 'studio_records':
+    case 'studio_records': {
+      const col = String(keyJson?.collection || '').trim();
+      if (col === 'visualStudioProjects') return 'visual_studio:updated';
       return 'scripts:updated';
+    }
     default:
       return null;
   }
@@ -1185,7 +1206,7 @@ export async function revertActionLedgerBatch(params: {
 
     if (reverted) {
       revertedRowIds.push(row.id);
-      const domEvent = mapTableToDomainEvent(table);
+      const domEvent = mapTableToDomainEvent(table, keyJson);
       if (domEvent) affectedDomainSet.add(domEvent);
     }
   }
@@ -1343,12 +1364,19 @@ export async function dismissEpisodicMemory(params: {
 export function formatEpisodicMemoriesPromptBlock(memories: EpisodicMemoryRow[]): string {
   if (!Array.isArray(memories) || memories.length === 0) return '';
   const header =
-    'RECENT EPISODIC CREATOR NOTES (soft learned context — explicit Creator DNA & Workspace Settings ALWAYS override these on any contradiction):';
+    'RECENT EPISODIC CREATOR NOTES & VERIFIED PERFORMANCE RULES (apply winning patterns, avoid flop guardrails; explicit Creator DNA & Workspace Settings ALWAYS override on any contradiction):';
   const lines: string[] = [header];
   let totalChars = header.length;
 
   for (const m of memories.slice(0, MAX_ACTIVE_EPISODIC_MEMORIES)) {
-    const line = `- [${String(m.category || 'note')}] ${String(m.fact_text || '').trim().slice(0, 160)}`;
+    const rawCat = String(m.category || 'note');
+    const tag =
+      rawCat === 'winning_pattern'
+        ? 'WINNING PATTERN'
+        : rawCat === 'flop_guardrail'
+          ? 'FLOP GUARDRAIL'
+          : rawCat;
+    const line = `- [${tag}] ${String(m.fact_text || '').trim().slice(0, 180)}`;
     if (totalChars + line.length + 1 > MAX_EPISODIC_PROMPT_CHARS) break;
     lines.push(line);
     totalChars += line.length + 1;
@@ -1703,6 +1731,59 @@ export async function getProactiveDirectorNudges(params: {
           : 'Look at my niche and help me schedule 3 high-impact shoots onto my Content Timeline for this week.',
       priority: 85,
     });
+  }
+
+  // 2b. Zero-token nudge for scripts marked "posted" >= 48h ago still missing post-publish results
+  const POSTED_FOLLOWUP_AGE_MS = 48 * 60 * 60 * 1000;
+  const nowMs = Date.now();
+  const postedAwaitingResults = (Array.isArray(scriptsRes) ? scriptsRes : []).find((row) => {
+    const p = (row?.payload && typeof row.payload === 'object' ? row.payload : {}) as Record<string, any>;
+    const stage = String(p.pipelineStage || p.productionStage || p.status || '')
+      .trim()
+      .toLowerCase();
+    if (stage !== 'posted') return false;
+
+    const perf = (p.performanceLog && typeof p.performanceLog === 'object'
+      ? p.performanceLog
+      : null) as Record<string, any> | null;
+    const outcome = String(perf?.outcome || 'untested').trim().toLowerCase();
+    const hasNumericMetrics =
+      Number(perf?.views || 0) > 0 ||
+      Number(perf?.likes || 0) > 0 ||
+      Number(perf?.comments || 0) > 0 ||
+      Number(perf?.saves || 0) > 0 ||
+      Number(perf?.followersGained || 0) > 0;
+    if (outcome !== 'untested' || hasNumericMetrics) return false;
+
+    const postedTs = Date.parse(
+      String(p.postedAt || p.publishedAt || p.updatedAt || p.createdAt || '')
+    );
+    if (Number.isNaN(postedTs)) return false;
+    return nowMs - postedTs >= POSTED_FOLLOWUP_AGE_MS;
+  });
+
+  if (postedAwaitingResults) {
+    const p = (postedAwaitingResults.payload || {}) as Record<string, any>;
+    const scriptId = String(postedAwaitingResults.recordId || p.id || '').trim();
+    const scriptTitle = String(p.title || 'Untitled Script').trim().slice(0, 44);
+    if (scriptId) {
+      nudges.push({
+        id: `nudge_log_results_${scriptId}`,
+        kind: 'log_posted_results',
+        badge: 'Teach Brain',
+        scriptId,
+        label: `Log results for '${scriptTitle}' to teach Brain`,
+        detail: 'Posted 48h+ ago — paste Reel URL or metrics in Results tab (0 tokens)',
+        prompt: `Open Script "${scriptTitle}" (${scriptId}) Results tab so I can log its published metrics and teach Brain.`,
+        priority: 92,
+        navigateTarget: {
+          targetView: 'studio',
+          studioMode: 'editor',
+          inspectorTab: 'results',
+          entityId: scriptId,
+        },
+      });
+    }
   }
 
   // 3. Taste-Guided Radar Match OR Empty Brand-New Starter War Room

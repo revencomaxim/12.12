@@ -715,6 +715,7 @@ const STUDIO_COLLECTIONS_TO_SYNC = [
   'aiBoards',
   'vaultItems',
   'instagramReels',
+  'visualStudioProjects',
 ] as const;
 
 function normalizeWorkspaceSettings(
@@ -843,6 +844,7 @@ export function subscribeToUserCloudData(
       aiBoards: [],
       vaultItems: [],
       instagramReels: [],
+      visualStudioProjects: [],
     },
     settings: null,
     carouselPhotos: [],

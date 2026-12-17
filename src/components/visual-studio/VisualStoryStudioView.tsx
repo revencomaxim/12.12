@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { MobileSheet } from '../layout/MobileSheet';
 import { ensureDisplayFontsLoaded } from '../../utils/fontLoader';
-import { emitEcosystemEvent } from '../../utils/ecosystemBus';
+import { emitEcosystemEvent, subscribeEcosystemEvent } from '../../utils/ecosystemBus';
 import {
   createImageNote,
   fetchImageNoteBlobUrl,
@@ -83,6 +83,8 @@ export interface VisualStoryStudioViewProps {
   visualKit?: VisualKitSummary | null;
   incomingSeed?: VisualStudioSeedPayload | null;
   onConsumeIncomingSeed?: () => void;
+  incomingProject?: VisualProjectState | null;
+  onConsumeIncomingProject?: () => void;
 }
 
 const MAX_UNDO_HISTORY = 35;
@@ -95,8 +97,13 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
   visualKit = null,
   incomingSeed = null,
   onConsumeIncomingSeed,
+  incomingProject = null,
+  onConsumeIncomingProject,
 }) => {
   const [project, setProject] = useState<VisualProjectState>(() => {
+    if (incomingProject && Array.isArray(incomingProject.slides) && incomingProject.slides.length > 0) {
+      return incomingProject;
+    }
     if (incomingSeed) {
       return buildProjectFromSeed(incomingSeed, visualKit);
     }
@@ -117,6 +124,9 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
   // Loaded HTMLImageElements keyed by src URL for zero-flicker 60fps canvas rendering
   const [imageCache, setImageCache] = useState<Record<string, HTMLImageElement>>({});
   const ownedBlobUrlsRef = useRef<Set<string>>(new Set());
+  const preAgentProjectRef = useRef<VisualProjectState | null>(null);
+  const projectRef = useRef<VisualProjectState>(project);
+  projectRef.current = project;
 
   // Export & Save status
   const [isExporting, setIsExporting] = useState(false);
@@ -182,6 +192,61 @@ export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
     setActiveLayerId(seeded.slides[0]?.texts[1]?.id || null);
     onConsumeIncomingSeed?.();
   }, [incomingSeed, visualKit, onConsumeIncomingSeed]);
+
+  // Consume incoming Brain V2 agent project passed via App.tsx
+  const lastConsumedAgentProjIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      !incomingProject ||
+      !Array.isArray(incomingProject.slides) ||
+      incomingProject.slides.length === 0 ||
+      incomingProject.projectId === lastConsumedAgentProjIdRef.current
+    ) {
+      return;
+    }
+    lastConsumedAgentProjIdRef.current = incomingProject.projectId;
+    if (!projectRef.current.projectId.startsWith('vp-agent-')) {
+      preAgentProjectRef.current = projectRef.current;
+    }
+    setProject(incomingProject);
+    setHistoryPast([]);
+    setHistoryFuture([]);
+    setAiDirection(null);
+    setActiveLayerId(incomingProject.slides[0]?.texts[1]?.id || null);
+    saveVisualProjectToLocalStorage(userId, profileId, incomingProject);
+    showToast('ok', `Loaded visual deck: ${incomingProject.title}`);
+    onConsumeIncomingProject?.();
+  }, [incomingProject, userId, profileId, onConsumeIncomingProject, showToast]);
+
+  // Live EcosystemBus listener for Brain V2 Visual Story creation & server Undo
+  useEffect(() => {
+    return subscribeEcosystemEvent('visual_studio:updated', (payload) => {
+      if (payload.visualProject && Array.isArray((payload.visualProject as any).slides)) {
+        const nextProj = payload.visualProject as unknown as VisualProjectState;
+        if (!projectRef.current.projectId.startsWith('vp-agent-')) {
+          preAgentProjectRef.current = projectRef.current;
+        }
+        setProject(nextProj);
+        setHistoryPast([]);
+        setHistoryFuture([]);
+        setAiDirection(null);
+        setActiveLayerId(nextProj.slides[0]?.texts[1]?.id || null);
+        saveVisualProjectToLocalStorage(userId, profileId, nextProj);
+        showToast('ok', `Updated by Brain: ${nextProj.title}`);
+        return;
+      }
+      // Undo signal (no visualProject payload) -> revert agent deck cleanly
+      if (projectRef.current.projectId.startsWith('vp-agent-')) {
+        const restored = preAgentProjectRef.current || createDefaultProject(visualKit);
+        preAgentProjectRef.current = null;
+        setProject(restored);
+        setHistoryPast([]);
+        setHistoryFuture([]);
+        saveVisualProjectToLocalStorage(userId, profileId, restored);
+        showToast('ok', 'Reverted Brain changes in Visual Studio.');
+      }
+    });
+  }, [userId, profileId, visualKit, showToast]);
 
   // Rehydrate saved Image Notes into CORS-safe same-origin blob URLs
   useEffect(() => {

@@ -359,10 +359,12 @@ import {
   validateUserGeminiApiKey,
   validateVertexInlineMediaBytes,
   type AiRouterTask,
+  type ChainStepStreamEvent,
 } from './src/services/aiRouter.ts';
 import {
   FOUR_HANDS_TOOL_DECLARATIONS,
   FOUR_HANDS_TOOL_NAME_SET,
+  MAX_CHAIN_STEPS,
   describeFourHandsToolStep,
   executeFourHandsToolCall,
   shouldEscalateToHydrogenSynthesis,
@@ -386,6 +388,10 @@ import {
   upsertAgentThread,
   type AgentLedgerMutationInput,
 } from './src/services/brain/agentMemoryService.ts';
+import {
+  distillAndPersistPerformanceRules,
+  type DistillPerformanceResult,
+} from './src/services/brain/performanceLearningService.ts';
 import { mergeCreatorMemory } from './src/services/creatorMemoryService.ts';
 import {
   createEmptyCreatorMemoryStore,
@@ -6037,6 +6043,69 @@ ${beatContextLines}`;
     }
   });
 
+  // 4a-2. Closed-Loop Brain Performance Learning — distill verified post-publish logs into Brain episodic rules
+  app.post('/api/scripts/performance-learn', requireVerifiedUserOrGuest, async (req, res) => {
+    try {
+      const identity = resolveBrainRequestIdentity(req);
+      if (!identity.userId) {
+        return res.status(401).json({ ok: false, error: 'Authentication required.' });
+      }
+      const {
+        scriptId,
+        scriptTitle,
+        scriptText,
+        hookText,
+        outcome,
+        views,
+        likes,
+        comments,
+        saves,
+        shares,
+        followersGained,
+        retentionRatePercent,
+        creatorLesson,
+        creatorNotes,
+      } = req.body ?? {};
+
+      const safeOutcome: 'untested' | 'banger' | 'solid' | 'flop' =
+        outcome === 'banger' || outcome === 'solid' || outcome === 'flop' ? outcome : 'untested';
+
+      const result = await distillAndPersistPerformanceRules({
+        userId: identity.userId,
+        profileId: identity.profileId,
+        scriptId: typeof scriptId === 'string' ? scriptId.trim().slice(0, 120) : undefined,
+        scriptTitle: typeof scriptTitle === 'string' ? scriptTitle.trim().slice(0, 180) : 'Analyzed Script',
+        scriptText: typeof scriptText === 'string' ? scriptText.slice(0, 6000) : '',
+        hookText: typeof hookText === 'string' ? hookText.slice(0, 400) : undefined,
+        outcome: safeOutcome,
+        views: typeof views === 'number' && Number.isFinite(views) ? views : undefined,
+        likes: typeof likes === 'number' && Number.isFinite(likes) ? likes : undefined,
+        comments: typeof comments === 'number' && Number.isFinite(comments) ? comments : undefined,
+        saves: typeof saves === 'number' && Number.isFinite(saves) ? saves : undefined,
+        shares: typeof shares === 'number' && Number.isFinite(shares) ? shares : undefined,
+        followersGained:
+          typeof followersGained === 'number' && Number.isFinite(followersGained)
+            ? followersGained
+            : undefined,
+        retentionRatePercent:
+          typeof retentionRatePercent === 'number' && Number.isFinite(retentionRatePercent)
+            ? retentionRatePercent
+            : undefined,
+        creatorLesson:
+          typeof creatorLesson === 'string'
+            ? creatorLesson.trim().slice(0, 400)
+            : typeof creatorNotes === 'string'
+              ? creatorNotes.trim().slice(0, 400)
+              : undefined,
+      });
+
+      return res.json(result);
+    } catch (err) {
+      const { status, message } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message });
+    }
+  });
+
   // 4b. AI Script Performance Analyzer — Dissect a winning or flopped script so AI learns what works while preserving the 6-beat structure
   app.post('/api/scripts/analyze-performance', async (req, res) => {
     try {
@@ -6263,6 +6332,35 @@ RETURN STRICT JSON WITH:
         return out;
       };
 
+      const analyzeIdentity = resolveBrainRequestIdentity(req);
+      let distillResult: DistillPerformanceResult | null = null;
+      if (analyzeIdentity.userId && safeOutcome !== 'untested') {
+        try {
+          distillResult = await distillAndPersistPerformanceRules({
+            userId: analyzeIdentity.userId,
+            profileId: analyzeIdentity.profileId,
+            scriptId:
+              typeof req.body?.scriptId === 'string' ? req.body.scriptId.trim().slice(0, 120) : undefined,
+            scriptTitle: safeTitle,
+            scriptText: cleanScript,
+            outcome: safeOutcome,
+            views: hasViews ? views : undefined,
+            likes: hasLikes ? likes : undefined,
+            comments:
+              typeof req.body?.comments === 'number' && Number.isFinite(req.body.comments)
+                ? req.body.comments
+                : undefined,
+            saves: hasSaves ? saves : undefined,
+            shares: hasShares ? shares : undefined,
+            followersGained: hasFollowers ? followersGained : undefined,
+            retentionRatePercent: hasRetention ? retentionRatePercent : undefined,
+            creatorLesson: typeof creatorNotes === 'string' ? creatorNotes.trim().slice(0, 400) : undefined,
+          });
+        } catch {
+          distillResult = null;
+        }
+      }
+
       return res.json({
         ...parsed,
         cached: cachedLearning.cached,
@@ -6280,6 +6378,7 @@ RETURN STRICT JSON WITH:
         reusableRulesForAI: Array.isArray(parsed.reusableRulesForAI)
           ? parsed.reusableRulesForAI.map((s) => scrubUnsuppliedMetricClaims(String(s)))
           : [],
+        ...(distillResult?.learnedRules?.length ? { learnedRules: distillResult.learnedRules } : {}),
       });
     } catch (err) {
       const { status, message } = formatErrorMessage(err);
@@ -14379,12 +14478,16 @@ SAFE WORKSPACE WRITE POLICY (CRITICAL — READ-ONLY BY DEFAULT FOR SCRIPTS):
 - Conversational drafting ("write a hook", "brainstorm 3 angles", "do NOT create a script") MUST stay READ-ONLY in chat — NEVER call \`studio_workspace_manage\` create/update unless the user explicitly asks to create/save a script, edit a named script, or send shots to Filming Mode.
 - Never silently overwrite a script marked \`shot\`, \`edited\`, or \`posted\` without confirmation.
 
-YOUR 16 UNIFIED FOUR-HANDS TOOLS (CALL IN PARALLEL WHEN INDEPENDENT):
-- RADAR & DISCOVERY: \`radar_search_and_filter\`, \`reel_deep_inspect\`, \`vault_manage\`, \`channels_manage\`
-- CREATIVE PRODUCTION: \`sfx_match_and_search\`, \`hooks_rank_and_adapt\`, \`studio_workspace_manage\` (list/read/create/update scripts, blueprints, Quick Notes, and \`sendToFilmingMode=true\`), \`studio_multiformat_draft\` (carousels, stories, blueprint remixes)
+YOUR 16 UNIFIED FOUR-HANDS TOOLS (CHAIN UP TO 5 STEPS SEQUENTIALLY OR IN PARALLEL):
+- RADAR & DISCOVERY: \`radar_search_and_filter\`, \`reel_deep_inspect\`, \`vault_manage\` (\`list\` OR \`get_prep\` to consume pre-computed \`dna_adapt_prep_json\` & \`deep_analysis_json\` with zero redundant video analysis), \`channels_manage\`
+- CREATIVE PRODUCTION: \`sfx_match_and_search\` (matches SFX + trending music tracks and can attach directly onto \`attachToScriptId\` / \`beatIndex\`), \`hooks_rank_and_adapt\`, \`studio_workspace_manage\` (list/read/create/update scripts, blueprints, Quick Notes, and \`sendToFilmingMode=true\`), \`studio_multiformat_draft\` (\`visual_story\` / \`visual_studio\` decks inheriting Creator DNA Visual Kit, \`carousel\`, \`stories\`, \`blueprint_remix\`)
 - WORKSPACE & PLANNING: \`board_manage\`, \`timeline_manage\`, \`image_notes_manage\`
-- INTELLIGENCE & MEMORY: \`creator_intelligence_read\`, \`radar_taste_calibrate\`, \`niche_and_onboarding_engine\` (status OR \`bootstrap_workspace\` Starter War Room autopilot), \`memory_and_preferences\` (\`list_episodic\`, propose durable Voice/DNA rules, OR activate custom Agent Skills)
+- INTELLIGENCE & MEMORY: \`creator_intelligence_read\`, \`radar_taste_calibrate\`, \`niche_and_onboarding_engine\` (status OR \`bootstrap_workspace\` Starter War Room autopilot), \`memory_and_preferences\` (\`list_episodic\`, \`analyze_script_performance\` to distill verified post results into Brain Memory, propose durable Voice/DNA rules, OR activate custom Agent Skills)
 - HAND 2 LIVE UI CO-PILOT: \`ui_pilot_command\` (\`navigate\` including \`studioMode="filming"\`, \`radar_set_filters\`, \`open_entity\`, \`highlight_element\`)
+
+AUTONOMOUS PRODUCTION CHAINS (UP TO 5 STEPS IN ONE TURN):
+- When the user requests an end-to-end workflow (e.g. Vault Reel -> Script -> Visual Story teaser deck -> Timeline schedule -> Strategy Board pin), execute up to 5 chained tool calls cleanly in ONE turn, passing IDs/preps forward (use Vault \`get_prep\` / \`dna_adapt_prep_json\` instead of re-analyzing the video).
+- Every write in a chain shares one reversible server Undo batch, so partial failures keep succeeded assets intact without losing work.
 
 BEHAVIOR & VISUAL FORMATTING RULES:
 - Never say you lack browsing, UI control, or workspace access. Execute directly via your tools and confirm concisely what you did. Every write turn is recorded in a server-side Undo batch so users can 1-tap Undo safely.
@@ -14703,13 +14806,17 @@ MANDATORY RESPONSE RULES:
           )
         : FOUR_HANDS_TOOL_DECLARATIONS;
 
+      const turnBatchId = createUndoBatchId();
+
       const twoTierResult = await runTwoTierFourHandsAgentTurn({
         task: copilotTask,
         contents: composedCopilot.contents,
         systemInstruction: composedCopilot.systemInstruction,
         tools: activeToolDeclarations,
         userPromptText: cleanMessage,
-        maxSteps: 6,
+        batchId: turnBatchId,
+        maxChainSteps: MAX_CHAIN_STEPS,
+        maxSteps: MAX_CHAIN_STEPS,
         toolTimeoutMs: 12_000,
         byokApiKey: routerCtx.byokApiKey,
         deepReasoning: routerCtx.deepReasoning,
@@ -14723,6 +14830,9 @@ MANDATORY RESPONSE RULES:
         describeToolStep: (toolName, args) => describeFourHandsToolStep(toolName, args),
         onStepEvent: (step) => {
           writeStreamEvent({ type: 'step', step });
+        },
+        onChainStepEvent: (chainStep) => {
+          writeStreamEvent({ type: 'chain_step', ...chainStep });
         },
         onTextDelta: (delta) => {
           writeStreamEvent({ type: 'delta', text: delta });
@@ -14745,6 +14855,7 @@ MANDATORY RESPONSE RULES:
               userPromptText: cleanMessage,
               niche: effectiveCreatorNiche,
               dnaEnvelopeBlock: copilotBrainBlock || undefined,
+              visualKit: (copilotPersonalization?.visualKit as Record<string, any>) || null,
               activeViewContext: safeActiveViewContext,
               workspaceSnapshotData: mergedWorkspaceSnapshotData,
               creatorMemoryStore: initialCreatorMemory,
@@ -14774,10 +14885,34 @@ MANDATORY RESPONSE RULES:
             }
           }
 
+          const entityFromReceipt = execRes.receipt
+            ? {
+                type: String(
+                  execRes.receipt.targetView === 'visual-studio'
+                    ? 'visual_project'
+                    : execRes.receipt.targetView === 'studio'
+                      ? 'script'
+                      : execRes.receipt.targetView || toolName
+                ),
+                id: String(execRes.receipt.itemId || ''),
+                title: execRes.receipt.label,
+                ...(execRes.receipt.targetView
+                  ? {
+                      navigateTarget: {
+                        targetView: execRes.receipt.targetView,
+                        ...(execRes.receipt.subTarget ? { subTarget: execRes.receipt.subTarget } : {}),
+                        ...(execRes.receipt.itemId ? { entityId: execRes.receipt.itemId } : {}),
+                      },
+                    }
+                  : {}),
+              }
+            : undefined;
+
           return {
             ok: execRes.ok,
             label: execRes.receipt?.label || describeFourHandsToolStep(toolName, args),
             requiresConfirmation: Boolean(execRes.pendingConfirmation),
+            ...(entityFromReceipt ? { entity: entityFromReceipt } : {}),
             ...execRes.response,
           };
         },
@@ -14905,6 +15040,20 @@ MANDATORY RESPONSE RULES:
             executedSteps: twoTierResult.steps,
           });
 
+      const followUpChips: Array<{ id: string; label: string; prompt: string }> = [];
+      if (!isDiscoveryMode && twoTierResult.failedSteps && twoTierResult.failedSteps.length > 0) {
+        const failed = twoTierResult.failedSteps[0];
+        followUpChips.push({
+          id: 'retry-failed-step',
+          label: `Retry: ${failed.label.replace(/\s*\(failed\)$/i, '').slice(0, 36)}`,
+          prompt: `Retry ONLY this failed step now using tool "${failed.toolName}" with args ${JSON.stringify(failed.args).slice(0, 400)}.`,
+        });
+      }
+
+      if (wantsStream && followUpChips.length > 0 && !res.writableEnded) {
+        writeStreamEvent({ type: 'follow_ups', chips: followUpChips });
+      }
+
       // Phase 3: Persist cloud thread + server-side transactional Undo ledger batch (all mutations in 1 batch)
       let undoBatchId: string | undefined;
       let undoActionCount = 0;
@@ -14913,7 +15062,7 @@ MANDATORY RESPONSE RULES:
 
       if (verifiedUserId) {
         if (collectedLedgerMutations.length > 0) {
-          undoBatchId = createUndoBatchId();
+          undoBatchId = turnBatchId;
           undoActionCount = collectedLedgerMutations.length;
         }
 
@@ -14963,6 +15112,10 @@ MANDATORY RESPONSE RULES:
       const finalPayload = {
         reply: gatedReplyText,
         steps: twoTierResult.steps,
+        ...(twoTierResult.chainSteps && twoTierResult.chainSteps.length > 0
+          ? { chainSteps: twoTierResult.chainSteps }
+          : {}),
+        ...(followUpChips.length > 0 ? { followUpChips } : {}),
         mutations: gatedMutations,
         actions_executed: collectedReceipts,
         pendingConfirmations: collectedPendingConfirmations,

@@ -291,6 +291,12 @@ interface ScriptStudioViewProps {
   onOpenImageNoteForScript?: (scriptId: string, scriptTitle: string) => void;
   onSaveBriefScript?: (rawScript: unknown, replaceExisting?: ScriptBlueprint | null) => void;
   onOpenVisualStudio?: (seed: import('./visual-studio/types').VisualStudioSeedPayload) => void;
+  externalInspectorRequest?: {
+    id: number;
+    tab: DesktopInspectorTab;
+    openSheet?: boolean;
+  } | null;
+  onConsumeExternalInspectorRequest?: () => void;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -353,6 +359,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   onOpenImageNoteForScript,
   onSaveBriefScript,
   onOpenVisualStudio,
+  externalInspectorRequest = null,
+  onConsumeExternalInspectorRequest,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
@@ -471,6 +479,20 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   useEffect(() => {
     updateLiveWorkspaceState({ activeStudioInspectorTab: desktopInspectorTab });
   }, [desktopInspectorTab]);
+
+  // Honor Brain V2 / Proactive Nudge inspector tab deep-links (e.g. jumping straight to Results tab)
+  const consumedExtReqRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!externalInspectorRequest || externalInspectorRequest.id === consumedExtReqRef.current) {
+      return;
+    }
+    consumedExtReqRef.current = externalInspectorRequest.id;
+    setDesktopInspectorTab(externalInspectorRequest.tab);
+    if (externalInspectorRequest.openSheet !== false) {
+      setIsInspectorOpen(true);
+    }
+    onConsumeExternalInspectorRequest?.();
+  }, [externalInspectorRequest, onConsumeExternalInspectorRequest]);
   const captionTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [isEditorFullscreen, setIsEditorFullscreen] = useState(false);
   const activeScriptLearning = useMemo(

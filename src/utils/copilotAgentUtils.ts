@@ -105,7 +105,15 @@ export interface CopilotAgentStepEvent {
   label: string;
   status: 'running' | 'completed' | 'failed' | 'blocked' | 'requires_confirmation';
   assetLink?: {
-    kind: 'script' | 'carousel' | 'stories' | 'visual-blueprint' | 'filming-mode' | 'board' | 'creator-memory';
+    kind:
+      | 'script'
+      | 'carousel'
+      | 'stories'
+      | 'visual-blueprint'
+      | 'visual_project'
+      | 'filming-mode'
+      | 'board'
+      | 'creator-memory';
     id?: string;
     label: string;
     targetView: string;

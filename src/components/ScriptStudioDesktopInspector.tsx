@@ -176,7 +176,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
       aria-label="Script Studio inspector"
       className={
         embeddedInSheet
-          ? 'flex flex-col bg-transparent min-w-0 max-w-full overflow-x-hidden'
+          ? 'flex flex-col bg-transparent min-w-0 max-w-full overflow-x-clip'
           : onCloseDrawer
             ? 'h-full flex flex-col bg-[#090F13] overflow-hidden'
             : 'sticky top-4 max-h-[calc(100dvh-2rem)] flex flex-col rounded-xl border border-white/[0.08] bg-[#090F13] overflow-hidden'
@@ -206,7 +206,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
         aria-label="Inspector sections"
         className={
           embeddedInSheet
-            ? 'sticky -top-3.5 z-10 -mx-4 px-2 py-1.5 mb-3 grid grid-cols-5 border-b border-white/[0.08] bg-[#11151B]/95 backdrop-blur-md gap-1 shrink-0'
+            ? 'sticky top-0 z-10 mx-0 px-1 py-1 mb-3 grid grid-cols-5 rounded-xl border border-white/[0.08] bg-[#11151B]/95 backdrop-blur-md gap-1 shrink-0'
             : 'grid grid-cols-5 border-b border-white/[0.08] bg-[#0B1217] p-1 gap-0.5 shrink-0'
         }
       >
@@ -220,7 +220,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
               aria-selected={isSelected}
               data-testid={`inspector-tab-${id}`}
               onClick={() => onChangeTab(id)}
-              className={`min-w-0 min-h-[44px] md:min-h-0 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 px-1 py-1.5 md:px-1.5 md:py-2 text-[10.5px] sm:text-[11px] leading-none rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+              className={`min-w-0 min-h-[44px] md:min-h-0 inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 px-0.5 py-1.5 sm:px-1 sm:py-2 text-[10px] xl:text-[10.5px] leading-none rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                 isSelected
                   ? 'bg-[#14232C] text-[#F1F5F6] border border-[#2BB3C0]/45 font-semibold'
                   : 'text-[#8CA0AB] hover:text-[#F1F5F6] border border-transparent font-medium'
@@ -242,8 +242,8 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
       <div
         className={
           embeddedInSheet
-            ? 'space-y-5 min-w-0 overflow-x-hidden pb-2'
-            : 'flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-5'
+            ? 'space-y-5 min-w-0 overflow-x-clip pb-2'
+            : 'flex-1 overflow-y-auto overflow-x-clip p-4 space-y-5'
         }
       >
         {/* TAB 1: Brief & DNA */}
@@ -782,6 +782,7 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
           <div data-testid="inspector-panel-results" className="space-y-4">
             <PerformanceLogCard
               script={script}
+              activeProfileId={activeProfileId}
               existingLearning={activeScriptLearning}
               isAnalyzingWithAI={isAnalyzingScriptPerformance}
               analyzeError={scriptAnalysisError}

@@ -3302,16 +3302,38 @@ export async function safeStructuredCall<T = Record<string, unknown>>(
   }
 }
 
+export interface ChainStepStreamEntity {
+  type: string;
+  id: string;
+  title: string;
+  navigateTarget?: Record<string, unknown>;
+}
+
+export interface ChainStepStreamEvent {
+  batchId: string;
+  stepIndex: number;
+  totalSteps: number;
+  label: string;
+  status: 'running' | 'done' | 'failed';
+  toolName?: string;
+  error?: string;
+  entity?: ChainStepStreamEntity;
+}
+
 export interface AgentToolExecutionOutcome {
   ok?: boolean;
   label?: string;
+  error?: string;
+  hint?: string;
   requiresConfirmation?: boolean;
+  entity?: ChainStepStreamEntity;
   assetLink?: {
     kind:
       | 'script'
       | 'carousel'
       | 'stories'
       | 'visual-blueprint'
+      | 'visual_project'
       | 'filming-mode'
       | 'board'
       | 'creator-memory';
@@ -4429,7 +4451,9 @@ export interface RunTwoTierFourHandsAgentTurnOptions {
   systemInstruction?: string;
   tools: FunctionDeclaration[];
   userPromptText: string;
+  batchId?: string;
   maxSteps?: number;
+  maxChainSteps?: number;
   toolTimeoutMs?: number;
   provider?: AiProviderMode;
   routingProfile?: AiRoutingProfile;
@@ -4452,14 +4476,25 @@ export interface RunTwoTierFourHandsAgentTurnOptions {
     stepIndex: number
   ) => Promise<AgentToolExecutionOutcome> | AgentToolExecutionOutcome;
   onStepEvent?: (step: CopilotAgentStepRecord) => void;
+  onChainStepEvent?: (step: ChainStepStreamEvent) => void;
   onTextDelta?: (deltaText: string) => void;
   invokeModelFn?: ExecuteRoutedGenerateContentOptions['invokeModelFn'];
   invokeStreamFn?: ExecuteRoutedGenerateContentStreamOptions['invokeStreamFn'];
 }
 
+export interface FailedChainToolStep {
+  stepIndex: number;
+  toolName: string;
+  args: Record<string, unknown>;
+  error: string;
+  label: string;
+}
+
 export interface TwoTierFourHandsAgentTurnResult {
   replyText: string;
   steps: CopilotAgentStepRecord[];
+  chainSteps: ChainStepStreamEvent[];
+  failedSteps: FailedChainToolStep[];
   phaseAModel: AiRouterModel;
   synthesisModel: AiRouterModel;
   synthesisThinkingLevel: AiThinkingLevelInput;
@@ -4475,7 +4510,7 @@ export interface TwoTierFourHandsAgentTurnResult {
  * Two-Tier Split-Phase Brain V2 Engine:
  * - Phase A (Orchestration, Tool Loop & Fast Direct Chat): runs on `gemini-3.8-flash` (`low`)
  *   with parallel `Promise.all` tool execution and loop circuit breaker. During tool turns,
- *   ZERO pre-tool filler text deltas are emitted — only `step` / `event` / `ui_command` frames.
+ *   ZERO pre-tool filler text deltas are emitted — only `step` / `chain_step` / `event` / `ui_command` frames.
  * - Phase B (Final User-Facing Streaming Synthesis): runs with `tools: undefined` via
  *   `executeRoutedGenerateContentStream` so tokens stream smoothly to the browser with zero flicker.
  *   Escalates to `gemini-4-hydrogen` (`medium`/`high`) as a FRESH turn fed with clean structured
@@ -4485,13 +4520,16 @@ export interface TwoTierFourHandsAgentTurnResult {
 export async function runTwoTierFourHandsAgentTurn(
   options: RunTwoTierFourHandsAgentTurnOptions
 ): Promise<TwoTierFourHandsAgentTurnResult> {
-  const maxSteps = Math.max(1, Math.min(8, options.maxSteps ?? 6));
+  const maxSteps = Math.max(1, Math.min(8, options.maxChainSteps ?? options.maxSteps ?? 5));
   const toolTimeoutMs = Math.max(2_000, Math.min(25_000, options.toolTimeoutMs ?? 12_000));
   const task: AiRouterTask = options.task || 'copilot-chat';
   const deepReasoning = Boolean(options.deepReasoning);
+  const batchId = String(options.batchId || '').trim() || `batch_${Date.now()}`;
 
   const workingContents: any[] = Array.isArray(options.contents) ? [...options.contents] : [];
   const recordedSteps: CopilotAgentStepRecord[] = [];
+  const recordedChainSteps: ChainStepStreamEvent[] = [];
+  const failedSteps: FailedChainToolStep[] = [];
   const executedTools: string[] = [];
   const structuredToolSummaries: string[] = [];
   const callSignatureCounts = new Map<string, number>();
@@ -4546,6 +4584,8 @@ export async function runTwoTierFourHandsAgentTurn(
         return {
           replyText: phaseAReplyText,
           steps: recordedSteps,
+          chainSteps: recordedChainSteps,
+          failedSteps,
           phaseAModel: TIER_2_CREATIVE_MODEL,
           synthesisModel: TIER_2_CREATIVE_MODEL,
           synthesisThinkingLevel: 'low',
@@ -4565,9 +4605,13 @@ export async function runTwoTierFourHandsAgentTurn(
       const { parts, tripped } = await executeParallelFourHandsTools({
         calls: callsToRun,
         stepOffset: stepCounter,
+        totalPlannedHint: Math.min(maxSteps, stepCounter + callsToRun.length),
+        batchId,
         toolTimeoutMs,
         callSignatureCounts,
         recordedSteps,
+        recordedChainSteps,
+        failedSteps,
         executedTools,
         structuredToolSummaries,
         options,
@@ -4631,9 +4675,13 @@ export async function runTwoTierFourHandsAgentTurn(
     const { parts, tripped } = await executeParallelFourHandsTools({
       calls: callsToRun,
       stepOffset: stepCounter,
+      totalPlannedHint: Math.min(maxSteps, stepCounter + callsToRun.length),
+      batchId,
       toolTimeoutMs,
       callSignatureCounts,
       recordedSteps,
+      recordedChainSteps,
+      failedSteps,
       executedTools,
       structuredToolSummaries,
       options,
@@ -4657,6 +4705,12 @@ export async function runTwoTierFourHandsAgentTurn(
     : 'low';
 
   const toolSummaryBlock = structuredToolSummaries.join('\n\n').slice(0, 12_000);
+  const failedSummaryBlock =
+    failedSteps.length > 0
+      ? `PARTIAL FAILURE NOTICE (${failedSteps.length} step${failedSteps.length === 1 ? '' : 's'} failed — do NOT claim the failed step succeeded; report completed steps accurately and guide user to retry):\n${failedSteps
+          .map((f) => `- Step ${f.stepIndex} (${f.label}): ${f.error}`)
+          .join('\n')}`
+      : '';
 
   // Build a clean FRESH synthesis prompt (zero cross-model thoughtSignature parts!)
   const priorHistoryTrimmed = Array.isArray(options.contents)
@@ -4668,6 +4722,7 @@ export async function runTwoTierFourHandsAgentTurn(
     toolSummaryBlock
       ? `EXECUTED WORKSPACE TOOL RESULTS (LIVE VERIFIED DATA — DO NOT RE-CALL TOOLS):\n${toolSummaryBlock}`
       : '',
+    failedSummaryBlock,
     phaseAReplyText && !streamedDirectlyInPhaseA && !finalDecision.escalate
       ? `DRAFT NOTES:\n${phaseAReplyText.slice(0, 1500)}`
       : '',
@@ -4702,6 +4757,8 @@ export async function runTwoTierFourHandsAgentTurn(
   return {
     replyText: streamRes.text || phaseAReplyText,
     steps: recordedSteps,
+    chainSteps: recordedChainSteps,
+    failedSteps,
     phaseAModel: TIER_2_CREATIVE_MODEL,
     synthesisModel,
     synthesisThinkingLevel,
@@ -4714,12 +4771,29 @@ export async function runTwoTierFourHandsAgentTurn(
   };
 }
 
+function upsertChainStepRecord(
+  list: ChainStepStreamEvent[],
+  ev: ChainStepStreamEvent
+): void {
+  const idx = list.findIndex((item) => item.stepIndex === ev.stepIndex);
+  if (idx >= 0) {
+    list[idx] = ev;
+  } else {
+    list.push(ev);
+    list.sort((a, b) => a.stepIndex - b.stepIndex);
+  }
+}
+
 async function executeParallelFourHandsTools(params: {
   calls: Array<{ id?: string; name: string; args: Record<string, any> }>;
   stepOffset: number;
+  totalPlannedHint: number;
+  batchId: string;
   toolTimeoutMs: number;
   callSignatureCounts: Map<string, number>;
   recordedSteps: CopilotAgentStepRecord[];
+  recordedChainSteps: ChainStepStreamEvent[];
+  failedSteps: FailedChainToolStep[];
   executedTools: string[];
   structuredToolSummaries: string[];
   options: RunTwoTierFourHandsAgentTurnOptions;
@@ -4773,6 +4847,17 @@ async function executeParallelFourHandsTools(params: {
       params.recordedSteps.push(runningRecord);
       params.options.onStepEvent?.(runningRecord);
 
+      const runningChainEvent: ChainStepStreamEvent = {
+        batchId: params.batchId,
+        stepIndex: currentStepIndex,
+        totalSteps: params.totalPlannedHint,
+        label: initialLabel,
+        status: 'running',
+        toolName: fc.name,
+      };
+      upsertChainStepRecord(params.recordedChainSteps, runningChainEvent);
+      params.options.onChainStepEvent?.(runningChainEvent);
+
       let timer: ReturnType<typeof setTimeout> | null = null;
       try {
         const timeoutPromise = new Promise<never>((_, reject) => {
@@ -4810,6 +4895,46 @@ async function executeParallelFourHandsTools(params: {
         if (existingIdx >= 0) params.recordedSteps[existingIdx] = updatedRecord;
         params.options.onStepEvent?.(updatedRecord);
 
+        const resolvedEntity: ChainStepStreamEntity | undefined =
+          outcome?.entity ||
+          (outcome?.assetLink
+            ? {
+                type: outcome.assetLink.kind,
+                id: String(outcome.assetLink.id || ''),
+                title: outcome.assetLink.label,
+                navigateTarget: {
+                  targetView: outcome.assetLink.targetView,
+                  ...(outcome.assetLink.id ? { entityId: outcome.assetLink.id } : {}),
+                },
+              }
+            : undefined);
+
+        const chainFailed = status === 'failed';
+        const chainErr = chainFailed
+          ? String(outcome?.error || outcome?.hint || 'Step failed')
+          : undefined;
+        if (chainFailed) {
+          params.failedSteps.push({
+            stepIndex: currentStepIndex,
+            toolName: fc.name,
+            args: { ...(fc.args || {}) },
+            error: chainErr || 'Step failed',
+            label: outcome?.label || initialLabel,
+          });
+        }
+        const finishedChainEvent: ChainStepStreamEvent = {
+          batchId: params.batchId,
+          stepIndex: currentStepIndex,
+          totalSteps: params.totalPlannedHint,
+          label: outcome?.label || initialLabel,
+          status: chainFailed ? 'failed' : 'done',
+          toolName: fc.name,
+          ...(chainErr ? { error: chainErr } : {}),
+          ...(resolvedEntity ? { entity: resolvedEntity } : {}),
+        };
+        upsertChainStepRecord(params.recordedChainSteps, finishedChainEvent);
+        params.options.onChainStepEvent?.(finishedChainEvent);
+
         const compactOutcome = JSON.stringify(outcome).slice(0, 2200);
         params.structuredToolSummaries.push(
           `[TOOL ${fc.name} (${status})]: ${compactOutcome}`
@@ -4838,6 +4963,26 @@ async function executeParallelFourHandsTools(params: {
         const existingIdx = params.recordedSteps.findIndex((r) => r.id === stepId);
         if (existingIdx >= 0) params.recordedSteps[existingIdx] = failedRecord;
         params.options.onStepEvent?.(failedRecord);
+
+        params.failedSteps.push({
+          stepIndex: currentStepIndex,
+          toolName: fc.name,
+          args: { ...(fc.args || {}) },
+          error: errMsg,
+          label: initialLabel,
+        });
+        const failedChainEvent: ChainStepStreamEvent = {
+          batchId: params.batchId,
+          stepIndex: currentStepIndex,
+          totalSteps: params.totalPlannedHint,
+          label: `${initialLabel} (failed)`,
+          status: 'failed',
+          toolName: fc.name,
+          error: errMsg,
+        };
+        upsertChainStepRecord(params.recordedChainSteps, failedChainEvent);
+        params.options.onChainStepEvent?.(failedChainEvent);
+
         params.structuredToolSummaries.push(`[TOOL ${fc.name} (failed)]: ${errMsg}`);
 
         return {

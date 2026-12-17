@@ -86,6 +86,16 @@ import {
   listActiveEpisodicMemories,
   type AgentLedgerMutationInput,
 } from './agentMemoryService.ts';
+import { distillAndPersistPerformanceRules } from './performanceLearningService.ts';
+import { buildProjectFromSeed } from '../../components/visual-studio/visualStudioStorage.ts';
+import type {
+  TastePackId,
+  VisualAspectRatio,
+  VisualKitSummary,
+  VisualLayoutMode,
+  VisualProjectState,
+  VisualStudioSeedSlide,
+} from '../../components/visual-studio/types.ts';
 import { analyzeBrandPresence } from '../../../server/onboardingBrandAnalysis.ts';
 import { enqueueNicheLearningJob } from '../../../server/nicheLearner.ts';
 
@@ -124,7 +134,8 @@ export interface FourHandsActionReceipt {
   toolName: FourHandsToolName;
   label: string;
   detail?: string;
-  targetView: 'aiboard' | 'home' | 'studio' | 'radar' | 'vault' | 'sounds';
+  targetView: 'aiboard' | 'home' | 'studio' | 'visual-studio' | 'radar' | 'vault' | 'sounds';
+  subTarget?: 'sfx' | 'lab';
   tabName?: string;
   groupName?: string;
   itemId?: string;
@@ -134,6 +145,7 @@ export interface FourHandsActionReceipt {
   domainEvent: EcosystemDomainEvent | null;
   createdItem?: Record<string, unknown>;
   scriptBlueprint?: ScriptBlueprint;
+  visualProject?: Record<string, unknown>;
   foundReels?: Array<{
     shortcode: string;
     title: string;
@@ -178,6 +190,12 @@ export interface FourHandsExecutionDeps {
   analyzeBrandPresence?: typeof analyzeBrandPresence;
   enqueueNicheLearningJob?: typeof enqueueNicheLearningJob;
   listActiveEpisodicMemories?: typeof listActiveEpisodicMemories;
+  distillAndPersistPerformanceRules?: typeof distillAndPersistPerformanceRules;
+  queryAudioTracks?: (params: {
+    q?: string;
+    limit?: number;
+    supabase?: SupabaseClient | null;
+  }) => Promise<Array<Record<string, any>>>;
   nowIso?: () => string;
 }
 
@@ -195,6 +213,7 @@ export interface FourHandsExecutionContext {
   dnaEnvelopeBlock?: string;
   activeViewContext?: CopilotActiveViewContext | null;
   workspaceSnapshotData?: Record<string, any> | null;
+  visualKit?: VisualKitSummary | null;
   creatorMemoryStore?: CreatorMemoryStore | null;
   confirmedActionIds?: Set<string>;
   supabase?: SupabaseClient | null;
@@ -278,12 +297,12 @@ export const FOUR_HANDS_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'vault_manage',
     description:
-      'Reads or manages the signed-in user’s private saved Reel Vault (user_vault_reels). Action "list" (Auto-Read), "save" (Auto-Write), or "remove" (Confirm required unless confirmed=true).',
+      'Reads or manages the signed-in user’s private saved Reel Vault (user_vault_reels) including pre-computed dna_adapt_prep_json blueprints (zero real-time video analysis). Actions: "list" (Auto-Read), "get_prep" (Auto-Read pre-analyzed adaptation blueprint), "save" (Auto-Write), or "remove" (Confirm required unless confirmed=true).',
     parameters: {
       type: Type.OBJECT,
       properties: {
-        action: { type: Type.STRING, description: '"list", "save", or "remove".' },
-        shortcode: { type: Type.STRING, description: 'Reel shortcode for save/remove.' },
+        action: { type: Type.STRING, description: '"list", "get_prep", "save", or "remove".' },
+        shortcode: { type: Type.STRING, description: 'Reel shortcode for get_prep/save/remove.' },
         query: { type: Type.STRING, description: 'Optional filter keyword for list.' },
         limit: { type: Type.NUMBER, description: 'Max saved reels to return (default 12).' },
         confirmed: { type: Type.BOOLEAN, description: 'Set true only after user explicitly confirms removal.' },
@@ -309,7 +328,7 @@ export const FOUR_HANDS_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'sfx_match_and_search',
     description:
-      'Fast zero-LLM sound effects search & beat-level cue matching across the R2-backed sfx_library (<250ms). Optionally attaches matched SFX cue IDs to a script.',
+      'Fast zero-LLM audio & SFX search across R2-backed sfx_library AND Sounds global_audio_tracks (<250ms). When attachToScriptId is passed, persists matched audioDirection, beat-level audioOrCutCue, and sfxCueIds directly onto the target script in studio_records (100% Undoable).',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -318,12 +337,12 @@ export const FOUR_HANDS_TOOL_DECLARATIONS: FunctionDeclaration[] = [
           items: { type: Type.STRING },
           description: 'List of beat/edit sound cues (e.g. ["camera shutter", "riser before reveal", "punchy whoosh"]).',
         },
-        query: { type: Type.STRING, description: 'Single keyword or mood query if cues array is omitted.' },
+        query: { type: Type.STRING, description: 'Single keyword, track vibe, or mood query if cues array is omitted.' },
         category: { type: Type.STRING, description: 'Optional SFX category filter.' },
         limitPerCue: { type: Type.NUMBER, description: 'Matches per cue (1-4, default 2).' },
         attachToScriptId: {
           type: Type.STRING,
-          description: 'Optional script ID to notify SFX cue attachment on.',
+          description: 'Optional script ID to persist matched SFX cues & audioDirection onto.',
         },
       },
     },
@@ -402,13 +421,27 @@ export const FOUR_HANDS_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'studio_multiformat_draft',
     description:
-      'Drafts structured Carousels, IG Story sequences, or Visual Blueprint remixes directly into Studio.',
+      'Drafts structured Visual Story Studio decks ("visual_story" / "visual_studio"), Carousels ("carousel"), IG Story sequences ("stories"), or Visual Blueprint remixes ("blueprint_remix") directly into Studio. Automatically inherits Creator DNA Visual Kit colors & fonts and supports 1-tap Undo.',
     parameters: {
       type: Type.OBJECT,
       properties: {
-        format: { type: Type.STRING, description: '"carousel", "stories", or "blueprint_remix".' },
-        title: { type: Type.STRING, description: 'Asset title.' },
+        format: {
+          type: Type.STRING,
+          description: '"visual_story", "visual_studio", "carousel", "stories", or "blueprint_remix".',
+        },
+        title: { type: Type.STRING, description: 'Asset or Visual Deck title.' },
         subtitle: { type: Type.STRING, description: 'Optional carousel subtitle or remix concept.' },
+        aspectRatio: {
+          type: Type.STRING,
+          description: 'For visual_story/visual_studio: "9:16", "4:5", or "1:1" (defaults to Creator DNA Visual Kit).',
+        },
+        tastePack: {
+          type: Type.STRING,
+          description:
+            'Optional taste pack preset: "brand-kit", "night-cinema", "raw-documentary", "clean-tech", "sport-performance", "editorial-magazine", "warm-minimalist".',
+        },
+        linkedScriptId: { type: Type.STRING, description: 'Optional linked Script ID for visual_story teaser decks.' },
+        projectId: { type: Type.STRING, description: 'Optional existing Visual Studio project ID to update.' },
         blueprintId: { type: Type.STRING, description: 'Existing blueprint ID for blueprint_remix.' },
         slides: {
           type: Type.ARRAY,
@@ -417,9 +450,14 @@ export const FOUR_HANDS_TOOL_DECLARATIONS: FunctionDeclaration[] = [
             properties: {
               slideNumber: { type: Type.NUMBER },
               role: { type: Type.STRING },
+              eyebrow: { type: Type.STRING },
               headline: { type: Type.STRING },
+              subheadline: { type: Type.STRING },
               body: { type: Type.STRING },
               visualCue: { type: Type.STRING },
+              layoutPreset: { type: Type.STRING, description: '"single", "split", "contact3", or "polaroid".' },
+              moodNote: { type: Type.STRING },
+              cta: { type: Type.STRING },
             },
           },
         },
@@ -590,23 +628,36 @@ export const FOUR_HANDS_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: 'memory_and_preferences',
     description:
-      'Reads learned episodic memories (action="list_episodic", Auto-Read), proposes a durable Voice/DNA rule or taboo word for one-click user confirmation (action="propose_preference", Confirm), OR activates/trains a custom Agent Specialist Skill (action="activate_skill", Auto-Write).',
+      'Reads learned episodic memories (action="list_episodic", Auto-Read), distills verified published Reel performance into reusable Winning Patterns & Flop Guardrails (action="analyze_script_performance"), proposes a durable Voice/DNA rule for one-click user confirmation (action="propose_preference", Confirm), OR activates/trains a custom Agent Specialist Skill (action="activate_skill", Auto-Write).',
     parameters: {
       type: Type.OBJECT,
       properties: {
         action: {
           type: Type.STRING,
-          description: '"list_episodic" (Auto-Read learned memories), "propose_preference" (Confirm card), or "activate_skill" (Auto-Write custom specialist skill).',
+          description:
+            '"list_episodic", "analyze_script_performance", "propose_preference", or "activate_skill".',
         },
         category: {
           type: Type.STRING,
-          description: 'For propose_preference: "taboo_word", "disliked_format", "disliked_style", "disliked_archetype", or "memory_rule".',
+          description:
+            'For propose_preference: "taboo_word", "disliked_format", "disliked_style", "disliked_archetype", or "memory_rule".',
         },
         value: { type: Type.STRING, description: 'Rule, taboo word, or format/style value.' },
         reason: { type: Type.STRING, description: 'Short explanation of why this preference was proposed.' },
         skillName: { type: Type.STRING, description: 'For activate_skill: specialist skill name.' },
         skillPrompt: { type: Type.STRING, description: 'For activate_skill: operating prompt instructions.' },
         skillSummary: { type: Type.STRING, description: 'For activate_skill: 1-line summary.' },
+        scriptId: { type: Type.STRING, description: 'For analyze_script_performance: script ID.' },
+        scriptTitle: { type: Type.STRING, description: 'For analyze_script_performance: script title.' },
+        scriptText: { type: Type.STRING, description: 'For analyze_script_performance: script excerpt or hook.' },
+        outcome: { type: Type.STRING, description: 'For analyze_script_performance: "banger", "solid", or "flop".' },
+        views: { type: Type.NUMBER, description: 'For analyze_script_performance: published views count.' },
+        likes: { type: Type.NUMBER, description: 'For analyze_script_performance: published likes count.' },
+        comments: { type: Type.NUMBER, description: 'For analyze_script_performance: published comments count.' },
+        saves: { type: Type.NUMBER, description: 'For analyze_script_performance: published saves count.' },
+        shares: { type: Type.NUMBER, description: 'For analyze_script_performance: published shares count.' },
+        followersGained: { type: Type.NUMBER, description: 'For analyze_script_performance: net followers gained.' },
+        creatorLesson: { type: Type.STRING, description: 'For analyze_script_performance: creator observation or takeaway.' },
       },
       required: ['action'],
     },
@@ -637,7 +688,8 @@ export const FOUR_HANDS_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         },
         entityType: {
           type: Type.STRING,
-          description: 'For open_entity: "reel", "script", "board_card", "sfx_cue", or "image_note".',
+          description:
+            'For open_entity: "reel", "script", "board_card", "sfx_cue", "image_note", or "visual_project".',
         },
         entityId: { type: Type.STRING, description: 'Target entity ID or shortcode.' },
         scope: { type: Type.STRING, description: 'For radar_set_filters: "for_you", "adjacent", "all", "tracked", "trending".' },
@@ -674,9 +726,11 @@ export function describeFourHandsToolStep(toolName: string, args: Record<string,
     case 'vault_manage':
       return args.action === 'save'
         ? 'Saving Reel to your private Vault...'
-        : args.action === 'remove'
-          ? 'Checking Vault removal confirmation...'
-          : 'Reading your saved Vault reels...';
+        : args.action === 'get_prep'
+          ? 'Loading pre-analyzed Vault adaptation blueprint...'
+          : args.action === 'remove'
+            ? 'Checking Vault removal confirmation...'
+            : 'Reading your saved Vault reels & ready blueprints...';
     case 'channels_manage':
       return args.action === 'track'
         ? `Tracking @${String(args.handle || '').replace(/^@+/, '')}...`
@@ -684,7 +738,9 @@ export function describeFourHandsToolStep(toolName: string, args: Record<string,
           ? 'Scanning tracked channels for viral outliers...'
           : 'Reading your tracked channels...';
     case 'sfx_match_and_search':
-      return 'Matching R2 Sound Effects cues...';
+      return args.attachToScriptId
+        ? 'Matching SFX & audio vibe to script beats...'
+        : 'Matching R2 Sound Effects & audio cues...';
     case 'hooks_rank_and_adapt':
       return 'Ranking high-retention hooks from Vault Hook Bank...';
     case 'studio_workspace_manage':
@@ -720,6 +776,9 @@ export function describeFourHandsToolStep(toolName: string, args: Record<string,
         : 'Checking Niche Learning playbook status...';
     case 'memory_and_preferences':
       if (args.action === 'list_episodic') return 'Recalling learned workspace memories...';
+      if (args.action === 'analyze_script_performance') {
+        return 'Distilling published reel results into Brain Memory...';
+      }
       return args.action === 'activate_skill'
         ? `Activating specialist skill "${String(args.skillName || 'Skill')}"...`
         : 'Drafting durable Voice & DNA preference...';
@@ -732,6 +791,8 @@ export function describeFourHandsToolStep(toolName: string, args: Record<string,
       return 'Running workspace tool...';
   }
 }
+
+export const MAX_CHAIN_STEPS = 5;
 
 /**
  * Decides whether Phase B final synthesis should escalate from `gemini-3.8-flash` (low)
@@ -747,15 +808,20 @@ export function shouldEscalateToHydrogenSynthesis(params: {
   }
   const prompt = String(params.userPromptText || '').toLowerCase();
   const heavyCreativeRegex =
-    /\b(write\s+(?:a\s+|me\s+a\s+)?(?:(?:full|complete|60s|45s|30s|multi[- ]?beat|viral|shot[- ]?by[- ]?shot)\s+)*script|full\s+(?:\d+s\s+)?(?:viral\s+)?script|multi[- ]?format\s+campaign|content\s+campaign|week\s+of\s+content|7[- ]?day\s+plan|deep\s+(?:viral\s+)?(?:dissection|breakdown|autopsy|audit)|remix\s+(?:this|that)\s+(?:reel|video)\s+into\s+a\s+full|shot[- ]?by[- ]?shot\s+script|carousel\s+and\s+stories)\b/i;
+    /\b(write\s+(?:a\s+|me\s+a\s+)?(?:(?:full|complete|60s|45s|30s|multi[- ]?beat|viral|shot[- ]?by[- ]?shot)\s+)*script|full\s+(?:\d+s\s+)?(?:viral\s+)?script|multi[- ]?format\s+campaign|content\s+campaign|week\s+of\s+content|7[- ]?day\s+plan|deep\s+(?:viral\s+)?(?:dissection|breakdown|autopsy|audit)|remix\s+(?:this|that)\s+(?:reel|video)\s+into\s+a\s+full|shot[- ]?by[- ]?shot\s+script|carousel\s+and\s+stories|turn\s+.*\s+into\s+a\s+(?:\d+s\s+)?script)\b/i;
 
   if (heavyCreativeRegex.test(prompt)) {
     return { escalate: true, thinkingLevel: 'medium', reason: 'heavy_creative_synthesis' };
   }
 
   const tools = new Set(params.executedTools);
+  const isVisualStoryOnly =
+    tools.has('studio_multiformat_draft') &&
+    /\b(visual\s*story|teaser\s*(?:deck|slides?)|slide\s*deck)\b/i.test(prompt) &&
+    !/\b(script|carousel|stories|story\s*sequence)\b/i.test(prompt);
+
   if (
-    tools.has('studio_multiformat_draft') ||
+    (tools.has('studio_multiformat_draft') && !isVisualStoryOnly) ||
     (tools.has('reel_deep_inspect') && /\b(breakdown|dissect|analyze|why did this go viral|remix)\b/i.test(prompt))
   ) {
     return { escalate: true, thinkingLevel: 'medium', reason: 'tool_driven_creative_synthesis' };
@@ -1066,8 +1132,85 @@ export async function executeFourHandsToolCall(
     const saveVaultFn = ctx.deps?.saveUserVaultReel ?? saveUserVaultReel;
     const removeVaultFn = ctx.deps?.removeUserVaultReel ?? removeUserVaultReel;
 
-    if (action === 'list') {
+    if (action === 'list' || action === 'get_prep') {
       try {
+        if (action === 'get_prep') {
+          if (!shortcode) {
+            return {
+              toolName,
+              ok: false,
+              response: { ok: false, error: 'Shortcode is required for action="get_prep".' },
+              domainEvents,
+              uiCommands,
+            };
+          }
+          let vaultRow: Record<string, any> | null = null;
+          let reelRow: Record<string, any> | null = null;
+          if (supabase) {
+            const [vRes, rRes] = await Promise.all([
+              supabase
+                .from('user_vault_reels')
+                .select(
+                  'shortcode, analysis_status, vault_category, vault_tags, dna_adapt_prep_json'
+                )
+                .eq('user_id', userId)
+                .eq('shortcode', shortcode)
+                .maybeSingle(),
+              supabase
+                .from('global_reels')
+                .select(
+                  'shortcode, title, creator_handle, views, outlier_score, video_format, transcript_text, deep_analysis_json'
+                )
+                .eq('shortcode', shortcode)
+                .maybeSingle(),
+            ]);
+            vaultRow = (vRes.data as Record<string, any> | null) || null;
+            reelRow = (rRes.data as Record<string, any> | null) || null;
+          }
+          const adaptPrep =
+            vaultRow?.dna_adapt_prep_json && typeof vaultRow.dna_adapt_prep_json === 'object'
+              ? vaultRow.dna_adapt_prep_json
+              : null;
+          const deepAnalysis =
+            reelRow?.deep_analysis_json && typeof reelRow.deep_analysis_json === 'object'
+              ? reelRow.deep_analysis_json
+              : null;
+          return {
+            toolName,
+            ok: true,
+            response: {
+              ok: true,
+              action: 'get_prep',
+              shortcode,
+              adaptReady: Boolean(adaptPrep),
+              analysisStatus: vaultRow?.analysis_status || (adaptPrep ? 'completed' : 'pending'),
+              vaultCategory: vaultRow?.vault_category || null,
+              vaultTags: Array.isArray(vaultRow?.vault_tags) ? vaultRow.vault_tags : [],
+              reel: reelRow
+                ? {
+                    shortcode: reelRow.shortcode,
+                    title: String(reelRow.title || '').slice(0, 140),
+                    creator_handle: reelRow.creator_handle,
+                    views: reelRow.views ?? null,
+                    outlier_score: reelRow.outlier_score ?? null,
+                    video_format: reelRow.video_format ?? null,
+                    transcript_excerpt:
+                      typeof reelRow.transcript_text === 'string'
+                        ? reelRow.transcript_text.slice(0, 700)
+                        : null,
+                  }
+                : null,
+              dnaAdaptPrep: adaptPrep,
+              deepAnalysis: deepAnalysis,
+              zeroWaitNote: adaptPrep
+                ? 'Pre-computed dna_adapt_prep_json loaded cleanly — zero real-time video analysis needed.'
+                : 'No pre-computed dna_adapt_prep_json found yet.',
+            },
+            domainEvents,
+            uiCommands,
+          };
+        }
+
         const rawVaultResult = await listVaultFn(userId);
         const shortcodes: string[] =
           rawVaultResult instanceof Map
@@ -1091,31 +1234,86 @@ export async function executeFourHandsToolCall(
           };
         }
 
-        let reels: Array<Record<string, unknown>> = shortcodes.slice(0, limit).map((sc) => ({ shortcode: sc }));
+        const targetCodes = shortcodes.slice(0, limit);
+        let reels: Array<Record<string, unknown>> = targetCodes.map((sc) => ({ shortcode: sc }));
         if (supabase) {
-          const { data } = await supabase
-            .from('global_reels')
-            .select('shortcode, title, creator_handle, views, outlier_score, video_format, thumb_r2_url')
-            .in('shortcode', shortcodes.slice(0, limit));
+          const [reelsRes, vaultMetaRes] = await Promise.all([
+            supabase
+              .from('global_reels')
+              .select(
+                'shortcode, title, creator_handle, views, outlier_score, video_format, thumb_r2_url, deep_analysis_json'
+              )
+              .in('shortcode', targetCodes),
+            supabase
+              .from('user_vault_reels')
+              .select('shortcode, analysis_status, vault_category, dna_adapt_prep_json')
+              .eq('user_id', userId)
+              .in('shortcode', targetCodes),
+          ]);
+          const vaultMetaByCode = new Map<string, Record<string, any>>();
+          if (Array.isArray(vaultMetaRes.data)) {
+            for (const vm of vaultMetaRes.data as Array<Record<string, any>>) {
+              if (vm?.shortcode) vaultMetaByCode.set(String(vm.shortcode), vm);
+            }
+          }
+          const data = reelsRes.data;
           if (Array.isArray(data) && data.length > 0) {
             const q = String(args.query || '').trim().toLowerCase();
             reels = data
               .filter((r) => {
                 if (!q) return true;
+                const vm = vaultMetaByCode.get(String(r.shortcode || ''));
                 return (
                   String(r.title || '').toLowerCase().includes(q) ||
                   String(r.creator_handle || '').toLowerCase().includes(q) ||
-                  String(r.shortcode || '').toLowerCase().includes(q)
+                  String(r.shortcode || '').toLowerCase().includes(q) ||
+                  String(vm?.vault_category || '').toLowerCase().includes(q)
                 );
               })
-              .map((r) => ({
-                shortcode: r.shortcode,
-                title: String(r.title || '').slice(0, 140),
-                creator_handle: r.creator_handle,
-                views: r.views ?? null,
-                outlier_score: r.outlier_score ?? null,
-                video_format: r.video_format ?? null,
-              }));
+              .map((r) => {
+                const vm = vaultMetaByCode.get(String(r.shortcode || ''));
+                const adaptPrep =
+                  vm?.dna_adapt_prep_json && typeof vm.dna_adapt_prep_json === 'object'
+                    ? (vm.dna_adapt_prep_json as Record<string, any>)
+                    : null;
+                const deepAnalysis =
+                  r?.deep_analysis_json && typeof r.deep_analysis_json === 'object'
+                    ? (r.deep_analysis_json as Record<string, any>)
+                    : null;
+                return {
+                  shortcode: r.shortcode,
+                  title: String(r.title || '').slice(0, 140),
+                  creator_handle: r.creator_handle,
+                  views: r.views ?? null,
+                  outlier_score: r.outlier_score ?? null,
+                  video_format: r.video_format ?? null,
+                  analysisStatus: vm?.analysis_status || (adaptPrep ? 'completed' : null),
+                  vaultCategory: vm?.vault_category || null,
+                  adaptReady: Boolean(adaptPrep),
+                  ...(adaptPrep
+                    ? {
+                        dnaAdaptPrep: {
+                          subjectSuggestion: adaptPrep.subjectSuggestion || null,
+                          hookAngles: Array.isArray(adaptPrep.hookAngles)
+                            ? adaptPrep.hookAngles.slice(0, 3)
+                            : [],
+                          recommendedFormat: adaptPrep.recommendedFormat || null,
+                          pacingNotes: adaptPrep.pacingNotes || null,
+                          adaptNotes: adaptPrep.adaptNotes || adaptPrep.concept || null,
+                        },
+                      }
+                    : {}),
+                  ...(deepAnalysis
+                    ? {
+                        deepAnalysisSummary:
+                          deepAnalysis.whyItWorked ||
+                          deepAnalysis.summary ||
+                          deepAnalysis.hookMechanic ||
+                          null,
+                      }
+                    : {}),
+                };
+              });
           }
         }
 
@@ -1524,7 +1722,7 @@ export async function executeFourHandsToolCall(
   }
 
   // =========================================================================
-  // TOOL 5: sfx_match_and_search (Zero-LLM R2-backed sfx_library matcher)
+  // TOOL 5: sfx_match_and_search (Zero-LLM R2 sfx_library + Sounds track matcher + Script persistence)
   // =========================================================================
   if (toolName === 'sfx_match_and_search') {
     const rawCues = toArrayOfStrings(args.cues, 12);
@@ -1534,8 +1732,43 @@ export async function executeFourHandsToolCall(
     const attachToScriptId = String(args.attachToScriptId || '').trim();
 
     const matchSfxFn = ctx.deps?.matchSfxForCues ?? matchSfxForCues;
+    const getRecordFn = ctx.deps?.getStudioRecordPayload ?? getStudioRecordPayload;
+    const upsertRecordFn = ctx.deps?.upsertStudioRecord ?? upsertStudioRecord;
+
     try {
-      const result = await matchSfxFn(cues, limitPerCue);
+      const searchTerm = query || cues.slice(0, 2).join(' ');
+      const [result, musicTracks] = await Promise.all([
+        matchSfxFn(cues, limitPerCue),
+        (async () => {
+          if (ctx.deps?.queryAudioTracks) {
+            return ctx.deps.queryAudioTracks({ q: searchTerm, limit: 4, supabase });
+          }
+          if (!supabase) return [] as Array<Record<string, any>>;
+          try {
+            const { data } = await supabase
+              .from('global_audio_tracks')
+              .select('audio_id, title, artist_name, mood_tag, bpm, duration_seconds, audio_url')
+              .limit(40);
+            const rows = Array.isArray(data) ? (data as Array<Record<string, any>>) : [];
+            const tokens = searchTerm
+              .toLowerCase()
+              .split(/[^a-z0-9]+/)
+              .filter((w) => w.length >= 3);
+            if (tokens.length === 0) return rows.slice(0, 4);
+            const scored = rows
+              .map((row) => {
+                const hay = `${row.title || ''} ${row.artist_name || ''} ${row.mood_tag || ''}`.toLowerCase();
+                const score = tokens.reduce((acc, tok) => acc + (hay.includes(tok) ? 1 : 0), 0);
+                return { row, score };
+              })
+              .sort((a, b) => b.score - a.score);
+            return scored.slice(0, 4).map((x) => x.row);
+          } catch {
+            return [] as Array<Record<string, any>>;
+          }
+        })(),
+      ]);
+
       const recommendedList: any[] = Array.isArray(result.recommendedPack)
         ? result.recommendedPack
         : Array.isArray((result as any).recommended)
@@ -1549,7 +1782,105 @@ export async function executeFourHandsToolCall(
         )
       );
 
-      if (attachToScriptId && matchedIds.length > 0) {
+      let persistedToScript = false;
+      let updatedScriptRecord: Record<string, unknown> | undefined;
+
+      if (attachToScriptId && (matchedIds.length > 0 || musicTracks.length > 0)) {
+        const primaryTrack = musicTracks[0] as Record<string, any> | undefined;
+        const primaryTrackNote = primaryTrack
+          ? `Track: "${String(primaryTrack.title || 'Selected Track')}"${
+              primaryTrack.artist_name ? ` by ${String(primaryTrack.artist_name)}` : ''
+            }`
+          : '';
+        const sfxSummary = recommendedList
+          .slice(0, 4)
+          .map((s: any) => String(s?.title || s?.id || '').trim())
+          .filter(Boolean)
+          .join(', ');
+        const generatedAudioDirection = [primaryTrackNote, sfxSummary ? `SFX: ${sfxSummary}` : '']
+          .filter(Boolean)
+          .join(' · ');
+
+        if (userId) {
+          try {
+            let existingScript = (await getRecordFn(userId, 'scripts', attachToScriptId)) as Record<
+              string,
+              any
+            > | null;
+            if (!existingScript && Array.isArray(ctx.workspaceSnapshotData?.savedScripts)) {
+              existingScript =
+                ctx.workspaceSnapshotData.savedScripts.find(
+                  (s: any) => String(s?.id || '') === attachToScriptId
+                ) || null;
+            }
+            if (existingScript) {
+              const preImage = JSON.parse(JSON.stringify(existingScript)) as Record<string, unknown>;
+              const timestamp = nowIso();
+              const existingSfxIds = Array.isArray(existingScript.sfxCueIds)
+                ? existingScript.sfxCueIds.map(String)
+                : [];
+              const mergedSfxIds = Array.from(new Set([...existingSfxIds, ...matchedIds]));
+
+              const applyBeatAudio = (beatList: any[]) =>
+                beatList.map((beat, idx) => {
+                  const matchedForBeat = recommendedList[idx] || recommendedList[idx % Math.max(1, recommendedList.length)];
+                  const matchedId = matchedForBeat?.id ? String(matchedForBeat.id) : null;
+                  const cueLabel = matchedForBeat?.title
+                    ? `SFX: ${String(matchedForBeat.title)}`
+                    : cues[idx] || '';
+                  const prevBeatSfx = Array.isArray(beat?.sfxCueIds) ? beat.sfxCueIds.map(String) : [];
+                  return {
+                    ...beat,
+                    ...(cueLabel && !beat?.audioOrCutCue ? { audioOrCutCue: cueLabel } : {}),
+                    sfxCueIds: matchedId
+                      ? Array.from(new Set([...prevBeatSfx, matchedId]))
+                      : prevBeatSfx,
+                  };
+                });
+
+              const nextTimeline = Array.isArray(existingScript.timeline)
+                ? applyBeatAudio(existingScript.timeline)
+                : existingScript.timeline;
+              const nextBeats = Array.isArray(existingScript.beats)
+                ? applyBeatAudio(existingScript.beats)
+                : existingScript.beats;
+
+              updatedScriptRecord = {
+                ...existingScript,
+                audioDirection: generatedAudioDirection || existingScript.audioDirection || '',
+                sfxCueIds: mergedSfxIds,
+                ...(nextTimeline ? { timeline: nextTimeline } : {}),
+                ...(nextBeats ? { beats: nextBeats } : {}),
+                updatedAt: timestamp,
+              };
+
+              await upsertRecordFn(userId, 'scripts', attachToScriptId, updatedScriptRecord);
+              persistedToScript = true;
+              ledgerMutations.push({
+                toolName,
+                targetTable: 'studio_records',
+                targetId: attachToScriptId,
+                targetKeyJson: { collection: 'scripts', entityId: attachToScriptId },
+                operation: 'update',
+                preImageJson: preImage,
+                postImageJson: updatedScriptRecord,
+              });
+
+              emitEvent({
+                event: 'scripts:updated',
+                source: 'agent_tool',
+                toolName,
+                itemId: attachToScriptId,
+                scriptRecord: updatedScriptRecord,
+                sfxCueIds: mergedSfxIds,
+                updatedAt: timestamp,
+              });
+            }
+          } catch {
+            persistedToScript = false;
+          }
+        }
+
         emitEvent({
           event: 'sfx:updated',
           source: 'agent_tool',
@@ -1565,6 +1896,8 @@ export async function executeFourHandsToolCall(
         response: {
           ok: true,
           cuesDetected: result.cuesDetected || cues,
+          attachedToScriptId: attachToScriptId || null,
+          persistedToScript,
           matches: result.matches,
           recommended: recommendedList.slice(0, 10).map((s: any) => ({
             id: s.id,
@@ -1573,18 +1906,29 @@ export async function executeFourHandsToolCall(
             duration_ms: s.duration_ms ?? null,
             audio_url: s.public_url || s.audio_url || null,
           })),
+          musicTracks: musicTracks.slice(0, 4).map((t: any) => ({
+            audio_id: t.audio_id || t.id,
+            title: t.title,
+            artist_name: t.artist_name || null,
+            mood_tag: t.mood_tag || null,
+            bpm: t.bpm ?? null,
+          })),
         },
         receipt: {
           id: `rcpt_${crypto.randomUUID().slice(0, 8)}`,
           toolName,
-          label: `Matched ${matchedIds.length} R2 Sound Effect${matchedIds.length === 1 ? '' : 's'}`,
+          label: persistedToScript
+            ? `Attached ${matchedIds.length} SFX cue${matchedIds.length === 1 ? '' : 's'} & audio vibe to script`
+            : `Matched ${matchedIds.length} SFX + ${musicTracks.length} Sound track${musicTracks.length === 1 ? '' : 's'}`,
           detail: cues.slice(0, 3).join(' · '),
-          targetView: 'sounds',
+          targetView: persistedToScript ? 'studio' : 'sounds',
           itemId: attachToScriptId || undefined,
-          domainEvent: attachToScriptId && matchedIds.length > 0 ? 'sfx:updated' : null,
+          domainEvent: attachToScriptId ? 'sfx:updated' : null,
+          ...(updatedScriptRecord ? { createdItem: updatedScriptRecord } : {}),
         },
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     } catch (err) {
       return {
@@ -1689,7 +2033,16 @@ export async function executeFourHandsToolCall(
       if (userId) {
         try {
           const fromDb = await listRecordsFn(userId, [collection]);
-          const list = Array.isArray((fromDb as any)?.[collection]) ? (fromDb as any)[collection] : [];
+          const list = Array.isArray(fromDb)
+            ? fromDb
+                .filter((r: any) => !r?.collection || r.collection === collection)
+                .map((r: any) => ({
+                  ...((r?.payload && typeof r.payload === 'object' ? r.payload : r) as Record<string, any>),
+                  id: String(r?.recordId || r?.payload?.id || r?.id || ''),
+                }))
+            : Array.isArray((fromDb as any)?.[collection])
+              ? (fromDb as any)[collection]
+              : [];
           if (list.length > 0) return list;
         } catch {
           // Fall back to workspaceSnapshotData when studio sync storage isn't configured
@@ -2102,13 +2455,177 @@ export async function executeFourHandsToolCall(
   }
 
   // =========================================================================
-  // TOOL 8: studio_multiformat_draft
+  // TOOL 8: studio_multiformat_draft (Visual Story Studio + Carousels + Stories + Blueprint Remix)
   // =========================================================================
   if (toolName === 'studio_multiformat_draft') {
     const format = String(args.format || 'carousel').trim().toLowerCase();
     const title = String(args.title || 'Untitled Draft').trim().slice(0, 180);
     const id = `${format}_${crypto.randomUUID().slice(0, 8)}`;
     const timestamp = nowIso();
+
+    if (format === 'visual_story' || format === 'visual_studio') {
+      const getRecordFn = ctx.deps?.getStudioRecordPayload ?? getStudioRecordPayload;
+      const upsertRecordFn = ctx.deps?.upsertStudioRecord ?? upsertStudioRecord;
+
+      const resolvedVisualKit: VisualKitSummary | null =
+        ctx.visualKit ||
+        (ctx.workspaceSnapshotData?.visualKit as VisualKitSummary | undefined) ||
+        (ctx.workspaceSnapshotData?.activePersonalization?.visualKit as VisualKitSummary | undefined) ||
+        null;
+
+      const rawAspect = String(args.aspectRatio || resolvedVisualKit?.defaultAspectRatio || '9:16').trim();
+      const aspectRatio: VisualAspectRatio =
+        rawAspect === '4:5' || rawAspect === '1:1' ? '4:5' : '9:16';
+
+      const validPackIds = new Set<TastePackId>([
+        'night-cinema',
+        'raw-documentary',
+        'clean-tech',
+        'sport-performance',
+        'editorial-magazine',
+        'warm-minimalist',
+        'brand-kit',
+      ]);
+      const requestedPack = String(args.tastePack || '').trim() as TastePackId;
+      const tastePackId: TastePackId = validPackIds.has(requestedPack)
+        ? requestedPack
+        : resolvedVisualKit?.primaryAccentHex
+          ? 'brand-kit'
+          : 'night-cinema';
+
+      const rawSlides = Array.isArray(args.slides) ? args.slides : [];
+      const seedSlides: VisualStudioSeedSlide[] =
+        rawSlides.length > 0
+          ? rawSlides.slice(0, 8).map((s: any, idx: number) => ({
+              title: String(s?.role || `Slide ${idx + 1}`).slice(0, 60),
+              headline: String(s?.headline || title).trim().slice(0, 140),
+              subhead: String(s?.subheadline || s?.body || s?.visualCue || '').trim().slice(0, 220),
+              tag: String(s?.eyebrow || s?.role || `SLIDE 0${idx + 1}`).trim().slice(0, 48),
+              cta: s?.cta ? String(s.cta).trim().slice(0, 80) : undefined,
+            }))
+          : [
+              {
+                title: 'Hook Slide',
+                headline: title,
+                subhead: String(args.subtitle || 'Visual story opener').slice(0, 180),
+                tag: 'SLIDE 01',
+              },
+            ];
+
+      const requestedProjectId = String(args.projectId || '').trim();
+      const projectId = requestedProjectId || `vp-agent-${crypto.randomUUID().slice(0, 8)}`;
+
+      let existingProject: Record<string, unknown> | null = null;
+      if (userId && requestedProjectId) {
+        try {
+          existingProject = (await getRecordFn(
+            userId,
+            'visualStudioProjects',
+            projectId
+          )) as Record<string, unknown> | null;
+        } catch {
+          existingProject = null;
+        }
+      }
+
+      const builtProject = buildProjectFromSeed(
+        {
+          id: projectId,
+          source: 'script-teaser',
+          title,
+          aspectRatio,
+          tastePackId,
+          slides: seedSlides,
+        },
+        resolvedVisualKit
+      );
+
+      const validLayouts = new Set<VisualLayoutMode>(['single', 'split', 'contact3', 'polaroid']);
+      const enhancedSlides = builtProject.slides.map((sl, idx) => {
+        const srcSlide = rawSlides[idx] as Record<string, any> | undefined;
+        const rawLayout = String(srcSlide?.layoutPreset || '').trim() as VisualLayoutMode;
+        return {
+          ...sl,
+          ...(validLayouts.has(rawLayout) ? { layoutMode: rawLayout } : {}),
+          ...(srcSlide?.moodNote ? { moodNote: String(srcSlide.moodNote).slice(0, 180) } : {}),
+        };
+      });
+
+      const finalProject: VisualProjectState & Record<string, unknown> = {
+        ...builtProject,
+        projectId,
+        id: projectId,
+        profileId,
+        title,
+        aspectRatio,
+        slides: enhancedSlides,
+        ...(args.linkedScriptId ? { linkedScriptId: String(args.linkedScriptId).trim() } : {}),
+        ...(rawAspect === '1:1' ? { requestedAspectRatio: '1:1' } : {}),
+        updatedAt: timestamp,
+      };
+
+      if (userId) {
+        try {
+          await upsertRecordFn(userId, 'visualStudioProjects', projectId, finalProject);
+          ledgerMutations.push({
+            toolName,
+            targetTable: 'studio_records',
+            targetId: projectId,
+            targetKeyJson: { collection: 'visualStudioProjects', entityId: projectId },
+            operation: existingProject ? 'update' : 'insert',
+            preImageJson: existingProject,
+            postImageJson: finalProject,
+          });
+        } catch {
+          // Still emit live client event so guest/local Visual Studio stays hydrated
+        }
+      }
+
+      emitEvent({
+        event: 'visual_studio:updated',
+        source: 'agent_tool',
+        toolName,
+        itemId: projectId,
+        visualProject: finalProject,
+        updatedAt: timestamp,
+      });
+
+      emitUi({
+        command: 'open_entity',
+        entityType: 'visual_project',
+        entityId: projectId,
+      });
+
+      return {
+        toolName,
+        ok: true,
+        response: {
+          ok: true,
+          id: projectId,
+          projectId,
+          format,
+          title,
+          aspectRatio: rawAspect === '1:1' ? '1:1' : aspectRatio,
+          tastePackId,
+          slideCount: enhancedSlides.length,
+          linkedScriptId: args.linkedScriptId ? String(args.linkedScriptId).trim() : null,
+          inheritedBrandKit: tastePackId === 'brand-kit' || Boolean(resolvedVisualKit?.primaryAccentHex),
+        },
+        receipt: {
+          id: `rcpt_${crypto.randomUUID().slice(0, 8)}`,
+          toolName,
+          label: `Created Visual Story "${title}"`,
+          detail: `${enhancedSlides.length} slide${enhancedSlides.length === 1 ? '' : 's'} · ${aspectRatio} · ${tastePackId}`,
+          targetView: 'visual-studio',
+          itemId: projectId,
+          domainEvent: 'visual_studio:updated',
+          visualProject: finalProject,
+        },
+        domainEvents,
+        uiCommands,
+        ledgerMutations,
+      };
+    }
 
     let structuredMutation: CopilotStructuredMutation;
     if (format === 'stories') {
@@ -3820,6 +4337,53 @@ export async function executeFourHandsToolCall(
       };
     }
 
+    if (action === 'analyze_script_performance') {
+      const distillFn =
+        ctx.deps?.distillAndPersistPerformanceRules ?? distillAndPersistPerformanceRules;
+      const perfRes = await distillFn(
+        {
+          userId,
+          profileId,
+          scriptId: args.scriptId ? String(args.scriptId).trim() : null,
+          scriptTitle: String(args.scriptTitle || args.value || 'Published Reel').trim(),
+          scriptText: args.scriptText ? String(args.scriptText) : null,
+          outcome: String(args.outcome || 'untested'),
+          views: typeof args.views === 'number' ? args.views : null,
+          likes: typeof args.likes === 'number' ? args.likes : null,
+          comments: typeof args.comments === 'number' ? args.comments : null,
+          saves: typeof args.saves === 'number' ? args.saves : null,
+          shares: typeof args.shares === 'number' ? args.shares : null,
+          followersGained:
+            typeof args.followersGained === 'number' ? args.followersGained : null,
+          creatorLesson: args.creatorLesson ? String(args.creatorLesson) : args.reason ? String(args.reason) : null,
+        },
+        { supabase: supabase ?? undefined }
+      );
+      return {
+        toolName,
+        ok: perfRes.ok,
+        response: {
+          action: 'analyze_script_performance',
+          ...perfRes,
+        },
+        ...(perfRes.ok && perfRes.learnedRules.length > 0
+          ? {
+              receipt: {
+                id: `rcpt_${crypto.randomUUID().slice(0, 8)}`,
+                toolName,
+                label: `Learned ${perfRes.learnedRules.length} performance rule${perfRes.learnedRules.length === 1 ? '' : 's'} into Brain Memory`,
+                detail: perfRes.learnedRules.map((r) => r.ruleText).join(' · ').slice(0, 120),
+                targetView: 'studio' as const,
+                itemId: args.scriptId ? String(args.scriptId).trim() : undefined,
+                domainEvent: null,
+              },
+            }
+          : {}),
+        domainEvents,
+        uiCommands,
+      };
+    }
+
     if (action === 'activate_skill') {
       const skillName = String(args.skillName || '').trim().slice(0, 80);
       const skillPrompt = String(args.skillPrompt || '').trim().slice(0, 4000);
@@ -3990,7 +4554,14 @@ export async function executeFourHandsToolCall(
       targetView = 'radar';
     } else if (cmdType === 'open_entity') {
       const rawEntity = String(args.entityType || 'script').trim().toLowerCase();
-      const validEntities = new Set(['reel', 'script', 'board_card', 'sfx_cue', 'image_note']);
+      const validEntities = new Set([
+        'reel',
+        'script',
+        'board_card',
+        'sfx_cue',
+        'image_note',
+        'visual_project',
+      ]);
       const entityType = (validEntities.has(rawEntity) ? rawEntity : 'script') as Extract<
         AgentUiCommand,
         { command: 'open_entity' }
@@ -4007,7 +4578,14 @@ export async function executeFourHandsToolCall(
       }
       uiCmd = { command: 'open_entity', entityType, entityId };
       label = `Opened ${entityType.replace(/_/g, ' ')}`;
-      targetView = entityType === 'reel' ? 'radar' : entityType === 'board_card' ? 'aiboard' : 'studio';
+      targetView =
+        entityType === 'reel'
+          ? 'radar'
+          : entityType === 'board_card'
+            ? 'aiboard'
+            : entityType === 'visual_project'
+              ? 'visual-studio'
+              : 'studio';
     } else if (cmdType === 'highlight_element') {
       const selector = String(args.selector || args.entityId || '').trim();
       if (!selector) {

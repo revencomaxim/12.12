@@ -23,6 +23,11 @@ import {
   isValidDeepAnalysisJson,
 } from './vaultAutoAnalysisService.ts';
 import { stripMarkdownPlainText } from '../src/utils/markdownDisplay.ts';
+import type { EpisodicMemoryRow } from '../src/services/brain/agentMemoryService.ts';
+import {
+  formatPerformanceRulesPromptBlock,
+  listVerifiedPerformanceRules,
+} from '../src/services/brain/performanceLearningService.ts';
 import type {
   AgentScriptFormat,
   ProductionFormat,
@@ -420,6 +425,11 @@ export interface ScriptBriefServiceDeps {
     maxOutputTokens?: number;
     timeoutMs?: number;
   }) => Promise<Record<string, unknown>>;
+  listVerifiedPerformanceRulesFn?: (params: {
+    userId: string;
+    profileId: string;
+    limit: number;
+  }) => Promise<EpisodicMemoryRow[]>;
 }
 
 const blueprintSessionCache = new Map<string, ReferenceVideoBlueprint>();
@@ -2396,6 +2406,7 @@ export interface BuildScriptGenerationPromptParams {
   deliveryTone?: DeliveryToneKey;
   footageReality?: FootageRealityKey;
   mustIncludeLine?: string;
+  performanceRulesBlock?: string;
 }
 
 /**
@@ -2423,6 +2434,7 @@ export function buildScriptGenerationPrompt(
     deliveryTone,
     footageReality,
     mustIncludeLine = '',
+    performanceRulesBlock = '',
   } = params;
 
   const [minWords, maxWords] = BRIEF_WORD_BUDGETS[targetDurationSec];
@@ -2556,7 +2568,7 @@ export function buildScriptGenerationPrompt(
   return `You are a sharp Short-Form Scriptwriter drafting an original, shoot-ready ${targetDurationSec}-second script tailored strictly to this creator's DNA, Creative Brief answers, and Reference Video Blueprint.
 
 ${compiledBrainBlock}
-
+${performanceRulesBlock ? `\n${performanceRulesBlock}\n` : ''}
 CREATIVE BRIEF ANSWERS (NON-NEGOTIABLE SOURCE TRUTH — BUILD AROUND THESE EXACTLY):
 - Subject / Core Takeaway: ${subject}
 - Video Goal: ${videoGoal || 'Position / Show Expertise'}
@@ -2980,8 +2992,19 @@ export async function generateScriptFromBrief(
   const resolvedFootageReality = normalizeFootageRealityKey(params.footageReality);
   const resolvedMustIncludeLine = cleanText(params.mustIncludeLine || '', 400) || undefined;
 
+  const listPerfFn =
+    deps.listVerifiedPerformanceRulesFn ??
+    ((p: { userId: string; profileId: string; limit: number }) => listVerifiedPerformanceRules(p));
+  const verifiedPerfRules = await listPerfFn({
+    userId,
+    profileId,
+    limit: 5,
+  }).catch(() => [] as EpisodicMemoryRow[]);
+  const performanceRulesBlock = formatPerformanceRulesPromptBlock(verifiedPerfRules, 5);
+
   const basePrompt = buildScriptGenerationPrompt({
     brainCtx,
+    performanceRulesBlock,
     mode: params.mode,
     referenceReel: params.referenceReel,
     referenceBlueprint: normalizedBlueprint,
@@ -3307,11 +3330,20 @@ export async function generateIdeaLockedBriefSparks(
 
   const compactDnaBlock = buildCompactBriefDnaBlock(brainCtx);
   const tabooWords = brainCtx.dna.tabooWords || [];
+  const listPerfFn =
+    deps.listVerifiedPerformanceRulesFn ??
+    ((p: { userId: string; profileId: string; limit: number }) => listVerifiedPerformanceRules(p));
+  const verifiedPerfRules = await listPerfFn({
+    userId,
+    profileId,
+    limit: 5,
+  }).catch(() => [] as EpisodicMemoryRow[]);
+  const performanceRulesBlock = formatPerformanceRulesPromptBlock(verifiedPerfRules, 5);
 
   const prompt = `You are a sharp short-form story producer generating ultra-fast, IDEA-LOCKED suggestions for Tab 2 of a video brief.
 
 ${compactDnaBlock}
-
+${performanceRulesBlock ? `\n${performanceRulesBlock}\n` : ''}
 LOCKED TAB 1 BRIEF CONTEXT (100% MANDATORY — STAY STRICTLY ON THIS EXACT IDEA):
 - Exact Video Idea: "${idea}"
 - Target Length: ${targetLength}s

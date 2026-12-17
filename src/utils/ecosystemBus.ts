@@ -346,6 +346,7 @@ export type EcosystemDomainEvent =
   | 'board:updated'
   | 'timeline:updated'
   | 'scripts:updated'
+  | 'visual_studio:updated'
   | 'vault:updated'
   | 'radar:updated'
   | 'channels:updated'
@@ -363,6 +364,7 @@ export interface EcosystemDomainEventPayload {
   shortcode?: string;
   scriptId?: string;
   scriptRecord?: Record<string, unknown>;
+  visualProject?: Record<string, unknown>;
   updatedAt?: string;
   sfxCueIds?: string[];
   highlightIds?: string[];
@@ -397,6 +399,7 @@ export type AgentUiCommand =
       targetView: AgentNavigateTargetView;
       subTarget?: 'sfx' | 'lab';
       studioMode?: 'editor' | 'pipeline' | 'filming';
+      inspectorTab?: 'brief' | 'shoot' | 'hooks' | 'sfx' | 'caption' | 'publish' | 'edit' | 'results';
       entityId?: string;
     }
   | {
@@ -409,7 +412,7 @@ export type AgentUiCommand =
     }
   | {
       command: 'open_entity';
-      entityType: 'reel' | 'script' | 'board_card' | 'sfx_cue' | 'image_note';
+      entityType: 'reel' | 'script' | 'board_card' | 'sfx_cue' | 'image_note' | 'visual_project';
       entityId: string;
     }
   | {
@@ -425,7 +428,22 @@ export interface AgentActionReceiptItem {
   tool?: string;
   label: string;
   detail?: string;
-  targetView?: 'aiboard' | 'home' | 'studio' | 'radar' | 'vault' | 'sound' | 'notes';
+  targetView?:
+    | 'aiboard'
+    | 'home'
+    | 'timeline'
+    | 'calendar'
+    | 'pipeline'
+    | 'studio'
+    | 'visual-studio'
+    | 'radar'
+    | 'vault'
+    | 'sound'
+    | 'sounds'
+    | 'sfx'
+    | 'sound-lab'
+    | 'notes';
+  subTarget?: 'sfx' | 'lab';
   tabName?: string;
   groupName?: string;
   itemId?: string;
@@ -441,8 +459,23 @@ export interface AgentActionReceiptItem {
   }>;
   domainEvent?: EcosystemDomainEvent | null;
   scriptBlueprint?: { id?: string; [key: string]: unknown };
+  visualProject?: { id?: string; projectId?: string; [key: string]: unknown };
   destination?: {
-    page: 'aiboard' | 'home' | 'studio' | 'radar' | 'vault' | 'sound' | 'notes';
+    page:
+      | 'aiboard'
+      | 'home'
+      | 'timeline'
+      | 'calendar'
+      | 'pipeline'
+      | 'studio'
+      | 'visual-studio'
+      | 'radar'
+      | 'vault'
+      | 'sound'
+      | 'sounds'
+      | 'sfx'
+      | 'sound-lab'
+      | 'notes';
     tabName?: string;
     groupName?: string;
     itemId?: string;

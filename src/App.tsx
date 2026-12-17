@@ -2208,6 +2208,14 @@ export default function App() {
   const [pendingVisualStudioSeed, setPendingVisualStudioSeed] = useState<
     import('./components/visual-studio/types').VisualStudioSeedPayload | null
   >(null);
+  const [pendingAgentVisualProject, setPendingAgentVisualProject] = useState<
+    import('./components/visual-studio/types').VisualProjectState | null
+  >(null);
+  const [pendingInspectorTabRequest, setPendingInspectorTabRequest] = useState<{
+    id: number;
+    tab: 'brief' | 'shoot' | 'caption' | 'edit' | 'results';
+    openSheet?: boolean;
+  } | null>(null);
 
   const handleOpenVisualStudio = useCallback(
     (seed: import('./components/visual-studio/types').VisualStudioSeedPayload) => {
@@ -2783,6 +2791,18 @@ export default function App() {
     });
   }, []);
 
+  useEffect(() => {
+    return subscribeEcosystemEvent('visual_studio:updated', (payload) => {
+      if (payload.visualProject && Array.isArray((payload.visualProject as any).slides)) {
+        setPendingAgentVisualProject(
+          payload.visualProject as unknown as import('./components/visual-studio/types').VisualProjectState
+        );
+      } else {
+        setPendingAgentVisualProject(null);
+      }
+    });
+  }, []);
+
   // Hand 2 Live UI Pilot: execute AgentUiCommand live without page reload (unified across desktop & mobile)
   useEffect(() => {
     return subscribeAgentUiCommand((cmd) => {
@@ -2794,6 +2814,19 @@ export default function App() {
         );
         if (cmd.targetView === 'studio' && cmd.entityId) {
           setActiveScriptId(cmd.entityId);
+        }
+        if (cmd.inspectorTab) {
+          const mappedTab =
+            cmd.inspectorTab === 'results'
+              ? 'results'
+              : cmd.inspectorTab === 'caption' || cmd.inspectorTab === 'publish'
+                ? 'caption'
+                : cmd.inspectorTab === 'edit'
+                  ? 'edit'
+                  : cmd.inspectorTab === 'shoot' || cmd.inspectorTab === 'hooks' || cmd.inspectorTab === 'sfx'
+                    ? 'shoot'
+                    : 'brief';
+          setPendingInspectorTabRequest({ id: Date.now(), tab: mappedTab, openSheet: true });
         }
         if (resolved.openFilming) {
           const targetScriptId = cmd.entityId || activeScriptId || savedScripts[0]?.id || null;
@@ -2842,6 +2875,8 @@ export default function App() {
           navigateWorkspace('discover', 'sounds', { discoverSoundsMode: 'sfx-vault' });
         } else if (cmd.entityType === 'reel') {
           navigateWorkspace('discover', 'videoradar');
+        } else if (cmd.entityType === 'visual_project') {
+          navigateWorkspace('studio', 'visual-studio');
         } else if (cmd.entityType === 'image_note') {
           setFocusedNoteId(cmd.entityId);
           navigateWorkspace('vault', 'quick-notes');
@@ -7164,11 +7199,13 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(input.sourceScriptId ? { scriptId: input.sourceScriptId } : {}),
           title: input.title,
           scriptText: input.scriptText,
           outcome: effectiveOutcome,
           views: input.views,
           likes: input.likes,
+          comments: (input as any).comments,
           saves: input.saves,
           shares: input.shares,
           followersGained: input.followersGained,
@@ -10355,11 +10392,29 @@ export default function App() {
       receipt?.destination?.scriptId ||
       (page === 'studio' ? receipt?.itemId : undefined);
     if (!page) return;
-    if (page === 'home') {
+    if (page === 'home' || page === 'timeline' || page === 'calendar') {
       if (tabName) {
         setFocusedTimelineTab(tabName);
       }
-      navigateTab('schedule');
+      navigateWorkspace('pipeline', 'board', { pipelineMode: 'timeline' });
+      return;
+    }
+    if (page === 'pipeline') {
+      navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' });
+      return;
+    }
+    if (page === 'visual-studio') {
+      navigateWorkspace('studio', 'visual-studio');
+      return;
+    }
+    if (page === 'sounds' || page === 'sfx' || page === 'sound-lab') {
+      const soundsMode =
+        page === 'sfx' || receipt.subTarget === 'sfx'
+          ? 'sfx-vault'
+          : page === 'sound-lab' || receipt.subTarget === 'lab'
+            ? 'sound-lab'
+            : 'library';
+      navigateWorkspace('discover', 'sounds', { discoverSoundsMode: soundsMode });
       return;
     }
     if (page === 'aiboard') {
@@ -15977,6 +16032,8 @@ export default function App() {
                 imageNotesRefreshKey={imageNotesRefreshKey}
                 onSaveBriefScript={handleSaveGuidedStudioScript}
                 onOpenVisualStudio={handleOpenVisualStudio}
+                externalInspectorRequest={pendingInspectorTabRequest}
+                onConsumeExternalInspectorRequest={() => setPendingInspectorTabRequest(null)}
                 onOpenImageNoteForScript={(scriptId, scriptTitle) => {
                   setImageNoteInitialTarget({
                     targetType: 'script',
@@ -16004,6 +16061,8 @@ export default function App() {
               visualKit={activePersonalization.visualKit}
               incomingSeed={pendingVisualStudioSeed}
               onConsumeIncomingSeed={() => setPendingVisualStudioSeed(null)}
+              incomingProject={pendingAgentVisualProject}
+              onConsumeIncomingProject={() => setPendingAgentVisualProject(null)}
             />
           </div>
         )}

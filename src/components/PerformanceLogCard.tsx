@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Sparkles,
   ThumbsDown,
+  Trash2,
   TrendingUp,
 } from 'lucide-react';
 import type {
@@ -21,8 +22,18 @@ import type {
 import { formatCompactMetric, hasVerifiedPerformanceMetrics } from '../utils/workflowUtils';
 import { aiFetch } from '../utils/aiClientUtils';
 
+export interface LearnedBrainRuleReceipt {
+  id: string;
+  kind: 'winning_pattern' | 'flop_guardrail';
+  ruleText: string;
+  evidenceSummary?: string;
+  factKey?: string;
+  updatedAt?: string;
+}
+
 interface PerformanceLogCardProps {
   script: ScriptBlueprint;
+  activeProfileId?: string;
   onSavePerformanceLog: (log: ScriptPerformanceLog) => void;
   existingLearning?: ScriptLearningInsight | null;
   onAnalyzeWithAI?: (log: ScriptPerformanceLog) => Promise<void>;
@@ -31,8 +42,21 @@ interface PerformanceLogCardProps {
   compactInspector?: boolean;
 }
 
+function buildScriptPlainTextSummary(script: ScriptBlueprint): string {
+  const parts: string[] = [];
+  if (script.full_spoken_script?.trim()) {
+    parts.push(script.full_spoken_script.trim());
+  }
+  for (const beat of script.timeline || []) {
+    const line = beat.spokenScript || beat.voiceover || beat.visualCue || beat.onScreenText || '';
+    if (line.trim()) parts.push(line.trim());
+  }
+  return parts.join('\n').slice(0, 5000);
+}
+
 export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
   script,
+  activeProfileId = 'default',
   onSavePerformanceLog,
   existingLearning = null,
   onAnalyzeWithAI,
@@ -70,6 +94,56 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
     kind: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [learnedBrainRules, setLearnedBrainRules] = useState<LearnedBrainRuleReceipt[]>([]);
+  const [isDistillingBrainRules, setIsDistillingBrainRules] = useState(false);
+  const [removingRuleId, setRemovingRuleId] = useState<string | null>(null);
+
+  const loadLearnedBrainRules = React.useCallback(async () => {
+    try {
+      const resp = await aiFetch(
+        `/api/copilot/memories?profileId=${encodeURIComponent(activeProfileId || 'default')}`,
+        { method: 'GET' }
+      );
+      if (!resp.ok) return;
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        memories?: Array<{
+          id: string;
+          category?: string;
+          fact_key?: string;
+          fact_text?: string;
+          updated_at?: string;
+        }>;
+      };
+      if (!data?.ok || !Array.isArray(data.memories)) return;
+      const perfPrefix = `perf:${script.id}:`;
+      const filtered = data.memories
+        .filter((m) => m.category === 'winning_pattern' || m.category === 'flop_guardrail')
+        .sort((a, b) => {
+          const aMatch = String(a.fact_key || '').startsWith(perfPrefix) ? 1 : 0;
+          const bMatch = String(b.fact_key || '').startsWith(perfPrefix) ? 1 : 0;
+          return bMatch - aMatch;
+        })
+        .slice(0, 6)
+        .map((m) => ({
+          id: String(m.id),
+          kind: (m.category === 'flop_guardrail' ? 'flop_guardrail' : 'winning_pattern') as
+            | 'winning_pattern'
+            | 'flop_guardrail',
+          ruleText: String(m.fact_text || '').trim(),
+          factKey: String(m.fact_key || ''),
+          updatedAt: m.updated_at,
+        }))
+        .filter((r) => Boolean(r.id && r.ruleText));
+      setLearnedBrainRules(filtered);
+    } catch {
+      // ignore read failure silently
+    }
+  }, [activeProfileId, script.id]);
+
+  useEffect(() => {
+    void loadLearnedBrainRules();
+  }, [loadLearnedBrainRules]);
 
   useEffect(() => {
     const log = script.performanceLog;
@@ -233,11 +307,75 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
     }
   };
 
+  const triggerBrainRuleDistillation = async (log: ScriptPerformanceLog) => {
+    if (log.outcome === 'untested') return;
+    if (!hasVerifiedPerformanceMetrics(log) && !(log.outcome === 'flop' && log.lesson?.trim())) {
+      return;
+    }
+    setIsDistillingBrainRules(true);
+    try {
+      const resp = await aiFetch('/api/scripts/performance-learn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          profileId: activeProfileId || 'default',
+          scriptId: script.id,
+          scriptTitle: script.title || 'Untitled Script',
+          scriptText: buildScriptPlainTextSummary(script),
+          hookText: script.timeline[0]?.spokenScript || script.timeline[0]?.onScreenText || undefined,
+          outcome: log.outcome,
+          views: log.views,
+          likes: log.likes,
+          comments: log.comments,
+          saves: log.saves,
+          followersGained: log.followersGained,
+          creatorLesson: log.lesson || undefined,
+        }),
+      });
+      if (!resp.ok) return;
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        skipped?: boolean;
+        learnedRules?: LearnedBrainRuleReceipt[];
+      };
+      if (Array.isArray(data.learnedRules) && data.learnedRules.length > 0) {
+        setLearnedBrainRules((prev) => {
+          const seen = new Set(data.learnedRules!.map((r) => r.id));
+          return [...data.learnedRules!, ...prev.filter((r) => !seen.has(r.id))].slice(0, 6);
+        });
+      }
+    } catch {
+      // silent non-blocking distillation
+    } finally {
+      setIsDistillingBrainRules(false);
+    }
+  };
+
+  const handleRemoveBrainRule = async (ruleId: string) => {
+    if (!ruleId || removingRuleId === ruleId) return;
+    setRemovingRuleId(ruleId);
+    try {
+      const resp = await aiFetch(
+        `/api/copilot/memories/${encodeURIComponent(ruleId)}?profileId=${encodeURIComponent(activeProfileId || 'default')}`,
+        { method: 'DELETE' }
+      );
+      if (resp.ok) {
+        setLearnedBrainRules((prev) => prev.filter((r) => r.id !== ruleId));
+      }
+    } catch {
+      // ignore error
+    } finally {
+      setRemovingRuleId((curr) => (curr === ruleId ? null : curr));
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSavePerformanceLog(buildCurrentLog());
+    const savedLog = buildCurrentLog();
+    onSavePerformanceLog(savedLog);
     setSavedFeedback(true);
     window.setTimeout(() => setSavedFeedback(false), 2600);
+    void triggerBrainRuleDistillation(savedLog);
   };
 
   const handleDeepAnalyze = async () => {
@@ -245,6 +383,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
     const log = buildCurrentLog();
     onSavePerformanceLog(log);
     await onAnalyzeWithAI(log);
+    await loadLearnedBrainRules();
   };
 
   return (
@@ -672,6 +811,64 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
             className="text-xs text-[#FCA5A5] bg-[#261215] border border-[#EF4444]/40 rounded-md px-3 py-2"
           >
             {analyzeError}
+          </div>
+        )}
+
+        {(learnedBrainRules.length > 0 || isDistillingBrainRules) && (
+          <div
+            data-testid="performance-learned-brain-rules"
+            className="pt-2.5 border-t border-[#18252C] space-y-2 min-w-0"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#F28C28]">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>✦ Learned by Brain</span>
+              </span>
+              {isDistillingBrainRules && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#8CA0AB]">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Distilling...</span>
+                </span>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              {learnedBrainRules.map((rule) => {
+                const isFlop = rule.kind === 'flop_guardrail';
+                return (
+                  <div
+                    key={rule.id}
+                    data-testid={`learned-brain-rule-row-${rule.id}`}
+                    className="flex items-start justify-between gap-2 p-2.5 rounded-lg bg-[#0D1418] border border-white/[0.08] min-w-0"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <span
+                        className={`inline-block px-1.5 py-0.5 rounded text-[9.5px] font-mono uppercase tracking-wider ${
+                          isFlop
+                            ? 'bg-red-500/15 text-[#FCA5A5] border border-red-500/30'
+                            : 'bg-[#0B221B] text-[#34D399] border border-[#34D399]/30'
+                        }`}
+                      >
+                        {isFlop ? 'Flop Guardrail' : 'Winning Pattern'}
+                      </span>
+                      <p className="text-xs text-[#E2EBEE] leading-snug break-words">
+                        {rule.ruleText}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid={`remove-brain-rule-${rule.id}`}
+                      aria-label={`Remove learned rule: ${rule.ruleText}`}
+                      disabled={removingRuleId === rule.id}
+                      onClick={() => void handleRemoveBrainRule(rule.id)}
+                      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded-md border border-white/[0.1] bg-[#121C22] hover:border-red-400/50 hover:text-[#FCA5A5] text-[10.5px] font-medium text-[#8CA0AB] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>{removingRuleId === rule.id ? 'Removing...' : 'Remove Rule'}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

@@ -12,12 +12,14 @@ import {
   resolveSwipeDrawerSnap,
 } from '../utils/swipeDrawerUtils';
 import {
+  AlertTriangle,
   Archive,
   ArrowUp,
   BookmarkPlus,
   Brain,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronDown,
   Clock,
   Edit3,
@@ -206,7 +208,31 @@ interface ProactiveNudgeChip {
   subtitle: string;
   prompt: string;
   badge?: string;
+  scriptId?: string;
+  navigateTarget?: Record<string, unknown>;
   priority: number;
+}
+
+export interface CopilotChainStep {
+  batchId?: string;
+  stepIndex: number;
+  totalSteps: number;
+  label: string;
+  status: 'running' | 'done' | 'failed';
+  toolName?: string;
+  error?: string;
+  entity?: {
+    type: string;
+    id: string;
+    title: string;
+    navigateTarget?: Record<string, unknown>;
+  };
+}
+
+export interface CopilotFollowUpChip {
+  id: string;
+  label: string;
+  prompt: string;
 }
 
 interface EpisodicMemoryItem {
@@ -239,6 +265,8 @@ interface CopilotMessage {
   executedActions?: CopilotWorkspaceAction[];
   actionsExecuted?: AgentActionReceiptItem[];
   steps?: CopilotAgentStepEvent[];
+  chainSteps?: CopilotChainStep[];
+  followUpChips?: CopilotFollowUpChip[];
   mutations?: CopilotStructuredMutation[];
   pendingConfirmations?: CopilotPendingConfirmation[];
   resolvedConfirmations?: Record<string, 'confirmed' | 'cancelled'>;
@@ -2007,6 +2035,8 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
       reasoningIntent?: string;
       undoBatchId?: string;
       undoActionCount?: number;
+      chainSteps?: CopilotChainStep[];
+      followUpChips?: CopilotFollowUpChip[];
       cloudThreadId?: string;
       threadTitle?: string;
     }) => {
@@ -2081,6 +2111,12 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
               ...(replyMissingOrFallback ? { isErrorOrFallback: true } : {}),
               ...(data.videoSearchZeroResults ? { videoSearchZeroResults: true } : {}),
               steps: Array.isArray(data.steps) ? data.steps : m.steps,
+              ...(Array.isArray(data.chainSteps) && data.chainSteps.length > 0
+                ? { chainSteps: data.chainSteps }
+                : {}),
+              ...(Array.isArray(data.followUpChips) && data.followUpChips.length > 0
+                ? { followUpChips: data.followUpChips }
+                : {}),
               ...(Array.isArray(data.mutations) && data.mutations.length > 0
                 ? { mutations: data.mutations }
                 : {}),
@@ -2386,6 +2422,50 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     behavior: 'smooth',
                   });
                 });
+              } else if (eventObj?.type === 'chain_step' && typeof eventObj.stepIndex === 'number') {
+                const incomingChainStep: CopilotChainStep = {
+                  ...(eventObj.batchId ? { batchId: String(eventObj.batchId) } : {}),
+                  stepIndex: Number(eventObj.stepIndex),
+                  totalSteps: Math.max(1, Number(eventObj.totalSteps) || 1),
+                  label: String(eventObj.label || 'Running production step...'),
+                  status:
+                    eventObj.status === 'failed'
+                      ? 'failed'
+                      : eventObj.status === 'done'
+                        ? 'done'
+                        : 'running',
+                  ...(eventObj.toolName ? { toolName: String(eventObj.toolName) } : {}),
+                  ...(eventObj.error ? { error: String(eventObj.error) } : {}),
+                  ...(eventObj.entity ? { entity: eventObj.entity } : {}),
+                };
+                setMessages((prev) =>
+                  prev.map((m) => {
+                    if (m.id !== streamAssistantId) return m;
+                    const existing = m.chainSteps || [];
+                    const idx = existing.findIndex(
+                      (s) => s.stepIndex === incomingChainStep.stepIndex
+                    );
+                    const nextChain =
+                      idx >= 0
+                        ? existing.map((s, i) => (i === idx ? incomingChainStep : s))
+                        : [...existing, incomingChainStep].sort(
+                            (a, b) => a.stepIndex - b.stepIndex
+                          );
+                    return {
+                      ...m,
+                      chainSteps: nextChain,
+                    };
+                  })
+                );
+              } else if (eventObj?.type === 'follow_ups' && Array.isArray(eventObj.chips)) {
+                const chips = (eventObj.chips as CopilotFollowUpChip[]).filter(
+                  (c) => c && typeof c.label === 'string' && typeof c.prompt === 'string'
+                );
+                if (chips.length > 0) {
+                  setMessages((prev) =>
+                    prev.map((m) => (m.id === streamAssistantId ? { ...m, followUpChips: chips } : m))
+                  );
+                }
               } else if (eventObj?.type === 'delta' && typeof eventObj.text === 'string' && eventObj.text) {
                 const deltaChunk = eventObj.text as string;
                 setMessages((prev) =>
@@ -3476,10 +3556,20 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       type="button"
                       data-testid={`copilot-proactive-nudge-${nudge.id}`}
                       onClick={() => {
+                        if (nudge.navigateTarget && nudge.navigateTarget.targetView) {
+                          dispatchAgentUiCommand({
+                            command: 'navigate',
+                            ...(nudge.navigateTarget as any),
+                          });
+                          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                            onClose();
+                          }
+                          return;
+                        }
                         setContextScope('workspace');
                         void handleSend(nudge.prompt);
                       }}
-                      className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border border-[#D6A662]/25 bg-[#12161C] hover:border-[#D6A662]/60 hover:bg-[#171D25] text-left transition-colors cursor-pointer min-w-0"
+                      className="w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border border-[#D6A662]/25 bg-[#12161C] hover:border-[#D6A662]/60 hover:bg-[#171D25] text-left transition-colors cursor-pointer min-w-0"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -4107,6 +4197,156 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                         </div>
                       )}
 
+                    {/* Hand 3: Live Production Chain Progress Card + 1-Tap Undo Entire Chain */}
+                    {msg.role === 'assistant' &&
+                      msg.chainSteps &&
+                      msg.chainSteps.length > 0 && (
+                        <div
+                          data-testid="copilot-chain-progress-card"
+                          className="mt-3 rounded-[10px] bg-[#0B0E11] border border-[#222B35] p-3 space-y-2.5 min-w-0 overflow-x-hidden"
+                        >
+                          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#222B35]/80 min-w-0">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#E89D3C] truncate">
+                              <Layers className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">
+                                {msg.isStreaming ? 'Production Chain Running' : 'Production Chain'}
+                              </span>
+                            </span>
+                            <span className="font-mono text-[10px] tabular-nums text-[#8D99A6] shrink-0">
+                              {msg.chainSteps.filter((s) => s.status === 'done').length}/
+                              {msg.chainSteps.length} steps
+                            </span>
+                          </div>
+
+                          <ul className="space-y-1.5 min-w-0">
+                            {msg.chainSteps.map((cStep) => {
+                              const targetView = cStep.entity?.navigateTarget?.targetView as
+                                | string
+                                | undefined;
+                              const chipLabel =
+                                targetView === 'visual-studio'
+                                  ? 'Open Visual Story'
+                                  : targetView === 'studio'
+                                    ? 'Open Script'
+                                    : targetView === 'timeline' || targetView === 'calendar' || targetView === 'home'
+                                      ? 'View on Timeline'
+                                      : targetView === 'sounds' || targetView === 'sfx'
+                                        ? 'Open Sounds'
+                                        : targetView === 'aiboard'
+                                          ? 'Open Board'
+                                          : targetView
+                                            ? 'Open'
+                                            : '';
+                              return (
+                                <li
+                                  key={`chain-step-${cStep.stepIndex}`}
+                                  data-testid={`copilot-chain-step-${cStep.stepIndex}`}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] bg-[#13181E]/80 border border-[#222B35]/70 px-2.5 py-2 min-w-0"
+                                >
+                                  <div className="flex items-start gap-2 min-w-0 flex-1">
+                                    {cStep.status === 'running' ? (
+                                      <Loader2 className="w-3.5 h-3.5 text-[#E89D3C] animate-spin shrink-0 mt-0.5" />
+                                    ) : cStep.status === 'failed' ? (
+                                      <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                                    ) : (
+                                      <CheckCircle2 className="w-3.5 h-3.5 text-[#38B27A] shrink-0 mt-0.5" />
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <div className="text-[11.5px] font-medium text-[#F3F5F7] break-words">
+                                        {cStep.label}
+                                      </div>
+                                      {cStep.status === 'failed' && cStep.error && (
+                                        <p className="text-[10.5px] text-amber-300/90 break-words mt-0.5">
+                                          {cStep.error}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {cStep.status === 'done' && cStep.entity?.navigateTarget && chipLabel && (
+                                    <button
+                                      type="button"
+                                      data-testid={`copilot-chain-receipt-${cStep.stepIndex}`}
+                                      onClick={() => {
+                                        if (cStep.entity?.navigateTarget) {
+                                          dispatchAgentUiCommand({
+                                            command: 'navigate',
+                                            ...(cStep.entity.navigateTarget as any),
+                                          });
+                                          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                                            onClose();
+                                          }
+                                        }
+                                      }}
+                                      className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-[28px] px-2.5 py-1 rounded-[6px] border border-[#222B35] bg-[#0B0E11] hover:border-[#E89D3C] text-[10.5px] font-mono text-[#F3F5F7] hover:text-[#E89D3C] transition-colors shrink-0 cursor-pointer"
+                                    >
+                                      <span>{chipLabel}</span>
+                                      <ExternalLink className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+
+                          {!msg.isStreaming && msg.undoBatchId && msg.chainSteps.length > 1 && (
+                            <div className="pt-1.5 border-t border-[#222B35]/70 flex items-center justify-between gap-2 min-w-0">
+                              <span className="text-[10.5px] text-zinc-400 truncate">
+                                {msg.undone
+                                  ? 'Entire chain reverted'
+                                  : `Reversible chain (${msg.undoActionCount || msg.chainSteps.length} changes)`}
+                              </span>
+                              <button
+                                type="button"
+                                data-testid="copilot-undo-chain-btn"
+                                disabled={Boolean(msg.undone) || serverUndoingBatchId === msg.undoBatchId}
+                                onClick={() => void handleServerUndoBatch(msg.id, msg.undoBatchId!, false)}
+                                className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[30px] px-3 py-1 rounded-md border text-[11px] font-semibold transition-colors shrink-0 ${
+                                  msg.undone
+                                    ? 'border-white/[0.06] bg-white/[0.02] text-zinc-500 cursor-default'
+                                    : serverUndoingBatchId === msg.undoBatchId
+                                      ? 'border-[#E89D3C]/40 bg-[#E89D3C]/10 text-[#E89D3C] cursor-wait'
+                                      : 'border-[#E89D3C]/45 bg-[#13181E] text-[#F3F5F7] hover:border-[#E89D3C] hover:text-[#E89D3C] cursor-pointer'
+                                }`}
+                              >
+                                <Undo2 className="w-3.5 h-3.5" />
+                                <span>
+                                  {msg.undone
+                                    ? 'Chain Undone'
+                                    : serverUndoingBatchId === msg.undoBatchId
+                                      ? 'Undoing Chain…'
+                                      : 'Undo Entire Chain'}
+                                </span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                    {/* Follow-Up / 1-Tap Retry Chips */}
+                    {msg.role === 'assistant' &&
+                      !msg.isStreaming &&
+                      msg.followUpChips &&
+                      msg.followUpChips.length > 0 && (
+                        <div
+                          data-testid="copilot-follow-up-chips"
+                          className="mt-2.5 flex flex-wrap gap-1.5 min-w-0"
+                        >
+                          {msg.followUpChips.map((chip) => (
+                            <button
+                              key={chip.id}
+                              type="button"
+                              data-testid={`copilot-follow-up-chip-${chip.id}`}
+                              onClick={() => void handleSend(chip.prompt)}
+                              className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[30px] px-2.5 py-1 rounded-md border border-[#E89D3C]/40 bg-[#13181E] hover:border-[#E89D3C] text-[#F3F5F7] text-[11px] font-medium cursor-pointer transition-colors max-w-full min-w-0"
+                            >
+                              <RefreshCw className="w-3 h-3 text-[#E89D3C] shrink-0" />
+                              <span className="truncate">{chip.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
                     {/* Brain Action Receipts (Ecosystem Phase A) */}
                     {msg.actionsExecuted && msg.actionsExecuted.length > 0 && (
                       <AgentActionReceiptsCard
@@ -4115,8 +4355,11 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       />
                     )}
 
-                    {/* Phase 3: Server-Side Transactional 1-Tap Undo Bar (persists across reloads!) */}
-                    {msg.role === 'assistant' && !msg.isStreaming && msg.undoBatchId && (
+                    {/* Phase 3: Server-Side Transactional 1-Tap Undo Bar (hidden when chain card renders Undo Entire Chain) */}
+                    {msg.role === 'assistant' &&
+                      !msg.isStreaming &&
+                      msg.undoBatchId &&
+                      !(msg.chainSteps && msg.chainSteps.length > 1) && (
                       <div
                         data-testid="copilot-server-undo-bar"
                         className="mt-2.5 pt-2 border-t border-white/[0.07] space-y-1.5 min-w-0"
