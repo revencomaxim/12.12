@@ -1,0 +1,1656 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BookmarkPlus,
+  Check,
+  Copy,
+  Download,
+  Eye,
+  FolderHeart,
+  ImagePlus,
+  Layers,
+  LayoutGrid,
+  Loader2,
+  Pin,
+  Plus,
+  Redo2,
+  RotateCcw,
+  Shield,
+  Sparkles,
+  Trash2,
+  Undo2,
+  X,
+} from 'lucide-react';
+import { emitEcosystemEvent } from '../../utils/ecosystemBus';
+import {
+  createImageNote,
+  fetchImageNoteBlobUrl,
+  fetchImageNotes,
+} from '../../utils/imageNotesClient';
+import {
+  computeNextCardDropPosition,
+  createStrategyBoardItem,
+} from '../../utils/strategyBoardItemsClient';
+import type { UserImageNoteRow } from '../../types/imageNotes';
+import {
+  createArtDirectorSnapshotDataUrl,
+  exportSlideToBlob,
+  renderSlideToCanvas,
+  triggerDelayedBlobDownload,
+  type LayerHitBox,
+  type SnapGuidesState,
+} from './canvasRenderer';
+import {
+  createGraphicOverlay,
+  createInitialSlide,
+  DEFAULT_GRADE,
+  getTastePackById,
+} from './tastePacks';
+import {
+  getExportDimensions,
+  type AiArtDirectorResult,
+  type ColorGradeSettings,
+  type GraphicOverlayKind,
+  type GraphicOverlayLayer,
+  type TastePackId,
+  type TextLayer,
+  type TextLayerRole,
+  type VisualAspectRatio,
+  type VisualKitSummary,
+  type VisualLayoutMode,
+  type VisualProjectState,
+  type VisualSlide,
+  type VisualStudioSeedPayload,
+} from './types';
+import {
+  VisualStudioInspector,
+  type InspectorTab,
+} from './VisualStudioInspector';
+import {
+  buildProjectFromSeed,
+  createDefaultProject,
+  loadVisualProjectFromLocalStorage,
+  saveVisualProjectToLocalStorage,
+} from './visualStudioStorage';
+
+export interface VisualStoryStudioViewProps {
+  userId: string;
+  profileId: string;
+  activeBoardId?: string | null;
+  creatorNiche?: string;
+  visualKit?: VisualKitSummary | null;
+  incomingSeed?: VisualStudioSeedPayload | null;
+  onConsumeIncomingSeed?: () => void;
+}
+
+const MAX_UNDO_HISTORY = 35;
+
+export const VisualStoryStudioView: React.FC<VisualStoryStudioViewProps> = ({
+  userId,
+  profileId,
+  activeBoardId = null,
+  creatorNiche = '',
+  visualKit = null,
+  incomingSeed = null,
+  onConsumeIncomingSeed,
+}) => {
+  const [project, setProject] = useState<VisualProjectState>(() => {
+    if (incomingSeed) {
+      return buildProjectFromSeed(incomingSeed, visualKit);
+    }
+    return (
+      loadVisualProjectFromLocalStorage(userId, profileId) ||
+      createDefaultProject(visualKit)
+    );
+  });
+
+  const [historyPast, setHistoryPast] = useState<VisualProjectState[]>([]);
+  const [historyFuture, setHistoryFuture] = useState<VisualProjectState[]>([]);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('taste');
+  const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
+  const [showSafeZones, setShowSafeZones] = useState(false);
+  const [compareOriginal, setCompareOriginal] = useState(false);
+  const [snapGuides, setSnapGuides] = useState<SnapGuidesState | null>(null);
+
+  // Loaded HTMLImageElements keyed by src URL for zero-flicker 60fps canvas rendering
+  const [imageCache, setImageCache] = useState<Record<string, HTMLImageElement>>({});
+  const ownedBlobUrlsRef = useRef<Set<string>>(new Set());
+
+  // Export & Save status
+  const [isExporting, setIsExporting] = useState(false);
+  const [isSavingNote, setIsSavingNote] = useState(false);
+  const [isPinningBoard, setIsPinningBoard] = useState(false);
+  const [statusToast, setStatusToast] = useState<{
+    kind: 'ok' | 'error';
+    text: string;
+  } | null>(null);
+
+  // Image Notes Picker modal
+  const [notesPickerSlot, setNotesPickerSlot] = useState<number | null>(null);
+  const [imageNotesList, setImageNotesList] = useState<UserImageNoteRow[]>([]);
+  const [imageNotesThumbs, setImageNotesThumbs] = useState<Record<string, string>>({});
+  const [isLoadingNotes, setIsLoadingNotes] = useState(false);
+
+  // Optional 1-Tap AI Art Director (EXPLICIT click only — never auto-runs)
+  const [isRunningAiDirector, setIsRunningAiDirector] = useState(false);
+  const [aiDirection, setAiDirection] = useState<AiArtDirectorResult | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hitBoxesRef = useRef<LayerHitBox[]>([]);
+  const draggingRef = useRef<{
+    layerId: string;
+    kind: 'text' | 'graphic';
+    startClientX: number;
+    startClientY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+    snapshotBeforeDrag: VisualProjectState;
+  } | null>(null);
+
+  const activeSlide: VisualSlide = useMemo(() => {
+    const idx = Math.max(0, Math.min(project.slides.length - 1, project.activeSlideIndex));
+    return project.slides[idx] || project.slides[0];
+  }, [project.slides, project.activeSlideIndex]);
+
+  const showToast = useCallback((kind: 'ok' | 'error', text: string) => {
+    setStatusToast({ kind, text });
+    window.setTimeout(() => {
+      setStatusToast((prev) => (prev?.text === text ? null : prev));
+    }, 3600);
+  }, []);
+
+  // Consume incoming seed from Studio IG Story / Carousel / Image Notes
+  const lastConsumedSeedIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!incomingSeed || incomingSeed.id === lastConsumedSeedIdRef.current) return;
+    lastConsumedSeedIdRef.current = incomingSeed.id;
+    const seeded = buildProjectFromSeed(incomingSeed, visualKit);
+    setProject(seeded);
+    setHistoryPast([]);
+    setHistoryFuture([]);
+    setAiDirection(null);
+    setActiveLayerId(seeded.slides[0]?.texts[1]?.id || null);
+    onConsumeIncomingSeed?.();
+  }, [incomingSeed, visualKit, onConsumeIncomingSeed]);
+
+  // Rehydrate saved Image Notes into CORS-safe same-origin blob URLs
+  useEffect(() => {
+    let cancelled = false;
+    const missingNoteIds = new Set<string>();
+    for (const slide of project.slides) {
+      for (const slot of slide.photos) {
+        if (slot.imageNoteId && !slot.src) {
+          missingNoteIds.add(slot.imageNoteId);
+        }
+      }
+    }
+    if (missingNoteIds.size === 0) return;
+
+    void (async () => {
+      const resolvedMap: Record<string, string> = {};
+      for (const noteId of missingNoteIds) {
+        try {
+          const blobUrl = await fetchImageNoteBlobUrl(noteId);
+          if (cancelled) {
+            URL.revokeObjectURL(blobUrl);
+            return;
+          }
+          ownedBlobUrlsRef.current.add(blobUrl);
+          resolvedMap[noteId] = blobUrl;
+        } catch {
+          // ignore if deleted
+        }
+      }
+      if (!cancelled && Object.keys(resolvedMap).length > 0) {
+        setProject((prev) => ({
+          ...prev,
+          slides: prev.slides.map((slide) => ({
+            ...slide,
+            photos: slide.photos.map((slot) =>
+              slot.imageNoteId && !slot.src && resolvedMap[slot.imageNoteId]
+                ? { ...slot, src: resolvedMap[slot.imageNoteId] }
+                : slot
+            ),
+          })),
+        }));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [project.slides]);
+
+  // Preload active slide image URLs into HTMLImageElements
+  useEffect(() => {
+    const urls = activeSlide.photos
+      .map((p) => p.src)
+      .filter((u): u is string => Boolean(u && !imageCache[u]));
+    if (urls.length === 0) return;
+
+    let cancelled = false;
+    for (const url of urls) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (!cancelled) {
+          setImageCache((prev) => ({ ...prev, [url]: img }));
+        }
+      };
+      img.src = url;
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSlide.photos, imageCache]);
+
+  // Revoke owned blob URLs on unmount
+  useEffect(() => {
+    return () => {
+      for (const url of ownedBlobUrlsRef.current) {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // ignore
+        }
+      }
+      ownedBlobUrlsRef.current.clear();
+    };
+  }, []);
+
+  // Debounced autosave to scoped localStorage
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      saveVisualProjectToLocalStorage(userId, profileId, project);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [userId, profileId, project]);
+
+  const commitProject = useCallback(
+    (updater: (prev: VisualProjectState) => VisualProjectState, recordHistory = true) => {
+      setProject((prev) => {
+        const next = updater(prev);
+        if (recordHistory) {
+          setHistoryPast((past) => [...past.slice(-(MAX_UNDO_HISTORY - 1)), prev]);
+          setHistoryFuture([]);
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const updateActiveSlide = useCallback(
+    (updater: (slide: VisualSlide) => VisualSlide, recordHistory = true) => {
+      commitProject((prev) => {
+        const idx = Math.max(0, Math.min(prev.slides.length - 1, prev.activeSlideIndex));
+        const slides = prev.slides.map((s, i) => (i === idx ? updater(s) : s));
+        return { ...prev, slides, updatedAt: new Date().toISOString() };
+      }, recordHistory);
+    },
+    [commitProject]
+  );
+
+  const handleUndo = useCallback(() => {
+    setHistoryPast((past) => {
+      if (past.length === 0) return past;
+      const previous = past[past.length - 1];
+      setHistoryFuture((future) => [project, ...future.slice(0, MAX_UNDO_HISTORY - 1)]);
+      setProject(previous);
+      return past.slice(0, -1);
+    });
+  }, [project]);
+
+  const handleRedo = useCallback(() => {
+    setHistoryFuture((future) => {
+      if (future.length === 0) return future;
+      const next = future[0];
+      setHistoryPast((past) => [...past.slice(-(MAX_UNDO_HISTORY - 1)), project]);
+      setProject(next);
+      return future.slice(1);
+    });
+  }, [project]);
+
+  // Keyboard shortcuts: Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z redo, Cmd/Ctrl+V paste photo
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditingText =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
+      if (isEditingText) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
+      }
+    };
+
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            const blobUrl = URL.createObjectURL(file);
+            ownedBlobUrlsRef.current.add(blobUrl);
+            updateActiveSlide((slide) => ({
+              ...slide,
+              photos: slide.photos.map((p, idx) =>
+                idx === 0
+                  ? { ...p, src: blobUrl, imageNoteId: null, label: file.name || 'Pasted Image', offsetX: 0, offsetY: 0, zoom: 1 }
+                  : p
+              ),
+            }));
+            showToast('ok', 'Pasted photo onto canvas.');
+            return;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('paste', onPaste);
+    };
+  }, [handleUndo, handleRedo, updateActiveSlide, showToast]);
+
+  const activeLoadedImages = useMemo(() => {
+    const map: Record<number, CanvasImageSource | null> = {};
+    for (const slot of activeSlide.photos) {
+      map[slot.slotIndex] = slot.src ? imageCache[slot.src] || null : null;
+    }
+    return map;
+  }, [activeSlide.photos, imageCache]);
+
+  // Live DPR-aware canvas preview render loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const previewW = 540;
+    const previewH = project.aspectRatio === '4:5' ? 675 : 960;
+    const targetW = Math.round(previewW * dpr);
+    const targetH = Math.round(previewH * dpr);
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    const boxes = renderSlideToCanvas(ctx, activeSlide, {
+      width: targetW,
+      height: targetH,
+      aspectRatio: project.aspectRatio,
+      loadedImages: activeLoadedImages,
+      showSafeZones,
+      activeLayerId,
+      snapGuides,
+      compareOriginal,
+    });
+    hitBoxesRef.current = boxes;
+  }, [
+    activeSlide,
+    project.aspectRatio,
+    activeLoadedImages,
+    showSafeZones,
+    activeLayerId,
+    snapGuides,
+    compareOriginal,
+  ]);
+
+  // Re-render once Google Fonts finish loading
+  useEffect(() => {
+    let mounted = true;
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!mounted) return;
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext('2d');
+        if (!canvas || !ctx) return;
+        hitBoxesRef.current = renderSlideToCanvas(ctx, activeSlide, {
+          width: canvas.width,
+          height: canvas.height,
+          aspectRatio: project.aspectRatio,
+          loadedImages: activeLoadedImages,
+          showSafeZones,
+          activeLayerId,
+          snapGuides,
+          compareOriginal,
+        });
+      });
+    }
+    return () => {
+      mounted = false;
+    };
+  }, [
+    activeSlide,
+    project.aspectRatio,
+    activeLoadedImages,
+    showSafeZones,
+    activeLayerId,
+    snapGuides,
+    compareOriginal,
+  ]);
+
+  // Pointer drag-to-reposition with magnetic center X/Y snap guides
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width;
+    const ny = (e.clientY - rect.top) / rect.height;
+
+    // Topmost layer wins hit test
+    const boxes = [...hitBoxesRef.current].reverse();
+    const hit = boxes.find(
+      (b) =>
+        nx >= b.x - 0.02 &&
+        nx <= b.x + b.width + 0.02 &&
+        ny >= b.y - 0.02 &&
+        ny <= b.y + b.height + 0.02
+    );
+
+    if (!hit) {
+      setActiveLayerId(null);
+      return;
+    }
+
+    setActiveLayerId(hit.id);
+    setInspectorTab(hit.kind === 'text' ? 'type' : 'graphics');
+
+    const layer =
+      hit.kind === 'text'
+        ? activeSlide.texts.find((t) => t.id === hit.id)
+        : activeSlide.graphics.find((g) => g.id === hit.id);
+    if (!layer) return;
+
+    canvas.setPointerCapture(e.pointerId);
+    draggingRef.current = {
+      layerId: hit.id,
+      kind: hit.kind,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      originX: layer.x,
+      originY: layer.y,
+      moved: false,
+      snapshotBeforeDrag: project,
+    };
+  };
+
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const drag = draggingRef.current;
+    const canvas = canvasRef.current;
+    if (!drag || !canvas) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const dx = (e.clientX - drag.startClientX) / rect.width;
+    const dy = (e.clientY - drag.startClientY) / rect.height;
+    if (Math.abs(dx) > 0.002 || Math.abs(dy) > 0.002) {
+      drag.moved = true;
+    }
+
+    let nextX = Math.max(0.06, Math.min(0.94, drag.originX + dx));
+    let nextY = Math.max(0.06, Math.min(0.94, drag.originY + dy));
+
+    const snapX = Math.abs(nextX - 0.5) < 0.018;
+    const snapY = Math.abs(nextY - 0.5) < 0.018;
+    if (snapX) nextX = 0.5;
+    if (snapY) nextY = 0.5;
+
+    setSnapGuides(snapX || snapY ? { verticalCenter: snapX, horizontalCenter: snapY } : null);
+
+    updateActiveSlide((slide) => {
+      if (drag.kind === 'text') {
+        return {
+          ...slide,
+          texts: slide.texts.map((t) =>
+            t.id === drag.layerId ? { ...t, x: nextX, y: nextY } : t
+          ),
+        };
+      }
+      return {
+        ...slide,
+        graphics: slide.graphics.map((g) =>
+          g.id === drag.layerId ? { ...g, x: nextX, y: nextY } : g
+        ),
+      };
+    }, false);
+  };
+
+  const handleCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const drag = draggingRef.current;
+    const canvas = canvasRef.current;
+    if (canvas && canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+    if (drag?.moved) {
+      setHistoryPast((past) => [
+        ...past.slice(-(MAX_UNDO_HISTORY - 1)),
+        drag.snapshotBeforeDrag,
+      ]);
+      setHistoryFuture([]);
+    }
+    draggingRef.current = null;
+    setSnapGuides(null);
+  };
+
+  // Drag & drop photo directly onto canvas
+  const handleDropFile = (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    handleUploadPhotoSlot(0, file);
+  };
+
+  const handleUploadPhotoSlot = (slotIndex: number, file: File) => {
+    const blobUrl = URL.createObjectURL(file);
+    ownedBlobUrlsRef.current.add(blobUrl);
+    updateActiveSlide((slide) => ({
+      ...slide,
+      photos: slide.photos.map((p, idx) =>
+        idx === slotIndex
+          ? {
+              ...p,
+              src: blobUrl,
+              imageNoteId: null,
+              label: file.name.slice(0, 32),
+              offsetX: 0,
+              offsetY: 0,
+              zoom: 1,
+            }
+          : p
+      ),
+    }));
+    showToast('ok', `Loaded "${file.name}" into Frame ${slotIndex + 1}.`);
+  };
+
+  const handleApplyTastePack = (packId: TastePackId) => {
+    const pack = getTastePackById(packId, visualKit);
+    updateActiveSlide((slide) => ({
+      ...slide,
+      tastePackId: pack.id,
+      backgroundColor: pack.backgroundColor,
+      grade: { ...pack.grade },
+      graphics: pack.defaultGraphicKinds.map((kind) =>
+        createGraphicOverlay(kind, pack.accentColor)
+      ),
+      texts: slide.texts.map((t) => {
+        if (t.role === 'headline') {
+          return {
+            ...t,
+            fontId: pack.headlineFont,
+            uppercase: pack.headlineUppercase,
+            color: pack.textColor,
+          };
+        }
+        if (t.role === 'subhead') {
+          return { ...t, fontId: pack.subheadFont };
+        }
+        if (t.role === 'tag') {
+          return { ...t, fontId: pack.tagFont, color: pack.accentColor };
+        }
+        if (t.role === 'cta-pill') {
+          return { ...t, pillColor: pack.accentColor };
+        }
+        return t;
+      }),
+    }));
+  };
+
+  const handleAddGraphic = (kind: GraphicOverlayKind) => {
+    const pack = getTastePackById(activeSlide.tastePackId, visualKit);
+    const layer = createGraphicOverlay(kind, pack.accentColor);
+    updateActiveSlide((slide) => ({
+      ...slide,
+      graphics: [...slide.graphics, layer],
+    }));
+    setActiveLayerId(layer.id);
+  };
+
+  const handleAddText = (role: TextLayerRole) => {
+    const pack = getTastePackById(activeSlide.tastePackId, visualKit);
+    const id = `txt-${role}-${Date.now().toString(36)}`;
+    const base: TextLayer =
+      role === 'headline'
+        ? {
+            id,
+            role,
+            text: 'NEW HEADLINE',
+            visible: true,
+            x: 0.5,
+            y: 0.5,
+            maxWidthRatio: 0.84,
+            fontId: pack.headlineFont,
+            fontSize: 80,
+            fontWeight: 700,
+            uppercase: pack.headlineUppercase,
+            align: 'center',
+            letterSpacing: 1,
+            lineHeight: 1.08,
+            color: pack.textColor,
+            shadow: true,
+            outline: false,
+            pillBackground: false,
+            pillColor: pack.accentColor,
+            opacity: 1,
+          }
+        : role === 'subhead'
+          ? {
+              id,
+              role,
+              text: 'Add supporting line here',
+              visible: true,
+              x: 0.5,
+              y: 0.62,
+              maxWidthRatio: 0.78,
+              fontId: pack.subheadFont,
+              fontSize: 34,
+              fontWeight: 500,
+              uppercase: false,
+              align: 'center',
+              letterSpacing: 0,
+              lineHeight: 1.35,
+              color: '#DCE4EC',
+              shadow: true,
+              outline: false,
+              pillBackground: false,
+              pillColor: 'rgba(11, 14, 17, 0.72)',
+              opacity: 0.94,
+            }
+          : role === 'tag'
+            ? {
+                id,
+                role,
+                text: 'STUDIO NOTE',
+                visible: true,
+                x: 0.5,
+                y: 0.2,
+                maxWidthRatio: 0.75,
+                fontId: 'jetbrains-mono',
+                fontSize: 26,
+                fontWeight: 600,
+                uppercase: true,
+                align: 'center',
+                letterSpacing: 4,
+                lineHeight: 1.2,
+                color: pack.accentColor,
+                shadow: true,
+                outline: false,
+                pillBackground: false,
+                pillColor: 'rgba(11, 14, 17, 0.72)',
+                opacity: 0.96,
+              }
+            : {
+                id,
+                role: 'cta-pill',
+                text: 'SAVE THIS FRAME',
+                visible: true,
+                x: 0.5,
+                y: 0.85,
+                maxWidthRatio: 0.72,
+                fontId: 'inter',
+                fontSize: 28,
+                fontWeight: 700,
+                uppercase: true,
+                align: 'center',
+                letterSpacing: 2,
+                lineHeight: 1.2,
+                color: '#0B0E11',
+                shadow: false,
+                outline: false,
+                pillBackground: true,
+                pillColor: pack.accentColor,
+                opacity: 1,
+              };
+
+    updateActiveSlide((slide) => ({
+      ...slide,
+      texts: [...slide.texts, base],
+    }));
+    setActiveLayerId(id);
+  };
+
+  // Image Notes Picker loader (strictly same-origin blob URLs)
+  const openImageNotesPicker = async (slotIndex: number) => {
+    setNotesPickerSlot(slotIndex);
+    setIsLoadingNotes(true);
+    try {
+      const notes = await fetchImageNotes({ profileId });
+      setImageNotesList(notes);
+      for (const note of notes.slice(0, 18)) {
+        if (!imageNotesThumbs[note.id]) {
+          fetchImageNoteBlobUrl(note.id)
+            .then((url) => {
+              ownedBlobUrlsRef.current.add(url);
+              setImageNotesThumbs((prev) => ({ ...prev, [note.id]: url }));
+            })
+            .catch(() => {});
+        }
+      }
+    } catch {
+      setImageNotesList([]);
+    } finally {
+      setIsLoadingNotes(false);
+    }
+  };
+
+  const handleSelectNoteIntoSlot = async (note: UserImageNoteRow) => {
+    if (notesPickerSlot === null) return;
+    const slotIdx = notesPickerSlot;
+    setNotesPickerSlot(null);
+    try {
+      const blobUrl = imageNotesThumbs[note.id] || (await fetchImageNoteBlobUrl(note.id));
+      ownedBlobUrlsRef.current.add(blobUrl);
+      updateActiveSlide((slide) => ({
+        ...slide,
+        photos: slide.photos.map((p, idx) =>
+          idx === slotIdx
+            ? {
+                ...p,
+                src: blobUrl,
+                imageNoteId: note.id,
+                label: (note.note_text || 'Image Note').slice(0, 28),
+                offsetX: 0,
+                offsetY: 0,
+                zoom: 1,
+              }
+            : p
+        ),
+      }));
+      showToast('ok', `Loaded Image Note into Frame ${slotIdx + 1}.`);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Failed to load image note.');
+    }
+  };
+
+  // Export PNG / JPEG
+  const handleDownload = async (format: 'png' | 'jpeg') => {
+    setIsExporting(true);
+    try {
+      const { blob, width, height } = await exportSlideToBlob({
+        slide: activeSlide,
+        aspectRatio: project.aspectRatio,
+        loadedImages: activeLoadedImages,
+        format,
+        quality: 0.94,
+      });
+      const ext = format === 'jpeg' ? 'jpg' : 'png';
+      const slug = (activeSlide.title || 'visual-frame')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 40);
+      triggerDelayedBlobDownload(
+        blob,
+        `youtumax-${slug || 'story'}-${width}x${height}.${ext}`
+      );
+      showToast('ok', `Exported ${width}×${height} ${ext.toUpperCase()}.`);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Export failed.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Save rendered PNG to Image Notes (R2 + user_image_notes)
+  const handleSaveToImageNotes = async () => {
+    setIsSavingNote(true);
+    try {
+      const { blob, width, height } = await exportSlideToBlob({
+        slide: activeSlide,
+        aspectRatio: project.aspectRatio,
+        loadedImages: activeLoadedImages,
+        format: 'png',
+      });
+      const headline =
+        activeSlide.texts.find((t) => t.role === 'headline')?.text || activeSlide.title;
+      const filename = `visual-studio-${project.aspectRatio.replace(':', 'x')}-${Date.now()}.png`;
+      await createImageNote({
+        file: blob,
+        filename,
+        profileId,
+        noteText: `Visual Studio (${project.aspectRatio} · ${width}×${height}): ${headline}`.slice(
+          0,
+          480
+        ),
+        targetType: 'standalone',
+        tags: ['visual-studio', project.aspectRatio, activeSlide.tastePackId],
+      });
+      emitEcosystemEvent('image_notes:updated', { profileId });
+      showToast('ok', 'Saved rendered design to Image Notes.');
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Could not save to Image Notes.');
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  // Pin rendered visual to Strategy Board (uploads to Image Notes for durable R2 asset + creates board card)
+  const handlePinToStrategyBoard = async () => {
+    setIsPinningBoard(true);
+    try {
+      const { blob, width, height } = await exportSlideToBlob({
+        slide: activeSlide,
+        aspectRatio: project.aspectRatio,
+        loadedImages: activeLoadedImages,
+        format: 'jpeg',
+        quality: 0.92,
+      });
+      const headline =
+        activeSlide.texts.find((t) => t.role === 'headline')?.text || activeSlide.title;
+      const savedNote = await createImageNote({
+        file: blob,
+        filename: `board-visual-${Date.now()}.jpg`,
+        profileId,
+        noteText: `Strategy Board Visual (${project.aspectRatio}): ${headline}`.slice(0, 480),
+        targetType: 'standalone',
+        tags: ['visual-studio', 'strategy-board'],
+      });
+      emitEcosystemEvent('image_notes:updated', { profileId });
+
+      const pos = computeNextCardDropPosition([]);
+      await createStrategyBoardItem(userId, {
+        board_id: activeBoardId || 'default',
+        item_type: 'note',
+        title: headline.slice(0, 120) || 'Visual Studio Frame',
+        body: `${project.aspectRatio} (${width}×${height}) · ${activeSlide.tastePackId}`,
+        payload: {
+          imageNoteId: savedNote.id,
+          thumb_url: `/api/image-notes/${encodeURIComponent(savedNote.id)}/image`,
+          aspectRatio: project.aspectRatio,
+          tastePackId: activeSlide.tastePackId,
+          width,
+          height,
+        },
+        pos_x: pos.pos_x,
+        pos_y: pos.pos_y,
+      });
+      emitEcosystemEvent('board:updated', { profileId });
+      showToast('ok', 'Pinned visual card to Strategy Board.');
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Could not pin to Strategy Board.');
+    } finally {
+      setIsPinningBoard(false);
+    }
+  };
+
+  // Explicit 1-Tap AI Art Director (NEVER auto-fires on upload or slider drags)
+  const handleRunAiArtDirector = async () => {
+    setIsRunningAiDirector(true);
+    setAiError(null);
+    try {
+      const imageDataUrl = createArtDirectorSnapshotDataUrl({
+        slide: activeSlide,
+        aspectRatio: project.aspectRatio,
+        loadedImages: activeLoadedImages,
+        maxDimension: 768,
+      });
+      const headline =
+        activeSlide.texts.find((t) => t.role === 'headline')?.text || '';
+      const res = await fetch('/api/visual-studio/art-direct', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageDataUrl,
+          aspectRatio: project.aspectRatio,
+          headline,
+          creatorNiche,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        direction?: AiArtDirectorResult;
+        error?: string;
+      };
+      if (!res.ok || !data.direction) {
+        throw new Error(data.error || 'AI Art Director could not analyze this frame.');
+      }
+      setAiDirection(data.direction);
+      showToast('ok', 'AI Art Director suggestions ready.');
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'AI Art Director failed.');
+    } finally {
+      setIsRunningAiDirector(false);
+    }
+  };
+
+  const applyAiDirectionVisuals = (dir: AiArtDirectorResult) => {
+    const pack = getTastePackById(dir.recommendedPack, visualKit);
+    const headlineY =
+      dir.safeTextZone === 'top' ? 0.28 : dir.safeTextZone === 'middle' ? 0.5 : 0.67;
+    const subheadY = Math.min(0.84, headlineY + 0.12);
+    updateActiveSlide((slide) => ({
+      ...slide,
+      tastePackId: pack.id,
+      backgroundColor: pack.backgroundColor,
+      grade: {
+        ...pack.grade,
+        readabilityScrim: dir.recommendedScrim,
+      },
+      texts: slide.texts.map((t) => {
+        if (t.role === 'headline') {
+          return {
+            ...t,
+            y: headlineY,
+            fontId: pack.headlineFont,
+            uppercase: pack.headlineUppercase,
+            color: pack.textColor,
+          };
+        }
+        if (t.role === 'subhead') {
+          return { ...t, y: subheadY, fontId: pack.subheadFont };
+        }
+        return t;
+      }),
+    }));
+    showToast('ok', `Applied ${pack.name} + ${dir.safeTextZone} safe framing.`);
+  };
+
+  const applyHookToHeadline = (hookText: string) => {
+    updateActiveSlide((slide) => {
+      const hasHeadline = slide.texts.some((t) => t.role === 'headline');
+      if (hasHeadline) {
+        return {
+          ...slide,
+          texts: slide.texts.map((t) =>
+            t.role === 'headline' ? { ...t, text: hookText, visible: true } : t
+          ),
+        };
+      }
+      return slide;
+    });
+  };
+
+  const applyCtaSuggestion = (ctaText: string) => {
+    const pack = getTastePackById(activeSlide.tastePackId, visualKit);
+    updateActiveSlide((slide) => {
+      const existing = slide.texts.find((t) => t.role === 'cta-pill');
+      if (existing) {
+        return {
+          ...slide,
+          texts: slide.texts.map((t) =>
+            t.id === existing.id ? { ...t, text: ctaText, visible: true } : t
+          ),
+        };
+      }
+      return {
+        ...slide,
+        texts: [
+          ...slide.texts,
+          {
+            id: `txt-cta-${Date.now().toString(36)}`,
+            role: 'cta-pill',
+            text: ctaText,
+            visible: true,
+            x: 0.5,
+            y: 0.86,
+            maxWidthRatio: 0.72,
+            fontId: 'inter',
+            fontSize: 28,
+            fontWeight: 700,
+            uppercase: true,
+            align: 'center',
+            letterSpacing: 2,
+            lineHeight: 1.2,
+            color: '#0B0E11',
+            shadow: false,
+            outline: false,
+            pillBackground: true,
+            pillColor: pack.accentColor,
+            opacity: 1,
+          },
+        ],
+      };
+    });
+  };
+
+  // Multi-slide deck operations
+  const handleAddSlide = () => {
+    commitProject((prev) => {
+      const nextIdx = prev.slides.length;
+      const newSlide = createInitialSlide(nextIdx, activeSlide.tastePackId, visualKit);
+      return {
+        ...prev,
+        slides: [...prev.slides, newSlide],
+        activeSlideIndex: nextIdx,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleDuplicateSlide = () => {
+    commitProject((prev) => {
+      const clone: VisualSlide = {
+        ...JSON.parse(JSON.stringify(activeSlide)),
+        id: `slide-${Date.now().toString(36)}`,
+        title: `${activeSlide.title} Copy`,
+      };
+      const nextSlides = [...prev.slides];
+      nextSlides.splice(prev.activeSlideIndex + 1, 0, clone);
+      return {
+        ...prev,
+        slides: nextSlides,
+        activeSlideIndex: prev.activeSlideIndex + 1,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleDeleteSlide = (idx: number) => {
+    if (project.slides.length <= 1) return;
+    commitProject((prev) => {
+      const nextSlides = prev.slides.filter((_, i) => i !== idx);
+      return {
+        ...prev,
+        slides: nextSlides,
+        activeSlideIndex: Math.min(prev.activeSlideIndex, nextSlides.length - 1),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const exportDims = getExportDimensions(project.aspectRatio);
+  const hasAnyPhoto = activeSlide.photos.some((p) => Boolean(p.src));
+
+  return (
+    <div
+      data-testid="visual-story-studio-view"
+      className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 pb-24 md:pb-10 space-y-3.5 overflow-x-clip"
+    >
+      {/* Top Studio Control Header */}
+      <header className="bg-[#10151C] border border-white/[0.08] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 pr-1">
+            <span className="w-2 h-2 rounded-full bg-[#E89D3C]" />
+            <h1 className="text-sm font-bold tracking-tight text-[#F5F7FA]">
+              Visual Studio
+            </h1>
+            <span className="hidden sm:inline text-[11px] font-mono text-[#7E90A0]">
+              {exportDims.width}×{exportDims.height}
+            </span>
+          </div>
+
+          {/* 9:16 vs 4:5 Aspect Ratio Toggle */}
+          <div
+            role="group"
+            aria-label="Canvas aspect ratio"
+            className="inline-flex items-center rounded-lg bg-[#0A0E13] border border-white/[0.08] p-0.5"
+          >
+            {(['9:16', '4:5'] as const).map((ratio) => (
+              <button
+                key={ratio}
+                type="button"
+                data-testid={`vs-aspect-${ratio.replace(':', '-')}`}
+                onClick={() =>
+                  commitProject((prev) => ({ ...prev, aspectRatio: ratio }))
+                }
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  project.aspectRatio === ratio
+                    ? 'bg-[#1D2734] text-[#F5F7FA] border border-[#E89D3C]/50'
+                    : 'text-[#899AA9] hover:text-[#E2E8F0] border border-transparent'
+                }`}
+              >
+                {ratio === '9:16' ? '9:16 Story' : '4:5 Post'}
+              </button>
+            ))}
+          </div>
+
+          {/* Undo / Redo / Reset / Compare / Safe Zones */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="Undo"
+              title="Undo (Cmd/Ctrl+Z)"
+              disabled={historyPast.length === 0}
+              onClick={handleUndo}
+              className="p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Redo"
+              title="Redo (Cmd/Ctrl+Shift+Z)"
+              disabled={historyFuture.length === 0}
+              onClick={handleRedo}
+              className="p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#B8C7D6] hover:text-white disabled:opacity-35 cursor-pointer"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Hold to compare raw original photo"
+              data-testid="vs-compare-original-btn"
+              onPointerDown={() => setCompareOriginal(true)}
+              onPointerUp={() => setCompareOriginal(false)}
+              onPointerLeave={() => setCompareOriginal(false)}
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer select-none ${
+                compareOriginal
+                  ? 'bg-[#E89D3C] text-[#0B0E11] border-[#E89D3C]'
+                  : 'bg-[#0C1016] border-white/[0.08] text-[#B8C7D6] hover:text-white'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Hold Original</span>
+            </button>
+            <button
+              type="button"
+              data-testid="vs-safe-zones-toggle"
+              onClick={() => setShowSafeZones((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer ${
+                showSafeZones
+                  ? 'bg-red-500/15 border-red-400/50 text-red-200'
+                  : 'bg-[#0C1016] border-white/[0.08] text-[#B8C7D6] hover:text-white'
+              }`}
+              title="Toggle Instagram Safe-Zone guide (never included in export)"
+            >
+              <Shield className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Safe Zones</span>
+            </button>
+            <button
+              type="button"
+              title="Reset active slide"
+              onClick={() => {
+                const fresh = createInitialSlide(
+                  project.activeSlideIndex,
+                  activeSlide.tastePackId,
+                  visualKit
+                );
+                updateActiveSlide(() => fresh);
+                setAiDirection(null);
+              }}
+              className="p-1.5 rounded-lg bg-[#0C1016] border border-white/[0.08] text-[#9EB0C0] hover:text-white cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Right Actions: AI Art Director + Export / Save */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="vs-ai-art-director-btn"
+            disabled={isRunningAiDirector}
+            onClick={() => void handleRunAiArtDirector()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1A2430] hover:bg-[#233142] border border-[#2BB3C0]/45 text-xs font-semibold text-[#A5F3FC] cursor-pointer disabled:opacity-50"
+          >
+            {isRunningAiDirector ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0]" />
+            )}
+            <span>AI Art Director</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="vs-save-image-notes-btn"
+            disabled={isSavingNote}
+            onClick={() => void handleSaveToImageNotes()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131B24] hover:bg-[#1B2734] border border-white/[0.10] text-xs font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+          >
+            {isSavingNote ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <BookmarkPlus className="w-3.5 h-3.5 text-[#2BB3C0]" />
+            )}
+            <span className="hidden md:inline">Save to Notes</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="vs-pin-strategy-board-btn"
+            disabled={isPinningBoard}
+            onClick={() => void handlePinToStrategyBoard()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131B24] hover:bg-[#1B2734] border border-white/[0.10] text-xs font-medium text-[#E2E8F0] cursor-pointer disabled:opacity-50"
+          >
+            {isPinningBoard ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Pin className="w-3.5 h-3.5 text-[#E89D3C]" />
+            )}
+            <span className="hidden md:inline">Pin to Board</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="vs-export-png-btn"
+            disabled={isExporting}
+            onClick={() => void handleDownload('png')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E89D3C] hover:bg-[#F3AE52] text-[#0B0E11] text-xs font-bold cursor-pointer disabled:opacity-50"
+          >
+            {isExporting ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Download className="w-3.5 h-3.5" />
+            )}
+            <span>Export PNG</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="vs-export-jpg-btn"
+            disabled={isExporting}
+            onClick={() => void handleDownload('jpeg')}
+            className="px-2 py-1.5 rounded-lg bg-[#161F2A] hover:bg-[#202C3B] border border-white/[0.10] text-[11px] font-mono text-[#CBD5E1] cursor-pointer disabled:opacity-50"
+          >
+            JPG
+          </button>
+        </div>
+      </header>
+
+      {/* Status Toast */}
+      {statusToast && (
+        <div
+          role="status"
+          data-testid="vs-status-toast"
+          className={`rounded-lg px-3.5 py-2 text-xs font-medium flex items-center justify-between border ${
+            statusToast.kind === 'ok'
+              ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-200'
+              : 'bg-red-500/12 border-red-400/35 text-red-200'
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {statusToast.kind === 'ok' && <Check className="w-3.5 h-3.5 text-emerald-300" />}
+            {statusToast.text}
+          </span>
+          <button
+            type="button"
+            onClick={() => setStatusToast(null)}
+            className="opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Optional AI Art Director Result Bar */}
+      {(aiDirection || aiError) && (
+        <section
+          data-testid="vs-ai-director-panel"
+          className="rounded-xl bg-[#0E161E] border border-[#2BB3C0]/35 p-3.5 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>AI Art Director · Vertex AI Direction</span>
+              </div>
+              {aiError ? (
+                <p className="text-xs text-red-300">{aiError}</p>
+              ) : (
+                <p className="text-xs text-[#DCE4EC]">{aiDirection?.rationale}</p>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {aiDirection && (
+                <button
+                  type="button"
+                  data-testid="vs-apply-ai-direction-btn"
+                  onClick={() => applyAiDirectionVisuals(aiDirection)}
+                  className="px-2.5 py-1 rounded-md bg-[#2BB3C0] text-[#071014] text-xs font-bold cursor-pointer"
+                >
+                  Apply Pack ({aiDirection.recommendedPack}) + Scrim {aiDirection.recommendedScrim}%
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Dismiss AI Art Director panel"
+                onClick={() => {
+                  setAiDirection(null);
+                  setAiError(null);
+                }}
+                className="p-1 rounded hover:bg-white/[0.08] text-[#8FA1B2] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {aiDirection && (
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-2 pt-1">
+              {aiDirection.hookSuggestions.map((hook, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => applyHookToHeadline(hook)}
+                  className="text-left p-2 rounded-lg bg-[#0A1016] hover:bg-[#131E29] border border-white/[0.08] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer"
+                >
+                  <div className="text-[10px] font-mono text-[#7E92A4]">Hook {i + 1} · Tap to apply</div>
+                  <div className="text-xs text-[#F1F5F9] font-medium mt-0.5">{hook}</div>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => applyCtaSuggestion(aiDirection.ctaSuggestion)}
+                className="text-left p-2 rounded-lg bg-[#141A12] hover:bg-[#1B2418] border border-[#E89D3C]/35 hover:border-[#E89D3C] transition-colors cursor-pointer"
+              >
+                <div className="text-[10px] font-mono text-[#E89D3C]">CTA Pill · Tap to apply</div>
+                <div className="text-xs text-[#F5F7FA] font-semibold mt-0.5">
+                  {aiDirection.ctaSuggestion}
+                </div>
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Main Workspace: Interactive Canvas Stage + Tactile Inspector */}
+      <div className="flex flex-col lg:flex-row gap-4 items-start">
+        {/* Center Canvas Stage */}
+        <div className="w-full flex-1 min-w-0 flex flex-col gap-3">
+          <div
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={handleDropFile}
+            className="relative w-full rounded-xl bg-[#090C10] border border-white/[0.08] p-3 sm:p-5 flex flex-col items-center justify-center min-h-[430px] lg:min-h-[620px]"
+          >
+            {/* Interactive Preview Canvas */}
+            <div
+              className="relative mx-auto flex items-center justify-center rounded-lg overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.72)] ring-1 ring-white/[0.12]"
+              style={{
+                width:
+                  project.aspectRatio === '4:5'
+                    ? 'min(100%, 420px)'
+                    : 'min(100%, 340px)',
+                aspectRatio: project.aspectRatio === '4:5' ? '4 / 5' : '9 / 16',
+              }}
+            >
+              <canvas
+                ref={canvasRef}
+                data-testid="visual-studio-canvas"
+                onPointerDown={handleCanvasPointerDown}
+                onPointerMove={handleCanvasPointerMove}
+                onPointerUp={handleCanvasPointerUp}
+                onPointerCancel={handleCanvasPointerUp}
+                style={{ touchAction: 'none' }}
+                className="w-full h-full block cursor-grab active:cursor-grabbing select-none"
+              />
+
+              {/* Quick Photo Upload CTA Pill when slot 0 has no image yet */}
+              {!hasAnyPhoto && (
+                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-[#0B0E11]/88 backdrop-blur-md border border-white/[0.14] rounded-lg px-2.5 py-1.5 shadow-lg">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#F5F7FA] hover:text-[#E89D3C] cursor-pointer whitespace-nowrap">
+                    <ImagePlus className="w-3.5 h-3.5 text-[#E89D3C]" />
+                    <span>Upload Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      data-testid="vs-stage-upload-input"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleUploadPhotoSlot(0, file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  <span className="text-white/20">|</span>
+                  <button
+                    type="button"
+                    onClick={() => void openImageNotesPicker(0)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2BB3C0] hover:text-[#67E8F9] cursor-pointer whitespace-nowrap"
+                  >
+                    <FolderHeart className="w-3.5 h-3.5" />
+                    <span>Image Notes</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-[11px] text-[#7D8F9F] font-mono">
+              <span>Drag text &amp; graphics directly on canvas</span>
+              <span className="hidden sm:inline">·</span>
+              <span className="hidden sm:inline">Drop photo or Cmd+V to import</span>
+            </div>
+          </div>
+
+          {/* Multi-Slide Deck Strip */}
+          <section
+            data-testid="vs-slide-deck-strip"
+            className="bg-[#10151C] border border-white/[0.08] rounded-xl px-3 py-2.5 flex items-center gap-2 overflow-x-auto"
+          >
+            <div className="flex items-center gap-1.5 pr-2 border-r border-white/[0.08] shrink-0">
+              <LayoutGrid className="w-3.5 h-3.5 text-[#E89D3C]" />
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#90A2B2]">
+                Deck ({project.slides.length})
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 min-w-0">
+              {project.slides.map((slide, idx) => {
+                const isActive = idx === project.activeSlideIndex;
+                return (
+                  <div
+                    key={slide.id}
+                    className={`group inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs shrink-0 transition-colors ${
+                      isActive
+                        ? 'bg-[#1B2532] border-[#E89D3C] text-[#F8FAFC]'
+                        : 'bg-[#0C1016] border-white/[0.08] text-[#94A4B4] hover:text-[#E2E8F0]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      data-testid={`vs-slide-chip-${idx}`}
+                      onClick={() =>
+                        setProject((prev) => ({ ...prev, activeSlideIndex: idx }))
+                      }
+                      className="font-medium cursor-pointer"
+                    >
+                      Slide {idx + 1}
+                    </button>
+                    {project.slides.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`Delete slide ${idx + 1}`}
+                        onClick={() => handleDeleteSlide(idx)}
+                        className="opacity-60 hover:opacity-100 hover:text-red-300 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="ml-auto flex items-center gap-1.5 shrink-0 pl-2">
+              <button
+                type="button"
+                title="Duplicate active slide"
+                onClick={handleDuplicateSlide}
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#0C1016] hover:bg-[#17212C] border border-white/[0.08] text-[11px] text-[#B6C5D3] cursor-pointer"
+              >
+                <Copy className="w-3 h-3" />
+                <span className="hidden sm:inline">Duplicate</span>
+              </button>
+              <button
+                type="button"
+                data-testid="vs-add-slide-btn"
+                onClick={handleAddSlide}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1A2430] hover:bg-[#233142] border border-[#E89D3C]/45 text-xs font-semibold text-[#F5D29A] cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Slide</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        {/* Right / Bottom Tactile Inspector */}
+        <VisualStudioInspector
+          activeTab={inspectorTab}
+          onChangeTab={setInspectorTab}
+          slide={activeSlide}
+          visualKit={visualKit}
+          activeLayerId={activeLayerId}
+          onSelectLayer={setActiveLayerId}
+          onApplyTastePack={handleApplyTastePack}
+          onChangeLayoutMode={(mode: VisualLayoutMode) =>
+            updateActiveSlide((slide) => ({ ...slide, layoutMode: mode }))
+          }
+          onUploadPhotoSlot={handleUploadPhotoSlot}
+          onClearPhotoSlot={(slotIndex) =>
+            updateActiveSlide((slide) => ({
+              ...slide,
+              photos: slide.photos.map((p, idx) =>
+                idx === slotIndex
+                  ? { ...p, src: null, imageNoteId: null, label: '', offsetX: 0, offsetY: 0, zoom: 1 }
+                  : p
+              ),
+            }))
+          }
+          onUpdatePhotoSlot={(slotIndex, patch) =>
+            updateActiveSlide(
+              (slide) => ({
+                ...slide,
+                photos: slide.photos.map((p, idx) =>
+                  idx === slotIndex ? { ...p, ...patch } : p
+                ),
+              }),
+              false
+            )
+          }
+          onOpenImageNotesPicker={(slotIndex) => void openImageNotesPicker(slotIndex)}
+          onUpdateGrade={(patch: Partial<ColorGradeSettings>) =>
+            updateActiveSlide(
+              (slide) => ({ ...slide, grade: { ...slide.grade, ...patch } }),
+              false
+            )
+          }
+          onResetGrade={() =>
+            updateActiveSlide((slide) => ({ ...slide, grade: { ...DEFAULT_GRADE } }))
+          }
+          onAddGraphic={handleAddGraphic}
+          onUpdateGraphic={(id, patch) =>
+            updateActiveSlide(
+              (slide) => ({
+                ...slide,
+                graphics: slide.graphics.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+              }),
+              false
+            )
+          }
+          onDeleteGraphic={(id) => {
+            updateActiveSlide((slide) => ({
+              ...slide,
+              graphics: slide.graphics.filter((g) => g.id !== id),
+            }));
+            if (activeLayerId === id) setActiveLayerId(null);
+          }}
+          onAddText={handleAddText}
+          onUpdateText={(id, patch) =>
+            updateActiveSlide(
+              (slide) => ({
+                ...slide,
+                texts: slide.texts.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+              }),
+              false
+            )
+          }
+          onDeleteText={(id) => {
+            updateActiveSlide((slide) => ({
+              ...slide,
+              texts: slide.texts.filter((t) => t.id !== id),
+            }));
+            if (activeLayerId === id) setActiveLayerId(null);
+          }}
+        />
+      </div>
+
+      {/* Image Notes Picker Modal */}
+      {notesPickerSlot !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pick from Image Notes"
+          className="fixed inset-0 z-[130] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setNotesPickerSlot(null);
+          }}
+        >
+          <div className="w-full max-w-2xl max-h-[80vh] rounded-2xl bg-[#0F141B] border border-white/[0.12] flex flex-col overflow-hidden">
+            <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FolderHeart className="w-4 h-4 text-[#2BB3C0]" />
+                <h2 className="text-sm font-bold text-[#F5F7FA]">
+                  Pick from Image Notes (Frame {notesPickerSlot + 1})
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotesPickerSlot(null)}
+                className="p-1 rounded hover:bg-white/[0.08] text-[#9EB0C0] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto">
+              {isLoadingNotes ? (
+                <div className="py-12 flex items-center justify-center gap-2 text-xs text-[#8A9AA8]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C]" />
+                  <span>Loading saved Image Notes...</span>
+                </div>
+              ) : imageNotesList.length === 0 ? (
+                <div className="py-12 text-center space-y-1">
+                  <p className="text-sm font-medium text-[#E2E8F0]">No Image Notes yet</p>
+                  <p className="text-xs text-[#7E90A0]">
+                    Save screenshots or photos in Image Notes to reuse them here without CORS issues.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {imageNotesList.map((note) => {
+                    const thumb = imageNotesThumbs[note.id];
+                    return (
+                      <button
+                        key={note.id}
+                        type="button"
+                        onClick={() => void handleSelectNoteIntoSlot(note)}
+                        className="group text-left rounded-xl bg-[#0A0E14] border border-white/[0.09] hover:border-[#E89D3C] overflow-hidden transition-colors cursor-pointer"
+                      >
+                        <div className="h-32 bg-[#070A0E] flex items-center justify-center overflow-hidden">
+                          {thumb ? (
+                            <img
+                              src={thumb}
+                              alt={note.note_text || 'Image note'}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                          ) : (
+                            <Layers className="w-5 h-5 text-[#5D6D7D]" />
+                          )}
+                        </div>
+                        <div className="p-2">
+                          <p className="text-[11px] text-[#DCE4EC] line-clamp-2">
+                            {note.note_text || 'Visual Reference'}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

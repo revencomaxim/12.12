@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { LinkToAgentButton } from './LinkToAgentButton';
+import { ReelDownloadMenu } from './ReelDownloadMenu';
 import { updateLiveWorkspaceState } from '../utils/ecosystemBus';
 import {
   ArrowLeft,
@@ -87,6 +88,7 @@ interface ReelNativePlayerModalProps {
   isMoreLikeThis?: boolean;
   isUpdatingMoreLikeThis?: boolean;
   onToggleMoreLikeThis?: (reel: GlobalReelItem) => Promise<void> | void;
+  onShowToast?: (message: string) => void;
 }
 
 type ModalRightTab = VideoDetailsModalTab;
@@ -155,6 +157,7 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
   isMoreLikeThis = false,
   isUpdatingMoreLikeThis = false,
   onToggleMoreLikeThis,
+  onShowToast,
 }) => {
   const [activeReel, setActiveReel] = useState<GlobalReelItem | null>(reel);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
@@ -1131,19 +1134,29 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
         <div
           onTouchStart={(e) => handleGestureTouchStart(e, true)}
           onPointerDown={(e) => handleGesturePointerDown(e, true)}
-          className="px-3.5 sm:px-5 pb-2.5 pt-0.5 shrink-0 touch-none border-b border-[#222B35] bg-[#0B0E11]/95 lg:bg-[#13181E] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0"
+          className="relative z-30 px-3.5 sm:px-5 pb-2.5 pt-0.5 shrink-0 touch-none border-b border-[#222B35] bg-[#0B0E11]/95 lg:bg-[#13181E] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0"
         >
           <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-            {/* Mobile Row 1: @creator_handle + Minimize / Close */}
+            {/* Mobile Row 1: @creator_handle + Download + Minimize / Close */}
             <div className="flex items-center justify-between gap-2 min-w-0 sm:contents">
               <span
                 data-testid="video-details-creator-handle"
-                className="font-body text-[13px] sm:text-[12px] font-medium text-[#F3F5F7] truncate max-w-[220px] sm:max-w-[240px] sm:order-2"
+                className="font-body text-[13px] sm:text-[12px] font-medium text-[#F3F5F7] truncate max-w-[200px] sm:max-w-[240px] sm:order-2"
               >
                 @{activeReel.creator_handle}
               </span>
 
               <div className="flex items-center gap-1 shrink-0 sm:hidden">
+                <ReelDownloadMenu
+                  shortcode={activeReel.shortcode}
+                  creatorHandle={activeReel.creator_handle}
+                  variant="modal"
+                  testIdPrefix="modal-reel-download-mobile"
+                  onNotify={(msg) => {
+                    setActionNotice(msg);
+                    onShowToast?.(msg);
+                  }}
+                />
                 <button
                   type="button"
                   data-testid="minimize-analyzer-modal"
@@ -1256,6 +1269,16 @@ export const ReelNativePlayerModal: React.FC<ReelNativePlayerModalProps> = ({
               <span>Instagram</span>
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
             </a>
+            <ReelDownloadMenu
+              shortcode={activeReel.shortcode}
+              creatorHandle={activeReel.creator_handle}
+              variant="modal"
+              testIdPrefix="modal-reel-download"
+              onNotify={(msg) => {
+                setActionNotice(msg);
+                onShowToast?.(msg);
+              }}
+            />
             <button
               type="button"
               data-testid="minimize-analyzer-modal-desktop"

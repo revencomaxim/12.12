@@ -287,6 +287,7 @@ interface ScriptStudioViewProps {
   imageNotesRefreshKey?: number;
   onOpenImageNoteForScript?: (scriptId: string, scriptTitle: string) => void;
   onSaveBriefScript?: (rawScript: unknown, replaceExisting?: ScriptBlueprint | null) => void;
+  onOpenVisualStudio?: (seed: import('./visual-studio/types').VisualStudioSeedPayload) => void;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -348,6 +349,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   imageNotesRefreshKey = 0,
   onOpenImageNoteForScript,
   onSaveBriefScript,
+  onOpenVisualStudio,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
@@ -6644,9 +6646,35 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
                   {/* 3 Instagram Story Teasers */}
                   <section className="space-y-2.5">
-                    <h3 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
-                      3 Instagram Story Teasers
-                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
+                        3 Instagram Story Teasers
+                      </h3>
+                      {onOpenVisualStudio && multiplierResult.storyTeasers.length > 0 && (
+                        <button
+                          type="button"
+                          data-testid="script-story-design-visual-btn"
+                          onClick={() =>
+                            onOpenVisualStudio({
+                              id: `seed-script-story-${Date.now()}`,
+                              source: 'script-teaser',
+                              title: `${activeScript?.title || 'Story'} Teasers`,
+                              aspectRatio: '9:16',
+                              slides: multiplierResult.storyTeasers.map((st, sIdx) => ({
+                                title: st.frameLabel || `Story ${sIdx + 1}`,
+                                tag: st.frameLabel || `STORY 0${sIdx + 1}`,
+                                headline: st.overlayCopy,
+                                cta: st.interactiveSticker || '',
+                              })),
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1A2430] hover:bg-[#233142] border border-[#E89D3C]/50 text-[11px] font-semibold text-[#F5D29A] cursor-pointer"
+                        >
+                          <Sparkles className="w-3 h-3 text-[#E89D3C]" />
+                          <span>Design Visual</span>
+                        </button>
+                      )}
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       {multiplierResult.storyTeasers.map((story, idx) => (
                         <div

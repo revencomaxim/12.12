@@ -29,6 +29,10 @@ export interface PersistedAgentMessage {
   citations?: WebCitation[];
   discoveredVideos?: ReferenceVideoItem[];
   resolvedContextMode?: 'discovery' | 'workspace';
+  undoBatchId?: string;
+  undoActionCount?: number;
+  undone?: boolean;
+  undoConflictNotice?: string;
   createdAt: string;
   isStreaming?: boolean;
   wasStopped?: boolean;
@@ -36,12 +40,14 @@ export interface PersistedAgentMessage {
 
 export interface PersistedAgentThread {
   id: string;
+  cloudThreadId?: string;
   userId: string;
   title: string;
   autoTitled?: boolean;
   contextScope: CopilotContextScope;
   quickMode?: CopilotQuickModeId;
   rollingSummary?: string;
+  messageCount?: number;
   messages: PersistedAgentMessage[];
   createdAt: string;
   updatedAt: string;
@@ -82,6 +88,13 @@ export function buildAgentActiveThreadStorageKey(
   profileId?: string | null
 ): string {
   return `ytm:v3:${normalizeAgentUserId(userId)}:${normalizeAgentProfileId(profileId)}:agent_active_thread`;
+}
+
+export function buildAgentMigrationFlagKey(
+  userId?: string | null,
+  profileId?: string | null
+): string {
+  return `migrated_v1:${normalizeAgentUserId(userId)}:${normalizeAgentProfileId(profileId)}`;
 }
 
 export function buildFallbackThreadTitle(firstUserPrompt: string): string {
@@ -142,12 +155,19 @@ export function sanitizeThreadForStorage(thread: PersistedAgentThread): Persiste
         : {}),
       ...(m.preferenceCardState ? { preferenceCardState: m.preferenceCardState } : {}),
       ...(m.resolvedContextMode ? { resolvedContextMode: m.resolvedContextMode } : {}),
+      ...(m.undoBatchId ? { undoBatchId: String(m.undoBatchId).slice(0, 80) } : {}),
+      ...(typeof m.undoActionCount === 'number' && m.undoActionCount > 0
+        ? { undoActionCount: m.undoActionCount }
+        : {}),
+      ...(m.undone ? { undone: true } : {}),
+      ...(m.undoConflictNotice ? { undoConflictNotice: String(m.undoConflictNotice).slice(0, 260) } : {}),
       ...(m.wasStopped ? { wasStopped: true } : {}),
       createdAt: m.createdAt || new Date().toISOString(),
     }));
 
   return {
     id: String(thread.id),
+    ...(thread.cloudThreadId ? { cloudThreadId: String(thread.cloudThreadId).slice(0, 80) } : {}),
     userId: normalizeAgentUserId(thread.userId),
     title: String(thread.title || 'New Chat').slice(0, 80),
     autoTitled: Boolean(thread.autoTitled),
@@ -157,6 +177,7 @@ export function sanitizeThreadForStorage(thread: PersistedAgentThread): Persiste
         : 'auto',
     ...(thread.quickMode ? { quickMode: thread.quickMode } : {}),
     ...(thread.rollingSummary ? { rollingSummary: String(thread.rollingSummary).slice(0, 2400) } : {}),
+    ...(typeof thread.messageCount === 'number' ? { messageCount: thread.messageCount } : {}),
     messages: cleanMsgs,
     createdAt: thread.createdAt || new Date().toISOString(),
     updatedAt: thread.updatedAt || new Date().toISOString(),

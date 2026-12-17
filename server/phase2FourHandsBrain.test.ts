@@ -43,7 +43,7 @@ test('1. Unified Four-Hands registry exports exactly 16 orthogonal tools with ze
   assert.ok(names.includes('sfx_match_and_search'));
   assert.ok(names.includes('radar_taste_calibrate'));
   assert.ok(names.includes('image_notes_manage'));
-  assert.ok(names.includes('niche_learning_status'));
+  assert.ok(names.includes('niche_and_onboarding_engine'));
 });
 
 test('2. studio_workspace_manage enforces write-intent guard, protected shot/edited/posted confirmation, and Filming Mode + SFX sync', async () => {

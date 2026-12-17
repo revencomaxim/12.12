@@ -93,6 +93,7 @@ interface BrainstormViewProps {
   performanceWinsCount?: number;
   seriesModeEnabled?: boolean;
   requestedToolTab?: { tool: BrainstormToolTab; id: number } | null;
+  onOpenVisualStudio?: (seed: import('./visual-studio/types').VisualStudioSeedPayload) => void;
 }
 
 function resolveSparksStorageKey(userId?: string, activeProfileId?: string): string {
@@ -157,6 +158,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
   performanceWinsCount = 0,
   seriesModeEnabled = false,
   requestedToolTab = null,
+  onOpenVisualStudio,
 }) => {
   const [activeTool, setActiveTool] = useState<BrainstormToolTab>('interview');
 
@@ -751,6 +753,7 @@ export const BrainstormView: React.FC<BrainstormViewProps> = ({
           }}
           onSaveNote={onSaveNote}
           onOpenScenesTab={onOpenScenesTab}
+          onOpenVisualStudio={onOpenVisualStudio}
         />
       ) : (
         <>

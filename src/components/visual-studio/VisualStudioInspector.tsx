@@ -1,0 +1,1039 @@
+import React from 'react';
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Eye,
+  EyeOff,
+  FlipHorizontal2,
+  FolderHeart,
+  ImagePlus,
+  Layers,
+  Palette,
+  Plus,
+  RotateCcw,
+  Sliders,
+  Sparkles,
+  Trash2,
+  Type,
+  Upload,
+} from 'lucide-react';
+import {
+  buildBrandKitTastePack,
+  CURATED_FONTS,
+  DEFAULT_GRADE,
+  GRAPHIC_OVERLAY_CATALOG,
+  UNIVERSAL_TASTE_PACKS,
+} from './tastePacks';
+import {
+  getPhotoSlotCount,
+  type ColorGradeSettings,
+  type CuratedFontId,
+  type GraphicOverlayKind,
+  type GraphicOverlayLayer,
+  type TastePackId,
+  type TextLayer,
+  type TextLayerRole,
+  type VisualKitSummary,
+  type VisualLayoutMode,
+  type VisualSlide,
+} from './types';
+
+export type InspectorTab = 'taste' | 'grade' | 'graphics' | 'type';
+
+interface VisualStudioInspectorProps {
+  activeTab: InspectorTab;
+  onChangeTab: (tab: InspectorTab) => void;
+  slide: VisualSlide;
+  visualKit?: VisualKitSummary | null;
+  activeLayerId: string | null;
+  onSelectLayer: (id: string | null) => void;
+  onApplyTastePack: (packId: TastePackId) => void;
+  onChangeLayoutMode: (mode: VisualLayoutMode) => void;
+  onUploadPhotoSlot: (slotIndex: number, file: File) => void;
+  onClearPhotoSlot: (slotIndex: number) => void;
+  onUpdatePhotoSlot: (
+    slotIndex: number,
+    patch: { offsetX?: number; offsetY?: number; zoom?: number }
+  ) => void;
+  onOpenImageNotesPicker: (slotIndex: number) => void;
+  onUpdateGrade: (patch: Partial<ColorGradeSettings>) => void;
+  onResetGrade: () => void;
+  onAddGraphic: (kind: GraphicOverlayKind) => void;
+  onUpdateGraphic: (id: string, patch: Partial<GraphicOverlayLayer>) => void;
+  onDeleteGraphic: (id: string) => void;
+  onAddText: (role: TextLayerRole) => void;
+  onUpdateText: (id: string, patch: Partial<TextLayer>) => void;
+  onDeleteText: (id: string) => void;
+}
+
+const GRADE_SLIDERS: Array<{
+  key: keyof ColorGradeSettings;
+  label: string;
+  min: number;
+  max: number;
+}> = [
+  { key: 'exposure', label: 'Exposure', min: -50, max: 50 },
+  { key: 'contrast', label: 'Contrast', min: -50, max: 50 },
+  { key: 'highlightsShadows', label: 'Highlights / Shadows', min: -50, max: 50 },
+  { key: 'warmth', label: 'Warmth', min: -50, max: 50 },
+  { key: 'matteLift', label: 'Matte Lift', min: 0, max: 60 },
+  { key: 'saturation', label: 'Saturation', min: -60, max: 60 },
+  { key: 'vignette', label: 'Vignette', min: 0, max: 85 },
+  { key: 'filmGrain', label: '35mm Film Grain', min: 0, max: 65 },
+  { key: 'halation', label: 'Halation / Glow', min: 0, max: 60 },
+  { key: 'readabilityScrim', label: 'Readability Scrim', min: 0, max: 85 },
+];
+
+const LAYOUT_OPTIONS: Array<{ id: VisualLayoutMode; label: string; desc: string }> = [
+  { id: 'single', label: '1-Up Full', desc: 'Full bleed' },
+  { id: 'split', label: '2-Up Split', desc: 'Before / After' },
+  { id: 'contact3', label: '3-Frame', desc: 'Contact sheet' },
+  { id: 'polaroid', label: 'Cinema Matte', desc: 'Gallery frame' },
+];
+
+export const VisualStudioInspector: React.FC<VisualStudioInspectorProps> = ({
+  activeTab,
+  onChangeTab,
+  slide,
+  visualKit,
+  activeLayerId,
+  onSelectLayer,
+  onApplyTastePack,
+  onChangeLayoutMode,
+  onUploadPhotoSlot,
+  onClearPhotoSlot,
+  onUpdatePhotoSlot,
+  onOpenImageNotesPicker,
+  onUpdateGrade,
+  onResetGrade,
+  onAddGraphic,
+  onUpdateGraphic,
+  onDeleteGraphic,
+  onAddText,
+  onUpdateText,
+  onDeleteText,
+}) => {
+  const brandPack = buildBrandKitTastePack(visualKit);
+  const slotCount = getPhotoSlotCount(slide.layoutMode);
+
+  const colorSwatches = [
+    brandPack.accentColor,
+    brandPack.swatchHex[1],
+    '#F8FAFC',
+    '#E89D3C',
+    '#38BDF8',
+    '#A3E635',
+    '#EF4444',
+    '#E8D8C3',
+    '#0B0E11',
+  ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+
+  const selectedGraphic =
+    slide.graphics.find((g) => g.id === activeLayerId) || slide.graphics[slide.graphics.length - 1] || null;
+  const selectedText =
+    slide.texts.find((t) => t.id === activeLayerId) || slide.texts[0] || null;
+
+  const tabs: Array<{ id: InspectorTab; label: string; icon: React.ReactNode }> = [
+    { id: 'taste', label: 'Taste', icon: <Palette className="w-3.5 h-3.5" /> },
+    { id: 'grade', label: 'Grade', icon: <Sliders className="w-3.5 h-3.5" /> },
+    { id: 'graphics', label: 'Graphics', icon: <Layers className="w-3.5 h-3.5" /> },
+    { id: 'type', label: 'Type', icon: <Type className="w-3.5 h-3.5" /> },
+  ];
+
+  return (
+    <aside
+      data-testid="visual-studio-inspector"
+      className="w-full lg:w-[370px] xl:w-[392px] shrink-0 bg-[#10151C] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden"
+    >
+      {/* Inspector Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="Visual Studio tool pillars"
+        className="grid grid-cols-4 border-b border-white/[0.08] bg-[#0C1016] p-1 gap-1"
+      >
+        {tabs.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-testid={`vs-tab-${tab.id}`}
+              onClick={() => onChangeTab(tab.id)}
+              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#1A232E] text-[#F5F7FA] border border-[#E89D3C]/45'
+                  : 'text-[#8B9AA8] hover:text-[#DCE4EC] hover:bg-white/[0.04] border border-transparent'
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Panel Body */}
+      <div className="p-3.5 space-y-4 overflow-y-auto max-h-[540px] lg:max-h-[calc(100vh-220px)]">
+        {/* ======================== PILLAR 1: TASTE & MEDIA ======================== */}
+        {activeTab === 'taste' && (
+          <>
+            {/* Media Slots */}
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
+                  Photo &amp; Layout ({slotCount} {slotCount === 1 ? 'Slot' : 'Slots'})
+                </h3>
+                <span className="text-[10px] font-mono text-[#6F8090]">Drop or Cmd+V</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                {LAYOUT_OPTIONS.map((opt) => {
+                  const selected = slide.layoutMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`vs-layout-${opt.id}`}
+                      onClick={() => onChangeLayoutMode(opt.id)}
+                      className={`text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-[#1A232E] border-[#E89D3C]/65 text-[#F5F7FA]'
+                          : 'bg-[#0C1016] border-white/[0.07] text-[#9BAAB8] hover:border-white/[0.16]'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold leading-tight">{opt.label}</div>
+                      <div className="text-[10px] text-[#7D8E9E] mt-0.5">{opt.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-2 pt-1">
+                {Array.from({ length: slotCount }).map((_, idx) => {
+                  const slot = slide.photos[idx];
+                  const hasPhoto = Boolean(slot?.src);
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-lg bg-[#0B0F14] border border-white/[0.08] p-2.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-mono text-[#9FB0BF] truncate">
+                          Frame {idx + 1}
+                          {slot?.label ? ` · ${slot.label}` : ''}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <label className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#18212C] hover:bg-[#222F3E] border border-white/[0.10] text-[11px] font-medium text-[#E6EDF3] cursor-pointer">
+                            <Upload className="w-3 h-3 text-[#E89D3C]" />
+                            <span>{hasPhoto ? 'Replace' : 'Upload'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              data-testid={`vs-photo-upload-slot-${idx}`}
+                              className="sr-only"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) onUploadPhotoSlot(idx, file);
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            data-testid={`vs-pick-image-note-slot-${idx}`}
+                            onClick={() => onOpenImageNotesPicker(idx)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#131B24] hover:bg-[#1C2836] border border-white/[0.09] text-[11px] font-medium text-[#B8C7D6] cursor-pointer"
+                            title="Pick from Image Notes"
+                          >
+                            <FolderHeart className="w-3 h-3 text-[#2BB3C0]" />
+                            <span>Notes</span>
+                          </button>
+                          {hasPhoto && (
+                            <button
+                              type="button"
+                              aria-label={`Remove frame ${idx + 1} photo`}
+                              onClick={() => onClearPhotoSlot(idx)}
+                              className="p-1 rounded-md text-[#8A99A8] hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {hasPhoto && (
+                        <div className="grid grid-cols-3 gap-2 pt-0.5">
+                          <label className="space-y-0.5">
+                            <span className="flex justify-between text-[10px] font-mono text-[#7F90A0]">
+                              <span>Zoom</span>
+                              <span>{(slot.zoom || 1).toFixed(2)}x</span>
+                            </span>
+                            <input
+                              type="range"
+                              min={1}
+                              max={2.4}
+                              step={0.05}
+                              value={slot.zoom || 1}
+                              onChange={(e) =>
+                                onUpdatePhotoSlot(idx, { zoom: Number(e.target.value) })
+                              }
+                              className="w-full accent-[#E89D3C]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="flex justify-between text-[10px] font-mono text-[#7F90A0]">
+                              <span>Pan X</span>
+                              <span>{Math.round((slot.offsetX || 0) * 100)}</span>
+                            </span>
+                            <input
+                              type="range"
+                              min={-1}
+                              max={1}
+                              step={0.05}
+                              value={slot.offsetX || 0}
+                              onChange={(e) =>
+                                onUpdatePhotoSlot(idx, { offsetX: Number(e.target.value) })
+                              }
+                              className="w-full accent-[#E89D3C]"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="flex justify-between text-[10px] font-mono text-[#7F90A0]">
+                              <span>Pan Y</span>
+                              <span>{Math.round((slot.offsetY || 0) * 100)}</span>
+                            </span>
+                            <input
+                              type="range"
+                              min={-1}
+                              max={1}
+                              step={0.05}
+                              value={slot.offsetY || 0}
+                              onChange={(e) =>
+                                onUpdatePhotoSlot(idx, { offsetY: Number(e.target.value) })
+                              }
+                              className="w-full accent-[#E89D3C]"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Creator DNA Brand Kit */}
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
+                  Creator DNA Kit
+                </h3>
+                <span className="text-[10px] font-mono text-[#E89D3C]">Auto-synced</span>
+              </div>
+              <button
+                type="button"
+                data-testid="vs-pack-brand-kit"
+                onClick={() => onApplyTastePack('brand-kit')}
+                className={`w-full text-left p-2.5 rounded-lg border transition-colors cursor-pointer flex items-center justify-between gap-2.5 ${
+                  slide.tastePackId === 'brand-kit'
+                    ? 'bg-[#1C1A16] border-[#E89D3C] text-[#F5F7FA]'
+                    : 'bg-[#0C1016] border-white/[0.08] text-[#D7E2E7] hover:border-white/[0.18]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" />
+                    <span>{brandPack.name}</span>
+                  </div>
+                  <p className="text-[11px] text-[#8A9AA8] truncate mt-0.5">{brandPack.tagline}</p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  {brandPack.swatchHex.map((hex, i) => (
+                    <span
+                      key={i}
+                      className="w-4 h-4 rounded-sm border border-white/20"
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+              </button>
+            </section>
+
+            {/* 6 Universal Taste Packs */}
+            <section className="space-y-2">
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
+                6 Universal Taste Packs
+              </h3>
+              <div className="grid grid-cols-1 gap-1.5">
+                {UNIVERSAL_TASTE_PACKS.map((pack) => {
+                  const selected = slide.tastePackId === pack.id;
+                  return (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      data-testid={`vs-pack-${pack.id}`}
+                      onClick={() => onApplyTastePack(pack.id)}
+                      className={`w-full text-left p-2.5 rounded-lg border transition-colors cursor-pointer flex items-center justify-between gap-2.5 ${
+                        selected
+                          ? 'bg-[#18222D] border-[#E89D3C]/80 text-[#F8FAFC]'
+                          : 'bg-[#0C1016] border-white/[0.07] text-[#D7E2E7] hover:border-white/[0.18]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold">{pack.name}</div>
+                        <p className="text-[11px] text-[#8394A4] leading-snug mt-0.5">
+                          {pack.tagline}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {pack.swatchHex.map((hex, i) => (
+                          <span
+                            key={i}
+                            className="w-3.5 h-3.5 rounded-sm border border-white/20"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* ======================== PILLAR 2: COLOR, TONE & FILM ======================== */}
+        {activeTab === 'grade' && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
+                Color, Tone &amp; Film Engine
+              </h3>
+              <button
+                type="button"
+                onClick={onResetGrade}
+                className="inline-flex items-center gap-1 text-[11px] text-[#9EB0C0] hover:text-[#F5F7FA] cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Neutral</span>
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {GRADE_SLIDERS.map((slider) => {
+                const value = slide.grade[slider.key];
+                const isDefault = value === DEFAULT_GRADE[slider.key];
+                return (
+                  <label key={slider.key} className="block space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-[#C8D4DF] font-medium">{slider.label}</span>
+                      <span
+                        className={`font-mono text-[11px] tabular-nums ${
+                          isDefault ? 'text-[#6D7E8F]' : 'text-[#E89D3C]'
+                        }`}
+                      >
+                        {value > 0 && slider.min < 0 ? `+${value}` : value}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      data-testid={`vs-grade-${slider.key}`}
+                      min={slider.min}
+                      max={slider.max}
+                      step={1}
+                      value={value}
+                      onChange={(e) =>
+                        onUpdateGrade({ [slider.key]: Number(e.target.value) })
+                      }
+                      className="w-full accent-[#E89D3C] h-1.5 bg-[#1D2733] rounded-lg cursor-pointer"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* ======================== PILLAR 3: PRECISION GRAPHICS ======================== */}
+        {activeTab === 'graphics' && (
+          <div className="space-y-4">
+            <section className="space-y-2">
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
+                Add Precision Vector Overlay
+              </h3>
+              <div className="grid grid-cols-2 gap-1.5">
+                {GRAPHIC_OVERLAY_CATALOG.map((item) => (
+                  <button
+                    key={item.kind}
+                    type="button"
+                    data-testid={`vs-add-graphic-${item.kind}`}
+                    onClick={() => onAddGraphic(item.kind)}
+                    className="text-left px-2.5 py-2 rounded-lg bg-[#0C1016] hover:bg-[#161F2A] border border-white/[0.08] hover:border-[#E89D3C]/50 transition-colors cursor-pointer"
+                  >
+                    <div className="text-[11px] font-semibold text-[#EDF2F7] flex items-center justify-between gap-1">
+                      <span className="truncate">{item.label}</span>
+                      <Plus className="w-3 h-3 text-[#E89D3C] shrink-0" />
+                    </div>
+                    <div className="text-[10px] text-[#78899A] truncate mt-0.5">
+                      {item.shortDesc}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Active Graphic Layers */}
+            <section className="space-y-2">
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
+                Active Overlays ({slide.graphics.length})
+              </h3>
+              {slide.graphics.length === 0 ? (
+                <p className="text-xs text-[#738494] bg-[#0B0F14] border border-white/[0.06] rounded-lg p-3">
+                  Tap any overlay above to layer crisp HUD brackets, hairlines, arrows, or film borders.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {slide.graphics.map((gfx) => {
+                    const isSelected = selectedGraphic?.id === gfx.id;
+                    const meta = GRAPHIC_OVERLAY_CATALOG.find((c) => c.kind === gfx.kind);
+                    return (
+                      <div
+                        key={gfx.id}
+                        onClick={() => onSelectLayer(gfx.id)}
+                        className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#18222E] border-[#E89D3C]/70 text-[#F8FAFC]'
+                            : 'bg-[#0C1016] border-white/[0.07] text-[#B8C6D4]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
+                            style={{ backgroundColor: gfx.color }}
+                          />
+                          <span className="text-xs font-medium truncate">
+                            {meta?.label || gfx.kind}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            aria-label="Toggle visibility"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onUpdateGraphic(gfx.id, { visible: !gfx.visible });
+                            }}
+                            className="p-1 rounded hover:bg-white/[0.07] text-[#8E9FAD] cursor-pointer"
+                          >
+                            {gfx.visible ? (
+                              <Eye className="w-3.5 h-3.5" />
+                            ) : (
+                              <EyeOff className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Delete overlay"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteGraphic(gfx.id);
+                            }}
+                            className="p-1 rounded hover:bg-red-500/15 text-[#8E9FAD] hover:text-red-300 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Selected Graphic Properties */}
+            {selectedGraphic && (
+              <section className="rounded-lg bg-[#0B0F14] border border-white/[0.08] p-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#E89D3C]">
+                    Customize Selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateGraphic(selectedGraphic.id, { flipX: !selectedGraphic.flipX })
+                    }
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] border cursor-pointer ${
+                      selectedGraphic.flipX
+                        ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
+                        : 'bg-[#141C25] border-white/[0.08] text-[#B8C6D4]'
+                    }`}
+                  >
+                    <FlipHorizontal2 className="w-3 h-3" />
+                    <span>Flip H</span>
+                  </button>
+                </div>
+
+                {/* Color swatches */}
+                <div className="space-y-1">
+                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Color</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {colorSwatches.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Color ${hex}`}
+                        onClick={() => onUpdateGraphic(selectedGraphic.id, { color: hex })}
+                        className={`w-6 h-6 rounded-md border cursor-pointer ${
+                          selectedGraphic.color.toLowerCase() === hex.toLowerCase()
+                            ? 'border-white ring-2 ring-[#E89D3C]'
+                            : 'border-white/20'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Editable label/sublabel for HUD, Timestamp, Callout, Stat Bar, Film, Polaroid */}
+                {selectedGraphic.label !== undefined && (
+                  <label className="block space-y-1">
+                    <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Label</span>
+                    <input
+                      type="text"
+                      value={selectedGraphic.label || ''}
+                      onChange={(e) =>
+                        onUpdateGraphic(selectedGraphic.id, { label: e.target.value })
+                      }
+                      className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#E89D3C]"
+                    />
+                  </label>
+                )}
+
+                {selectedGraphic.sublabel !== undefined && (
+                  <label className="block space-y-1">
+                    <span className="text-[10px] font-mono uppercase text-[#7E90A0]">
+                      Secondary Text
+                    </span>
+                    <input
+                      type="text"
+                      value={selectedGraphic.sublabel || ''}
+                      onChange={(e) =>
+                        onUpdateGraphic(selectedGraphic.id, { sublabel: e.target.value })
+                      }
+                      className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#E89D3C]"
+                    />
+                  </label>
+                )}
+
+                {selectedGraphic.kind === 'stat-bar' && (
+                  <label className="block space-y-1">
+                    <div className="flex justify-between text-[11px] font-mono text-[#90A2B2]">
+                      <span>Metric Fill</span>
+                      <span>{selectedGraphic.metricValue ?? 84}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={5}
+                      max={100}
+                      value={selectedGraphic.metricValue ?? 84}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        onUpdateGraphic(selectedGraphic.id, {
+                          metricValue: v,
+                          sublabel: `${v}%`,
+                        });
+                      }}
+                      className="w-full accent-[#E89D3C]"
+                    />
+                  </label>
+                )}
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
+                      <span>Scale</span>
+                      <span>{selectedGraphic.scale.toFixed(2)}x</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.5}
+                      max={2.0}
+                      step={0.05}
+                      value={selectedGraphic.scale}
+                      onChange={(e) =>
+                        onUpdateGraphic(selectedGraphic.id, { scale: Number(e.target.value) })
+                      }
+                      className="w-full accent-[#E89D3C]"
+                    />
+                  </label>
+
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
+                      <span>Opacity</span>
+                      <span>{Math.round(selectedGraphic.opacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.1}
+                      max={1}
+                      step={0.02}
+                      value={selectedGraphic.opacity}
+                      onChange={(e) =>
+                        onUpdateGraphic(selectedGraphic.id, { opacity: Number(e.target.value) })
+                      }
+                      className="w-full accent-[#E89D3C]"
+                    />
+                  </label>
+
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
+                      <span>Stroke</span>
+                      <span>{selectedGraphic.strokeWidth}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={16}
+                      step={1}
+                      value={selectedGraphic.strokeWidth}
+                      onChange={(e) =>
+                        onUpdateGraphic(selectedGraphic.id, {
+                          strokeWidth: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-[#E89D3C]"
+                    />
+                  </label>
+
+                  <label className="space-y-1">
+                    <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
+                      <span>Rotate</span>
+                      <span>{selectedGraphic.rotation}°</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-180}
+                      max={180}
+                      step={1}
+                      value={selectedGraphic.rotation}
+                      onChange={(e) =>
+                        onUpdateGraphic(selectedGraphic.id, { rotation: Number(e.target.value) })
+                      }
+                      className="w-full accent-[#E89D3C]"
+                    />
+                  </label>
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+
+        {/* ======================== PILLAR 4: PRO TYPOGRAPHY ======================== */}
+        {activeTab === 'type' && (
+          <div className="space-y-4">
+            {/* Add text role buttons */}
+            <section className="space-y-2">
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
+                Add Typography Layer
+              </h3>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { role: 'headline', label: '+ Headline' },
+                    { role: 'subhead', label: '+ Subhead' },
+                    { role: 'tag', label: '+ Tag / Stamp' },
+                    { role: 'cta-pill', label: '+ CTA Pill' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.role}
+                    type="button"
+                    data-testid={`vs-add-text-${item.role}`}
+                    onClick={() => onAddText(item.role)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#0C1016] hover:bg-[#17212C] border border-white/[0.08] hover:border-[#E89D3C]/50 text-xs font-medium text-[#E2E8F0] cursor-pointer"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Layer Selector */}
+            <section className="space-y-1.5">
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[#92A3B2]">
+                Text Layers ({slide.texts.length})
+              </h3>
+              {slide.texts.map((layer) => {
+                const isSelected = selectedText?.id === layer.id;
+                return (
+                  <div
+                    key={layer.id}
+                    onClick={() => onSelectLayer(layer.id)}
+                    className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#18222E] border-[#E89D3C]/70 text-[#F8FAFC]'
+                        : 'bg-[#0C1016] border-white/[0.07] text-[#B6C5D3]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-mono uppercase text-[#E89D3C] mr-1.5">
+                        {layer.role}
+                      </span>
+                      <span className="text-xs truncate">{layer.text || '(empty)'}</span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        aria-label="Toggle text layer visibility"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onUpdateText(layer.id, { visible: !layer.visible });
+                        }}
+                        className="p-1 rounded hover:bg-white/[0.07] text-[#8E9FAD] cursor-pointer"
+                      >
+                        {layer.visible ? (
+                          <Eye className="w-3.5 h-3.5" />
+                        ) : (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Delete text layer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteText(layer.id);
+                        }}
+                        className="p-1 rounded hover:bg-red-500/15 text-[#8E9FAD] hover:text-red-300 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+
+            {/* Selected Text Controls */}
+            {selectedText && (
+              <section className="rounded-lg bg-[#0B0F14] border border-white/[0.08] p-3 space-y-3">
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Copy</span>
+                  <textarea
+                    rows={2}
+                    data-testid="vs-active-text-input"
+                    value={selectedText.text}
+                    onChange={(e) => onUpdateText(selectedText.id, { text: e.target.value })}
+                    className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#E89D3C] resize-none"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Font</span>
+                  <select
+                    data-testid="vs-font-select"
+                    value={selectedText.fontId}
+                    onChange={(e) =>
+                      onUpdateText(selectedText.id, {
+                        fontId: e.target.value as CuratedFontId,
+                      })
+                    }
+                    className="w-full rounded-md bg-[#111821] border border-white/[0.12] px-2.5 py-1.5 text-xs text-[#F5F7FA] outline-none focus:border-[#E89D3C]"
+                  >
+                    {CURATED_FONTS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.label} · {f.category}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {/* Alignment + Style toggles */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['left', 'center', 'right'] as const).map((align) => (
+                    <button
+                      key={align}
+                      type="button"
+                      aria-label={`Align ${align}`}
+                      onClick={() => onUpdateText(selectedText.id, { align })}
+                      className={`p-1.5 rounded-md border cursor-pointer ${
+                        selectedText.align === align
+                          ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5F7FA]'
+                          : 'bg-[#121A23] border-white/[0.08] text-[#8E9FAD]'
+                      }`}
+                    >
+                      {align === 'left' ? (
+                        <AlignLeft className="w-3.5 h-3.5" />
+                      ) : align === 'center' ? (
+                        <AlignCenter className="w-3.5 h-3.5" />
+                      ) : (
+                        <AlignRight className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateText(selectedText.id, { uppercase: !selectedText.uppercase })
+                    }
+                    className={`px-2 py-1 rounded-md text-[11px] font-mono border cursor-pointer ${
+                      selectedText.uppercase
+                        ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
+                        : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
+                    }`}
+                  >
+                    AA
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateText(selectedText.id, { shadow: !selectedText.shadow })
+                    }
+                    className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer ${
+                      selectedText.shadow
+                        ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
+                        : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
+                    }`}
+                  >
+                    Shadow
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateText(selectedText.id, { outline: !selectedText.outline })
+                    }
+                    className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer ${
+                      selectedText.outline
+                        ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
+                        : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
+                    }`}
+                  >
+                    Outline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateText(selectedText.id, {
+                        pillBackground: !selectedText.pillBackground,
+                      })
+                    }
+                    className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer ${
+                      selectedText.pillBackground
+                        ? 'bg-[#E89D3C]/20 border-[#E89D3C] text-[#F5D29A]'
+                        : 'bg-[#121A23] border-white/[0.08] text-[#9EB0C0]'
+                    }`}
+                  >
+                    Pill
+                  </button>
+                </div>
+
+                {/* Color swatches */}
+                <div className="space-y-1">
+                  <span className="text-[10px] font-mono uppercase text-[#7E90A0]">Text Color</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {colorSwatches.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => onUpdateText(selectedText.id, { color: hex })}
+                        className={`w-6 h-6 rounded-md border cursor-pointer ${
+                          selectedText.color.toLowerCase() === hex.toLowerCase()
+                            ? 'border-white ring-2 ring-[#E89D3C]'
+                            : 'border-white/20'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {selectedText.pillBackground && (
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono uppercase text-[#7E90A0]">
+                      Pill Background
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {colorSwatches.map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          onClick={() => onUpdateText(selectedText.id, { pillColor: hex })}
+                          className={`w-5 h-5 rounded-md border cursor-pointer ${
+                            selectedText.pillColor.toLowerCase() === hex.toLowerCase()
+                              ? 'border-white ring-2 ring-[#E89D3C]'
+                              : 'border-white/20'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="space-y-0.5">
+                    <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
+                      <span>Size</span>
+                      <span>{selectedText.fontSize}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={20}
+                      max={150}
+                      step={2}
+                      value={selectedText.fontSize}
+                      onChange={(e) =>
+                        onUpdateText(selectedText.id, { fontSize: Number(e.target.value) })
+                      }
+                      className="w-full accent-[#E89D3C]"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
+                      <span>Track</span>
+                      <span>{selectedText.letterSpacing}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-4}
+                      max={16}
+                      step={1}
+                      value={selectedText.letterSpacing}
+                      onChange={(e) =>
+                        onUpdateText(selectedText.id, {
+                          letterSpacing: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-[#E89D3C]"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <div className="flex justify-between text-[10px] font-mono text-[#8A9AA8]">
+                      <span>Lead</span>
+                      <span>{selectedText.lineHeight.toFixed(2)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.95}
+                      max={1.8}
+                      step={0.05}
+                      value={selectedText.lineHeight}
+                      onChange={(e) =>
+                        onUpdateText(selectedText.id, { lineHeight: Number(e.target.value) })
+                      }
+                      className="w-full accent-[#E89D3C]"
+                    />
+                  </label>
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+};

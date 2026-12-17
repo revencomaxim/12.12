@@ -117,11 +117,36 @@ import {
 } from '../../server/scrapeCreatorsPool.ts';
 
 import { setBoundedMapEntry } from '../utils/boundedMap.ts';
+import { handleReelDownloadRequest } from '../../server/reelDownloadService.ts';
 
 const STREAM_RATE_WINDOW_MS = 60_000;
 const STREAM_RATE_MAX_PER_IP = 120;
 const STREAM_RATE_MAX_ENTRIES = 5_000;
 const streamRateByIp = new Map<string, { count: number; resetAt: number }>();
+
+const DOWNLOAD_RATE_WINDOW_MS = 60_000;
+const DOWNLOAD_RATE_MAX_PER_ACTOR = 30;
+const DOWNLOAD_RATE_MAX_ENTRIES = 5_000;
+const downloadRateByActor = new Map<string, { count: number; resetAt: number }>();
+
+function checkDownloadRateLimit(actorKey: string): boolean {
+  const now = Date.now();
+  const entry = downloadRateByActor.get(actorKey);
+  if (!entry || entry.resetAt <= now) {
+    setBoundedMapEntry(
+      downloadRateByActor,
+      actorKey,
+      { count: 1, resetAt: now + DOWNLOAD_RATE_WINDOW_MS },
+      DOWNLOAD_RATE_MAX_ENTRIES
+    );
+    return true;
+  }
+  if (entry.count >= DOWNLOAD_RATE_MAX_PER_ACTOR) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
 
 function finalizeVideoRadarTimings(
   serviceTimings: VideoRadarFeedTimings | undefined,
@@ -904,6 +929,10 @@ export function createReelsFeedRouter(routerOpts?: {
           ],
           VIDEO_RADAR_SEEN_MAX_IDS
         );
+        const excludeHandles = parseStringListParam(
+          body.excludeHandles ?? body.exclude_handles,
+          30
+        );
 
         const isFreshPull = body.freshPull === true || body.fresh_pull === true;
         if (isFreshPull) {
@@ -939,6 +968,7 @@ export function createReelsFeedRouter(routerOpts?: {
             page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
             batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 10,
             excludeIds,
+            excludeHandles,
             freshPull: isFreshPull,
             sessionSeed:
               typeof body.sessionSeed === 'string'
@@ -1513,6 +1543,10 @@ export function createReelsFeedRouter(routerOpts?: {
           VIDEO_RADAR_SEEN_MAX_IDS
         );
         const excludeShortcodes = excludeIds.length > 0 ? excludeIds : undefined;
+        const excludeHandles = parseStringListParam(
+          body.excludeHandles ?? body.exclude_handles,
+          30
+        );
 
         const isFreshPull = body.freshPull === true || body.fresh_pull === true;
         if (isFreshPull) {
@@ -1550,6 +1584,7 @@ export function createReelsFeedRouter(routerOpts?: {
               page: Math.max(1, Math.min(11, page)),
               batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 10,
               excludeIds,
+              excludeHandles,
               freshPull: isFreshPull,
               sessionSeed:
                 typeof body.sessionSeed === 'string'
@@ -2736,6 +2771,31 @@ export function createReelsFeedRouter(routerOpts?: {
       });
     }
   });
+
+  /**
+   * GET /api/reels/:shortcode/download?mode=full|video|audio
+   * Authenticated reel export endpoint supporting:
+   * - mode=full: direct lossless MP4 stream (video + audio, zero FFmpeg overhead)
+   * - mode=video: lossless muted MP4 (video copy, audio stripped, faststart)
+   * - mode=audio: extracted MP3 (or lossless M4A fallback); returns 422 NO_AUDIO_TRACK for silent reels
+   */
+  router.get(
+    '/api/reels/:shortcode/download',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      const ip = getTrustedClientIp(req);
+      const actorId = req.user?.id || req.verifiedActor?.id;
+      const actorKey = actorId ? `u:${actorId}` : `ip:${ip}`;
+      if (!checkDownloadRateLimit(actorKey)) {
+        res.setHeader('Retry-After', '30');
+        return res.status(429).json({
+          error: 'RATE_LIMITED',
+          message: 'Too many download requests. Please wait a moment and try again.',
+        });
+      }
+      await handleReelDownloadRequest(req, res);
+    }
+  );
 
   /**
    * GET /api/reels/:shortcode/thumb

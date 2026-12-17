@@ -549,6 +549,11 @@ const VideoAnalyzerView = lazy(() =>
 const CarouselStudioView = lazy(() =>
   import('./components/CarouselStudioView').then((m) => ({ default: m.CarouselStudioView }))
 );
+const VisualStoryStudioView = lazy(() =>
+  import('./components/visual-studio/VisualStoryStudioView').then((m) => ({
+    default: m.VisualStoryStudioView,
+  }))
+);
 const AiBoardWorkspaceView = lazy(() =>
   import('./components/AiBoardWorkspaceView').then((m) => ({ default: m.AiBoardWorkspaceView }))
 );
@@ -2087,6 +2092,19 @@ export default function App() {
   const carouselFavoritesRef = useRef<CarouselFavorites>(carouselFavorites);
   carouselFavoritesRef.current = carouselFavorites;
   const [pendingCarouselSeed, setPendingCarouselSeed] = useState<CarouselNoteSeed | null>(null);
+  const [pendingVisualStudioSeed, setPendingVisualStudioSeed] = useState<
+    import('./components/visual-studio/types').VisualStudioSeedPayload | null
+  >(null);
+
+  const handleOpenVisualStudio = useCallback(
+    (seed: import('./components/visual-studio/types').VisualStudioSeedPayload) => {
+      setPendingVisualStudioSeed(seed);
+      setActiveSection('studio');
+      setActiveSubTabs((prev) => ({ ...prev, studio: 'visual-studio' }));
+      setActiveTab('studio');
+    },
+    []
+  );
 
   useEffect(() => {
     if (!canPersistWorkspaceLocallyRef.current) return;
@@ -15465,6 +15483,7 @@ export default function App() {
                 performanceContext={performanceInsights.promptDigest}
                 performanceWinsCount={performanceInsights.totalLogged}
                 requestedToolTab={brainstormToolRequest}
+                onOpenVisualStudio={handleOpenVisualStudio}
               />
             ) : studioScriptsMode === 'storyboard' ? (
               <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -15708,6 +15727,7 @@ export default function App() {
                 activeProfileId={activeCreatorProfileRecord?.id || 'default'}
                 imageNotesRefreshKey={imageNotesRefreshKey}
                 onSaveBriefScript={handleSaveGuidedStudioScript}
+                onOpenVisualStudio={handleOpenVisualStudio}
                 onOpenImageNoteForScript={(scriptId, scriptTitle) => {
                   setImageNoteInitialTarget({
                     targetType: 'script',
@@ -15719,6 +15739,23 @@ export default function App() {
                 }}
               />
             )}
+          </div>
+        )}
+
+        {/* ============================================================
+            03 STUDIO · VISUAL STORY & POST STUDIO (LAZY-LOADED)
+            ============================================================ */}
+        {activeSection === 'studio' && activeSubTabs.studio === 'visual-studio' && (
+          <div key="studio-visual-studio" className="animate-view-enter w-full">
+            <VisualStoryStudioView
+              userId={syncedUid || googleUser?.uid || 'local-user'}
+              profileId={activeCreatorProfileRecord?.id || 'default'}
+              activeBoardId={activeAiBoardId || 'default'}
+              creatorNiche={activeCreatorProfileRecord?.niche || creatorProfile?.niche || ''}
+              visualKit={activePersonalization.visualKit}
+              incomingSeed={pendingVisualStudioSeed}
+              onConsumeIncomingSeed={() => setPendingVisualStudioSeed(null)}
+            />
           </div>
         )}
 
@@ -15776,6 +15813,7 @@ export default function App() {
                 activePersonalization.channelsRhythm.igListFormat
               )}
               savedCtas={activePersonalization.identityVoice.savedCtas}
+              onOpenVisualStudio={handleOpenVisualStudio}
             />
           </div>
         )}
@@ -16376,6 +16414,23 @@ export default function App() {
         }))}
         initialTarget={imageNoteInitialTarget}
         onNotesChanged={() => setImageNotesRefreshKey((k) => k + 1)}
+        onDesignInVisualStudio={(note) => {
+          handleOpenVisualStudio({
+            id: `seed-image-note-${note.id}-${Date.now()}`,
+            source: 'image-note',
+            title: (note.note_text || 'Image Note Frame').slice(0, 60),
+            aspectRatio: '9:16',
+            slides: [
+              {
+                title: 'Image Note Frame',
+                headline: note.note_text?.trim().slice(0, 90) || 'Turn raw frames into signature stories.',
+                subhead: '',
+                imageNoteId: note.id,
+                imageLabel: (note.note_text || 'Image Note').slice(0, 28),
+              },
+            ],
+          });
+        }}
       />
 
       <ScriptBriefInterviewModal

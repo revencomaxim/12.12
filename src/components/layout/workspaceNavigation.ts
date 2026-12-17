@@ -14,7 +14,7 @@ export type DiscoverSubTab = 'videoradar' | 'sounds' | 'tracked';
 export type VaultSubTab = 'saved-reels' | 'blueprints' | 'saved-sounds' | 'quick-notes';
 export type DmInboxSubTab = 'inbox';
 export type VideoAnalyzerSubTab = 'analyzer';
-export type StudioSubTab = 'ai-agent' | 'scripts' | 'carousels';
+export type StudioSubTab = 'ai-agent' | 'scripts' | 'visual-studio' | 'carousels';
 export type ContentStudioNavSubTab = 'studio';
 export type PipelineSubTab = 'board';
 export type DnaSubTab = 'profile' | 'usage' | 'system-status';
@@ -82,6 +82,7 @@ export const SECTION_SUB_TABS: {
   studio: [
     { id: 'scripts', label: 'Script Studio' },
     { id: 'ai-agent', label: 'Strategy Board' },
+    { id: 'visual-studio', label: 'Visual Studio' },
     { id: 'carousels', label: 'Carousels' },
   ],
   'content-studio': [],
@@ -550,6 +551,7 @@ export function mapWorkspaceToLegacyTab(
   }
   if (section === 'studio') {
     if (subTab === 'scripts') return 'studio';
+    if (subTab === 'visual-studio') return 'studio';
     if (subTab === 'carousels') return 'carousels';
     return 'aiboard';
   }

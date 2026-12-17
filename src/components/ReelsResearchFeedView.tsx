@@ -53,10 +53,12 @@ import {
 } from '../utils/universalSearchUtils';
 import {
   canAutoTriggerSearchLoadMore,
+  extractRecentCreatorHandles,
   filterReelsBySearchInput,
   formatSearchSourceBannerText,
   getVideoRadarGridClass,
   mergeDeduplicatedReels,
+  mergeDeduplicatedReelsWithCreatorWindow,
   parseNumericMinViews,
   shouldAutoPausePlayingCard,
   shouldRenderVideoRadarSkeletons,
@@ -470,6 +472,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const savedTopicsRef = useRef<SavedRadarTopic[]>(savedTopics);
   savedTopicsRef.current = savedTopics;
   const inFlightFeedRef = useRef<{ key: string; promise: Promise<void> } | null>(null);
+  const inFlightLoadMoreRef = useRef<Promise<void> | null>(null);
   const lastCompletedFeedRef = useRef<{ key: string; at: number } | null>(null);
   const isSentinelIntersectingRef = useRef<boolean>(false);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -1254,6 +1257,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           [...excludeIds, ...reelsRef.current.map((r) => r.shortcode)],
           VIDEO_RADAR_SEEN_MAX_IDS
         );
+        const recentExcludeHandles = extractRecentCreatorHandles(reelsRef.current, 15);
         const res = await aiFetch('/api/reels/load-more', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1281,6 +1285,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             keyword: ctx.debouncedKeyword || undefined,
             excludeIds: mergedExcludeIds,
             excludeShortcodes: mergedExcludeIds,
+            excludeHandles: recentExcludeHandles,
             sessionSeed: ctx.sessionSeed,
             language: ctx.effectiveTargetLanguage,
             ...(freshPull ? { freshPull: true } : {}),
@@ -1291,6 +1296,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           return { reels: [], hasMore: false, keysExhausted: false, nextPage: page };
         }
         if (!res.ok) {
+          if (data.code === 'DEBOUNCED_DUPLICATE') {
+            return { reels: [], hasMore: true, keysExhausted: false, nextPage: page };
+          }
           const isExhausted =
             res.status === 402 ||
             Boolean(data.keyExhausted) ||
@@ -1363,7 +1371,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             }
           }
           const prevSet = new Set(reelsRef.current.map((r) => r.shortcode));
-          const merged = mergeDeduplicatedReels(reelsRef.current, newReels);
+          const merged = mergeDeduplicatedReelsWithCreatorWindow(reelsRef.current, newReels, 15);
           const actuallyAdded = merged.length - prevSet.size;
           reelsRef.current = merged;
           setReels(merged);
@@ -2149,7 +2157,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   const loadMore = useCallback(
     async (opts?: { manual?: boolean; pageOverride?: number; freshPull?: boolean }) => {
-      if (isLoadingInitial || isLoadingMoreRef.current) return;
+      if (isLoadingInitial) return;
+      if (inFlightLoadMoreRef.current) {
+        await inFlightLoadMoreRef.current;
+        return;
+      }
+      if (isLoadingMoreRef.current) return;
 
       if (opts?.manual) {
         setLiveFetchError(null);
@@ -2342,15 +2355,23 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         isLoadingMoreRef.current = true;
         setIsLoadingMore(true);
         setLoadingMoreStage('live');
-        try {
-          await prefetchCtrl.attachOrLoadNext({
-            freshPull: Boolean(opts?.freshPull),
-            pageOverride: opts?.pageOverride,
-          });
-        } finally {
-          isLoadingMoreRef.current = false;
-          setIsLoadingMore(false);
-        }
+        let prefetchRun: Promise<void> | null = null;
+        prefetchRun = (async () => {
+          try {
+            await prefetchCtrl.attachOrLoadNext({
+              freshPull: Boolean(opts?.freshPull),
+              pageOverride: opts?.pageOverride,
+            });
+          } finally {
+            isLoadingMoreRef.current = false;
+            setIsLoadingMore(false);
+            if (inFlightLoadMoreRef.current === prefetchRun) {
+              inFlightLoadMoreRef.current = null;
+            }
+          }
+        })();
+        inFlightLoadMoreRef.current = prefetchRun;
+        await prefetchRun;
         return;
       }
     }
@@ -2436,6 +2457,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         [...readClientSeenVideoIds(userId), ...reelsRef.current.map((r) => r.shortcode)],
         VIDEO_RADAR_SEEN_MAX_IDS
       );
+      const excludeHandles = extractRecentCreatorHandles(reelsRef.current, 15);
       const res = await aiFetch('/api/reels/load-more', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2463,6 +2485,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           keyword: debouncedKeyword || undefined,
           excludeIds,
           excludeShortcodes: excludeIds,
+          excludeHandles,
           sessionSeed,
           language: effectiveTargetLanguage,
           ...(opts?.freshPull ? { freshPull: true } : {}),
@@ -2477,6 +2500,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         return;
       }
       if (!res.ok) {
+        if (data.code === 'DEBOUNCED_DUPLICATE') {
+          return;
+        }
         const isExhausted =
           res.status === 402 ||
           Boolean(data.keyExhausted) ||
@@ -2519,7 +2545,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           }
         }
         const prevSet = new Set(reelsRef.current.map((r) => r.shortcode));
-        const merged = mergeDeduplicatedReels(reelsRef.current, newlyAdded);
+        const useCreatorWindow = activeTab === 'all' && selectedChannels.length === 0;
+        const merged = useCreatorWindow
+          ? mergeDeduplicatedReelsWithCreatorWindow(reelsRef.current, newlyAdded, 15)
+          : mergeDeduplicatedReels(reelsRef.current, newlyAdded);
         actuallyAdded = merged.length - prevSet.size;
         reelsRef.current = merged;
         setReels(merged);
@@ -5529,6 +5558,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           ? undefined
                           : (e, targetReel) => void handleToggleMoreLikeThis(targetReel, e)
                       }
+                      onShowToast={showToast}
                     />
                   );
                 })}
@@ -5676,6 +5706,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           activeReel && updatingTasteMap[toCanonicalVideoIdKey(activeReel.shortcode)]
         )}
         onToggleMoreLikeThis={(targetReel) => void handleToggleMoreLikeThis(targetReel)}
+        onShowToast={showToast}
       />
 
       {/* New Topic / Scout Niche Modal */}

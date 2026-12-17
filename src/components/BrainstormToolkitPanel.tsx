@@ -78,6 +78,7 @@ interface BrainstormToolkitPanelProps {
     priority?: IdeaNote['priority'];
   }) => void;
   onOpenScenesTab?: () => void;
+  onOpenVisualStudio?: (seed: import('./visual-studio/types').VisualStudioSeedPayload) => void;
 }
 
 export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
@@ -96,6 +97,7 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
   onLoadIntoInterview,
   onSaveNote,
   onOpenScenesTab,
+  onOpenVisualStudio,
 }) => {
   // Combined winners list (auto-vaulted Bangers ranked by followers gained first, then Reference Vault blueprints)
   const winnerCandidates = useMemo(() => {
@@ -1719,29 +1721,56 @@ export const BrainstormToolkitPanel: React.FC<BrainstormToolkitPanelProps> = ({
                     </ol>
                   </div>
 
-                  {onSaveNote && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSaveNote({
-                          title: `IG Story: ${seq.title}`,
-                          category: 'spark',
-                          content: seq.frames
-                            .map(
-                              (f) =>
-                                `Frame ${f.frameNumber} (${f.frameType}): ${f.onScreenOrSpoken}${
-                                  f.optionalSticker ? ` [Sticker: ${f.optionalSticker}]` : ''
-                                }`
-                            )
-                            .join('\n'),
-                        })
-                      }
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#F28C28] rounded-md transition-colors cursor-pointer"
-                    >
-                      <BookmarkPlus className="w-3.5 h-3.5" />
-                      Save Sequence to Notes
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onOpenVisualStudio && (
+                      <button
+                        type="button"
+                        data-testid="brainstorm-story-design-visual-btn"
+                        onClick={() =>
+                          onOpenVisualStudio({
+                            id: `seed-ig-story-${Date.now()}`,
+                            source: 'ig-story',
+                            title: seq.title || 'IG Story Sequence',
+                            aspectRatio: '9:16',
+                            slides: seq.frames.map((f) => ({
+                              title: `Frame ${f.frameNumber}`,
+                              tag: `FRAME ${f.frameNumber} · ${f.frameType}`,
+                              headline: f.onScreenOrSpoken,
+                              subhead: f.visualOrClip,
+                              cta: f.optionalSticker || '',
+                            })),
+                          })
+                        }
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B0E11] bg-[#E89D3C] hover:bg-[#F3AE52] rounded-md transition-colors cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Design Visual
+                      </button>
+                    )}
+                    {onSaveNote && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSaveNote({
+                            title: `IG Story: ${seq.title}`,
+                            category: 'spark',
+                            content: seq.frames
+                              .map(
+                                (f) =>
+                                  `Frame ${f.frameNumber} (${f.frameType}): ${f.onScreenOrSpoken}${
+                                    f.optionalSticker ? ` [Sticker: ${f.optionalSticker}]` : ''
+                                  }`
+                              )
+                              .join('\n'),
+                          })
+                        }
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] bg-[#111B21] border border-[#24353F] hover:border-[#F28C28] rounded-md transition-colors cursor-pointer"
+                      >
+                        <BookmarkPlus className="w-3.5 h-3.5" />
+                        Save Sequence to Notes
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

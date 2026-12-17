@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { LAYER_CLASS } from '../utils/layerScale';
@@ -110,8 +110,10 @@ import {
   emitEcosystemEvent,
   getLiveWorkspaceState,
   linkAssetToAgent,
+  subscribeEcosystemEvent,
   useLinkedAgentAssets,
   type AgentActionReceiptItem,
+  type EcosystemDomainEvent,
 } from '../utils/ecosystemBus';
 import {
   mergeHybridWorkspaceSearchResults,
@@ -148,6 +150,7 @@ import {
   normalizeReadyProjectPayload,
 } from '../utils/productionFormatUtils';
 import {
+  buildAgentMigrationFlagKey,
   buildFallbackThreadTitle,
   createNewAgentThread,
   groupThreadsByDateBucket,
@@ -195,6 +198,36 @@ import {
   type BrainPreferenceCardState,
 } from './BrainPreferenceConfirmCard';
 
+interface ProactiveNudgeChip {
+  id: string;
+  kind: string;
+  title: string;
+  subtitle: string;
+  prompt: string;
+  badge?: string;
+  priority: number;
+}
+
+interface EpisodicMemoryItem {
+  id: string;
+  category: string;
+  fact_key: string;
+  fact_text: string;
+  confidence: number;
+  expires_at?: string | null;
+  updated_at?: string;
+}
+
+const PROACTIVE_NUDGE_CACHE_TTL_MS = 5 * 60 * 1000;
+const proactiveNudgeClientCache = new Map<
+  string,
+  { fetchedAt: number; nudges: ProactiveNudgeChip[] }
+>();
+
+function isUuidLike(raw: string | null | undefined): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(raw || '').trim());
+}
+
 interface CopilotMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -217,7 +250,10 @@ interface CopilotMessage {
   videoSearchZeroResults?: boolean;
   undoSnapshotId?: string;
   undoLabel?: string;
+  undoBatchId?: string;
+  undoActionCount?: number;
   undone?: boolean;
+  undoConflictNotice?: string;
   isStreaming?: boolean;
   wasStopped?: boolean;
   imageDataUrl?: string;
@@ -524,6 +560,12 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [editingRuleText, setEditingRuleText] = useState('');
   const [confirmClearMemory, setConfirmClearMemory] = useState(false);
+  const [episodicMemories, setEpisodicMemories] = useState<EpisodicMemoryItem[]>([]);
+  const [loadingEpisodicMemories, setLoadingEpisodicMemories] = useState(false);
+  const [dismissingMemoryId, setDismissingMemoryId] = useState<string | null>(null);
+  const [proactiveNudges, setProactiveNudges] = useState<ProactiveNudgeChip[]>([]);
+  const [nudgeCacheVersion, setNudgeCacheVersion] = useState(0);
+  const [serverUndoingBatchId, setServerUndoingBatchId] = useState<string | null>(null);
   const [attachmentImageDataUrl, setAttachmentImageDataUrl] = useState<string | null>(null);
   const [savedVaultIds, setSavedVaultIds] = useState<Record<string, boolean>>({});
   const [isSending, setIsSending] = useState(false);
@@ -711,6 +753,12 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
         ...(m.mutations ? { mutations: m.mutations } : {}),
         ...(m.citations ? { citations: m.citations } : {}),
         ...(m.discoveredVideos ? { discoveredVideos: m.discoveredVideos } : {}),
+        ...(m.undoBatchId ? { undoBatchId: m.undoBatchId } : {}),
+        ...(typeof m.undoActionCount === 'number' && m.undoActionCount > 0
+          ? { undoActionCount: m.undoActionCount }
+          : {}),
+        ...(m.undone ? { undone: true } : {}),
+        ...(m.undoConflictNotice ? { undoConflictNotice: m.undoConflictNotice } : {}),
         ...(m.wasStopped ? { wasStopped: true } : {}),
         createdAt: m.createdAt,
       }));
@@ -747,6 +795,365 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
       return nextList;
     });
   }, [messages, rollingSummary, contextScope, quickMode, threadId, userId, activeProfileId]);
+
+  const loadCloudMessagesForThread = useCallback(
+    async (cloudId: string, localThreadId: string) => {
+      if (!cloudId || !isUuidLike(cloudId)) return;
+      try {
+        const resp = await aiFetch(
+          `/api/copilot/threads/${encodeURIComponent(cloudId)}/messages?limit=50`,
+          { method: 'GET' }
+        );
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (!data?.ok || !Array.isArray(data.messages)) return;
+        const hydrated: CopilotMessage[] = data.messages.map((row: any) => {
+          const receipts = Array.isArray(row.receipts_json) ? row.receipts_json : [];
+          const steps = Array.isArray(row.steps_json) ? row.steps_json : [];
+          const actionCount = receipts.length > 0 ? receipts.length : row.undo_batch_id ? 1 : 0;
+          return {
+            id: String(row.client_message_id || row.id),
+            role: row.role === 'user' ? 'user' : 'assistant',
+            text: String(row.content || ''),
+            reasoningLevel: 'MEDIUM' as ReasoningLevel,
+            ...(steps.length > 0 ? { steps } : {}),
+            ...(row.undo_batch_id ? { undoBatchId: String(row.undo_batch_id), undoActionCount: actionCount } : {}),
+            ...(receipts.length > 0 ? { actionsExecuted: receipts } : {}),
+            createdAt: String(row.created_at || new Date().toISOString()),
+          };
+        });
+        setThreads((prev) => {
+          const updated = prev.map((t) =>
+            t.id === localThreadId || t.cloudThreadId === cloudId
+              ? {
+                  ...t,
+                  cloudThreadId: cloudId,
+                  title: data.thread?.title || t.title,
+                  rollingSummary: data.thread?.rolling_summary || t.rollingSummary,
+                  messageCount: hydrated.length,
+                  messages: hydrated as PersistedAgentMessage[],
+                }
+              : t
+          );
+          saveAgentThreadsToStorage(userId, updated, localThreadId, activeProfileId);
+          return updated;
+        });
+        setThreadId((curr) => {
+          if (curr === localThreadId || curr === cloudId) {
+            setMessages(hydrated);
+            if (hydrated.length > 0) setActiveTabId('chat');
+            if (typeof data.thread?.rolling_summary === 'string') {
+              setRollingSummary(data.thread.rolling_summary);
+            }
+          }
+          return curr;
+        });
+      } catch {
+        // Keep local fallback silently when offline
+      }
+    },
+    [userId, activeProfileId]
+  );
+
+  // Phase 3: Silent once-per-(userId, profileId) localStorage migration + Cloud Thread Hydration
+  useEffect(() => {
+    if (!isOpen || !userId) return;
+    let cancelled = false;
+    const isAuthenticatedUser = Boolean(userId && !userId.startsWith('guest'));
+    const migrationFlagKey = buildAgentMigrationFlagKey(userId, activeProfileId);
+
+    void (async () => {
+      try {
+        // 1) Silent once-per-scope migration (NEVER migrates guest threads into an authenticated user!)
+        if (isAuthenticatedUser && typeof window !== 'undefined') {
+          const alreadyMigrated = window.localStorage.getItem(migrationFlagKey) === '1';
+          if (!alreadyMigrated) {
+            const localScopedThreads = loadAgentThreadsFromStorage(userId, activeProfileId).filter(
+              (t) => t.userId === userId && t.messages.length > 0
+            );
+            if (localScopedThreads.length > 0) {
+              const migResp = await aiFetch('/api/copilot/threads/migrate-local', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  profileId: activeProfileId,
+                  threads: localScopedThreads.map((t) => ({
+                    clientLegacyId: t.id,
+                    title: t.title,
+                    rollingSummary: t.rollingSummary,
+                    createdAt: t.createdAt,
+                    updatedAt: t.updatedAt,
+                    messages: t.messages.map((m) => ({
+                      clientMessageId: m.id,
+                      role: m.role,
+                      content: m.text,
+                      undoBatchId: m.undoBatchId || null,
+                      createdAt: m.createdAt,
+                    })),
+                  })),
+                }),
+              });
+              // ONLY mark migrated on 200 OK — never clear local fallback prematurely
+              if (migResp.ok && !cancelled) {
+                try {
+                  window.localStorage.setItem(migrationFlagKey, '1');
+                } catch {
+                  // ignore storage quota
+                }
+              }
+            } else {
+              try {
+                window.localStorage.setItem(migrationFlagKey, '1');
+              } catch {
+                // ignore
+              }
+            }
+          }
+        }
+
+        // 2) Load lightweight cloud thread headers for this (userId, activeProfileId)
+        const listResp = await aiFetch(
+          `/api/copilot/threads?profileId=${encodeURIComponent(activeProfileId)}&limit=30`,
+          { method: 'GET' }
+        );
+        if (!listResp.ok || cancelled) return;
+        const listData = await listResp.json();
+        if (!listData?.ok || !Array.isArray(listData.threads) || listData.threads.length === 0) return;
+
+        const cloudThreads: Array<any> = listData.threads;
+        const hydrateBox: { target: { cloudId: string; localId: string } | null } = { target: null };
+
+        setThreads((prev) => {
+          const byCloudOrLegacy = new Map<string, PersistedAgentThread>();
+          for (const local of prev) {
+            if (local.cloudThreadId) byCloudOrLegacy.set(local.cloudThreadId, local);
+            byCloudOrLegacy.set(local.id, local);
+          }
+
+          const merged: PersistedAgentThread[] = [];
+          const consumedLocalIds = new Set<string>();
+
+          for (const ct of cloudThreads) {
+            const existing =
+              byCloudOrLegacy.get(ct.id) ||
+              (ct.client_legacy_id ? byCloudOrLegacy.get(ct.client_legacy_id) : undefined);
+            if (existing) {
+              consumedLocalIds.add(existing.id);
+              const nextItem: PersistedAgentThread = {
+                ...existing,
+                cloudThreadId: ct.id,
+                title: ct.title || existing.title,
+                rollingSummary: ct.rolling_summary || existing.rollingSummary,
+                messageCount: typeof ct.message_count === 'number' ? ct.message_count : existing.messages.length,
+                updatedAt: ct.updated_at || existing.updatedAt,
+              };
+              merged.push(nextItem);
+              if (
+                existing.id === threadId &&
+                (existing.messages.length === 0 ||
+                  (typeof ct.message_count === 'number' && ct.message_count > existing.messages.length))
+              ) {
+                hydrateBox.target = { cloudId: ct.id, localId: existing.id };
+              }
+            } else {
+              const cloudEntry: PersistedAgentThread = {
+                id: ct.id,
+                cloudThreadId: ct.id,
+                userId,
+                title: ct.title || 'New Chat',
+                autoTitled: ct.title && ct.title !== 'New Chat',
+                contextScope: 'auto',
+                rollingSummary: ct.rolling_summary || '',
+                messageCount: typeof ct.message_count === 'number' ? ct.message_count : 0,
+                messages: [],
+                createdAt: ct.created_at || new Date().toISOString(),
+                updatedAt: ct.updated_at || new Date().toISOString(),
+              };
+              merged.push(cloudEntry);
+            }
+          }
+
+          for (const local of prev) {
+            if (!consumedLocalIds.has(local.id)) {
+              merged.push(local);
+            }
+          }
+
+          // If current thread is an empty fresh placeholder and cloud has recent history, hydrate top cloud thread
+          const activeLocal = prev.find((t) => t.id === threadId);
+          if (
+            !hydrateBox.target &&
+            activeLocal &&
+            activeLocal.messages.length === 0 &&
+            cloudThreads[0]?.id &&
+            (cloudThreads[0]?.message_count || 0) > 0
+          ) {
+            const topId = cloudThreads[0].id;
+            const topEntry = merged.find((t) => t.cloudThreadId === topId || t.id === topId);
+            if (topEntry && topEntry.messages.length === 0) {
+              setThreadId(topEntry.id);
+              hydrateBox.target = { cloudId: topId, localId: topEntry.id };
+            }
+          }
+
+          saveAgentThreadsToStorage(userId, merged, threadId, activeProfileId);
+          return merged;
+        });
+
+        if (hydrateBox.target && !cancelled) {
+          await loadCloudMessagesForThread(hydrateBox.target.cloudId, hydrateBox.target.localId);
+        }
+      } catch {
+        // Silently degrade to localStorage fallback
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, userId, activeProfileId, loadCloudMessagesForThread]);
+
+  // Phase 3: Load Episodic Memories whenever the Memory panel opens
+  useEffect(() => {
+    if (!memoryOpen || !userId) return;
+    let cancelled = false;
+    setLoadingEpisodicMemories(true);
+    void aiFetch(`/api/copilot/memories?profileId=${encodeURIComponent(activeProfileId)}`, {
+      method: 'GET',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.ok && Array.isArray(data.memories)) {
+          setEpisodicMemories(data.memories);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setLoadingEpisodicMemories(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [memoryOpen, userId, activeProfileId]);
+
+  // Phase 3: Zero-Token Proactive Director Nudges (5-minute client cache, invalidated ONLY on ecosystemBus events)
+  useEffect(() => {
+    const cacheKey = `${userId}:${activeProfileId}`;
+    const invalidateEvents: EcosystemDomainEvent[] = [
+      'board:updated',
+      'timeline:updated',
+      'scripts:updated',
+      'vault:updated',
+      'channels:updated',
+      'radar:updated',
+    ];
+    const unsubs = invalidateEvents.map((ev) =>
+      subscribeEcosystemEvent(ev, () => {
+        proactiveNudgeClientCache.delete(cacheKey);
+        setNudgeCacheVersion((v) => v + 1);
+      })
+    );
+    return () => {
+      for (const unsub of unsubs) unsub();
+    };
+  }, [userId, activeProfileId]);
+
+  useEffect(() => {
+    if (!isOpen || contextScope === 'discovery') return;
+    const cacheKey = `${userId}:${activeProfileId}`;
+    const cached = proactiveNudgeClientCache.get(cacheKey);
+    if (cached && Date.now() - cached.fetchedAt < PROACTIVE_NUDGE_CACHE_TTL_MS) {
+      setProactiveNudges(cached.nudges);
+      return;
+    }
+    let cancelled = false;
+    const nicheParam =
+      creatorProfile?.radarProfile?.nicheLabel ||
+      creatorProfile?.aiContext?.nicheLabel ||
+      creatorProfile?.niche ||
+      '';
+    const qs = new URLSearchParams({
+      profileId: activeProfileId,
+      ...(nicheParam ? { niche: nicheParam } : {}),
+    });
+    void aiFetch(`/api/copilot/proactive-nudges?${qs.toString()}`, { method: 'GET' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.ok && Array.isArray(data.nudges)) {
+          proactiveNudgeClientCache.set(cacheKey, {
+            fetchedAt: Date.now(),
+            nudges: data.nudges,
+          });
+          setProactiveNudges(data.nudges);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, userId, activeProfileId, contextScope, nudgeCacheVersion, creatorProfile]);
+
+  const handleServerUndoBatch = useCallback(
+    async (msgId: string, batchId: string, force = false) => {
+      if (!batchId || serverUndoingBatchId === batchId) return;
+      setServerUndoingBatchId(batchId);
+      setUndoErrorByMsgId((prev) => {
+        if (!prev[msgId]) return prev;
+        const next = { ...prev };
+        delete next[msgId];
+        return next;
+      });
+      try {
+        const resp = await aiFetch(`/api/copilot/undo/${encodeURIComponent(batchId)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ force }),
+        });
+        const data = await resp.json().catch(() => ({ ok: false, error: 'Undo request failed.' }));
+        if (!resp.ok || data?.ok === false) {
+          setUndoErrorByMsgId((prev) => ({
+            ...prev,
+            [msgId]: data?.error || 'Could not undo changes. Please retry.',
+          }));
+          return;
+        }
+        const affectedDomains: EcosystemDomainEvent[] = Array.isArray(data.affectedDomains)
+          ? data.affectedDomains
+          : [];
+        for (const domain of affectedDomains) {
+          emitEcosystemEvent(domain, {
+            source: 'agent_tool',
+            profileId: activeProfileId,
+          });
+        }
+        proactiveNudgeClientCache.delete(`${userId}:${activeProfileId}`);
+        const conflicts = Array.isArray(data.skippedConflicts) ? data.skippedConflicts : [];
+        const conflictNotice =
+          conflicts.length > 0
+            ? `${conflicts.length} item${conflicts.length === 1 ? '' : 's'} edited manually after this turn — skipped to prevent overwriting your changes.`
+            : undefined;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  undone: conflicts.length === 0 || Boolean(data.revertedCount > 0 || data.alreadyReverted),
+                  ...(conflictNotice ? { undoConflictNotice: conflictNotice } : {}),
+                }
+              : m
+          )
+        );
+      } catch (err) {
+        setUndoErrorByMsgId((prev) => ({
+          ...prev,
+          [msgId]: err instanceof Error ? err.message : 'Undo failed. Please retry.',
+        }));
+      } finally {
+        setServerUndoingBatchId((curr) => (curr === batchId ? null : curr));
+      }
+    },
+    [serverUndoingBatchId, activeProfileId, userId]
+  );
 
   const activeSkill = useMemo(
     () => customSkills.find((s) => s.id === activeSkillId) || null,
@@ -966,6 +1373,26 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
     }
     onConsumePendingModeRequest?.();
   }, [isOpen, pendingModeRequest]);
+
+  // Phase 3: 1-tap "Launch My Starter War Room" trigger from Onboarding or empty Strategy Board
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onLaunchStarter = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ niche?: string }>).detail;
+      const nicheLabel = String(detail?.niche || '').trim();
+      onOpen?.();
+      setContextScope('workspace');
+      setActiveTabId('chat');
+      const prompt = nicheLabel
+        ? `Launch my Starter War Room for "${nicheLabel}": call niche_and_onboarding_engine with action="bootstrap_workspace" and niche="${nicheLabel}" to seed my Vault, Strategy Board, and Timeline.`
+        : 'Launch my Starter War Room: call niche_and_onboarding_engine with action="bootstrap_workspace" to seed my Vault, Strategy Board, and Timeline.';
+      window.setTimeout(() => {
+        void handleSend(prompt);
+      }, 120);
+    };
+    window.addEventListener('youtumax:launch-starter-war-room', onLaunchStarter);
+    return () => window.removeEventListener('youtumax:launch-starter-war-room', onLaunchStarter);
+  }, [onOpen]);
 
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.innerWidth >= 1024
@@ -1569,6 +1996,10 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
       brainstormBrief?: BrainstormBriefCardData;
       structuredScript?: TypedAgentScriptPayload;
       reasoningIntent?: string;
+      undoBatchId?: string;
+      undoActionCount?: number;
+      cloudThreadId?: string;
+      threadTitle?: string;
     }) => {
       if (typeof data.rollingSummary === 'string') {
         setRollingSummary(data.rollingSummary);
@@ -1672,6 +2103,15 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     undoLabel: undoInfo.undoLabel || 'Undo AI Edit',
                   }
                 : {}),
+              ...(typeof data.undoBatchId === 'string' && data.undoBatchId
+                ? {
+                    undoBatchId: data.undoBatchId,
+                    undoActionCount:
+                      typeof data.undoActionCount === 'number' && data.undoActionCount > 0
+                        ? data.undoActionCount
+                        : 1,
+                  }
+                : {}),
               ...(Array.isArray(data.discoveredVideos) && data.discoveredVideos.length > 0
                 ? { discoveredVideos: data.discoveredVideos }
                 : {}),
@@ -1706,6 +2146,25 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           return m;
         })
       );
+
+      // Sync cloudThreadId returned by server so reloads & cross-device sync link seamlessly
+      if (typeof data.cloudThreadId === 'string' && data.cloudThreadId) {
+        const returnedCloudId = data.cloudThreadId;
+        const returnedTitle = typeof data.threadTitle === 'string' ? data.threadTitle.trim() : '';
+        setThreads((prev) => {
+          const updated = prev.map((t) =>
+            t.id === threadId
+              ? {
+                  ...t,
+                  cloudThreadId: returnedCloudId,
+                  ...(returnedTitle && t.title === 'New Chat' ? { title: returnedTitle } : {}),
+                }
+              : t
+          );
+          saveAgentThreadsToStorage(userId, updated, threadId, activeProfileId);
+          return updated;
+        });
+      }
 
       // Silently generate a concise 3-5 word thread title once per thread on first assistant reply
       const currentThreadObj = threads.find((t) => t.id === threadId);
@@ -1790,7 +2249,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           brandDnaProfile: creatorProfile?.brandIdentity || undefined,
           history: historyForRequest,
           rollingSummary,
-          threadId,
+          threadId: threads.find((t) => t.id === threadId)?.cloudThreadId || threadId,
           reasoningLevel,
           focusPreset,
           quickMode: effectiveQuickModeId,
@@ -2483,8 +2942,38 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                 type="text"
                                 value={renameDraft}
                                 onChange={(e) => setRenameDraft(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      const nextTitle = renameDraft.trim() || t.title;
+                                      setThreads((prev) => {
+                                        const updated = prev.map((x) =>
+                                          x.id === t.id ? { ...x, title: nextTitle, autoTitled: true } : x
+                                        );
+                                        saveAgentThreadsToStorage(userId, updated, threadId, activeProfileId);
+                                        return updated;
+                                      });
+                                      if (t.cloudThreadId || isUuidLike(t.id)) {
+                                        void aiFetch('/api/copilot/threads', {
+                                          method: 'POST',
+                                          headers: { 'Content-Type': 'application/json' },
+                                          body: JSON.stringify({
+                                            threadId: t.cloudThreadId || t.id,
+                                            profileId: activeProfileId,
+                                            title: nextTitle,
+                                          }),
+                                        }).catch(() => undefined);
+                                      }
+                                      setRenamingThreadId(null);
+                                    } else if (e.key === 'Escape') {
+                                      setRenamingThreadId(null);
+                                    }
+                                  }}
+                                  autoFocus
+                                  className="flex-1 min-w-0 px-2 py-0.5 rounded border border-white/[0.16] bg-[#0B0C0E] text-xs text-white focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
                                     const nextTitle = renameDraft.trim() || t.title;
                                     setThreads((prev) => {
                                       const updated = prev.map((x) =>
@@ -2493,97 +2982,104 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                                       saveAgentThreadsToStorage(userId, updated, threadId, activeProfileId);
                                       return updated;
                                     });
-                                    setRenamingThreadId(null);
-                                  } else if (e.key === 'Escape') {
-                                    setRenamingThreadId(null);
-                                  }
-                                }}
-                                autoFocus
-                                className="flex-1 min-w-0 px-2 py-0.5 rounded border border-white/[0.16] bg-[#0B0C0E] text-xs text-white focus:outline-none"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const nextTitle = renameDraft.trim() || t.title;
-                                  setThreads((prev) => {
-                                    const updated = prev.map((x) =>
-                                      x.id === t.id ? { ...x, title: nextTitle, autoTitled: true } : x
-                                    );
-                                    saveAgentThreadsToStorage(userId, updated, threadId, activeProfileId);
-                                    return updated;
-                                  });
-                                  setRenamingThreadId(null);
-                                }}
-                                className="px-2 py-0.5 rounded bg-[#D6A662] text-[#0B0C0E] text-[10.5px] font-semibold cursor-pointer"
-                              >
-                                Save
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex items-center justify-between gap-2 min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setThreadId(t.id);
-                                  setMessages((t.messages as CopilotMessage[]) || []);
-                                  setRollingSummary(t.rollingSummary || '');
-                                  setContextScope(t.contextScope || 'auto');
-                                  setActiveTabId(t.messages.length > 0 ? 'chat' : 'contextual');
-                                  setHistoryOpen(false);
-                                  saveAgentThreadsToStorage(userId, threads, t.id, activeProfileId);
-                                }}
-                                className="flex-1 min-w-0 text-left cursor-pointer"
-                              >
-                                <div className="text-xs font-medium text-zinc-100 truncate">
-                                  {t.title}
-                                </div>
-                                <div className="text-[10px] font-mono text-zinc-500 mt-0.5 truncate">
-                                  {t.messages.length} msgs · Scope: {t.contextScope}
-                                </div>
-                              </button>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  aria-label={`Rename ${t.title}`}
-                                  onClick={() => {
-                                    setRenamingThreadId(t.id);
-                                    setRenameDraft(t.title);
-                                  }}
-                                  className="p-1 rounded text-zinc-500 hover:text-zinc-200 cursor-pointer"
-                                >
-                                  <Edit3 className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Delete ${t.title}`}
-                                  onClick={() => {
-                                    const remaining = threads.filter((x) => x.id !== t.id);
-                                    const nextList =
-                                      remaining.length > 0
-                                        ? remaining
-                                        : [createNewAgentThread({ userId, contextScope: 'auto' })];
-                                    setThreads(nextList);
-                                    if (t.id === threadId) {
-                                      const fallback = nextList[0];
-                                      setThreadId(fallback.id);
-                                      setMessages((fallback.messages as CopilotMessage[]) || []);
-                                      setRollingSummary(fallback.rollingSummary || '');
-                                      setContextScope(fallback.contextScope || 'auto');
-                                      setActiveTabId(
-                                        fallback.messages.length > 0 ? 'chat' : 'contextual'
-                                      );
-                                      saveAgentThreadsToStorage(userId, nextList, fallback.id, activeProfileId);
-                                    } else {
-                                      saveAgentThreadsToStorage(userId, nextList, threadId, activeProfileId);
+                                    if (t.cloudThreadId || isUuidLike(t.id)) {
+                                      void aiFetch('/api/copilot/threads', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                          threadId: t.cloudThreadId || t.id,
+                                          profileId: activeProfileId,
+                                          title: nextTitle,
+                                        }),
+                                      }).catch(() => undefined);
                                     }
+                                    setRenamingThreadId(null);
                                   }}
-                                  className="p-1 rounded text-zinc-500 hover:text-red-400 cursor-pointer"
+                                  className="px-2 py-0.5 rounded bg-[#D6A662] text-[#0B0C0E] text-[10.5px] font-semibold cursor-pointer"
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  Save
                                 </button>
                               </div>
-                            </div>
-                          )}
+                            ) : (
+                              <div className="flex items-center justify-between gap-2 min-w-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setThreadId(t.id);
+                                    setMessages((t.messages as CopilotMessage[]) || []);
+                                    setRollingSummary(t.rollingSummary || '');
+                                    setContextScope(t.contextScope || 'auto');
+                                    setActiveTabId(
+                                      t.messages.length > 0 || (t.messageCount || 0) > 0 ? 'chat' : 'contextual'
+                                    );
+                                    setHistoryOpen(false);
+                                    saveAgentThreadsToStorage(userId, threads, t.id, activeProfileId);
+                                    const targetCloudId = t.cloudThreadId || (isUuidLike(t.id) ? t.id : '');
+                                    if (
+                                      targetCloudId &&
+                                      (t.messages.length === 0 || (t.messageCount || 0) > t.messages.length)
+                                    ) {
+                                      void loadCloudMessagesForThread(targetCloudId, t.id);
+                                    }
+                                  }}
+                                  className="flex-1 min-w-0 text-left cursor-pointer"
+                                >
+                                  <div className="text-xs font-medium text-zinc-100 truncate">
+                                    {t.title}
+                                  </div>
+                                  <div className="text-[10px] font-mono text-zinc-500 mt-0.5 truncate">
+                                    {Math.max(t.messages.length, t.messageCount || 0)} msgs · Scope: {t.contextScope}
+                                  </div>
+                                </button>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    aria-label={`Rename ${t.title}`}
+                                    onClick={() => {
+                                      setRenamingThreadId(t.id);
+                                      setRenameDraft(t.title);
+                                    }}
+                                    className="p-1 rounded text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                                  >
+                                    <Edit3 className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Delete ${t.title}`}
+                                    onClick={() => {
+                                      if (t.cloudThreadId || isUuidLike(t.id)) {
+                                        void aiFetch(
+                                          `/api/copilot/threads/${encodeURIComponent(t.cloudThreadId || t.id)}`,
+                                          { method: 'DELETE' }
+                                        ).catch(() => undefined);
+                                      }
+                                      const remaining = threads.filter((x) => x.id !== t.id);
+                                      const nextList =
+                                        remaining.length > 0
+                                          ? remaining
+                                          : [createNewAgentThread({ userId, contextScope: 'auto' })];
+                                      setThreads(nextList);
+                                      if (t.id === threadId) {
+                                        const fallback = nextList[0];
+                                        setThreadId(fallback.id);
+                                        setMessages((fallback.messages as CopilotMessage[]) || []);
+                                        setRollingSummary(fallback.rollingSummary || '');
+                                        setContextScope(fallback.contextScope || 'auto');
+                                        setActiveTabId(
+                                          fallback.messages.length > 0 ? 'chat' : 'contextual'
+                                        );
+                                        saveAgentThreadsToStorage(userId, nextList, fallback.id, activeProfileId);
+                                      } else {
+                                        saveAgentThreadsToStorage(userId, nextList, threadId, activeProfileId);
+                                      }
+                                    }}
+                                    className="p-1 rounded text-zinc-500 hover:text-red-400 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                         </div>
                       );
                     })}
@@ -2849,6 +3345,75 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                       )}
                     </div>
                   )}
+                  {/* Phase 3: Learned Episodic Memories Section with 1-tap Forget */}
+                  <div
+                    data-testid="agent-episodic-memories-section"
+                    className="pt-3 border-t border-white/[0.08] space-y-2"
+                  >
+                    <div className="flex items-center justify-between px-1">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#D6A662]">
+                        Learned From Recent Chats ({episodicMemories.length})
+                      </span>
+                      <span className="text-[10px] text-zinc-500">Creator DNA always takes priority</span>
+                    </div>
+                    {loadingEpisodicMemories ? (
+                      <div className="px-3 py-2 rounded-lg border border-white/[0.06] bg-[#121417]/60 text-[11px] text-zinc-500">
+                        Loading learned memories…
+                      </div>
+                    ) : episodicMemories.length === 0 ? (
+                      <div className="px-3 py-2 rounded-lg border border-white/[0.06] bg-[#121417]/60 text-[11px] text-zinc-500">
+                        No automatic episodic memories yet. As you share creative goals, rejections, or shoot schedules, the agent remembers them here.
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {episodicMemories.map((mem) => (
+                          <div
+                            key={mem.id}
+                            data-testid="agent-episodic-memory-item"
+                            className="flex items-start justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#121417] px-2.5 py-2 min-w-0"
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center gap-1.5">
+                                <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9.5px] font-mono uppercase text-zinc-300">
+                                  {mem.category}
+                                </span>
+                                {mem.expires_at && (
+                                  <span className="text-[9.5px] text-zinc-500">
+                                    Expires {new Date(mem.expires_at).toLocaleDateString()}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11.5px] text-zinc-200 leading-snug break-words">
+                                {mem.fact_text}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              data-testid="agent-episodic-forget-btn"
+                              disabled={dismissingMemoryId === mem.id}
+                              onClick={async () => {
+                                setDismissingMemoryId(mem.id);
+                                try {
+                                  const resp = await aiFetch(
+                                    `/api/copilot/memories/${encodeURIComponent(mem.id)}?profileId=${encodeURIComponent(activeProfileId)}`,
+                                    { method: 'DELETE' }
+                                  );
+                                  if (resp.ok) {
+                                    setEpisodicMemories((prev) => prev.filter((item) => item.id !== mem.id));
+                                  }
+                                } finally {
+                                  setDismissingMemoryId((curr) => (curr === mem.id ? null : curr));
+                                }
+                              }}
+                              className="px-2 py-1 rounded border border-white/[0.10] bg-[#0B0C0E] hover:border-red-500/40 text-[10px] text-zinc-400 hover:text-red-300 cursor-pointer shrink-0 disabled:opacity-40"
+                            >
+                              {dismissingMemoryId === mem.id ? '…' : 'Forget'}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })()}
@@ -2885,6 +3450,49 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                 )}
               </p>
             </div>
+
+            {/* Phase 3: Zero-Token Proactive Director Chips (<=3 prioritized chips, 5m cached) */}
+            {!isDiscoveryScopeActive && proactiveNudges.length > 0 && (
+              <div
+                data-testid="copilot-proactive-nudges"
+                className="w-full max-w-md space-y-1.5 text-left min-w-0"
+              >
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#D6A662] px-1">
+                  Director&apos;s Next Moves
+                </div>
+                <div className="space-y-1.5">
+                  {proactiveNudges.slice(0, 3).map((nudge: any) => (
+                    <button
+                      key={nudge.id}
+                      type="button"
+                      data-testid={`copilot-proactive-nudge-${nudge.id}`}
+                      onClick={() => {
+                        setContextScope('workspace');
+                        void handleSend(nudge.prompt);
+                      }}
+                      className="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border border-[#D6A662]/25 bg-[#12161C] hover:border-[#D6A662]/60 hover:bg-[#171D25] text-left transition-colors cursor-pointer min-w-0"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-xs font-semibold text-[#F3F5F7] truncate">
+                            {nudge.title || nudge.label}
+                          </span>
+                          {nudge.badge && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#D6A662]/15 text-[#D6A662] text-[9.5px] font-mono uppercase shrink-0">
+                              {nudge.badge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                          {nudge.subtitle || nudge.detail}
+                        </p>
+                      </div>
+                      <ArrowUp className="w-3.5 h-3.5 text-[#D6A662] rotate-45 shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* 4 Compact Wrapping Starter Prompt Pills (Zero right-edge clipping) */}
             <div
@@ -3496,6 +4104,61 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                         actions={msg.actionsExecuted}
                         onOpenReceipt={onOpenActionReceipt}
                       />
+                    )}
+
+                    {/* Phase 3: Server-Side Transactional 1-Tap Undo Bar (persists across reloads!) */}
+                    {msg.role === 'assistant' && !msg.isStreaming && msg.undoBatchId && (
+                      <div
+                        data-testid="copilot-server-undo-bar"
+                        className="mt-2.5 pt-2 border-t border-white/[0.07] space-y-1.5 min-w-0"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10.5px] text-zinc-400">
+                            {msg.undone
+                              ? 'Workspace changes reverted'
+                              : `${msg.undoActionCount || 1} reversible workspace action${(msg.undoActionCount || 1) === 1 ? '' : 's'}`}
+                          </span>
+                          <button
+                            type="button"
+                            data-testid="copilot-server-undo-btn"
+                            disabled={Boolean(msg.undone) || serverUndoingBatchId === msg.undoBatchId}
+                            onClick={() => void handleServerUndoBatch(msg.id, msg.undoBatchId!, false)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[10.5px] font-medium transition-colors shrink-0 ${
+                              msg.undone
+                                ? 'border-white/[0.06] bg-white/[0.02] text-zinc-500 cursor-default'
+                                : serverUndoingBatchId === msg.undoBatchId
+                                  ? 'border-[#D6A662]/40 bg-[#D6A662]/10 text-[#D6A662] cursor-wait'
+                                  : 'border-white/[0.14] bg-[#0B0C0E] text-zinc-200 hover:text-white hover:border-[#D6A662]/60 cursor-pointer'
+                            }`}
+                          >
+                            <Undo2 className="w-3 h-3" />
+                            <span>
+                              {msg.undone
+                                ? 'Undone'
+                                : serverUndoingBatchId === msg.undoBatchId
+                                  ? 'Undoing…'
+                                  : `Undo (${msg.undoActionCount || 1} ${(msg.undoActionCount || 1) === 1 ? 'action' : 'actions'})`}
+                            </span>
+                          </button>
+                        </div>
+                        {msg.undoConflictNotice && (
+                          <div
+                            data-testid="copilot-server-undo-conflict"
+                            className="px-2.5 py-1.5 rounded-md border border-amber-500/35 bg-amber-500/10 text-[11px] text-amber-200"
+                          >
+                            {msg.undoConflictNotice}
+                          </div>
+                        )}
+                        {undoErrorByMsgId[msg.id] && (
+                          <div
+                            role="alert"
+                            data-testid="copilot-server-undo-error"
+                            className="px-2.5 py-1.5 rounded-md border border-red-500/35 bg-red-500/10 text-[11px] text-red-200"
+                          >
+                            {undoErrorByMsgId[msg.id]}
+                          </div>
+                        )}
+                      </div>
                     )}
 
                     {/* Executed Actions Badges (Monochrome) */}

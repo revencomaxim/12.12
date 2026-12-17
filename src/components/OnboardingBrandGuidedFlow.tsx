@@ -1509,19 +1509,40 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                 <p className="text-xs text-[#7D919E]">
                   Confirming saves Creator DNA to your active profile and launches your 30-video learner in the background.
                 </p>
-                <button
-                  type="submit"
-                  data-testid="onboarding-manual-save-btn"
-                  disabled={isConfirming}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 shrink-0 cursor-pointer"
-                >
-                  {isConfirming ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-4 h-4" />
-                  )}
-                  <span>{isConfirming ? 'Saving & Launching...' : 'Save & Train AI'}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="onboarding-launch-war-room-btn"
+                    disabled={isConfirming}
+                    onClick={async () => {
+                      await handleConfirmAndLaunch({ useDraftAsIs: false });
+                      window.setTimeout(() => {
+                        window.dispatchEvent(
+                          new CustomEvent('youtumax:launch-starter-war-room', {
+                            detail: { niche: primaryNiche.trim() },
+                          })
+                        );
+                      }, 350);
+                    }}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-[#F28C28]/45 bg-[#F28C28]/12 hover:bg-[#F28C28]/20 text-[#F3F5F7] font-semibold text-xs sm:text-sm transition-colors disabled:opacity-60 cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4 text-[#F28C28]" />
+                    <span>Launch My Starter War Room</span>
+                  </button>
+                  <button
+                    type="submit"
+                    data-testid="onboarding-manual-save-btn"
+                    disabled={isConfirming}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#F28C28] hover:bg-[#ff9c3b] text-[#080D11] font-semibold text-sm transition-colors disabled:opacity-60 shrink-0 cursor-pointer"
+                  >
+                    {isConfirming ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4" />
+                    )}
+                    <span>{isConfirming ? 'Saving & Launching...' : 'Save & Train AI'}</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>

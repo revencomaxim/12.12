@@ -82,11 +82,17 @@ export interface RadarScoutResult {
 }
 
 const CLUSTER_SCOUT_COOLDOWN_MS = 3 * 60_000; // 3 minutes per cluster/scope/lang
+const CLUSTER_SCOUT_LOCK_TTL_MS = 60_000;
 const SCOUT_MAP_MAX_ENTRIES = 500;
 const COLD_WAVE_TIMEOUT_MS = 9_000;
 const BACKGROUND_CALL_TIMEOUT_MS = 14_000;
 
-const inFlightClusterScouts = new Map<string, Promise<RadarScoutResult>>();
+interface InFlightClusterScoutEntry {
+  promise: Promise<RadarScoutResult>;
+  createdAt: number;
+}
+
+const inFlightClusterScouts = new Map<string, InFlightClusterScoutEntry>();
 const lastClusterScoutAt = new Map<string, number>();
 const queryPageCursorMap = new Map<string, number>();
 
@@ -1050,12 +1056,15 @@ export function triggerBackgroundRadarScout(params: {
     params.scope === 'adjacent_craft' ? params.plan.adjacentClusters : params.plan.nicheClusters;
   const clusterKey = `${params.scope}:${params.plan.targetLanguageCode}:${[...clusters].sort().join(',')}:${normalizeVideoRadarFormat(params.formatFilter)}`;
 
+  const now = Date.now();
   const existing = inFlightClusterScouts.get(clusterKey);
+  if (existing && now - existing.createdAt < CLUSTER_SCOUT_LOCK_TTL_MS) {
+    return { triggered: true, promise: existing.promise };
+  }
   if (existing) {
-    return { triggered: true, promise: existing };
+    inFlightClusterScouts.delete(clusterKey);
   }
 
-  const now = Date.now();
   const lastAt = lastClusterScoutAt.get(clusterKey) ?? 0;
   if (!params.forceBypassCooldown && now - lastAt < CLUSTER_SCOUT_COOLDOWN_MS) {
     return { triggered: false, promise: null };
@@ -1086,9 +1095,17 @@ export function triggerBackgroundRadarScout(params: {
       error: err instanceof Error ? err.message : String(err),
     }))
     .finally(() => {
-      inFlightClusterScouts.delete(clusterKey);
+      const current = inFlightClusterScouts.get(clusterKey);
+      if (!current || current.promise === runPromise) {
+        inFlightClusterScouts.delete(clusterKey);
+      }
     });
 
-  setBoundedMapEntry(inFlightClusterScouts, clusterKey, runPromise, SCOUT_MAP_MAX_ENTRIES);
+  setBoundedMapEntry(
+    inFlightClusterScouts,
+    clusterKey,
+    { promise: runPromise, createdAt: now },
+    SCOUT_MAP_MAX_ENTRIES
+  );
   return { triggered: true, promise: runPromise };
 }

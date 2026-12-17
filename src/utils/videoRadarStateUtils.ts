@@ -194,6 +194,86 @@ export function mergeDeduplicatedReels<T extends Pick<GlobalReelItem, 'shortcode
   return mutated ? next : [...existing];
 }
 
+function normalizeCreatorHandleKey(raw: string | null | undefined): string {
+  return String(raw || '')
+    .trim()
+    .replace(/^@+/, '')
+    .toLowerCase();
+}
+
+/**
+ * Extracts normalized lowercase `@creator_handle` values from the most recently rendered
+ * `windowSize` cards so pagination requests (`POST /api/reels/load-more`) never repeat
+ * the same creator in adjacent grid rows.
+ */
+export function extractRecentCreatorHandles<
+  T extends Partial<Pick<GlobalReelItem, 'creator_handle'>>,
+>(reels: readonly T[], windowSize = 15): string[] {
+  if (!Array.isArray(reels) || reels.length === 0 || windowSize <= 0) return [];
+  const slice = reels.slice(-windowSize);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (let i = slice.length - 1; i >= 0; i -= 1) {
+    const handle = normalizeCreatorHandleKey(slice[i]?.creator_handle);
+    if (!handle || seen.has(handle)) continue;
+    seen.add(handle);
+    out.push(handle);
+  }
+  return out;
+}
+
+/**
+ * Deduplicates incoming reels against `existing` by BOTH `shortcode` (upgrading R2 media
+ * fields in-place) AND a rolling recent `@creator_handle` window so the same creator
+ * never appears twice in adjacent rows of the VideoRadar grid.
+ */
+export function mergeDeduplicatedReelsWithCreatorWindow<
+  T extends Pick<GlobalReelItem, 'shortcode'> & Partial<Pick<GlobalReelItem, 'creator_handle'>>,
+>(existing: readonly T[], incoming: readonly T[], creatorWindow = 15): T[] {
+  const base = mergeDeduplicatedReels(existing, []);
+  if (incoming.length === 0) return base;
+
+  const indexByCode = new Map<string, number>();
+  for (let i = 0; i < base.length; i += 1) {
+    if (base[i]?.shortcode) indexByCode.set(base[i].shortcode, i);
+  }
+
+  const next = [...base];
+  const recentHandles = new Set<string>(extractRecentCreatorHandles(next, creatorWindow));
+  let mutated = false;
+
+  for (const item of incoming) {
+    if (!item?.shortcode) continue;
+    const existingIdx = indexByCode.get(item.shortcode);
+    if (existingIdx !== undefined) {
+      const upgraded = mergeDeduplicatedReels([next[existingIdx]], [item])[0];
+      if (upgraded !== next[existingIdx]) {
+        next[existingIdx] = upgraded;
+        mutated = true;
+      }
+      continue;
+    }
+
+    const handle = normalizeCreatorHandleKey(item.creator_handle);
+    if (creatorWindow > 0 && handle && recentHandles.has(handle)) {
+      continue;
+    }
+
+    indexByCode.set(item.shortcode, next.length);
+    next.push(item);
+    mutated = true;
+
+    if (creatorWindow > 0) {
+      recentHandles.clear();
+      for (const h of extractRecentCreatorHandles(next, creatorWindow)) {
+        recentHandles.add(h);
+      }
+    }
+  }
+
+  return mutated ? next : base;
+}
+
 export interface VideoRadarControllerSnapshot {
   activeMode: VideoRadarMode;
   activeTab: ReelsFeedTabOption;

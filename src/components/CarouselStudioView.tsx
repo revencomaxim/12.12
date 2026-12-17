@@ -116,6 +116,7 @@ interface CarouselStudioViewProps {
   defaultCta?: string;
   defaultCaptionListStyle?: CaptionListStyle;
   savedCtas?: Array<{ id: string; label?: string; text: string }>;
+  onOpenVisualStudio?: (seed: import('./visual-studio/types').VisualStudioSeedPayload) => void;
 }
 
 interface UploadedRefImage {
@@ -159,6 +160,7 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
   defaultCta = '',
   defaultCaptionListStyle = 'cinematic',
   savedCtas = [],
+  onOpenVisualStudio,
 }) => {
   useEffect(() => {
     ensureDesignStudioFontsLoaded();
@@ -1129,6 +1131,32 @@ export const CarouselStudioView: React.FC<CarouselStudioViewProps> = ({
                 </button>
               );
             })()}
+
+            {activeDeck && onOpenVisualStudio && (
+              <button
+                type="button"
+                data-testid="carousel-design-visual-btn"
+                onClick={() =>
+                  onOpenVisualStudio({
+                    id: `seed-carousel-${activeDeck.id}-${Date.now()}`,
+                    source: 'carousel',
+                    title: activeDeck.title || 'Carousel Deck',
+                    aspectRatio: '4:5',
+                    slides: activeDeck.slides.map((s, idx) => ({
+                      title: `Slide ${idx + 1}`,
+                      tag: `${activeDeck.title || 'CAROUSEL'} · 0${idx + 1}`,
+                      headline: s.headline || activeDeck.title,
+                      subhead: s.bodyCopy || '',
+                    })),
+                  })
+                }
+                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[11px] font-semibold text-[#F5D29A] bg-[#1A2430] hover:bg-[#233142] border border-[#E89D3C]/50 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                title="Open slides in Visual Story & Post Studio"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                <span>Design Visual</span>
+              </button>
+            )}
 
             {activeDeck && (
               <button

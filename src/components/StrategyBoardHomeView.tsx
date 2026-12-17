@@ -6,6 +6,7 @@ import {
   GripHorizontal,
   Layers,
   Plus,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -101,6 +102,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
   onShowToast,
 }) => {
   const [items, setItems] = useState<StrategyBoardItem[]>([]);
+  const [isUsingStarterCards, setIsUsingStarterCards] = useState(false);
   const [loading, setLoading] = useState(true);
   const [noteComposerOpen, setNoteComposerOpen] = useState(false);
   const [newNoteTitle, setNewNoteTitle] = useState('');
@@ -117,6 +119,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
       const { items: fetched } = await fetchStrategyBoardItems(userId, boardId);
       if (fetched.length > 0) {
         setItems(fetched);
+        setIsUsingStarterCards(false);
       } else {
         const topScript = savedScripts[0];
         const topScriptLines = topScript?.timeline?.slice(0, 2).map((b) => ({
@@ -137,6 +140,7 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
           topNoteItems,
         });
         setItems(starters);
+        setIsUsingStarterCards(true);
       }
     } finally {
       setLoading(false);
@@ -650,6 +654,30 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
               <Film className="w-3.5 h-3.5 text-[#38B27A]" />
               <span>Pull from VideoRadar</span>
             </button>
+
+            {isUsingStarterCards && (
+              <button
+                type="button"
+                data-testid="launch-starter-war-room-btn"
+                onClick={() => {
+                  if (!agentOpen) onToggleAgentOpen(true);
+                  const niche =
+                    creatorProfile?.radarProfile?.nicheLabel ||
+                    creatorProfile?.aiContext?.nicheLabel ||
+                    creatorProfile?.niche ||
+                    '';
+                  window.dispatchEvent(
+                    new CustomEvent('youtumax:launch-starter-war-room', {
+                      detail: { niche },
+                    })
+                  );
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#E89D3C]/15 border border-[#E89D3C]/50 hover:bg-[#E89D3C]/25 text-[12px] font-semibold text-[#F3F5F7] transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" />
+                <span>Launch My Starter War Room</span>
+              </button>
+            )}
 
             {selectedItems.length > 0 && (
               <button

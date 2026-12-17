@@ -96,6 +96,7 @@ function serializeTaxonomyForCacheKey(selection?: VideoTaxonomySelection): strin
 import { createMediaProxyRouter } from './src/routes/mediaProxyRoutes.ts';
 import { createInstagramBotRouter, type RawBodyRequest } from './src/routes/instagramBotRoutes.ts';
 import { createReelsFeedRouter } from './src/routes/reelsFeedRoutes.ts';
+import { createVisualStudioRouter } from './src/routes/visualStudioRoutes.ts';
 import { createAudioLibraryRouter } from './src/routes/audioLibraryRoutes.ts';
 import {
   ensureScrapeCreatorsPoolSynced,
@@ -368,6 +369,23 @@ import {
   type FourHandsActionReceipt,
   type FourHandsToolName,
 } from './src/services/brain/fourHandsRegistry.ts';
+import {
+  createUndoBatchId,
+  deleteAgentThread,
+  dismissEpisodicMemory,
+  extractAndUpsertEpisodicMemories,
+  formatEpisodicMemoriesPromptBlock,
+  getAgentThreadMessages,
+  getProactiveDirectorNudges,
+  listActiveEpisodicMemories,
+  listAgentThreads,
+  migrateLocalThreadsToCloud,
+  persistChatTurnToCloud,
+  recordActionLedgerBatch,
+  revertActionLedgerBatch,
+  upsertAgentThread,
+  type AgentLedgerMutationInput,
+} from './src/services/brain/agentMemoryService.ts';
 import { mergeCreatorMemory } from './src/services/creatorMemoryService.ts';
 import {
   createEmptyCreatorMemoryStore,
@@ -2085,6 +2103,7 @@ async function createServer() {
   app.use('/api/sfx', createSfxRouter());
   app.use('/api/admin/sfx', createAdminSfxRouter());
   app.use('/api/image-notes', createImageNotesRouter());
+  app.use('/api/visual-studio', createVisualStudioRouter());
 
   // Read-only active profile Learned Niche Playbook status & summary (strictly authenticated + user/profile scoped)
   app.get('/api/creator-brain/playbook', requireAuth, async (req: AuthRequest, res) => {
@@ -12891,6 +12910,225 @@ ${transcriptBlock}`;
     }
   });
 
+  // =========================================================================
+  // PHASE 3: CLOUD THREADS, TRANSACTIONAL UNDO, EPISODIC MEMORY & PROACTIVE DIRECTOR
+  // All routes strictly derive userId from resolveBrainRequestIdentity(req) (NEVER req.body/query userId).
+  // =========================================================================
+  app.get('/api/copilot/threads', requireVerifiedUserOrGuest, async (req, res) => {
+    try {
+      const identity = resolveBrainRequestIdentity(req);
+      if (!identity.userId) {
+        return res.status(401).json({ ok: false, error: 'Authentication required.' });
+      }
+      const profileId =
+        typeof req.query.profileId === 'string' && req.query.profileId.trim()
+          ? req.query.profileId.trim()
+          : identity.profileId;
+      const limit = Number(req.query.limit || 30);
+      const includeArchived = String(req.query.includeArchived || '').toLowerCase() === 'true';
+      const result = await listAgentThreads({
+        userId: identity.userId,
+        profileId,
+        limit,
+        includeArchived,
+      });
+      return res.json({ ok: true, threads: result.threads });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to list threads.' });
+    }
+  });
+
+  app.post('/api/copilot/threads', requireVerifiedUserOrGuest, async (req, res) => {
+    try {
+      const identity = resolveBrainRequestIdentity(req);
+      if (!identity.userId) {
+        return res.status(401).json({ ok: false, error: 'Authentication required.' });
+      }
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const profileId =
+        typeof body.profileId === 'string' && body.profileId.trim()
+          ? body.profileId.trim()
+          : identity.profileId;
+      const resolvedActiveSkillId =
+        typeof body.activeSkillId === 'string' && body.activeSkillId.trim()
+          ? body.activeSkillId.trim()
+          : body.activeSkill && typeof (body.activeSkill as Record<string, unknown>).id === 'string'
+            ? String((body.activeSkill as Record<string, unknown>).id).trim()
+            : null;
+      const result = await upsertAgentThread({
+        userId: identity.userId,
+        profileId,
+        threadId: typeof body.threadId === 'string' ? body.threadId : undefined,
+        title: typeof body.title === 'string' ? body.title : undefined,
+        activeSkillId: resolvedActiveSkillId,
+        archived: typeof body.archived === 'boolean' ? body.archived : undefined,
+      });
+      if (!result.ok) {
+        return res.status(result.status || 400).json({ ok: false, error: result.error });
+      }
+      return res.json({ ok: true, thread: result.thread });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to save thread.' });
+    }
+  });
+
+  app.post('/api/copilot/threads/migrate-local', requireVerifiedUserOrGuest, async (req, res) => {
+    try {
+      const identity = resolveBrainRequestIdentity(req);
+      if (!identity.userId) {
+        return res.status(401).json({ ok: false, error: 'Authentication required.' });
+      }
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+      const profileId =
+        typeof body.profileId === 'string' && body.profileId.trim()
+          ? body.profileId.trim()
+          : identity.profileId;
+      const rawThreads = Array.isArray(body.threads) ? body.threads : [];
+      const result = await migrateLocalThreadsToCloud({
+        userId: identity.userId,
+        profileId,
+        threads: rawThreads as any,
+      });
+      return res.json(result);
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Migration failed.' });
+    }
+  });
+
+  app.get('/api/copilot/threads/:threadId/messages', requireVerifiedUserOrGuest, async (req, res) => {
+    try {
+      const identity = resolveBrainRequestIdentity(req);
+      if (!identity.userId) {
+        return res.status(401).json({ ok: false, error: 'Authentication required.' });
+      }
+      const threadId = String(req.params.threadId || '').trim();
+      const limit = Number(req.query.limit || 50);
+      const before = typeof req.query.before === 'string' ? req.query.before : undefined;
+      const result = await getAgentThreadMessages({
+        userId: identity.userId,
+        threadId,
+        limit,
+        before,
+      });
+      if (!result.ok) {
+        return res.status(result.status || 404).json({ ok: false, error: result.error });
+      }
+      return res.json({ ok: true, thread: result.thread, messages: result.messages });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to load messages.' });
+    }
+  });
+
+  app.delete('/api/copilot/threads/:threadId', requireVerifiedUserOrGuest, async (req, res) => {
+    try {
+      const identity = resolveBrainRequestIdentity(req);
+      if (!identity.userId) {
+        return res.status(401).json({ ok: false, error: 'Authentication required.' });
+      }
+      const threadId = String(req.params.threadId || '').trim();
+      const result = await deleteAgentThread({
+        userId: identity.userId,
+        threadId,
+      });
+      if (!result.ok) {
+        return res.status(result.status || 404).json({ ok: false, error: result.error });
+      }
+      return res.json({ ok: true, deletedId: threadId });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to delete thread.' });
+    }
+  });
+
+  app.post('/api/copilot/undo/:batchId', requireVerifiedUserOrGuest, async (req, res) => {
+    try {
+      const identity = resolveBrainRequestIdentity(req);
+      if (!identity.userId) {
+        return res.status(401).json({ ok: false, error: 'Authentication required.' });
+      }
+      const batchId = String(req.params.batchId || '').trim();
+      const force = Boolean((req.body as Record<string, unknown> | undefined)?.force === true);
+      const result = await revertActionLedgerBatch({
+        userId: identity.userId,
+        batchId,
+        force,
+      });
+      if (!result.ok) {
+        return res.status(result.status || 404).json(result);
+      }
+      return res.json(result);
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Undo failed.' });
+    }
+  });
+
+  app.get('/api/copilot/memories', requireVerifiedUserOrGuest, async (req, res) => {
+    try {
+      const identity = resolveBrainRequestIdentity(req);
+      if (!identity.userId) {
+        return res.status(401).json({ ok: false, error: 'Authentication required.' });
+      }
+      const profileId =
+        typeof req.query.profileId === 'string' && req.query.profileId.trim()
+          ? req.query.profileId.trim()
+          : identity.profileId;
+      const memories = await listActiveEpisodicMemories({
+        userId: identity.userId,
+        profileId,
+      });
+      return res.json({ ok: true, memories });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to list memories.' });
+    }
+  });
+
+  app.delete('/api/copilot/memories/:id', requireVerifiedUserOrGuest, async (req, res) => {
+    try {
+      const identity = resolveBrainRequestIdentity(req);
+      if (!identity.userId) {
+        return res.status(401).json({ ok: false, error: 'Authentication required.' });
+      }
+      const memoryId = String(req.params.id || '').trim();
+      const profileId =
+        typeof req.query.profileId === 'string' && req.query.profileId.trim()
+          ? req.query.profileId.trim()
+          : identity.profileId;
+      const result = await dismissEpisodicMemory({
+        userId: identity.userId,
+        memoryId,
+        profileId,
+      });
+      if (!result.ok) {
+        return res.status(result.status || 404).json({ ok: false, error: result.error });
+      }
+      return res.json({ ok: true, dismissedId: memoryId });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to dismiss memory.' });
+    }
+  });
+
+  app.get('/api/copilot/proactive-nudges', requireVerifiedUserOrGuest, async (req, res) => {
+    try {
+      const identity = resolveBrainRequestIdentity(req);
+      const profileId =
+        typeof req.query.profileId === 'string' && req.query.profileId.trim()
+          ? req.query.profileId.trim()
+          : identity.profileId;
+      const nicheHint = typeof req.query.niche === 'string' ? req.query.niche.trim().slice(0, 100) : '';
+      const result = await getProactiveDirectorNudges({
+        userId: identity.userId,
+        profileId,
+        nicheHint,
+      });
+      return res.json(result);
+    } catch (err) {
+      return res.status(500).json({
+        ok: false,
+        nudges: [],
+        error: err instanceof Error ? err.message : 'Failed to compute proactive nudges.',
+      });
+    }
+  });
+
   // 22b-1a3. 210-Hook Vault Bank — 1-Click Subject & Voice DNA Adaptation Engine (routed strictly via safeStructuredCall)
   app.post('/api/vault/adapt-hooks', async (req, res) => {
     try {
@@ -13435,39 +13673,51 @@ ${normalizedSourceHooks
         }
       }
 
-      const copilotBrainCtx = !isDiscoveryMode
-        ? await buildBrainContext({
-            userId: copilotIdentity.userId,
-            profileId: copilotIdentity.profileId,
-            taskType: 'global_agent',
-            creatorDna: buildBrainDnaInputFromRequest(req, {
-              ...((bodyCreatorProfile as unknown as Record<string, unknown>) || {}),
-              ...(brandDnaProfile && typeof brandDnaProfile === 'object'
-                ? (brandDnaProfile as Record<string, unknown>)
-                : {}),
-              ...(copilotPersonalization ? { personalization: copilotPersonalization } : {}),
-              ...(cleanCopilotGear ? { gearFormat: cleanCopilotGear } : {}),
-              ...(copilotUpdatedPreferences?.creatorMemory
-                ? { creatorMemory: copilotUpdatedPreferences.creatorMemory }
-                : creatorMemory
-                  ? { creatorMemory }
+      const [copilotBrainCtx, activeEpisodicMemories] = !isDiscoveryMode
+        ? await Promise.all([
+            buildBrainContext({
+              userId: copilotIdentity.userId,
+              profileId: copilotIdentity.profileId,
+              taskType: 'global_agent',
+              creatorDna: buildBrainDnaInputFromRequest(req, {
+                ...((bodyCreatorProfile as unknown as Record<string, unknown>) || {}),
+                ...(brandDnaProfile && typeof brandDnaProfile === 'object'
+                  ? (brandDnaProfile as Record<string, unknown>)
                   : {}),
-              ...(copilotUpdatedPreferences
-                ? {
-                    tabooWords: copilotUpdatedPreferences.tabooWords,
-                    dislikedFormats: copilotUpdatedPreferences.dislikedFormats,
-                    dislikedStyles: copilotUpdatedPreferences.dislikedStyles,
-                    dislikedArchetypes: copilotUpdatedPreferences.dislikedArchetypes,
-                  }
-                : {}),
-              ...(typeof brandVoice === 'string' && brandVoice.trim()
-                ? { toneOfVoice: brandVoice.trim() }
-                : {}),
+                ...(copilotPersonalization ? { personalization: copilotPersonalization } : {}),
+                ...(cleanCopilotGear ? { gearFormat: cleanCopilotGear } : {}),
+                ...(copilotUpdatedPreferences?.creatorMemory
+                  ? { creatorMemory: copilotUpdatedPreferences.creatorMemory }
+                  : creatorMemory
+                    ? { creatorMemory }
+                    : {}),
+                ...(copilotUpdatedPreferences
+                  ? {
+                      tabooWords: copilotUpdatedPreferences.tabooWords,
+                      dislikedFormats: copilotUpdatedPreferences.dislikedFormats,
+                      dislikedStyles: copilotUpdatedPreferences.dislikedStyles,
+                      dislikedArchetypes: copilotUpdatedPreferences.dislikedArchetypes,
+                    }
+                  : {}),
+                ...(typeof brandVoice === 'string' && brandVoice.trim()
+                  ? { toneOfVoice: brandVoice.trim() }
+                  : {}),
+              }),
+              formatHint: detectedTargetScriptFormat,
+              goalHint: cleanMessage.slice(0, 120),
             }),
-            formatHint: detectedTargetScriptFormat,
-            goalHint: cleanMessage.slice(0, 120),
-          })
-        : null;
+            copilotIdentity.userId
+              ? listActiveEpisodicMemories({
+                  userId: copilotIdentity.userId,
+                  profileId: copilotIdentity.profileId,
+                }).catch(() => [])
+              : Promise.resolve([]),
+          ])
+        : [null, []];
+      const episodicMemoriesPromptBlock =
+        !isDiscoveryMode && activeEpisodicMemories.length > 0
+          ? formatEpisodicMemoriesPromptBlock(activeEpisodicMemories)
+          : '';
       const copilotBrainBlock = copilotBrainCtx
         ? compileBrainPromptBlock(copilotBrainCtx, { skipWorkspaceContext: true })
         : '';
@@ -14000,11 +14250,11 @@ YOUR 16 UNIFIED FOUR-HANDS TOOLS (CALL IN PARALLEL WHEN INDEPENDENT):
 - RADAR & DISCOVERY: \`radar_search_and_filter\`, \`reel_deep_inspect\`, \`vault_manage\`, \`channels_manage\`
 - CREATIVE PRODUCTION: \`sfx_match_and_search\`, \`hooks_rank_and_adapt\`, \`studio_workspace_manage\` (list/read/create/update scripts, blueprints, Quick Notes, and \`sendToFilmingMode=true\`), \`studio_multiformat_draft\` (carousels, stories, blueprint remixes)
 - WORKSPACE & PLANNING: \`board_manage\`, \`timeline_manage\`, \`image_notes_manage\`
-- INTELLIGENCE & MEMORY: \`creator_intelligence_read\`, \`radar_taste_calibrate\`, \`niche_learning_status\`, \`memory_and_preferences\` (propose durable Voice/DNA rules OR activate custom Agent Skills)
+- INTELLIGENCE & MEMORY: \`creator_intelligence_read\`, \`radar_taste_calibrate\`, \`niche_and_onboarding_engine\` (status OR \`bootstrap_workspace\` Starter War Room autopilot), \`memory_and_preferences\` (\`list_episodic\`, propose durable Voice/DNA rules, OR activate custom Agent Skills)
 - HAND 2 LIVE UI CO-PILOT: \`ui_pilot_command\` (\`navigate\` including \`studioMode="filming"\`, \`radar_set_filters\`, \`open_entity\`, \`highlight_element\`)
 
 BEHAVIOR & VISUAL FORMATTING RULES:
-- Never say you lack browsing, UI control, or workspace access. Execute directly via your tools and confirm concisely what you did.
+- Never say you lack browsing, UI control, or workspace access. Execute directly via your tools and confirm concisely what you did. Every write turn is recorded in a server-side Undo batch so users can 1-tap Undo safely.
 - Start with a crisp 1-sentence executive summary at the very top.
 - Organize structured outputs under clear \`### Section Title\` headings with concise \`* **Key Label:** value\` bullets (1-2 lines max) and \`> "Spoken hook line..."\` blockquotes.`;
 
@@ -14183,6 +14433,7 @@ MANDATORY RESPONSE RULES:
             .filter(Boolean)
             .join('\n\n')
         : [
+            episodicMemoriesPromptBlock,
             canonicalSnapshotPrompt,
             activeViewPromptBlock,
             safeSummary ? `LIVE WORKSPACE DATA SNAPSHOT:\n${safeSummary}` : '',
@@ -14303,6 +14554,13 @@ MANDATORY RESPONSE RULES:
       const collectedPreferenceProposals: BrainPreferenceProposal[] = [];
       const collectedClientActions: Array<Record<string, unknown>> = [];
       const collectedCitations: Array<{ title: string; uri: string }> = [];
+      const collectedLedgerMutations: AgentLedgerMutationInput[] = [];
+      const rawConfirmedIds = Array.isArray((req.body as Record<string, unknown> | undefined)?.confirmedActionIds)
+        ? ((req.body as Record<string, unknown>).confirmedActionIds as unknown[])
+            .map((v) => String(v || '').trim())
+            .filter(Boolean)
+        : [];
+      const confirmedActionIdsSet = rawConfirmedIds.length > 0 ? new Set(rawConfirmedIds) : undefined;
 
       const activeToolDeclarations = isDiscoveryMode
         ? FOUR_HANDS_TOOL_DECLARATIONS.filter((t) =>
@@ -14337,7 +14595,7 @@ MANDATORY RESPONSE RULES:
           writeStreamEvent({ type: 'delta', text: delta });
         },
         executeTool: async (toolName, args) => {
-          if (!FOUR_HANDS_TOOL_NAME_SET.has(toolName)) {
+          if (!FOUR_HANDS_TOOL_NAME_SET.has(toolName) && toolName !== 'niche_learning_status') {
             return {
               ok: false,
               label: `Unknown tool "${toolName}"`,
@@ -14357,6 +14615,7 @@ MANDATORY RESPONSE RULES:
               activeViewContext: safeActiveViewContext,
               workspaceSnapshotData: mergedWorkspaceSnapshotData,
               creatorMemoryStore: initialCreatorMemory,
+              confirmedActionIds: confirmedActionIdsSet,
               onDomainEvent: (domainEvent) => {
                 writeStreamEvent({ type: 'event', event: domainEvent });
               },
@@ -14371,6 +14630,9 @@ MANDATORY RESPONSE RULES:
           if (execRes.pendingConfirmation) collectedPendingConfirmations.push(execRes.pendingConfirmation);
           if (execRes.preferenceProposal) collectedPreferenceProposals.push(execRes.preferenceProposal);
           if (execRes.clientAction) collectedClientActions.push(execRes.clientAction);
+          if (execRes.ledgerMutations?.length) {
+            collectedLedgerMutations.push(...execRes.ledgerMutations);
+          }
           if (execRes.webSources?.length) {
             for (const src of execRes.webSources) {
               if (!collectedCitations.some((c) => c.uri === src.uri)) {
@@ -14510,6 +14772,61 @@ MANDATORY RESPONSE RULES:
             executedSteps: twoTierResult.steps,
           });
 
+      // Phase 3: Persist cloud thread + server-side transactional Undo ledger batch (all mutations in 1 batch)
+      let undoBatchId: string | undefined;
+      let undoActionCount = 0;
+      let persistedCloudThreadId: string | null = null;
+      let persistedThreadTitle: string | undefined;
+
+      if (verifiedUserId) {
+        if (collectedLedgerMutations.length > 0) {
+          undoBatchId = createUndoBatchId();
+          undoActionCount = collectedLedgerMutations.length;
+        }
+
+        try {
+          const activeSkillIdVal =
+            activeSkill && typeof (activeSkill as Record<string, unknown>).id === 'string'
+              ? String((activeSkill as Record<string, unknown>).id).trim()
+              : null;
+          const cloudTurn = await persistChatTurnToCloud({
+            userId: verifiedUserId,
+            profileId: verifiedProfileId,
+            requestedThreadId: typeof threadId === 'string' ? threadId : undefined,
+            activeSkillId: activeSkillIdVal,
+            userText: cleanMessage,
+            assistantText: gatedReplyText,
+            modelUsed: twoTierResult.synthesisModel,
+            steps: twoTierResult.steps,
+            receipts: collectedReceipts,
+            uiCommands: collectedClientActions,
+            pendingConfirmations: collectedPendingConfirmations,
+            undoBatchId: undoBatchId || null,
+            rollingSummary: summaryResult.rollingSummary,
+          });
+          persistedCloudThreadId = cloudTurn.threadId;
+          persistedThreadTitle = cloudTurn.title;
+        } catch (cloudErr) {
+          console.warn('[copilot/chat] Cloud thread persistence skipped:', cloudErr);
+        }
+
+        if (undoBatchId && collectedLedgerMutations.length > 0) {
+          try {
+            await recordActionLedgerBatch({
+              batchId: undoBatchId,
+              userId: verifiedUserId,
+              profileId: verifiedProfileId,
+              threadId: persistedCloudThreadId,
+              entries: collectedLedgerMutations,
+            });
+          } catch (ledgerErr) {
+            console.warn('[copilot/chat] Action ledger recording skipped:', ledgerErr);
+            undoBatchId = undefined;
+            undoActionCount = 0;
+          }
+        }
+      }
+
       const finalPayload = {
         reply: gatedReplyText,
         steps: twoTierResult.steps,
@@ -14517,6 +14834,8 @@ MANDATORY RESPONSE RULES:
         actions_executed: collectedReceipts,
         pendingConfirmations: collectedPendingConfirmations,
         nextMoveChips,
+        ...(undoBatchId ? { undoBatchId, undoActionCount } : {}),
+        ...(persistedCloudThreadId ? { cloudThreadId: persistedCloudThreadId, threadTitle: persistedThreadTitle } : {}),
         ...(refinedVideoRetryChips.length > 0 ? { retrySearchChips: refinedVideoRetryChips } : {}),
         resolvedContextMode: intentClassification.mode,
         resolvedBoardScope: effectiveBoardScope,
@@ -14549,10 +14868,21 @@ MANDATORY RESPONSE RULES:
           writeStreamEvent({ type: 'final', payload: finalPayload });
           res.end();
         }
-        return;
+      } else {
+        res.json(finalPayload);
       }
 
-      return res.json(finalPayload);
+      // Strictly non-blocking post-final async episodic memory extraction (0ms delay on stream!)
+      if (!isDiscoveryMode && verifiedUserId && gatedReplyText) {
+        void extractAndUpsertEpisodicMemories({
+          userId: verifiedUserId,
+          profileId: verifiedProfileId,
+          threadId: persistedCloudThreadId,
+          userMessage: cleanMessage,
+          assistantReply: gatedReplyText,
+        }).catch(() => undefined);
+      }
+      return;
     } catch (err) {
       if (requestAbortController.signal.aborted || (err instanceof Error && err.message === 'COPILOT_RUN_ABORTED')) {
         if (!res.writableEnded) {

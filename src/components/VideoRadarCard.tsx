@@ -17,6 +17,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { LinkToAgentButton } from './LinkToAgentButton';
+import { ReelDownloadMenu } from './ReelDownloadMenu';
 import {
   formatCompactMetric,
   formatEngagementPercent,
@@ -74,6 +75,7 @@ export interface VideoRadarCardProps {
   onToggleMoreLikeThis?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
   hideMoreLikeThis?: boolean;
   cardIndex?: number;
+  onShowToast?: (message: string) => void;
 }
 
 const releaseVideoElement = releaseMediaElement;
@@ -142,6 +144,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     onToggleMoreLikeThis,
     hideMoreLikeThis = false,
     cardIndex,
+    onShowToast,
   }) => {
     const isPriorityCard = typeof cardIndex === 'number' && cardIndex < 2;
     const rawSafeThumb =
@@ -567,7 +570,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
           />
 
           {/* Full-Width Top Overlay Controls */}
-          <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-2.5 pt-2.5 pointer-events-none">
+          <div className="absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 px-2.5 pt-2.5 pointer-events-none">
             {/* Top-left Outlier Badge + NEW Live Pull Badge */}
             <div className="flex flex-wrap items-center gap-1 min-w-0 pointer-events-auto">
               <span
@@ -589,8 +592,11 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               )}
             </div>
 
-            {/* Top-right Action Buttons (mobile keeps all 4; desktop keeps compact Vault + LinkToAgent here so + Board & Hide never collide) */}
-            <div className="flex items-center justify-end gap-1 shrink-0 pointer-events-auto">
+            {/* Top-right Action Buttons (single row on mobile & desktop; 3-dot download menu pinned far right) */}
+            <div
+              data-testid={`videoradar-card-top-actions-${reel.shortcode}`}
+              className="flex flex-nowrap items-center justify-end gap-1 shrink-0 pointer-events-auto"
+            >
               <button
                 type="button"
                 data-testid={`videoradar-skip-btn-mobile-${reel.shortcode}`}
@@ -621,7 +627,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
               <button
                 type="button"
                 onClick={(e) => onQuickAddToBoard(e, reel)}
-                className={`inline-flex md:hidden items-center px-2 h-7 rounded-[6px] border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
+                className={`inline-flex md:hidden items-center px-1.5 h-7 rounded-[6px] border font-mono text-[11px] font-medium whitespace-nowrap transition-colors duration-[120ms] cursor-pointer shrink-0 ${
                   isAddedToBoard
                     ? 'bg-[#123138] border-[#38B27A] text-[#38B27A]'
                     : 'bg-[#0B0E11]/85 border-[#222B35] text-[#F3F5F7] hover:border-[#E89D3C]'
@@ -633,6 +639,12 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                 variant="icon"
                 testId={`radar-link-agent-${reel.shortcode}`}
                 asset={linkToAgentAsset}
+              />
+              <ReelDownloadMenu
+                shortcode={reel.shortcode}
+                creatorHandle={reel.creator_handle}
+                variant="card"
+                onNotify={onShowToast}
               />
             </div>
           </div>

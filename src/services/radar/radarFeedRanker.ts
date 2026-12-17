@@ -55,15 +55,26 @@ export const V2_MAX_CREATOR_MATCH_RATIO = 0.45; // Max 40–45% creator_match ->
 export const V2_MAX_SINGLE_FORMAT_RATIO = 0.35; // Max 30–35% of any single format on All Formats
 
 const IN_FLIGHT_USER_LOCK_MAX = 1_000;
+const IN_FLIGHT_LOCK_TTL_MS = 45_000;
 const RECENT_CREATORS_MAX_USERS = 2_000;
 const RECENT_CREATORS_WINDOW = 16;
 
-const inFlightFeedByUserLock = new Map<string, Promise<VideoRadarV2FeedResult>>();
+interface TimedFeedLockEntry {
+  promise: Promise<VideoRadarV2FeedResult>;
+  startedAt: number;
+}
+
+// Guards ONLY explicit live ScrapeCreators fresh-pull scrapes (never blocks fast Supabase DB reads)
+const inFlightFeedByUserLock = new Map<string, TimedFeedLockEntry>();
 const recentCreatorsByUserScope = new Map<string, string[]>();
 
 export function clearRadarFeedRankerCachesForTests(): void {
   inFlightFeedByUserLock.clear();
   recentCreatorsByUserScope.clear();
+}
+
+export function getActiveRadarFreshLockCountForTests(): number {
+  return inFlightFeedByUserLock.size;
 }
 
 export function buildUserFeedLockKey(params: {
@@ -338,6 +349,8 @@ export interface VideoRadarV2FeedParams {
   batchSize?: number;
   page?: number;
   excludeIds?: string[];
+  /** Rolling window of recently rendered normalized lowercase @creator_handle values to strictly exclude from adjacent batches */
+  excludeHandles?: string[];
   freshPull?: boolean;
   sessionSeed?: string;
 }
@@ -431,6 +444,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
   batchSize: number;
   sortBy?: ReelsFeedSortBy;
   recentCreatorHandles?: Iterable<string>;
+  /** Strictly excluded creator handles (e.g. rolling last 15 rendered cards) — never emitted in this batch */
+  excludeCreatorHandles?: Iterable<string>;
   sessionSeed?: string;
   tasteProfile?: RadarTasteProfile | null;
   nowMs?: number;
@@ -457,10 +472,26 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     nowMs = Date.now(),
   } = params;
 
+  const strictExcludedCreatorSet = new Set(
+    Array.from(params.excludeCreatorHandles || [])
+      .map((h) => normalizeInstagramHandle(h))
+      .filter(Boolean)
+  );
+
+  // Enforce strict rolling-window creator exclusion before ranking/sorting so the same creator
+  // never appears twice across adjacent pagination rows.
+  const eligibleCandidates =
+    strictExcludedCreatorSet.size > 0
+      ? candidates.filter((row) => {
+          const creator = normalizeInstagramHandle(row.creator_handle || '');
+          return !creator || !strictExcludedCreatorSet.has(creator);
+        })
+      : candidates;
+
   // Explicit metric sorts (`views`, `outlier_score`, `posted_at`, `engagement_rate`):
   // Honor strict descending order by the chosen metric + max 1 reel per @creator_handle
   if (sortBy !== 'fresh_mix') {
-    const ordered = [...candidates].sort((a, b) => {
+    const ordered = [...eligibleCandidates].sort((a, b) => {
       const diff = getMetricSortValue(b, sortBy) - getMetricSortValue(a, sortBy);
       if (diff !== 0) return diff;
       // Tie-breaker: verified AI Vision format first when a format filter is active
@@ -535,7 +566,7 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     wasRecentCreator: boolean;
   }
 
-  const scored: ScoredCandidate[] = candidates.map((reel) => {
+  const scored: ScoredCandidate[] = eligibleCandidates.map((reel) => {
     const channel = resolveScoutChannel(reel);
     const creator = normalizeInstagramHandle(reel.creator_handle || '');
     const format = classifyReelVideoFormat(reel).primaryFormat;
@@ -983,6 +1014,14 @@ export async function serveVideoRadarV2Feed(
       : 0;
   const sortBy: ReelsFeedSortBy = params.sortBy || 'fresh_mix';
   const freshPull = Boolean(params.freshPull);
+  const resolvedParams = { ...params, scope, formatFilter, minViews, sortBy, freshPull };
+
+  // Fast Supabase DB reads (`!freshPull`) NEVER acquire or block on the scrape single-flight lock!
+  // Only explicit live ScrapeCreators `freshPull` scrapes coalesce per-user+filter (with a bounded 45s safety TTL).
+  if (!freshPull) {
+    return executeServeVideoRadarV2Feed(resolvedParams, deps);
+  }
+
   const lockKey = buildUserFeedLockKey({
     userId: params.userId,
     profileId: params.profileId,
@@ -992,22 +1031,32 @@ export async function serveVideoRadarV2Feed(
     sortBy,
     postedWithinDays: params.postedWithinDays,
     keyword: params.keyword,
-    freshPull,
+    freshPull: true,
   });
 
-  const existingInFlight = inFlightFeedByUserLock.get(lockKey);
-  if (existingInFlight) {
-    return existingInFlight;
+  const nowMs = Date.now();
+  const existingEntry = inFlightFeedByUserLock.get(lockKey);
+  if (existingEntry) {
+    if (nowMs - existingEntry.startedAt < IN_FLIGHT_LOCK_TTL_MS) {
+      return existingEntry.promise;
+    }
+    inFlightFeedByUserLock.delete(lockKey);
   }
 
-  const runPromise = executeServeVideoRadarV2Feed(
-    { ...params, scope, formatFilter, minViews, sortBy, freshPull },
-    deps
-  ).finally(() => {
-    inFlightFeedByUserLock.delete(lockKey);
+  let runPromise!: Promise<VideoRadarV2FeedResult>;
+  runPromise = executeServeVideoRadarV2Feed(resolvedParams, deps).finally(() => {
+    const current = inFlightFeedByUserLock.get(lockKey);
+    if (current && current.promise === runPromise) {
+      inFlightFeedByUserLock.delete(lockKey);
+    }
   });
 
-  setBoundedMapEntry(inFlightFeedByUserLock, lockKey, runPromise, IN_FLIGHT_USER_LOCK_MAX);
+  setBoundedMapEntry(
+    inFlightFeedByUserLock,
+    lockKey,
+    { promise: runPromise, startedAt: nowMs },
+    IN_FLIGHT_USER_LOCK_MAX
+  );
   return runPromise;
 }
 
@@ -1188,6 +1237,7 @@ async function executeServeVideoRadarV2Feed(
     batchSize,
     sortBy: params.sortBy,
     recentCreatorHandles: recentCreators,
+    excludeCreatorHandles: params.excludeHandles,
     sessionSeed: params.sessionSeed || `${plan.dnaSignature}:${currentPage}`,
     tasteProfile,
   });

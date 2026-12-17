@@ -40,6 +40,7 @@ export interface ImageNoteCaptureModalProps {
   storyboards: ImageNoteDestinationOption[];
   initialTarget?: ImageNoteModalInitialTarget | null;
   onNotesChanged?: (profileId: string) => void;
+  onDesignInVisualStudio?: (note: UserImageNoteRow) => void;
 }
 
 type ModalTab = 'capture' | 'saved';
@@ -114,6 +115,7 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
   storyboards,
   initialTarget = null,
   onNotesChanged,
+  onDesignInVisualStudio,
 }) => {
   const [activeTab, setActiveTab] = useState<ModalTab>('capture');
 
@@ -1267,6 +1269,19 @@ export const ImageNoteCaptureModal: React.FC<ImageNoteCaptureModalProps> = ({
                                   {formatShortDate(note.created_at)}
                                 </span>
                                 <div className="flex items-center gap-1.5">
+                                  {onDesignInVisualStudio && (
+                                    <button
+                                      type="button"
+                                      data-testid={`image-note-design-visual-${note.id}`}
+                                      onClick={() => {
+                                        onDesignInVisualStudio(note);
+                                        onClose();
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#E89D3C]/15 hover:bg-[#E89D3C]/25 border border-[#E89D3C]/40 text-[11px] font-medium text-[#F5D29A] cursor-pointer"
+                                    >
+                                      <span>Design in Visual Studio</span>
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     aria-label="Edit image note"

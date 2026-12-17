@@ -78,6 +78,20 @@ import type { CreatorMemoryStore } from '../../utils/creatorMemoryUtils.ts';
 import type { ProductionFormat, ScriptBlueprint } from '../../types/script.ts';
 import { ALL_PRODUCTION_FORMATS } from '../../utils/productionFormatUtils.ts';
 
+import {
+  listActiveEpisodicMemories,
+  type AgentLedgerMutationInput,
+} from './agentMemoryService.ts';
+import { analyzeBrandPresence } from '../../../server/onboardingBrandAnalysis.ts';
+import { enqueueNicheLearningJob } from '../../../server/nicheLearner.ts';
+
+const BOOTSTRAP_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const liveBootstrapCooldownMap = new Map<string, number>();
+
+export function resetBootstrapCooldownForTests(): void {
+  liveBootstrapCooldownMap.clear();
+}
+
 export const FOUR_HANDS_TOOL_NAMES = [
   'radar_search_and_filter',
   'reel_deep_inspect',
@@ -92,7 +106,7 @@ export const FOUR_HANDS_TOOL_NAMES = [
   'image_notes_manage',
   'creator_intelligence_read',
   'radar_taste_calibrate',
-  'niche_learning_status',
+  'niche_and_onboarding_engine',
   'memory_and_preferences',
   'ui_pilot_command',
 ] as const;
@@ -157,6 +171,9 @@ export interface FourHandsExecutionDeps {
   retrieveViralPatternContext?: typeof retrieveViralPatternContext;
   executeIsolatedGoogleSearchGrounding?: typeof executeIsolatedGoogleSearchGrounding;
   invalidateBrainCache?: typeof invalidateBrainCache;
+  analyzeBrandPresence?: typeof analyzeBrandPresence;
+  enqueueNicheLearningJob?: typeof enqueueNicheLearningJob;
+  listActiveEpisodicMemories?: typeof listActiveEpisodicMemories;
   nowIso?: () => string;
 }
 
@@ -194,6 +211,8 @@ export interface FourHandsToolExecutionResult {
   domainEvents?: EcosystemDomainEventPayload[];
   uiCommands?: AgentUiCommand[];
   webSources?: Array<{ title: string; uri: string }>;
+  /** Server-side undo ledger entries produced by this tool execution (recorded under one batch_id per turn). */
+  ledgerMutations?: AgentLedgerMutationInput[];
 }
 
 /**
@@ -530,26 +549,50 @@ export const FOUR_HANDS_TOOL_DECLARATIONS: FunctionDeclaration[] = [
     },
   },
   {
-    name: 'niche_learning_status',
+    name: 'niche_and_onboarding_engine',
     description:
-      'Checks the verified user’s background Niche Learning job progress and playbook readiness from niche_learning_jobs.',
+      'Checks background Niche Learning job progress (action="status", Auto-Read) OR launches the First-60-Seconds Starter War Room / Onboarding Autopilot (action="bootstrap_workspace"): warm-DB-first seeding of top 3 niche reels to Vault, "First 3 Video Ideas" cluster to Strategy Board, and "Shoot #1 Tonight" to Timeline in one undoable batch. Live handle scraping requires an authenticated user, explicit confirmation, and respects a 24h cooldown.',
     parameters: {
       type: Type.OBJECT,
       properties: {
-        limit: { type: Type.NUMBER, description: 'Max recent jobs to inspect (default 3).' },
+        action: {
+          type: Type.STRING,
+          description: '"status" (default, Auto-Read) or "bootstrap_workspace" (Starter War Room seeding + optional confirmed handle analysis).',
+        },
+        niche: {
+          type: Type.STRING,
+          description: 'Primary niche or topic to seed starter inspiration & ideas for.',
+        },
+        handleOrUrl: {
+          type: Type.STRING,
+          description: 'Optional Instagram/YouTube/TikTok handle or website URL (live scrape requires confirmation + auth + 24h cooldown).',
+        },
+        platform: {
+          type: Type.STRING,
+          description: 'Optional platform: "instagram", "youtube", "tiktok", or "website".',
+        },
+        optionalContext: {
+          type: Type.STRING,
+          description: 'Optional creator offer, audience, or campaign context.',
+        },
+        limit: { type: Type.NUMBER, description: 'Max recent jobs to inspect for action="status" (default 3).' },
+        confirmed: {
+          type: Type.BOOLEAN,
+          description: 'Set true ONLY after user explicitly confirms live external handle scraping.',
+        },
       },
     },
   },
   {
     name: 'memory_and_preferences',
     description:
-      'Proposes a durable Voice/DNA rule or taboo word for one-click user confirmation, OR activates/trains a custom Agent Specialist Skill.',
+      'Reads learned episodic memories (action="list_episodic", Auto-Read), proposes a durable Voice/DNA rule or taboo word for one-click user confirmation (action="propose_preference", Confirm), OR activates/trains a custom Agent Specialist Skill (action="activate_skill", Auto-Write).',
     parameters: {
       type: Type.OBJECT,
       properties: {
         action: {
           type: Type.STRING,
-          description: '"propose_preference" (Confirm card) or "activate_skill" (Auto-Write custom specialist skill).',
+          description: '"list_episodic" (Auto-Read learned memories), "propose_preference" (Confirm card), or "activate_skill" (Auto-Write custom specialist skill).',
         },
         category: {
           type: Type.STRING,
@@ -661,9 +704,13 @@ export function describeFourHandsToolStep(toolName: string, args: Record<string,
         : 'Reading Taste DNA, Playbook & Pipeline signals...';
     case 'radar_taste_calibrate':
       return 'Calibrating your VideoRadar Taste DNA...';
+    case 'niche_and_onboarding_engine':
     case 'niche_learning_status':
-      return 'Checking Niche Learning playbook status...';
+      return args.action === 'bootstrap_workspace'
+        ? 'Building your Starter War Room (Vault, Board & Timeline)...'
+        : 'Checking Niche Learning playbook status...';
     case 'memory_and_preferences':
+      if (args.action === 'list_episodic') return 'Recalling learned workspace memories...';
       return args.action === 'activate_skill'
         ? `Activating specialist skill "${String(args.skillName || 'Skill')}"...`
         : 'Drafting durable Voice & DNA preference...';
@@ -751,10 +798,13 @@ function toArrayOfStrings(raw: unknown, maxItems = 12): string[] {
  * and live EcosystemBus + Hand 2 UI Pilot event emission.
  */
 export async function executeFourHandsToolCall(
-  toolName: FourHandsToolName,
+  rawToolName: FourHandsToolName | 'niche_learning_status',
   rawArgs: Record<string, unknown>,
   ctx: FourHandsExecutionContext
 ): Promise<FourHandsToolExecutionResult> {
+  const toolName: FourHandsToolName =
+    rawToolName === 'niche_learning_status' ? 'niche_and_onboarding_engine' : rawToolName;
+
   // Strictly strip any LLM-supplied identity fields — always use server-verified identity.
   const args: Record<string, unknown> = { ...(rawArgs || {}) };
   delete args.userId;
@@ -769,6 +819,7 @@ export async function executeFourHandsToolCall(
 
   const domainEvents: EcosystemDomainEventPayload[] = [];
   const uiCommands: AgentUiCommand[] = [];
+  const ledgerMutations: AgentLedgerMutationInput[] = [];
 
   const emitEvent = (payload: Omit<EcosystemDomainEventPayload, 'timestamp'> & { timestamp?: number }) => {
     const enriched: EcosystemDomainEventPayload = {
@@ -1089,6 +1140,15 @@ export async function executeFourHandsToolCall(
       }
       try {
         await saveVaultFn({ userId, shortcode, savedFrom: 'brain_agent' });
+        ledgerMutations.push({
+          toolName,
+          targetTable: 'user_vault_reels',
+          targetId: shortcode,
+          targetKeyJson: { shortcode },
+          operation: 'insert',
+          preImageJson: null,
+          postImageJson: { user_id: userId, shortcode, saved_from: 'brain_agent' },
+        });
         emitEvent({
           event: 'vault:updated',
           source: 'agent_tool',
@@ -1111,6 +1171,7 @@ export async function executeFourHandsToolCall(
           },
           domainEvents,
           uiCommands,
+          ledgerMutations,
         };
       } catch (err) {
         return {
@@ -1159,6 +1220,15 @@ export async function executeFourHandsToolCall(
 
       try {
         await removeVaultFn({ userId, shortcode });
+        ledgerMutations.push({
+          toolName,
+          targetTable: 'user_vault_reels',
+          targetId: shortcode,
+          targetKeyJson: { shortcode },
+          operation: 'delete',
+          preImageJson: { user_id: userId, shortcode, saved_from: 'brain_agent' },
+          postImageJson: null,
+        });
         emitEvent({
           event: 'vault:updated',
           source: 'agent_tool',
@@ -1181,6 +1251,7 @@ export async function executeFourHandsToolCall(
           },
           domainEvents,
           uiCommands,
+          ledgerMutations,
         };
       } catch (err) {
         return {
@@ -1303,6 +1374,15 @@ export async function executeFourHandsToolCall(
       }
       try {
         await trackFn({ userId, handle: cleanHandle });
+        ledgerMutations.push({
+          toolName,
+          targetTable: 'user_tracked_channels',
+          targetId: cleanHandle,
+          targetKeyJson: { creator_handle: cleanHandle },
+          operation: 'insert',
+          preImageJson: null,
+          postImageJson: { user_id: userId, creator_handle: cleanHandle },
+        });
         emitEvent({
           event: 'channels:updated',
           source: 'agent_tool',
@@ -1324,6 +1404,7 @@ export async function executeFourHandsToolCall(
           },
           domainEvents,
           uiCommands,
+          ledgerMutations,
         };
       } catch (err) {
         return {
@@ -1370,6 +1451,15 @@ export async function executeFourHandsToolCall(
       }
       try {
         await untrackFn({ userId, handle: cleanHandle });
+        ledgerMutations.push({
+          toolName,
+          targetTable: 'user_tracked_channels',
+          targetId: cleanHandle,
+          targetKeyJson: { creator_handle: cleanHandle },
+          operation: 'delete',
+          preImageJson: { user_id: userId, creator_handle: cleanHandle },
+          postImageJson: null,
+        });
         emitEvent({
           event: 'channels:updated',
           source: 'agent_tool',
@@ -1391,6 +1481,7 @@ export async function executeFourHandsToolCall(
           },
           domainEvents,
           uiCommands,
+          ledgerMutations,
         };
       } catch (err) {
         return {
@@ -1681,17 +1772,34 @@ export async function executeFourHandsToolCall(
           action === 'update' && typeof args.id === 'string' && args.id.trim()
             ? args.id.trim()
             : `note_${crypto.randomUUID().slice(0, 10)}`;
+        let existingNote: Record<string, unknown> | null = null;
+        if (userId && action === 'update') {
+          try {
+            existingNote = (await getRecordFn(userId, 'notes', noteId)) as Record<string, unknown> | null;
+          } catch {
+            existingNote = null;
+          }
+        }
         const noteRecord = {
           id: noteId,
           title: String(args.title || 'Quick Note').trim().slice(0, 180),
           content: String(args.content || '').trim().slice(0, 12_000),
           profileId,
           updatedAt: timestamp,
-          createdAt: timestamp,
+          createdAt: (existingNote?.createdAt as string) || timestamp,
         };
         if (userId) {
           try {
             await upsertRecordFn(userId, 'notes', noteId, noteRecord);
+            ledgerMutations.push({
+              toolName,
+              targetTable: 'studio_records',
+              targetId: noteId,
+              targetKeyJson: { collection: 'notes', entityId: noteId },
+              operation: existingNote ? 'update' : 'insert',
+              preImageJson: existingNote,
+              postImageJson: noteRecord,
+            });
           } catch {
             // Still emit live client event so guest/local workspaces stay in sync
           }
@@ -1717,6 +1825,7 @@ export async function executeFourHandsToolCall(
           },
           domainEvents,
           uiCommands,
+          ledgerMutations,
         };
       }
 
@@ -1832,6 +1941,17 @@ export async function executeFourHandsToolCall(
         try {
           await upsertRecordFn(userId, 'scripts', finalId, scriptRecord);
           persisted = true;
+          ledgerMutations.push({
+            toolName,
+            targetTable: 'studio_records',
+            targetId: finalId,
+            targetKeyJson: { collection: 'scripts', entityId: finalId },
+            operation: existingTarget ? 'update' : 'insert',
+            preImageJson: existingTarget
+              ? (JSON.parse(JSON.stringify(existingTarget)) as Record<string, unknown>)
+              : null,
+            postImageJson: scriptRecord,
+          });
         } catch {
           persisted = false;
         }
@@ -1948,6 +2068,7 @@ export async function executeFourHandsToolCall(
         structuredMutation,
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     }
 
@@ -2174,6 +2295,16 @@ export async function executeFourHandsToolCall(
         }
       }
 
+      ledgerMutations.push({
+        toolName,
+        targetTable: 'strategy_board_items',
+        targetId: itemId,
+        targetKeyJson: { id: itemId, board_id: boardId, profile_id: profileId },
+        operation: 'insert',
+        preImageJson: null,
+        postImageJson: dbRow,
+      });
+
       emitEvent({
         event: 'board:updated',
         source: 'agent_tool',
@@ -2203,6 +2334,7 @@ export async function executeFourHandsToolCall(
         },
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     }
 
@@ -2274,6 +2406,16 @@ export async function executeFourHandsToolCall(
         };
       }
 
+      ledgerMutations.push({
+        toolName,
+        targetTable: 'strategy_board_items',
+        targetId: itemId,
+        targetKeyJson: { id: itemId, profile_id: profileId },
+        operation: 'update',
+        preImageJson: existing as Record<string, unknown>,
+        postImageJson: { ...(existing as Record<string, unknown>), ...patch },
+      });
+
       emitEvent({
         event: 'board:updated',
         source: 'agent_tool',
@@ -2297,6 +2439,7 @@ export async function executeFourHandsToolCall(
         },
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     }
 
@@ -2333,7 +2476,17 @@ export async function executeFourHandsToolCall(
           uiCommands,
         };
       }
+      let existingBeforeDelete: Record<string, unknown> | null = null;
       if (supabase) {
+        const { data: existingRow } = await supabase
+          .from('strategy_board_items')
+          .select('*')
+          .eq('id', itemId)
+          .eq('user_id', userId)
+          .eq('profile_id', profileId)
+          .maybeSingle();
+        existingBeforeDelete = (existingRow as Record<string, unknown>) || null;
+
         const { error } = await supabase
           .from('strategy_board_items')
           .delete()
@@ -2349,6 +2502,17 @@ export async function executeFourHandsToolCall(
             uiCommands,
           };
         }
+      }
+      if (existingBeforeDelete) {
+        ledgerMutations.push({
+          toolName,
+          targetTable: 'strategy_board_items',
+          targetId: itemId,
+          targetKeyJson: { id: itemId, profile_id: profileId },
+          operation: 'delete',
+          preImageJson: existingBeforeDelete,
+          postImageJson: null,
+        });
       }
       emitEvent({
         event: 'board:updated',
@@ -2370,6 +2534,7 @@ export async function executeFourHandsToolCall(
         },
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     }
 
@@ -2449,6 +2614,16 @@ export async function executeFourHandsToolCall(
         nowIso,
       });
 
+      ledgerMutations.push({
+        toolName,
+        targetTable: 'timeline_items',
+        targetId: inserted.item.id,
+        targetKeyJson: { id: inserted.item.id, profile_id: profileId },
+        operation: 'insert',
+        preImageJson: null,
+        postImageJson: inserted.item as unknown as Record<string, unknown>,
+      });
+
       emitEvent({
         event: 'timeline:updated',
         source: 'agent_tool',
@@ -2481,6 +2656,7 @@ export async function executeFourHandsToolCall(
         },
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     }
 
@@ -2504,6 +2680,14 @@ export async function executeFourHandsToolCall(
           uiCommands,
         };
       }
+      const { data: existingTimeline } = await supabase
+        .from('timeline_items')
+        .select('*')
+        .eq('id', itemId)
+        .eq('user_id', userId)
+        .eq('profile_id', profileId)
+        .maybeSingle();
+
       const patch: Record<string, unknown> = { updated_at: nowIso() };
       if (args.tabName) patch.tab_name = normalizeTimelineTabName(args.tabName);
       if (args.scheduledDate) {
@@ -2529,6 +2713,18 @@ export async function executeFourHandsToolCall(
         };
       }
 
+      if (existingTimeline) {
+        ledgerMutations.push({
+          toolName,
+          targetTable: 'timeline_items',
+          targetId: itemId,
+          targetKeyJson: { id: itemId, profile_id: profileId },
+          operation: 'update',
+          preImageJson: existingTimeline as Record<string, unknown>,
+          postImageJson: { ...(existingTimeline as Record<string, unknown>), ...patch },
+        });
+      }
+
       emitEvent({
         event: 'timeline:updated',
         source: 'agent_tool',
@@ -2551,6 +2747,7 @@ export async function executeFourHandsToolCall(
         },
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     }
 
@@ -2587,7 +2784,17 @@ export async function executeFourHandsToolCall(
           uiCommands,
         };
       }
+      let existingBeforeDelete: Record<string, unknown> | null = null;
       if (supabase) {
+        const { data: existingRow } = await supabase
+          .from('timeline_items')
+          .select('*')
+          .eq('id', itemId)
+          .eq('user_id', userId)
+          .eq('profile_id', profileId)
+          .maybeSingle();
+        existingBeforeDelete = (existingRow as Record<string, unknown>) || null;
+
         const { error } = await supabase
           .from('timeline_items')
           .delete()
@@ -2603,6 +2810,17 @@ export async function executeFourHandsToolCall(
             uiCommands,
           };
         }
+      }
+      if (existingBeforeDelete) {
+        ledgerMutations.push({
+          toolName,
+          targetTable: 'timeline_items',
+          targetId: itemId,
+          targetKeyJson: { id: itemId, profile_id: profileId },
+          operation: 'delete',
+          preImageJson: existingBeforeDelete,
+          postImageJson: null,
+        });
       }
       emitEvent({
         event: 'timeline:updated',
@@ -2624,6 +2842,7 @@ export async function executeFourHandsToolCall(
         },
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     }
 
@@ -2703,6 +2922,16 @@ export async function executeFourHandsToolCall(
           uiCommands,
         };
       }
+      let existingNote: Record<string, unknown> | null = null;
+      if (supabase) {
+        const { data: existingRow } = await supabase
+          .from('user_image_notes')
+          .select('*')
+          .eq('id', noteId)
+          .eq('user_id', userId)
+          .maybeSingle();
+        existingNote = (existingRow as Record<string, unknown>) || null;
+      }
       const res = await updateFn(userId, noteId, {
         noteText: args.noteText,
         targetType: args.targetType,
@@ -2718,6 +2947,17 @@ export async function executeFourHandsToolCall(
           domainEvents,
           uiCommands,
         };
+      }
+      if (existingNote) {
+        ledgerMutations.push({
+          toolName,
+          targetTable: 'user_image_notes',
+          targetId: noteId,
+          targetKeyJson: { id: noteId, profile_id: profileId },
+          operation: 'update',
+          preImageJson: existingNote,
+          postImageJson: res.body.note as unknown as Record<string, unknown>,
+        });
       }
       emitEvent({
         event: 'image_notes:updated',
@@ -2739,6 +2979,7 @@ export async function executeFourHandsToolCall(
         },
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     }
 
@@ -2775,6 +3016,16 @@ export async function executeFourHandsToolCall(
           uiCommands,
         };
       }
+      let existingBeforeDelete: Record<string, unknown> | null = null;
+      if (supabase) {
+        const { data: existingRow } = await supabase
+          .from('user_image_notes')
+          .select('*')
+          .eq('id', noteId)
+          .eq('user_id', userId)
+          .maybeSingle();
+        existingBeforeDelete = (existingRow as Record<string, unknown>) || null;
+      }
       const res = await deleteFn(userId, noteId);
       if (!res.body.ok) {
         return {
@@ -2784,6 +3035,17 @@ export async function executeFourHandsToolCall(
           domainEvents,
           uiCommands,
         };
+      }
+      if (existingBeforeDelete) {
+        ledgerMutations.push({
+          toolName,
+          targetTable: 'user_image_notes',
+          targetId: noteId,
+          targetKeyJson: { id: noteId, profile_id: profileId },
+          operation: 'delete',
+          preImageJson: existingBeforeDelete,
+          postImageJson: null,
+        });
       }
       emitEvent({
         event: 'image_notes:updated',
@@ -2805,6 +3067,7 @@ export async function executeFourHandsToolCall(
         },
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     }
 
@@ -2960,6 +3223,18 @@ export async function executeFourHandsToolCall(
     const invalidateCacheFn = ctx.deps?.invalidateBrainCache ?? invalidateBrainCache;
 
     try {
+      let existingFeedback: Record<string, unknown> | null = null;
+      if (supabase) {
+        const { data: prevFb } = await supabase
+          .from('user_radar_feedback')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('profile_id', profileId)
+          .eq('video_id', shortcode)
+          .maybeSingle();
+        existingFeedback = (prevFb as Record<string, unknown>) || null;
+      }
+
       await recordFeedbackFn({
         userId,
         profileId,
@@ -2981,6 +3256,21 @@ export async function executeFourHandsToolCall(
       });
 
       invalidateCacheFn(userId);
+
+      ledgerMutations.push({
+        toolName,
+        targetTable: 'user_radar_feedback',
+        targetId: shortcode,
+        targetKeyJson: { profile_id: profileId, video_id: shortcode },
+        operation: existingFeedback ? 'update' : 'insert',
+        preImageJson: existingFeedback,
+        postImageJson: {
+          user_id: userId,
+          profile_id: profileId,
+          video_id: shortcode,
+          signal,
+        },
+      });
 
       emitEvent({
         event: 'radar:updated',
@@ -3011,6 +3301,7 @@ export async function executeFourHandsToolCall(
         },
         domainEvents,
         uiCommands,
+        ledgerMutations,
       };
     } catch (err) {
       return {
@@ -3024,9 +3315,396 @@ export async function executeFourHandsToolCall(
   }
 
   // =========================================================================
-  // TOOL 14: niche_learning_status (Strictly scoped by verified user_id)
+  // TOOL 14: niche_and_onboarding_engine (Status + Cost-Guarded Starter War Room Autopilot)
   // =========================================================================
-  if (toolName === 'niche_learning_status') {
+  if (toolName === 'niche_and_onboarding_engine') {
+    const action = String(args.action || 'status').trim().toLowerCase();
+
+    if (action === 'bootstrap_workspace') {
+      const nicheHint = String(args.niche || ctx.niche || '').trim().slice(0, 120) || 'Creator Growth';
+      const handleOrUrl = String(args.handleOrUrl || '').trim().slice(0, 200);
+      const platform = String(args.platform || '').trim().toLowerCase();
+      const optionalContext = String(args.optionalContext || '').trim().slice(0, 600);
+      const isAuthed = Boolean(ctx.isAuthenticated && userId && !userId.startsWith('guest'));
+      const cooldownKey = `${userId}:${profileId}`;
+
+      // Guardrail 1: Authenticated live handle scraping requires explicit confirmation + 24h cooldown
+      let proposedBrandDna: Record<string, unknown> | null = null;
+      let liveScrapeStatus: 'not_requested' | 'guest_warm_db_only' | 'cooldown_24h' | 'confirmed_and_analyzed' | 'insufficient_data' =
+        'not_requested';
+      let nicheLearningQueued = false;
+
+      if (handleOrUrl) {
+        if (!isAuthed) {
+          // Guests ALWAYS stay strictly warm-DB-only (0 ScrapeCreators credits!)
+          liveScrapeStatus = 'guest_warm_db_only';
+        } else {
+          // Check 24-hour cooldown (memory + Supabase niche_learning_jobs)
+          const lastRunMs = liveBootstrapCooldownMap.get(cooldownKey) || 0;
+          let withinCooldown = lastRunMs > 0 && Date.now() - lastRunMs < BOOTSTRAP_COOLDOWN_MS;
+          if (!withinCooldown && supabase) {
+            try {
+              const cutoffIso = new Date(Date.now() - BOOTSTRAP_COOLDOWN_MS).toISOString();
+              const { data: recentJobs } = await supabase
+                .from('niche_learning_jobs')
+                .select('id, created_at')
+                .eq('user_id', userId)
+                .eq('profile_id', profileId)
+                .gte('created_at', cutoffIso)
+                .limit(1);
+              if (Array.isArray(recentJobs) && recentJobs.length > 0) {
+                withinCooldown = true;
+              }
+            } catch {
+              // ignore lookup failure; in-memory cooldown still enforces guard
+            }
+          }
+
+          if (withinCooldown) {
+            liveScrapeStatus = 'cooldown_24h';
+          } else {
+            const confirmId = `confirm_onboarding_live_scrape_${handleOrUrl.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 32)}`;
+            if (!args.confirmed && !ctx.confirmedActionIds?.has(confirmId)) {
+              return {
+                toolName,
+                ok: true,
+                response: {
+                  ok: false,
+                  requiresConfirmation: true,
+                  liveScrapeCreditsUsed: 0,
+                  message: `Confirm live handle analysis for "${handleOrUrl}" before running external scraping. (I will propose Brand DNA updates for your review and never overwrite confirmed DNA silently.)`,
+                },
+                pendingConfirmation: {
+                  id: confirmId,
+                  actionType: 'onboarding_live_scrape',
+                  title: `Analyze ${handleOrUrl} & build Starter War Room?`,
+                  description:
+                    'Runs a bounded brand profile scan (24h cooldown), proposes Brand DNA updates without overwriting confirmed settings, and seeds your Vault, Strategy Board, and Timeline in one undoable batch.',
+                  confirmLabel: 'Analyze & Build War Room',
+                  targetId: handleOrUrl,
+                },
+                domainEvents,
+                uiCommands,
+              };
+            }
+
+            // Confirmed + Authenticated + Outside 24h cooldown
+            liveBootstrapCooldownMap.set(cooldownKey, Date.now());
+            const analyzeFn = ctx.deps?.analyzeBrandPresence ?? analyzeBrandPresence;
+            try {
+              const brandRes = await analyzeFn({
+                profileId,
+                platform:
+                  platform === 'instagram' || platform === 'youtube' || platform === 'tiktok' || platform === 'website'
+                    ? platform
+                    : undefined,
+                handleOrUrl,
+                optionalContext,
+              });
+              if (brandRes.status === 200 && brandRes.body.draftProfile) {
+                proposedBrandDna = brandRes.body.draftProfile as unknown as Record<string, unknown>;
+                liveScrapeStatus = 'confirmed_and_analyzed';
+              } else {
+                liveScrapeStatus = 'insufficient_data';
+              }
+            } catch {
+              liveScrapeStatus = 'insufficient_data';
+            }
+
+            // Fire-and-forget async niche learning enqueue (<200ms — never awaits full discovery!)
+            const enqueueFn = ctx.deps?.enqueueNicheLearningJob ?? enqueueNicheLearningJob;
+            const resolvedNiche = String((proposedBrandDna as any)?.primaryNiche || nicheHint).trim();
+            if (resolvedNiche) {
+              nicheLearningQueued = true;
+              void Promise.resolve(
+                enqueueFn(
+                  userId,
+                  profileId,
+                  {
+                    niche: resolvedNiche,
+                    targetAudience: String((proposedBrandDna as any)?.targetAudience || ''),
+                    coreOffer: String((proposedBrandDna as any)?.businessModelAndOffer || ''),
+                  },
+                  {
+                    triggeredBy: 'brain_v2_autopilot',
+                    supabaseClient: supabase ?? undefined,
+                  }
+                )
+              ).catch(() => undefined);
+            }
+          }
+        }
+      }
+
+      // Warm-DB-first seeding: pull top 3 matching niche reels with 0 ScrapeCreators credits!
+      const effectiveNiche = String((proposedBrandDna as any)?.primaryNiche || nicheHint).trim();
+      const serveFeedFn = ctx.deps?.serveVideoRadarV2Feed ?? serveVideoRadarV2Feed;
+      const saveVaultFn = ctx.deps?.saveUserVaultReel ?? saveUserVaultReel;
+      const insertTimelineFn = ctx.deps?.insertTimelineItemForUser ?? insertTimelineItemForUser;
+
+      let matchedReels: Array<{
+        shortcode: string;
+        title: string;
+        creator_handle: string;
+        views: number | null;
+        outlier_score: number | null;
+        thumb_url?: string | null;
+      }> = [];
+
+      try {
+        const feedRes = await serveFeedFn({
+          userId: userId || 'guest',
+          profileId,
+          primaryNiche: effectiveNiche,
+          scope: 'for_you',
+          formatFilter: 'all',
+          minViews: 0,
+          sortBy: 'outlier_score',
+          keyword: effectiveNiche || undefined,
+          batchSize: 6,
+          page: 1,
+          freshPull: false,
+        });
+        const rawReels = Array.isArray(feedRes.reels) ? feedRes.reels : [];
+        matchedReels = rawReels.slice(0, 3).map((r: any) => ({
+          shortcode: String(r.shortcode || '').trim(),
+          title: String(r.title || r.caption || `${effectiveNiche} Breakout Reel`).slice(0, 140),
+          creator_handle: String(r.creator_handle || '').replace(/^@+/, ''),
+          views: typeof r.views === 'number' ? r.views : null,
+          outlier_score: typeof r.outlier_score === 'number' ? r.outlier_score : null,
+          thumb_url: r.thumb_r2_url || r.thumb_proxy_url || r.thumbnail_url || null,
+        })).filter((r) => Boolean(r.shortcode));
+      } catch {
+        matchedReels = [];
+      }
+
+      // 1) Save top 3 warm reels to user_vault_reels (all under one undo batch)
+      const savedVaultShortcodes: string[] = [];
+      if (userId) {
+        for (const reel of matchedReels) {
+          try {
+            await saveVaultFn({ userId, shortcode: reel.shortcode, savedFrom: 'starter_war_room' });
+            savedVaultShortcodes.push(reel.shortcode);
+            ledgerMutations.push({
+              toolName,
+              targetTable: 'user_vault_reels',
+              targetId: reel.shortcode,
+              targetKeyJson: { shortcode: reel.shortcode },
+              operation: 'insert',
+              preImageJson: null,
+              postImageJson: { user_id: userId, shortcode: reel.shortcode, saved_from: 'starter_war_room' },
+            });
+          } catch {
+            // Continue seeding remaining items even if one reel already exists
+          }
+        }
+      }
+
+      // 2) Pin "First 3 Video Ideas" starter cluster onto strategy_board_items
+      const boardId = 'default-board';
+      const clusterGroup = 'First 3 Video Ideas';
+      const timestamp = nowIso();
+      const starterIdeas = [
+        {
+          title: matchedReels[0]
+            ? `Idea #1: Remix "${matchedReels[0].title.slice(0, 72)}"`
+            : `Idea #1: Contrarian ${effectiveNiche} Myth-Buster`,
+          body: matchedReels[0]
+            ? `Inspired by @${matchedReels[0].creator_handle || 'creator'} (${matchedReels[0].shortcode}). Open with a 2-second visual pattern interrupt and deliver 1 crisp takeaway.`
+            : `Challenge the #1 mistake beginners make in ${effectiveNiche} inside the first 3 seconds.`,
+          refShortcode: matchedReels[0]?.shortcode || null,
+          posX: 80,
+          posY: 80,
+        },
+        {
+          title: matchedReels[1]
+            ? `Idea #2: Behind-the-Scenes Breakdown (${matchedReels[1].title.slice(0, 56)})`
+            : `Idea #2: 45s Step-by-Step ${effectiveNiche} Walkthrough`,
+          body: matchedReels[1]
+            ? `Adapt the pacing from @${matchedReels[1].creator_handle || 'creator'} (${matchedReels[1].shortcode}) into a tight 3-beat proof story.`
+            : `Show real proof in frame 1, then walk through the exact 3 steps viewers can copy tonight.`,
+          refShortcode: matchedReels[1]?.shortcode || null,
+          posX: 400,
+          posY: 80,
+        },
+        {
+          title: matchedReels[2]
+            ? `Idea #3: Authority Proof & CTA (${matchedReels[2].title.slice(0, 60)})`
+            : `Idea #3: High-Retention ${effectiveNiche} Hook Test`,
+          body: matchedReels[2]
+            ? `Reference @${matchedReels[2].creator_handle || 'creator'} (${matchedReels[2].shortcode}) and end with one specific comment CTA.`
+            : `Lead with the before/after transformation and end with a save-worthy checklist.`,
+          refShortcode: matchedReels[2]?.shortcode || null,
+          posX: 720,
+          posY: 80,
+        },
+      ];
+
+      const seededBoardIds: string[] = [];
+      for (const idea of starterIdeas) {
+        const itemId = normalizeBoardItemUuid(undefined);
+        const dbRow = {
+          id: itemId,
+          user_id: userId || 'guest',
+          profile_id: profileId,
+          board_id: boardId,
+          item_type: 'note',
+          ref_shortcode: idea.refShortcode,
+          title: idea.title,
+          payload: {
+            body: idea.body,
+            group_name: clusterGroup,
+            is_selected: false,
+            source: 'starter_war_room',
+          },
+          pos_x: idea.posX,
+          pos_y: idea.posY,
+          created_at: timestamp,
+          updated_at: timestamp,
+        };
+        if (supabase && userId) {
+          const { error } = await supabase.from('strategy_board_items').insert(dbRow);
+          if (!error) {
+            seededBoardIds.push(itemId);
+            ledgerMutations.push({
+              toolName,
+              targetTable: 'strategy_board_items',
+              targetId: itemId,
+              targetKeyJson: { id: itemId, board_id: boardId, profile_id: profileId },
+              operation: 'insert',
+              preImageJson: null,
+              postImageJson: dbRow,
+            });
+          }
+        } else {
+          seededBoardIds.push(itemId);
+          ledgerMutations.push({
+            toolName,
+            targetTable: 'strategy_board_items',
+            targetId: itemId,
+            targetKeyJson: { id: itemId, board_id: boardId, profile_id: profileId },
+            operation: 'insert',
+            preImageJson: null,
+            postImageJson: dbRow,
+          });
+        }
+      }
+
+      // 3) Add "Shoot #1 Tonight" to timeline_items
+      const todayIso = timestamp.slice(0, 10);
+      let timelineItemId: string | null = null;
+      if (userId) {
+        try {
+          const inserted = await insertTimelineFn({
+            userId,
+            profileId,
+            tabName: 'Upcoming',
+            itemType: 'task',
+            title: 'Shoot #1 Tonight',
+            notes: `Starter War Room — film "${starterIdeas[0].title}" for ${effectiveNiche}.`,
+            scheduledDate: todayIso,
+            refShortcode: matchedReels[0]?.shortcode || null,
+            status: 'active',
+            supabase,
+            nowIso,
+          });
+          timelineItemId = inserted.item.id;
+          ledgerMutations.push({
+            toolName,
+            targetTable: 'timeline_items',
+            targetId: inserted.item.id,
+            targetKeyJson: { id: inserted.item.id, profile_id: profileId },
+            operation: 'insert',
+            preImageJson: null,
+            postImageJson: inserted.item as unknown as Record<string, unknown>,
+          });
+        } catch {
+          // non-fatal if timeline write unavailable
+        }
+      }
+
+      if (savedVaultShortcodes.length > 0) {
+        emitEvent({
+          event: 'vault:updated',
+          source: 'agent_tool',
+          toolName,
+          profileId,
+        });
+      }
+      if (seededBoardIds.length > 0) {
+        emitEvent({
+          event: 'board:updated',
+          source: 'agent_tool',
+          toolName,
+          groupName: clusterGroup,
+          highlightIds: seededBoardIds,
+          profileId,
+        });
+      }
+      if (timelineItemId) {
+        emitEvent({
+          event: 'timeline:updated',
+          source: 'agent_tool',
+          toolName,
+          tabName: 'Upcoming',
+          itemId: timelineItemId,
+          profileId,
+        });
+      }
+
+      emitUi({
+        command: 'navigate',
+        targetView: 'aiboard',
+      });
+      if (seededBoardIds[0]) {
+        emitUi({
+          command: 'highlight_element',
+          selector: seededBoardIds[0],
+          label: 'Starter War Room Ready',
+          durationMs: 3200,
+        });
+      }
+
+      return {
+        toolName,
+        ok: true,
+        response: {
+          ok: true,
+          action: 'bootstrap_workspace',
+          niche: effectiveNiche,
+          warmDbFirst: true,
+          liveScrapeStatus,
+          nicheLearningQueued,
+          proposedBrandDna,
+          dnaOverwritten: false,
+          seeded: {
+            vaultShortcodes: savedVaultShortcodes,
+            boardCluster: clusterGroup,
+            boardCardCount: seededBoardIds.length,
+            boardItemIds: seededBoardIds,
+            timelineItemId,
+            timelineTask: timelineItemId ? 'Shoot #1 Tonight' : null,
+          },
+          matchedReels,
+        },
+        receipt: {
+          id: `rcpt_${crypto.randomUUID().slice(0, 8)}`,
+          toolName,
+          label: `Launched Starter War Room (${effectiveNiche})`,
+          detail: `${savedVaultShortcodes.length} Vault reels · ${seededBoardIds.length} Board ideas · 1 Timeline shoot`,
+          targetView: 'aiboard',
+          groupName: clusterGroup,
+          itemId: seededBoardIds[0],
+          domainEvent: 'board:updated',
+          foundReels: matchedReels,
+        },
+        domainEvents,
+        uiCommands,
+        ledgerMutations,
+      };
+    }
+
+    // Default action: 'status' (Auto-Read)
     const limit = Math.max(1, Math.min(10, Math.round(Number(args.limit || 3))));
     if (!userId || !ctx.isAuthenticated) {
       return {
@@ -3034,6 +3712,7 @@ export async function executeFourHandsToolCall(
         ok: true,
         response: {
           ok: true,
+          action: 'status',
           status: 'idle',
           jobs: [],
           note: 'Niche Learning jobs are available for signed-in workspaces.',
@@ -3047,7 +3726,7 @@ export async function executeFourHandsToolCall(
       return {
         toolName,
         ok: true,
-        response: { ok: true, status: 'idle', jobs: [] },
+        response: { ok: true, action: 'status', status: 'idle', jobs: [] },
         domainEvents,
         uiCommands,
       };
@@ -3077,6 +3756,7 @@ export async function executeFourHandsToolCall(
       ok: true,
       response: {
         ok: true,
+        action: 'status',
         status: latestStatus,
         count: jobs.length,
         jobs,
@@ -3087,10 +3767,38 @@ export async function executeFourHandsToolCall(
   }
 
   // =========================================================================
-  // TOOL 15: memory_and_preferences (Confirm Voice/DNA rules + Auto-Write custom Agent Skills)
+  // TOOL 15: memory_and_preferences (Episodic recall + Confirm Voice/DNA rules + Agent Skills)
   // =========================================================================
   if (toolName === 'memory_and_preferences') {
     const action = String(args.action || 'propose_preference').trim().toLowerCase();
+
+    if (action === 'list_episodic') {
+      const listMemoriesFn = ctx.deps?.listActiveEpisodicMemories ?? listActiveEpisodicMemories;
+      const memories = userId
+        ? await listMemoriesFn({ userId, profileId, supabase: supabase ?? undefined })
+        : [];
+      return {
+        toolName,
+        ok: true,
+        response: {
+          ok: true,
+          action: 'list_episodic',
+          count: memories.length,
+          precedenceRule: 'Explicit Creator DNA / workspace_settings ALWAYS override episodic learned facts.',
+          undoAwareness: 'All workspace write mutations in each turn are recorded in a server-side Undo batch so users can 1-tap Undo.',
+          memories: memories.map((m) => ({
+            id: m.id,
+            category: m.category,
+            fact_key: m.fact_key,
+            fact_text: m.fact_text,
+            confidence: m.confidence,
+            expires_at: m.expires_at,
+          })),
+        },
+        domainEvents,
+        uiCommands,
+      };
+    }
 
     if (action === 'activate_skill') {
       const skillName = String(args.skillName || '').trim().slice(0, 80);
