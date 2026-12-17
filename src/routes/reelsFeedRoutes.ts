@@ -545,8 +545,24 @@ export function createReelsFeedRouter(routerOpts?: {
     async (req: AuthRequest, res: Response) => {
       try {
         const userId = getAuthenticatedUserId(req);
-        const creators = await listTrackedCreators(userId);
-        return res.json({ creators });
+        const parsedLimit = Number(req.query.limit);
+        const limit = Number.isFinite(parsedLimit)
+          ? Math.max(1, Math.min(100, Math.round(parsedLimit)))
+          : 30;
+        const parsedOffset = Number(req.query.offset);
+        const offset = Number.isFinite(parsedOffset) ? Math.max(0, Math.round(parsedOffset)) : 0;
+        const includeEmpty = req.query.includeEmpty === '1' || req.query.includeEmpty === 'true';
+        const creators = await listTrackedCreators(userId, undefined, {
+          limit,
+          offset,
+          includeEmpty,
+        });
+        return res.json({
+          creators,
+          limit,
+          offset,
+          hasMore: creators.length === limit,
+        });
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
@@ -2779,11 +2795,24 @@ export function createReelsFeedRouter(routerOpts?: {
       if (!imgRes.ok) {
         return res.status(404).end();
       }
-      const buf = await readResponseBufferWithLimit(imgRes, MAX_IMAGE_BYTES);
-      if (!buf || buf.byteLength === 0) {
+      const rawContentType = (imgRes.headers.get('content-type') || '').toLowerCase();
+      if (rawContentType && !rawContentType.startsWith('image/')) {
         return res.status(404).end();
       }
-      res.setHeader('Content-Type', imgRes.headers.get('content-type') || 'image/jpeg');
+      const buf = await readResponseBufferWithLimit(imgRes, MAX_IMAGE_BYTES);
+      if (!buf || buf.byteLength < 256) {
+        return res.status(404).end();
+      }
+      const hasValidImageMagic =
+        (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) || // JPEG
+        (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) || // PNG
+        (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) || // RIFF/WEBP
+        (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) || // GIF
+        (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70); // AVIF/HEIC
+      if (!hasValidImageMagic) {
+        return res.status(404).end();
+      }
+      res.setHeader('Content-Type', rawContentType || 'image/jpeg');
       res.setHeader('Cache-Control', 'private, max-age=3600');
       return res.send(buf);
     } catch {

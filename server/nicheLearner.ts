@@ -7083,6 +7083,99 @@ export function createUserNicheLearningRouter(overrideClient?: SupabaseClient | 
     }
   });
 
+  const handleUserNicheLearningStatus = async (req: AuthRequest, res: Response) => {
+    try {
+      const actor = req.verifiedActor;
+      if (!actor || actor.kind !== 'supabase' || !actor.uid) {
+        return res.json({
+          ok: true,
+          status: 'idle',
+          authenticated: false,
+          summary: {
+            activeRunningJobs: 0,
+            totalJobs: 0,
+            completedJobs: 0,
+          },
+          jobs: [],
+        });
+      }
+
+      const supabase = getServiceSupabase(overrideClient);
+      if (!supabase) {
+        return res.json({
+          ok: true,
+          status: 'idle',
+          authenticated: true,
+          supabaseConfigured: false,
+          summary: {
+            activeRunningJobs: 0,
+            totalJobs: 0,
+            completedJobs: 0,
+          },
+          jobs: [],
+        });
+      }
+
+      const profileId =
+        typeof req.query.profileId === 'string' && req.query.profileId.trim()
+          ? req.query.profileId.trim().slice(0, 120)
+          : '';
+
+      let query = supabase
+        .from('niche_learning_jobs')
+        .select('*')
+        .eq('user_id', actor.uid)
+        .order('created_at', { ascending: false })
+        .limit(25);
+
+      if (profileId) {
+        query = query.eq('profile_id', profileId);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        console.warn('[nicheLearner] GET /api/niche-learning/status query error:', error.message);
+        return res.status(500).json({ ok: false, error: 'Could not load niche learning status.' });
+      }
+
+      const jobs = ((data || []) as Record<string, unknown>[])
+        .map((row) => normalizeJobForClient(row))
+        .filter(Boolean) as NicheLearningJobRow[];
+
+      const activeRunningJobs = jobs.filter(
+        (j) => j.status === 'running' || j.status === 'queued'
+      ).length;
+      const completedJobs = jobs.filter((j) => j.status === 'completed').length;
+      const status =
+        activeRunningJobs > 0
+          ? 'running'
+          : completedJobs > 0
+            ? 'completed'
+            : jobs.length > 0
+              ? jobs[0].status
+              : 'idle';
+
+      return res.json({
+        ok: true,
+        status,
+        authenticated: true,
+        supabaseConfigured: true,
+        summary: {
+          activeRunningJobs,
+          totalJobs: jobs.length,
+          completedJobs,
+        },
+        jobs,
+      });
+    } catch (err) {
+      console.warn('[nicheLearner] /api/niche-learning/status error:', err);
+      return res.status(500).json({ ok: false, error: 'Could not load niche learning status.' });
+    }
+  };
+
+  router.get('/status', requireVerifiedUserOrGuest, handleUserNicheLearningStatus);
+  router.get('/jobs', requireVerifiedUserOrGuest, handleUserNicheLearningStatus);
+
   return router;
 }
 

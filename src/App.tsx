@@ -95,10 +95,13 @@ import {
   type PersistedQuickStorySequence,
 } from './utils/agentWorkspaceSnapshot';
 import {
+  dispatchAgentUiCommand,
   emitEcosystemEvent,
   getLinkedAssets,
   linkAssetToAgent,
   resetEcosystemBusState,
+  subscribeAgentUiCommand,
+  subscribeEcosystemEvent,
   switchLinkedAssetsScope,
   unlinkAssetFromAgent,
   updateLiveWorkspaceState,
@@ -2399,14 +2402,6 @@ export default function App() {
   }, [aiBoards, activeAiBoardId, selectedBoardNodeIds]);
 
   // Nervous System: publish live workspace state snapshot (0ms, 0 tokens)
-  useEffect(() => {
-    updateLiveWorkspaceState({
-      activePage: activeTab,
-      activeScriptId: activeScriptId || null,
-      selectedBoardCardIds: selectedBoardNodeIds,
-    });
-  }, [activeTab, activeScriptId, selectedBoardNodeIds]);
-
   // Global Unified YouTuMax AI Agent + Advanced/Developer Mode (OFF by default)
   const [mrCopilotOpen, setMrCopilotOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
@@ -2586,6 +2581,138 @@ export default function App() {
       viralPatternMode: activePersonalization.aiWorkspace.viralPatternMode || 'respect_debate',
     });
   }, [activeCreatorProfileRecord?.id, activePersonalization.aiWorkspace.viralPatternMode]);
+
+  useEffect(() => {
+    const resolvedProfileId =
+      creatorProfilesRef.current?.activeProfileId || activeCreatorProfileRecord?.id || 'default';
+    updateLiveWorkspaceState({
+      activePage: activeTab,
+      activeProfileId: resolvedProfileId,
+      activeScriptId: activeScriptId || null,
+      selectedBoardCardIds: selectedBoardNodeIds,
+    });
+  }, [activeTab, activeScriptId, selectedBoardNodeIds, activeCreatorProfileRecord?.id]);
+
+  // Live Four-Hands EcosystemBus: merge server-written scripts guarded by updatedAt so autosave never clobbers Agent writes
+  useEffect(() => {
+    return subscribeEcosystemEvent('scripts:updated', (payload) => {
+      const incoming = payload.scriptRecord as Record<string, any> | undefined;
+      if (!incoming || !incoming.id) return;
+      const incomingId = String(incoming.id);
+      const incomingUpdatedMs = Date.parse(String(payload.updatedAt || incoming.updatedAt || '')) || Date.now();
+      setSavedScripts((prev) => {
+        const idx = prev.findIndex((s) => s.id === incomingId);
+        if (idx >= 0) {
+          const existing = prev[idx];
+          const existingUpdatedMs = Date.parse(String((existing as any).updatedAt || '')) || 0;
+          if (existingUpdatedMs > incomingUpdatedMs) {
+            return prev;
+          }
+          const next = [...prev];
+          next[idx] = { ...existing, ...incoming } as ScriptBlueprint;
+          return next;
+        }
+        return [incoming as ScriptBlueprint, ...prev];
+      });
+    });
+  }, []);
+
+  // Hand 2 Live UI Pilot: execute AgentUiCommand live without page reload
+  useEffect(() => {
+    return subscribeAgentUiCommand((cmd) => {
+      if (cmd.command === 'navigate') {
+        const target = cmd.targetView;
+        if (target === 'videoradar') {
+          handleSelectWorkspaceSubTab('discover', 'videoradar');
+        } else if (target === 'sounds') {
+          handleOpenSfxVault();
+        } else if (target === 'vault') {
+          handleSelectWorkspaceSection('vault');
+        } else if (target === 'calendar') {
+          handleSelectWorkspaceSection('pipeline');
+        } else if (target === 'aiboard') {
+          navigateTab('aiboard');
+        } else if (target === 'studio') {
+          if (cmd.entityId) {
+            setActiveScriptId(cmd.entityId);
+          }
+          if (cmd.studioMode === 'filming') {
+            const targetScriptId = cmd.entityId || activeScriptId || savedScripts[0]?.id || null;
+            if (targetScriptId) setFilmingScriptId(targetScriptId);
+            setStudioViewMode('editor');
+            navigateTab('studio', { studioScreen: 'editor' });
+          } else if (cmd.studioMode === 'pipeline') {
+            setStudioViewMode('pipeline');
+            navigateTab('studio', { studioMode: 'pipeline' });
+          } else {
+            setStudioViewMode('editor');
+            navigateTab('studio', { studioScreen: 'editor' });
+          }
+        } else {
+          navigateTab('home');
+        }
+        return;
+      }
+
+      if (cmd.command === 'radar_set_filters') {
+        const alreadyOnRadar =
+          activeSection === 'discover' && activeSubTabs.discover === 'videoradar';
+        if (!alreadyOnRadar) {
+          handleSelectWorkspaceSubTab('discover', 'videoradar');
+          // Re-dispatch once ReelsResearchFeedView mounts so filter state applies cleanly
+          window.setTimeout(() => {
+            dispatchAgentUiCommand(cmd);
+          }, 180);
+        }
+        return;
+      }
+
+      if (cmd.command === 'open_entity') {
+        if (cmd.entityType === 'script') {
+          setActiveScriptId(cmd.entityId);
+          setStudioViewMode('editor');
+          navigateTab('studio', { studioScreen: 'editor' });
+        } else if (cmd.entityType === 'board_card') {
+          navigateTab('aiboard');
+          setBoardFocusNodeRequest({ nodeId: cmd.entityId, id: Date.now() });
+        } else if (cmd.entityType === 'sfx_cue') {
+          handleOpenSfxVault();
+        } else if (cmd.entityType === 'reel') {
+          handleSelectWorkspaceSubTab('discover', 'videoradar');
+        }
+        return;
+      }
+
+      if (cmd.command === 'highlight_element') {
+        const rawSel = String(cmd.selector || '').trim();
+        if (!rawSel) return;
+        const safeEsc = rawSel.replace(/"/g, '\\"');
+        const el =
+          document.querySelector(`[data-entity-id="${safeEsc}"]`) ||
+          document.querySelector(`[data-testid="${safeEsc}"]`) ||
+          document.querySelector(`[data-testid="board-card-${safeEsc}"]`);
+        if (el instanceof HTMLElement) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-2', 'ring-[#E89D3C]', 'transition-all');
+          window.setTimeout(() => {
+            el.classList.remove('ring-2', 'ring-[#E89D3C]');
+          }, cmd.durationMs || 2600);
+        }
+        if (cmd.label) {
+          showBoardImportToast(cmd.label);
+        }
+      }
+    });
+  }, [
+    activeSection,
+    activeSubTabs.discover,
+    activeScriptId,
+    savedScripts,
+    handleSelectWorkspaceSection,
+    handleSelectWorkspaceSubTab,
+    handleOpenSfxVault,
+    showBoardImportToast,
+  ]);
 
   const enqueueBackgroundNicheLearning = useCallback(
     (record: CreatorProfileRecord | null | undefined, profileOverride?: CreatorProfile | null) => {
@@ -13422,6 +13549,7 @@ export default function App() {
           onEmailSignIn={handleEmailSignIn}
           onEmailRegister={handleEmailRegister}
           onResetPassword={handleResetPassword}
+          onEnterGuestMode={handleEnterGuestMode}
           onAuthSuccess={exitLandingPreviewToWorkspace}
         />
       </Suspense>
@@ -14680,12 +14808,47 @@ export default function App() {
         {activeSection === 'discover' && activeSubTabs.discover === 'sounds' && (
           <div key={`discover-sounds-${discoverSoundsMode}`} className="animate-view-enter">
             {discoverTopStrip}
+            <div
+              data-testid="sounds-subnav-bar"
+              className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3"
+            >
+              <div
+                role="tablist"
+                aria-label="Sounds tools"
+                className="inline-flex items-center p-1 rounded-xl bg-[#111419] border border-white/[0.08] gap-1 max-w-full overflow-x-auto scrollbar-none"
+              >
+                {(
+                  [
+                    { id: 'library', label: 'Music' },
+                    { id: 'sfx-vault', label: 'SFX Vault' },
+                    { id: 'sound-lab', label: 'AI Sound Lab' },
+                  ] as const
+                ).map((tab) => {
+                  const isActive = discoverSoundsMode === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      data-testid={`sounds-subnav-${tab.id}`}
+                      onClick={() => setDiscoverSoundsMode(tab.id)}
+                      className={`min-h-[34px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#F59E0B] text-[#0B0D10]'
+                          : 'text-[#A1A1AA] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             {discoverSoundsMode === 'library' ? (
               <SoundsLibraryView
                 mode="library"
                 creatorProfile={creatorProfile}
-                onOpenSoundLab={() => setDiscoverSoundsMode('sound-lab')}
-                onOpenSfxVault={() => setDiscoverSoundsMode('sfx-vault')}
                 onSelectReel={(reel) => setPlayingJumpReel(reel)}
                 onAdaptSoundInStudio={handleAdaptSoundInStudio}
                 preferredAudioFormat={activePersonalization.gearFormat.defaultAudioFormat}
@@ -14695,23 +14858,12 @@ export default function App() {
                 onBackToSoundsLibrary={() => setDiscoverSoundsMode('library')}
               />
             ) : (
-              <div>
-                <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => setDiscoverSoundsMode('library')}
-                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-amber-500/40 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
-                  >
-                    ← Back to Sounds Library
-                  </button>
-                </div>
-                <SoundLabView
-                  savedScripts={savedScripts}
-                  tracks={musicTracks}
-                  onTrackGenerated={handleTrackGenerated}
-                  preferredAudioFormat={activePersonalization.gearFormat.defaultAudioFormat}
-                />
-              </div>
+              <SoundLabView
+                savedScripts={savedScripts}
+                tracks={musicTracks}
+                onTrackGenerated={handleTrackGenerated}
+                preferredAudioFormat={activePersonalization.gearFormat.defaultAudioFormat}
+              />
             )}
           </div>
         )}

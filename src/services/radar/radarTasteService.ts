@@ -226,7 +226,35 @@ function resolveDurationBucket(reel: ReelTasteMetadataInput): RadarDurationBucke
   return null;
 }
 
+const TASTE_BEAUTY_NAIL_CONTEXT_RE =
+  /\b(nail\s*tech|nails|manicure|pedicure|acrylics?|biab|gel[\s-]?x|gel\s+polish|builder\s+gel|cuticle|press[\s-]?on\s+nails|nail\s+prep|lash\s*tech|eyelash|brow\s+lamination|balayage|hair\s+salon|hairstylist|makeup\s+tutorial|sephora|skincare\s+routine|esthetician|crochet|knitting)\b/i;
+
+const TASTE_STRONG_FITNESS_ANCHOR_RE =
+  /\b(gym|workout|barbell|dumbbell|deadlift|squat|bench\s*press|hypertrophy|glutes|calisthenics|cardio|protein|macros|creatine|bodybuilding|powerlifting|crossfit|kettlebell|pilates|yoga|weightlifting)\b/i;
+
+const TASTE_BEAUTY_HOMONYM_STOPWORDS = new Set([
+  'lifting',
+  'lift',
+  'prep',
+  'cut',
+  'tone',
+  'pump',
+  'set',
+  'sets',
+  'retention',
+  'fitness',
+  'gym',
+  'workout',
+]);
+
+function isBeautyNailNonFitnessText(text: string): boolean {
+  return TASTE_BEAUTY_NAIL_CONTEXT_RE.test(text) && !TASTE_STRONG_FITNESS_ANCHOR_RE.test(text);
+}
+
 function extractMeaningfulKeywords(titleRaw?: string | null, captionRaw?: string | null): string[] {
+  const combinedRaw = `${String(titleRaw || '')} ${String(captionRaw || '')}`;
+  const suppressFitnessHomonyms = isBeautyNailNonFitnessText(combinedRaw);
+
   const cleanText = (input: string): string[] => {
     const noUrls = input.replace(/https?:\/\/\S+|www\.\S+/gi, ' ');
     const noMentions = noUrls.replace(/@[A-Za-z0-9_.]+/g, ' ');
@@ -239,6 +267,7 @@ function extractMeaningfulKeywords(titleRaw?: string | null, captionRaw?: string
       if (token.length < 3 || token.length > 28) continue;
       if (/^\d+$/.test(token)) continue;
       if (KEYWORD_STOPWORDS.has(token)) continue;
+      if (suppressFitnessHomonyms && TASTE_BEAUTY_HOMONYM_STOPWORDS.has(token)) continue;
       tokens.push(token);
     }
     return tokens;
@@ -279,6 +308,9 @@ function extractMeaningfulKeywords(titleRaw?: string | null, captionRaw?: string
 }
 
 function extractNormalizedClusters(reel: ReelTasteMetadataInput): string[] {
+  const combinedRaw = `${String(reel.title || '')} ${String(reel.caption || '')} ${String(reel.creator_handle ?? reel.creatorHandle ?? '')}`;
+  const suppressFitnessClusters = isBeautyNailNonFitnessText(combinedRaw);
+
   const sources: unknown[] = [
     ...(Array.isArray(reel.niche_clusters) ? reel.niche_clusters : []),
     ...(Array.isArray(reel.niche_tags) ? reel.niche_tags : []),
@@ -306,6 +338,9 @@ function extractNormalizedClusters(reel: ReelTasteMetadataInput): string[] {
       continue;
     }
     if (KEYWORD_STOPWORDS.has(cleaned)) continue;
+    if (suppressFitnessClusters && /\b(fitness|gym|workout|weightlifting|lifting|bodybuilding|strength)\b/i.test(cleaned)) {
+      continue;
+    }
     if (seen.has(cleaned)) continue;
     seen.add(cleaned);
     out.push(cleaned);

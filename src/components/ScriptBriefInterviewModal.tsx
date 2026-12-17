@@ -705,6 +705,19 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const isCustomGoalVisible =
     showCustomGoalInput || isCustomBriefOptionValue(goalAnswer, goalPresets);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isGenerating && !hookBankOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isGenerating, hookBankOpen, onClose]);
+
   if (!isOpen) return null;
 
   const generateProgressLabel =
@@ -783,7 +796,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
                 <button
                   type="button"
-                  aria-label="Close creative brief modal"
+                  aria-label="Close"
                   data-testid="script-brief-close-btn"
                   disabled={isGenerating}
                   onClick={onClose}

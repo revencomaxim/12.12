@@ -1758,7 +1758,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 }
                 className="inline-flex items-center justify-center gap-1.5 w-full px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>+ Guided Script</span>
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Guided Script</span>
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -2016,7 +2017,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                         ? 'No favorite scripts yet. Tap the star icon on any script you love to pin it here.'
                         : 'No favorite scripts match this filter.'
                       : activeScripts.length === 0
-                        ? 'All scripts are archived! Create a new draft above or restore one from Archive.'
+                        ? archivedScripts.length === 0
+                          ? 'No scripts yet — create your first script or adapt one from VideoRadar.'
+                          : 'All scripts are archived! Create a new draft above or restore one from Archive.'
                         : `No active scripts match "${librarySearch || getStageMeta(stageFilter as ProductionStage).label}".`}
                 </p>
               ) : (
@@ -2177,7 +2180,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   className="hidden md:inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>+ Guided Script</span>
+                  <span>Guided Script</span>
                 </button>
                 <button
                   type="button"

@@ -300,12 +300,23 @@ export function useLinkedAgentAssets(): LinkedAgentAsset[] {
  * Live Workspace State Snapshot (0ms, 0 tokens) + Domain Refresh Event Bus
  * ========================================================================== */
 
+export interface LiveRadarFilterSnapshot {
+  scope?: string;
+  minViews?: string | number;
+  videoFormat?: string;
+  sortOrder?: string;
+}
+
 export interface LiveWorkspaceStateSnapshot {
   activePage: string;
+  activeProfileId?: string | null;
   activeReelShortcode: string | null;
   selectedBoardCardIds: string[];
   activeScriptId: string | null;
   activeTimelineTab: string | null;
+  radarFilters?: LiveRadarFilterSnapshot | null;
+  visibleReelShortcodes?: string[];
+  activeSfxCategory?: string | null;
   recentActions: string[];
 }
 
@@ -313,38 +324,63 @@ export type EcosystemDomainEvent =
   | 'board:updated'
   | 'timeline:updated'
   | 'scripts:updated'
-  | 'vault:updated';
+  | 'vault:updated'
+  | 'radar:updated'
+  | 'channels:updated'
+  | 'image_notes:updated'
+  | 'sfx:updated';
 
 export interface EcosystemDomainEventPayload {
   event: EcosystemDomainEvent;
   source?: string;
+  toolName?: string;
+  profileId?: string;
   tabName?: string;
   groupName?: string;
   itemId?: string;
   shortcode?: string;
   scriptId?: string;
+  scriptRecord?: Record<string, unknown>;
+  updatedAt?: string;
+  sfxCueIds?: string[];
+  highlightIds?: string[];
   timestamp: number;
 }
 
+export type AgentUiCommand =
+  | {
+      command: 'navigate';
+      targetView: 'home' | 'aiboard' | 'videoradar' | 'studio' | 'vault' | 'sounds' | 'calendar';
+      studioMode?: 'editor' | 'pipeline' | 'filming';
+      entityId?: string;
+    }
+  | {
+      command: 'radar_set_filters';
+      scope?: string;
+      minViews?: string | number;
+      videoFormat?: string;
+      sortOrder?: string;
+      autoFetch?: boolean;
+    }
+  | {
+      command: 'open_entity';
+      entityType: 'reel' | 'script' | 'board_card' | 'sfx_cue' | 'image_note';
+      entityId: string;
+    }
+  | {
+      command: 'highlight_element';
+      selector: string;
+      label?: string;
+      durationMs?: number;
+    };
+
 export interface AgentActionReceiptItem {
   id: string;
-  toolName?:
-    | 'inspect_reel'
-    | 'fetch_workspace_asset'
-    | 'pin_to_board'
-    | 'add_to_timeline'
-    | 'write_to_script_studio'
-    | 'search_videoradar';
-  tool?:
-    | 'inspect_reel'
-    | 'fetch_workspace_asset'
-    | 'pin_to_board'
-    | 'add_to_timeline'
-    | 'write_to_script_studio'
-    | 'search_videoradar';
+  toolName?: string;
+  tool?: string;
   label: string;
   detail?: string;
-  targetView?: 'aiboard' | 'home' | 'studio' | 'radar' | 'vault';
+  targetView?: 'aiboard' | 'home' | 'studio' | 'radar' | 'vault' | 'sound' | 'notes';
   tabName?: string;
   groupName?: string;
   itemId?: string;
@@ -361,7 +397,7 @@ export interface AgentActionReceiptItem {
   domainEvent?: EcosystemDomainEvent | null;
   scriptBlueprint?: { id?: string; [key: string]: unknown };
   destination?: {
-    page: 'aiboard' | 'home' | 'studio' | 'radar' | 'vault';
+    page: 'aiboard' | 'home' | 'studio' | 'radar' | 'vault' | 'sound' | 'notes';
     tabName?: string;
     groupName?: string;
     itemId?: string;
@@ -369,6 +405,13 @@ export interface AgentActionReceiptItem {
     scriptId?: string;
   };
   cached?: boolean;
+  undoMeta?: {
+    toolName: string;
+    entityType: 'board_item' | 'timeline_item' | 'script' | 'vault_reel' | 'channel' | 'image_note';
+    action: 'created' | 'updated' | 'deleted';
+    entityId: string;
+    previousData?: Record<string, unknown> | null;
+  };
   payload?: Record<string, unknown>;
 }
 
@@ -376,10 +419,14 @@ const MAX_RECENT_WORKSPACE_ACTIONS = 5;
 
 let liveWorkspaceStateSnapshot: LiveWorkspaceStateSnapshot = {
   activePage: 'aiboard',
+  activeProfileId: 'profile-primary',
   activeReelShortcode: null,
   selectedBoardCardIds: [],
   activeScriptId: null,
   activeTimelineTab: 'Upcoming',
+  radarFilters: null,
+  visibleReelShortcodes: [],
+  activeSfxCategory: null,
   recentActions: [],
 };
 
@@ -388,6 +435,7 @@ const domainEventListeners = new Map<
   EcosystemDomainEvent,
   Set<(payload: EcosystemDomainEventPayload) => void>
 >();
+const uiCommandListeners = new Set<(command: AgentUiCommand) => void>();
 
 function emitLiveStateChanged() {
   for (const listener of liveStateListeners) {
@@ -407,6 +455,20 @@ function areStringArraysEqual(a: string[], b: string[]): boolean {
   return true;
 }
 
+function areRadarFiltersEqual(
+  a?: LiveRadarFilterSnapshot | null,
+  b?: LiveRadarFilterSnapshot | null
+): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return (
+    a.scope === b.scope &&
+    String(a.minViews ?? '') === String(b.minViews ?? '') &&
+    a.videoFormat === b.videoFormat &&
+    a.sortOrder === b.sortOrder
+  );
+}
+
 export function getLiveWorkspaceState(): LiveWorkspaceStateSnapshot {
   return liveWorkspaceStateSnapshot;
 }
@@ -419,6 +481,12 @@ export function updateLiveWorkspaceState(
     typeof patch.activePage === 'string' && patch.activePage.trim()
       ? patch.activePage.trim().slice(0, 64)
       : prev.activePage;
+  const nextProfileId =
+    patch.activeProfileId === undefined
+      ? prev.activeProfileId ?? null
+      : patch.activeProfileId
+        ? String(patch.activeProfileId).trim().slice(0, 80)
+        : null;
   const nextReelShortcode =
     patch.activeReelShortcode === undefined
       ? prev.activeReelShortcode
@@ -447,6 +515,41 @@ export function updateLiveWorkspaceState(
       : patch.activeTimelineTab
         ? String(patch.activeTimelineTab).trim().slice(0, 60)
         : null;
+  const nextRadarFilters: LiveRadarFilterSnapshot | null =
+    patch.radarFilters === undefined
+      ? prev.radarFilters ?? null
+      : patch.radarFilters
+        ? {
+            ...(patch.radarFilters.scope !== undefined
+              ? { scope: String(patch.radarFilters.scope).trim().slice(0, 40) }
+              : {}),
+            ...(patch.radarFilters.minViews !== undefined
+              ? { minViews: patch.radarFilters.minViews }
+              : {}),
+            ...(patch.radarFilters.videoFormat !== undefined
+              ? { videoFormat: String(patch.radarFilters.videoFormat).trim().slice(0, 60) }
+              : {}),
+            ...(patch.radarFilters.sortOrder !== undefined
+              ? { sortOrder: String(patch.radarFilters.sortOrder).trim().slice(0, 40) }
+              : {}),
+          }
+        : null;
+  const nextVisibleReels =
+    patch.visibleReelShortcodes === undefined
+      ? prev.visibleReelShortcodes ?? []
+      : Array.from(
+          new Set(
+            patch.visibleReelShortcodes
+              .map((code) => String(code || '').trim().slice(0, 64))
+              .filter(Boolean)
+          )
+        ).slice(0, 5);
+  const nextActiveSfxCategory =
+    patch.activeSfxCategory === undefined
+      ? prev.activeSfxCategory ?? null
+      : patch.activeSfxCategory
+        ? String(patch.activeSfxCategory).trim().slice(0, 60)
+        : null;
   const nextRecentActions =
     patch.recentActions === undefined
       ? prev.recentActions
@@ -457,9 +560,13 @@ export function updateLiveWorkspaceState(
 
   if (
     nextActivePage === prev.activePage &&
+    nextProfileId === (prev.activeProfileId ?? null) &&
     nextReelShortcode === prev.activeReelShortcode &&
     nextActiveScriptId === prev.activeScriptId &&
     nextActiveTimelineTab === prev.activeTimelineTab &&
+    nextActiveSfxCategory === (prev.activeSfxCategory ?? null) &&
+    areRadarFiltersEqual(nextRadarFilters, prev.radarFilters) &&
+    areStringArraysEqual(nextVisibleReels, prev.visibleReelShortcodes ?? []) &&
     areStringArraysEqual(nextSelectedIds, prev.selectedBoardCardIds) &&
     areStringArraysEqual(nextRecentActions, prev.recentActions)
   ) {
@@ -468,10 +575,14 @@ export function updateLiveWorkspaceState(
 
   liveWorkspaceStateSnapshot = {
     activePage: nextActivePage,
+    activeProfileId: nextProfileId,
     activeReelShortcode: nextReelShortcode,
     selectedBoardCardIds: nextSelectedIds,
     activeScriptId: nextActiveScriptId,
     activeTimelineTab: nextActiveTimelineTab,
+    radarFilters: nextRadarFilters,
+    visibleReelShortcodes: nextVisibleReels,
+    activeSfxCategory: nextActiveSfxCategory,
     recentActions: nextRecentActions,
   };
   emitLiveStateChanged();
@@ -537,12 +648,29 @@ export function subscribeEcosystemEvent(
   };
 }
 
+export function dispatchAgentUiCommand(command: AgentUiCommand): void {
+  if (!command || typeof command !== 'object' || !('command' in command)) return;
+  for (const listener of uiCommandListeners) {
+    try {
+      listener(command);
+    } catch {
+      // Ignore subscriber errors
+    }
+  }
+}
+
+export function subscribeAgentUiCommand(
+  listener: (command: AgentUiCommand) => void
+): () => void {
+  uiCommandListeners.add(listener);
+  return () => {
+    uiCommandListeners.delete(listener);
+  };
+}
+
 export function emitActionsExecutedEvents(actions: AgentActionReceiptItem[]): void {
   if (!Array.isArray(actions) || actions.length === 0) return;
-  let emittedBoard = false;
-  let emittedTimeline = false;
-  let emittedScripts = false;
-  let emittedVault = false;
+  const emitted = new Set<EcosystemDomainEvent>();
 
   for (const action of actions) {
     if (!action || typeof action !== 'object') continue;
@@ -557,42 +685,42 @@ export function emitActionsExecutedEvents(actions: AgentActionReceiptItem[]): vo
     const shortcode = action.shortcode || action.destination?.shortcode;
     const scriptId = action.scriptBlueprint?.id || action.destination?.scriptId || itemId;
 
-    if ((domainEvent === 'board:updated' || tool === 'pin_to_board') && !emittedBoard) {
-      emittedBoard = true;
-      emitEcosystemEvent('board:updated', {
-        source: 'ai_agent_brain',
-        groupName,
-        itemId,
-        shortcode,
-      });
-    } else if (
-      (domainEvent === 'timeline:updated' || tool === 'add_to_timeline') &&
-      !emittedTimeline
-    ) {
-      emittedTimeline = true;
-      emitEcosystemEvent('timeline:updated', {
-        source: 'ai_agent_brain',
-        tabName,
-        itemId,
-        shortcode,
-      });
-    } else if (
-      (domainEvent === 'scripts:updated' || tool === 'write_to_script_studio') &&
-      !emittedScripts
-    ) {
-      emittedScripts = true;
-      emitEcosystemEvent('scripts:updated', {
-        source: 'ai_agent_brain',
-        scriptId,
-      });
-    } else if (domainEvent === 'vault:updated' && !emittedVault) {
-      emittedVault = true;
-      emitEcosystemEvent('vault:updated', {
-        source: 'ai_agent_brain',
-        itemId,
-        shortcode,
-      });
-    }
+    const targetEvent: EcosystemDomainEvent | null =
+      domainEvent ||
+      (tool === 'pin_to_board' || tool === 'board_manage'
+        ? 'board:updated'
+        : tool === 'add_to_timeline' || tool === 'timeline_manage'
+          ? 'timeline:updated'
+          : tool === 'write_to_script_studio' ||
+              tool === 'studio_workspace_manage' ||
+              tool === 'studio_multiformat_draft'
+            ? 'scripts:updated'
+            : tool === 'vault_manage'
+              ? 'vault:updated'
+              : tool === 'radar_taste_calibrate'
+                ? 'radar:updated'
+                : tool === 'channels_manage'
+                  ? 'channels:updated'
+                  : tool === 'image_notes_manage'
+                    ? 'image_notes:updated'
+                    : tool === 'sfx_match_and_search'
+                      ? 'sfx:updated'
+                      : null);
+
+    if (!targetEvent || emitted.has(targetEvent)) continue;
+    emitted.add(targetEvent);
+
+    emitEcosystemEvent(targetEvent, {
+      source: 'ai_agent_brain',
+      tabName,
+      groupName,
+      itemId,
+      shortcode,
+      scriptId,
+      ...(action.scriptBlueprint ? { scriptRecord: action.scriptBlueprint } : {}),
+      ...(itemId && targetEvent === 'board:updated' ? { highlightIds: [itemId] } : {}),
+    });
   }
 }
+
 

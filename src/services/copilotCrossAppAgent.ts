@@ -125,11 +125,14 @@ export interface CopilotStructuredMutation {
     cardKind?: 'note' | 'link' | 'output';
   };
   filmingModePayload?: {
-    source: 'blueprint' | 'script';
+    source?: 'blueprint' | 'script';
     sourceId?: string;
-    sourceTitle: string;
-    orderMode: 'chronological' | 'setup-grouped';
-    shotCount: number;
+    sourceTitle?: string;
+    scriptId?: string;
+    title?: string;
+    orderMode?: 'chronological' | 'setup-grouped';
+    shotCount?: number;
+    shots?: Array<Record<string, unknown>>;
   };
   creatorMemoryPayload?: {
     store: CreatorMemoryStore;
@@ -137,7 +140,7 @@ export interface CopilotStructuredMutation {
     category: CreatorMemoryCategory;
     replacedConflicts: string[];
   };
-  assetLink: {
+  assetLink?: {
     kind:
       | 'script'
       | 'carousel'
@@ -1849,7 +1852,7 @@ export async function executeCrossAppCopilotTurn(
       finalReplyText = `### Confirmation Required\n* **Action Paused:** Please confirm or cancel **${pendingConfirmations[0].title}** using the card below.`;
     } else if (mutations.length > 0) {
       finalReplyText = `### Completed ${mutations.length} Studio Action${mutations.length === 1 ? '' : 's'}\n${mutations
-        .map((m) => `* **${m.assetLink.label}**`)
+        .map((m) => `* **${m.assetLink?.label || m.title}**`)
         .join('\n')}`;
     } else if (legacyActions.length > 0) {
       finalReplyText = `Done — executed ${legacyActions.length} workspace action${legacyActions.length === 1 ? '' : 's'}: ${legacyActions

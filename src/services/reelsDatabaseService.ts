@@ -8330,10 +8330,10 @@ export async function queryReelsFeed(
     }
 
     if (effectiveTab === 'vault') {
-      if (vaultShortcodes.length > 0 && !useLegacyVaultCol) {
+      if (vaultShortcodes.length > 0) {
         q = q.in('shortcode', vaultShortcodes);
-      } else if (useLegacyVaultCol) {
-        q = q.eq('vault_saved', true);
+      } else {
+        q = q.in('shortcode', ['__none__']);
       }
     }
 
@@ -8392,7 +8392,8 @@ export async function queryReelsFeed(
     return q;
   };
 
-  const useLegacyVaultFallback = effectiveTab === 'vault' && vaultShortcodes.length === 0;
+  // Strict per-user Vault isolation: NEVER fall back to global_reels.vault_saved = true
+  const useLegacyVaultFallback = false;
 
   // Parallelize niche_sync_log (single .in query), global_creators, and global_reels in ONE round-trip
   const feedBatchDbStart = performance.now();
@@ -8483,45 +8484,35 @@ export async function queryReelsFeed(
   }
 
   if (isVaultEmptyCheck) {
-    // Fall back gracefully to legacy `vault_saved = true` column if user_vault_reels is empty/unprovisioned
-    const vaultDbStart = performance.now();
-    const { data: legacyVaultData, error: legacyErr } = await supabase
-      .from('global_reels')
-      .select('*')
-      .eq('vault_saved', true)
-      .order('updated_at', { ascending: false, nullsFirst: false })
-      .limit(limit);
-    dbMs += performance.now() - vaultDbStart;
-    if (legacyErr || !legacyVaultData || legacyVaultData.length === 0) {
-      const totalMs = Math.round(performance.now() - feedStartPerf);
-      return {
-        reels: [],
-        totalMatchingCount: 0,
-        total_matching: 0,
-        offset,
-        hasMoreInDb: false,
-        has_more_local: false,
-        nextOffset: 0,
-        unseen_remaining: 0,
-        creators,
-        trackedHandles: userTrackedHandles,
-        backgroundRefreshedShortcodes: [],
-        backgroundRepairedThumbShortcodes: [],
-        timings: {
-          cacheMs: totalMs,
-          searchMs: 0,
-          filterMs: 0,
-          enrichMs: 0,
-          scrapeMs: 0,
-          classifyMs: 0,
-          dbMs: Math.round(dbMs),
-          totalMs,
-          mode: 'cache_instant',
-          wavesRun: 0,
-          parallelCalls: 0,
-        },
-      };
-    }
+    // Strict per-user isolation: a user/guest with 0 saved vault reels MUST ALWAYS receive []
+    const totalMs = Math.round(performance.now() - feedStartPerf);
+    return {
+      reels: [],
+      totalMatchingCount: 0,
+      total_matching: 0,
+      offset,
+      hasMoreInDb: false,
+      has_more_local: false,
+      nextOffset: 0,
+      unseen_remaining: 0,
+      creators,
+      trackedHandles: userTrackedHandles,
+      backgroundRefreshedShortcodes: [],
+      backgroundRepairedThumbShortcodes: [],
+      timings: {
+        cacheMs: totalMs,
+        searchMs: 0,
+        filterMs: 0,
+        enrichMs: 0,
+        scrapeMs: 0,
+        classifyMs: 0,
+        dbMs: Math.round(dbMs),
+        totalMs,
+        mode: 'cache_instant',
+        wavesRun: 0,
+        parallelCalls: 0,
+      },
+    };
   }
 
   let reelsData: unknown[] | null = null;
@@ -8878,9 +8869,19 @@ export async function queryReelsFeed(
     }
   }
 
+  // Trim heavy detail-only fields (transcript, full ai_breakdown) on Vault list cards to keep payloads lean
+  const responseReels =
+    effectiveTab === 'vault'
+      ? pagedReels.map((r) => ({
+          ...r,
+          transcript: null,
+          ai_breakdown: null,
+        }))
+      : pagedReels;
+
   const totalFeedMs = Math.round(performance.now() - feedStartPerf);
   const responsePayload: QueryReelsFeedResult = {
-    reels: pagedReels,
+    reels: responseReels,
     totalMatchingCount,
     total_matching: totalMatchingCount,
     offset,
@@ -9006,29 +9007,64 @@ export async function getDashboardOutlierWinner(
   };
 }
 
+export interface ListTrackedCreatorsOptions {
+  limit?: number;
+  offset?: number;
+  includeEmpty?: boolean;
+}
+
 export async function listTrackedCreators(
   userId?: string | null,
-  deps?: ReelsServiceDependencies
+  deps?: ReelsServiceDependencies,
+  options?: ListTrackedCreatorsOptions
 ): Promise<GlobalCreatorRow[]> {
   const supabase = requireSupabase(deps);
+  const limit = Math.max(1, Math.min(100, Math.round(options?.limit ?? 30)));
+  const offset = Math.max(0, Math.round(options?.offset ?? 0));
+  const includeEmpty = Boolean(options?.includeEmpty);
+
   const [creatorsRes, trackedHandles] = await Promise.all([
     supabase
       .from('global_creators')
       .select('*')
       .order('last_synced_at', { ascending: false, nullsFirst: false })
-      .limit(100),
+      .limit(250),
     userId ? listUserTrackedHandles(userId, deps) : Promise.resolve([]),
   ]);
   if (creatorsRes.error) {
     throw new Error(`Failed to list tracked creators: ${creatorsRes.error.message}`);
   }
   const trackedSet = new Set(trackedHandles);
-  return ((creatorsRes.data || []) as GlobalCreatorRow[]).map((c) => ({
+  const mapped = ((creatorsRes.data || []) as GlobalCreatorRow[]).map((c) => ({
     ...c,
     display_name: c.display_name || c.full_name || c.handle,
     full_name: c.full_name || c.display_name || c.handle,
     is_tracked: trackedSet.has(c.handle.toLowerCase()),
   }));
+
+  const filtered = includeEmpty
+    ? mapped
+    : mapped.filter((c) => {
+        if (c.is_tracked) return true;
+        const raw = c as unknown as Record<string, unknown>;
+        const followers = Number(c.followers_count ?? raw.followers ?? 0);
+        const medianViews = Number(c.median_views ?? 0);
+        const avgViews = Number(raw.avg_views ?? 0);
+        const reelsCount = Number(raw.reels_count ?? 0);
+        return followers > 0 || medianViews > 0 || avgViews > 0 || reelsCount > 0;
+      });
+
+  // Sort explicitly tracked creators first, then by followers/recency
+  filtered.sort((a, b) => {
+    if (Boolean(a.is_tracked) !== Boolean(b.is_tracked)) {
+      return a.is_tracked ? -1 : 1;
+    }
+    const fa = Number(a.followers_count ?? (a as unknown as Record<string, unknown>).followers ?? 0);
+    const fb = Number(b.followers_count ?? (b as unknown as Record<string, unknown>).followers ?? 0);
+    return fb - fa;
+  });
+
+  return filtered.slice(offset, offset + limit);
 }
 
 export async function toggleReelVaultSaved(

@@ -1652,31 +1652,8 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
     ]
   );
 
-  // Quiet Page 2 preload right after Page 1 renders so the user's first scroll has zero wait
-  useEffect(() => {
-    if (mode !== 'library' || loading || pulling || debouncedQuery || sort === 'saved') return;
-    if (pageNumber !== 1 || visibleTracks.length === 0) return;
-    const preloadKey = `${sort}:${includeOriginalAudio ? '1' : '0'}:${visibleTracks[0]?.audio_id ?? ''}`;
-    if (pageTwoPreloadedKeyRef.current === preloadKey) return;
-    pageTwoPreloadedKeyRef.current = preloadKey;
-
-    const timer = window.setTimeout(() => {
-      if (isMountedRef.current && !isFetchingNextRef.current) {
-        void loadNextBatch({ ignoreCooldown: true });
-      }
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [
-    mode,
-    loading,
-    pulling,
-    debouncedQuery,
-    sort,
-    pageNumber,
-    includeOriginalAudio,
-    visibleTracks,
-    loadNextBatch,
-  ]);
+  // Page 2+ pagination is driven on demand by the passive 30% scroll-depth listener below
+  // (avoiding duplicate offset=0 + offset=20 requests on initial mount).
 
   // Passive RAF-throttled 30% scroll-depth predictive prefetch listener on [data-workspace-scroll-container="true"]
   useEffect(() => {
@@ -1816,26 +1793,7 @@ export const SoundsLibraryView: React.FC<SoundsLibraryViewProps> = ({
             </button>
           ) : null}
 
-          {mode === 'library' && onOpenSfxVault && (
-            <button
-              type="button"
-              onClick={onOpenSfxVault}
-              className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-300 cursor-pointer whitespace-nowrap transition-colors"
-            >
-              <Volume2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>SFX Vault</span>
-            </button>
-          )}
-          {mode === 'library' && onOpenSoundLab && (
-            <button
-              type="button"
-              onClick={onOpenSoundLab}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-lg border border-white/[0.08] bg-[#111419] hover:border-amber-500/40 text-xs font-medium text-[#F8FAFC] cursor-pointer whitespace-nowrap"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>AI Sound Lab</span>
-            </button>
-          )}
+
           {mode === 'saved' && onOpenDiscoverSounds && (
             <button
               type="button"

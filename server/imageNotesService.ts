@@ -961,7 +961,7 @@ export async function getImageNoteBinaryService(
 }
 
 function extractVerifiedUserId(req: AuthRequest): string {
-  return String(req.verifiedActor?.uid || req.user?.uid || '').trim();
+  return String(req.verifiedActor?.id || req.verifiedActor?.uid || req.user?.uid || '').trim();
 }
 
 export function createImageNotesRouter(deps: ImageNotesDeps = {}) {

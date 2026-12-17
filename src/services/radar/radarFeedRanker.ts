@@ -99,7 +99,46 @@ export interface StrictRadarFilterCriteria {
   formatFilter?: VideoRadarFormatFilter | string | null;
   postedWithinDays?: number;
   keyword?: string;
+  targetClusters?: string[];
   nowMs?: number;
+}
+
+const FITNESS_CLUSTER_RE =
+  /\b(fitness|gym|workout|strength|bodybuilding|weightlifting|powerlifting|hypertrophy|calisthenics|crossfit|athletic|personal\s+trainer|running|cardio|fat\s+loss|muscle)\b/i;
+
+const BEAUTY_NAIL_CLUSTER_RE =
+  /\b(beauty|nail|nails|manicure|pedicure|salon|makeup|skincare|hair|lash|brow|cosmetic|esthetician|crochet|knitting)\b/i;
+
+const OFF_DOMAIN_BEAUTY_NAIL_RE =
+  /\b(nail\s*tech|nails|manicure|pedicure|acrylics?|biab|gel[\s-]?x|gel\s+polish|builder\s+gel|cuticle|press[\s-]?on\s+nails|nail\s+prep|nail\s+lifting|gel\s+lifting|lash\s*tech|eyelash|lash\s+extensions|brow\s+lamination|microblading|balayage|hair\s+salon|hairstylist|wigs?\b|lip\s+gloss|eyeshadow|foundation\s+shade|makeup\s+tutorial|sephora|skincare\s+routine|esthetician|facial\s+massage|crochet|knitting)\b/i;
+
+const STRONG_FITNESS_ANCHOR_RE =
+  /\b(gym|workout|barbell|dumbbell|deadlift|squat|bench\s*press|hypertrophy|glutes|hamstrings|quads|biceps|triceps|calisthenics|cardio|marathon|treadmill|protein|macros|creatine|personal\s+trainer|physique|bodybuilding|powerlifting|crossfit|kettlebell|pull[\s-]?ups?|push[\s-]?ups?|pilates|yoga|mobility|fitness\s+coach|weightlifting)\b/i;
+
+/**
+ * Rejects homonym domain pollution (e.g. nail-tech "gel lifting" reels tagged under "lifting"
+ * matching a user's Fitness / Gym niche) unless genuine fitness anchors are also present.
+ */
+export function isDomainMismatchForClusters(
+  row: Pick<RadarScoutReelRow, 'title' | 'caption' | 'creator_handle' | 'niche_tags' | 'niche_clusters'>,
+  targetClusters?: string[] | null
+): boolean {
+  if (!Array.isArray(targetClusters) || targetClusters.length === 0) return false;
+  const clusterText = targetClusters.join(' ');
+  const isFitnessTarget =
+    FITNESS_CLUSTER_RE.test(clusterText) && !BEAUTY_NAIL_CLUSTER_RE.test(clusterText);
+  if (!isFitnessTarget) return false;
+
+  const haystack = [
+    row.title || '',
+    row.caption || '',
+    row.creator_handle || '',
+    ...(Array.isArray(row.niche_tags) ? row.niche_tags : []),
+    ...(Array.isArray(row.niche_clusters) ? row.niche_clusters : []),
+  ].join(' ');
+
+  if (!haystack.trim()) return false;
+  return OFF_DOMAIN_BEAUTY_NAIL_RE.test(haystack) && !STRONG_FITNESS_ANCHOR_RE.test(haystack);
 }
 
 /**
@@ -128,6 +167,11 @@ export function applyStrictRadarFilters<T extends RadarScoutReelRow>(
   return rows.filter((row) => {
     if (row.media_unavailable === true) return false;
     if (row.is_low_craft === true) return false;
+
+    // 0. Domain homonym guard (e.g. prevent nail-tech "lifting" reels leaking into fitness feeds)
+    if (isDomainMismatchForClusters(row, criteria.targetClusters)) {
+      return false;
+    }
 
     // 1. Hard minimum views check (rejects null / 0 / below-threshold rows)
     if (minViews > 0) {
@@ -984,13 +1028,6 @@ async function executeServeVideoRadarV2Feed(
   const currentPage = Math.max(1, Math.min(11, Math.round(params.page ?? 1)));
   const supabase = deps?.supabase !== undefined ? deps.supabase : getSupabaseAdminClient();
 
-  const strictFilterCriteria: StrictRadarFilterCriteria = {
-    minViews: params.minViews,
-    formatFilter: params.formatFilter,
-    postedWithinDays: params.postedWithinDays,
-    keyword: params.keyword,
-  };
-
   const plan: DnaRadarPlan = await resolveAndCacheDnaRadarPlan({
     userId,
     profileId,
@@ -1006,6 +1043,14 @@ async function executeServeVideoRadarV2Feed(
 
   const targetClusters =
     params.scope === 'adjacent_craft' ? plan.adjacentClusters : plan.nicheClusters;
+
+  const strictFilterCriteria: StrictRadarFilterCriteria = {
+    minViews: params.minViews,
+    formatFilter: params.formatFilter,
+    postedWithinDays: params.postedWithinDays,
+    keyword: params.keyword,
+    targetClusters,
+  };
 
   // Step 1: Parallel fast indexed DB read + single-source seen set read + taste profile read
   const dbStart = performance.now();
@@ -1066,7 +1111,17 @@ async function executeServeVideoRadarV2Feed(
   let rateLimited = false;
   let warning: string | undefined;
 
-  const needsColdWave = params.freshPull || unseenCandidates.length < V2_COLD_START_MIN_POOL;
+  const hasStrictFilter =
+    params.formatFilter !== 'all' ||
+    params.minViews > 0 ||
+    Boolean(params.postedWithinDays && params.postedWithinDays > 0) ||
+    Boolean(params.keyword && params.keyword.trim());
+
+  // Never block filtered warm/sparse reads on a multi-second synchronous ScrapeCreators cold wave;
+  // return matching warm DB reels (or an honest empty state) immediately (<400ms) and let Step 5
+  // trigger non-blocking background replenishment via radarScoutWorker.
+  const needsColdWave =
+    params.freshPull || (!hasStrictFilter && unseenCandidates.length < V2_COLD_START_MIN_POOL);
   if (needsColdWave) {
     coldStartSeeding = !params.freshPull && unseenCandidates.length === 0;
     const coldStart = performance.now();

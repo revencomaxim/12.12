@@ -31,6 +31,7 @@ export interface LandingPageProps {
     password: string
   ) => Promise<EmailRegisterOutcome | void>;
   onResetPassword?: (email: string) => Promise<void>;
+  onEnterGuestMode?: () => Promise<void> | void;
   onAuthSuccess?: () => void;
   onEnterWorkspace?: () => void;
 }
@@ -168,6 +169,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onEmailSignIn,
   onEmailRegister,
   onResetPassword,
+  onEnterGuestMode,
   onAuthSuccess,
   onEnterWorkspace,
 }) => {
@@ -1409,6 +1411,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           onResetPassword={async (email) => {
             await onResetPassword?.(email);
           }}
+          onEnterGuestMode={
+            onEnterGuestMode
+              ? async () => {
+                  setAuthModalState((prev) => ({ ...prev, open: false }));
+                  await onEnterGuestMode();
+                }
+              : undefined
+          }
           onAuthSuccess={() => {
             setAuthModalState((prev) => ({ ...prev, open: false }));
             onAuthSuccess?.();

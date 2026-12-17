@@ -13,7 +13,7 @@ import type {
 
 export const HOOK_BANK_RANK_TIMEOUT_MS = 20_000;
 export const MAX_HOOK_BANK_CANDIDATES = 260;
-export const MAX_HOOK_BANK_AI_PROMPT_CANDIDATES = 50;
+export const MAX_HOOK_BANK_AI_PROMPT_CANDIDATES = 28;
 export const DEFAULT_MAX_RANKED_MATCHES = 8;
 
 const STOPWORDS = new Set([
@@ -53,7 +53,7 @@ export interface HookBankRankServiceDeps {
     creatorDna?: Record<string, unknown> | null;
   }) => Promise<CreatorBrainContext>;
   callStructuredAiFn?: (params: {
-    task: 'questions';
+    task: 'hook-rank' | 'questions';
     prompt: string;
     reasoningOverride: 'low';
     maxOutputTokens: number;
@@ -393,7 +393,7 @@ export function scoreAndRankHookBankDeterministic(params: {
 }
 
 async function defaultCallStructuredRankAi(params: {
-  task: 'questions';
+  task: 'hook-rank' | 'questions';
   prompt: string;
   reasoningOverride: 'low';
   maxOutputTokens: number;
@@ -467,23 +467,32 @@ export async function rankHookBankForBrief(
       : null;
 
   let brainCtx: CreatorBrainContext | null = null;
+  const isGuestOrLocal =
+    userId === 'local-user' ||
+    userId.startsWith('guest') ||
+    userId.startsWith('anon');
   try {
-    brainCtx = deps.buildBrainContextFn
-      ? await deps.buildBrainContextFn({
-          userId,
-          profileId,
-          topicHint: subject || cleanText(params.referenceSummary?.title, 120),
-          goalHint: videoGoal || subject,
-          creatorDna: creatorDnaInput,
-        })
-      : await buildBrainContext({
+    if (deps.buildBrainContextFn) {
+      brainCtx = await deps.buildBrainContextFn({
+        userId,
+        profileId,
+        topicHint: subject || cleanText(params.referenceSummary?.title, 120),
+        goalHint: videoGoal || subject,
+        creatorDna: creatorDnaInput,
+      });
+    } else if (!isGuestOrLocal) {
+      brainCtx = await Promise.race<CreatorBrainContext | null>([
+        buildBrainContext({
           userId,
           profileId,
           taskType: 'script_studio',
           topicHint: subject || cleanText(params.referenceSummary?.title, 120),
           goalHint: videoGoal || subject,
           creatorDna: creatorDnaInput,
-        });
+        }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 450)),
+      ]);
+    }
   } catch {
     brainCtx = null;
   }
@@ -585,10 +594,10 @@ Return ONLY valid JSON (no markdown fences, no commentary):
 
   try {
     const rawResult = await callAi({
-      task: 'questions',
+      task: 'hook-rank',
       prompt,
       reasoningOverride: 'low',
-      maxOutputTokens: 1200,
+      maxOutputTokens: 650,
       timeoutMs: HOOK_BANK_RANK_TIMEOUT_MS,
     });
 

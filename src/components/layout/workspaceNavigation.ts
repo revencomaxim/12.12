@@ -50,7 +50,7 @@ export const DEFAULT_SUB_TABS: WorkspaceSubTabMap = {
   vault: 'saved-reels',
   'dm-inbox': 'inbox',
   'video-analyzer': 'analyzer',
-  studio: 'ai-agent',
+  studio: 'scripts',
   'content-studio': 'studio',
   pipeline: 'board',
   dna: 'profile',
@@ -80,8 +80,8 @@ export const SECTION_SUB_TABS: {
   'dm-inbox': [],
   'video-analyzer': [],
   studio: [
-    { id: 'ai-agent', label: 'AI Agent' },
     { id: 'scripts', label: 'Script Studio' },
+    { id: 'ai-agent', label: 'Strategy Board' },
     { id: 'carousels', label: 'Carousels' },
   ],
   'content-studio': [],

@@ -88,6 +88,11 @@ import {
 } from '../utils/videoRadarFormats';
 
 import { buildProfileStorageKey } from '../utils/scopedStorage';
+import {
+  subscribeAgentUiCommand,
+  subscribeEcosystemEvent,
+  updateLiveWorkspaceState,
+} from '../utils/ecosystemBus';
 import { computeRadarNicheSignature } from '../utils/videoRadarNicheUtils';
 import type { CreatorProfileRadarSnapshot } from '../types/creatorPersonalization';
 import {
@@ -248,7 +253,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     initialMode === 'vault' ? 'vault' : initialMode === 'tracked' ? 'tracked' : 'all'
   );
   const [radarScope, setRadarScope] = useState<VideoRadarScope>('my_niche');
-  const [activeNicheLabel, setActiveNicheLabel] = useState<string>('');
+  const [activeNicheLabel, setActiveNicheLabel] = useState<string>(() =>
+    (defaultNicheLabel || activeProfileRadar?.nicheLabel || '').trim()
+  );
   const [savedTopics, setSavedTopics] = useState<SavedRadarTopic[]>(() =>
     loadSavedTopics(userId, activeProfileId)
   );
@@ -442,6 +449,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const loadMoreAbortControllerRef = useRef<AbortController | null>(null);
   const feedRequestIdRef = useRef<number>(0);
   const radarStatusRequestIdRef = useRef<number>(0);
+  const lastRadarStatusReqRef = useRef<{ key: string; at: number } | null>(null);
   const searchAbortControllerRef = useRef<AbortController | null>(null);
   const searchRequestIdRef = useRef<number>(0);
   const activeScopeRef = useRef<VideoRadarScope>(radarScope);
@@ -855,15 +863,25 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   }, [canonicalProfileNiche, upsertSavedTopic]);
 
   const fetchRadarStatus = useCallback(async (): Promise<UserRadarStatusPayload | null> => {
+    if (activeTab !== 'all') return null;
+    const qs = new URLSearchParams();
+    if (activeProfileId) qs.set('profileId', activeProfileId);
+    const effectiveNiche = activeNicheLabel.trim() || canonicalProfileNiche;
+    const effectiveKey = normalizeNicheKey(effectiveNiche);
+    if (effectiveKey) qs.set('nicheKey', effectiveKey);
+    if (activeNicheSignature) qs.set('nicheSignature', activeNicheSignature);
+    const statusKey = qs.toString();
+    if (
+      lastRadarStatusReqRef.current &&
+      lastRadarStatusReqRef.current.key === statusKey &&
+      Date.now() - lastRadarStatusReqRef.current.at < 2000
+    ) {
+      return null;
+    }
+    lastRadarStatusReqRef.current = { key: statusKey, at: Date.now() };
     const statusReqId = ++radarStatusRequestIdRef.current;
     try {
-      const qs = new URLSearchParams();
-      if (activeProfileId) qs.set('profileId', activeProfileId);
-      const effectiveNiche = activeNicheLabel.trim() || canonicalProfileNiche;
-      const effectiveKey = normalizeNicheKey(effectiveNiche);
-      if (effectiveKey) qs.set('nicheKey', effectiveKey);
-      if (activeNicheSignature) qs.set('nicheSignature', activeNicheSignature);
-      const res = await aiFetch(`/api/radar/status?${qs.toString()}`);
+      const res = await aiFetch(`/api/radar/status?${statusKey}`);
       if (!res.ok || radarStatusRequestIdRef.current !== statusReqId) return null;
       const data = (await res.json().catch(() => null)) as UserRadarStatusPayload | null;
       if (radarStatusRequestIdRef.current !== statusReqId) return null;
@@ -875,7 +893,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     } catch {
       return null;
     }
-  }, [activeProfileId, activeNicheLabel, canonicalProfileNiche, activeNicheSignature]);
+  }, [activeTab, activeProfileId, activeNicheLabel, canonicalProfileNiche, activeNicheSignature]);
 
   const buildFeedQueryParams = useCallback(
     (offsetVal: number, limitVal: number = FEED_PAGE_SIZE) => {
@@ -884,20 +902,22 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       if (activeProfileId) {
         qs.set('profileId', activeProfileId);
       }
-      if (activeNicheSignature) {
-        qs.set('nicheSignature', activeNicheSignature);
-      }
-      if (canonicalProfileNiche) {
-        qs.set('primaryNiche', canonicalProfileNiche);
-      }
-      if (normalizedSecondaryNiches.length > 0) {
-        qs.set('secondaryNiches', normalizedSecondaryNiches.join(','));
-      }
-      if (normalizedTargetAudience) {
-        qs.set('targetAudience', normalizedTargetAudience.slice(0, 240));
-      }
-      if (canonicalProfileHandle) {
-        qs.set('username', canonicalProfileHandle);
+      if (activeTab !== 'vault') {
+        if (activeNicheSignature) {
+          qs.set('nicheSignature', activeNicheSignature);
+        }
+        if (canonicalProfileNiche) {
+          qs.set('primaryNiche', canonicalProfileNiche);
+        }
+        if (normalizedSecondaryNiches.length > 0) {
+          qs.set('secondaryNiches', normalizedSecondaryNiches.join(','));
+        }
+        if (normalizedTargetAudience) {
+          qs.set('targetAudience', normalizedTargetAudience.slice(0, 240));
+        }
+        if (canonicalProfileHandle) {
+          qs.set('username', canonicalProfileHandle);
+        }
       }
       if (activeTab === 'all') {
         qs.set('scope', radarScope);
@@ -934,10 +954,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
       qs.set('sort', sortBy);
       qs.set('sortBy', sortBy);
-      if (sortBy === 'fresh_mix') {
-        qs.set('seed', sessionSeed);
+      if (activeTab !== 'vault') {
+        if (sortBy === 'fresh_mix') {
+          qs.set('seed', sessionSeed);
+        }
+        qs.set('language', effectiveTargetLanguage);
       }
-      qs.set('language', effectiveTargetLanguage);
       qs.set('limit', String(limitVal));
       qs.set('offset', String(offsetVal));
       return qs;
@@ -1394,7 +1416,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         if (
           lastCompletedFeedRef.current &&
           lastCompletedFeedRef.current.key === requestKey &&
-          Date.now() - lastCompletedFeedRef.current.at < 800
+          Date.now() - lastCompletedFeedRef.current.at < 1800
         ) {
           return;
         }
@@ -2042,6 +2064,88 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     executeUniversalSearch,
     fetchFeed,
   ]);
+
+  // Publish live VideoRadar filters & top 5 visible shortcodes to EcosystemBus (0ms, zero extra DB calls)
+  useEffect(() => {
+    const visibleShortcodes = reels
+      .slice(0, 5)
+      .map((r) => String(r.shortcode || '').trim())
+      .filter(Boolean);
+    updateLiveWorkspaceState({
+      radarFilters: {
+        scope: radarScope,
+        minViews: Number(minViews || 0) || 0,
+        videoFormat: selectedFormat,
+        sortOrder: sortBy,
+      },
+      visibleReelShortcodes: visibleShortcodes,
+    });
+  }, [radarScope, minViews, selectedFormat, sortBy, reels]);
+
+  // Hand 2 UI Pilot: live VideoRadar filter control (`radar_set_filters`)
+  useEffect(() => {
+    return subscribeAgentUiCommand((cmd) => {
+      if (cmd.command !== 'radar_set_filters') return;
+      if (cmd.scope) {
+        const mappedScope: VideoRadarScope =
+          cmd.scope === 'adjacent' || cmd.scope === 'adjacent_craft'
+            ? 'adjacent_craft'
+            : 'my_niche';
+        setRadarScope(mappedScope);
+      }
+      if (typeof cmd.minViews === 'number' && Number.isFinite(cmd.minViews)) {
+        setMinViews(cmd.minViews > 0 ? String(Math.round(cmd.minViews)) : '');
+      }
+      if (cmd.videoFormat) {
+        setSelectedFormat(cmd.videoFormat as VideoRadarFormatFilter);
+      }
+      if (cmd.sortOrder) {
+        setSortBy(cmd.sortOrder as ReelsFeedSortOption);
+      }
+      setActiveMode('feed');
+      setActiveTab('all');
+      if (cmd.autoFetch !== false) {
+        skipNextAutoFetchScopeRef.current = null;
+      }
+    });
+  }, []);
+
+  // Live Four-Hands EcosystemBus sync for Vault, Radar Taste, and Tracked Channels
+  useEffect(() => {
+    const unsubVault = subscribeEcosystemEvent('vault:updated', () => {
+      if (activeTab === 'vault') {
+        void fetchFeed({ silent: true, force: true });
+      }
+    });
+    const unsubRadar = subscribeEcosystemEvent('radar:updated', () => {
+      const targetProfileId = activeProfileId || 'default';
+      void aiFetch(`/api/reels/taste?profileId=${encodeURIComponent(targetProfileId)}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data) return;
+          if (typeof data.signalCount === 'number') setTasteSignalCount(data.signalCount);
+          const rawSummary = data.tasteSummary || data.summary;
+          if (rawSummary && typeof rawSummary === 'object') {
+            setTasteSummary({
+              topFormats: Array.isArray(rawSummary.topFormats) ? rawSummary.topFormats : [],
+              topAngles: Array.isArray(rawSummary.topAngles) ? rawSummary.topAngles : [],
+              topClusters: Array.isArray(rawSummary.topClusters) ? rawSummary.topClusters : [],
+            });
+          }
+        })
+        .catch(() => {});
+    });
+    const unsubChannels = subscribeEcosystemEvent('channels:updated', () => {
+      if (activeTab === 'tracked') {
+        void fetchFeed({ silent: true, force: true });
+      }
+    });
+    return () => {
+      unsubVault();
+      unsubRadar();
+      unsubChannels();
+    };
+  }, [activeTab, activeProfileId, fetchFeed]);
 
   const loadMore = useCallback(
     async (opts?: { manual?: boolean; pageOverride?: number; freshPull?: boolean }) => {
@@ -4536,15 +4640,16 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         }`}
       >
         {/* Slim Stop-0 Top Controls: Discover | For You + Single Search | Filters | Batch New Row */}
+        {!(activeTab === 'tracked' && !isSearchActive && trackedHandles.length === 0) && (
         <section
           aria-label="VideoRadar controls"
           data-testid="videoradar-compact-controls"
-          className="scroll-mt-28 md:scroll-mt-20 flex flex-col gap-2.5 pb-3 border-b border-[#222B35] min-w-0 max-w-full"
+          className="scroll-mt-28 md:scroll-mt-20 flex flex-col gap-2 pb-2.5 sm:pb-3 border-b border-[#222B35] min-w-0 max-w-full"
         >
           {/* Row 1: Unified DNA VideoRadar Scope Switcher (My Niche | Adjacent Craft) */}
           {activeTab === 'all' && (
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="flex flex-row items-center justify-between gap-2 min-w-0">
+              <div className="hidden sm:flex items-center gap-2 min-w-0">
                 <Sparkles className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
                 <span
                   data-testid="videoradar-dna-subtitle"
@@ -4805,13 +4910,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             )}
           </form>
 
-          {/* Row 3: Scannable Video Format Filter Bar (All Formats + 11 distinct video formats — works on both For You & Discover) */}
+          {/* Row 3: Scannable Video Format Filter Bar (desktop/tablet only; mobile uses Filters sheet to avoid duplicate chrome) */}
           {!isSearchActive && (
             <div
               data-testid="videoradar-format-filter-bar"
               role="group"
               aria-label="Filter by video format"
-              className="flex items-center sm:flex-wrap gap-1.5 overflow-x-auto sm:overflow-visible pb-0.5 no-scrollbar min-w-0"
+              className="hidden md:flex items-center flex-wrap gap-1.5 pb-0.5 min-w-0"
             >
               <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8D99A6] shrink-0 pr-1">
                 <Film className="w-3 h-3 text-[#E89D3C]" />
@@ -5057,6 +5162,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             </div>
           )}
         </section>
+        )}
 
         {/* Slide-Up Filters Bottom Sheet (Mobile) & Centered Filters Dialog (Desktop) */}
         <VideoRadarFiltersSheet
@@ -5330,7 +5436,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   Reset filters
                 </button>
               )}
-              {!isSearchActive && activeTab !== 'vault' && (
+              {!isSearchActive && activeTab === 'all' && (
                 <button
                   type="button"
                   onClick={() => void handleBatchNewVideos()}
@@ -5343,21 +5449,24 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               {activeTab === 'tracked' && (
                 <button
                   type="button"
+                  data-testid="tracked-empty-add-channel-btn"
                   onClick={() => setShowTrackChannelModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#1D4D57] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#E89D3C] px-4 py-2 text-[12px] font-semibold text-[#0B0E11] hover:opacity-90 cursor-pointer"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   + Track Channel
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setShowAddUrlModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#1D4D57] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
-              >
-                <Link2 className="h-3.5 w-3.5" />
-                + Add URL
-              </button>
+              {activeTab !== 'tracked' && (
+                <button
+                  type="button"
+                  onClick={() => setShowAddUrlModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#0B0E11] border border-[#222B35] hover:border-[#1D4D57] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                  + Add URL
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -5414,8 +5523,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                       isUpdatingTaste={Boolean(
                         updatingTasteMap[toCanonicalVideoIdKey(reel.shortcode)]
                       )}
-                      onToggleMoreLikeThis={(e, targetReel) =>
-                        void handleToggleMoreLikeThis(targetReel, e)
+                      hideMoreLikeThis={activeTab === 'vault'}
+                      onToggleMoreLikeThis={
+                        activeTab === 'vault'
+                          ? undefined
+                          : (e, targetReel) => void handleToggleMoreLikeThis(targetReel, e)
                       }
                     />
                   );

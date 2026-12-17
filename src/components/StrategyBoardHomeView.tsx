@@ -30,6 +30,7 @@ import {
 import type { CreatorProfile } from '../utils/onboardingUtils';
 import type { IdeaNote, ReasoningLevel, ScriptBlueprint } from '../types/script';
 import { StrategyBoardAgentPanel } from './StrategyBoardAgentPanel';
+import { subscribeEcosystemEvent } from '../utils/ecosystemBus';
 
 interface StrategyBoardHomeViewProps {
   userId: string;
@@ -142,8 +143,35 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
     }
   }, [userId, boardId, refreshSignal]);
 
+  const [highlightedCardIds, setHighlightedCardIds] = useState<Record<string, boolean>>({});
+
   useEffect(() => {
     void loadBoard();
+  }, [loadBoard]);
+
+  // Live Four-Hands EcosystemBus sync: refetch board immediately when Agent mutates cards + pulse-highlight
+  useEffect(() => {
+    return subscribeEcosystemEvent('board:updated', (payload) => {
+      void loadBoard();
+      const idsToPulse = [
+        ...(Array.isArray(payload.highlightIds) ? payload.highlightIds : []),
+        ...(payload.itemId ? [payload.itemId] : []),
+      ].filter(Boolean);
+      if (idsToPulse.length > 0) {
+        setHighlightedCardIds((prev) => {
+          const next = { ...prev };
+          for (const id of idsToPulse) next[id] = true;
+          return next;
+        });
+        window.setTimeout(() => {
+          setHighlightedCardIds((prev) => {
+            const next = { ...prev };
+            for (const id of idsToPulse) delete next[id];
+            return next;
+          });
+        }, 2800);
+      }
+    });
   }, [loadBoard]);
 
   const selectedItems = useMemo(
@@ -745,9 +773,11 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
 
               {items.map((item) => {
                 const dim = getCardDimensions(item.item_type);
+                const isPulsed = Boolean(highlightedCardIds[item.id]);
                 return (
                   <article
                     key={item.id}
+                    data-entity-id={item.id}
                     data-canvas-card={item.item_type}
                     data-selected={String(Boolean(item.is_selected))}
                     data-testid={`board-card-${item.id}`}
@@ -757,10 +787,12 @@ export const StrategyBoardHomeView: React.FC<StrategyBoardHomeViewProps> = ({
                       top: `${item.pos_y}px`,
                       width: `${dim.w}px`,
                     }}
-                    className={`absolute z-10 bg-[#13181E] rounded-[10px] p-4 flex flex-col gap-3 cursor-pointer transition-colors duration-[120ms] ${
-                      item.is_selected
-                        ? 'border border-[#E89D3C]'
-                        : 'border border-[#222B35] hover:border-[#1D4D57]'
+                    className={`absolute z-10 bg-[#13181E] rounded-[10px] p-4 flex flex-col gap-3 cursor-pointer transition-all duration-[180ms] ${
+                      isPulsed
+                        ? 'border border-[#E89D3C] ring-2 ring-[#E89D3C]/60 shadow-[0_0_24px_rgba(232,157,60,0.35)]'
+                        : item.is_selected
+                          ? 'border border-[#E89D3C]'
+                          : 'border border-[#222B35] hover:border-[#1D4D57]'
                     }`}
                   >
                     {/* Subtle Drag & Delete Strip */}

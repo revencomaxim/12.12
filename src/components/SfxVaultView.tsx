@@ -29,6 +29,7 @@ import {
   type SfxTimelineState,
 } from '../utils/sfxTimelineUtils';
 import { AdminSfxImporterModal } from './AdminSfxImporterModal';
+import { subscribeEcosystemEvent, updateLiveWorkspaceState } from '../utils/ecosystemBus';
 
 export interface SfxVaultViewProps {
   onBackToSoundsLibrary?: () => void;
@@ -116,6 +117,10 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
   const endedId = timelineState.status === 'ended' ? activeTrackId : null;
   const playProgress = timelineState.progress * 100;
 
+  useEffect(() => {
+    updateLiveWorkspaceState({ activeSfxCategory: selectedCategory });
+  }, [selectedCategory]);
+
   const fetchCatalog = useCallback(
     async (opts?: { category?: 'all' | SfxCategoryId; q?: string; silent?: boolean }) => {
       const cat = opts?.category ?? selectedCategory;
@@ -187,6 +192,12 @@ export const SfxVaultView: React.FC<SfxVaultViewProps> = ({ onBackToSoundsLibrar
 
   useEffect(() => {
     void fetchCatalog();
+  }, [fetchCatalog]);
+
+  useEffect(() => {
+    return subscribeEcosystemEvent('sfx:updated', () => {
+      void fetchCatalog({ silent: true });
+    });
   }, [fetchCatalog]);
 
   // Live 3-second polling while admin auto-bootstrap or batch import is running

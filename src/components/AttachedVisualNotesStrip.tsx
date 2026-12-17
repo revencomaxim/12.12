@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, Maximize2, Plus, X } from 'lucide-react';
 import { fetchImageNoteBlobUrl, fetchImageNotes } from '../utils/imageNotesClient';
 import type { ImageNoteTargetType, UserImageNoteRow } from '../types/imageNotes';
+import { subscribeEcosystemEvent } from '../utils/ecosystemBus';
 
 export interface AttachedVisualNotesStripProps {
   profileId: string;
@@ -29,6 +30,13 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
   const blobUrlsRef = useRef<Record<string, string>>({});
   blobUrlsRef.current = blobUrls;
   const [lightboxNote, setLightboxNote] = useState<UserImageNoteRow | null>(null);
+  const [busRefreshTick, setBusRefreshTick] = useState(0);
+
+  useEffect(() => {
+    return subscribeEcosystemEvent('image_notes:updated', () => {
+      setBusRefreshTick((n) => n + 1);
+    });
+  }, []);
 
   const revokeAllBlobs = () => {
     Object.values(blobUrlsRef.current).forEach((url) => {
@@ -75,7 +83,7 @@ export const AttachedVisualNotesStrip: React.FC<AttachedVisualNotesStripProps> =
       controller.abort();
       revokeAllBlobs();
     };
-  }, [profileId, targetType, targetId, refreshKey]);
+  }, [profileId, targetType, targetId, refreshKey, busRefreshTick]);
 
   // Fetch authenticated thumbnail blobs for attached notes
   useEffect(() => {

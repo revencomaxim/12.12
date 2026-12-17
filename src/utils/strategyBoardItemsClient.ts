@@ -98,13 +98,15 @@ export function computeNextCardDropPosition(existing: StrategyBoardItem[]): {
 
 export async function fetchStrategyBoardItems(
   userId: string,
-  boardId: string
+  boardId: string,
+  profileId?: string
 ): Promise<{ items: StrategyBoardItem[]; source: 'remote' | 'local' }> {
   try {
-    const res = await aiFetch(
-      `/api/board/items?boardId=${encodeURIComponent(boardId)}`,
-      { method: 'GET' }
-    );
+    const qs = new URLSearchParams({ boardId });
+    if (profileId && profileId.trim()) {
+      qs.set('profileId', profileId.trim());
+    }
+    const res = await aiFetch(`/api/board/items?${qs.toString()}`, { method: 'GET' });
     if (res.ok) {
       const data = (await res.json()) as { items?: StrategyBoardItem[] };
       const items = Array.isArray(data.items) ? data.items : [];

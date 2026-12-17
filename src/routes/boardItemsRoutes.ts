@@ -6,17 +6,36 @@ import { getSupabaseAdminClient } from '../services/reelsDatabaseService.ts';
 
 export type StrategyBoardItemType = 'reel' | 'breakdown' | 'script' | 'note';
 
+export interface StrategyBoardItemDbRow {
+  id: string;
+  user_id: string;
+  profile_id: string;
+  board_id: string;
+  item_type: StrategyBoardItemType;
+  ref_shortcode: string | null;
+  title: string;
+  payload: Record<string, unknown>;
+  pos_x: number;
+  pos_y: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface StrategyBoardItemRow {
   id: string;
   user_id: string;
+  profile_id: string;
   board_id: string;
   item_type: StrategyBoardItemType;
+  ref_shortcode: string | null;
   ref_id: string | null;
   title: string;
   body: string;
   payload: Record<string, unknown>;
   pos_x: number;
   pos_y: number;
+  position_x: number;
+  position_y: number;
   is_selected: boolean;
   created_at?: string;
   updated_at?: string;
@@ -45,6 +64,11 @@ export function normalizeBoardId(raw: unknown): string {
   return (cleaned || 'default-board').slice(0, 120);
 }
 
+export function normalizeBoardProfileId(raw: unknown): string {
+  const cleaned = typeof raw === 'string' ? raw.trim() : '';
+  return (cleaned || 'default').slice(0, 120);
+}
+
 export function normalizeItemType(raw: unknown): StrategyBoardItemType | null {
   if (typeof raw !== 'string') return null;
   const lower = raw.trim().toLowerCase() as StrategyBoardItemType;
@@ -69,6 +93,51 @@ export function sanitizePayloadObject(raw: unknown): Record<string, unknown> {
     return {};
   }
   return raw as Record<string, unknown>;
+}
+
+export function normalizeBoardItemResponse(rawRow: Record<string, unknown>): StrategyBoardItemRow {
+  const payload = sanitizePayloadObject(rawRow.payload);
+  const refShortcodeRaw = rawRow.ref_shortcode ?? rawRow.ref_id ?? payload.shortcode ?? null;
+  const refShortcode =
+    typeof refShortcodeRaw === 'string' && refShortcodeRaw.trim()
+      ? refShortcodeRaw.trim().slice(0, 180)
+      : null;
+  const posX = sanitizeFiniteCoord(rawRow.pos_x ?? rawRow.position_x, 40);
+  const posY = sanitizeFiniteCoord(rawRow.pos_y ?? rawRow.position_y, 40);
+  const body =
+    typeof rawRow.body === 'string'
+      ? rawRow.body
+      : typeof payload.body === 'string'
+        ? payload.body
+        : '';
+  const isSelected =
+    typeof rawRow.is_selected === 'boolean'
+      ? rawRow.is_selected
+      : Boolean(payload.is_selected ?? false);
+  const itemType = normalizeItemType(rawRow.item_type) || 'note';
+
+  return {
+    id: String(rawRow.id || ''),
+    user_id: String(rawRow.user_id || ''),
+    profile_id: normalizeBoardProfileId(rawRow.profile_id),
+    board_id: normalizeBoardId(rawRow.board_id),
+    item_type: itemType,
+    ref_shortcode: refShortcode,
+    ref_id: refShortcode,
+    title:
+      typeof rawRow.title === 'string' && rawRow.title.trim()
+        ? rawRow.title.trim()
+        : 'Untitled Card',
+    body,
+    payload,
+    pos_x: posX,
+    pos_y: posY,
+    position_x: posX,
+    position_y: posY,
+    is_selected: isSelected,
+    ...(typeof rawRow.created_at === 'string' ? { created_at: rawRow.created_at } : {}),
+    ...(typeof rawRow.updated_at === 'string' ? { updated_at: rawRow.updated_at } : {}),
+  };
 }
 
 const UUID_REGEX =
@@ -133,8 +202,8 @@ export function createBoardItemsRouter(deps?: BoardItemsRouterDependencies) {
   const nowIso = deps?.nowIso ?? (() => new Date().toISOString());
 
   /**
-   * GET /api/board/items?boardId=...
-   * Returns all persisted Strategy Board items scoped to the verified user (and optional boardId).
+   * GET /api/board/items?boardId=...&profileId=...
+   * Returns all persisted Strategy Board items scoped to the verified user (and optional boardId/profileId).
    */
   router.get('/api/board/items', authGuard, async (req: AuthRequest, res: Response) => {
     try {
@@ -156,6 +225,8 @@ export function createBoardItemsRouter(deps?: BoardItemsRouterDependencies) {
 
       const boardIdParam =
         typeof req.query.boardId === 'string' ? req.query.boardId.trim().slice(0, 120) : '';
+      const profileIdParam =
+        typeof req.query.profileId === 'string' ? req.query.profileId.trim().slice(0, 120) : '';
 
       let query = supabase
         .from('strategy_board_items')
@@ -166,6 +237,9 @@ export function createBoardItemsRouter(deps?: BoardItemsRouterDependencies) {
       if (boardIdParam) {
         query = query.eq('board_id', boardIdParam);
       }
+      if (profileIdParam) {
+        query = query.eq('profile_id', profileIdParam);
+      }
 
       const { data, error } = await query;
       if (error) {
@@ -173,7 +247,10 @@ export function createBoardItemsRouter(deps?: BoardItemsRouterDependencies) {
         return res.status(mapped.status).json({ error: mapped.error, code: mapped.code });
       }
 
-      return res.json({ items: Array.isArray(data) ? data : [] });
+      const items = (Array.isArray(data) ? data : []).map((row) =>
+        normalizeBoardItemResponse((row || {}) as Record<string, unknown>)
+      );
+      return res.json({ items });
     } catch (err) {
       return res.status(500).json({
         error: err instanceof Error ? err.message : 'Could not fetch board items.',
@@ -223,30 +300,36 @@ export function createBoardItemsRouter(deps?: BoardItemsRouterDependencies) {
       const bodyText =
         typeof raw.body === 'string' ? raw.body.slice(0, 12_000) : '';
       const boardId = normalizeBoardId(raw.board_id ?? raw.boardId);
-      const refIdRaw = raw.ref_id ?? raw.refId;
-      const refId =
-        typeof refIdRaw === 'string' && refIdRaw.trim()
-          ? refIdRaw.trim().slice(0, 180)
+      const profileId = normalizeBoardProfileId(raw.profile_id ?? raw.profileId);
+      const refShortcodeRaw = raw.ref_shortcode ?? raw.refShortcode ?? raw.ref_id ?? raw.refId;
+      const refShortcode =
+        typeof refShortcodeRaw === 'string' && refShortcodeRaw.trim()
+          ? refShortcodeRaw.trim().slice(0, 180)
           : null;
-      const payload = sanitizePayloadObject(raw.payload);
-      const posX = sanitizeFiniteCoord(raw.pos_x ?? raw.posX, 40);
-      const posY = sanitizeFiniteCoord(raw.pos_y ?? raw.posY, 40);
-      const isSelected = Boolean(raw.is_selected ?? raw.isSelected ?? false);
+      const basePayload = sanitizePayloadObject(raw.payload);
+      const posX = sanitizeFiniteCoord(raw.pos_x ?? raw.posX ?? raw.position_x ?? raw.positionX, 40);
+      const posY = sanitizeFiniteCoord(raw.pos_y ?? raw.posY ?? raw.position_y ?? raw.positionY, 40);
+      const isSelected = Boolean(raw.is_selected ?? raw.isSelected ?? basePayload.is_selected ?? false);
       const id = normalizeBoardItemUuid(raw.id);
       const timestamp = nowIso();
 
-      const insertRow: StrategyBoardItemRow = {
+      const mergedPayload: Record<string, unknown> = {
+        ...basePayload,
+        body: bodyText || (typeof basePayload.body === 'string' ? basePayload.body : ''),
+        is_selected: isSelected,
+      };
+
+      const insertRow: StrategyBoardItemDbRow = {
         id,
         user_id: userId,
+        profile_id: profileId,
         board_id: boardId,
         item_type: itemType,
-        ref_id: refId,
+        ref_shortcode: refShortcode,
         title,
-        body: bodyText,
-        payload,
+        payload: mergedPayload,
         pos_x: posX,
         pos_y: posY,
-        is_selected: isSelected,
         created_at: timestamp,
         updated_at: timestamp,
       };
@@ -260,28 +343,29 @@ export function createBoardItemsRouter(deps?: BoardItemsRouterDependencies) {
       if (error) {
         const mapped = classifySupabaseBoardError(error);
         if (mapped.isDuplicate) {
-          // Idempotent success: return existing or latest row on duplicate click
+          // Idempotent success: return existing row on duplicate click
           const { data: existingRow } = await supabase
             .from('strategy_board_items')
             .select('*')
             .eq('id', id)
             .eq('user_id', userId)
             .maybeSingle();
-          return res.status(200).json({ item: existingRow || insertRow, deduped: true });
-        }
-        if (mapped.isUnprovisioned || mapped.status >= 500) {
-          // Graceful non-500 fallback when strategy_board_items table or FK/schema lags behind client sync
-          console.warn(`[BoardItems] Non-fatal Supabase insert fallback (${mapped.code}): ${mapped.error}`);
-          return res.status(201).json({
-            item: insertRow,
-            storage: 'local-fallback',
-            warning: mapped.code,
+          return res.status(200).json({
+            item: normalizeBoardItemResponse(
+              ((existingRow || insertRow) as unknown) as Record<string, unknown>
+            ),
+            deduped: true,
+            storage: 'supabase',
           });
         }
+        console.error(`[BoardItems] Supabase insert failed (${mapped.code}): ${mapped.error}`);
         return res.status(mapped.status).json({ error: mapped.error, code: mapped.code });
       }
 
-      return res.status(201).json({ item: data || insertRow, storage: 'supabase' });
+      return res.status(201).json({
+        item: normalizeBoardItemResponse(((data || insertRow) as unknown) as Record<string, unknown>),
+        storage: 'supabase',
+      });
     } catch (err) {
       return res.status(500).json({
         error: err instanceof Error ? err.message : 'Could not create board item.',
@@ -331,23 +415,80 @@ export function createBoardItemsRouter(deps?: BoardItemsRouterDependencies) {
       if (typeof raw.title === 'string') {
         patch.title = raw.title.trim().slice(0, 240) || 'Untitled Card';
       }
-      if (typeof raw.body === 'string') {
-        patch.body = raw.body.slice(0, 12_000);
+      if (
+        raw.pos_x !== undefined ||
+        raw.posX !== undefined ||
+        raw.position_x !== undefined ||
+        raw.positionX !== undefined
+      ) {
+        patch.pos_x = sanitizeFiniteCoord(
+          raw.pos_x ?? raw.posX ?? raw.position_x ?? raw.positionX,
+          0
+        );
       }
-      if (raw.payload !== undefined) {
-        patch.payload = sanitizePayloadObject(raw.payload);
-      }
-      if (raw.pos_x !== undefined || raw.posX !== undefined) {
-        patch.pos_x = sanitizeFiniteCoord(raw.pos_x ?? raw.posX, 0);
-      }
-      if (raw.pos_y !== undefined || raw.posY !== undefined) {
-        patch.pos_y = sanitizeFiniteCoord(raw.pos_y ?? raw.posY, 0);
-      }
-      if (raw.is_selected !== undefined || raw.isSelected !== undefined) {
-        patch.is_selected = Boolean(raw.is_selected ?? raw.isSelected);
+      if (
+        raw.pos_y !== undefined ||
+        raw.posY !== undefined ||
+        raw.position_y !== undefined ||
+        raw.positionY !== undefined
+      ) {
+        patch.pos_y = sanitizeFiniteCoord(
+          raw.pos_y ?? raw.posY ?? raw.position_y ?? raw.positionY,
+          0
+        );
       }
       if (raw.board_id !== undefined || raw.boardId !== undefined) {
         patch.board_id = normalizeBoardId(raw.board_id ?? raw.boardId);
+      }
+      if (raw.profile_id !== undefined || raw.profileId !== undefined) {
+        patch.profile_id = normalizeBoardProfileId(raw.profile_id ?? raw.profileId);
+      }
+      if (
+        raw.ref_shortcode !== undefined ||
+        raw.refShortcode !== undefined ||
+        raw.ref_id !== undefined ||
+        raw.refId !== undefined
+      ) {
+        const refVal = raw.ref_shortcode ?? raw.refShortcode ?? raw.ref_id ?? raw.refId;
+        patch.ref_shortcode =
+          typeof refVal === 'string' && refVal.trim() ? refVal.trim().slice(0, 180) : null;
+      }
+
+      const hasBody = typeof raw.body === 'string';
+      const hasIsSelected = raw.is_selected !== undefined || raw.isSelected !== undefined;
+      const hasPayload = raw.payload !== undefined;
+
+      if (hasBody || hasIsSelected || hasPayload) {
+        const { data: existingRow, error: existingErr } = await supabase
+          .from('strategy_board_items')
+          .select('*')
+          .eq('id', id)
+          .eq('user_id', userId)
+          .maybeSingle();
+
+        if (existingErr) {
+          const mapped = classifySupabaseBoardError(existingErr);
+          return res.status(mapped.status).json({ error: mapped.error, code: mapped.code });
+        }
+        if (!existingRow) {
+          return res.status(404).json({
+            error: 'Board item not found.',
+            code: 'BOARD_ITEM_NOT_FOUND',
+          });
+        }
+
+        const prevPayload = sanitizePayloadObject((existingRow as Record<string, unknown>).payload);
+        const nextPayload: Record<string, unknown> = {
+          ...prevPayload,
+          ...(hasPayload ? sanitizePayloadObject(raw.payload) : {}),
+        };
+        if (hasBody) {
+          nextPayload.body = (raw.body as string).slice(0, 12_000);
+        }
+        if (hasIsSelected) {
+          nextPayload.is_selected = Boolean(raw.is_selected ?? raw.isSelected);
+        }
+        patch.payload = nextPayload;
       }
 
       const { data, error } = await supabase
@@ -369,7 +510,7 @@ export function createBoardItemsRouter(deps?: BoardItemsRouterDependencies) {
         });
       }
 
-      return res.json({ item: data });
+      return res.json({ item: normalizeBoardItemResponse(data as Record<string, unknown>) });
     } catch (err) {
       return res.status(500).json({
         error: err instanceof Error ? err.message : 'Could not update board item.',

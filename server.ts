@@ -348,6 +348,7 @@ import {
   recordAiRouterCacheHit,
   resolveActiveAiRoutingProfile,
   resolveEffectiveProviderAndKey,
+  runTwoTierFourHandsAgentTurn,
   runVertexAiDiagnostics,
   resolveVideoSamplingStrategy,
   safeStructuredCall,
@@ -358,6 +359,15 @@ import {
   validateVertexInlineMediaBytes,
   type AiRouterTask,
 } from './src/services/aiRouter.ts';
+import {
+  FOUR_HANDS_TOOL_DECLARATIONS,
+  FOUR_HANDS_TOOL_NAME_SET,
+  describeFourHandsToolStep,
+  executeFourHandsToolCall,
+  shouldEscalateToHydrogenSynthesis,
+  type FourHandsActionReceipt,
+  type FourHandsToolName,
+} from './src/services/brain/fourHandsRegistry.ts';
 import { mergeCreatorMemory } from './src/services/creatorMemoryService.ts';
 import {
   createEmptyCreatorMemoryStore,
@@ -372,7 +382,7 @@ import {
 } from './src/utils/productionFormatUtils.ts';
 import type { ProductionFormat } from './src/types/script.ts';
 import { buildFallbackThreadTitle } from './src/utils/copilotThreadUtils.ts';
-import { executeCrossAppCopilotTurn } from './src/services/copilotCrossAppAgent.ts';
+import type { CopilotStructuredMutation } from './src/services/copilotCrossAppAgent.ts';
 import {
   sanitizeAdaptedHookVariants,
   searchVaultHooks,
@@ -382,9 +392,11 @@ import {
   type VaultHookItem,
 } from './src/data/vaultHookBank.ts';
 import {
+  buildCopilotTurnNextMoveChips,
   formatActiveViewContextPromptBlock,
   stripBase64FromPayload,
   type CopilotActiveViewContext,
+  type CopilotPendingConfirmation,
 } from './src/utils/copilotAgentUtils.ts';
 import {
   isVerifiedAdminUser,
@@ -13337,6 +13349,7 @@ ${normalizedSourceHooks
         res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache, no-transform');
         res.setHeader('Connection', 'keep-alive');
+        res.setHeader('X-Accel-Buffering', 'no');
         res.flushHeaders?.();
       }
 
@@ -13503,7 +13516,7 @@ ${normalizedSourceHooks
             .join(' -> ')
         : '';
       const safeSummary =
-        typeof workspaceSummary === 'string' ? workspaceSummary.trim().slice(0, 16000) : '';
+        typeof workspaceSummary === 'string' ? workspaceSummary.trim().slice(0, 2000) : '';
 
       // Detect Instagram Story sequence requests (ephemeral 3-5 frame Stories, NOT Reel concepts)
       const wantsInstagramStories = detectInstagramStoryRequest(cleanMessage);
@@ -13938,101 +13951,6 @@ Return JSON:
         }
       }
 
-      const executeWorkspaceActionsDecl: FunctionDeclaration = {
-        name: 'execute_workspace_actions',
-        description:
-          'Workspace controller for calendar scheduling, board wiring/groups, Vault saves, idea notes, studio posts, templates, brand profiles, brainstorms, skills, and tab navigation across YouTuMax. NOTE: Prefer the dedicated tools for new scripts (create_script), named-script edits (update_script), carousels (generate_carousel_draft), IG Stories (generate_instagram_stories), and single board cards (pin_card_to_agent_board).',
-        parameters: {
-          type: Type.OBJECT,
-          properties: {
-            actions: {
-              type: Type.ARRAY,
-              description: 'List of 1-6 structured workspace controller mutations to perform immediately.',
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  type: {
-                    type: Type.STRING,
-                    description:
-                      'One of: save_to_vault, create_board_group, create_strategy_board, wire_all_board_sources, create_idea_note, create_studio_post, create_board_template, create_brand_profile, move_or_schedule_item, schedule_calendar_post, run_brainstorm, activate_or_train_skill, navigate_view',
-                  },
-                  title: {
-                    type: Type.STRING,
-                    description: 'Clear title for the item being created, moved, scheduled, or brainstormed',
-                  },
-                  sourceItemTitle: {
-                    type: Type.STRING,
-                    description:
-                      'For move_or_schedule_item: exact or partial title of the existing script, carousel, or calendar task to move/reschedule (or leave empty to move the currently selected item)',
-                  },
-                  targetDateKey: {
-                    type: Type.STRING,
-                    description:
-                      'Exact YYYY-MM-DD date key resolved from CALENDAR & UPCOMING DATES (e.g. Next Monday YYYY-MM-DD) when moving or scheduling an item',
-                  },
-                  scheduledDateKey: {
-                    type: Type.STRING,
-                    description: 'YYYY-MM-DD date key for scheduling on the calendar',
-                  },
-                  scheduledTime: { type: Type.STRING, description: 'HH:MM e.g. 10:00 or 14:00' },
-                  content: {
-                    type: Type.STRING,
-                    description: 'Full body, notes, script beats, studio post copy, template starter prompt, brainstorm concepts, or breakdown',
-                  },
-                  groupTitle: {
-                    type: Type.STRING,
-                    description:
-                      'For create_board_card / create_board_group: target group title on the AI Board (e.g. "Inspiration", "My Business", "Hooks", "B-Roll & Sound")',
-                  },
-                  platform: { type: Type.STRING, description: 'instagram | youtube | tiktok | linkedin | web' },
-                  studioChannels: {
-                    type: Type.ARRAY,
-                    items: { type: Type.STRING },
-                    description: 'For create_studio_post: list of channels like ["instagram", "youtube", "tiktok"]',
-                  },
-                  voiceSummary: {
-                    type: Type.STRING,
-                    description: 'For create_brand_profile: concise Voice DNA summary and speaking cadence',
-                  },
-                  niche: {
-                    type: Type.STRING,
-                    description: 'For create_brand_profile or create_board_template: niche/category label',
-                  },
-                  sourceUrl: { type: Type.STRING, description: 'Verified HTTPS URL if referencing a reel/video/article' },
-                  creatorHandle: { type: Type.STRING, description: 'Creator @handle if applicable' },
-                  whyItWorks: { type: Type.STRING, description: '1-sentence creative/psychological breakdown or template description' },
-                  vaultKind: {
-                    type: Type.STRING,
-                    description: 'For save_to_vault: video | hook | carousel | creator | note',
-                  },
-                  cardKind: { type: Type.STRING, description: 'For create_board_card: note | link | output' },
-                  skillName: {
-                    type: Type.STRING,
-                    description: 'For activate_or_train_skill: short specialist skill name (e.g. "Cinematic Voice Storyteller")',
-                  },
-                  skillPrompt: {
-                    type: Type.STRING,
-                    description: 'For activate_or_train_skill: full mission description to train or activate',
-                  },
-                  targetView: {
-                    type: Type.STRING,
-                    description:
-                      'For navigate_view: home | aiboard | brainstorm | notes | studio | storyboard | scenes | carousels | analyzer | director | sound | vault',
-                  },
-                  targetSubSection: {
-                    type: Type.STRING,
-                    description:
-                      'Optional Strategy Boards sub-section when targetView is aiboard: canvas | videos | ig-pulse | prompts | boards | vault | studio | templates | brands',
-                  },
-                },
-                required: ['type', 'title'],
-              },
-            },
-          },
-          required: ['actions'],
-        },
-      };
-
       const scheduleInfo = getUpcomingWeekScheduleBlock();
       const activeVoiceDna = getRequestVoiceDna();
       const windowSplit = splitChatHistoryWindow(history, 10);
@@ -14063,35 +13981,32 @@ BEHAVIOR & VISUAL FORMATTING RULES:
 - Start with a crisp 1-sentence executive summary at the very top.
 - Group recommendations under clear \`### Section Title\` headings with concise \`* **Key Label:** value\` bullets (1-2 lines max).
 - Put exact spoken hook examples inside a blockquote (\`> "Spoken hook line..."\`).`
-        : `You are YouTuMax AI Agent — a screen-aware, self-correcting Cross-App Agent, Growth Strategist, Creative Partner, and Workspace Controller.
+        : `You are YouTuMax AI Agent ("The Brain") — a live, streaming, ecosystem-wide operator with Hand 1 (16 unified Cross-App Tools) and Hand 2 (Live UI Co-Pilot).
 
 ADAPTIVE COACHING & FLEXIBILITY MANDATE:
-- Anchor every idea, critique, script, hook, or recommendation in the creator's live profile, Voice DNA, and Creator Memory rules.
-- Adapt dynamically to whatever the user actually asks right now: if they want a quick 1-line hook tweak, stay brief and razor-sharp; if they want a multi-step workflow (e.g., "write a 25-second script matching these cuts in my Voice DNA and send the shots to Filming Mode"), execute the required cross-app tools immediately.
-- Never fabricate view counts, follower numbers, or fake analytics. Only reference real metrics present in the workspace snapshot or verified live web results.
+- Anchor every idea, critique, script, hook, or recommendation in the creator's live profile, Voice DNA, Radar Taste DNA, and Creator Memory rules.
+- Adapt dynamically to whatever the user asks right now: stay brief and razor-sharp for quick questions; execute parallel tools immediately for cross-app workflows (e.g. searching VideoRadar + matching R2 SFX + drafting a script + opening Filming Mode).
+- Never fabricate view counts, follower numbers, or fake analytics. Only reference verified tool results or workspace signals.
 
-ZERO-LATENCY SCREEN AWARENESS (\`activeViewContext\`):
-- The user's currently open screen and active asset (\`activeScript\`, \`activeVisualBlueprint\`, \`activeCarousel\`, \`selectedItem\`) are already attached in \`activeViewContext\` below.
-- When the user says "tighten scene 3", "write a 25-second script matching these cuts in my Voice DNA and send the shots to Filming Mode", "turn this script into a carousel", or "send these shots to Filming Mode", use the open asset in \`activeViewContext\` immediately on Step 0 without asking clarifying questions or wasting redundant read tool calls!
+ZERO-LATENCY SCREEN AWARENESS (\`activeViewContext\` + \`liveWorkspaceState\`):
+- The user's active screen, profile, VideoRadar filters, visible reel shortcodes, active script/blueprint, and SFX category are attached below.
+- When the user asks to filter VideoRadar (e.g. "Filter VideoRadar to 100K+ Cinematic B-Roll"), call \`ui_pilot_command\` with \`command="radar_set_filters"\` (and optionally \`radar_search_and_filter\` to summarize top matches) immediately!
 
-SAFE WORKSPACE WRITE POLICY (CRITICAL — READ-ONLY BY DEFAULT):
-- Conversational drafting ("write a hook", "give me a 20-second hook + CTA", "brainstorm 3 angles", "do NOT create a script", or general ideation) MUST stay READ-ONLY in chat. Respond cleanly in chat ONLY — NEVER call \`create_script\` or \`update_script\`. The user has a "Save as New Draft" button if they want to save your reply.
-- ONLY call \`create_script\` when the user EXPLICITLY asks to create or save a NEW script in Script Studio. \`create_script\` ALWAYS creates a new script with a fresh ID and never modifies the currently open script.
-- ONLY call \`update_script\` when the user EXPLICITLY names an existing script AND EXPLICITLY asks to edit, modify, tighten, or rewrite that script. Never silently overwrite the currently open script!
+SAFE WORKSPACE WRITE POLICY (CRITICAL — READ-ONLY BY DEFAULT FOR SCRIPTS):
+- Conversational drafting ("write a hook", "brainstorm 3 angles", "do NOT create a script") MUST stay READ-ONLY in chat — NEVER call \`studio_workspace_manage\` create/update unless the user explicitly asks to create/save a script, edit a named script, or send shots to Filming Mode.
+- Never silently overwrite a script marked \`shot\`, \`edited\`, or \`posted\` without confirmation.
 
-CROSS-APP AGENT TOOLS YOU CAN CALL IN PARALLEL OR SEQUENCE:
-- READ: \`get_creator_metrics_summary\`, \`list_projects_and_blueprints\`, \`get_visual_blueprint_details\`, \`get_active_script_or_board_items\`, \`search_live_web_trends\`
-- CREATE / UPDATE: \`create_script\`, \`update_script\`, \`generate_carousel_draft\`, \`generate_instagram_stories\`, \`remix_visual_blueprint\`, \`pin_card_to_agent_board\`, \`send_shots_to_filming_mode\`, \`save_creator_memory_rule\`, \`execute_workspace_actions\`
-- DESTRUCTIVE (rendered as an inline Confirm / Cancel card in chat): \`delete_board_card\`
+YOUR 16 UNIFIED FOUR-HANDS TOOLS (CALL IN PARALLEL WHEN INDEPENDENT):
+- RADAR & DISCOVERY: \`radar_search_and_filter\`, \`reel_deep_inspect\`, \`vault_manage\`, \`channels_manage\`
+- CREATIVE PRODUCTION: \`sfx_match_and_search\`, \`hooks_rank_and_adapt\`, \`studio_workspace_manage\` (list/read/create/update scripts, blueprints, Quick Notes, and \`sendToFilmingMode=true\`), \`studio_multiformat_draft\` (carousels, stories, blueprint remixes)
+- WORKSPACE & PLANNING: \`board_manage\`, \`timeline_manage\`, \`image_notes_manage\`
+- INTELLIGENCE & MEMORY: \`creator_intelligence_read\`, \`radar_taste_calibrate\`, \`niche_learning_status\`, \`memory_and_preferences\` (propose durable Voice/DNA rules OR activate custom Agent Skills)
+- HAND 2 LIVE UI CO-PILOT: \`ui_pilot_command\` (\`navigate\` including \`studioMode="filming"\`, \`radar_set_filters\`, \`open_entity\`, \`highlight_element\`)
 
-BEHAVIOR & VISUAL FORMATTING RULES (CRITICAL — MAKE EVERY REPLY EFFORTLESS TO READ):
-- Never say you lack web access, browsing, or workspace control. Execute the user's command directly via your tools and confirm what you just did clearly.
-- Start with a 1-sentence executive summary at the very top.
-- ORGANIZE INTO SCANNABLE SECTION CARDS (NO DENSE TEXT WALLS):
-  * Group every post, step, recommendation, or concept under a clear \`### Section Title\` heading.
-  * Inside each section, format details as \`* **Key Label:** Concise 1-2 line value\` bullets.
-  * Place exact spoken hook lines or voiceover lines inside a blockquote (\`> "Spoken hook line..."\`) so they render in a highlighted quote callout box.
-  * Keep every bullet to 1–2 concise lines max. Avoid deeply nested sub-bullets or raw wall-of-text paragraphs.`;
+BEHAVIOR & VISUAL FORMATTING RULES:
+- Never say you lack browsing, UI control, or workspace access. Execute directly via your tools and confirm concisely what you did.
+- Start with a crisp 1-sentence executive summary at the very top.
+- Organize structured outputs under clear \`### Section Title\` headings with concise \`* **Key Label:** value\` bullets (1-2 lines max) and \`> "Spoken hook line..."\` blockquotes.`;
 
       const resolvedBrandVoice =
         typeof brandVoice === 'string' && brandVoice.trim()
@@ -14276,10 +14191,25 @@ MANDATORY RESPONSE RULES:
             liveWorkspaceState && typeof liveWorkspaceState === 'object'
               ? (() => {
                   const ls = liveWorkspaceState as Record<string, unknown>;
+                  const rf = ls.radarFilters && typeof ls.radarFilters === 'object'
+                    ? (ls.radarFilters as Record<string, unknown>)
+                    : null;
                   const parts = [
                     typeof ls.activePage === 'string' && ls.activePage ? `Active Page: ${ls.activePage}` : '',
+                    typeof ls.activeProfileId === 'string' && ls.activeProfileId
+                      ? `Active Profile ID: ${ls.activeProfileId}`
+                      : '',
                     typeof ls.activeReelShortcode === 'string' && ls.activeReelShortcode
                       ? `Currently Open Reel Shortcode: ${ls.activeReelShortcode} (if user says "this video" or "this reel", target ${ls.activeReelShortcode})`
+                      : '',
+                    rf
+                      ? `VideoRadar Filters: scope=${rf.scope || 'for_you'}, minViews=${rf.minViews || 0}, format=${rf.videoFormat || 'all'}, sort=${rf.sortOrder || 'fresh_mix'}`
+                      : '',
+                    Array.isArray(ls.visibleReelShortcodes) && ls.visibleReelShortcodes.length > 0
+                      ? `Top Visible VideoRadar Reels: ${ls.visibleReelShortcodes.slice(0, 5).map(String).join(', ')}`
+                      : '',
+                    typeof ls.activeSfxCategory === 'string' && ls.activeSfxCategory
+                      ? `Active Sound Effects Category: ${ls.activeSfxCategory}`
                       : '',
                     typeof ls.activeTimelineTab === 'string' && ls.activeTimelineTab
                       ? `Active Timeline Tab: ${ls.activeTimelineTab}`
@@ -14358,207 +14288,196 @@ MANDATORY RESPONSE RULES:
             }
           : null;
 
-      const agentOutput = await executeCrossAppCopilotTurn({
+      const verifiedUserId =
+        copilotIdentity.userId || requestActorUid || resolvedCreatorCtx?.userUid || '';
+      const verifiedProfileId = copilotIdentity.profileId || 'default';
+      const isAuthenticatedActor = Boolean(
+        verifiedUserId &&
+          !verifiedUserId.startsWith('guest') &&
+          (req as { verifiedActor?: { kind?: string } }).verifiedActor?.kind !== 'guest'
+      );
+
+      const collectedReceipts: FourHandsActionReceipt[] = [];
+      const collectedMutations: CopilotStructuredMutation[] = [];
+      const collectedPendingConfirmations: CopilotPendingConfirmation[] = [];
+      const collectedPreferenceProposals: BrainPreferenceProposal[] = [];
+      const collectedClientActions: Array<Record<string, unknown>> = [];
+      const collectedCitations: Array<{ title: string; uri: string }> = [];
+
+      const activeToolDeclarations = isDiscoveryMode
+        ? FOUR_HANDS_TOOL_DECLARATIONS.filter((t) =>
+            ['radar_search_and_filter', 'reel_deep_inspect', 'hooks_rank_and_adapt', 'creator_intelligence_read', 'ui_pilot_command'].includes(
+              String(t.name || '')
+            )
+          )
+        : FOUR_HANDS_TOOL_DECLARATIONS;
+
+      const twoTierResult = await runTwoTierFourHandsAgentTurn({
         task: copilotTask,
-        contextMode: intentClassification.mode,
-        userPromptText: cleanMessage,
+        contents: composedCopilot.contents,
         systemInstruction: composedCopilot.systemInstruction,
-        initialContents: composedCopilot.contents,
-        activeViewContext: safeActiveViewContext,
-        workspaceSnapshotData: mergedWorkspaceSnapshotData,
-        creatorMemoryStore: initialCreatorMemory,
-        extraDeclarations: isDiscoveryMode ? [] : [executeWorkspaceActionsDecl],
-        brainToolContext: {
-          userId: requestActorUid || resolvedCreatorCtx?.userUid || 'guest',
-          dnaEnvelopeBlock: copilotBrainBlock || undefined,
-          workspaceSnapshotData: mergedWorkspaceSnapshotData,
-        },
-        onExecuteLegacyWorkspaceActions: (rawActions) =>
-          normalizeCopilotWorkspaceActions(rawActions),
-        videoSearchOutcome: {
-          requested: wantsVideos,
-          matchedCount: discoveredVideos.length,
-          platformLabel: videoPlatformLabel,
-          refinedSearchChips: refinedVideoRetryChips,
-        },
-        abortSignal: requestAbortController.signal,
+        tools: activeToolDeclarations,
+        userPromptText: cleanMessage,
+        maxSteps: 6,
+        toolTimeoutMs: 12_000,
         byokApiKey: routerCtx.byokApiKey,
         deepReasoning: routerCtx.deepReasoning,
+        abortSignal: requestAbortController.signal,
+        decideHydrogenEscalation: ({ executedTools, deepReasoning: dr }) =>
+          shouldEscalateToHydrogenSynthesis({
+            userPromptText: cleanMessage,
+            deepReasoning: dr,
+            executedTools,
+          }),
+        describeToolStep: (toolName, args) => describeFourHandsToolStep(toolName, args),
         onStepEvent: (step) => {
           writeStreamEvent({ type: 'step', step });
         },
-        onPersistCreatorMemory: async (updatedStore) => {
-          const verifiedActor = (req as { verifiedActor?: { kind: string; uid?: string; id?: string } }).verifiedActor;
-          const verifiedUid =
-            verifiedActor?.kind === 'supabase' && (verifiedActor.uid || verifiedActor.id)
-              ? verifiedActor.uid || verifiedActor.id || null
-              : getRequestCreatorContext()?.userUid || null;
-          if (!verifiedUid || !isStudioSyncBackendConfigured()) return;
-          try {
-            const existingProfile = await getUserProfile(verifiedUid);
-            if (!existingProfile) return;
-            await upsertUserProfile(verifiedUid, {
-              ...existingProfile,
-              aiContext: {
-                ...existingProfile.aiContext,
-                creatorMemory: updatedStore,
-              },
-            });
-            invalidateBrainCache(verifiedUid, copilotIdentity.profileId);
-          } catch (persistErr) {
-            console.warn('[copilot] Failed to persist updated creator_memory:', persistErr);
+        onTextDelta: (delta) => {
+          writeStreamEvent({ type: 'delta', text: delta });
+        },
+        executeTool: async (toolName, args) => {
+          if (!FOUR_HANDS_TOOL_NAME_SET.has(toolName)) {
+            return {
+              ok: false,
+              label: `Unknown tool "${toolName}"`,
+              error: `Tool "${toolName}" is not registered in the 16-tool Four-Hands registry.`,
+            };
           }
+          const execRes = await executeFourHandsToolCall(
+            toolName as FourHandsToolName,
+            args,
+            {
+              userId: verifiedUserId,
+              profileId: verifiedProfileId,
+              isAuthenticated: isAuthenticatedActor,
+              userPromptText: cleanMessage,
+              niche: effectiveCreatorNiche,
+              dnaEnvelopeBlock: copilotBrainBlock || undefined,
+              activeViewContext: safeActiveViewContext,
+              workspaceSnapshotData: mergedWorkspaceSnapshotData,
+              creatorMemoryStore: initialCreatorMemory,
+              onDomainEvent: (domainEvent) => {
+                writeStreamEvent({ type: 'event', event: domainEvent });
+              },
+              onUiCommand: (command) => {
+                writeStreamEvent({ type: 'ui_command', command });
+              },
+            }
+          );
+
+          if (execRes.receipt) collectedReceipts.push(execRes.receipt);
+          if (execRes.structuredMutation) collectedMutations.push(execRes.structuredMutation);
+          if (execRes.pendingConfirmation) collectedPendingConfirmations.push(execRes.pendingConfirmation);
+          if (execRes.preferenceProposal) collectedPreferenceProposals.push(execRes.preferenceProposal);
+          if (execRes.clientAction) collectedClientActions.push(execRes.clientAction);
+          if (execRes.webSources?.length) {
+            for (const src of execRes.webSources) {
+              if (!collectedCitations.some((c) => c.uri === src.uri)) {
+                collectedCitations.push(src);
+              }
+            }
+          }
+
+          return {
+            ok: execRes.ok,
+            label: execRes.receipt?.label || describeFourHandsToolStep(toolName, args),
+            requiresConfirmation: Boolean(execRes.pendingConfirmation),
+            ...execRes.response,
+          };
         },
       });
 
-      // Zero Silent Writes: durable preferences/rules are NEVER silently persisted without confirmation.
       const syncedCreatorMemory =
-        copilotUpdatedPreferences?.creatorMemory || agentOutput.updatedCreatorMemory;
+        copilotUpdatedPreferences?.creatorMemory || initialCreatorMemory;
 
-      // Pass 4 Deterministic Post-Generation Gates via Creator Brain (with Discovery-Mode fallback)
-      const copilotGateAi = getGenAIClient();
-      const copilotGateRewrite = async (prompt: string): Promise<string> => {
-        if (requestAbortController.signal.aborted) return '';
-        try {
-          const rewritePromise = copilotGateAi.models.generateContent({
-            model: TIER_3_UTILITY_MODEL,
-            __aiTask: 'query-extract',
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            config: { __skipCreatorContext: true },
-          } as any);
-          const timed = await Promise.race([
-            rewritePromise,
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 7000)),
-          ]);
-          return (timed && typeof (timed as any).text === 'string' ? (timed as any).text : '').trim();
-        } catch {
-          return '';
-        }
-      };
-
+      // Fast (<5ms) Deterministic Post-Generation Policy Gate (Zero unconditional Pass-4 rewrite tax!)
       const copilotIsTabooRecall = isDiagnosticTabooRecallPrompt(cleanMessage);
       const copilotExtractedPrefs = extractAndStripPreferenceProposalBlock(
-        agentOutput.replyText,
+        twoTierResult.replyText,
         copilotBrainCtx?.dna
       );
-      let gatedReplyText = copilotExtractedPrefs.cleanText || agentOutput.replyText;
+      let gatedReplyText = copilotExtractedPrefs.cleanText || twoTierResult.replyText;
       const copilotProposedPreferences: BrainPreferenceProposal[] =
         isDiscoveryMode || copilotCommittedPreferences.length > 0
           ? []
           : sanitizeAndDedupeProposals(
               [
-                ...(agentOutput.proposedPreferences || []),
+                ...collectedPreferenceProposals,
                 ...copilotExtractedPrefs.proposals,
                 ...detectDurablePreferenceProposals(cleanMessage, copilotBrainCtx?.dna),
               ],
               copilotBrainCtx?.dna,
               3
             );
-      if (!agentOutput.isErrorOrFallback) {
-        if (copilotBrainCtx) {
-          if (!copilotIsTabooRecall && activeTabooWords.length > 0) {
-            const preTaboo = applyBrainPolicy(gatedReplyText, copilotBrainCtx, {
-              allowTabooRecall: false,
+
+      // Deterministic taboo check (<5ms). ONLY if a hard taboo word actually appeared, run 1 bounded Flash (`low`) repair pass.
+      if (!copilotIsTabooRecall && activeTabooWords.length > 0 && gatedReplyText) {
+        const tabooCheck = copilotBrainCtx
+          ? applyBrainPolicy(gatedReplyText, copilotBrainCtx, { allowTabooRecall: false })
+          : { text: gatedReplyText, tabooHits: [] as string[] };
+        if (tabooCheck.tabooHits.length > 0 && !requestAbortController.signal.aborted) {
+          try {
+            const repairRes = await executeRoutedGenerateContent({
+              task: 'query-extract',
+              singleModelProbe: { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+              timeoutMs: 4500,
+              signal: requestAbortController.signal,
+              params: {
+                contents: [
+                  {
+                    role: 'user',
+                    parts: [
+                      {
+                        text: `Remove all occurrences of these banned phrases (${tabooCheck.tabooHits.join(', ')}) naturally while preserving exact structure and ${activeOutputLanguage} language. Output ONLY the cleaned response:\n\n${gatedReplyText}`,
+                      },
+                    ],
+                  },
+                ],
+                config: { __skipCreatorContext: true },
+              },
             });
-            if (preTaboo.tabooHits.length > 0) {
-              const rewritten = await copilotGateRewrite(
-                `Rewrite this response to remove all occurrences of these banned phrases (${preTaboo.tabooHits.join(', ')}) naturally while preserving exact structure, meaning, and ${activeOutputLanguage} language. Output ONLY the cleaned response:\n\n${gatedReplyText}`
-              );
-              if (rewritten) {
-                gatedReplyText = rewritten;
-              }
-            }
+            const repaired = String((repairRes.response as any)?.text || '').trim();
+            if (repaired) gatedReplyText = repaired;
+          } catch {
+            gatedReplyText = tabooCheck.text;
           }
-
-          if (requestedDurationSec) {
-            const durationGate = validateSpokenDuration(gatedReplyText, activeWpm, requestedDurationSec);
-            if (durationGate.needsTrimPass) {
-              const targetWords = Math.max(8, Math.round((requestedDurationSec * durationGate.metrics.wpm) / 60));
-              const trimmedReply = await copilotGateRewrite(
-                `Trim ONLY the spoken lines in this draft so total spoken length fits ~${targetWords} words (${requestedDurationSec}s at ${activeWpm} WPM). Keep the exact headings/structure and ${activeOutputLanguage} language. NEVER use any of these banned phrases: ${activeTabooWords.join(', ') || 'none'}. Output ONLY the tightened response:\n\n${gatedReplyText}`
-              );
-              if (trimmedReply) {
-                gatedReplyText = trimmedReply;
-              }
-            }
-            gatedReplyText = reconcileClaimedRuntimeAndWordCounts(
-              gatedReplyText,
-              activeWpm,
-              requestedDurationSec
-            ).text;
-          } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(gatedReplyText)) {
-            gatedReplyText = reconcileClaimedRuntimeAndWordCounts(gatedReplyText, activeWpm, null).text;
-          }
-
-          gatedReplyText = applyBrainPolicy(gatedReplyText, copilotBrainCtx, {
-            allowTabooRecall: copilotIsTabooRecall,
-            targetSeconds: requestedDurationSec ?? undefined,
-          }).text;
-        } else {
-          // Pure Discovery Mode remains completely isolated from Workspace Creator Brain
-          const tabooGateResult = await enforceTabooPolicy({
-            text: gatedReplyText,
-            userPrompt: cleanMessage,
-            tabooWords: activeTabooWords,
-            rewriteFn: async (dirtyText, matchedTerms) =>
-              copilotGateRewrite(
-                `Rewrite this response to remove all occurrences of these banned phrases (${matchedTerms.join(', ')}) naturally while preserving exact structure, meaning, and ${activeOutputLanguage} language. Output ONLY the cleaned response:\n\n${dirtyText}`
-              ),
-          });
-          gatedReplyText = tabooGateResult.text;
-
-          if (requestedDurationSec) {
-            const durationGate = validateSpokenDuration(gatedReplyText, activeWpm, requestedDurationSec);
-            if (durationGate.needsTrimPass) {
-              const targetWords = Math.max(8, Math.round((requestedDurationSec * durationGate.metrics.wpm) / 60));
-              const trimmedReply = await copilotGateRewrite(
-                `Trim ONLY the spoken lines in this draft so total spoken length fits ~${targetWords} words (${requestedDurationSec}s at ${activeWpm} WPM). Keep the exact headings/structure and ${activeOutputLanguage} language. NEVER use any of these banned phrases: ${activeTabooWords.join(', ') || 'none'}. Output ONLY the tightened response:\n\n${gatedReplyText}`
-              );
-              if (trimmedReply) {
-                const postTrimTaboo = await enforceTabooPolicy({
-                  text: trimmedReply,
-                  userPrompt: cleanMessage,
-                  tabooWords: activeTabooWords,
-                });
-                gatedReplyText = postTrimTaboo.text;
-              }
-            }
-            gatedReplyText = reconcileClaimedRuntimeAndWordCounts(
-              gatedReplyText,
-              activeWpm,
-              requestedDurationSec
-            ).text;
-          } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(gatedReplyText)) {
-            gatedReplyText = reconcileClaimedRuntimeAndWordCounts(gatedReplyText, activeWpm, null).text;
-          }
-
-          gatedReplyText = sanitizeAgentOutputHygiene(gatedReplyText);
         }
       }
 
+      if (requestedDurationSec) {
+        gatedReplyText = reconcileClaimedRuntimeAndWordCounts(
+          gatedReplyText,
+          activeWpm,
+          requestedDurationSec
+        ).text;
+      } else if (/\b\d+\s*(?:words?|palabras?|seconds?|secs?|wpm)\b/i.test(gatedReplyText)) {
+        gatedReplyText = reconcileClaimedRuntimeAndWordCounts(gatedReplyText, activeWpm, null).text;
+      }
+
+      gatedReplyText = copilotBrainCtx
+        ? applyBrainPolicy(gatedReplyText, copilotBrainCtx, {
+            allowTabooRecall: copilotIsTabooRecall,
+            targetSeconds: requestedDurationSec ?? undefined,
+          }).text
+        : sanitizeAgentOutputHygiene(gatedReplyText);
+
       const gatedMutations =
         !copilotIsTabooRecall && activeTabooWords.length > 0
-          ? sanitizePayloadStringsForTaboo(agentOutput.mutations, activeTabooWords)
-          : agentOutput.mutations;
+          ? sanitizePayloadStringsForTaboo(collectedMutations, activeTabooWords)
+          : collectedMutations;
 
       const shouldAttachStructuredScript =
-        !agentOutput.isErrorOrFallback &&
-        (turnReasoning === 'direct_script' || isLikelyScriptDraftReply(gatedReplyText));
+        turnReasoning === 'direct_script' || isLikelyScriptDraftReply(gatedReplyText);
 
-      const brainTypedScript = agentOutput.actionsExecuted.find(
-        (act) => act.toolName === 'write_to_script_studio' && act.typedScript
-      )?.typedScript;
-
-      const rawStructuredScript: TypedAgentScriptPayload | undefined =
-        brainTypedScript ||
-        (shouldAttachStructuredScript
-          ? extractTypedScriptFromAssistantText({
-              text: gatedReplyText,
-              userPrompt: cleanMessage,
-              explicitFormat: normalizedApprovedBrief?.deliveryFormat,
-              titleHint: normalizedApprovedBrief?.ideaSummary || undefined,
-            })
-          : undefined);
+      const rawStructuredScript: TypedAgentScriptPayload | undefined = shouldAttachStructuredScript
+        ? extractTypedScriptFromAssistantText({
+            text: gatedReplyText,
+            userPrompt: cleanMessage,
+            explicitFormat: normalizedApprovedBrief?.deliveryFormat,
+            titleHint: normalizedApprovedBrief?.ideaSummary || undefined,
+          })
+        : undefined;
 
       const structuredScript = rawStructuredScript
         ? copilotBrainCtx
@@ -14584,25 +14503,26 @@ MANDATORY RESPONSE RULES:
             : rawStructuredScript
         : undefined;
 
+      const nextMoveChips = isDiscoveryMode
+        ? []
+        : buildCopilotTurnNextMoveChips({
+            activeViewContext: safeActiveViewContext,
+            executedSteps: twoTierResult.steps,
+          });
+
       const finalPayload = {
         reply: gatedReplyText,
-        steps: agentOutput.steps,
+        steps: twoTierResult.steps,
         mutations: gatedMutations,
-        actions_executed: agentOutput.actionsExecuted,
-        pendingConfirmations: agentOutput.pendingConfirmations,
-        nextMoveChips: agentOutput.nextMoveChips,
-        ...(agentOutput.retrySearchChips?.length
-          ? { retrySearchChips: agentOutput.retrySearchChips }
-          : {}),
-        ...(agentOutput.isErrorOrFallback ? { isErrorOrFallback: true } : {}),
-        ...(agentOutput.videoSearchZeroResults ? { videoSearchZeroResults: true } : {}),
+        actions_executed: collectedReceipts,
+        pendingConfirmations: collectedPendingConfirmations,
+        nextMoveChips,
+        ...(refinedVideoRetryChips.length > 0 ? { retrySearchChips: refinedVideoRetryChips } : {}),
         resolvedContextMode: intentClassification.mode,
         resolvedBoardScope: effectiveBoardScope,
         reasoningIntent: turnReasoning,
         ...(structuredScript ? { structuredScript } : {}),
-        ...(syncedCreatorMemory
-          ? { updatedCreatorMemory: syncedCreatorMemory }
-          : {}),
+        ...(syncedCreatorMemory ? { updatedCreatorMemory: syncedCreatorMemory } : {}),
         ...(copilotProposedPreferences.length > 0
           ? { proposedPreferences: copilotProposedPreferences }
           : {}),
@@ -14612,12 +14532,16 @@ MANDATORY RESPONSE RULES:
         ...(copilotUpdatedPreferences
           ? { updatedPreferences: copilotUpdatedPreferences }
           : {}),
-        citations: agentOutput.citations,
+        citations: collectedCitations,
         discoveredVideos,
-        actions: agentOutput.legacyActions,
+        actions: collectedClientActions,
         rollingSummary: summaryResult.rollingSummary,
-        modelUsed: agentOutput.lockedModel,
-        providerUsed: agentOutput.lockedProvider,
+        modelUsed: twoTierResult.synthesisModel,
+        phaseAModel: twoTierResult.phaseAModel,
+        escalatedToHydrogen: twoTierResult.escalatedToHydrogen,
+        firstTokenLatencyMs: twoTierResult.firstTokenLatencyMs,
+        activeToolCount: FOUR_HANDS_TOOL_DECLARATIONS.length,
+        providerUsed: routerCtx.provider || getActiveServerAiProvider(),
       };
 
       if (wantsStream) {
@@ -20015,6 +19939,13 @@ export class ErrorOverlay {}
       res.send(STATIC_VITE_CLIENT_STUB);
     });
 
+    app.use('/api', (req, res) => {
+      return res.status(404).json({
+        error: 'API_NOT_FOUND',
+        path: req.originalUrl,
+      });
+    });
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
@@ -20023,6 +19954,12 @@ export class ErrorOverlay {}
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
     };
+    app.use('/api', (req, res) => {
+      return res.status(404).json({
+        error: 'API_NOT_FOUND',
+        path: req.originalUrl,
+      });
+    });
     app.use(
       express.static(distPath, {
         setHeaders: (res, filePath) => {
@@ -20037,7 +19974,10 @@ export class ErrorOverlay {}
     );
     app.get('*', (req, res) => {
       if (req.path === '/api' || req.path.startsWith('/api/')) {
-        return res.status(404).json({ error: 'API route not found' });
+        return res.status(404).json({
+          error: 'API_NOT_FOUND',
+          path: req.originalUrl,
+        });
       }
       setNoCacheHtmlHeaders(res);
       return res.sendFile(path.join(distPath, 'index.html'));

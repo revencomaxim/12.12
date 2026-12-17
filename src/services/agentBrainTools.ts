@@ -74,6 +74,7 @@ export interface AgentExecutedActionReceipt {
 
 export interface BrainToolExecutionContext {
   userId: string;
+  profileId?: string;
   dnaEnvelopeBlock?: string;
   workspaceSnapshotData?: Record<string, any> | null;
   supabase?: SupabaseClient | null;
@@ -769,34 +770,50 @@ export async function executeBrainToolCall(
       const id = crypto.randomUUID();
       const timestamp = nowIso();
 
-      const insertRow = {
+      const dbPayload = {
+        ...payloadObj,
+        body: bodyText,
+        is_selected: false,
+        group_name: groupName,
+        original_item_type: rawItemType,
+        ...(refShortcode ? { shortcode: refShortcode } : {}),
+      };
+
+      const dbInsertRow = {
         id,
         user_id: ctx.userId || 'guest',
+        profile_id: ctx.profileId || 'default',
         board_id: 'default-board',
         item_type: dbItemType,
-        ref_id: refShortcode,
+        ref_shortcode: refShortcode,
         title,
-        body: bodyText,
-        payload: {
-          ...payloadObj,
-          group_name: groupName,
-          original_item_type: rawItemType,
-          ...(refShortcode ? { shortcode: refShortcode } : {}),
-        },
+        payload: dbPayload,
         pos_x: 80 + Math.floor(Math.random() * 160),
         pos_y: 80 + Math.floor(Math.random() * 140),
-        is_selected: false,
         created_at: timestamp,
         updated_at: timestamp,
+      };
+
+      const clientItem = {
+        ...dbInsertRow,
+        ref_id: refShortcode,
+        body: bodyText,
+        position_x: dbInsertRow.pos_x,
+        position_y: dbInsertRow.pos_y,
+        is_selected: false,
       };
 
       let storage: 'supabase' | 'local-only' = 'local-only';
       if (supabase && ctx.userId) {
         try {
-          const { error } = await supabase.from('strategy_board_items').insert(insertRow);
-          if (!error) storage = 'supabase';
-        } catch {
-          // Graceful local UI sync even if board table is unprovisioned
+          const { error } = await supabase.from('strategy_board_items').insert(dbInsertRow);
+          if (!error) {
+            storage = 'supabase';
+          } else {
+            console.warn('[AgentBrainTools] pin_to_board insert failed:', error.message);
+          }
+        } catch (err) {
+          console.warn('[AgentBrainTools] pin_to_board insert exception:', err);
         }
       }
 
@@ -806,7 +823,7 @@ export async function executeBrainToolCall(
         toolResponse: {
           ok: true,
           storage,
-          item: insertRow,
+          item: clientItem,
         },
         receipt: {
           id: `receipt-board-${id}`,
@@ -818,7 +835,7 @@ export async function executeBrainToolCall(
           itemId: id,
           ...(refShortcode ? { shortcode: refShortcode } : {}),
           domainEvent: 'board:updated',
-          createdItem: insertRow,
+          createdItem: clientItem,
         },
       };
     }

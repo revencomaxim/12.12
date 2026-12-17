@@ -105,7 +105,9 @@ import { AgentMentionPopover } from './AgentMentionPopover';
 import { LinkedContextTray } from './LinkedContextTray';
 import { AgentActionReceiptsCard } from './AgentActionReceiptsCard';
 import {
+  dispatchAgentUiCommand,
   emitActionsExecutedEvents,
+  emitEcosystemEvent,
   getLiveWorkspaceState,
   linkAssetToAgent,
   useLinkedAgentAssets,
@@ -1763,15 +1765,11 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           message: promptText,
           contextScope,
           boardContextScope: effectiveBoardScope,
-          selectedBoardCards: effectiveBoardScope === 'selected' ? selectedBoardCards : [],
-          allBoardCards:
-            effectiveBoardScope === 'entire_board' &&
-            !shouldIsolateBoardContextForLinkedAssets({
-              linkedAssetCount: linkedAssets.length,
-              manualBoardScope: boardScopeManualOverride,
-            })
-              ? allBoardCards
-              : [],
+          profileId: activeProfileId || getLiveWorkspaceState().activeProfileId || 'default',
+          selectedBoardCards: effectiveBoardScope === 'selected' ? selectedBoardCards.slice(0, 6) : [],
+          // Brain V2: never ship full allBoardCards dump or 16 KB workspaceSummary on every turn —
+          // server reads live Supabase tables via the 16 Four-Hands tools and cached CreatorBrainContext.
+          allBoardCards: [],
           linkedAssets: linkedAssets.map((a) => ({
             id: a.id,
             type: a.type,
@@ -1818,8 +1816,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
               : undefined,
           recentActions:
             resolvedTurnIntent.mode === 'workspace' ? recentActions.slice(-8) : [],
-          workspaceSummary:
-            resolvedTurnIntent.mode === 'workspace' ? enrichedWorkspaceSummary : '',
+          workspaceSummary: '',
           canonicalWorkspaceSnapshot:
             resolvedTurnIntent.mode === 'workspace'
               ? canonicalWorkspaceSnapshot || undefined
@@ -1921,6 +1918,29 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                     behavior: 'smooth',
                   });
                 });
+              } else if (eventObj?.type === 'delta' && typeof eventObj.text === 'string' && eventObj.text) {
+                const deltaChunk = eventObj.text as string;
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === streamAssistantId
+                      ? {
+                          ...m,
+                          text: `${m.text || ''}${deltaChunk}`,
+                          isStreaming: true,
+                        }
+                      : m
+                  )
+                );
+                requestAnimationFrame(() => {
+                  scrollRef.current?.scrollTo({
+                    top: scrollRef.current.scrollHeight,
+                    behavior: 'auto',
+                  });
+                });
+              } else if (eventObj?.type === 'event' && eventObj.event?.event) {
+                emitEcosystemEvent(eventObj.event.event, eventObj.event);
+              } else if (eventObj?.type === 'ui_command' && eventObj.command?.command) {
+                dispatchAgentUiCommand(eventObj.command);
               } else if (eventObj?.type === 'final' && eventObj.payload) {
                 receivedFinal = true;
                 finalizeWithPayload(eventObj.payload);
@@ -3184,16 +3204,16 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
                           </div>
                         )}
                         <div className="flex flex-wrap gap-1.5 min-w-0">
-                          {msg.mutations.map((mut) => (
+                          {msg.mutations.filter((mut) => Boolean(mut.assetLink)).map((mut) => (
                             <button
                               key={mut.id}
                               type="button"
-                              data-testid={`copilot-open-asset-${mut.assetLink.kind}`}
-                              onClick={() => onNavigateAssetLink?.(mut.assetLink)}
+                              data-testid={`copilot-open-asset-${mut.assetLink!.kind}`}
+                              onClick={() => mut.assetLink && onNavigateAssetLink?.(mut.assetLink)}
                               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/[0.10] bg-[#0B0C0E] hover:border-[#D6A662]/50 text-zinc-200 hover:text-white text-[11px] font-medium cursor-pointer transition-colors max-w-full min-w-0"
                             >
                               <Check className="w-3 h-3 text-[#D6A662] shrink-0" />
-                              <span className="truncate">{mut.assetLink.label}</span>
+                              <span className="truncate">{mut.assetLink!.label}</span>
                               <ExternalLink className="w-2.5 h-2.5 text-zinc-500 shrink-0" />
                             </button>
                           ))}

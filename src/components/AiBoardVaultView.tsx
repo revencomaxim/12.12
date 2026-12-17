@@ -21,6 +21,7 @@ import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { aiFetch } from '../utils/aiClientUtils';
 import { extractInstagramShortcode } from '../utils/instagramEnrichmentPipeline';
 import { ObsidianSelect } from './ObsidianSelect';
+import { subscribeEcosystemEvent } from '../utils/ecosystemBus';
 
 interface AiBoardVaultViewProps {
   items: VaultItem[];
@@ -115,6 +116,15 @@ export const AiBoardVaultView: React.FC<AiBoardVaultViewProps> = ({
       return 0;
     }
   }, []);
+
+  useEffect(() => {
+    return subscribeEcosystemEvent('vault:updated', () => {
+      const codes = instagramShortcodeItems.map((i) => i.shortcode);
+      if (codes.length > 0) {
+        void hydrateCachedVaultIgMetrics(codes);
+      }
+    });
+  }, [instagramShortcodeItems, hydrateCachedVaultIgMetrics]);
 
   // Cache-only hydration on mount / list change — NEVER triggers Bright Data scraping on page load
   useEffect(() => {

@@ -72,6 +72,7 @@ export interface VideoRadarCardProps {
   isMoreLikeThis?: boolean;
   isUpdatingTaste?: boolean;
   onToggleMoreLikeThis?: (e: React.MouseEvent, reel: GlobalReelItem) => void;
+  hideMoreLikeThis?: boolean;
   cardIndex?: number;
 }
 
@@ -139,6 +140,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     isMoreLikeThis = false,
     isUpdatingTaste = false,
     onToggleMoreLikeThis,
+    hideMoreLikeThis = false,
     cardIndex,
   }) => {
     const isPriorityCard = typeof cardIndex === 'number' && cardIndex < 2;
@@ -636,7 +638,7 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
           </div>
 
           {/* Bottom-left Media Overlay: Compact toggleable "More like this" pill (zero footer height impact) */}
-          {onToggleMoreLikeThis && (
+          {!hideMoreLikeThis && onToggleMoreLikeThis && (
             <button
               type="button"
               data-testid={`videoradar-more-like-this-btn-${reel.shortcode}`}

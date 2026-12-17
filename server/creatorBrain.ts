@@ -38,6 +38,7 @@ import {
   normalizeVideoFormat,
   type VideoTaxonomySelection,
 } from './videoTaxonomy.ts';
+import { getRadarTasteProfile } from '../src/services/radar/radarTasteService.ts';
 
 export type BrainTaskType =
   | 'script_studio'
@@ -86,6 +87,14 @@ export interface CreatorBrainWorkspaceSummary {
   upcomingFilmingSlots?: string[];
 }
 
+export interface RadarTastePromptSummary {
+  topFormats: string[];
+  topTopics: string[];
+  avoidFormats: string[];
+  positiveCount: number;
+  negativeCount: number;
+}
+
 export interface CreatorBrainContext {
   userId: string;
   profileId: string;
@@ -95,6 +104,7 @@ export interface CreatorBrainContext {
   personalWinners: ViralPatternRow[];
   nichePatterns: NicheLearningItemRow[];
   workspaceSummary?: CreatorBrainWorkspaceSummary;
+  radarTasteSummary?: RadarTastePromptSummary | null;
   playbookStatus: 'active' | 'empty' | 'unavailable';
   taxonomySelection?: VideoTaxonomySelection;
   topicHint?: string;
@@ -125,6 +135,10 @@ export interface BuildBrainContextParams {
     userId: string,
     profileId: string
   ) => Promise<CreatorBrainWorkspaceSummary | null>;
+  loadRadarTasteFn?: (
+    userId: string,
+    profileId: string
+  ) => Promise<RadarTastePromptSummary | null>;
 }
 
 export interface CompileBrainPromptBlockOptions {
@@ -142,6 +156,7 @@ interface BrainCacheEntry {
   playbookStatus: 'active' | 'empty' | 'unavailable';
   dbDnaRaw: Record<string, unknown> | null;
   dbWorkspaceSummary: CreatorBrainWorkspaceSummary | null;
+  radarTasteSummary: RadarTastePromptSummary | null;
   expiresAt: number;
 }
 
@@ -844,6 +859,31 @@ export async function buildBrainContext(
   const retrieveFn = params.retrieveContextFn || retrieveViralPatternContext;
   const loadDnaFn = params.loadDbDnaFn || loadServerProfileDnaSnapshot;
   const loadWorkspaceFn = params.loadDbWorkspaceFn || loadServerWorkspaceSummary;
+  const loadTasteFn =
+    params.loadRadarTasteFn ||
+    (async (uid: string, pid: string): Promise<RadarTastePromptSummary | null> => {
+      try {
+        const taste = await getRadarTasteProfile({
+          userId: uid,
+          profileId: pid,
+          supabase: params.supabaseClient ?? undefined,
+        });
+        if (!taste || (taste.moreLikeThisCount === 0 && taste.lessLikeThisCount === 0)) return null;
+        return {
+          topFormats: (taste.summary?.topFormats || []).slice(0, 4),
+          topTopics: [...(taste.summary?.topAngles || []), ...(taste.summary?.topClusters || [])].slice(0, 5),
+          avoidFormats: Object.entries(taste.tasteVector?.formats || {})
+            .filter(([, score]) => typeof score === 'number' && score < 0)
+            .sort((a, b) => a[1] - b[1])
+            .map(([fmt]) => fmt)
+            .slice(0, 4),
+          positiveCount: taste.moreLikeThisCount || 0,
+          negativeCount: taste.lessLikeThisCount || 0,
+        };
+      } catch {
+        return null;
+      }
+    });
   const taxonomySelection = normalizeTaxonomySelection(params.taxonomySelection);
   const topicHint = cleanFullString(params.topicHint || params.goalHint || '');
 
@@ -864,6 +904,7 @@ export async function buildBrainContext(
       personalWinners: cached.personalWinners,
       nichePatterns: cached.nichePatterns,
       ...(workspaceSummary ? { workspaceSummary } : {}),
+      ...(cached.radarTasteSummary ? { radarTasteSummary: cached.radarTasteSummary } : {}),
       ...(taxonomySelection ? { taxonomySelection } : {}),
       ...(topicHint ? { topicHint } : {}),
       playbookStatus: cached.playbookStatus,
@@ -876,16 +917,19 @@ export async function buildBrainContext(
 
   let dbDnaRaw: Record<string, unknown> | null = null;
   let dbWorkspaceSummary: CreatorBrainWorkspaceSummary | null = null;
+  let radarTasteSummary: RadarTastePromptSummary | null = null;
 
   if (userId) {
-    const [dnaRes, wsRes] = await Promise.all([
+    const [dnaRes, wsRes, tasteRes] = await Promise.all([
       loadDnaFn(userId, profileId).catch(() => null),
       params.workspaceSummary !== undefined
         ? Promise.resolve(null)
         : loadWorkspaceFn(userId, profileId).catch(() => null),
+      loadTasteFn(userId, profileId).catch(() => null),
     ]);
     dbDnaRaw = dnaRes;
     dbWorkspaceSummary = wsRes;
+    radarTasteSummary = tasteRes;
   }
 
   const dna = mergeDnaWithDbBaseline(dbDnaRaw, params.creatorDna);
@@ -927,6 +971,7 @@ export async function buildBrainContext(
         playbookStatus,
         dbDnaRaw,
         dbWorkspaceSummary,
+        radarTasteSummary,
         expiresAt: Date.now() + BRAIN_CACHE_TTL_MS,
       });
     }
@@ -940,6 +985,7 @@ export async function buildBrainContext(
       personalWinners,
       nichePatterns,
       ...(workspaceSummary ? { workspaceSummary } : {}),
+      ...(radarTasteSummary ? { radarTasteSummary } : {}),
       ...(taxonomySelection ? { taxonomySelection } : {}),
       ...(topicHint ? { topicHint } : {}),
       playbookStatus,
@@ -955,6 +1001,7 @@ export async function buildBrainContext(
       personalWinners: [],
       nichePatterns: [],
       ...(workspaceSummary ? { workspaceSummary } : {}),
+      ...(radarTasteSummary ? { radarTasteSummary } : {}),
       ...(taxonomySelection ? { taxonomySelection } : {}),
       ...(topicHint ? { topicHint } : {}),
       playbookStatus: 'unavailable',
@@ -1461,7 +1508,24 @@ export function compileBrainPromptBlock(
     }
   }
 
+  const tasteLines: string[] = [];
+  if (context.radarTasteSummary) {
+    const t = context.radarTasteSummary;
+    const parts: string[] = [];
+    if (t.topFormats.length > 0) parts.push(`Favored Formats: ${t.topFormats.join(', ')}`);
+    if (t.topTopics.length > 0) parts.push(`Top Clusters: ${t.topTopics.join(', ')}`);
+    if (t.avoidFormats.length > 0) parts.push(`Avoided Formats: ${t.avoidFormats.join(', ')}`);
+    if (parts.length > 0) {
+      tasteLines.push(
+        `RADAR TASTE DNA (${t.positiveCount} likes / ${t.negativeCount} hides): ${parts.join(' | ')}`
+      );
+    }
+  }
+
   const workspaceLines: string[] = [];
+  if (tasteLines.length > 0) {
+    workspaceLines.push(...tasteLines);
+  }
   if (!options?.skipWorkspaceContext && context.workspaceSummary) {
     const ws = context.workspaceSummary;
     const hasTitles = Boolean(ws.recentScriptTitles && ws.recentScriptTitles.length > 0);

@@ -368,13 +368,13 @@ test('desktop sub-tab filtering cleanly de-mixes pills while keeping mobile tabs
     []
   );
 
-  // Studio desktop shows ONLY AI Agent | Script Studio
+  // Studio desktop shows ONLY Script Studio | Strategy Board
   assert.deepEqual(
     getDesktopSubTabsForView({
       activeSection: 'studio',
-      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'ai-agent' },
+      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'scripts' },
     }).map((t) => t.id),
-    ['ai-agent', 'scripts']
+    ['scripts', 'ai-agent']
   );
 
   // Brainstorm, Carousels, Storyboard, Repurpose hide Studio sub-tabs completely

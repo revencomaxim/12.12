@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, type FunctionDeclaration } from '@google/genai';
 import { GeminiKeyPool, parseGeminiApiKeyPool } from '../utils/aiCostOptimization.ts';
 import { getDopplerSecret } from '../../server/loadDoppler.ts';
 import { registerAiCacheRoutingProfileResolver } from '../db/aiCacheRepo.ts';
@@ -56,6 +56,7 @@ export type AiRouterTask =
   | 'director-tool'
   | 'sparks'
   | 'hook-battle'
+  | 'hook-rank'
   | 'daily-pulse'
   | 'text-hooks'
   | 'soundtrack'
@@ -194,6 +195,7 @@ const TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
   'director-tool': 2800,
   sparks: 1800,
   'hook-battle': 1800,
+  'hook-rank': 1200,
   'daily-pulse': 2000,
   'text-hooks': 1400,
   soundtrack: 1400,
@@ -250,6 +252,7 @@ const VERTEX_POWER_TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
   // Tier 2 Fast (Hydrogen LOW)
   sparks: 4096,
   'hook-battle': 4096,
+  'hook-rank': 1200,
   'daily-pulse': 4096,
   'text-hooks': 4096,
   soundtrack: 4096,
@@ -497,6 +500,25 @@ export function resolveTaskTierAndCascade(
           { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
           { model: TIER_3_UTILITY_MODEL, thinkingLevel: 'minimal' },
         ];
+    return {
+      task,
+      tier: 'creative',
+      routingProfile,
+      creativeFast: true,
+      primaryModel: TIER_2_CREATIVE_MODEL,
+      primaryThinking: 'low',
+      cascade,
+    };
+  }
+
+  // Dedicated low-latency interactive ranking path ('hook-rank'):
+  // Always stays on Vertex AI gemini-3.8-flash (low thinking) with gemini-4-hydrogen fallback
+  // even when vertex_power is active, keeping interactive Hook Bank ranking ~1s instead of 8s+.
+  if (task === 'hook-rank') {
+    const cascade: CascadeStep[] = [
+      { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+      { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },
+    ];
     return {
       task,
       tier: 'creative',
@@ -3980,6 +4002,818 @@ export async function executeTtsCall(
     };
   }
 }
+
+export interface ExecuteRoutedGenerateContentStreamOptions
+  extends Omit<ExecuteRoutedGenerateContentOptions, 'invokeModelFn'> {
+  onTextDelta?: (deltaText: string) => void;
+  onChunk?: (chunk: any) => void;
+  invokeStreamFn?: (ctx: {
+    provider: AiProviderMode;
+    apiKey: string;
+    model: AiRouterModel;
+    thinkingLevel: AiThinkingLevelInput;
+    requestParams: Record<string, any>;
+  }) => Promise<AsyncIterable<any>> | AsyncIterable<any>;
+}
+
+export interface RoutedGenerateStreamResult {
+  text: string;
+  functionCalls: Array<{ id?: string; name: string; args: Record<string, any> }>;
+  modelContent: { role: 'model'; parts: any[] };
+  provider: AiProviderMode;
+  routingProfile: AiRoutingProfile;
+  modelUsed: AiRouterModel;
+  thinkingLevelUsed: AiThinkingLevelInput;
+  tier: AiRouterTier;
+  task: AiRouterTask;
+  attemptedModels: AiRouterModel[];
+  usedByok: boolean;
+  firstTokenLatencyMs: number | null;
+  lastChunk: any;
+}
+
+/**
+ * True token-by-token streaming wrapper over `@google/genai` `models.generateContentStream`
+ * with full Vertex AI sanitization, routing profile, cooldown, and AbortController timeout parity.
+ */
+export async function executeRoutedGenerateContentStream(
+  options: ExecuteRoutedGenerateContentStreamOptions
+): Promise<RoutedGenerateStreamResult> {
+  const ctx = getActiveAiRouterContext();
+  const task = options.task || inferTaskFromGenerateParams(options.params);
+  const {
+    provider: effectiveProvider,
+    usedByok,
+    byokApiKey: byokKey,
+  } = resolveEffectiveProviderAndKey({
+    provider: options.provider,
+    byokApiKey: options.byokApiKey,
+  });
+
+  const keyScope = ModelCooldownTracker.getKeyScope(byokKey || undefined);
+  const cooldownScope = `${effectiveProvider}::${keyScope}`;
+  const deepReasoning = Boolean(options.deepReasoning ?? ctx.deepReasoning);
+  const highDetailVideo = Boolean(
+    options.highDetailVideo ??
+      ctx.highDetailVideo ??
+      options.params?.__highDetailVideo
+  );
+  const tracker = options.cooldownTracker ?? globalModelCooldownTracker;
+  const nowFn = options.nowFn ?? Date.now;
+  const backoffDelayMs = options.backoffDelayMs ?? 350;
+  const routingProfile: AiRoutingProfile =
+    options.routingProfile ??
+    resolveActiveAiRoutingProfile({
+      provider: effectiveProvider,
+      byokApiKey: byokKey,
+      vertexPowerMode: options.vertexPowerMode,
+    });
+
+  const route = resolveTaskTierAndCascade(task, {
+    deepReasoning,
+    reasoningOverride: options.reasoningOverride,
+    routingProfile,
+    provider: effectiveProvider,
+    byokApiKey: byokKey,
+    vertexPowerMode: options.vertexPowerMode,
+  });
+  const hasVideo = hasMultimodalVideoPayload(options.params?.contents);
+
+  const attemptedModels: AiRouterModel[] = [];
+  let lastError: unknown = null;
+
+  const isSingleModelProbe = task === 'byok-validate' || Boolean(options.singleModelProbe);
+  const activeCascade = isSingleModelProbe
+    ? [options.singleModelProbe ?? route.cascade[0]]
+    : route.cascade.filter(
+        (step) => !tracker.isCoolingDown(cooldownScope, step.model, nowFn())
+      );
+
+  const stepsToRun: CascadeStep[] =
+    activeCascade.length > 0
+      ? activeCascade
+      : [route.cascade[route.cascade.length - 1]];
+
+  const vertexLocation =
+    effectiveProvider === 'vertex_ai'
+      ? (process.env.GOOGLE_CLOUD_LOCATION || DEFAULT_VERTEX_LOCATION).trim() ||
+        DEFAULT_VERTEX_LOCATION
+      : undefined;
+
+  for (let stepIndex = 0; stepIndex < stepsToRun.length; stepIndex++) {
+    const rawStep = stepsToRun[stepIndex];
+    const hasMoreStepsInCascade = stepIndex < stepsToRun.length - 1;
+
+    const vertexSanitizedStep =
+      effectiveProvider === 'vertex_ai'
+        ? sanitizeVertexRequest(rawStep.model, options.params?.config, {
+            thinkingLevel: rawStep.thinkingLevel,
+            location: vertexLocation,
+          })
+        : null;
+
+    const step: CascadeStep = vertexSanitizedStep
+      ? {
+          model: vertexSanitizedStep.model,
+          thinkingLevel: vertexSanitizedStep.thinkingLevel,
+        }
+      : rawStep;
+
+    attemptedModels.push(step.model);
+
+    const sanitizedConfig = buildSanitizedModelConfig({
+      model: step.model,
+      thinkingLevel: step.thinkingLevel,
+      rawConfig: vertexSanitizedStep ? vertexSanitizedStep.config : options.params?.config,
+      task,
+      routingProfile,
+      highDetailVideo,
+      hasVideoPayload: hasVideo,
+      prefixBlocks: {
+        staticSystemPrefix: ctx.staticSystemPrefix,
+        creatorProfilePrefix: ctx.creatorProfilePrefix,
+        voiceDnaPrefix: ctx.voiceDnaPrefix,
+        creatorMemoryPrefix: ctx.creatorMemoryPrefix,
+        directorQualityGateBlock: shouldAttachDirectorQualityGate(task)
+          ? buildDirectorQualityGatePrefix()
+          : undefined,
+      },
+    });
+
+    const cleanParams: Record<string, any> = {
+      ...options.params,
+      model: step.model,
+      config: sanitizedConfig,
+    };
+    delete cleanParams.__aiTask;
+    delete cleanParams.__highDetailVideo;
+
+    const triedSharedKeys = new Set<string>();
+    const maxAttempts = isSingleModelProbe ? 1 : 2;
+
+    for (let stepAttempt = 0; stepAttempt < maxAttempts; stepAttempt++) {
+      let apiKey = '';
+      if (effectiveProvider === 'ai_studio') {
+        apiKey = usedByok ? byokKey : resolveSharedApiKey(triedSharedKeys);
+        if (!usedByok) {
+          triedSharedKeys.add(apiKey);
+        }
+      }
+
+      const effectiveTimeoutMs =
+        typeof options.timeoutMs === 'number' &&
+        Number.isFinite(options.timeoutMs) &&
+        options.timeoutMs > 0
+          ? Math.max(1_000, Math.round(options.timeoutMs))
+          : resolveDefaultAiTimeoutMs(route.tier);
+
+      const attemptController = new AbortController();
+      const callerSignal = options.signal;
+      let timedOut = false;
+      const onCallerAbort = () => {
+        attemptController.abort(callerSignal?.reason);
+      };
+      if (callerSignal) {
+        if (callerSignal.aborted) {
+          attemptController.abort(callerSignal.reason);
+        } else {
+          callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+        }
+      }
+
+      const timeoutError = new Error(
+        `AI stream request timed out after ${Math.max(1, Math.round(effectiveTimeoutMs / 1000))}s.`
+      );
+      let timeoutHandle: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+        timedOut = true;
+        attemptController.abort(timeoutError);
+      }, effectiveTimeoutMs);
+
+      const attemptParams: Record<string, any> = {
+        ...cleanParams,
+        config: {
+          ...(cleanParams.config || {}),
+          abortSignal: attemptController.signal,
+        },
+      };
+
+      const startedAt = nowFn();
+      let streamedAnyText = false;
+
+      try {
+        if (callerSignal?.aborted) {
+          throw callerSignal.reason instanceof Error
+            ? callerSignal.reason
+            : new Error('AI stream request aborted by caller.');
+        }
+
+        const streamIterable = options.invokeStreamFn
+          ? await options.invokeStreamFn({
+              provider: effectiveProvider,
+              apiKey,
+              model: step.model,
+              thinkingLevel: step.thinkingLevel,
+              requestParams: attemptParams,
+            })
+          : await getGenAIClient({
+              provider: effectiveProvider,
+              location: vertexLocation,
+              apiKey: effectiveProvider === 'ai_studio' ? apiKey : undefined,
+            }).models.generateContentStream(attemptParams as any);
+
+        let fullText = '';
+        let firstTokenLatencyMs: number | null = null;
+        let lastChunk: any = null;
+        const collectedParts: any[] = [];
+        const collectedFunctionCalls: Array<{ id?: string; name: string; args: Record<string, any> }> = [];
+        let sawFunctionCall = false;
+
+        for await (const chunk of streamIterable) {
+          if (timedOut) {
+            throw timeoutError;
+          }
+          if (callerSignal?.aborted) {
+            throw callerSignal.reason instanceof Error
+              ? callerSignal.reason
+              : new Error('AI stream request aborted by caller.');
+          }
+          lastChunk = chunk;
+          options.onChunk?.(chunk);
+
+          const chunkParts = chunk?.candidates?.[0]?.content?.parts;
+          if (Array.isArray(chunkParts)) {
+            for (const p of chunkParts) {
+              collectedParts.push(p);
+              if (p?.functionCall?.name) {
+                sawFunctionCall = true;
+                collectedFunctionCalls.push({
+                  id: typeof p.functionCall.id === 'string' ? p.functionCall.id : undefined,
+                  name: String(p.functionCall.name),
+                  args:
+                    p.functionCall.args && typeof p.functionCall.args === 'object'
+                      ? (p.functionCall.args as Record<string, any>)
+                      : {},
+                });
+              }
+            }
+          } else {
+            const fcFallback = extractFunctionCallsFromResponse(chunk);
+            if (fcFallback.length > 0) {
+              sawFunctionCall = true;
+              collectedFunctionCalls.push(...fcFallback);
+            }
+          }
+
+          let chunkText = '';
+          if (Array.isArray(chunkParts)) {
+            chunkText = chunkParts
+              .filter((p: any) => typeof p?.text === 'string' && !p?.thought)
+              .map((p: any) => p.text)
+              .join('');
+          } else if (typeof chunk?.text === 'string') {
+            chunkText = chunk.text;
+          }
+
+          if (chunkText) {
+            fullText += chunkText;
+            if (!sawFunctionCall) {
+              if (firstTokenLatencyMs === null) {
+                firstTokenLatencyMs = Math.max(0, nowFn() - startedAt);
+              }
+              streamedAnyText = true;
+              options.onTextDelta?.(chunkText);
+            }
+          }
+        }
+
+        if (lastChunk) {
+          recordAiRouterUsage({
+            keyScope,
+            task,
+            model: step.model,
+            tier: route.tier,
+            response: lastChunk,
+          });
+        }
+
+        const modelContent = {
+          role: 'model' as const,
+          parts:
+            collectedParts.length > 0
+              ? collectedParts
+              : fullText
+                ? [{ text: fullText }]
+                : [],
+        };
+
+        return {
+          text: fullText,
+          functionCalls: collectedFunctionCalls,
+          modelContent,
+          provider: effectiveProvider,
+          routingProfile,
+          modelUsed: step.model,
+          thinkingLevelUsed: step.thinkingLevel,
+          tier: route.tier,
+          task,
+          attemptedModels,
+          usedByok,
+          firstTokenLatencyMs,
+          lastChunk,
+        };
+      } catch (err) {
+        const effectiveErr = timedOut ? timeoutError : err;
+        lastError = effectiveErr;
+
+        if (callerSignal?.aborted && !timedOut) {
+          throw effectiveErr instanceof Error
+            ? effectiveErr
+            : new Error(String(effectiveErr || 'AI stream request aborted.'));
+        }
+
+        // If we already emitted partial tokens to the user, don't cascade and duplicate text
+        if (streamedAnyText) {
+          throw effectiveErr instanceof Error
+            ? effectiveErr
+            : new Error(String(effectiveErr || 'AI stream interrupted.'));
+        }
+
+        const overload = isRateLimitOrTransientOverloadError(effectiveErr);
+        recordAiRouterError({
+          keyScope,
+          provider: effectiveProvider,
+          model: step.model,
+          err: effectiveErr,
+        });
+
+        if (!overload.shouldCascade || isSingleModelProbe) {
+          throw effectiveErr instanceof Error
+            ? effectiveErr
+            : new Error(String(effectiveErr || 'AI stream request failed.'));
+        }
+
+        if (overload.is429) {
+          tracker.markRateLimited(cooldownScope, step.model, DEFAULT_MODEL_COOLDOWN_MS, nowFn());
+          if (hasMoreStepsInCascade && backoffDelayMs > 0) {
+            await sleep(Math.min(500, backoffDelayMs));
+          }
+          break;
+        }
+
+        if (stepAttempt === 0) {
+          if (backoffDelayMs > 0) await sleep(backoffDelayMs);
+          continue;
+        }
+        break;
+      } finally {
+        if (timeoutHandle !== null) clearTimeout(timeoutHandle);
+        if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
+      }
+    }
+  }
+
+  const failureCheck = isRateLimitOrTransientOverloadError(lastError);
+  if (failureCheck.shouldCascade) {
+    throw new AllModelsExhaustedError(attemptedModels, USER_FRIENDLY_EXHAUSTED_MESSAGE);
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(String(lastError || 'AI stream request failed.'));
+}
+
+export interface RunTwoTierFourHandsAgentTurnOptions {
+  task?: AiRouterTask;
+  contents: any[];
+  systemInstruction?: string;
+  tools: FunctionDeclaration[];
+  userPromptText: string;
+  maxSteps?: number;
+  toolTimeoutMs?: number;
+  provider?: AiProviderMode;
+  routingProfile?: AiRoutingProfile;
+  vertexPowerMode?: boolean;
+  byokApiKey?: string;
+  deepReasoning?: boolean;
+  abortSignal?: AbortSignal;
+  /**
+   * Decides whether Phase B final synthesis should escalate to `gemini-4-hydrogen`
+   * as a fresh generation turn fed with structured tool outputs (zero cross-model thought signatures).
+   */
+  decideHydrogenEscalation?: (ctx: {
+    executedTools: string[];
+    deepReasoning: boolean;
+  }) => { escalate: boolean; thinkingLevel: 'low' | 'medium' | 'high'; reason: string };
+  describeToolStep?: (toolName: string, args: Record<string, any>) => string;
+  executeTool: (
+    toolName: string,
+    args: Record<string, any>,
+    stepIndex: number
+  ) => Promise<AgentToolExecutionOutcome> | AgentToolExecutionOutcome;
+  onStepEvent?: (step: CopilotAgentStepRecord) => void;
+  onTextDelta?: (deltaText: string) => void;
+  invokeModelFn?: ExecuteRoutedGenerateContentOptions['invokeModelFn'];
+  invokeStreamFn?: ExecuteRoutedGenerateContentStreamOptions['invokeStreamFn'];
+}
+
+export interface TwoTierFourHandsAgentTurnResult {
+  replyText: string;
+  steps: CopilotAgentStepRecord[];
+  phaseAModel: AiRouterModel;
+  synthesisModel: AiRouterModel;
+  synthesisThinkingLevel: AiThinkingLevelInput;
+  escalatedToHydrogen: boolean;
+  escalationReason: string;
+  firstTokenLatencyMs: number | null;
+  circuitBreakerTripped: boolean;
+  aborted: boolean;
+  toolOutputsSummary: string;
+}
+
+/**
+ * Two-Tier Split-Phase Brain V2 Engine:
+ * - Phase A (Orchestration, Tool Loop & Fast Direct Chat): runs on `gemini-3.8-flash` (`low`)
+ *   with parallel `Promise.all` tool execution and loop circuit breaker. During tool turns,
+ *   ZERO pre-tool filler text deltas are emitted — only `step` / `event` / `ui_command` frames.
+ * - Phase B (Final User-Facing Streaming Synthesis): runs with `tools: undefined` via
+ *   `executeRoutedGenerateContentStream` so tokens stream smoothly to the browser with zero flicker.
+ *   Escalates to `gemini-4-hydrogen` (`medium`/`high`) as a FRESH turn fed with clean structured
+ *   tool results (zero cross-model thought-signature conflicts) ONLY for heavy creative synthesis
+ *   or explicit Deep Reasoning.
+ */
+export async function runTwoTierFourHandsAgentTurn(
+  options: RunTwoTierFourHandsAgentTurnOptions
+): Promise<TwoTierFourHandsAgentTurnResult> {
+  const maxSteps = Math.max(1, Math.min(8, options.maxSteps ?? 6));
+  const toolTimeoutMs = Math.max(2_000, Math.min(25_000, options.toolTimeoutMs ?? 12_000));
+  const task: AiRouterTask = options.task || 'copilot-chat';
+  const deepReasoning = Boolean(options.deepReasoning);
+
+  const workingContents: any[] = Array.isArray(options.contents) ? [...options.contents] : [];
+  const recordedSteps: CopilotAgentStepRecord[] = [];
+  const executedTools: string[] = [];
+  const structuredToolSummaries: string[] = [];
+  const callSignatureCounts = new Map<string, number>();
+
+  let stepCounter = 0;
+  let circuitBreakerTripped = false;
+  let phaseAReplyText = '';
+  let streamedDirectlyInPhaseA = false;
+  let firstTokenLatencyMs: number | null = null;
+
+  const initialDecision = options.decideHydrogenEscalation
+    ? options.decideHydrogenEscalation({ executedTools: [], deepReasoning })
+    : { escalate: deepReasoning, thinkingLevel: deepReasoning ? ('high' as const) : ('low' as const), reason: deepReasoning ? 'deep_reasoning' : 'fast_flash' };
+
+  const phaseABaseConfig: Record<string, any> = {
+    ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+    ...(options.tools.length > 0 ? { tools: [{ functionDeclarations: options.tools }] } : {}),
+  };
+
+  // Phase A: Fast Flash (`gemini-3.8-flash`, `low`) orchestration & parallel tool loop
+  for (let round = 0; round <= maxSteps; round++) {
+    if (options.abortSignal?.aborted) break;
+    const allowToolsThisRound =
+      round < maxSteps && !circuitBreakerTripped && options.tools.length > 0;
+
+    // On Round 0 when we do NOT need Hydrogen escalation, stream Turn 0 directly so pure Q&A
+    // hits sub-1.2s TTFT while still suppressing any text if functionCalls arrive!
+    if (round === 0 && !initialDecision.escalate && allowToolsThisRound) {
+      const turn0 = await executeRoutedGenerateContentStream({
+        task,
+        provider: options.provider,
+        routingProfile: options.routingProfile,
+        vertexPowerMode: options.vertexPowerMode,
+        byokApiKey: options.byokApiKey,
+        signal: options.abortSignal,
+        singleModelProbe: { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+        params: {
+          contents: workingContents,
+          config: phaseABaseConfig,
+        },
+        onTextDelta: (delta) => {
+          streamedDirectlyInPhaseA = true;
+          options.onTextDelta?.(delta);
+        },
+        invokeStreamFn: options.invokeStreamFn,
+      });
+
+      firstTokenLatencyMs = turn0.firstTokenLatencyMs;
+
+      if (turn0.functionCalls.length === 0) {
+        phaseAReplyText = turn0.text;
+        return {
+          replyText: phaseAReplyText,
+          steps: recordedSteps,
+          phaseAModel: TIER_2_CREATIVE_MODEL,
+          synthesisModel: TIER_2_CREATIVE_MODEL,
+          synthesisThinkingLevel: 'low',
+          escalatedToHydrogen: false,
+          escalationReason: 'direct_flash_stream',
+          firstTokenLatencyMs,
+          circuitBreakerTripped,
+          aborted: Boolean(options.abortSignal?.aborted),
+          toolOutputsSummary: '',
+        };
+      }
+
+      // Function calls arrived on Round 0 — append unmodified model content (with thoughtSignature)
+      workingContents.push(turn0.modelContent);
+      const remainingBudget = Math.max(0, maxSteps - stepCounter);
+      const callsToRun = turn0.functionCalls.slice(0, Math.max(1, remainingBudget));
+      const { parts, tripped } = await executeParallelFourHandsTools({
+        calls: callsToRun,
+        stepOffset: stepCounter,
+        toolTimeoutMs,
+        callSignatureCounts,
+        recordedSteps,
+        executedTools,
+        structuredToolSummaries,
+        options,
+      });
+      if (tripped) circuitBreakerTripped = true;
+      stepCounter += callsToRun.length;
+      workingContents.push({ role: 'user', parts });
+      if (stepCounter >= maxSteps) circuitBreakerTripped = true;
+      continue;
+    }
+
+    // Round 0 (when Hydrogen escalation is pre-flagged) or subsequent Phase A tool rounds:
+    // Run fast non-streaming Flash (`low`) tool planner — emits ZERO partial text deltas!
+    if (!allowToolsThisRound) {
+      break;
+    }
+
+    const roundResult = await executeRoutedGenerateContent({
+      task,
+      provider: options.provider,
+      routingProfile: options.routingProfile,
+      vertexPowerMode: options.vertexPowerMode,
+      byokApiKey: options.byokApiKey,
+      signal: options.abortSignal,
+      singleModelProbe: { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
+      params: {
+        contents: workingContents,
+        config: phaseABaseConfig,
+      },
+      invokeModelFn: options.invokeModelFn,
+    });
+
+    const fcs = extractFunctionCallsFromResponse(roundResult.response);
+    if (fcs.length === 0) {
+      const respParts = roundResult.response?.candidates?.[0]?.content?.parts;
+      phaseAReplyText = Array.isArray(respParts)
+        ? respParts
+            .filter((p: any) => typeof p?.text === 'string' && !p?.thought)
+            .map((p: any) => p.text)
+            .join('')
+        : typeof roundResult.response?.text === 'string'
+          ? roundResult.response.text
+          : '';
+      break;
+    }
+
+    const exactModelContent = roundResult.response?.candidates?.[0]?.content ?? {
+      role: 'model',
+      parts: fcs.map((fc) => ({
+        functionCall: {
+          ...(fc.id ? { id: fc.id } : {}),
+          name: fc.name,
+          args: fc.args,
+        },
+      })),
+    };
+    workingContents.push(exactModelContent);
+
+    const remainingBudget = Math.max(0, maxSteps - stepCounter);
+    const callsToRun = fcs.slice(0, Math.max(1, remainingBudget));
+    const { parts, tripped } = await executeParallelFourHandsTools({
+      calls: callsToRun,
+      stepOffset: stepCounter,
+      toolTimeoutMs,
+      callSignatureCounts,
+      recordedSteps,
+      executedTools,
+      structuredToolSummaries,
+      options,
+    });
+    if (tripped) circuitBreakerTripped = true;
+    stepCounter += callsToRun.length;
+    workingContents.push({ role: 'user', parts });
+    if (stepCounter >= maxSteps) circuitBreakerTripped = true;
+  }
+
+  // Phase B: Final User-Facing Streaming Synthesis (`tools: undefined`, fresh turn!)
+  const finalDecision = options.decideHydrogenEscalation
+    ? options.decideHydrogenEscalation({ executedTools, deepReasoning })
+    : initialDecision;
+
+  const synthesisModel: AiRouterModel = finalDecision.escalate
+    ? TIER_1_HEAVY_MODEL
+    : TIER_2_CREATIVE_MODEL;
+  const synthesisThinkingLevel: AiThinkingLevelInput = finalDecision.escalate
+    ? finalDecision.thinkingLevel
+    : 'low';
+
+  const toolSummaryBlock = structuredToolSummaries.join('\n\n').slice(0, 12_000);
+
+  // Build a clean FRESH synthesis prompt (zero cross-model thoughtSignature parts!)
+  const priorHistoryTrimmed = Array.isArray(options.contents)
+    ? options.contents.slice(0, Math.max(0, options.contents.length - 1))
+    : [];
+
+  const freshSynthesisUserPrompt = [
+    `USER REQUEST:\n${String(options.userPromptText || '').trim()}`,
+    toolSummaryBlock
+      ? `EXECUTED WORKSPACE TOOL RESULTS (LIVE VERIFIED DATA — DO NOT RE-CALL TOOLS):\n${toolSummaryBlock}`
+      : '',
+    phaseAReplyText && !streamedDirectlyInPhaseA && !finalDecision.escalate
+      ? `DRAFT NOTES:\n${phaseAReplyText.slice(0, 1500)}`
+      : '',
+    'Deliver the final, crisp, creator-ready response directly to the user now. Ground every detail in the verified tool results above.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const synthesisContents = [
+    ...priorHistoryTrimmed,
+    { role: 'user', parts: [{ text: freshSynthesisUserPrompt }] },
+  ];
+
+  const streamRes = await executeRoutedGenerateContentStream({
+    task,
+    provider: options.provider,
+    routingProfile: options.routingProfile,
+    vertexPowerMode: options.vertexPowerMode,
+    byokApiKey: options.byokApiKey,
+    signal: options.abortSignal,
+    singleModelProbe: { model: synthesisModel, thinkingLevel: synthesisThinkingLevel },
+    params: {
+      contents: synthesisContents,
+      config: {
+        ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+      },
+    },
+    onTextDelta: options.onTextDelta,
+    invokeStreamFn: options.invokeStreamFn,
+  });
+
+  return {
+    replyText: streamRes.text || phaseAReplyText,
+    steps: recordedSteps,
+    phaseAModel: TIER_2_CREATIVE_MODEL,
+    synthesisModel,
+    synthesisThinkingLevel,
+    escalatedToHydrogen: finalDecision.escalate,
+    escalationReason: finalDecision.reason,
+    firstTokenLatencyMs: streamRes.firstTokenLatencyMs ?? firstTokenLatencyMs,
+    circuitBreakerTripped,
+    aborted: Boolean(options.abortSignal?.aborted),
+    toolOutputsSummary: toolSummaryBlock,
+  };
+}
+
+async function executeParallelFourHandsTools(params: {
+  calls: Array<{ id?: string; name: string; args: Record<string, any> }>;
+  stepOffset: number;
+  toolTimeoutMs: number;
+  callSignatureCounts: Map<string, number>;
+  recordedSteps: CopilotAgentStepRecord[];
+  executedTools: string[];
+  structuredToolSummaries: string[];
+  options: RunTwoTierFourHandsAgentTurnOptions;
+}): Promise<{ parts: any[]; tripped: boolean }> {
+  let tripped = false;
+
+  const parts = await Promise.all(
+    params.calls.map(async (fc, parallelIdx) => {
+      const currentStepIndex = params.stepOffset + parallelIdx + 1;
+      const stepId = `step-${currentStepIndex}-${fc.name}`;
+      const initialLabel =
+        params.options.describeToolStep?.(fc.name, fc.args) ||
+        `Running ${fc.name.replace(/_/g, ' ')}...`;
+
+      const sig = stableToolCallSignature(fc.name, fc.args);
+      const count = (params.callSignatureCounts.get(sig) ?? 0) + 1;
+      params.callSignatureCounts.set(sig, count);
+
+      if (count >= 2) {
+        tripped = true;
+        const blockedRecord: CopilotAgentStepRecord = {
+          id: stepId,
+          stepIndex: currentStepIndex,
+          toolName: fc.name,
+          label: `Circuit breaker: skipped duplicate ${fc.name.replace(/_/g, ' ')}`,
+          status: 'blocked',
+        };
+        params.recordedSteps.push(blockedRecord);
+        params.options.onStepEvent?.(blockedRecord);
+        return {
+          functionResponse: {
+            ...(fc.id ? { id: fc.id } : {}),
+            name: fc.name,
+            response: {
+              ok: false,
+              circuitBreakerTripped: true,
+              error: `Duplicate call to "${fc.name}" blocked by circuit breaker.`,
+            },
+          },
+        };
+      }
+
+      params.executedTools.push(fc.name);
+      const runningRecord: CopilotAgentStepRecord = {
+        id: stepId,
+        stepIndex: currentStepIndex,
+        toolName: fc.name,
+        label: initialLabel,
+        status: 'running',
+      };
+      params.recordedSteps.push(runningRecord);
+      params.options.onStepEvent?.(runningRecord);
+
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      try {
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(
+              new Error(
+                `Tool "${fc.name}" timed out after ${Math.round(params.toolTimeoutMs / 1000)}s.`
+              )
+            );
+          }, params.toolTimeoutMs);
+        });
+
+        const outcome = await Promise.race([
+          Promise.resolve(params.options.executeTool(fc.name, fc.args, currentStepIndex)),
+          timeoutPromise,
+        ]);
+
+        const isOk = outcome?.ok !== false;
+        const status: CopilotAgentStepRecord['status'] = outcome?.requiresConfirmation
+          ? 'requires_confirmation'
+          : isOk
+            ? 'completed'
+            : 'failed';
+
+        const updatedRecord: CopilotAgentStepRecord = {
+          id: stepId,
+          stepIndex: currentStepIndex,
+          toolName: fc.name,
+          label: outcome?.label || initialLabel,
+          status,
+          ...(outcome?.assetLink ? { assetLink: outcome.assetLink } : {}),
+          ...(typeof outcome?.hint === 'string' ? { errorHint: outcome.hint } : {}),
+        };
+        const existingIdx = params.recordedSteps.findIndex((r) => r.id === stepId);
+        if (existingIdx >= 0) params.recordedSteps[existingIdx] = updatedRecord;
+        params.options.onStepEvent?.(updatedRecord);
+
+        const compactOutcome = JSON.stringify(outcome).slice(0, 2200);
+        params.structuredToolSummaries.push(
+          `[TOOL ${fc.name} (${status})]: ${compactOutcome}`
+        );
+
+        return {
+          functionResponse: {
+            ...(fc.id ? { id: fc.id } : {}),
+            name: fc.name,
+            response: {
+              ok: isOk,
+              ...outcome,
+            },
+          },
+        };
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err || 'Tool failed');
+        const failedRecord: CopilotAgentStepRecord = {
+          id: stepId,
+          stepIndex: currentStepIndex,
+          toolName: fc.name,
+          label: `${initialLabel} (failed)`,
+          status: 'failed',
+          errorHint: errMsg,
+        };
+        const existingIdx = params.recordedSteps.findIndex((r) => r.id === stepId);
+        if (existingIdx >= 0) params.recordedSteps[existingIdx] = failedRecord;
+        params.options.onStepEvent?.(failedRecord);
+        params.structuredToolSummaries.push(`[TOOL ${fc.name} (failed)]: ${errMsg}`);
+
+        return {
+          functionResponse: {
+            ...(fc.id ? { id: fc.id } : {}),
+            name: fc.name,
+            response: { ok: false, error: errMsg },
+          },
+        };
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    })
+  );
+
+  return { parts, tripped };
+}
+
 
 
 

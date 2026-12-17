@@ -1,0 +1,491 @@
+================================================================================
+YOUTUMAX — COMBINED ARCHITECTURE & FULL-SITE FUNCTIONAL AUDITS
+Generated: 2026-12-16
+Scope: Audit 1 (AI Agent "Four Hands" Architecture) + Audit 2 (Full 15-Module Live Test, Critique & Master Roadmap)
+================================================================================
+
+
+################################################################################
+AUDIT 1 — AI AGENT ("THE BRAIN") CAPABILITY AUDIT & "FOUR HANDS" BLUEPRINT
+################################################################################
+
+## 1. Current Brain Reality Check (Evidence From Code)
+
+### A. What the Brain Knows Today vs. What It Is Blind To
+
+Currently Injected Into /api/copilot/chat (server.ts:13160):
+- Server-side Creator Brain (server/creatorBrain.ts:839 buildBrainContext, 45s in-memory brainContextCache keyed by userId:profileId at creatorBrain.ts:135):
+  * Creator DNA, Voice DNA, Camera Gear, creatorMemory rules, taboo words & disliked topics from workspace_settings + user_profiles (loadServerProfileDnaSnapshot, creatorBrain.ts:541; mutations via server/brainPreferences.ts:865).
+  * Viral pattern retrieval (retrieveViralPatternContext, creatorBrain.ts:896): user_niche_playbooks, personal winners from viral_patterns, and niche_learning_items (>= 25K views).
+  * Note: server.ts:13459 passes { skipWorkspaceContext: true } to compileBrainPromptBlock, skipping studio_records server load in favor of the client-sent snapshot.
+- Client-Sent Per-Turn Payload (AiBoardCopilotDrawer.tsx:1761-1855, consumed at server.ts:13172-13203):
+  * Last 10 chat turns (splitChatHistoryWindow, server.ts:14038) + rollingSummary, activeView, activeViewContext (active script/blueprint/carousel), liveWorkspaceState (activePage, activeReelShortcode, selectedBoardCardIds, activeScriptId, activeTimelineTab, last 5 recentActions from src/utils/ecosystemBus.ts:303-310), canonicalWorkspaceSnapshot (30 notes, 40 scripts w/ Beat 0, pipeline stage counts, 40 calendar tasks, filming slots from src/utils/agentWorkspaceSnapshot.ts:306), workspaceSummary (up to 16KB raw text dump), selectedBoardCards / allBoardCards, and @-linked assets hydrated via hydrateLinkedAssetsForAgent (src/routes/workspaceSearchRoutes.ts:149).
+  * Static 210-hook bank (src/data/vaultHookBank.ts) via search_vault_hooks.
+
+Tables & Live App Signals the Brain Is Currently BLIND To:
+- user_radar_taste & user_radar_feedback (src/services/radar/radarTasteService.ts:775): User's learned taste DNA vector, likes, skips, and "More like this" affinities — never read or injected.
+- user_vault_reels (src/routes/reelsFeedRoutes.ts:2234): Saved inspiration reels. fetch_workspace_asset(asset_type='reel') (src/services/agentBrainTools.ts:570) queries global_reels globally instead of the user's Vault.
+- user_tracked_channels & global_creators (src/routes/reelsFeedRoutes.ts:2138): Tracked competitor accounts & channel outliers — zero read or track tools.
+- sfx_library, user_saved_audio, global_audio_tracks (server/sfxService.ts:3582): Entire Sounds Library & cue matcher (matchSfxForCues, server/sfxService.ts:4296) are invisible to the agent.
+- user_image_notes (server/imageNotesService.ts:611): Visual/photo reference notes stored in R2 + Supabase — zero read/write tools.
+- niche_learning_jobs & Onboarding Winners (server/nicheLearner.ts:3030, server/onboardingWinners.ts:1186): Agent cannot check niche-learning job progress, trigger a learning run, or invoke brand/winner analysis.
+- Live VideoRadar Filter & Feed State: liveWorkspaceState (ecosystemBus.ts:303) only carries activeReelShortcode — blind to active scope, minViews, videoFormat, sortOrder, or currently visible reels.
+- Cross-Device Chat Threads & Action History: Threads & rollingSummary exist only in browser localStorage (AiBoardCopilotDrawer.tsx:681-747).
+
+### B. Current Capabilities, Allowances & Permission Boundaries
+
+21 Overlapping Tool Declarations Sent Every Workspace Turn across 3 inconsistent layers:
+1. Ecosystem Phase A Server Tools (src/services/agentBrainTools.ts:120-306, cap MAX_BRAIN_TOOL_CALLS = 5 at line 28): inspect_reel, fetch_workspace_asset, pin_to_board (direct Supabase insert into strategy_board_items hardcoded to board_id: 'default-board'), add_to_timeline (direct Supabase insert into timeline_items), write_to_script_studio (in-memory payload only — returns upsert_script client mutation), search_videoradar.
+2. Cross-App Copilot Tools (src/services/copilotCrossAppAgent.ts:155-617, 14 tools): 6 read tools (get_creator_metrics_summary, list_projects_and_blueprints, get_visual_blueprint_details, get_active_script_or_board_items, search_live_web_trends, search_vault_hooks), 7 client-mutation write/propose tools (create_script, update_script, generate_carousel_draft, generate_instagram_stories, remix_visual_blueprint, pin_card_to_agent_board, send_shots_to_filming_mode), 2 confirm-only preference tools (save_creator_memory_rule, propose_brain_preferences), 1 confirm-only delete (delete_board_card).
+3. Legacy Mega-Tool (server.ts:13941-14034): execute_workspace_actions (13 sub-actions including navigate_view, create_studio_post, schedule_calendar_post, activate_or_train_skill).
+
+Auth, Identity & Quota Boundary:
+- Global /api middleware (server.ts:1519-1580) enforces requireVerifiedUserOrGuest, globalAiDailyQuota (createDailyQuotaMiddleware('ai'), src/middleware/auth.ts:333), and aiRateLimiter.
+- resolveBrainRequestIdentity (server.ts:530-569) binds userId from verified req.verifiedActor.id / req.user.uid and profileId from body or x-active-profile-id.
+- Scope & Guard Bugs:
+  * pin_to_board and add_to_timeline (agentBrainTools.ts:751, 826) write to strategy_board_items / timeline_items without scoping by profileId, and fetch_workspace_asset ignores profileId on both tables.
+  * write_to_script_studio executes at copilotCrossAppAgent.ts:861 before classifyScriptWriteIntent (src/utils/agentWriteGuard.ts:68) runs at copilotCrossAppAgent.ts:1271, bypassing the finalized-stage overwrite protection.
+
+### C. Top 5 Technical Bottlenecks Stopping the Brain From Flying
+
+1. Zero Token Streaming + Blocking Pass-4 Rewrites: aiRouter.ts:2331 only invokes unary models.generateContent. /api/copilot/chat emits NDJSON { type: 'step' } pills (server.ts:13336), then stalls through the full tool loop plus synchronous Pass 4 taboo/duration rewrite LLM calls (server.ts:14418-14537, up to 7s each) before sending one { type: 'final' } blob (AiBoardCopilotDrawer.tsx:1924).
+2. Dead-Letter Frontend Refresh Bus: ecosystemBus.ts:540-597 emits board:updated, timeline:updated, scripts:updated, and vault:updated, but only one component in the entire app subscribes: DynamicTimelineTabsPanel.tsx:143 (timeline:updated only). Strategy Board, Studio, Vault, VideoRadar, Tracked Channels, and Sounds Library never live-refresh on agent writes.
+3. 3-Way Split-Brain Tooling & Client-Dependent Writes: Duplicate tools (pin_to_board vs pin_card_to_agent_board vs execute_workspace_actions; write_to_script_studio vs create_script/update_script) confuse model tool selection, while 90% of write tools do not persist server-side — they return mutations[] applied only if the browser stays open (src/App.tsx:9620).
+4. Heavy Model Lock-In + Prompt Bloat: Under vertex_power, copilot-chat routes to gemini-4-hydrogen at medium thinking (aiRouter.ts:542-556) and locks that heavy model across every tool-routing turn (aiRouter.ts:3481-3510), while shipping up to 16KB of workspaceSummary + snapshots + board dumps on every single turn.
+5. Blunt Navigation & Local-Only Memory: navigate_view (src/App.tsx:9494-9530) can only switch top-level tabs — it cannot filter VideoRadar, open a specific Reel/Script/Sound/Board card, or trigger UI highlights; threads and undo stacks vanish across devices/reloads (AiBoardCopilotDrawer.tsx:699).
+
+--------------------------------------------------------------------------------
+
+## 2. The "Four Hands" Tool & Capability Blueprint
+
+Consolidate the 21 overlapping legacy declarations into 16 lean, orthogonal tools grouped across Four Hands (keeping active declarations <= 16 per turn, or dynamically loaded by active Hand/intent, while reusing existing Promise.all parallel tool execution in src/services/aiRouter.ts:3543).
+
+1. Hand 1: Cross-App Operator | radar_search_and_filter
+   - Underlying Route/Service: POST /api/reels/feed (src/routes/reelsFeedRoutes.ts:757), runUniversalReelSearch (src/services/agentBrainTools.ts:959), radarTasteService.ts:775
+   - Allowance Tier: Auto-Read
+   - Speed Impact: <350ms (Supabase pool; live ScrapeCreators fallback only if <4 hits)
+
+2. Hand 1: Cross-App Operator | reel_deep_inspect
+   - Underlying Route/Service: inspect_reel (src/services/agentBrainTools.ts:362), GET /api/reels/:shortcode/resolve (reelsFeedRoutes.ts:2396)
+   - Allowance Tier: Auto-Read
+   - Speed Impact: <150ms cached (global_reels); 2-5s cold transcript/vision
+
+3. Hand 1: Cross-App Operator | vault_manage (list/save/remove)
+   - Underlying Route/Service: POST/DELETE /api/reels/vault (src/routes/reelsFeedRoutes.ts:2234, 2283), user_vault_reels
+   - Allowance Tier: Auto-Read / Auto-Write+Undo (remove = Confirm)
+   - Speed Impact: <120ms
+
+4. Hand 1: Cross-App Operator | channels_manage (list/track/sync/outliers)
+   - Underlying Route/Service: POST/DELETE /api/reels/track-channel, /sync-channel, /outlier-winner (reelsFeedRoutes.ts:2138, 2192, 2200, 563)
+   - Allowance Tier: Auto-Read / Auto-Write+Undo (untrack = Confirm)
+   - Speed Impact: <150ms DB; 1-3s live channel sync
+
+5. Hand 1: Cross-App Operator | sfx_match_and_search
+   - Underlying Route/Service: GET /api/sfx, POST /api/sfx/match (server/sfxService.ts:3595, 3850), matchSfxForCues (sfxService.ts:4296)
+   - Allowance Tier: Auto-Read
+   - Speed Impact: <100ms (in-memory SFX catalog cache)
+
+6. Hand 1: Cross-App Operator | hooks_rank_and_adapt
+   - Underlying Route/Service: rankHookBankForBrief (server/hookBankRankService.ts:430), search_vault_hooks (copilotCrossAppAgent.ts:563)
+   - Allowance Tier: Auto-Read
+   - Speed Impact: <80ms deterministic / ~1s ranked
+
+7. Hand 1: Cross-App Operator | studio_script_upsert (create/update/beats/shots)
+   - Underlying Route/Service: Unified studio_records persistence + classifyScriptWriteIntent (src/utils/agentWriteGuard.ts:68) + App.tsx:9637
+   - Allowance Tier: Auto-Write+Undo (new/draft); Confirm (overwrite shot/edited/posted)
+   - Speed Impact: <200ms DB write
+
+8. Hand 1: Cross-App Operator | studio_multiformat_draft (carousel / IG stories / visual remix)
+   - Underlying Route/Service: generate_carousel_draft, generate_instagram_stories, remix_visual_blueprint (copilotCrossAppAgent.ts:289-410)
+   - Allowance Tier: Auto-Write+Undo
+   - Speed Impact: <200ms DB + event emit
+
+9. Hand 1: Cross-App Operator | board_manage (read/pin/group/connect/delete)
+   - Underlying Route/Service: GET/POST/PATCH/DELETE /api/board/items (src/routes/boardItemsRoutes.ts:139-385), strategy_board_items
+   - Allowance Tier: Auto-Read / Auto-Write+Undo (delete = Confirm)
+   - Speed Impact: <150ms
+
+10. Hand 1: Cross-App Operator | timeline_manage (read/add/move/schedule)
+    - Underlying Route/Service: listTimelineItemsForUser / insertTimelineItemForUser (src/routes/timelineItemsRoutes.ts:180, 277), timeline_items
+    - Allowance Tier: Auto-Read / Auto-Write+Undo
+    - Speed Impact: <120ms
+
+11. Hand 1: Cross-App Operator | image_notes_manage (list/attach/create)
+    - Underlying Route/Service: listImageNotesService, createImageNoteService, updateImageNoteService (server/imageNotesService.ts:611, 662, 776)
+    - Allowance Tier: Auto-Read / Auto-Write+Undo (delete = Confirm)
+    - Speed Impact: <150ms
+
+12. Hand 1: Cross-App Operator | niche_and_onboarding_engine (analyze brand/winners/enqueue learning)
+    - Underlying Route/Service: analyzeBrandPresence (server/onboardingBrandAnalysis.ts:801), POST /api/onboarding/analyze-winner (server/onboardingWinners.ts:1316), enqueueNicheLearningJob (server/nicheLearner.ts:3030)
+    - Allowance Tier: Auto-Write+Undo (enqueue background job) / Confirm (overwrite Brand DNA)
+    - Speed Impact: <200ms enqueue (async worker)
+
+13. Hand 2: Live Frontend Pilot | ui_pilot_command (navigate + deep-link + apply Radar filters + open modal + highlight card + switch tab)
+    - Underlying Route/Service: New structured uiCommands[] stream event -> ecosystemBus.ts + App.tsx:9494 (navigateTab) + ReelsResearchFeedView filter bridge
+    - Allowance Tier: Auto-Read (non-destructive UI focus/filter)
+    - Speed Impact: 0ms server / <50ms client
+
+14. Hand 3: Proactive Intelligence & Taste | creator_intelligence_read (Taste DNA, Playbook, Viral Patterns, Pipeline bottlenecks, Web Trends)
+    - Underlying Route/Service: GET /api/reels/taste (reelsFeedRoutes.ts:1107), retrieveViralPatternContext (creatorBrain.ts:896), search_live_web_trends (copilotCrossAppAgent.ts:535)
+    - Allowance Tier: Auto-Read
+    - Speed Impact: <150ms DB / 1-2s web grounding
+
+15. Hand 3: Proactive Intelligence & Taste | radar_taste_calibrate (log affinity / tune feed)
+    - Underlying Route/Service: POST /api/reels/feedback (reelsFeedRoutes.ts:1008), recomputeTasteProfile (src/services/radar/radarTasteService.ts:775)
+    - Allowance Tier: Auto-Write+Undo
+    - Speed Impact: <150ms
+
+16. Hand 4: Persistent Memory & Receipts | memory_and_preferences (propose durable rule / recall past episodes / undo batch)
+    - Underlying Route/Service: mutateServerProfileBrainPreferences (server/brainPreferences.ts:865), POST /api/creator-brain/preferences/commit (server.ts:2316) + new agent_action_ledger
+    - Allowance Tier: Confirm (durable DNA/rule changes); Auto-Read (recall); Auto-Write (Undo)
+    - Speed Impact: <100ms
+
+--------------------------------------------------------------------------------
+
+## 3. Crazy High-Leverage Workflows (New Users + Power Users)
+
+### Brand-New User "First 60 Seconds" Magic Workflows
+
+1. "Paste Your Handle -> Full Niche OS in 30 Seconds"
+   - Prompt: "Here's my IG @chefmarco — set up my workspace and find me 3 video ideas I can shoot tonight."
+   - Parallel Tool Chain:
+     1) niche_and_onboarding_engine(action='analyze_brand', handle='chefmarco') (server/onboardingBrandAnalysis.ts:801) + channels_manage(action='track', handle='chefmarco') (reelsFeedRoutes.ts:2138) + niche_and_onboarding_engine(action='enqueue_niche_learning') (server/nicheLearner.ts:3030).
+     2) radar_search_and_filter(scope='niche', minViews=25000, videoFormat='cinematic_broll', limit=6) (reelsFeedRoutes.ts:757) + hooks_rank_and_adapt(niche='culinary') (server/hookBankRankService.ts:430).
+     3) vault_manage(action='save', shortcodes=[top3]) (user_vault_reels) + board_manage(action='pin_batch', group='Week 1 Ideas', items=[3 concepts]) (strategy_board_items) + timeline_manage(action='add', tab='Upcoming', item='Shoot Tonight: #1') (timeline_items).
+     4) ui_pilot_command(navigate='aiboard', highlightGroup='Week 1 Ideas') + proposes Brand DNA commit via memory_and_preferences confirmation card.
+   - Outcome: Empty workspace transforms live on screen into a populated Board, Vault, Timeline, and active background Niche Learner in one prompt.
+
+2. "Zero-Blank-Page First Script + Matching Sound Pack"
+   - Prompt: "I've never scripted a Reel before. Pick one outlier from my niche, break down why it worked, write my 30s talking-head version, and pick the sound effects."
+   - Tool Chain:
+     1) radar_search_and_filter(minViews=100000, videoFormat='talking_head', sortOrder='outlier') (reelsFeedRoutes.ts:757) -> selects #1 outlier.
+     2) reel_deep_inspect(shortcode) (agentBrainTools.ts:362) + hooks_rank_and_adapt(brief) (hookBankRankService.ts:430).
+     3) studio_script_upsert(mode='create', beats=[...], audioDirection=...) (persisted to studio_records, guarded by agentWriteGuard.ts:68).
+     4) sfx_match_and_search(scriptBeats=[...]) (matchSfxForCues, server/sfxService.ts:4296) -> attaches exact R2-backed SFX IDs per beat.
+     5) ui_pilot_command(navigate='studio', openScriptId=newId, panel='editor') -> opens the finished script live with playable SFX cues.
+
+3. "Show Me Videos Like THIS, Not Talking Heads"
+   - Prompt: "Filter VideoRadar to 100K+ Cinematic B-Roll only, save the top 2 to my Vault, and remember I prefer moody b-roll over talking heads."
+   - Tool Chain:
+     1) radar_search_and_filter(minViews=100000, videoFormat='cinematic_broll', sortOrder='views') (reelsFeedRoutes.ts:757).
+     2) vault_manage(action='save', shortcodes=[top2]) (user_vault_reels) + radar_taste_calibrate(signal='prefer_format', videoFormat='cinematic_broll') (radarTasteService.ts:775).
+     3) memory_and_preferences(action='propose', preference='Prefer moody Cinematic B-Roll over Talking Head') (brainPreferences.ts:287).
+     4) ui_pilot_command(navigate='radar', radarFilters={ minViews: 100000, videoFormat: 'cinematic_broll', sortOrder: 'views' }) -> live-updates VideoRadar filter chips & feed without page reload.
+
+### Power-User 1-Prompt Multi-App Workflows
+
+4. "Competitor Outlier -> Full Multi-Format Production Sprint"
+   - Prompt: "Check my tracked competitors for any new 250K+ outlier this week, dissect it, write a 45s script + 7-slide carousel + 4-frame IG Story using my Voice DNA, attach SFX cues, and schedule filming for Thursday."
+   - Parallel Tool Chain:
+     1) channels_manage(action='outliers', minViews=250000) (user_tracked_channels + global_reels, reelsFeedRoutes.ts:563) + creator_intelligence_read(sources=['taste', 'playbook', 'patterns']).
+     2) reel_deep_inspect(shortcode) (agentBrainTools.ts:362) + hooks_rank_and_adapt(brief) (hookBankRankService.ts:430).
+     3) Parallel creation: studio_script_upsert(mode='create') + studio_multiformat_draft(type='carousel') + studio_multiformat_draft(type='ig_stories') + sfx_match_and_search(cues).
+     4) Parallel scheduling & visual mapping: board_manage(action='pin_batch', connectToSource=shortcode) (strategy_board_items) + timeline_manage(action='add', tab='Filming', dueDate='Thursday') (timeline_items).
+     5) ui_pilot_command(navigate='studio', openScriptId=newId) + returns single Undo Batch ID covering all created artifacts.
+
+5. "Turn My Visual Photo Notes + Saved Vault Reels Into a Shot-By-Shot Shoot Sheet"
+   - Prompt: "Look at my 'Gym Lighting' image notes and the last 3 reels in my Vault — combine them into a single 35s B-roll script with camera cues for my gear, add shot cues to Filming Mode, and open the script."
+   - Tool Chain:
+     1) Parallel reads: image_notes_manage(action='list', query='Gym Lighting') (server/imageNotesService.ts:611) + vault_manage(action='list', limit=3) (user_vault_reels).
+     2) reel_deep_inspect on the 3 Vault reels (parallel Promise.all) + sfx_match_and_search for pacing transitions (server/sfxService.ts:4296).
+     3) studio_script_upsert(mode='create', attachImageNoteIds=[...], sendToFilmingMode=true) + board_manage(action='pin', type='script', linkedImageNotes=[...]).
+     4) ui_pilot_command(navigate='studio', openScriptId=newId, studioMode='filming').
+
+6. "Weekly Pipeline Rescue & Repurpose Engine"
+   - Prompt: "Audit my Pipeline for stalled scripts, find a fresh 50K+ hook angle for each one from my Niche Playbook + Hook Bank, update only the draft ones, and push finished ideas onto next week's Timeline."
+   - Tool Chain:
+     1) Parallel reads: creator_intelligence_read(sources=['pipeline', 'playbook', 'taste']) + timeline_manage(action='read') (timeline_items).
+     2) hooks_rank_and_adapt (hookBankRankService.ts:430) per stalled draft script.
+     3) studio_script_upsert(mode='update') strictly on idea/scripted stages (agentWriteGuard.ts:68 automatically queues confirmation cards if any target is shot/edited/posted).
+     4) timeline_manage(action='add_batch', tab='Next Week') + ui_pilot_command(navigate='studio', studioSubView='pipeline').
+
+7. "Taste-Guided Radar Raid -> Board Synthesis"
+   - Prompt: "Read my Radar Taste DNA, pull 5 unseen 100K+ reels that match my taste, inspect the top 2, group them on my Strategy Board under 'Q2 Hooks', and show me the board."
+   - Tool Chain:
+     1) creator_intelligence_read(sources=['taste']) (user_radar_taste) -> radar_search_and_filter(unseenOnly=true, minViews=100000, tasteWeighted=true, limit=5) (user_seen_videos + global_reels).
+     2) Parallel reel_deep_inspect on top 2 + vault_manage(action='save', shortcodes=[...]).
+     3) board_manage(action='pin_batch', group='Q2 Hooks', items=[...]) (strategy_board_items) + ui_pilot_command(navigate='aiboard', focusGroup='Q2 Hooks').
+
+--------------------------------------------------------------------------------
+
+## 4. Speed, Streaming & Memory Architecture
+
+A. Two-Tier Vertex AI Model Routing (Strictly gemini-3.8-flash & gemini-4-hydrogen):
+- Problem Today: aiRouter.ts:542-556 puts copilot-chat on gemini-4-hydrogen (medium thinking) when vertex_power is enabled and locks that model across every tool-calling hop (aiRouter.ts:3481-3510).
+- Brain V2 Split-Phase Routing:
+  * Phase 1 — Orchestration & Tool Loop (gemini-3.8-flash, thinkingLevel: 'low'): Handles intent classification, parallel tool planning (Promise.all already built at aiRouter.ts:3543), fast read/write tool execution, and standard Q&A/navigation replies. Target: <1.2s to first tool call, <600ms TTFT for non-tool turns.
+  * Phase 2 — Escalated Creative Synthesis (gemini-4-hydrogen, thinkingLevel: 'medium' or 'high'): Triggered after Phase 1 tool results are gathered only when the turn requires high-craft output (full multi-beat script drafting, deep viral dissection, multi-format campaign synthesis, or explicit Deep Reasoning toggle). Zero thought-signature conflict between Flash and Hydrogen because Phase 2 runs as a fresh turn.
+  * Eliminate Pass-4 Latency Tax (server.ts:14418-14537): Replace blocking 1-2 extra LLM rewrite calls (TIER_3_UTILITY_MODEL, up to 7s each) with deterministic regex taboo-checking + prefix-cached Director Quality Gate (aiRouter.ts:726) and only run a fast gemini-3.8-flash (low) repair pass if a hard taboo word actually violates policy.
+
+B. True Token-by-Token NDJSON Streaming:
+Upgrade aiRouter.ts to expose executeRoutedGenerateContentStream (using @google/genai models.generateContentStream) and extend /api/copilot/chat NDJSON frames (server.ts:13336, AiBoardCopilotDrawer.tsx:1899) with:
+- { type: 'step', step } — live tool progress pills
+- { type: 'ui_command', command } — fire Hand 2 navigation/filter commands as soon as a tool completes
+- { type: 'event', event } — emit board:updated / vault:updated / scripts:updated immediately when each server write commits
+- { type: 'delta', text } — stream assistant reply tokens live into the active message bubble
+- { type: 'final', payload } — commit receipts, undo batch ID, confirmations, and next-move chips
+
+C. Prompt Bloat Reduction & Prefix Cache Stability:
+- Stop shipping the 16KB raw workspaceSummary + full allBoardCards on every turn (AiBoardCopilotDrawer.tsx:1767, 1821).
+- Keep the Prefix-Cached Static Head (aiRouter.ts:751 buildPrefixCachedSystemInstruction) lean and immutable per (userId, profileId): System Constitution + Creator DNA + Voice DNA + Top-10 Durable Preferences + Active Taste DNA summary (<2.5KB total, cached 45s+ in brainContextCache with write-through invalidation).
+- Move volatile workspace inventory (notes, scripts, board items, vault reels, sounds, image notes) strictly behind on-demand Hand 1 read tools so Vertex implicit prefix caching stays hot (>80% cached prompt tokens).
+
+D. 3-Layer Persistent Memory (Replacing localStorage-Only Threads):
+1. Working Thread Memory (Supabase-backed, cross-device): Persist threads, messages, rollingSummary, and linked assets in Supabase scoped by (user_id, profile_id) instead of browser-only localStorage (AiBoardCopilotDrawer.tsx:699).
+2. Declarative Creator Rules (Existing, Keep Confirm-Gated): Keep brainPreferences.ts:865 (workspace_settings / user_profiles) for permanent Voice DNA rules, taboo phrases, camera gear, and format preferences.
+3. Episodic & Action Ledger Memory: Compact structured records of recent agent actions, accepted/rejected creative directions, and undo pre-images (agent_action_ledger), enabling 1-click server-side Undo across page reloads.
+
+--------------------------------------------------------------------------------
+
+## 5. Missing Frontend Bridge & Minimal New DB Schema
+
+A. Missing Frontend Live-Sync & Pilot Bridge (Upgrading src/utils/ecosystemBus.ts):
+1. Wire Real Subscribers to subscribeEcosystemEvent (ecosystemBus.ts:525):
+   - Currently ONLY DynamicTimelineTabsPanel.tsx:143 listens (timeline:updated).
+   - Wire live refetch/merge listeners:
+     * board:updated -> AiBoardWorkspaceView.tsx / AiBoardCanvas.tsx
+     * scripts:updated -> App.tsx Studio state
+     * vault:updated -> AiBoardVaultView.tsx & ReelsResearchFeedView.tsx
+     * radar:updated / channels:updated -> ReelsResearchFeedView.tsx
+     * sfx:updated -> Sounds Library / Script Beat SFX strip
+     * image_notes:updated -> AttachedVisualNotesStrip.tsx
+2. Add ui_command Dispatch Channel (ecosystemBus.ts + App.tsx:9494):
+   - { kind: 'navigate', tab, subSection?, entityId? }
+   - { kind: 'radar_set_filters', scope?, minViews?, videoFormat?, sortOrder?, autoFetch?: true }
+   - { kind: 'open_entity', entityType: 'reel' | 'script' | 'board_card' | 'sfx_cue' | 'image_note', id: string }
+   - { kind: 'highlight_element', targetId: string, durationMs?: number }
+3. Enrich LiveWorkspaceStateSnapshot (ecosystemBus.ts:303):
+   - Add radarFilters: { scope, minViews, videoFormat, sortOrder }, visibleReelShortcodes: string[] (top 5), activeSfxCategory: string | null, and activeProfileId: string.
+4. Unified Server-First Undo Endpoint:
+   - Replace client-only Map snapshots (App.tsx:9618) with POST /api/copilot/undo/:batchId.
+
+B. Minimal New DB Schema (Names & Purposes Only — No Migrations Yet):
+1. agent_threads — Cross-device persistent copilot conversations scoped by (user_id, profile_id).
+2. agent_messages — Ordered turn history per thread_id storing role, content, model_used, steps_json, receipts_json, ui_commands_json, pending_confirmations_json, undo_batch_id.
+3. agent_action_ledger — Server-side audit + transactional Undo store scoped by (user_id, profile_id, batch_id).
+4. agent_episodic_memories — Lightweight distilled episodic facts scoped by (user_id, profile_id).
+5. Minor Existing-Table Scope Fixes: Add/enforce profile_id scoping on strategy_board_items (boardItemsRoutes.ts) and timeline_items (timelineItemsRoutes.ts).
+
+--------------------------------------------------------------------------------
+
+## 6. Phased Rollout Plan (Phase 1 -> Phase 2 -> Phase 3)
+
+- Phase 1: Foundation, Speed & Live Sync — Consolidate 21 tools to Hand 1 core registry, enforce profileId, fix fetch_workspace_asset(reel) -> user_vault_reels, route all script mutations through classifyScriptWriteIntent, stream tokens via executeRoutedGenerateContentStream, split gemini-3.8-flash routing from gemini-4-hydrogen synthesis, remove Pass-4 rewrite round-trips, wire subscribeEcosystemEvent + ui_command.
+- Phase 2: Full Ecosystem Hands — Connect vault_manage, channels_manage, sfx_match_and_search, hooks_rank_and_adapt, image_notes_manage, creator_intelligence_read; persist studio_records server-side; launch agent_action_ledger + POST /api/copilot/undo/:batchId; trim 16KB workspaceSummary bloat.
+- Phase 3: Cross-Device Memory, Onboarding Autopilot & Proactive Director — Launch agent_threads, agent_messages, agent_episodic_memories with localStorage migration; wire niche_and_onboarding_engine autopilot; surface zero-token taste/outlier/pipeline chips in Copilot.
+
+
+
+################################################################################
+AUDIT 2 — FULL-SITE LIVE FUNCTIONAL TEST, 15-MODULE CRITIQUE & MASTER ROADMAP
+################################################################################
+
+## 1. Executive Health Score & Top Findings
+
+- Overall Readiness Score: 6.6 / 10 — Strong core engineering primitives (R2 206 video/SFX range streaming, strict VideoRadar V2 filters, Taste Engine, Supabase-backed Timeline, Vertex AI routing, code-split Vite chunks, 0 console errors across mobile & desktop walkthroughs), held back by data-isolation leaks, silent write fallbacks, top-chrome overload, slow cold/AI paths, and a fragmented 3-layer AI Agent.
+- Biggest Wins:
+  * Warm VideoRadar feed (POST /api/reels/feed) responded in 154ms.
+  * Taste Engine: GET /api/reels/taste 3ms, feedback 269ms, reset 66ms.
+  * SFX Vault R2 range preview: 206 Partial Content in 314ms + zero-LLM POST /api/sfx/match in 246ms (4/4 cues matched).
+  * Timeline CRUD persisted cleanly to Supabase (storage: "supabase", POST 353ms, GET 104ms, DELETE 112ms).
+  * Zero horizontal overflow (390px mobile / 1440px desktop) and 0 console errors.
+- Top 5 Broken / Partial Bugs Found Live:
+  1. Vault Cross-User Data Leak + 4x Polling Loop (BROKEN): Brand-new guest with 0 saved reels sees legacy/other users' reels (@jazziesillona, 78KB payload, black/failed thumbnail) because src/services/reelsDatabaseService.ts:8486 falls back to global_reels.vault_saved = true when user_vault_reels is empty — AND opening Vault fires GET /api/reels/feed?tab=vault 4 times in ~2s.
+  2. Strategy Board Silent Data-Loss Black Hole (BROKEN): POST /api/board/items returned 201 (95ms) with storage: "local-fallback" (src/routes/boardItemsRoutes.ts:272-279) when Supabase rejected the insert, WITHOUT writing to an in-memory map — so GET /api/board/items immediately returned {"items":[]} and DELETE returned 404 BOARD_ITEM_NOT_FOUND.
+  3. Image Notes 401 Auth Bug for Guest Sessions (BROKEN): Routes in server/imageNotesService.ts:995-1065 use requireVerifiedUserOrGuest, but extractVerifiedUserId (server/imageNotesService.ts:963-965) only checks req.verifiedActor?.uid || req.user?.uid (missing req.verifiedActor?.id set for guests), causing GET /api/image-notes to return 401 Unauthorized.
+  4. Adapt This Format Modal Cannot Be Dismissed via Escape or Accessible Close (PARTIAL/BROKEN): Opening Adapt This Format left the modal stuck over Pipeline and DNA tabs because it has no Escape keydown listener and no aria-label="Close" on the X button.
+  5. Hook Bank Smart Ranking Takes 8.3s + Cold Radar Feed Takes 9.4-13.6s (PARTIAL): POST /api/scripts/rank-hook-bank took 8,291ms for just 3 hooks (server/hookBankRankService.ts:588 sends task: 'questions', routing to heavy gemini-4-hydrogen under vertex_power), and sparse-niche POST /api/reels/feed took 13,560ms and returned a nail-tech reel (@nailsbykatiedutra, "Lifting is not always a simple fix") for niche: "fitness".
+- Biggest Speed & UX Drag:
+  * Mobile Chrome Bloat: 6 stacked header/toolbar rows eat ~43% (~360px) of a 390x844 screen before the first VideoRadar card even starts.
+  * AI Naming & Navigation Collision: "AI Agent" refers to BOTH the Strategy Board tab AND the Copilot Drawer, alongside a third floating "AI Helper" pill; desktop has 14 left-rail icons across 2 stacked vertical rails.
+  * No Token Streaming in AI Agent: /api/copilot/chat blocks on full unary generateContent + Pass-4 taboo/duration rewrite LLM calls (server.ts:14418-14537) before emitting a single { type: 'final' } blob.
+
+--------------------------------------------------------------------------------
+
+## 2. Full 15-Module Test & Critique Matrix
+
+[1] Auth, Onboarding & Multi-Profile Switching
+- Live Test Status: PARTIAL (POST /api/auth/guest 201 136ms, /status 5ms; guest CTA unreachable from landing modal)
+- What's Great: Clean 3-step Brand Analysis onboarding (Connect -> Review -> Train), Skip for now, 30-min signed HttpOnly guest cookies with origin/rate checks (src/routes/guestAuthRoutes.ts:230-290), profile CRUD in DNA.
+- What's Too Much: Landing page Get Started/Log In modal hides the Guest button (AuthLandingView.tsx:321 bypassed by LandingPage.tsx); GET /api/auth/guest/status re-polls repeatedly on tab switches.
+- What's Too Little: profileId is dropped on strategy_board_items & timeline_items writes from agent tools (src/services/agentBrainTools.ts:751, 826); user_vault_reels leaks across empty profiles.
+- Exact Improvement (file:line): Expose Guest preview CTA in landing auth modal (src/components/landing/LandingPage.tsx); enforce profile_id across board, timeline, and vault queries (src/routes/boardItemsRoutes.ts:160, src/services/agentBrainTools.ts:751).
+
+[2] Creator DNA & Niche Learning / Playbooks
+- Live Test Status: PARTIAL (UI renders cleanly; GET /api/niche-learning/jobs returned 200 text/html SPA fallback)
+- What's Great: Rich 5-tab DNA editor (Identity & Voice, Gear & Format, Visual Kit, Channels & Rhythm, AI & Workspace); buildBrainContext (server/creatorBrain.ts:839) wires user_niche_playbooks & viral_patterns into script/copilot prompts with 45s cache.
+- What's Too Much: 148KB ProfileVoiceDnaView.tsx packs 5 sub-tabs + DM Inbox + Replay Tour + Studio Settings; GET /api/niche-learning/jobs is only on /api/admin/niche-learning (server.ts:2072), leaving user route silent/unrouted.
+- What's Too Little: DNA & Niche Playbook don't visibly explain how they shaped Radar, Sounds, or Hook Bank; users can't view their own Niche Learning job progress or trigger a refresh from DNA/Agent.
+- Exact Improvement (file:line): Expose user-scoped GET /api/niche-learning/status in createUserNicheLearningRouter (server/nicheLearner.ts:7011) and inject user_radar_taste + active playbook summary into DNA & Agent.
+
+[3] VideoRadar V2 Feed & Mobile UX
+- Live Test Status: PARTIAL (Warm 154ms, R2 206 streaming works; cold niche 13.6s + duplicate /api/radar/status call)
+- What's Great: Fast warm reads (154ms), R2 video prewarming (206 Partial Content), 0 broken images on main feed, 0 horizontal overflow, clean 9:16 card aesthetic & outlier multiplier badges.
+- What's Too Much: 6 stacked chrome rows eat ~360px on 390x844 mobile; GET /api/radar/status fires twice back-to-back on mount (ReelsResearchFeedView.tsx:866); FORMAT pill strip duplicates the Filters sheet.
+- What's Too Little: Sparse-niche cold pulls stall 9.4-13.6s synchronously and keyword-pollute niches ("Lifting" nail reel matched "fitness"); ReelsResearchFeedView.tsx stays mounted off-screen (230KB), leaking hidden buttons into DOM queries.
+- Exact Improvement (file:line): Collapse FIRST VIDEO + My Niche + FORMAT strip into a single compact sticky bar on mobile (ReelsResearchFeedView.tsx), deduplicate /api/radar/status effect (ReelsResearchFeedView.tsx:866), and enforce strict niche-classifier check on fitness/keyword pulls (src/services/radar/radarFeedRanker.ts).
+
+[4] VideoRadar Filters & Multimodal Format Classifier
+- Live Test Status: PASS (Strict enforcement verified: below100k=0, wrongFormat=0; minor sheet clip)
+- What's Great: Canonical slug alignment works end-to-end; 100K+ + cinematic_broll returned 0 leaked rows and showed a clear filterEmptyReason banner instead of silently dropping filters; async Vision classifier (src/services/radar/formatClassifier.ts) keeps warm reads fast.
+- What's Too Much: 11 format pills take ~50% of the Filters sheet height AND duplicate the feed's top format strip; "Sort Order" bottom row clips behind the sticky "Continue Watching" footer on 390x844.
+- What's Too Little: No live count badge per format/view threshold before tapping Apply, so users hit empty filtered states blindly; coldStartSeeding wait on filtered queries still took 9.4s.
+- Exact Improvement (file:line): Add bottom scroll padding in VideoRadarFiltersSheet.tsx, remove duplicate format strip above feed when Filters button shows active chip, and cap filtered cold-start fallback wait at <1.5s (return immediately + background scout in src/routes/reelsFeedRoutes.ts:757).
+
+[5] "More Like This" Taste Engine
+- Live Test Status: PASS (Feedback 269ms, Taste 3ms, Reset 66ms)
+- What's Great: Instant feedback loop (POST /api/reels/feedback), sub-5ms cached taste profile (GET /api/reels/taste), instant reset (66ms), and clean card + Details synchronization (src/services/radar/radarTasteService.ts:775).
+- What's Too Much: More like this button still renders inside Saved Vault cards (audit-t1-vault.png) where the user already saved the reel.
+- What's Too Little: Misclassified reels pollute tasteSummary.topClusters (nail reel added fitness-performance), and the AI Agent is 100% blind to user_radar_taste.
+- Exact Improvement (file:line): Hide More like this in vault mode (VideoRadarCard.tsx), exclude low-confidence niche matches from taste vectors (radarTasteService.ts:422), and expose user_radar_taste to buildBrainContext (server/creatorBrain.ts:839).
+
+[6] Sounds Library / SFX Vault
+- Live Test Status: PARTIAL (Audio 599ms, SFX 210ms, Range 206 314ms, /sfx/match 246ms; SFX Vault buried)
+- What's Great: Real R2 WAV delivery with 206 Partial Content (server/sfxService.ts:3723), fast deterministic cue matching (matchSfxForCues 4296, 246ms found 4/4 cues), and 55 trending IG tracks with Adapt in Studio & Trim Clip.
+- What's Too Much: 3 separate overlapping Sound views (SoundsLibraryView.tsx 87KB, SfxVaultView.tsx 48KB, SoundLabView.tsx 36KB); Sounds Library fires offset=0 AND offset=20 back-to-back on initial paint.
+- What's Too Little: SFX Vault is buried — not visible in mobile Sounds header (button sits at SoundsLibraryView.tsx:1819), audio/library cover_url uses expiring Instagram CDN (scontent-*.fbcdn.net), and AI Agent has zero SFX tools.
+- Exact Improvement (file:line): Promote Music | SFX Vault | AI Sound Lab to a 3-way segmented bar at the top of Sounds (src/App.tsx:14680, SoundsLibraryView.tsx:1819), proxy/mirror track covers, and wire POST /api/sfx/match as an Agent tool.
+
+[7] Tracked Channels
+- Live Test Status: PARTIAL (GET /api/reels/creators 101ms returns 76KB of 0-follower rows; awkward empty state)
+- What's Great: Tracking + channel outlier scoring (POST /api/reels/track-channel, /sync-channel, /outlier-winner at reelsFeedRoutes.ts:2138-2200) is cleanly backed by user_tracked_channels.
+- What's Too Much: Empty state renders Search + Filters + Batch New + 11 FORMAT pills above "No tracked channels yet", and puts "Batch New Videos" as the primary orange CTA above "+ Track Channel". GET /api/reels/creators dumps 76KB of rows with followers_count: 0, tracked_reels_count: 0.
+- What's Too Little: Zero connection to AI Agent (can't list/track/audit competitors) and no suggested niche creators to 1-tap track during onboarding or empty state.
+- Exact Improvement (file:line): Hide filter chrome when tracked count is 0, make "+ Track Channel" the sole primary CTA (ReelsResearchFeedView.tsx), paginate GET /api/reels/creators (reelsFeedRoutes.ts:543), and add channels_manage Agent tool.
+
+[8] Vault (Saved Reels & Audio)
+- Live Test Status: BROKEN (Leaks legacy reels to empty guests; 4x fetch loop; black thumbnail)
+- What's Great: Clean 4-tab Vault IA (Saved Reels | Blueprints | Saved Sounds | Quick Notes) with + Board and Adapt in Studio actions directly on cards.
+- What's Too Much: Fires 4 identical GET /api/reels/feed?tab=vault requests in ~2s on mount; payload is 78KB even with limit=5.
+- What's Too Little: Cross-user leak via legacy vault_saved = true fallback (src/services/reelsDatabaseService.ts:8486); thumbnail DKcMYhAhw6Y/thumb rendered solid black; AI Agent fetch_workspace_asset(reel) reads global_reels instead of user_vault_reels (agentBrainTools.ts:570).
+- Exact Improvement (file:line): Remove the legacy vault_saved = true fallback (reelsDatabaseService.ts:8486), stabilize useEffect deps causing 4x Vault fetch in ReelsResearchFeedView.tsx, fix /thumb fallback, and point Agent to user_vault_reels.
+
+[9] Studio — Adapt Format Modal & Script Generation
+- Live Test Status: PARTIAL (POST /api/scripts/brief-questions 200 OK; modal stuck on Escape; empty-state copy bugs)
+- What's Great: 3-tab Adapt This Format brief (1. Idea, 2. Hook & Proof, 3. Beat Details) with live Blueprint extraction, DNA Active, Refresh Sparks, word-budget calc (~84 words), and strict anti-placeholder validation (server/scriptBriefService.ts:62-73).
+- What's Too Much: Tapping bottom-nav Studio opens AI Agent Board instead of Script Studio; CTA reads "+ + Guided Script" (ScriptStudioView.tsx:1761, 2180); empty state wrongly says "All scripts are archived!" when Arch (0) (ScriptStudioView.tsx:2019).
+- What's Too Little: Adapt This Format modal lacks Escape dismissal and aria-label="Close" (got stuck over Pipeline & DNA tabs); ScriptStudioView.tsx + server/scriptBriefService.ts (105KB) are monolithic and client-side script saves don't unify with Agent writes.
+- Exact Improvement (file:line): Fix Escape handler + aria-label="Close" on Adapt modal, fix empty-state condition (ScriptStudioView.tsx:2019), remove duplicate + (ScriptStudioView.tsx:1761), and default Studio tab to Script Studio (or clearly label Board vs Studio).
+
+[10] Hook Bank
+- Live Test Status: PARTIAL (POST /api/scripts/rank-hook-bank 200 OK, accurate output, but 8,291ms for 3 hooks!)
+- What's Great: 210+ structured hooks (src/data/vaultHookBank.ts) with deterministic fallback (scoreAndRankHookBankDeterministic, hookBankRankService.ts:175), taboo filtering, and strong reasoning quality (fitScore: 95).
+- What's Too Much: 8.3s latency for 3 hooks because server/hookBankRankService.ts:588 calls task: 'questions', which routes to heavy gemini-4-hydrogen under vertex_power (aiRouter.ts:542-556) instead of fast gemini-3.8-flash (low).
+- What's Too Little: Two fragmented Hook views (VaultHookBankView.tsx 60KB + SavedVaultHooksView.tsx 13KB); Agent only has keyword search_vault_hooks, not rankHookBankForBrief.
+- Exact Improvement (file:line): Route hook ranking to gemini-3.8-flash (low) via a dedicated fast task (server/hookBankRankService.ts:588, src/services/aiRouter.ts:152) to drop latency from 8.3s -> <1.2s, and merge duplicate Hook Bank views.
+
+[11] Pipeline / Timeline
+- Live Test Status: PASS (Supabase CRUD verified: POST 353ms, GET 104ms, DELETE 112ms, storage: "supabase")
+- What's Great: Real Supabase persistence (timeline_items), clean 5-stage Shoot Board (Idea -> Ready to Film -> Shot -> Edited -> Posted), and the only module properly subscribed to subscribeEcosystemEvent('timeline:updated') (DynamicTimelineTabsPanel.tsx:143).
+- What's Too Much: Split across two mental models (Shoot Board backed by local/studio scripts vs Timeline & Calendar backed by timeline_items); silent in-memory fallback (timelineItemsRoutes.ts:53) masks DB outages.
+- What's Too Little: add_to_timeline in agentBrainTools.ts:826 omits profile_id scoping; Pipeline scripts and timeline_items aren't bidirectionally synced when stage changes.
+- Exact Improvement (file:line): Enforce profile_id in agentBrainTools.ts:826 and unify Pipeline stage transitions with timeline_items status updates via server endpoint + timeline:updated event.
+
+[12] Strategy Board
+- Live Test Status: BROKEN (POST /api/board/items returned 201 local-fallback, GET returned [], DELETE 404)
+- What's Great: Clean visual canvas concept (AiBoardCanvas.tsx 296KB) supporting reels, breakdowns, scripts, and notes with drag positioning and linked AI context.
+- What's Too Much: Silent data-loss fallback (src/routes/boardItemsRoutes.ts:272-279) returns 201 without saving to DB OR memory; AiBoardWorkspaceView.tsx (132KB) + AiBoardCanvas.tsx (296KB) are massive; tab is named "AI Agent" colliding with Copilot Drawer.
+- What's Too Little: Zero listener for board:updated (ecosystemBus.ts:560 is a dead-letter event!); pin_to_board hardcodes board_id: 'default-board' without profile_id (agentBrainTools.ts:751); ignores position_x/position_y alias (only accepts pos_x/pos_y, defaulting to 40,40).
+- Exact Improvement (file:line): Fix root Supabase schema/FK error on strategy_board_items (stop returning fake 201 on failed write at boardItemsRoutes.ts:275), accept profile_id + subscribe AiBoardWorkspaceView to board:updated, and rename tab from "AI Agent" to "Strategy Board".
+
+[13] Image Notes (+ Note)
+- Live Test Status: BROKEN for Guests / PARTIAL (GET /api/image-notes 401 for guests; modal UI clean)
+- What's Great: Slick + Note / Capture Note modal (ImageNoteCaptureModal.tsx) with Take Photo, Library/Screenshot, Cmd+V paste, Dictate, destination toggle (Notes | AI Agent Board), tags, and R2 binary pipeline (server/imageNotesService.ts:271).
+- What's Too Much: Auth mismatch: createImageNotesRouter uses requireVerifiedUserOrGuest (imageNotesService.ts:995) while extractVerifiedUserId (imageNotesService.ts:963) rejects guests (req.verifiedActor?.uid is empty when guest uses .id).
+- What's Too Little: Completely invisible to the AI Agent — zero read/list/attach tools for user_image_notes, and "Save & Send to AI Agent" doesn't inject R2 photo references cleanly into server tool context.
+- Exact Improvement (file:line): Fix extractVerifiedUserId (server/imageNotesService.ts:963) to check req.verifiedActor?.id || req.verifiedActor?.uid || req.user?.uid, and add image_notes_manage tool to the Agent.
+
+[14] AI Agent ("The Brain")
+- Live Test Status: PARTIAL (Works end-to-end, parallel Promise.all tool loop exists, but slow, non-streaming, split-brained & blind to 6+ modules)
+- What's Great: Parallel tool execution + Loop Circuit Breaker (src/services/aiRouter.ts:3543-3580), confirm-gated durable preferences (server/brainPreferences.ts:865), script overwrite guard (src/utils/agentWriteGuard.ts:68), and prefix-cache builder (aiRouter.ts:751).
+- What's Too Much: 21 overlapping tools across 3 conflicting layers (agentBrainTools.ts 6 + copilotCrossAppAgent.ts 14 + execute_workspace_actions 1); dumps up to 16KB workspaceSummary every turn; unary non-streaming replies + blocking Pass-4 rewrites (server.ts:14418); AiBoardCopilotDrawer.tsx is 207KB.
+- What's Too Little: Blind to user_radar_taste, user_vault_reels, user_tracked_channels, sfx_library, user_image_notes, niche_learning_jobs, and live Radar filters; write_to_script_studio bypasses classifyScriptWriteIntent (copilotCrossAppAgent.ts:861); threads trapped in localStorage (AiBoardCopilotDrawer.tsx:699).
+- Exact Improvement (file:line): Consolidate to 16 Four-Hands tools, stream tokens via generateContentStream, split gemini-3.8-flash routing from gemini-4-hydrogen synthesis, wire ecosystemBus subscribers, and move threads/undo to Supabase.
+
+[15] Global Performance, Mobile Feel & Code Health
+- Live Test Status: PARTIAL (0 console errors, good Vite chunking & R2 preconnect; huge monoliths & redundant polling)
+- What's Great: vite.config.ts:41-84 splits vendor chunks (react, three, pdf, docx, motion, supabase, lucide); src/App.tsx:522-603 lazy-loads 28 views; index.html:21-25 preconnects R2 & Google Fonts cleanly; 0 console errors across all views.
+- What's Too Much: Monolithic god-files: server.ts (869KB / 20,414 lines), src/App.tsx (635KB / 16,495 lines), AiBoardCanvas.tsx (296KB), ReelsResearchFeedView.tsx (230KB), AiBoardCopilotDrawer.tsx (207KB); 14 desktop left-rail icons across 2 rails; duplicate /api/radar/status & 4x Vault fetches; 1 of 3 ScrapeCreators keys exhausted (activeKeys: 2, exhaustedKeys: 1).
+- What's Too Little: No unified client query cache (React Query / SWR) so tab switches re-fire /guest/status, /reels/taste, /radar/status, and /reels/health repeatedly; Vite SPA catch-all returns 200 text/html for mistyped /api/* paths instead of 404 JSON.
+- Exact Improvement (file:line): Return 404 JSON for unmatched /api/* routes in server.ts, add request deduping/caching on status/taste/vault hooks, collapse desktop's dual floating rail into 5 core sections matching mobile, and decompose server.ts / App.tsx.
+
+--------------------------------------------------------------------------------
+
+## 3. Current AI Brain Reality Check & Silos
+
+(See Audit 1 Section 1 above for full file:line breakdown of injected context, blind spots across user_radar_taste / user_vault_reels / user_tracked_channels / sfx_library / user_image_notes / niche_learning_jobs / live Radar filters / localStorage-only threads, and the 5 blockers: 21 overlapping tools, client-dependent writes + write_to_script_studio guard bypass, dead-letter ecosystemBus, blunt navigate_view, and non-streaming heavy-model lock-in + Pass-4 rewrites.)
+
+--------------------------------------------------------------------------------
+
+## 4. The "Four Hands" Toolset & Allowance Matrix
+
+1. Hand 1 (Cross-App Operator) | radar_search_and_filter | POST /api/reels/feed (reelsFeedRoutes.ts:757), runUniversalReelSearch (agentBrainTools.ts:959) | Auto-Read | Strict minViews + videoFormat + scope + unseen + taste-weighted outlier search (<350ms warm).
+2. Hand 1 (Cross-App Operator) | reel_deep_inspect | inspect_reel (agentBrainTools.ts:362), GET /api/reels/:shortcode/resolve (reelsFeedRoutes.ts:2396) | Auto-Read | Cached transcript, hook mechanic, beat structure & vision breakdown from global_reels.
+3. Hand 1 (Cross-App Operator) | vault_manage | POST/DELETE /api/reels/vault (reelsFeedRoutes.ts:2234, 2283), user_vault_reels | Auto-Read / Auto-Write+Undo (remove = Confirm) | Lists user's actual saved Vault reels and saves winning references.
+4. Hand 1 (Cross-App Operator) | channels_manage | POST/DELETE /api/reels/track-channel, /sync-channel, /outlier-winner (reelsFeedRoutes.ts:2138-2200, 563) | Auto-Read / Auto-Write+Undo (untrack/scrape = Confirm) | Tracks competitors, reads tracked channel outliers, flags weekly breakout reels.
+5. Hand 1 (Cross-App Operator) | sfx_match_and_search | GET /api/sfx, POST /api/sfx/match (sfxService.ts:3595, 3850), matchSfxForCues (4296) | Auto-Read | Matches R2-backed WAV SFX cues to any script beat in <250ms (zero LLM).
+6. Hand 1 (Cross-App Operator) | hooks_rank_and_adapt | rankHookBankForBrief (hookBankRankService.ts:430), src/data/vaultHookBank.ts | Auto-Read | Smart-ranks 210+ Hook Bank against Creator DNA & topic (on fast gemini-3.8-flash low) and adapts top hooks.
+7. Hand 1 (Cross-App Operator) | studio_script_upsert | Unified studio_records write + classifyScriptWriteIntent (agentWriteGuard.ts:68) + App.tsx:9637 | Auto-Write+Undo (new/draft); Confirm (overwrite shot/edited/posted) | Server-persists full Voice-DNA scripts, beats, shot cues & matched SFX IDs with overwrite guard.
+8. Hand 1 (Cross-App Operator) | studio_multiformat_draft | generate_carousel_draft, generate_instagram_stories, remix_visual_blueprint (copilotCrossAppAgent.ts:289-410) | Auto-Write+Undo | Generates 7-slide Carousels, 4-frame IG Stories, or visual remixes directly into studio_records.
+9. Hand 1 (Cross-App Operator) | board_manage | GET/POST/PATCH/DELETE /api/board/items (boardItemsRoutes.ts:139-385), strategy_board_items | Auto-Read / Auto-Write+Undo (delete = Confirm) | Pins, groups, positions & reads cards on (user_id, profile_id) Strategy Board with real DB writes.
+10. Hand 1 (Cross-App Operator) | timeline_manage | listTimelineItemsForUser, insertTimelineItemForUser (timelineItemsRoutes.ts:180, 277), timeline_items | Auto-Read / Auto-Write+Undo | Schedules filming/editing/posting tasks and advances Pipeline items with profile_id isolation.
+11. Hand 1 (Cross-App Operator) | image_notes_manage | listImageNotesService, createImageNoteService, updateImageNoteService (imageNotesService.ts:611, 662, 776) | Auto-Read / Auto-Write+Undo (delete = Confirm) | Reads visual reference photos/tags from user_image_notes and links them to scripts or board cards.
+12. Hand 1 (Cross-App Operator) | niche_and_onboarding_engine | analyzeBrandPresence (onboardingBrandAnalysis.ts:801), analyze-winner (onboardingWinners.ts:1316), enqueueNicheLearningJob (nicheLearner.ts:3030) | Confirm (DNA overwrite / live scrape); Auto-Read (status) | Bootstraps creator DNA, winner patterns, and background Niche Learning from a single handle/URL.
+13. Hand 2 (Live UI Co-Pilot) | ui_pilot_command | Extended ecosystemBus.ts + App.tsx:9494 (navigateTab) + ReelsResearchFeedView filter bridge | Auto-Read (non-destructive UI control) | Navigates views, pushes live VideoRadar filters, opens pre-filled modals, highlights created items in <50ms.
+14. Hand 3 (Proactive Intelligence) | creator_intelligence_read | GET /api/reels/taste (1107), retrieveViralPatternContext (creatorBrain.ts:896), search_live_web_trends | Auto-Read | Reads Taste DNA, Niche Playbook, personal winners, Pipeline bottlenecks & live web trends in parallel.
+15. Hand 3 (Proactive Intelligence) | radar_taste_calibrate | POST /api/reels/feedback (1008), recomputeTasteProfile (radarTasteService.ts:775) | Auto-Write+Undo | Tunes VideoRadar taste vector from natural language.
+16. Hand 4 (Memory & Receipts) | memory_and_preferences | mutateServerProfileBrainPreferences (brainPreferences.ts:865), /api/creator-brain/preferences/commit + agent_action_ledger | Confirm (durable rules); Auto-Read (recall); Auto-Write (Undo) | Recalls cross-session episodic decisions, proposes Voice/Brain rules, executes 1-tap server Undo.
+
+--------------------------------------------------------------------------------
+
+## 5. Jaw-Dropping Workflows (3 New-User + 4 Power-User)
+
+### 3 First-60-Seconds New-User Workflows:
+1. Auto-War-Room Right After DNA Diagnosis ("Zero Empty Screens"): confirmOnboardingProfile -> niche_and_onboarding_engine + radar_search_and_filter + hooks_rank_and_adapt -> vault_manage(save top 3) + board_manage(pin_batch "First 3 Videos") + timeline_manage(add "Shoot #1 Tonight") -> ui_pilot_command(navigate="aiboard", highlightGroup="First 3 Videos").
+2. First-Time Script + Sound Pack in One Sentence: radar_search_and_filter(100K+ outlier) -> reel_deep_inspect + hooks_rank_and_adapt -> studio_script_upsert(create 35s) -> sfx_match_and_search(beats) -> ui_pilot_command(navigate="studio", openScriptId=newId).
+3. Natural-Language Feed Calibration + Vault Save: radar_search_and_filter(100K+ cinematic_broll) -> vault_manage(save top 2) + radar_taste_calibrate + memory_and_preferences(propose) -> ui_pilot_command(navigate="radar", radarFilters={...}).
+
+### 4 One-Prompt Power-User Workflows:
+4. Competitor Breakout -> Multi-Format Production Sprint: channels_manage(outliers 250K+) + creator_intelligence_read -> reel_deep_inspect + hooks_rank_and_adapt -> parallel studio_script_upsert + studio_multiformat_draft(carousel + ig_stories) + sfx_match_and_search -> board_manage + timeline_manage(Thursday) -> ui_pilot_command + single undoBatchId.
+5. Visual Image Notes + Vault Reels -> Gear-Matched Shoot Sheet: image_notes_manage(list "Gym Lighting") + vault_manage(list 3) -> parallel reel_deep_inspect + sfx_match_and_search -> studio_script_upsert(attachImageNoteIds, sendToFilmingMode=true) -> board_manage -> ui_pilot_command(filming mode).
+6. Stalled Pipeline Rescue (With Overwrite Safety): creator_intelligence_read(pipeline/playbook/taste) + timeline_manage(read) -> hooks_rank_and_adapt per stalled draft -> studio_script_upsert(update) (auto-protects shot/edited/posted via confirmation cards) -> timeline_manage(Next Week) -> ui_pilot_command(pipeline).
+7. Taste-Guided Radar Raid -> Strategy Board Cluster: creator_intelligence_read(taste) -> radar_search_and_filter(unseenOnly, 100K+, tasteWeighted) -> parallel reel_deep_inspect(top 2) + vault_manage(save) -> board_manage(pin_batch "Q2 Angles") -> ui_pilot_command(aiboard, focusGroup="Q2 Angles").
+
+--------------------------------------------------------------------------------
+
+## 6. Speed, Streaming, Frontend Bridge & Minimal New DB Schema
+
+- Split-Phase Vertex Routing: Phase 1 orchestration/tools/fast chat on gemini-3.8-flash (low); Phase 2 heavy creative synthesis on gemini-4-hydrogen (medium/high); remove Pass-4 rewrite latency tax; trim 16KB workspaceSummary bloat to ~600-800 token cacheable prefix; true NDJSON token streaming (step, event, ui_command, delta, final).
+- Live-Sync Bridge (ecosystemBus.ts): Subscribe Board, Studio, Vault, VideoRadar, Sounds, and Image Notes to domain events; add AgentUiCommand dispatch channel; enrich LiveWorkspaceStateSnapshot with activeProfileId, radarFilters, visibleReelShortcodes, activeSfxCategory; add POST /api/copilot/undo/:batchId.
+- Minimal New Supabase Tables (names & purposes only):
+  1. agent_threads (cross-device threads per user_id, profile_id)
+  2. agent_messages (ordered turn history + receipts + ui_commands + undo_batch_id)
+  3. agent_action_ledger (transactional server audit & Undo pre/post images)
+  4. agent_episodic_memories (distilled cross-session episodic facts)
+  5. Existing-table hardening: enforce profile_id on strategy_board_items, timeline_items, user_vault_reels.
+
+--------------------------------------------------------------------------------
+
+## 7. Prioritized Master Roadmap (Fix First -> Simplify -> Make the Brain Fly)
+
+Phase 1: Fix Broken/Partial Items & Trim Bloat (Immediate Stability + UX Win)
+1. Fix Data Leaks & Broken Writes:
+   - Remove legacy vault_saved = true fallback (src/services/reelsDatabaseService.ts:8486) and stop 4x Vault refetch loop in ReelsResearchFeedView.tsx.
+   - Fix strategy_board_items Supabase insert failure & remove fake 201 local-fallback (src/routes/boardItemsRoutes.ts:272-279); accept pos_x/position_x and profile_id.
+   - Fix extractVerifiedUserId (server/imageNotesService.ts:963) to accept req.verifiedActor?.id so Image Notes work for guests.
+   - Return 404 JSON for unmatched /api/* paths instead of Vite HTML fallback (server.ts).
+2. Fix Speed & Friction Bugs:
+   - Route rankHookBankForBrief (server/hookBankRankService.ts:588) to gemini-3.8-flash (low) to cut 8.3s -> <1.2s.
+   - Add Escape keydown + aria-label="Close" to Adapt This Format modal; fix "All scripts are archived!" (ScriptStudioView.tsx:2019) and "+ + Guided Script" (ScriptStudioView.tsx:1761).
+   - Deduplicate GET /api/radar/status (ReelsResearchFeedView.tsx:866), cap filtered cold-start Radar wait to <1.5s, and fix keyword niche pollution ("Lifting" -> fitness).
+   - Expose Music | SFX Vault | AI Sound Lab directly at the top of Sounds (src/App.tsx:14680), fix Tracked Channels empty-state CTA hierarchy, trim mobile VideoRadar top chrome from 6 rows -> 3 rows, collapse desktop's 14-icon dual rail, and rename the "AI Agent" board tab to "Strategy Board".
+
+Phase 2: Brain Hands 1 & 2 — Real Cross-App Tools, Live UI Bridge & Token Streaming
+1. Consolidate Tools to 16 Server-Authoritative Four-Hands Tools (retire 21 overlapping tools, enforce classifyScriptWriteIntent, persist studio_records server-side).
+2. Wire All Blind Modules (vault_manage, channels_manage, sfx_match_and_search, hooks_rank_and_adapt, image_notes_manage, creator_intelligence_read).
+3. Activate Live Streaming + Two-Tier Routing + Hand 2 UI Pilot (executeRoutedGenerateContentStream, Flash routing -> Hydrogen synthesis, drop Pass-4 & 16KB summary bloat, wire subscribeEcosystemEvent across all modules + ui_pilot_command).
+
+Phase 3: Brain Hands 3 & 4 — Cloud Memory, Transactional Undo & Proactive Magic
+1. Persistent Cross-Device Memory & Undo (agent_threads, agent_messages, agent_action_ledger, POST /api/copilot/undo/:batchId, agent_episodic_memories + silent localStorage migration).
+2. First-60-Seconds New-User Autopilot (niche_and_onboarding_engine seeding Vault, Strategy Board, Timeline, and first Voice-DNA script + SFX pack right after DNA confirm).
+3. Proactive Director Nudges (zero-token contextual chips driven by user_radar_taste, tracked-channel breakouts, and stalled Pipeline items).

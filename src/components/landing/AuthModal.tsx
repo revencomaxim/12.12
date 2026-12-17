@@ -53,6 +53,7 @@ export interface AuthModalProps {
     password: string
   ) => Promise<EmailRegisterOutcome | void>;
   onResetPassword: (email: string) => Promise<void>;
+  onEnterGuestMode?: () => Promise<void> | void;
   onAuthSuccess?: () => void;
 }
 
@@ -79,6 +80,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onEmailSignIn,
   onEmailRegister,
   onResetPassword,
+  onEnterGuestMode,
   onAuthSuccess,
 }) => {
   const nameInputRef = useRef<HTMLInputElement | null>(null);
@@ -630,6 +632,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             >
               Back to Sign In
             </button>
+          )}
+
+          {!showReset && onEnterGuestMode && (
+            <div className="pt-2 border-t border-white/[0.06]">
+              <button
+                type="button"
+                data-testid="auth-modal-guest-preview-btn"
+                disabled={isSigningIn || isSubmitting}
+                onClick={() => {
+                  onClearError?.();
+                  void onEnterGuestMode();
+                }}
+                className="w-full cursor-pointer rounded-lg border border-white/[0.10] bg-white/[0.03] hover:bg-white/[0.07] py-2.5 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] transition disabled:opacity-50"
+              >
+                Continue as Guest (Preview)
+              </button>
+            </div>
           )}
         </form>
       </div>

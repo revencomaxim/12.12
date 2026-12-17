@@ -115,12 +115,14 @@ export interface CopilotAgentStepEvent {
 
 export interface CopilotPendingConfirmation {
   id: string;
-  toolName: 'delete_board_card' | 'create_or_update_script' | 'update_script';
+  toolName?: string;
+  actionType?: string;
   title: string;
   description: string;
+  confirmLabel?: string;
   targetId?: string;
-  targetTitle: string;
-  payload: Record<string, unknown>;
+  targetTitle?: string;
+  payload?: Record<string, unknown>;
 }
 
 export interface NextMoveActionChip {
@@ -849,13 +851,17 @@ export function buildCopilotTurnNextMoveChips(params: {
   const chips: NextMoveActionChip[] = [];
 
   const createdOrUpdatedScript = executedSteps.some(
-    (s) => s.toolName === 'create_or_update_script' && s.status === 'completed'
+    (s) =>
+      (s.toolName === 'create_or_update_script' || s.toolName === 'studio_workspace_manage') &&
+      s.status === 'completed'
   );
   const sentToFilming = executedSteps.some(
     (s) => s.toolName === 'send_shots_to_filming_mode' && s.status === 'completed'
   );
   const createdCarousel = executedSteps.some(
-    (s) => s.toolName === 'generate_carousel_draft' && s.status === 'completed'
+    (s) =>
+      (s.toolName === 'generate_carousel_draft' || s.toolName === 'studio_multiformat_draft') &&
+      s.status === 'completed'
   );
 
   if (createdOrUpdatedScript) {

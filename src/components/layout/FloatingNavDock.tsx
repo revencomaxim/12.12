@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Bookmark,
@@ -9,6 +9,7 @@ import {
   Inbox,
   Kanban,
   Layers,
+  LayoutGrid,
   Lightbulb,
   Radar,
   Repeat2,
@@ -16,19 +17,7 @@ import {
   StickyNote,
 } from 'lucide-react';
 import { LAYER_CLASS } from '../../utils/layerScale';
-import {
-  isPrimaryDockItemId,
-  isSecondaryDockItemId,
-  loadPrimaryDockOrder,
-  loadSecondaryDockOrder,
-  reorderPrimaryDockIds,
-  reorderSecondaryDockIds,
-  savePrimaryDockOrder,
-  saveSecondaryDockOrder,
-  type FloatingDockItemId,
-  type PrimaryDockItemId,
-  type SecondaryDockItemId,
-} from './floatingDockUtils';
+import type { FloatingDockItemId } from './floatingDockUtils';
 
 interface DockItemDescriptor {
   id: FloatingDockItemId;
@@ -53,18 +42,21 @@ const DOCK_ITEM_META: Record<FloatingDockItemId, DockItemDescriptor> = {
   storyboard: { id: 'storyboard', label: 'Storyboard', icon: Clapperboard },
 };
 
-type DockPillGroup = 'primary' | 'secondary';
+const CORE_DOCK_IDS: FloatingDockItemId[] = ['discover', 'vault', 'studio', 'pipeline', 'dna'];
 
-interface DragState {
-  group: DockPillGroup;
-  id: FloatingDockItemId;
-}
+const MORE_DOCK_IDS: FloatingDockItemId[] = [
+  'video-analyzer',
+  'brainstorm',
+  'carousels',
+  'storyboard',
+  'content-studio',
+  'dm-inbox',
+  'pulse',
+  'notes',
+  'calendar',
+];
 
-interface DropTargetState {
-  group: DockPillGroup;
-  id: FloatingDockItemId;
-  position: 'before' | 'after';
-}
+const MORE_DOCK_ID_SET = new Set<FloatingDockItemId>(MORE_DOCK_IDS);
 
 export interface FloatingNavDockProps {
   activeDockId: FloatingDockItemId;
@@ -77,241 +69,168 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
   onSelectDockItem,
   dueReminderCount = 0,
 }) => {
-  const [primaryOrder, setPrimaryOrder] = useState<PrimaryDockItemId[]>(() =>
-    loadPrimaryDockOrder()
-  );
-  const [secondaryOrder, setSecondaryOrder] = useState<SecondaryDockItemId[]>(() =>
-    loadSecondaryDockOrder()
-  );
-  const [dragState, setDragState] = useState<DragState | null>(null);
-  const [dropTarget, setDropTarget] = useState<DropTargetState | null>(null);
-  const [hoveredDockId, setHoveredDockId] = useState<FloatingDockItemId | null>(null);
+  const [hoveredDockId, setHoveredDockId] = useState<FloatingDockItemId | 'more' | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const dockRef = useRef<HTMLElement | null>(null);
 
-  const handleDragStart = useCallback(
-    (e: React.DragEvent<HTMLButtonElement>, group: DockPillGroup, id: FloatingDockItemId) => {
-      setDragState({ group, id });
-      setDropTarget(null);
-      e.dataTransfer.effectAllowed = 'move';
-      try {
-        e.dataTransfer.setData('text/plain', `${group}:${id}`);
-      } catch {
-        // ignore dataTransfer restrictions
+  useEffect(() => {
+    if (!moreOpen) return;
+    const handlePointerDown = (ev: MouseEvent) => {
+      if (dockRef.current && ev.target instanceof Node && !dockRef.current.contains(ev.target)) {
+        setMoreOpen(false);
       }
-    },
-    []
-  );
-
-  const handleDragOver = useCallback(
-    (e: React.DragEvent<HTMLDivElement>, group: DockPillGroup, targetId: FloatingDockItemId) => {
-      if (!dragState || dragState.group !== group) {
-        return;
+    };
+    const handleKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setMoreOpen(false);
       }
-      e.preventDefault();
-      if (dragState.id === targetId) {
-        if (dropTarget) setDropTarget(null);
-        return;
-      }
-      e.dataTransfer.dropEffect = 'move';
-      const rect = e.currentTarget.getBoundingClientRect();
-      const position: 'before' | 'after' =
-        e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [moreOpen]);
 
-      setDropTarget((prev) =>
-        prev && prev.group === group && prev.id === targetId && prev.position === position
-          ? prev
-          : { group, id: targetId, position }
-      );
-    },
-    [dragState, dropTarget]
-  );
-
-  const handleDrop = useCallback(
-    (e: React.DragEvent<HTMLDivElement>, group: DockPillGroup, targetId: FloatingDockItemId) => {
-      e.preventDefault();
-      let sourceGroup = dragState?.group ?? null;
-      let sourceId: string | null = dragState?.id ?? null;
-
-      if (!sourceId || !sourceGroup) {
-        try {
-          const payload = e.dataTransfer.getData('text/plain');
-          const [parsedGroup, parsedId] = payload.split(':');
-          if ((parsedGroup === 'primary' || parsedGroup === 'secondary') && parsedId) {
-            sourceGroup = parsedGroup;
-            sourceId = parsedId;
-          }
-        } catch {
-          // ignore dataTransfer read restrictions
-        }
-      }
-
-      if (sourceGroup === group && sourceId && sourceId !== targetId) {
-        const position =
-          dropTarget?.group === group && dropTarget.id === targetId
-            ? dropTarget.position
-            : 'before';
-
-        if (group === 'primary' && isPrimaryDockItemId(sourceId) && isPrimaryDockItemId(targetId)) {
-          setPrimaryOrder((prev) => {
-            const next = reorderPrimaryDockIds(prev, sourceId, targetId, position);
-            savePrimaryDockOrder(next);
-            return next;
-          });
-        } else if (
-          group === 'secondary' &&
-          isSecondaryDockItemId(sourceId) &&
-          isSecondaryDockItemId(targetId)
-        ) {
-          setSecondaryOrder((prev) => {
-            const next = reorderSecondaryDockIds(prev, sourceId, targetId, position);
-            saveSecondaryDockOrder(next);
-            return next;
-          });
-        }
-      }
-
-      setDragState(null);
-      setDropTarget(null);
-    },
-    [dragState, dropTarget]
-  );
-
-  const handleDragEnd = useCallback(() => {
-    setDragState(null);
-    setDropTarget(null);
-  }, []);
-
-  const isDraggingAny = dragState !== null;
-
-  const renderDockButton = (id: FloatingDockItemId, group: DockPillGroup) => {
-    const item = DOCK_ITEM_META[id];
-    if (!item) return null;
-    const Icon = item.icon;
-    const isActive = activeDockId === id;
-    const isDraggingThis = dragState?.group === group && dragState.id === id;
-    const showBeforeLine =
-      isDraggingAny &&
-      dropTarget?.group === group &&
-      dropTarget.id === id &&
-      dropTarget.position === 'before';
-    const showAfterLine =
-      isDraggingAny &&
-      dropTarget?.group === group &&
-      dropTarget.id === id &&
-      dropTarget.position === 'after';
-
-    return (
-      <div
-        key={id}
-        onDragOver={(e) => handleDragOver(e, group, id)}
-        onDrop={(e) => handleDrop(e, group, id)}
-        className="relative group flex items-center justify-center"
-      >
-        {/* Tungsten Amber Drag Insertion Indicator (Before) */}
-        {showBeforeLine && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-1 left-1 right-1 h-0.5 rounded-full bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.85)]"
-          />
-        )}
-
-        <button
-          type="button"
-          draggable
-          data-testid={`floating-dock-${id}`}
-          aria-label={item.label}
-          aria-current={isActive ? 'page' : undefined}
-          onMouseEnter={() => setHoveredDockId(id)}
-          onMouseLeave={() => setHoveredDockId((cur) => (cur === id ? null : cur))}
-          onClick={(e) => {
-            setHoveredDockId(null);
-            e.currentTarget.blur();
-            onSelectDockItem(id);
-          }}
-          onDragStart={(e) => {
-            setHoveredDockId(null);
-            handleDragStart(e, group, id);
-          }}
-          onDragEnd={handleDragEnd}
-          className={`relative w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
-            isDraggingThis
-              ? 'opacity-40 border-[#F59E0B]/50'
-              : isDraggingAny
-                ? 'border-transparent'
-                : ''
-          } ${
-            isActive
-              ? 'bg-amber-500/18 border-amber-500/40 text-[#F59E0B] shadow-[0_0_16px_rgba(245,158,11,0.18)]'
-              : 'border-transparent text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
-          }`}
-        >
-          <Icon className="w-[17px] h-[17px] shrink-0 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
-
-          {id === 'pipeline' && dueReminderCount > 0 && (
-            <span
-              aria-hidden="true"
-              className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#F59E0B] ring-2 ring-[#111419]"
-            />
-          )}
-        </button>
-
-        {/* Right-Side Hover Label Pill — active pointer hover only, immediately dismissed on click/leave */}
-        {!isDraggingAny && hoveredDockId === id && (
-          <div
-            role="tooltip"
-            className={`pointer-events-none absolute ${
-              group === 'primary'
-                ? 'left-[calc(100%+78px)]'
-                : 'left-[calc(100%+14px)]'
-            } top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs font-medium text-[#F8FAFC] shadow-2xl whitespace-nowrap transition-opacity duration-100`}
-          >
-            {item.label}
-            {id === 'pipeline' && dueReminderCount > 0 && (
-              <span className="ml-1.5 font-mono text-[10px] text-[#F59E0B] tabular-nums">
-                {dueReminderCount}
-              </span>
-            )}
-          </div>
-        )}
-
-        {/* Tungsten Amber Drag Insertion Indicator (After) */}
-        {showAfterLine && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-1 left-1 right-1 h-0.5 rounded-full bg-[#F59E0B] shadow-[0_0_8px_rgba(245,158,11,0.85)]"
-          />
-        )}
-      </div>
-    );
-  };
+  const isMoreActive = MORE_DOCK_ID_SET.has(activeDockId);
 
   return (
     <nav
+      ref={dockRef}
       aria-label="Workspace floating dock"
       data-testid="workspace-floating-dock"
       className={`hidden md:flex fixed left-4 top-1/2 -translate-y-1/2 ${LAYER_CLASS.APP_CHROME} items-center gap-2.5 pointer-events-none select-none`}
     >
-      {/* Pill 1: Primary Left Floating Glass Dock (11 core workspace destinations) */}
+      {/* Clean Single-Column Floating Glass Dock (5 core destinations + More tools flyout) */}
       <div
         data-testid="workspace-floating-dock-primary"
-        className="youtumax-float-pill pointer-events-auto relative z-20 flex flex-col items-center gap-1 py-2 px-1.5 max-h-[calc(100vh-40px)] rounded-2xl bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"
-        style={{
-          animationDelay: '0s',
-          animationPlayState: isDraggingAny ? 'paused' : undefined,
-        }}
+        className="youtumax-float-pill pointer-events-auto relative z-20 flex flex-col items-center gap-1.5 py-2.5 px-1.5 rounded-2xl bg-[#111419]/80 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"
       >
-        {primaryOrder.map((id) => renderDockButton(id, 'primary'))}
-      </div>
+        {CORE_DOCK_IDS.map((id) => {
+          const item = DOCK_ITEM_META[id];
+          const Icon = item.icon;
+          const isActive = activeDockId === id;
+          return (
+            <div key={id} className="relative group flex items-center justify-center">
+              <button
+                type="button"
+                data-testid={`floating-dock-${id}`}
+                aria-label={item.label}
+                aria-current={isActive ? 'page' : undefined}
+                onMouseEnter={() => setHoveredDockId(id)}
+                onMouseLeave={() => setHoveredDockId((cur) => (cur === id ? null : cur))}
+                onClick={(e) => {
+                  setHoveredDockId(null);
+                  setMoreOpen(false);
+                  e.currentTarget.blur();
+                  onSelectDockItem(id);
+                }}
+                className={`relative w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+                  isActive
+                    ? 'bg-amber-500/18 border-amber-500/40 text-[#F59E0B] shadow-[0_0_16px_rgba(245,158,11,0.18)]'
+                    : 'border-transparent text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
+                }`}
+              >
+                <Icon className="w-[17px] h-[17px] shrink-0 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
+                {id === 'pipeline' && dueReminderCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#F59E0B] ring-2 ring-[#111419]"
+                  />
+                )}
+              </button>
 
-      {/* Pill 2: Secondary Quick Utility Floating Glass Pill (Notes + Timeline & Calendar + Storyboard) */}
-      <div
-        data-testid="workspace-floating-dock-secondary"
-        className="youtumax-float-pill pointer-events-auto relative z-10 flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-2xl bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"
-        style={{
-          animationDelay: '1.4s',
-          animationPlayState: isDraggingAny ? 'paused' : undefined,
-        }}
-      >
-        {secondaryOrder.map((id) => renderDockButton(id, 'secondary'))}
+              {hoveredDockId === id && !moreOpen && (
+                <div
+                  role="tooltip"
+                  className="pointer-events-none absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs font-medium text-[#F8FAFC] shadow-2xl whitespace-nowrap"
+                >
+                  {item.label}
+                  {id === 'pipeline' && dueReminderCount > 0 && (
+                    <span className="ml-1.5 font-mono text-[10px] text-[#F59E0B] tabular-nums">
+                      {dueReminderCount}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        <div className="w-5 h-px bg-white/[0.08] my-0.5" aria-hidden="true" />
+
+        {/* More Tools Toggle */}
+        <div className="relative group flex items-center justify-center">
+          <button
+            type="button"
+            data-testid="floating-dock-more-btn"
+            aria-label="More tools"
+            aria-expanded={moreOpen}
+            aria-haspopup="menu"
+            onMouseEnter={() => setHoveredDockId('more')}
+            onMouseLeave={() => setHoveredDockId((cur) => (cur === 'more' ? null : cur))}
+            onClick={(e) => {
+              setHoveredDockId(null);
+              e.currentTarget.blur();
+              setMoreOpen((prev) => !prev);
+            }}
+            className={`relative w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+              moreOpen || isMoreActive
+                ? 'bg-amber-500/18 border-amber-500/40 text-[#F59E0B]'
+                : 'border-transparent text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
+            }`}
+          >
+            <LayoutGrid className="w-[17px] h-[17px] shrink-0" />
+          </button>
+
+          {hoveredDockId === 'more' && !moreOpen && (
+            <div
+              role="tooltip"
+              className="pointer-events-none absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs font-medium text-[#F8FAFC] shadow-2xl whitespace-nowrap"
+            >
+              More Tools
+            </div>
+          )}
+
+          {moreOpen && (
+            <div
+              role="menu"
+              data-testid="workspace-floating-dock-more-menu"
+              className="pointer-events-auto absolute left-[calc(100%+12px)] bottom-0 z-[80] w-52 rounded-2xl bg-[#111419]/95 backdrop-blur-xl border border-white/[0.12] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.65)] flex flex-col gap-0.5"
+            >
+              <div className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
+                More Tools
+              </div>
+              {MORE_DOCK_IDS.map((id) => {
+                const item = DOCK_ITEM_META[id];
+                const Icon = item.icon;
+                const isActive = activeDockId === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="menuitem"
+                    data-testid={`floating-dock-${id}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onSelectDockItem(id);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer text-left ${
+                      isActive
+                        ? 'bg-amber-500/18 text-[#F59E0B] font-semibold'
+                        : 'text-[#D4D4D8] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </nav>
   );

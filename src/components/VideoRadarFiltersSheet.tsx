@@ -443,7 +443,7 @@ export const VideoRadarFiltersSheet: React.FC<VideoRadarFiltersSheetProps> = ({
             onTouchMove={handleTouchMoveBody}
             onTouchEnd={handleTouchEnd}
             onTouchCancel={handleTouchEnd}
-            className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-5"
+            className="flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-24 sm:pb-8 space-y-5"
           >
             {/* 1. Radar Scope (My Niche | Adjacent Craft) */}
             {activeTab === 'all' && (
