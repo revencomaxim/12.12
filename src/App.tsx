@@ -167,6 +167,7 @@ import {
   saveStoredVoiceDna,
   type VoiceDnaProfile,
 } from './utils/voiceDnaUtils';
+import { warmRadarQueueInBackground } from './services/radar/radarSessionQueue';
 import {
   createEmptyCreatorMemoryStore,
   extractBrightDataSignalsForMemory,
@@ -1954,24 +1955,13 @@ export default function App() {
   }, []);
   const isVideoRadarActive =
     activeSection === 'discover' && activeSubTabs.discover === 'videoradar';
-  const prevVideoRadarActiveRef = useRef<boolean>(isVideoRadarActive);
-  useEffect(() => {
-    const wasActive = prevVideoRadarActiveRef.current;
-    prevVideoRadarActiveRef.current = isVideoRadarActive;
-    if (!wasActive && isVideoRadarActive && !focusedRadarReelShortcode && !focusedRadarSearchQuery) {
-      triggerFreshRadarReset();
-    }
-  }, [
-    isVideoRadarActive,
-    focusedRadarReelShortcode,
-    focusedRadarSearchQuery,
-    triggerFreshRadarReset,
-  ]);
+  // Normal tab return to VideoRadar uses Smart Resume (instant 0ms resume from Session Queue).
+  // Explicit fresh reset runs ONLY on brand logo click, active VideoRadar tab re-tap, Batch New, or filter changes.
   const handleBrandLogoClick = useCallback(() => {
     setFocusedRadarReelShortcode(null);
     setFocusedRadarSearchQuery(null);
+    triggerFreshRadarReset();
     if (isVideoRadarActive) {
-      triggerFreshRadarReset();
       return;
     }
     setDiscoverTrackedMode('creators');
@@ -3178,6 +3168,20 @@ export default function App() {
 
   const canProbeSystemHealth = Boolean(googleUser || guestSession || isAutostartPreview);
   canPersistWorkspaceLocallyRef.current = canProbeSystemHealth && !isSigningOutRef.current;
+
+  // Smart Background Pre-Batching while working in other tabs (Studio, Vault, Board, Carousels, etc.).
+  // `warmRadarQueueInBackground` strictly enforces all 5 guardrails: visible tab, active auth/guest
+  // session, <16 unseen queued videos, single-flight lock, and 3-minute cooldown.
+  const hasActiveRadarSession = Boolean(googleUser || guestSession);
+  useEffect(() => {
+    if (isVideoRadarActive || !hasActiveRadarSession) return;
+    const timerId = window.setTimeout(() => {
+      void warmRadarQueueInBackground({
+        hasActiveSession: hasActiveRadarSession,
+      });
+    }, 2500);
+    return () => window.clearTimeout(timerId);
+  }, [isVideoRadarActive, hasActiveRadarSession, activeSection, activeSubTabs]);
   const {
     health: systemHealth,
     loading: systemHealthLoading,
@@ -14793,6 +14797,7 @@ export default function App() {
                 <ReelsResearchFeedView
                   initialMode="feed"
                   enableMobileCardSnap
+                  isActiveTab={isVideoRadarActive}
                   freshResetNonce={radarFreshResetNonce}
                   isAiDrawerOpen={mrCopilotOpen}
                   defaultNicheLabel={defaultNicheLabel}

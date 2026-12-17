@@ -52,6 +52,8 @@ import {
   MoreHorizontal,
   Clock,
   Link2,
+  PanelLeft,
+  PanelRight,
 } from 'lucide-react';
 import {
   ProductionFormat,
@@ -419,17 +421,38 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.matchMedia('(min-width: 768px)').matches
   );
+  const [isXlViewport, setIsXlViewport] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1280px)').matches
+  );
+  const [isLibraryCollapsed, setIsLibraryCollapsed] = useState<boolean>(false);
+  const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1280px)').matches
+  );
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 768px)');
-    const onChange = (event: MediaQueryListEvent) => setIsDesktopViewport(event.matches);
-    setIsDesktopViewport(mq.matches);
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', onChange);
-      return () => mq.removeEventListener('change', onChange);
+    const mqMd = window.matchMedia('(min-width: 768px)');
+    const mqXl = window.matchMedia('(min-width: 1280px)');
+    const onMdChange = (event: MediaQueryListEvent) => setIsDesktopViewport(event.matches);
+    const onXlChange = (event: MediaQueryListEvent) => {
+      setIsXlViewport(event.matches);
+      setIsInspectorOpen(event.matches);
+    };
+    setIsDesktopViewport(mqMd.matches);
+    setIsXlViewport(mqXl.matches);
+    if (typeof mqMd.addEventListener === 'function') {
+      mqMd.addEventListener('change', onMdChange);
+      mqXl.addEventListener('change', onXlChange);
+      return () => {
+        mqMd.removeEventListener('change', onMdChange);
+        mqXl.removeEventListener('change', onXlChange);
+      };
     }
-    mq.addListener(onChange);
-    return () => mq.removeListener(onChange);
+    mqMd.addListener(onMdChange);
+    mqXl.addListener(onXlChange);
+    return () => {
+      mqMd.removeListener(onMdChange);
+      mqXl.removeListener(onXlChange);
+    };
   }, []);
 
   const lastAdaptiveScriptKeyRef = useRef<string>('');
@@ -1673,19 +1696,19 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       <div
         className={
           isDesktopViewport
-            ? 'flex flex-col md:flex-row gap-5 items-start'
-            : 'grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-start'
+            ? 'flex flex-col md:flex-row gap-5 items-start min-w-0 max-w-full overflow-x-hidden'
+            : 'grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-start min-w-0 max-w-full overflow-x-hidden'
         }
       >
-        {/* Left Library Rail (Full overview on < md when mobileScreen='overview', slim rail on >= md) */}
+        {/* Left Library Rail (Full overview on < md when mobileScreen='overview', collapsible rail on >= md) */}
         <aside
           aria-label="Saved scripts library"
           data-testid="script-library-sidebar"
           className={
             isDesktopViewport
-              ? isEditorFullscreen
+              ? isEditorFullscreen || isLibraryCollapsed
                 ? 'hidden'
-                : 'w-full md:w-[228px] xl:w-[248px] shrink-0 space-y-4'
+                : 'w-full md:w-[224px] xl:w-[232px] shrink-0 space-y-4'
               : `md:col-span-4 lg:col-span-3 space-y-4 ${
                   mobileScreen === 'editor' ? 'hidden md:block' : 'block'
                 }`
@@ -2275,7 +2298,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           <button
                             type="button"
                             data-testid="desktop-reference-blueprint-link"
-                            onClick={() => setDesktopInspectorTab('brief')}
+                            onClick={() => {
+                              setIsInspectorOpen(true);
+                              setDesktopInspectorTab('brief');
+                            }}
                             className="text-[11px] font-sans text-[#F28C28] hover:text-[#FFB162] hover:underline cursor-pointer"
                           >
                             {formatReferenceBlueprintBadge(activeScript)}
@@ -2286,56 +2312,91 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   </div>
                 </div>
 
-                {/* Row 2: Segmented View Switch + Primary Actions (Single Clean Row) */}
-                <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 pt-2.5 border-t border-white/[0.06]">
-                  <div
-                    role="tablist"
-                    aria-label="Desktop script canvas view"
-                    className="inline-flex items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-0.5 gap-0.5 shrink-0"
-                  >
-                    {(
-                      [
-                        {
-                          id: 'spoken',
-                          label: 'Spoken Script',
-                          title: 'Spoken Script',
-                        },
-                        {
-                          id: 'two_column',
-                          label: 'Shoot Sheet (2-Col)',
-                          title: 'Shoot Sheet (2-Col)',
-                        },
-                        {
-                          id: 'teleprompter',
-                          label: 'Teleprompter',
-                          title: 'Clean Read / Teleprompter',
-                        },
-                      ] as const
-                    ).map((modeOption) => {
-                      const isActive = desktopCanvasMode === modeOption.id;
-                      return (
-                        <button
-                          key={modeOption.id}
-                          type="button"
-                          role="tab"
-                          title={modeOption.title}
-                          aria-label={modeOption.title}
-                          aria-selected={isActive}
-                          data-testid={`desktop-view-tab-${modeOption.id}`}
-                          onClick={() => setDesktopCanvasMode(modeOption.id)}
-                          className={`px-2 py-1 text-[11px] rounded-md cursor-pointer whitespace-nowrap ${
-                            isActive
-                              ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
-                              : 'text-[#8CA0AB] hover:text-[#F1F5F6] font-medium'
-                          }`}
-                        >
-                          {modeOption.label}
-                        </button>
-                      );
-                    })}
+                {/* Row 2: Library Toggle + Segmented View Switch + Primary Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/[0.06] min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    {!isEditorFullscreen && (
+                      <button
+                        type="button"
+                        data-testid="studio-toggle-library-btn"
+                        aria-pressed={!isLibraryCollapsed}
+                        title={isLibraryCollapsed ? 'Show Script Library' : 'Hide Script Library'}
+                        onClick={() => setIsLibraryCollapsed((prev) => !prev)}
+                        className={`inline-flex items-center gap-1.5 h-7 px-2 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
+                          isLibraryCollapsed
+                            ? 'text-[#7DE3ED] bg-[#10242A] border-[#2BB3C0]/45 hover:border-[#2BB3C0]'
+                            : 'text-[#B3C4CD] bg-[#111B21] hover:bg-[#17242C] border-white/[0.1] hover:border-white/[0.2]'
+                        }`}
+                      >
+                        <PanelLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{isLibraryCollapsed ? 'Library' : 'Hide Library'}</span>
+                      </button>
+                    )}
+
+                    <div
+                      role="tablist"
+                      aria-label="Desktop script canvas view"
+                      className="inline-flex items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-0.5 gap-0.5 shrink-0"
+                    >
+                      {(
+                        [
+                          {
+                            id: 'spoken',
+                            label: 'Spoken Script',
+                            title: 'Spoken Script',
+                          },
+                          {
+                            id: 'two_column',
+                            label: 'Shoot Sheet (2-Col)',
+                            title: 'Shoot Sheet (2-Col)',
+                          },
+                          {
+                            id: 'teleprompter',
+                            label: 'Teleprompter',
+                            title: 'Clean Read / Teleprompter',
+                          },
+                        ] as const
+                      ).map((modeOption) => {
+                        const isActive = desktopCanvasMode === modeOption.id;
+                        return (
+                          <button
+                            key={modeOption.id}
+                            type="button"
+                            role="tab"
+                            title={modeOption.title}
+                            aria-label={modeOption.title}
+                            aria-selected={isActive}
+                            data-testid={`desktop-view-tab-${modeOption.id}`}
+                            onClick={() => setDesktopCanvasMode(modeOption.id)}
+                            className={`px-2 py-1 text-[11px] rounded-md cursor-pointer whitespace-nowrap ${
+                              isActive
+                                ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                                : 'text-[#8CA0AB] hover:text-[#F1F5F6] font-medium'
+                            }`}
+                          >
+                            {modeOption.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <button
+                      type="button"
+                      data-testid="studio-toggle-inspector-btn"
+                      aria-pressed={isInspectorOpen}
+                      title={isInspectorOpen ? 'Hide Inspector' : 'Show Inspector'}
+                      onClick={() => setIsInspectorOpen((prev) => !prev)}
+                      className={`inline-flex items-center gap-1.5 h-7 px-2.5 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
+                        isInspectorOpen
+                          ? 'text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border-white/[0.12] hover:border-white/[0.22]'
+                          : 'text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] border-[#2BB3C0] font-semibold'
+                      }`}
+                    >
+                      <PanelRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{isInspectorOpen ? 'Hide Inspector' : 'Show Inspector'}</span>
+                    </button>
                     {activeScript.creativeBrief && (
                       <button
                         type="button"
@@ -3296,9 +3357,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 </section>
               )}
 
-              {/* 2-Column Split: Left ~65% Writing Canvas + Right ~35% Sticky Tabbed Inspector */}
-              <div className="grid grid-cols-12 gap-5 items-start">
-                <div className="col-span-12 md:col-span-7 xl:col-span-8 min-w-0">
+              {/* Responsive 2-Pane Split: Flexible Center Writing Canvas + Collapsible 396px-416px Inspector (Inline on xl+, Slide-Over Drawer on < xl) */}
+              <div className="flex items-start gap-5 min-w-0">
+                <div className="flex-1 min-w-0">
                   <ScriptStudioDesktopCanvas
                     script={activeScript}
                     canvasMode={desktopCanvasMode}
@@ -3343,60 +3404,142 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   />
                 </div>
 
-                <div className="col-span-12 md:col-span-5 xl:col-span-4 min-w-0">
-                  <ScriptStudioDesktopInspector
-                    script={activeScript}
-                    activeTab={desktopInspectorTab}
-                    onChangeTab={setDesktopInspectorTab}
-                    activeFormat={activeFormat}
-                    activeStyle={activeStyle}
-                    availableStyleProfiles={availableStyleProfiles}
-                    onSelectStyle={onSelectStyle}
-                    scriptTargetSeconds={scriptTargetSeconds}
-                    taxonomyState={taxonomyState}
-                    onChangeTaxonomyState={setTaxonomyState}
-                    onFieldChange={handleFieldChange}
-                    onStudioSetupChange={handleStudioSetupChange}
-                    onOpenBriefModal={() =>
-                      setStudioBriefModalState({
-                        isOpen: true,
-                        mode: activeScript.creativeBrief?.mode || 'from_scratch',
-                        editingScript: activeScript,
-                      })
-                    }
-                    paceReport={paceReport}
-                    focusedPaceBeatId={focusedPaceBeatId}
-                    onFocusPaceBeat={handleFocusPaceBeat}
-                    onReorderBeats={handleReorderBeats}
-                    onResizeBeatDuration={handleResizeBeatDuration}
-                    isGeneratingHooks={isGeneratingHooks}
-                    hooksError={hooksError}
-                    copiedHookId={copiedHookId}
-                    onGenerateTextHooks={handleGenerateTextHooks}
-                    onApplyTextHook={handleApplyTextHook}
-                    onCopyTextHook={handleCopyTextHook}
-                    matchedSfxInput={matchedSfxInput}
-                    onOpenSfxVault={onOpenSfxVault}
-                    activeProfileId={activeProfileId}
-                    imageNotesRefreshKey={imageNotesRefreshKey}
-                    onOpenImageNoteForScript={onOpenImageNoteForScript}
-                    captionTextareaRef={captionTextareaRef}
-                    copiedCaption={copiedCaption}
-                    onCopyCaption={handleCopyCaption}
-                    defaultCaptionListStyle={defaultCaptionListStyle}
-                    savedCtas={savedCtas}
-                    creatorHandle={creatorHandle}
-                    productionSettings={productionSettings}
-                    ultraEcoMode={ultraEcoMode}
-                    editingSoftware={editingSoftware}
-                    onUpdateScript={onUpdateScript}
-                    onUpdateProductionSettings={onUpdateProductionSettings}
-                    activeScriptLearning={activeScriptLearning}
-                    isAnalyzingScriptPerformance={isAnalyzingScriptPerformance}
-                    scriptAnalysisError={scriptAnalysisError}
-                    onAnalyzeScriptPerformance={onAnalyzeScriptPerformance}
-                  />
-                </div>
+                {isInspectorOpen && isXlViewport && (
+                  <div
+                    data-testid="desktop-inspector-inline-pane"
+                    className="w-[376px] 2xl:w-[408px] shrink-0 min-w-0"
+                  >
+                    <ScriptStudioDesktopInspector
+                      script={activeScript}
+                      activeTab={desktopInspectorTab}
+                      onChangeTab={setDesktopInspectorTab}
+                      activeFormat={activeFormat}
+                      activeStyle={activeStyle}
+                      availableStyleProfiles={availableStyleProfiles}
+                      onSelectStyle={onSelectStyle}
+                      scriptTargetSeconds={scriptTargetSeconds}
+                      taxonomyState={taxonomyState}
+                      onChangeTaxonomyState={setTaxonomyState}
+                      onFieldChange={handleFieldChange}
+                      onStudioSetupChange={handleStudioSetupChange}
+                      onOpenBriefModal={() =>
+                        setStudioBriefModalState({
+                          isOpen: true,
+                          mode: activeScript.creativeBrief?.mode || 'from_scratch',
+                          editingScript: activeScript,
+                        })
+                      }
+                      paceReport={paceReport}
+                      focusedPaceBeatId={focusedPaceBeatId}
+                      onFocusPaceBeat={handleFocusPaceBeat}
+                      onReorderBeats={handleReorderBeats}
+                      onResizeBeatDuration={handleResizeBeatDuration}
+                      isGeneratingHooks={isGeneratingHooks}
+                      hooksError={hooksError}
+                      copiedHookId={copiedHookId}
+                      onGenerateTextHooks={handleGenerateTextHooks}
+                      onApplyTextHook={handleApplyTextHook}
+                      onCopyTextHook={handleCopyTextHook}
+                      matchedSfxInput={matchedSfxInput}
+                      onOpenSfxVault={onOpenSfxVault}
+                      activeProfileId={activeProfileId}
+                      imageNotesRefreshKey={imageNotesRefreshKey}
+                      onOpenImageNoteForScript={onOpenImageNoteForScript}
+                      captionTextareaRef={captionTextareaRef}
+                      copiedCaption={copiedCaption}
+                      onCopyCaption={handleCopyCaption}
+                      defaultCaptionListStyle={defaultCaptionListStyle}
+                      savedCtas={savedCtas}
+                      creatorHandle={creatorHandle}
+                      productionSettings={productionSettings}
+                      ultraEcoMode={ultraEcoMode}
+                      editingSoftware={editingSoftware}
+                      onUpdateScript={onUpdateScript}
+                      onUpdateProductionSettings={onUpdateProductionSettings}
+                      activeScriptLearning={activeScriptLearning}
+                      isAnalyzingScriptPerformance={isAnalyzingScriptPerformance}
+                      scriptAnalysisError={scriptAnalysisError}
+                      onAnalyzeScriptPerformance={onAnalyzeScriptPerformance}
+                    />
+                  </div>
+                )}
+
+                {isInspectorOpen && !isXlViewport && (
+                  <OverlayPortal>
+                    <div
+                      data-testid="desktop-inspector-drawer-backdrop"
+                      className={`fixed inset-0 bg-[#04070A]/75 backdrop-blur-[2px] flex justify-end ${LAYER_CLASS.SIDE_DRAWER}`}
+                      onClick={(event) => {
+                        if (event.target === event.currentTarget) {
+                          setIsInspectorOpen(false);
+                        }
+                      }}
+                    >
+                      <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Script Inspector"
+                        data-testid="desktop-inspector-drawer"
+                        className="w-full max-w-[420px] h-full bg-[#090F13] border-l border-white/[0.1] p-4 overflow-y-auto shadow-2xl"
+                      >
+                        <ScriptStudioDesktopInspector
+                          script={activeScript}
+                          activeTab={desktopInspectorTab}
+                          onChangeTab={setDesktopInspectorTab}
+                          activeFormat={activeFormat}
+                          activeStyle={activeStyle}
+                          availableStyleProfiles={availableStyleProfiles}
+                          onSelectStyle={onSelectStyle}
+                          scriptTargetSeconds={scriptTargetSeconds}
+                          taxonomyState={taxonomyState}
+                          onChangeTaxonomyState={setTaxonomyState}
+                          onFieldChange={handleFieldChange}
+                          onStudioSetupChange={handleStudioSetupChange}
+                          onOpenBriefModal={() => {
+                            setIsInspectorOpen(false);
+                            setStudioBriefModalState({
+                              isOpen: true,
+                              mode: activeScript.creativeBrief?.mode || 'from_scratch',
+                              editingScript: activeScript,
+                            });
+                          }}
+                          paceReport={paceReport}
+                          focusedPaceBeatId={focusedPaceBeatId}
+                          onFocusPaceBeat={handleFocusPaceBeat}
+                          onReorderBeats={handleReorderBeats}
+                          onResizeBeatDuration={handleResizeBeatDuration}
+                          isGeneratingHooks={isGeneratingHooks}
+                          hooksError={hooksError}
+                          copiedHookId={copiedHookId}
+                          onGenerateTextHooks={handleGenerateTextHooks}
+                          onApplyTextHook={handleApplyTextHook}
+                          onCopyTextHook={handleCopyTextHook}
+                          matchedSfxInput={matchedSfxInput}
+                          onOpenSfxVault={onOpenSfxVault}
+                          activeProfileId={activeProfileId}
+                          imageNotesRefreshKey={imageNotesRefreshKey}
+                          onOpenImageNoteForScript={onOpenImageNoteForScript}
+                          captionTextareaRef={captionTextareaRef}
+                          copiedCaption={copiedCaption}
+                          onCopyCaption={handleCopyCaption}
+                          defaultCaptionListStyle={defaultCaptionListStyle}
+                          savedCtas={savedCtas}
+                          creatorHandle={creatorHandle}
+                          productionSettings={productionSettings}
+                          ultraEcoMode={ultraEcoMode}
+                          editingSoftware={editingSoftware}
+                          onUpdateScript={onUpdateScript}
+                          onUpdateProductionSettings={onUpdateProductionSettings}
+                          activeScriptLearning={activeScriptLearning}
+                          isAnalyzingScriptPerformance={isAnalyzingScriptPerformance}
+                          scriptAnalysisError={scriptAnalysisError}
+                          onAnalyzeScriptPerformance={onAnalyzeScriptPerformance}
+                          onCloseDrawer={() => setIsInspectorOpen(false)}
+                        />
+                      </div>
+                    </div>
+                  </OverlayPortal>
+                )}
               </div>
             </div>
           ) : (

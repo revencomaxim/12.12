@@ -387,6 +387,10 @@ export interface VideoRadarV2FeedParams {
   freshPull?: boolean;
   /** True when user explicitly clicks "Load More Videos" / "Pull Fresh Videos" — awaits a bounded 8s fresh scout if warm pool is empty */
   manualTrigger?: boolean;
+  /** When true, skips writing delivered reels to `user_seen_videos` during fetch; client reports truly viewed shortcodes via POST /api/reels/mark-seen */
+  deferSeenTracking?: boolean;
+  /** When true, reads strictly from the warm Supabase pool (skips synchronous cold-wave scraping) for silent background pre-batching */
+  backgroundPrefetch?: boolean;
   sessionSeed?: string;
 }
 
@@ -1106,6 +1110,8 @@ export async function serveVideoRadarV2Feed(
   const sortBy: ReelsFeedSortBy = params.sortBy || 'fresh_mix';
   const freshPull = Boolean(params.freshPull);
   const manualTrigger = Boolean(params.manualTrigger);
+  const deferSeenTracking = Boolean(params.deferSeenTracking);
+  const backgroundPrefetch = Boolean(params.backgroundPrefetch);
   const resolvedParams = {
     ...params,
     scope,
@@ -1114,6 +1120,8 @@ export async function serveVideoRadarV2Feed(
     sortBy,
     freshPull,
     manualTrigger,
+    deferSeenTracking,
+    backgroundPrefetch,
   };
 
   // Fast Supabase DB reads (`!freshPull && !manualTrigger`) NEVER acquire or block on the scrape single-flight lock!
@@ -1318,9 +1326,10 @@ async function executeServeVideoRadarV2Feed(
   const coldWaveMinCreators = Math.min(V2_COLD_START_MIN_POOL, batchSize);
   const needsManualFreshScout = params.manualTrigger && unseenCandidates.length === 0;
   const needsColdWave =
-    params.freshPull ||
-    needsManualFreshScout ||
-    (!hasStrictFilter && effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators);
+    !params.backgroundPrefetch &&
+    (params.freshPull ||
+      needsManualFreshScout ||
+      (!hasStrictFilter && effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators));
   let manualFreshScoutRan = false;
   if (needsColdWave) {
     manualFreshScoutRan = Boolean(params.manualTrigger || params.freshPull);
@@ -1510,15 +1519,17 @@ async function executeServeVideoRadarV2Feed(
     setBoundedMapEntry(recentCreatorsByUserScope, recentKey, nextRecent, RECENT_CREATORS_MAX_USERS);
   }
 
-  // Step 4: Record delivered reels as seen & increment serve counters asynchronously
+  // Step 4: Record delivered reels as seen (unless deferred to client viewport-seen tracking) & increment serve counters asynchronously
   if (selectedReels.length > 0) {
     const deliveredCodes = selectedReels.map((r) => r.shortcode);
-    await recordUserSeenVideoIds({
-      userId,
-      videoIds: deliveredCodes,
-      supabase,
-      awaitDb: Boolean(deps?.awaitSeenWrite),
-    });
+    if (!params.deferSeenTracking) {
+      await recordUserSeenVideoIds({
+        userId,
+        videoIds: deliveredCodes,
+        supabase,
+        awaitDb: Boolean(deps?.awaitSeenWrite),
+      });
+    }
     void incrementServeCountersAsync(supabase, strictlyVerifiedSelected).catch(() => undefined);
     if (!deps?.skipR2Mirror) {
       const missingThumbRows = strictlyVerifiedSelected.filter((r) => !r.thumb_r2_url);

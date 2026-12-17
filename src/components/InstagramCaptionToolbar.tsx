@@ -29,11 +29,12 @@ interface InstagramCaptionToolbarProps {
   savedCtas?: Array<{ id: string; label?: string; text: string }>;
   creatorHandle?: string;
   testIdPrefix?: string;
+  compactInspector?: boolean;
 }
 
 const STYLE_OPTIONS: ReadonlyArray<{ id: CaptionListStyle; label: string }> = [
   { id: 'cinematic', label: 'Emoji Points' },
-  { id: 'numbered', label: '1️⃣ Steps' },
+  { id: 'numbered', label: 'Steps' },
   { id: 'minimal', label: 'Minimal' },
 ];
 
@@ -48,6 +49,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
   savedCtas = [],
   creatorHandle,
   testIdPrefix = 'ig-caption',
+  compactInspector = false,
 }) => {
   const displayHandle = (() => {
     const clean = String(creatorHandle || '').trim();
@@ -87,7 +89,7 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
       onChange(formatted);
       flashNote(
         activeStyle === 'numbered'
-          ? 'Sorted as 1️⃣ vertical steps'
+          ? 'Sorted as vertical steps'
           : activeStyle === 'minimal'
             ? 'Sorted as clean minimal points'
             : 'Sorted as vertical IG emoji list'
@@ -154,147 +156,153 @@ export const InstagramCaptionToolbar: React.FC<InstagramCaptionToolbarProps> = (
   return (
     <div
       data-testid={`${testIdPrefix}-toolbar`}
-      className="bg-[#090F13] border border-[#1E2E37] rounded-lg p-3 space-y-2.5"
+      className="bg-[#0B1217] border border-white/[0.08] rounded-xl p-3 space-y-2.5"
     >
-      {/* Primary Action Row */}
+      {/* Row 1: Segmented Style Selector */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            data-testid={`${testIdPrefix}-format-btn`}
-            onClick={() => handleFormat()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FFA142] rounded-md transition-colors cursor-pointer"
-            title="Format caption top-to-bottom as an Instagram-ready vertical emoji list"
-          >
-            <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
-            Format IG List
-          </button>
-
-          {/* Style Selector */}
-          <div
-            className="inline-flex items-center bg-[#0D1418] border border-[#24353F] rounded-md p-0.5"
-            role="group"
-            aria-label="Instagram list style"
-          >
-            {STYLE_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                data-testid={`${testIdPrefix}-style-${opt.id}`}
-                onClick={() => {
-                  setListStyle(opt.id);
-                  if (value.trim()) {
-                    handleFormat(opt.id);
-                  }
-                }}
-                aria-pressed={listStyle === opt.id}
-                className={`px-2 py-1 text-[11px] font-medium rounded transition-colors cursor-pointer ${
-                  listStyle === opt.id
-                    ? 'bg-[#18262E] text-[#F1F5F6]'
-                    : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            data-testid={`${testIdPrefix}-flip-btn`}
-            onClick={handleFlipOrder}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#D6E1E7] bg-[#0D1418] hover:bg-[#152128] border border-[#24353F] rounded-md transition-colors cursor-pointer"
-            title="Reverse the vertical list order (upside-down / countdown order) while keeping hook, CTA & hashtags pinned"
-          >
-            <ArrowDownUp className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-            Flip Order
-          </button>
-
-          {onBuildFromSource && (
+        <div
+          className={`grid grid-cols-3 bg-[#090F13] border border-white/[0.08] rounded-lg p-0.5 gap-0.5 ${
+            compactInspector ? 'w-full' : 'inline-grid'
+          }`}
+          role="group"
+          aria-label="Instagram list style"
+        >
+          {STYLE_OPTIONS.map((opt) => (
             <button
+              key={opt.id}
               type="button"
-              data-testid={`${testIdPrefix}-build-source-btn`}
-              onClick={handleBuildFromSource}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#2BB3C0] bg-[#0A191F] hover:bg-[#102730] border border-[#2BB3C0]/40 rounded-md transition-colors cursor-pointer"
-              title="Instantly build an Instagram-ready vertical emoji list from your timeline/slides (0 AI tokens)"
+              data-testid={`${testIdPrefix}-style-${opt.id}`}
+              onClick={() => {
+                setListStyle(opt.id);
+                if (value.trim()) {
+                  handleFormat(opt.id);
+                }
+              }}
+              aria-pressed={listStyle === opt.id}
+              className={`h-7 px-2 text-[11px] font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap text-center ${
+                listStyle === opt.id
+                  ? 'bg-[#18262E] text-[#F1F5F6] font-semibold'
+                  : 'text-[#8CA0AB] hover:text-[#F1F5F6]'
+              }`}
             >
-              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              {sourceBuildLabel || 'Build from Beats'}
+              {opt.label}
             </button>
-          )}
+          ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            data-testid={`${testIdPrefix}-emoji-toggle`}
-            onClick={() => setShowEmojiTray((v) => !v)}
-            aria-expanded={showEmojiTray}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
-              showEmojiTray
-                ? 'bg-[#1A252C] text-[#F28C28] border-[#F28C28]/60'
-                : 'bg-[#0D1418] text-[#A2B3BC] hover:text-[#F1F5F6] border-[#24353F]'
-            }`}
-          >
-            <Smile className="w-3.5 h-3.5" aria-hidden="true" />
-            Emojis
-          </button>
-
-          <button
-            type="button"
-            data-testid={`${testIdPrefix}-preview-toggle`}
-            onClick={() => setShowPreview((v) => !v)}
-            aria-expanded={showPreview}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
-              showPreview
-                ? 'bg-[#0B2228] text-[#2BB3C0] border-[#2BB3C0]/60'
-                : 'bg-[#0D1418] text-[#A2B3BC] hover:text-[#F1F5F6] border-[#24353F]'
-            }`}
-          >
-            {showPreview ? (
-              <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            IG Preview
-          </button>
-
+        {!compactInspector && (
           <button
             type="button"
             data-testid={`${testIdPrefix}-copy-btn`}
             onClick={handleCopyForInstagram}
             disabled={!value.trim()}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#F1F5F6] bg-[#15242C] hover:bg-[#1E333E] border border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FFA142] rounded-lg transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
           >
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 Copied for IG
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                 Copy for IG
               </>
             )}
           </button>
-        </div>
+        )}
+      </div>
+
+      {/* Row 2: Tidy Secondary Action Row (uniform heights, clean flex-wrap) */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-testid={`${testIdPrefix}-format-btn`}
+          onClick={() => handleFormat()}
+          className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-semibold text-[#F1F5F6] bg-[#132028] hover:bg-[#192A34] border border-[#F28C28]/45 hover:border-[#F28C28] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+          title="Format caption top-to-bottom as an Instagram-ready vertical emoji list"
+        >
+          <Wand2 className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+          <span>Format IG List</span>
+        </button>
+
+        {onBuildFromSource && (
+          <button
+            type="button"
+            data-testid={`${testIdPrefix}-build-source-btn`}
+            onClick={handleBuildFromSource}
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-medium text-[#7DE3ED] bg-[#0A191F] hover:bg-[#102730] border border-[#2BB3C0]/40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            title="Instantly build an Instagram-ready vertical emoji list from your timeline/slides (0 AI tokens)"
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{sourceBuildLabel || 'Build from Beats'}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          data-testid={`${testIdPrefix}-flip-btn`}
+          onClick={handleFlipOrder}
+          className="inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-medium text-[#D6E1E7] bg-[#0D1418] hover:bg-[#152128] border border-white/[0.1] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+          title="Reverse the vertical list order while keeping hook, CTA & hashtags pinned"
+        >
+          <ArrowDownUp className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+          <span>Flip Order</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid={`${testIdPrefix}-preview-toggle`}
+          onClick={() => setShowPreview((v) => !v)}
+          aria-expanded={showPreview}
+          className={`inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+            showPreview
+              ? 'bg-[#0B2228] text-[#7DE3ED] border-[#2BB3C0]/60'
+              : 'bg-[#0D1418] text-[#A2B3BC] hover:text-[#F1F5F6] border-white/[0.1]'
+          }`}
+        >
+          {showPreview ? (
+            <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          ) : (
+            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          )}
+          <span>IG Preview</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid={`${testIdPrefix}-emoji-toggle`}
+          onClick={() => setShowEmojiTray((v) => !v)}
+          aria-expanded={showEmojiTray}
+          className={`inline-flex items-center gap-1.5 h-8 px-2.5 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+            showEmojiTray
+              ? 'bg-[#1A252C] text-[#F28C28] border-[#F28C28]/60'
+              : 'bg-[#0D1418] text-[#A2B3BC] hover:text-[#F1F5F6] border-white/[0.1]'
+          }`}
+        >
+          <Smile className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Emojis</span>
+        </button>
       </div>
 
       {/* Status + Character Budget Line */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#7C919C]">
-        <span className="inline-flex items-center gap-1.5">
-          <ListOrdered className="w-3 h-3 text-[#F28C28]" aria-hidden="true" />
-          {statusNote ? (
-            <span className="text-[#34D399]">{statusNote}</span>
-          ) : (
-            <span>Direct paste-ready vertical Instagram format (hook → 👇 list → CTA → hashtags)</span>
+      {(statusNote || !compactInspector) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#7C919C]">
+          <span className="inline-flex items-center gap-1.5">
+            <ListOrdered className="w-3 h-3 text-[#F28C28] shrink-0" aria-hidden="true" />
+            {statusNote ? (
+              <span className="text-[#34D399]">{statusNote}</span>
+            ) : (
+              <span>Paste-ready vertical IG format (hook → list → CTA → hashtags)</span>
+            )}
+          </span>
+          {!compactInspector && (
+            <span className={`tabular-nums ${charCount > 2200 ? 'text-[#FCA5A5]' : 'text-[#7C919C]'}`}>
+              {charCount} / 2200 chars
+            </span>
           )}
-        </span>
-        <span className={`tabular-nums ${charCount > 2200 ? 'text-[#FCA5A5]' : 'text-[#7C919C]'}`}>
-          {charCount} / 2200 chars
-        </span>
-      </div>
+        </div>
+      )}
 
       {/* Saved Profile CTAs (1-click insert) */}
       {savedCtas.length > 0 && (

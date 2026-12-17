@@ -129,6 +129,18 @@ import {
   RADAR_SCOPE_OPTIONS,
   type VideoRadarFilterSnapshot,
 } from '../utils/videoRadarFilterDraftUtils';
+import {
+  appendRadarSessionQueueItems,
+  buildRadarQueueKey,
+  flushPendingRadarMarkSeen,
+  getRadarQueueExcludeIds,
+  markRadarShortcodeViewed,
+  resetRadarSessionQueueKey,
+  resumeRadarSessionQueue,
+  setActiveRadarQueueContext,
+  setRadarSessionQueueItems,
+  shouldTriggerMidQueuePrefetch,
+} from '../services/radar/radarSessionQueue';
 
 const FEED_PAGE_SIZE = 16;
 const SEARCH_PAGE_SIZE = 20;
@@ -167,6 +179,8 @@ interface ReelsResearchFeedViewProps {
   onAdaptInStudio?: (reel: GlobalReelItem) => void;
   enableMobileCardSnap?: boolean;
   isAiDrawerOpen?: boolean;
+  /** True when the VideoRadar tab is currently visible in the persistent WorkspaceShell slot */
+  isActiveTab?: boolean;
   /** Monotonic counter incremented by logo click, fresh VideoRadar open, or Discover-at-top tap */
   freshResetNonce?: number;
 }
@@ -250,6 +264,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   onAdaptInStudio,
   enableMobileCardSnap = false,
   isAiDrawerOpen = false,
+  isActiveTab = true,
   freshResetNonce = 0,
 }) => {
   const effectiveTargetLanguage = useMemo(() => {
@@ -1050,18 +1065,60 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     }
   }, []);
 
+  const activeQueueKey = useMemo(
+    () =>
+      buildRadarQueueKey({
+        userId,
+        profileId: activeProfileId || 'default',
+        scope: radarScope,
+        minViews: parseNumericMinViews(minViews),
+        videoFormat: selectedFormat,
+        sortOrder: sortBy,
+        searchQuery: activeSearchQuery || debouncedKeyword || '',
+      }),
+    [
+      userId,
+      activeProfileId,
+      radarScope,
+      minViews,
+      selectedFormat,
+      sortBy,
+      activeSearchQuery,
+      debouncedKeyword,
+    ]
+  );
+  const activeQueueKeyRef = useRef<string>(activeQueueKey);
+  activeQueueKeyRef.current = activeQueueKey;
+  const isActiveTabRef = useRef<boolean>(isActiveTab);
+  isActiveTabRef.current = isActiveTab;
+  const midQueuePrefetchInFlightRef = useRef<boolean>(false);
+
+  const cancelAllDwellTimers = useCallback(() => {
+    for (const timer of dwellTimersRef.current.values()) {
+      window.clearTimeout(timer);
+    }
+    dwellTimersRef.current.clear();
+  }, []);
+
   const flushSeenVideoIds = useCallback(async () => {
+    await flushPendingRadarMarkSeen(activeQueueKeyRef.current, {
+      profileId: activeProfileIdRef.current,
+      keepalive: true,
+    });
     if (pendingSeenIdsRef.current.size === 0) return;
-    const batch = Array.from(pendingSeenIdsRef.current).slice(0, 200);
+    const batch = Array.from(pendingSeenIdsRef.current).slice(0, 50);
     for (const id of batch) {
       pendingSeenIdsRef.current.delete(id);
       sentSeenIdsRef.current.add(id);
     }
     try {
-      await aiFetch('/api/reels/seen', {
+      await aiFetch('/api/reels/mark-seen', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ videoIds: batch }),
+        body: JSON.stringify({
+          shortcodes: batch,
+          profileId: activeProfileIdRef.current,
+        }),
         keepalive: true,
       });
     } catch {
@@ -1072,6 +1129,66 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
     }
   }, []);
+
+  const triggerSilentMidQueuePrefetch = useCallback(() => {
+    if (
+      midQueuePrefetchInFlightRef.current ||
+      isLoadingMoreRef.current ||
+      activeTab !== 'all' ||
+      activeMode !== 'feed' ||
+      selectedChannels.length > 0
+    ) {
+      return;
+    }
+    midQueuePrefetchInFlightRef.current = true;
+    void Promise.resolve(loadMoreRef.current?.()).finally(() => {
+      midQueuePrefetchInFlightRef.current = false;
+    });
+  }, [activeMode, activeTab, selectedChannels.length]);
+
+  const markReelViewedAndCheckPrefetch = useCallback(
+    (
+      shortcode: string,
+      opts?: { interaction?: ReelInteractionType; flushNow?: boolean }
+    ) => {
+      const code = String(shortcode || '').trim();
+      if (!code) return;
+      const interaction = opts?.interaction || 'viewed';
+      markRadarShortcodeViewed(activeQueueKeyRef.current, code);
+      recordClientSeenVideoIds(userId, [code]);
+      if (interaction !== 'viewed' || !viewedSentRef.current.has(code)) {
+        if (interaction === 'viewed') {
+          viewedSentRef.current.add(code);
+        }
+        queueImpression(code, interaction);
+      }
+      if (opts?.flushNow) {
+        void flushPendingRadarMarkSeen(activeQueueKeyRef.current, {
+          profileId: activeProfileIdRef.current,
+          keepalive: true,
+        });
+      }
+      if (
+        activeMode === 'feed' &&
+        activeTab === 'all' &&
+        selectedChannels.length === 0 &&
+        shouldTriggerMidQueuePrefetch(
+          activeQueueKeyRef.current,
+          isLoadingMoreRef.current || midQueuePrefetchInFlightRef.current
+        )
+      ) {
+        triggerSilentMidQueuePrefetch();
+      }
+    },
+    [
+      userId,
+      queueImpression,
+      activeMode,
+      activeTab,
+      selectedChannels.length,
+      triggerSilentMidQueuePrefetch,
+    ]
+  );
 
   const flushImpressions = useCallback(async () => {
     if (pendingImpressionsRef.current.size === 0) return;
@@ -1098,40 +1215,51 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     const intervalId = window.setInterval(() => {
       void flushImpressions();
       void flushSeenVideoIds();
-    }, 2000);
-    return () => {
-      window.clearInterval(intervalId);
-      for (const timer of dwellTimersRef.current.values()) {
-        window.clearTimeout(timer);
+    }, 4000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        cancelAllDwellTimers();
+        void flushImpressions();
+        void flushSeenVideoIds();
       }
-      dwellTimersRef.current.clear();
+    };
+    const handlePageHide = () => {
+      cancelAllDwellTimers();
       void flushImpressions();
       void flushSeenVideoIds();
     };
-  }, [flushImpressions, flushSeenVideoIds]);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      cancelAllDwellTimers();
+      void flushImpressions();
+      void flushSeenVideoIds();
+    };
+  }, [cancelAllDwellTimers, flushImpressions, flushSeenVideoIds]);
 
   const openReelModal = useCallback(
     (reel: GlobalReelItem) => {
       setPlayingReelId(null);
       setActiveReel(reel);
-      recordClientSeenVideoIds(userId, [reel.shortcode]);
-      queueSeenVideoIds([reel.shortcode]);
-      queueImpression(reel.shortcode, 'played');
+      markReelViewedAndCheckPrefetch(reel.shortcode, {
+        interaction: 'played',
+        flushNow: true,
+      });
       void flushImpressions();
-      void flushSeenVideoIds();
     },
-    [userId, queueSeenVideoIds, queueImpression, flushImpressions, flushSeenVideoIds]
+    [markReelViewedAndCheckPrefetch, flushImpressions]
   );
 
   const handleStartInlinePlay = useCallback(
     (e: React.MouseEvent, reel: GlobalReelItem) => {
       e.stopPropagation();
       setPlayingReelId(reel.shortcode);
-      recordClientSeenVideoIds(userId, [reel.shortcode]);
-      queueSeenVideoIds([reel.shortcode]);
-      queueImpression(reel.shortcode, 'played');
+      markReelViewedAndCheckPrefetch(reel.shortcode, { interaction: 'played' });
     },
-    [userId, queueSeenVideoIds, queueImpression]
+    [markReelViewedAndCheckPrefetch]
   );
 
   const [loadedBatches, setLoadedBatches] = useState<LoadedFeedBatch[]>([]);
@@ -1291,7 +1419,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           ctx.defaultNicheLabel ||
           '';
         const mergedExcludeIds = normalizeExcludeVideoIds(
-          [...excludeIds, ...reelsRef.current.map((r) => r.shortcode)],
+          [
+            ...excludeIds,
+            ...getRadarQueueExcludeIds(activeQueueKeyRef.current),
+            ...reelsRef.current.map((r) => r.shortcode),
+          ],
           VIDEO_RADAR_SEEN_MAX_IDS
         );
         const recentExcludeHandles = extractRecentCreatorHandles(reelsRef.current, 15);
@@ -1325,6 +1457,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             excludeHandles: recentExcludeHandles,
             sessionSeed: ctx.sessionSeed,
             language: ctx.effectiveTargetLanguage,
+            deferSeenTracking: true,
             ...(freshPull ? { freshPull: true } : {}),
             ...(manualTrigger ? { manualTrigger: true } : {}),
           }),
@@ -1403,15 +1536,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         if (viewKey !== activePrefetchViewKeyRef.current) return;
         const ctx = prefetchParamsRef.current;
         if (newReels.length > 0) {
-          const codes = newReels.map((r) => r.shortcode);
-          recordClientSeenVideoIds(ctx.userId, codes);
-          ctx.queueSeenVideoIds(codes);
-          for (const r of newReels) {
-            if (!viewedSentRef.current.has(r.shortcode)) {
-              viewedSentRef.current.add(r.shortcode);
-              ctx.queueImpression(r.shortcode, 'viewed');
-            }
-          }
+          // Do NOT eagerly mark prefetched reels as seen — viewport dwell (>=55% for >=1200ms)
+          // or explicit card interaction marks them seen so unseen preloaded cards are never wasted.
+          appendRadarSessionQueueItems(activeQueueKeyRef.current, newReels, {
+            hasMore: Boolean(result.hasMore) && !result.keysExhausted,
+            nextPage: typeof result.nextPage === 'number' ? result.nextPage : undefined,
+          });
           const { merged, addedCount: actuallyAdded } = mergeIncomingBatchWithRelaxFallback(
             reelsRef.current,
             newReels,
@@ -1508,7 +1638,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
               radarNicheLabelRef.current ||
               defaultNicheLabel ||
               '';
-            const excludeIds = readClientSeenVideoIds(userId);
+            const excludeIds = normalizeExcludeVideoIds(
+              [
+                ...readClientSeenVideoIds(userId),
+                ...getRadarQueueExcludeIds(activeQueueKeyRef.current),
+              ],
+              VIDEO_RADAR_SEEN_MAX_IDS
+            );
             res = await aiFetch('/api/reels/feed', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1535,6 +1671,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 batchSize: 10,
                 excludeIds,
                 sessionSeed,
+                deferSeenTracking: true,
                 ...(opts?.force ? { freshPull: true } : {}),
               }),
             });
@@ -1599,15 +1736,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
           let nextBadges: Record<string, boolean> = {};
           if (isFreshFirstDiscovery && loadedReels.length > 0) {
-            const codes = loadedReels.map((r) => r.shortcode);
-            recordClientSeenVideoIds(userId, codes);
-            queueSeenVideoIds(codes);
-            for (const r of loadedReels) {
-              if (!viewedSentRef.current.has(r.shortcode)) {
-                viewedSentRef.current.add(r.shortcode);
-                queueImpression(r.shortcode, 'viewed');
-              }
-            }
+            // Do NOT eagerly mark fetched reels as seen; viewport-seen tracker marks cards
+            // only when >=55% visible for >=1200ms or upon explicit card interaction.
             const liveNewCodes = Array.isArray(data.liveNewShortcodes)
               ? (data.liveNewShortcodes as string[])
               : [];
@@ -1672,8 +1802,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           setLivePage(resolvedNextPage);
           setUnseenRemaining(resolvedUnseen);
 
-          // Batch 0 ready -> immediately prefetch Batch 1 silently in the background
+          // Store loaded batch in persistent Session Queue & prefetch Batch 1 silently in the background
           if (isFreshFirstDiscovery && loadedReels.length > 0) {
+            setRadarSessionQueueItems(activeQueueKeyRef.current, loadedReels, {
+              hasMore: nextCanFetchMoreLive,
+              nextPage: resolvedNextPage,
+            });
             void prefetchControllerRef.current?.registerInitialBatch(
               activePrefetchViewKey,
               loadedReels,
@@ -2015,20 +2149,20 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   const resetAndLoadFreshRadar = useCallback(() => {
     scrollRadarToTop('auto');
+    cancelAllDwellTimers();
     setPlayingReelId(null);
     setActiveReel(null);
     setShowTunedPopover(false);
     setShowFiltersPanel(false);
 
-    const seenCodes = collectSeenShortcodesForFreshReset({
-      currentReels: reelsRef.current,
-      pendingSeenIds: pendingSeenIdsRef.current,
+    // Explicit fresh reset flushes pending truly-viewed shortcodes to /api/reels/mark-seen
+    // and clears the active session queue key so a fresh batch loads cleanly from the top.
+    void resetRadarSessionQueueKey(activeQueueKeyRef.current, {
+      profileId: activeProfileIdRef.current,
+      keepalive: true,
     });
-    if (seenCodes.length > 0) {
-      recordClientSeenVideoIds(userId, seenCodes);
-      queueSeenVideoIds(seenCodes);
-      void flushSeenVideoIds();
-    }
+    void flushImpressions();
+    void flushSeenVideoIds();
 
     scopeCoordinatorRef.current.invalidateAll();
     feedAbortControllerRef.current?.abort();
@@ -2070,13 +2204,127 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
     pendingFreshForcePullRef.current = true;
     setSessionSeed(createFreshSessionSeed());
-  }, [flushSeenVideoIds, queueSeenVideoIds, scrollRadarToTop, userId]);
+  }, [cancelAllDwellTimers, flushImpressions, flushSeenVideoIds, scrollRadarToTop]);
 
   useEffect(() => {
     if (freshResetNonce === lastHandledFreshResetNonceRef.current) return;
     lastHandledFreshResetNonceRef.current = freshResetNonce;
     resetAndLoadFreshRadar();
   }, [freshResetNonce, resetAndLoadFreshRadar]);
+
+  // Publish active VideoRadar queue metadata so App-level background warmer can politely
+  // pre-batch warm Supabase reels while the user works in Studio / Vault / Board / Carousels.
+  useEffect(() => {
+    if (activeMode !== 'feed' || activeTab !== 'all' || selectedChannels.length > 0) return;
+    const effectiveNiche =
+      activeNicheLabel.trim() ||
+      canonicalProfileNiche ||
+      radarNicheLabelRef.current ||
+      defaultNicheLabel ||
+      '';
+    setActiveRadarQueueContext({
+      queueKey: activeQueueKey,
+      userId,
+      profileId: activeProfileId || 'default',
+      payload: {
+        tab: 'all',
+        scope: radarScope,
+        format: selectedFormat,
+        profileId: activeProfileId || 'default',
+        nicheSignature: activeNicheSignature || undefined,
+        nicheLabel: effectiveNiche || undefined,
+        nicheKey: normalizeNicheKey(effectiveNiche) || undefined,
+        primaryNiche: canonicalProfileNiche || effectiveNiche || undefined,
+        secondaryNiches:
+          normalizedSecondaryNiches.length > 0 ? normalizedSecondaryNiches : undefined,
+        targetAudience: normalizedTargetAudience || undefined,
+        dnaKeywords:
+          canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
+        batchSize: 10,
+        sort: sortBy,
+        minViews: parseNumericMinViews(minViews),
+        postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
+        keyword: debouncedKeyword || undefined,
+        sessionSeed,
+        language: effectiveTargetLanguage,
+      },
+    });
+  }, [
+    activeMode,
+    activeTab,
+    selectedChannels.length,
+    activeQueueKey,
+    userId,
+    activeProfileId,
+    radarScope,
+    selectedFormat,
+    activeNicheSignature,
+    activeNicheLabel,
+    canonicalProfileNiche,
+    defaultNicheLabel,
+    normalizedSecondaryNiches,
+    normalizedTargetAudience,
+    canonicalProfileKeywords,
+    sortBy,
+    minViews,
+    postedWithinDays,
+    debouncedKeyword,
+    sessionSeed,
+    effectiveTargetLanguage,
+  ]);
+
+  // Smart Resume when leaving and returning to the persistent VideoRadar tab:
+  // - On leave: pause/cancel dwell timers and flush pending truly-viewed shortcodes.
+  // - On return: evict viewed shortcodes from the front of the Session Queue and paint
+  //   remaining unseen (plus any background-warmed) reels in 0ms with ZERO spinner.
+  const prevActiveTabRef = useRef<boolean>(isActiveTab);
+  useEffect(() => {
+    const wasActive = prevActiveTabRef.current;
+    prevActiveTabRef.current = isActiveTab;
+    if (wasActive === isActiveTab) return;
+
+    if (!isActiveTab) {
+      cancelAllDwellTimers();
+      void flushImpressions();
+      void flushSeenVideoIds();
+      return;
+    }
+
+    if (
+      activeMode !== 'feed' ||
+      activeTab !== 'all' ||
+      selectedChannels.length > 0 ||
+      pendingFreshForcePullRef.current
+    ) {
+      return;
+    }
+    const resumed = resumeRadarSessionQueue(activeQueueKeyRef.current);
+    if (resumed && resumed.remainingItems.length > 0) {
+      reelsRef.current = resumed.remainingItems;
+      setReels(resumed.remainingItems);
+      setCanFetchMoreLive(resumed.hasMore);
+      setLivePage(resumed.nextPage);
+      setIsLoadingInitial(false);
+      if (
+        resumed.hasMore &&
+        shouldTriggerMidQueuePrefetch(
+          activeQueueKeyRef.current,
+          isLoadingMoreRef.current || midQueuePrefetchInFlightRef.current
+        )
+      ) {
+        triggerSilentMidQueuePrefetch();
+      }
+    }
+  }, [
+    isActiveTab,
+    activeMode,
+    activeTab,
+    selectedChannels.length,
+    cancelAllDwellTimers,
+    flushImpressions,
+    flushSeenVideoIds,
+    triggerSilentMidQueuePrefetch,
+  ]);
 
   // Trigger unified reload whenever mode, submitted query, or filter/sort controls change.
   // Explicit search submit sets `pendingSearchFetchOptsRef` so initial submit never double-fires,
@@ -2106,6 +2354,29 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       return;
     }
     skipNextAutoFetchScopeRef.current = null;
+
+    // Smart Resume from persistent Session Queue on normal mount/filter revisit (0ms, zero spinner)
+    if (!forceFreshPull && activeMode === 'feed' && activeTab === 'all' && selectedChannels.length === 0) {
+      const resumed = resumeRadarSessionQueue(activeQueueKey);
+      if (resumed && resumed.remainingItems.length > 0) {
+        reelsRef.current = resumed.remainingItems;
+        setReels(resumed.remainingItems);
+        setCanFetchMoreLive(resumed.hasMore);
+        setLivePage(resumed.nextPage);
+        setIsLoadingInitial(false);
+        if (
+          resumed.hasMore &&
+          shouldTriggerMidQueuePrefetch(
+            activeQueueKey,
+            isLoadingMoreRef.current || midQueuePrefetchInFlightRef.current
+          )
+        ) {
+          triggerSilentMidQueuePrefetch();
+        }
+        return;
+      }
+    }
+
     void fetchFeed(forceFreshPull ? { force: true } : undefined);
   }, [
     activeMode,
@@ -2115,8 +2386,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     universalScope,
     sortBy,
     minViews,
+    activeQueueKey,
+    selectedChannels.length,
     executeUniversalSearch,
     fetchFeed,
+    triggerSilentMidQueuePrefetch,
   ]);
 
   // Publish live VideoRadar filters & top 5 visible shortcodes to EcosystemBus (0ms, zero extra DB calls)
@@ -2577,7 +2851,11 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             ? 1
             : livePage;
       const excludeIds = normalizeExcludeVideoIds(
-        [...readClientSeenVideoIds(userId), ...reelsRef.current.map((r) => r.shortcode)],
+        [
+          ...readClientSeenVideoIds(userId),
+          ...getRadarQueueExcludeIds(activeQueueKeyRef.current),
+          ...reelsRef.current.map((r) => r.shortcode),
+        ],
         VIDEO_RADAR_SEEN_MAX_IDS
       );
       const excludeHandles = extractRecentCreatorHandles(reelsRef.current, 15);
@@ -2611,6 +2889,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           excludeHandles,
           sessionSeed,
           language: effectiveTargetLanguage,
+          deferSeenTracking: true,
           ...(opts?.freshPull ? { freshPull: true } : {}),
           ...(opts?.manual ? { manualTrigger: true } : {}),
         }),
@@ -2659,15 +2938,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       const newlyAdded = Array.isArray(data.reels) ? (data.reels as GlobalReelItem[]) : [];
       let actuallyAdded = 0;
       if (newlyAdded.length > 0) {
-        const newlyAddedCodes = newlyAdded.map((r) => r.shortcode);
-        recordClientSeenVideoIds(userId, newlyAddedCodes);
-        queueSeenVideoIds(newlyAddedCodes);
-        for (const r of newlyAdded) {
-          if (!viewedSentRef.current.has(r.shortcode)) {
-            viewedSentRef.current.add(r.shortcode);
-            queueImpression(r.shortcode, 'viewed');
-          }
-        }
+        // Keep newly loaded reels truly unseen until >=55% viewport dwell (>=1200ms) or explicit card interaction
         const useCreatorWindow = activeTab === 'all' && selectedChannels.length === 0;
         if (useCreatorWindow) {
           const { merged, addedCount } = mergeIncomingBatchWithRelaxFallback(
@@ -2720,6 +2991,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       setLivePage(nextP);
       const serverHasMore =
         typeof data.hasMore === 'boolean' ? data.hasMore : !data.exhausted;
+
+      if (newlyAdded.length > 0 && activeTab === 'all' && selectedChannels.length === 0) {
+        appendRadarSessionQueueItems(activeQueueKeyRef.current, newlyAdded, {
+          hasMore: serverHasMore,
+          nextPage: nextP,
+        });
+      }
 
       if (actuallyAdded === 0) {
         consecutiveEmptyLiveRef.current += 1;
@@ -3443,33 +3721,36 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     };
   }, [clearScoutingPollTimer]);
 
-  // ONE shared IntersectionObserver scoped strictly to mounted windowed cards for >= 60% dwell impressions
+  // ONE shared IntersectionObserver scoped strictly to mounted windowed cards for >= 55% dwell (>= 1200ms)
+  // Paused automatically when VideoRadar tab is hidden or browser tab is backgrounded.
   useEffect(() => {
     if (
+      !isActiveTab ||
       isLoadingInitial ||
       visibleReels.length === 0 ||
       typeof IntersectionObserver === 'undefined'
     ) {
+      cancelAllDwellTimers();
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
+        if (!isActiveTabRef.current || document.visibilityState !== 'visible') {
+          cancelAllDwellTimers();
+          return;
+        }
         for (const entry of entries) {
           const el = entry.target as HTMLElement;
           const shortcode = el.dataset.shortcode || '';
           if (!shortcode) continue;
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
             if (viewedSentRef.current.has(shortcode) || dwellTimersRef.current.has(shortcode)) {
               continue;
             }
             const timerId = window.setTimeout(() => {
               dwellTimersRef.current.delete(shortcode);
-              recordClientSeenVideoIds(userId, [shortcode]);
-              queueSeenVideoIds([shortcode]);
-              if (!viewedSentRef.current.has(shortcode)) {
-                viewedSentRef.current.add(shortcode);
-                queueImpression(shortcode, 'viewed');
-              }
+              if (!isActiveTabRef.current || document.visibilityState !== 'visible') return;
+              markReelViewedAndCheckPrefetch(shortcode, { interaction: 'viewed' });
             }, 1200);
             dwellTimersRef.current.set(shortcode, timerId);
           } else {
@@ -3481,7 +3762,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
           }
         }
       },
-      { threshold: 0.6 }
+      { threshold: 0.55 }
     );
 
     for (const el of cardRefsMap.current.values()) {
@@ -3490,12 +3771,9 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
     return () => {
       observer.disconnect();
-      for (const timer of dwellTimersRef.current.values()) {
-        window.clearTimeout(timer);
-      }
-      dwellTimersRef.current.clear();
+      cancelAllDwellTimers();
     };
-  }, [isLoadingInitial, visibleReels, queueImpression, queueSeenVideoIds, userId]);
+  }, [isActiveTab, isLoadingInitial, visibleReels, cancelAllDwellTimers, markReelViewedAndCheckPrefetch]);
 
   // Sliding-window Batch-Ahead trigger:
   // Observes Video #1 of each loaded batch (batchIndex >= 1) AND also fires cleanly when
@@ -4451,8 +4729,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       e.stopPropagation();
       const nextSaved = !Boolean(reel.vault_saved);
       handleReelUpdated({ ...reel, vault_saved: nextSaved });
+      markReelViewedAndCheckPrefetch(reel.shortcode, {
+        interaction: nextSaved ? 'saved' : 'viewed',
+      });
       if (nextSaved) {
-        queueImpression(reel.shortcode, 'saved');
         void flushImpressions();
       }
       try {
@@ -4492,7 +4772,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         showToast(err instanceof Error ? err.message : 'Could not update Vault.');
       }
     },
-    [activeTab, flushImpressions, handleReelUpdated, queueImpression, showToast]
+    [activeTab, flushImpressions, handleReelUpdated, markReelViewedAndCheckPrefetch, showToast]
   );
 
   const handleTrainBrainFromReel = useCallback(
@@ -4662,9 +4942,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
 
   const handleCardToggleMoreLikeThis = useCallback(
     (e: React.MouseEvent, targetReel: GlobalReelItem) => {
+      markReelViewedAndCheckPrefetch(targetReel.shortcode, { interaction: 'viewed' });
       void handleToggleMoreLikeThis(targetReel, e);
     },
-    [handleToggleMoreLikeThis]
+    [handleToggleMoreLikeThis, markReelViewedAndCheckPrefetch]
   );
 
   const handleResetTaste = useCallback(async () => {
@@ -4708,9 +4989,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         dwellTimersRef.current.delete(reel.shortcode);
       }
       pendingImpressionsRef.current.delete(reel.shortcode);
-      recordClientSeenVideoIds(userId, [reel.shortcode]);
-      queueSeenVideoIds([reel.shortcode]);
-      void flushSeenVideoIds();
+      markReelViewedAndCheckPrefetch(reel.shortcode, {
+        interaction: 'skipped',
+        flushNow: true,
+      });
       setReels((prev) => {
         const next = prev.filter((item) => item.shortcode !== reel.shortcode);
         reelsRef.current = next;
@@ -4765,12 +5047,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         // Non-fatal mild taste calibration
       }
     },
-    [userId, activeProfileId, queueSeenVideoIds, flushSeenVideoIds]
+    [activeProfileId, markReelViewedAndCheckPrefetch]
   );
 
   const handleQuickAddToBoard = useCallback(
     async (e: React.MouseEvent, reel: GlobalReelItem) => {
       e.stopPropagation();
+      markReelViewedAndCheckPrefetch(reel.shortcode, { interaction: 'saved' });
       setAddedToBoardCodes((prev) => ({ ...prev, [reel.shortcode]: true }));
       if (onAddReelToBoard) {
         await onAddReelToBoard(reel);
@@ -4786,20 +5069,24 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
       }
       showToast(`Added "${reel.title.slice(0, 32)}" to Strategy Board.`);
     },
-    [onAddReelToBoard, onSendReelToBoardAgent, showToast]
+    [markReelViewedAndCheckPrefetch, onAddReelToBoard, onSendReelToBoardAgent, showToast]
   );
 
   const handleAdaptCardInStudio = useCallback(
     (e: React.MouseEvent, reel: GlobalReelItem) => {
       e.stopPropagation();
       setPlayingReelId(null);
+      markReelViewedAndCheckPrefetch(reel.shortcode, {
+        interaction: 'played',
+        flushNow: true,
+      });
       if (onAdaptInStudio) {
         onAdaptInStudio(reel);
       } else {
         void handleQuickAddToBoard(e, reel);
       }
     },
-    [onAdaptInStudio, handleQuickAddToBoard]
+    [markReelViewedAndCheckPrefetch, onAdaptInStudio, handleQuickAddToBoard]
   );
 
   const activeTopicDisplay =

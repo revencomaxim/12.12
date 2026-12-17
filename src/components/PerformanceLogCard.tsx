@@ -28,6 +28,7 @@ interface PerformanceLogCardProps {
   onAnalyzeWithAI?: (log: ScriptPerformanceLog) => Promise<void>;
   isAnalyzingWithAI?: boolean;
   analyzeError?: string | null;
+  compactInspector?: boolean;
 }
 
 export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
@@ -37,6 +38,7 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
   onAnalyzeWithAI,
   isAnalyzingWithAI = false,
   analyzeError = null,
+  compactInspector = false,
 }) => {
   const existing = script.performanceLog;
   const existingHasMetrics = hasVerifiedPerformanceMetrics(existing);
@@ -250,15 +252,19 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
       id="script-performance-log"
       aria-label="Post-publish performance log"
       data-testid="performance-log-card"
-      className="pt-4 border-t border-[#1A2830] space-y-3"
+      className={compactInspector ? 'space-y-3' : 'pt-4 border-t border-[#1A2830] space-y-3'}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#2BB3C0]">
-            <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-            4. Published Reel Results (Closes Loop → AI Learning Lab)
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-start gap-1.5 text-[11px] font-mono uppercase tracking-[0.11em] text-[#2BB3C0] leading-snug">
+            <BarChart3 className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              {compactInspector
+                ? 'Published Reel Results'
+                : '4. Published Reel Results (Closes Loop → AI Learning Lab)'}
+            </span>
           </div>
-          <p className="text-xs text-[#8CA0AB] mt-0.5">
+          <p className="text-xs text-[#8CA0AB] mt-1 leading-relaxed">
             Paste your published Instagram Reel URL to pull live views, likes &amp; comments—or log results manually to unlock proven rules in AI Memory.
           </p>
         </div>
@@ -315,30 +321,38 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
 
       <form
         onSubmit={handleSubmit}
-        className="bg-[#090F13] border border-[#1E2E37] rounded-lg p-4 space-y-4"
+        className={`bg-[#090F13] border border-white/[0.08] rounded-xl ${
+          compactInspector ? 'p-3.5 space-y-4' : 'p-4 space-y-4'
+        }`}
       >
-        {/* Link Published Instagram Reel URL + Fetch Live Results */}
-        <div className="p-3 rounded-md bg-[#0D151B] border border-[#1E313B] space-y-2">
+        {/* Link Published Instagram Reel URL + Fetch Live Results (zero right-edge clipping) */}
+        <div className="p-3 rounded-lg bg-[#0D151B] border border-white/[0.08] space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="perf-reel-url"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E2EBEE]"
             >
-              <Link2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-              Link Published Instagram Reel URL
+              <Link2 className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+              <span>Published Reel URL</span>
             </label>
             {existing?.publishedReelUrl && (
               <a
                 href={existing.publishedReelUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-mono text-[#2BB3C0] hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-mono text-[#2BB3C0] hover:underline shrink-0"
               >
                 Open Reel <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
             )}
           </div>
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div
+            className={
+              compactInspector
+                ? 'flex flex-col gap-2'
+                : 'flex flex-col md:flex-row gap-2'
+            }
+          >
             <input
               id="perf-reel-url"
               data-testid="perf-reel-url-input"
@@ -349,24 +363,26 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
                 if (fetchStatus) setFetchStatus(null);
               }}
               placeholder="https://www.instagram.com/reel/SHORTCODE/"
-              className="flex-1 px-3 py-2 text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#080D11] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+              className="w-full min-w-0 flex-1 px-3 py-2 text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#080D11] border border-[#24353F] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
             />
             <button
               type="button"
               data-testid="perf-fetch-live-results-btn"
               disabled={isFetchingLive}
               onClick={() => void handleFetchLiveResults()}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-md transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+              className={`inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-lg transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 ${
+                compactInspector ? 'w-full' : ''
+              }`}
             >
               {isFetchingLive ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                  Fetching Live Results...
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                  <span>Fetching Live Results...</span>
                 </>
               ) : (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  Fetch Live Results
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Fetch Live Results</span>
                 </>
               )}
             </button>
@@ -384,183 +400,201 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          {/* Outcome Selector */}
-          <div className="md:col-span-5 space-y-1.5">
-            <span className="block text-xs font-medium text-[#A2B3BC]">How did it perform?</span>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="group" aria-label="Post outcome rating">
-              <button
-                type="button"
-                onClick={() => setOutcome('untested')}
-                aria-pressed={outcome === 'untested'}
-                className={`inline-flex items-center justify-center gap-1 py-2 px-2 text-xs font-semibold rounded-md border transition-colors cursor-pointer ${
-                  outcome === 'untested'
-                    ? 'bg-[#10242D] text-[#7DE3ED] border-[#2BB3C0]'
-                    : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
-                }`}
-              >
-                Untested
-              </button>
-              <button
-                type="button"
-                disabled={!draftHasVerifiedMetrics}
-                title={
-                  draftHasVerifiedMetrics
-                    ? 'Mark as Banger'
-                    : 'Enter or fetch real numeric metrics first'
-                }
-                onClick={() => setOutcome('banger')}
-                aria-pressed={outcome === 'banger'}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-semibold rounded-md border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                  outcome === 'banger'
-                    ? 'bg-[#0B221B] text-[#34D399] border-[#34D399]'
-                    : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
-                }`}
-              >
-                <Flame className="w-3.5 h-3.5" aria-hidden="true" />
-                Banger
-              </button>
-              <button
-                type="button"
-                disabled={!draftHasVerifiedMetrics}
-                title={
-                  draftHasVerifiedMetrics
-                    ? 'Mark as Solid'
-                    : 'Enter or fetch real numeric metrics first'
-                }
-                onClick={() => setOutcome('solid')}
-                aria-pressed={outcome === 'solid'}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-semibold rounded-md border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                  outcome === 'solid'
-                    ? 'bg-[#1D170E] text-[#F28C28] border-[#F28C28]'
-                    : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
-                }`}
-              >
-                <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-                Solid
-              </button>
-              <button
-                type="button"
-                onClick={() => setOutcome('flop')}
-                aria-pressed={outcome === 'flop'}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-semibold rounded-md border transition-colors cursor-pointer ${
-                  outcome === 'flop'
-                    ? 'bg-[#261215] text-[#FCA5A5] border-[#EF4444]/70'
-                    : 'bg-[#0D1418] text-[#8CA0AB] border-[#24353F] hover:text-[#F1F5F6]'
-                }`}
-              >
-                <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
-                Flop
-              </button>
-            </div>
+        {/* Outcome Selector — Clean full-width 4-column segmented row (zero overlap) */}
+        <div className="space-y-1.5">
+          <span className="block text-xs font-medium text-[#A2B3BC]">How did it perform?</span>
+          <div
+            className="grid grid-cols-4 gap-1.5"
+            role="group"
+            aria-label="Post outcome rating"
+            data-testid="perf-outcome-group"
+          >
+            <button
+              type="button"
+              onClick={() => setOutcome('untested')}
+              aria-pressed={outcome === 'untested'}
+              className={`inline-flex items-center justify-center gap-1 min-w-0 py-2 px-1.5 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                outcome === 'untested'
+                  ? 'bg-[#10242D] text-[#7DE3ED] border-[#2BB3C0]'
+                  : 'bg-[#0D1418] text-[#8CA0AB] border-white/[0.1] hover:text-[#F1F5F6]'
+              }`}
+            >
+              Untested
+            </button>
+            <button
+              type="button"
+              disabled={!draftHasVerifiedMetrics}
+              title={
+                draftHasVerifiedMetrics
+                  ? 'Mark as Banger'
+                  : 'Enter or fetch real numeric metrics first'
+              }
+              onClick={() => setOutcome('banger')}
+              aria-pressed={outcome === 'banger'}
+              className={`inline-flex items-center justify-center gap-1 min-w-0 py-2 px-1.5 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap ${
+                outcome === 'banger'
+                  ? 'bg-[#0B221B] text-[#34D399] border-[#34D399]'
+                  : 'bg-[#0D1418] text-[#8CA0AB] border-white/[0.1] hover:text-[#F1F5F6]'
+              }`}
+            >
+              <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Banger</span>
+            </button>
+            <button
+              type="button"
+              disabled={!draftHasVerifiedMetrics}
+              title={
+                draftHasVerifiedMetrics
+                  ? 'Mark as Solid'
+                  : 'Enter or fetch real numeric metrics first'
+              }
+              onClick={() => setOutcome('solid')}
+              aria-pressed={outcome === 'solid'}
+              className={`inline-flex items-center justify-center gap-1 min-w-0 py-2 px-1.5 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap ${
+                outcome === 'solid'
+                  ? 'bg-[#1D170E] text-[#F28C28] border-[#F28C28]'
+                  : 'bg-[#0D1418] text-[#8CA0AB] border-white/[0.1] hover:text-[#F1F5F6]'
+              }`}
+            >
+              <TrendingUp className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Solid</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setOutcome('flop')}
+              aria-pressed={outcome === 'flop'}
+              className={`inline-flex items-center justify-center gap-1 min-w-0 py-2 px-1.5 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                outcome === 'flop'
+                  ? 'bg-[#261215] text-[#FCA5A5] border-[#EF4444]/70'
+                  : 'bg-[#0D1418] text-[#8CA0AB] border-white/[0.1] hover:text-[#F1F5F6]'
+              }`}
+            >
+              <ThumbsDown className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Flop</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Numeric Metrics Grid — Clean 2/3-column grid with top-aligned labels */}
+        <div
+          data-testid="perf-metrics-grid"
+          className="grid grid-cols-2 sm:grid-cols-3 gap-2.5"
+        >
+          <div className="space-y-1 min-w-0">
+            <label
+              htmlFor="perf-views"
+              className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#8CA0AB]"
+            >
+              Views
+            </label>
+            <input
+              id="perf-views"
+              data-testid="perf-views-input"
+              type="number"
+              min={0}
+              inputMode="numeric"
+              value={viewsInput}
+              onChange={(e) => setViewsInput(e.target.value)}
+              placeholder="12500"
+              className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
+            />
           </div>
 
-          {/* Numeric Metrics Grid */}
-          <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-5 gap-2">
-            <div className="space-y-1">
-              <label htmlFor="perf-views" className="block text-[11px] font-medium text-[#A2B3BC]">
-                Views
-              </label>
-              <input
-                id="perf-views"
-                data-testid="perf-views-input"
-                type="number"
-                min={0}
-                inputMode="numeric"
-                value={viewsInput}
-                onChange={(e) => setViewsInput(e.target.value)}
-                placeholder="12500"
-                className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-              />
-            </div>
+          <div className="space-y-1 min-w-0">
+            <label
+              htmlFor="perf-likes"
+              className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#8CA0AB]"
+            >
+              Likes
+            </label>
+            <input
+              id="perf-likes"
+              data-testid="perf-likes-input"
+              type="number"
+              min={0}
+              inputMode="numeric"
+              value={likesInput}
+              onChange={(e) => setLikesInput(e.target.value)}
+              placeholder="840"
+              className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
+            />
+          </div>
 
-            <div className="space-y-1">
-              <label htmlFor="perf-likes" className="block text-[11px] font-medium text-[#A2B3BC]">
-                Likes
-              </label>
-              <input
-                id="perf-likes"
-                data-testid="perf-likes-input"
-                type="number"
-                min={0}
-                inputMode="numeric"
-                value={likesInput}
-                onChange={(e) => setLikesInput(e.target.value)}
-                placeholder="840"
-                className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-              />
-            </div>
+          <div className="space-y-1 min-w-0">
+            <label
+              htmlFor="perf-comments"
+              className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#8CA0AB]"
+            >
+              Comments
+            </label>
+            <input
+              id="perf-comments"
+              data-testid="perf-comments-input"
+              type="number"
+              min={0}
+              inputMode="numeric"
+              value={commentsInput}
+              onChange={(e) => setCommentsInput(e.target.value)}
+              placeholder="42"
+              className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
+            />
+          </div>
 
-            <div className="space-y-1">
-              <label htmlFor="perf-comments" className="block text-[11px] font-medium text-[#A2B3BC]">
-                Comments
-              </label>
-              <input
-                id="perf-comments"
-                data-testid="perf-comments-input"
-                type="number"
-                min={0}
-                inputMode="numeric"
-                value={commentsInput}
-                onChange={(e) => setCommentsInput(e.target.value)}
-                placeholder="42"
-                className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-              />
-            </div>
+          <div className="space-y-1 min-w-0">
+            <label
+              htmlFor="perf-saves"
+              className="block text-[10px] font-mono uppercase tracking-[0.08em] text-[#8CA0AB]"
+            >
+              Saves
+            </label>
+            <input
+              id="perf-saves"
+              type="number"
+              min={0}
+              inputMode="numeric"
+              value={savesInput}
+              onChange={(e) => setSavesInput(e.target.value)}
+              placeholder="320"
+              className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
+            />
+          </div>
 
-            <div className="space-y-1">
-              <label htmlFor="perf-saves" className="block text-[11px] font-medium text-[#A2B3BC]">
-                Saves
-              </label>
-              <input
-                id="perf-saves"
-                type="number"
-                min={0}
-                inputMode="numeric"
-                value={savesInput}
-                onChange={(e) => setSavesInput(e.target.value)}
-                placeholder="320"
-                className="w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="perf-followers"
-                className={`block text-[11px] font-medium ${
-                  outcome === 'banger' ? 'text-[#34D399]' : 'text-[#A2B3BC]'
-                }`}
-              >
-                + Followers
-              </label>
-              <input
-                id="perf-followers"
-                data-testid="perf-followers-input"
-                type="number"
-                min={0}
-                inputMode="numeric"
-                value={followersInput}
-                onChange={(e) => setFollowersInput(e.target.value)}
-                placeholder="145"
-                className={`w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border rounded-md focus:outline-none ${
-                  outcome === 'banger'
-                    ? 'border-[#34D399]/60 focus:border-[#34D399]'
-                    : 'border-[#24353F] focus:border-[#2BB3C0]'
-                }`}
-              />
-            </div>
+          <div className="space-y-1 min-w-0 col-span-2 sm:col-span-2">
+            <label
+              htmlFor="perf-followers"
+              className={`block text-[10px] font-mono uppercase tracking-[0.08em] ${
+                outcome === 'banger' ? 'text-[#34D399]' : 'text-[#8CA0AB]'
+              }`}
+            >
+              + Followers
+            </label>
+            <input
+              id="perf-followers"
+              data-testid="perf-followers-input"
+              type="number"
+              min={0}
+              inputMode="numeric"
+              value={followersInput}
+              onChange={(e) => setFollowersInput(e.target.value)}
+              placeholder="145"
+              className={`w-full px-2.5 py-2 text-xs font-mono tabular-nums text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border rounded-lg focus:outline-none ${
+                outcome === 'banger'
+                  ? 'border-[#34D399]/60 focus:border-[#34D399]'
+                  : 'border-white/[0.1] focus:border-[#2BB3C0]'
+              }`}
+            />
           </div>
         </div>
 
         {!draftHasVerifiedMetrics && (
-          <p className="text-[11px] text-[#8CA0AB]">
+          <p className="text-[11px] leading-relaxed text-[#8CA0AB]">
             Unpublished drafts stay <strong className="text-[#7DE3ED]">Untested</strong> and cannot write winning rules to AI Memory until real numeric metrics are fetched or logged.
           </p>
         )}
 
         {outcome === 'banger' && draftHasVerifiedMetrics && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-[#0B221B]/70 border border-[#34D399]/30 text-xs text-[#A7F3D0]">
-            <Flame className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
+          <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-[#0B221B]/70 border border-[#34D399]/30 text-xs leading-relaxed text-[#A7F3D0]">
+            <Flame className="w-3.5 h-3.5 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               Saving as <strong className="text-[#34D399]">Banger</strong> automatically vaults this script and ranks it by{' '}
               <strong className="text-[#F1F5F6]">Followers Gained</strong>—feeding verified wins back into AI Memory.
@@ -568,68 +602,68 @@ export const PerformanceLogCard: React.FC<PerformanceLogCardProps> = ({
           </div>
         )}
 
-        {/* 1-Line Lesson + Action Buttons */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-end gap-2.5">
-          <div className="flex-1 space-y-1.5">
-            <label htmlFor="perf-lesson" className="block text-xs font-medium text-[#A2B3BC]">
-              1-Line Lesson (What hooked viewers or lost them?)
-            </label>
-            <input
-              id="perf-lesson"
-              type="text"
-              maxLength={400}
-              value={lesson}
-              onChange={(e) => setLesson(e.target.value)}
-              placeholder="e.g. Showing the finished proof in the first 2s drove high replays and comments"
-              className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
-            />
-          </div>
+        {/* 1-Line Lesson (Top label + Full-width multi-line textarea) */}
+        <div className="flex flex-col gap-1.5 w-full">
+          <label htmlFor="perf-lesson" className="block text-xs font-medium text-[#A2B3BC]">
+            1-Line Lesson (What hooked viewers or lost them?)
+          </label>
+          <textarea
+            id="perf-lesson"
+            data-testid="perf-lesson-textarea"
+            rows={3}
+            maxLength={400}
+            value={lesson}
+            onChange={(e) => setLesson(e.target.value)}
+            placeholder="e.g. Showing the finished proof in the first 2s drove high replays and comments"
+            className="w-full px-3 py-2 text-xs leading-relaxed text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#2BB3C0] resize-y"
+          />
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+        {/* Clean 2-Button Footer */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-[#F1F5F6] bg-[#15242C] hover:bg-[#1E333E] border border-[#2BB3C0]/50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {savedFeedback ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+                <span>Saved Log</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                <span>Save Log</span>
+              </>
+            )}
+          </button>
+
+          {onAnalyzeWithAI && (
             <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#F1F5F6] bg-[#15242C] hover:bg-[#1E333E] border border-[#2BB3C0]/50 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              type="button"
+              data-testid="performance-ai-analyze-btn"
+              disabled={isAnalyzingWithAI || !draftHasVerifiedMetrics}
+              title={
+                draftHasVerifiedMetrics
+                  ? 'Analyze verified metrics and save proven rules into AI Memory'
+                  : 'Fetch live Reel results or log numeric metrics to unlock Learning Lab'
+              }
+              onClick={() => void handleDeepAnalyze()}
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FFA142] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
             >
-              {savedFeedback ? (
+              {isAnalyzingWithAI ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-                  Saved Log
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  <span>AI Analyzing...</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                  Save Log
+                  <Brain className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>AI Analyze &amp; Teach DB</span>
                 </>
               )}
             </button>
-
-            {onAnalyzeWithAI && (
-              <button
-                type="button"
-                data-testid="performance-ai-analyze-btn"
-                disabled={isAnalyzingWithAI || !draftHasVerifiedMetrics}
-                title={
-                  draftHasVerifiedMetrics
-                    ? 'Analyze verified metrics and save proven rules into AI Memory'
-                    : 'Fetch live Reel results or log numeric metrics to unlock Learning Lab'
-                }
-                onClick={() => void handleDeepAnalyze()}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FFA142] rounded-md transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                {isAnalyzingWithAI ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                    AI Analyzing Script...
-                  </>
-                ) : (
-                  <>
-                    <Brain className="w-3.5 h-3.5" aria-hidden="true" />
-                    AI Analyze &amp; Teach DB
-                  </>
-                )}
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
         {analyzeError && (

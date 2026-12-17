@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
 import {
+  BarChart3,
   Check,
   ChevronDown,
+  Clapperboard,
   Copy,
+  FileText,
   Gauge,
   Loader2,
+  MessageSquareText,
   RefreshCw,
+  SlidersHorizontal,
   Sparkles,
   Wand2,
+  X,
 } from 'lucide-react';
 import type {
   ProductionFormat,
@@ -92,12 +98,20 @@ interface ScriptStudioDesktopInspectorProps {
   isAnalyzingScriptPerformance: boolean;
   scriptAnalysisError: string | null;
   onAnalyzeScriptPerformance?: (input: AnalyzeScriptPerformanceInput) => Promise<void>;
+  /** Optional close button handler when rendered inside slide-over drawer on tablet/mobile */
+  onCloseDrawer?: () => void;
 }
 
-const INSPECTOR_TABS: Array<{ id: DesktopInspectorTab; label: string }> = [
-  { id: 'brief', label: 'Brief & DNA' },
-  { id: 'shoot', label: 'Shoot & SFX' },
-  { id: 'caption', label: 'Caption & Edit' },
+const INSPECTOR_TABS: Array<{
+  id: DesktopInspectorTab;
+  label: string;
+  Icon: React.FC<{ className?: string; 'aria-hidden'?: boolean }>;
+}> = [
+  { id: 'brief', label: 'Brief', Icon: FileText },
+  { id: 'shoot', label: 'Shoot', Icon: Clapperboard },
+  { id: 'caption', label: 'Caption', Icon: MessageSquareText },
+  { id: 'edit', label: 'Edit', Icon: SlidersHorizontal },
+  { id: 'results', label: 'Results', Icon: BarChart3 },
 ];
 
 export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspectorProps> = ({
@@ -145,48 +159,78 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
   isAnalyzingScriptPerformance,
   scriptAnalysisError,
   onAnalyzeScriptPerformance,
+  onCloseDrawer,
 }) => {
   const [paceExpanded, setPaceExpanded] = useState(false);
 
   const brief = script.creativeBrief;
   const briefAnswers = buildCreativeBriefSummaryItems(brief);
+  const captionCharCount = (script.caption || '').length;
 
   return (
     <aside
       data-testid="desktop-script-inspector"
       aria-label="Script Studio inspector"
-      className="sticky top-4 max-h-[calc(100dvh-2rem)] flex flex-col rounded-xl border border-white/[0.08] bg-[#090F13] overflow-hidden"
+      className={
+        onCloseDrawer
+          ? 'h-full flex flex-col bg-[#090F13] overflow-hidden'
+          : 'sticky top-4 max-h-[calc(100dvh-2rem)] flex flex-col rounded-xl border border-white/[0.08] bg-[#090F13] overflow-hidden'
+      }
     >
-      {/* 3-Tab Switcher */}
+      {/* Optional Drawer Header on Tablet/Mobile */}
+      {onCloseDrawer && (
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-[#0B1217] shrink-0">
+          <span className="text-xs font-mono uppercase tracking-[0.12em] text-[#A2B3BC]">
+            Script Inspector
+          </span>
+          <button
+            type="button"
+            data-testid="inspector-drawer-close-btn"
+            onClick={onCloseDrawer}
+            aria-label="Close inspector"
+            className="p-1.5 rounded-lg text-[#8CA0AB] hover:text-[#F1F5F6] hover:bg-white/[0.06] cursor-pointer"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* 5 Crisp Single-Row Segmented Tabs */}
       <div
         role="tablist"
         aria-label="Inspector sections"
-        className="flex items-center border-b border-white/[0.08] bg-[#0B1217] p-1 gap-1 shrink-0"
+        className="flex items-center border-b border-white/[0.08] bg-[#0B1217] p-1 gap-0.5 shrink-0"
       >
-        {INSPECTOR_TABS.map((tab) => {
-          const isSelected = activeTab === tab.id;
+        {INSPECTOR_TABS.map(({ id, label, Icon }) => {
+          const isSelected = activeTab === id;
           return (
             <button
-              key={tab.id}
+              key={id}
               type="button"
               role="tab"
               aria-selected={isSelected}
-              data-testid={`inspector-tab-${tab.id}`}
-              onClick={() => onChangeTab(tab.id)}
-              className={`flex-auto min-w-0 px-2 py-2 text-[11px] leading-none rounded-lg transition-colors cursor-pointer whitespace-nowrap text-center ${
+              data-testid={`inspector-tab-${id}`}
+              onClick={() => onChangeTab(id)}
+              className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1 px-1.5 py-2 text-[11px] leading-none rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                 isSelected
-                  ? 'bg-[#14232C] text-[#F1F5F6] border border-[#2BB3C0]/40 font-semibold'
+                  ? 'bg-[#14232C] text-[#F1F5F6] border border-[#2BB3C0]/45 font-semibold'
                   : 'text-[#8CA0AB] hover:text-[#F1F5F6] border border-transparent font-medium'
               }`}
             >
-              {tab.label}
+              <Icon
+                className={`w-3 h-3 shrink-0 ${
+                  isSelected ? 'text-[#2BB3C0]' : 'text-[#6D828D]'
+                }`}
+                aria-hidden={true}
+              />
+              <span>{label}</span>
             </button>
           );
         })}
       </div>
 
       {/* Scrollable Tab Content */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-5">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-5">
         {/* TAB 1: Brief & DNA */}
         {activeTab === 'brief' && (
           <div data-testid="inspector-panel-brief" className="space-y-5">
@@ -621,33 +665,65 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
           </div>
         )}
 
-        {/* TAB 3: Caption & Edit */}
+        {/* TAB 3: Dedicated Social Caption Workspace */}
         {activeTab === 'caption' && (
-          <div data-testid="inspector-panel-caption" className="space-y-5">
-            <section className="space-y-2.5">
+          <div data-testid="inspector-panel-caption" className="space-y-4">
+            <section className="space-y-3">
+              {/* Clean Caption Header: Title + Live Char Counter + Primary Amber Copy for IG */}
               <div className="flex items-center justify-between gap-2">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]">
-                  Social Caption
+                <div className="min-w-0">
+                  <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#F1F5F6]">
+                    Social Caption
+                  </h3>
+                  <span
+                    data-testid="inspector-caption-char-count"
+                    className={`text-[11px] font-mono tabular-nums ${
+                      captionCharCount > 2200
+                        ? 'text-[#FCA5A5]'
+                        : captionCharCount > 1800
+                          ? 'text-[#FBBF24]'
+                          : 'text-[#7D939E]'
+                    }`}
+                  >
+                    {captionCharCount} / 2200
+                  </span>
                 </div>
                 <button
                   type="button"
+                  data-testid="inspector-copy-for-ig-btn"
                   onClick={() => void onCopyCaption()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#D7E2E7] bg-[#0D1418] border border-white/[0.1] hover:border-[#2BB3C0] rounded-md cursor-pointer transition-colors"
+                  disabled={!script.caption?.trim()}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FFA142] rounded-lg cursor-pointer transition-colors disabled:opacity-45 whitespace-nowrap shrink-0"
                 >
                   {copiedCaption ? (
                     <>
-                      <Check className="w-3 h-3 text-[#34D399]" />
-                      <span>Copied</span>
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Copied for IG</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3 h-3" />
-                      <span>Copy</span>
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Copy for IG</span>
                     </>
                   )}
                 </button>
               </div>
 
+              {/* Spacious Auto-Sizing Caption Textarea */}
+              <label htmlFor="inspector-script-caption" className="sr-only">
+                Social caption
+              </label>
+              <AutoResizeTextarea
+                id="inspector-script-caption"
+                ref={captionTextareaRef}
+                rows={7}
+                value={script.caption}
+                onChange={(e) => onFieldChange('caption', e.target.value)}
+                placeholder="Paste-ready caption, bullets, CTA, and hashtags..."
+                className="w-full px-3.5 py-3 text-[13px] text-[#E6EEF2] placeholder:text-[#526570] leading-relaxed bg-[#0D1418] border border-white/[0.1] rounded-xl focus:outline-none focus:border-[#2BB3C0]"
+              />
+
+              {/* Organized Action Bar Below */}
               <InstagramCaptionToolbar
                 value={script.caption}
                 onChange={(nextCaption) => onFieldChange('caption', nextCaption)}
@@ -664,39 +740,37 @@ export const ScriptStudioDesktopInspector: React.FC<ScriptStudioDesktopInspector
                 savedCtas={savedCtas}
                 creatorHandle={creatorHandle}
                 testIdPrefix="script-ig-caption"
-              />
-
-              <label htmlFor="inspector-script-caption" className="sr-only">
-                Social caption
-              </label>
-              <AutoResizeTextarea
-                id="inspector-script-caption"
-                ref={captionTextareaRef}
-                rows={6}
-                value={script.caption}
-                onChange={(e) => onFieldChange('caption', e.target.value)}
-                placeholder="Paste-ready caption, bullets, and hashtags..."
-                className="w-full px-3 py-2.5 text-xs text-[#E2EBEE] leading-relaxed bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
+                compactInspector
               />
             </section>
+          </div>
+        )}
 
-            {/* DaVinci Resolve / Edit Prompt */}
+        {/* TAB 4: Dedicated Edit Guide & Gravity Prompt */}
+        {activeTab === 'edit' && (
+          <div data-testid="inspector-panel-edit" className="space-y-4">
             <GravityEditPromptCard
               script={script}
               effectiveTotalSeconds={paceReport?.totalEstimatedSeconds ?? 0}
               productionSettings={productionSettings}
               ultraEcoMode={ultraEcoMode}
               editingSoftware={editingSoftware}
+              compactInspector
               onUpdateScript={onUpdateScript}
               onUpdateProductionSettings={onUpdateProductionSettings}
             />
+          </div>
+        )}
 
-            {/* Post-Publish Performance Log */}
+        {/* TAB 5: Dedicated Published Reel Results & AI Learning Lab */}
+        {activeTab === 'results' && (
+          <div data-testid="inspector-panel-results" className="space-y-4">
             <PerformanceLogCard
               script={script}
               existingLearning={activeScriptLearning}
               isAnalyzingWithAI={isAnalyzingScriptPerformance}
               analyzeError={scriptAnalysisError}
+              compactInspector
               onSavePerformanceLog={(log: ScriptPerformanceLog) => {
                 const hasRealMetrics =
                   Boolean(log.publishedReelUrl) ||

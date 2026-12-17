@@ -363,27 +363,29 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   : 'border-white/[0.08] hover:border-white/[0.14]'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono text-[11px] tabular-nums text-[#6D828D]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+                <div className="flex items-center gap-2 flex-1 min-w-[140px]">
+                  <span className="font-mono text-[11px] tabular-nums text-[#6D828D] shrink-0">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
                   <input
                     type="text"
+                    size={1}
                     aria-label={`Beat label ${idx + 1}`}
                     value={beat.section}
                     onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
-                    className="text-xs font-semibold uppercase tracking-wider text-[#F28C28] bg-transparent border-b border-transparent hover:border-white/[0.12] focus:border-[#F28C28] focus:outline-none w-36"
+                    className="w-full min-w-0 flex-1 text-xs font-semibold uppercase tracking-wider text-[#F28C28] bg-transparent border-b border-transparent hover:border-white/[0.12] focus:border-[#F28C28] focus:outline-none truncate"
                   />
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
                   <input
                     type="text"
+                    size={1}
                     aria-label={`Time segment for ${beat.section}`}
                     value={beat.timeSegment}
                     onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
-                    className="font-mono text-[11px] tabular-nums text-[#8CA0AB] bg-[#0D1418] border border-white/[0.08] rounded px-2 py-0.5 w-24 focus:outline-none focus:border-[#2BB3C0]"
+                    className="font-mono text-[11px] tabular-nums text-[#8CA0AB] bg-[#0D1418] border border-white/[0.08] rounded px-2 py-0.5 w-[76px] focus:outline-none focus:border-[#2BB3C0]"
                   />
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
                   {renderQuickRewriteControl(beat)}
                   {script.timeline.length > 1 && (
                     <button
@@ -479,56 +481,61 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             data-beat-id={beat.id}
             data-beat-index={idx + 1}
             data-testid={`desktop-beat-card-${idx}`}
-            className={`rounded-xl border bg-[#090F13] p-5 space-y-3.5 transition-colors ${
+            className={`rounded-xl border bg-[#090F13] p-5 space-y-4 transition-colors ${
               isFocused
                 ? 'border-[#F28C28] ring-1 ring-[#F28C28]/40'
                 : 'border-white/[0.08] hover:border-white/[0.14]'
             }`}
           >
-            {/* Subtle Beat Header Row */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="font-mono text-xs tabular-nums text-[#F28C28] font-semibold shrink-0">
+            {/* Crisp Beat Header Row */}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2.5 border-b border-white/[0.06]">
+              <div className="flex items-center gap-2 flex-1 min-w-[140px]">
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-white/[0.05] border border-white/[0.08] font-mono text-[11px] tabular-nums text-[#F28C28] font-semibold shrink-0">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
                 <input
                   type="text"
+                  size={1}
+                  data-testid={`desktop-beat-section-input-${idx}`}
                   aria-label={`Beat section name ${idx + 1}`}
                   value={beat.section}
                   onChange={(e) => onBeatFieldChange(beat.id, 'section', e.target.value)}
-                  className="text-xs font-semibold uppercase tracking-[0.07em] text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-white/[0.15] focus:border-[#2BB3C0] focus:outline-none min-w-[80px] max-w-[180px]"
+                  className="w-full min-w-0 flex-1 text-xs font-semibold uppercase tracking-[0.07em] text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-white/[0.15] focus:border-[#2BB3C0] focus:outline-none truncate"
                 />
-                <span aria-hidden="true" className="text-[#2C404C] text-xs">
-                  ·
-                </span>
-                <input
-                  type="text"
-                  aria-label={`Time segment for ${beat.section}`}
-                  value={beat.timeSegment}
-                  onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
-                  className="w-24 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[#8CA0AB] bg-transparent border border-transparent hover:border-white/[0.12] focus:border-[#2BB3C0] focus:bg-[#0D1418] rounded focus:outline-none"
-                />
-                <span aria-hidden="true" className="text-[#2C404C] text-xs">
-                  ·
-                </span>
-                <span
-                  className={`font-mono text-[11px] tabular-nums ${
-                    isDragging ? 'text-[#FBBF24]' : 'text-[#7D939E]'
-                  }`}
-                >
-                  {beatWords}w{beatPace ? ` · ~${beatPace.estimatedSeconds}s` : ''}
-                  {isDragging ? ' · Slow' : ''}
-                </span>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0 max-w-full">
+                <span
+                  data-testid={`desktop-beat-duration-pill-${idx}`}
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0D1418] border border-white/[0.06] shrink-0"
+                >
+                  <input
+                    type="text"
+                    size={1}
+                    aria-label={`Time segment for ${beat.section}`}
+                    value={beat.timeSegment}
+                    onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
+                    className="w-[78px] font-mono text-[11px] tabular-nums text-[#8CA0AB] bg-transparent focus:text-[#F1F5F6] focus:outline-none"
+                  />
+                  <span aria-hidden="true" className="text-[#2C404C] text-[11px]">
+                    ·
+                  </span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums whitespace-nowrap ${
+                      isDragging ? 'text-[#FBBF24]' : 'text-[#7D939E]'
+                    }`}
+                  >
+                    {beatWords}w{beatPace ? ` · ~${beatPace.estimatedSeconds}s` : ''}
+                    {isDragging ? ' · Slow' : ''}
+                  </span>
+                </span>
                 {renderQuickRewriteControl(beat)}
                 {script.timeline.length > 1 && (
                   <button
                     type="button"
                     aria-label={`Remove ${beat.section} beat`}
                     onClick={() => onRemoveBeat(beat.id)}
-                    className="p-1.5 text-[#6D828D] hover:text-[#F87171] rounded-md cursor-pointer transition-colors"
+                    className="p-1.5 text-[#6D828D] hover:text-[#F87171] hover:bg-[#231013] rounded-md cursor-pointer transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -537,18 +544,25 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             </div>
 
             {/* Spoken Script Front-and-Center */}
-            <div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor={`desktop-spoken-beat-${beat.id}`}
+                className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#6D828D]"
+              >
+                Spoken Script
+              </label>
               <AutoResizeTextarea
+                id={`desktop-spoken-beat-${beat.id}`}
                 rows={2}
                 data-testid={`desktop-beat-spoken-${idx}`}
                 aria-label={`Spoken script for ${beat.section}`}
                 value={spokenVal}
                 placeholder="Write your verbatim spoken lines here..."
                 onChange={(e) => onBeatFieldChange(beat.id, 'spokenScript', e.target.value)}
-                className={`w-full bg-transparent text-[15px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] focus:outline-none rounded-md px-1 -mx-1 py-0.5 transition-colors ${
+                className={`w-full px-3.5 py-2.5 text-[15px] leading-relaxed text-[#F4F6F8] placeholder:text-[#4B606B] bg-[#0D1418]/75 border border-white/[0.07] focus:border-[#2BB3C0] focus:bg-[#0D1418] focus:outline-none rounded-lg transition-colors ${
                   injectedForBeat.length > 0 && rhythmReviewReport?.isFlashActive
-                    ? 'bg-[#1A1308]'
-                    : 'focus:bg-[#0D1418]/70'
+                    ? 'bg-[#1A1308] border-[#F28C28]/60'
+                    : ''
                 }`}
               />
 
@@ -577,63 +591,82 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
 
             {renderInlineCustomRewriteDrawer(beat)}
 
-            {/* Compact Muted Director Strip */}
-            <div className="pt-2.5 border-t border-white/[0.06] grid grid-cols-1 xl:grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-              <label className="flex items-baseline gap-2 min-w-0">
-                <span className="text-[11px] font-medium text-[#6D828D] shrink-0">
-                  Visual / Shot:
-                </span>
-                <input
-                  type="text"
+            {/* Scannable 2-Column Wrapped Director Metadata Grid (Zero '...' truncation) */}
+            <div
+              data-testid={`desktop-beat-director-grid-${idx}`}
+              className="pt-2 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
+            >
+              <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#2BB3C0]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                <label
+                  htmlFor={`desktop-visual-${beat.id}`}
+                  className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#7D939E]"
+                >
+                  Visual / Shot
+                </label>
+                <AutoResizeTextarea
+                  id={`desktop-visual-${beat.id}`}
+                  rows={1}
                   aria-label={`Visual cue for ${beat.section}`}
                   value={beat.visualCue || beat.cameraAndFraming || ''}
                   onChange={(e) => onBeatFieldChange(beat.id, 'visualCue', e.target.value)}
                   placeholder="Camera framing or B-roll cue..."
-                  className="flex-1 min-w-0 bg-transparent text-xs text-[#A2B3BC] placeholder:text-[#4B606B] focus:text-[#F1F5F6] focus:outline-none truncate"
+                  className="w-full bg-transparent text-xs leading-relaxed text-[#D7E2E7] placeholder:text-[#4B606B] focus:text-[#F1F5F6] focus:outline-none"
                 />
-              </label>
+              </div>
 
-              <label className="flex items-baseline gap-2 min-w-0">
-                <span className="text-[11px] font-medium text-[#6D828D] shrink-0">
-                  Delivery:
-                </span>
-                <input
-                  type="text"
+              <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#34D399]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                <label
+                  htmlFor={`desktop-delivery-${beat.id}`}
+                  className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/80"
+                >
+                  Delivery
+                </label>
+                <AutoResizeTextarea
+                  id={`desktop-delivery-${beat.id}`}
+                  rows={1}
                   aria-label={`Delivery note for ${beat.section}`}
                   value={beat.deliveryNote || ''}
                   onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
                   placeholder="Tone, pause, or energy cue..."
-                  className="flex-1 min-w-0 bg-transparent text-xs text-[#34D399]/85 placeholder:text-[#4B606B] focus:text-[#34D399] focus:outline-none truncate"
+                  className="w-full bg-transparent text-xs leading-relaxed text-[#A7F3D0] placeholder:text-[#4B606B] focus:text-[#34D399] focus:outline-none"
                 />
-              </label>
+              </div>
 
-              <label className="flex items-baseline gap-2 min-w-0">
-                <span className="text-[11px] font-medium text-[#6D828D] shrink-0">
-                  SFX / Cut:
-                </span>
-                <input
-                  type="text"
+              <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#2BB3C0]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                <label
+                  htmlFor={`desktop-sfx-${beat.id}`}
+                  className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                >
+                  SFX / Cut
+                </label>
+                <AutoResizeTextarea
+                  id={`desktop-sfx-${beat.id}`}
+                  rows={1}
                   aria-label={`SFX or cut cue for ${beat.section}`}
                   value={beat.audioOrCutCue || ''}
                   onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
                   placeholder="Whoosh, riser, or hard cut..."
-                  className="flex-1 min-w-0 bg-transparent text-xs text-[#2BB3C0]/85 placeholder:text-[#4B606B] focus:text-[#7DE3ED] focus:outline-none truncate"
+                  className="w-full bg-transparent text-xs leading-relaxed text-[#7DE3ED] placeholder:text-[#4B606B] focus:text-[#9CEEF5] focus:outline-none"
                 />
-              </label>
+              </div>
 
-              <label className="flex items-baseline gap-2 min-w-0">
-                <span className="text-[11px] font-medium text-[#6D828D] shrink-0">
-                  On-Screen:
-                </span>
-                <input
-                  type="text"
+              <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#F28C28]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                <label
+                  htmlFor={`desktop-onscreen-${beat.id}`}
+                  className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
+                >
+                  On-Screen
+                </label>
+                <AutoResizeTextarea
+                  id={`desktop-onscreen-${beat.id}`}
+                  rows={1}
                   aria-label={`On-screen text for ${beat.section}`}
                   value={beat.onScreenText || ''}
                   onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
                   placeholder="Optional text overlay..."
-                  className="flex-1 min-w-0 bg-transparent text-xs font-mono text-[#F28C28]/85 placeholder:text-[#4B606B] focus:text-[#F28C28] focus:outline-none truncate"
+                  className="w-full bg-transparent text-xs font-mono leading-relaxed text-[#FDE68A] placeholder:text-[#4B606B] focus:text-[#F28C28] focus:outline-none"
                 />
-              </label>
+              </div>
             </div>
           </article>
         );

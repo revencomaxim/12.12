@@ -40,6 +40,7 @@ export interface GravityEditPromptCardProps {
   productionSettings: ProductionSettings;
   editingSoftware?: string;
   ultraEcoMode?: boolean;
+  compactInspector?: boolean;
   onUpdateScript: (updated: ScriptBlueprint) => void;
   onUpdateProductionSettings?: (next: ProductionSettings) => void;
 }
@@ -72,6 +73,7 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
   productionSettings,
   editingSoftware,
   ultraEcoMode = true,
+  compactInspector = false,
   onUpdateScript,
   onUpdateProductionSettings,
 }) => {
@@ -355,7 +357,13 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
           </div>
         </button>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={
+            compactInspector
+              ? 'w-full grid grid-cols-1 gap-2 pt-1'
+              : 'flex flex-wrap items-center gap-2'
+          }
+        >
           {isAiCutNotesOutOfSync && (
             <span
               data-testid="gravity-cut-notes-out-of-sync"
@@ -366,58 +374,70 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
             </span>
           )}
 
-          <button
-            type="button"
-            data-testid="gravity-generate-cut-notes-btn"
-            onClick={() => void handleGenerateAiCutNotes()}
-            disabled={isGeneratingCutNotes}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#D7E2E7] bg-[#111B21] border border-[#24353F] hover:border-[#2BB3C0] rounded-md cursor-pointer transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+          <div
+            className={
+              compactInspector
+                ? 'grid grid-cols-2 gap-2'
+                : 'flex flex-wrap items-center gap-2'
+            }
           >
-            {isGeneratingCutNotes ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0]" aria-hidden="true" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-            )}
-            {isGeneratingCutNotes
-              ? 'Directing Cuts...'
-              : aiCutNotes?.markdown
-                ? 'Regenerate AI Cut Notes'
-                : 'Generate AI Cut Notes'}
-          </button>
+            <button
+              type="button"
+              data-testid="gravity-generate-cut-notes-btn"
+              onClick={() => void handleGenerateAiCutNotes()}
+              disabled={isGeneratingCutNotes}
+              className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 text-[11px] font-medium text-[#D7E2E7] bg-[#111B21] border border-white/[0.1] hover:border-[#2BB3C0] rounded-lg cursor-pointer transition-colors whitespace-nowrap disabled:opacity-50"
+            >
+              {isGeneratingCutNotes ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0] shrink-0" aria-hidden="true" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+              )}
+              <span className="truncate">
+                {isGeneratingCutNotes
+                  ? 'Directing...'
+                  : aiCutNotes?.markdown
+                    ? 'Regenerate Cuts'
+                    : 'Generate AI Cut Notes'}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            data-testid="gravity-edit-master-btn"
-            onClick={() => {
-              setIsExpanded(true);
-              setMasterDraft(activeMasterPrompt);
-              setShowMasterEditor((prev) => !prev);
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-              showMasterEditor
-                ? 'bg-[#17242C] text-[#F1F5F6] border-[#2BB3C0]'
-                : 'bg-[#111B21] text-[#A2B3BC] border-[#24353F] hover:text-[#F1F5F6] hover:border-[#2BB3C0]'
-            }`}
-          >
-            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-            Edit Master Prompt
-          </button>
+            <button
+              type="button"
+              data-testid="gravity-edit-master-btn"
+              onClick={() => {
+                setIsExpanded(true);
+                setMasterDraft(activeMasterPrompt);
+                setShowMasterEditor((prev) => !prev);
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 h-8 px-2.5 text-[11px] font-medium rounded-lg border cursor-pointer transition-colors whitespace-nowrap ${
+                showMasterEditor
+                  ? 'bg-[#17242C] text-[#F1F5F6] border-[#2BB3C0]'
+                  : 'bg-[#111B21] text-[#A2B3BC] border-white/[0.1] hover:text-[#F1F5F6] hover:border-[#2BB3C0]'
+              }`}
+            >
+              <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Edit Master Prompt</span>
+            </button>
+          </div>
 
           <button
             type="button"
             data-testid="gravity-copy-prompt-btn"
             onClick={() => void handleCopyPrompt()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F1F5F6] hover:bg-white rounded-md cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            className={`inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#F1F5F6] hover:bg-white rounded-lg cursor-pointer transition-colors whitespace-nowrap ${
+              compactInspector ? 'w-full' : 'shrink-0'
+            }`}
           >
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5 text-[#059669]" aria-hidden="true" />
-                Copied!
+                <Check className="w-3.5 h-3.5 text-[#059669] shrink-0" aria-hidden="true" />
+                <span>Copied Gravity Prompt!</span>
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                Copy Gravity Prompt
+                <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Copy Gravity Prompt</span>
               </>
             )}
           </button>
@@ -426,9 +446,15 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
 
       {isExpanded && (
         <div className="p-4 space-y-4">
-          {/* Per-Video Session Input Controls */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-4 border-b border-[#1A2830]">
-            <div className="space-y-1">
+          {/* Per-Video Session Input Controls (cleanly stacked in inspector, 2-col on wide full view) */}
+          <div
+            className={
+              compactInspector
+                ? 'space-y-4 pb-4 border-b border-white/[0.08]'
+                : 'grid grid-cols-1 md:grid-cols-2 gap-3.5 pb-4 border-b border-white/[0.08]'
+            }
+          >
+            <div className="space-y-1.5">
               <label
                 htmlFor="gravity-footage-filename"
                 className="block text-xs font-medium text-[#A2B3BC]"
@@ -444,11 +470,11 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                 value={session.footageFileName || ''}
                 onChange={(e) => updateSession({ footageFileName: e.target.value })}
                 placeholder="e.g. clip_01.mp4 or raw_take_1"
-                className="w-full px-3 py-2 text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                className="w-full px-3 py-2 text-xs font-mono text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="gravity-timeline-name"
@@ -473,11 +499,11 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                 value={effectiveTimelineName}
                 onChange={(e) => updateSession({ timelineName: e.target.value })}
                 placeholder={defaultTimelineName}
-                className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-[#24353F] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+                className="w-full px-3 py-2 text-xs text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#0D1418] border border-white/[0.1] rounded-lg focus:outline-none focus:border-[#2BB3C0]"
               />
             </div>
 
-            {/* Target Pacing Selector */}
+            {/* Target Pacing Selector — 3 clean stacked radio cards */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#A2B3BC]">Target Pacing</span>
@@ -488,9 +514,9 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                 )}
               </div>
               <div
-                role="group"
+                role="radiogroup"
                 aria-label="Target Pacing"
-                className="flex flex-wrap gap-1.5 p-1 bg-[#0D1418] border border-[#1E2E37] rounded-md"
+                className="space-y-1.5"
               >
                 {GRAVITY_PACING_OPTIONS.map((opt) => {
                   const active = effectivePacing === opt.id;
@@ -498,50 +524,127 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
                     <button
                       key={opt.id}
                       type="button"
+                      role="radio"
+                      aria-checked={active}
                       data-testid={`gravity-pacing-${opt.id}`}
                       onClick={() => updateSession({ pacingPreset: opt.id })}
-                      className={`flex-1 min-w-[120px] px-2.5 py-1.5 text-[11px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs rounded-lg border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#F1F5F6] text-[#070B0E] font-semibold'
-                          : 'text-[#8CA0AB] hover:text-[#F1F5F6] hover:bg-[#142027]'
+                          ? 'bg-[#14232C] border-[#2BB3C0]/60 text-[#F1F5F6] font-semibold'
+                          : 'bg-[#0D1418] border-white/[0.08] text-[#A2B3BC] hover:text-[#F1F5F6] hover:border-white/[0.16]'
                       }`}
                     >
-                      {opt.shortLabel} ({opt.deadAirSeconds})
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                            active ? 'border-[#2BB3C0]' : 'border-[#4B606B]'
+                          }`}
+                        >
+                          {active && <span className="w-1.5 h-1.5 rounded-full bg-[#2BB3C0]" />}
+                        </span>
+                        <span className="truncate">{opt.shortLabel}</span>
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums text-[#7D939E] shrink-0">
+                        {opt.deadAirSeconds}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Base Resolution / Framing Selector */}
+            {/* Base Resolution / Framing — Two clean side-by-side 2-button segmented groups (zero overlap) */}
             <div className="space-y-1.5">
               <span className="block text-xs font-medium text-[#A2B3BC]">
                 Base Resolution / Framing
               </span>
-              <div
-                role="group"
-                aria-label="Base Resolution and Framing"
-                className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 bg-[#0D1418] border border-[#1E2E37] rounded-md"
-              >
-                {GRAVITY_RESOLUTION_OPTIONS.map((resOpt) => {
-                  const active = effectiveResolution === resOpt;
-                  return (
-                    <button
-                      key={resOpt}
-                      type="button"
-                      data-testid={`gravity-resolution-${resOpt.replace(/\s+/g, '-')}`}
-                      onClick={() => updateSession({ resolutionPreset: resOpt })}
-                      className={`px-2 py-1.5 text-[11px] font-mono tabular-nums rounded transition-colors cursor-pointer whitespace-nowrap ${
-                        active
-                          ? 'bg-[#F1F5F6] text-[#070B0E] font-semibold'
-                          : 'text-[#8CA0AB] hover:text-[#F1F5F6] hover:bg-[#142027]'
-                      }`}
-                    >
-                      {resOpt}
-                    </button>
-                  );
-                })}
-              </div>
+              {(() => {
+                const activeRes: '1080p' | '4K' = effectiveResolution.startsWith('4K')
+                  ? '4K'
+                  : '1080p';
+                const activeFrame: '9:16' | '16:9' = effectiveResolution.includes('16:9')
+                  ? '16:9'
+                  : '9:16';
+                return (
+                  <div
+                    data-testid="gravity-resolution-framing-groups"
+                    className="grid grid-cols-2 gap-2.5"
+                  >
+                    <div className="space-y-1">
+                      <span className="block text-[10px] font-mono uppercase tracking-[0.1em] text-[#6D828D]">
+                        Resolution
+                      </span>
+                      <div
+                        role="group"
+                        aria-label="Resolution"
+                        className="grid grid-cols-2 gap-1 p-1 bg-[#0D1418] border border-white/[0.08] rounded-lg"
+                      >
+                        {(['1080p', '4K'] as const).map((resVal) => {
+                          const isSelected = activeRes === resVal;
+                          return (
+                            <button
+                              key={resVal}
+                              type="button"
+                              aria-pressed={isSelected}
+                              data-testid={`gravity-resolution-${resVal}`}
+                              onClick={() =>
+                                updateSession({
+                                  resolutionPreset:
+                                    `${resVal} ${activeFrame}` as GravityResolutionPreset,
+                                })
+                              }
+                              className={`h-7 px-2 text-[11px] font-mono tabular-nums rounded-md transition-colors cursor-pointer whitespace-nowrap text-center ${
+                                isSelected
+                                  ? 'bg-[#F1F5F6] text-[#070B0E] font-semibold'
+                                  : 'text-[#8CA0AB] hover:text-[#F1F5F6] hover:bg-[#142027]'
+                              }`}
+                            >
+                              {resVal}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="block text-[10px] font-mono uppercase tracking-[0.1em] text-[#6D828D]">
+                        Framing
+                      </span>
+                      <div
+                        role="group"
+                        aria-label="Framing"
+                        className="grid grid-cols-2 gap-1 p-1 bg-[#0D1418] border border-white/[0.08] rounded-lg"
+                      >
+                        {(['9:16', '16:9'] as const).map((frameVal) => {
+                          const isSelected = activeFrame === frameVal;
+                          return (
+                            <button
+                              key={frameVal}
+                              type="button"
+                              aria-pressed={isSelected}
+                              data-testid={`gravity-framing-${frameVal.replace(':', '-')}`}
+                              onClick={() =>
+                                updateSession({
+                                  resolutionPreset:
+                                    `${activeRes} ${frameVal}` as GravityResolutionPreset,
+                                })
+                              }
+                              className={`h-7 px-2 text-[11px] font-mono tabular-nums rounded-md transition-colors cursor-pointer whitespace-nowrap text-center ${
+                                isSelected
+                                  ? 'bg-[#F1F5F6] text-[#070B0E] font-semibold'
+                                  : 'text-[#8CA0AB] hover:text-[#F1F5F6] hover:bg-[#142027]'
+                              }`}
+                            >
+                              {frameVal}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
@@ -621,33 +724,51 @@ export const GravityEditPromptCard: React.FC<GravityEditPromptCardProps> = ({
             </div>
           )}
 
-          {/* Real-Time Auto-Merged Output Preview (Clean Structured Obsidian Cards) */}
-          <div className="space-y-2.5">
+          {/* Real-Time Auto-Merged Output Preview (Bordered Scrollable Card + 1-Tap Copy Guide) */}
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8CA0AB]">
-              <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
-                <span className="text-[#D7E2E7] font-medium">
+              <div className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums">
+                <span className="text-[#D7E2E7] font-semibold">
                   {isDaVinciEditor ? 'Live Merged Edit Plan' : 'Live Editing Guide'}
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>{isUsingCustomMaster ? 'Custom Template' : `${activeEditorLabel} Template`}</span>
-                <span aria-hidden="true">·</span>
                 <span>{structuredSections.length} sections</span>
               </div>
-              {aiCutNotes?.markdown && (
+              <div className="flex items-center gap-2">
+                {aiCutNotes?.markdown && (
+                  <button
+                    type="button"
+                    onClick={handleClearAiCutNotes}
+                    className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] hover:text-[#F87171] cursor-pointer transition-colors"
+                  >
+                    <Trash2 className="w-3 h-3" aria-hidden="true" />
+                    <span>Clear Cuts</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={handleClearAiCutNotes}
-                  className="inline-flex items-center gap-1 text-[11px] text-[#8CA0AB] hover:text-[#F87171] cursor-pointer transition-colors"
+                  data-testid="gravity-copy-guide-btn"
+                  onClick={() => void handleCopyPrompt()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#7DE3ED] bg-[#0D1418] hover:bg-[#14232C] border border-[#2BB3C0]/40 rounded-md cursor-pointer transition-colors whitespace-nowrap"
                 >
-                  <Trash2 className="w-3 h-3" aria-hidden="true" />
-                  Remove AI Cut Notes
+                  {copied ? (
+                    <>
+                      <Check className="w-3 h-3 text-[#34D399]" aria-hidden="true" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" aria-hidden="true" />
+                      <span>Copy Guide</span>
+                    </>
+                  )}
                 </button>
-              )}
+              </div>
             </div>
 
             <div
               data-testid="gravity-merged-prompt-preview"
-              className="w-full max-h-[440px] overflow-y-auto space-y-2.5 pr-1"
+              className="w-full max-h-[420px] overflow-y-auto space-y-2.5 rounded-xl border border-white/[0.08] bg-[#060A0D] p-3"
             >
               {structuredSections.map((section, sIdx) => (
                 <div

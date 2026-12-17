@@ -992,6 +992,10 @@ export function createReelsFeedRouter(routerOpts?: {
             excludeIds,
             excludeHandles,
             freshPull: isFreshPull,
+            deferSeenTracking:
+              body.deferSeenTracking === true || body.defer_seen_tracking === true,
+            backgroundPrefetch:
+              body.backgroundPrefetch === true || body.background_prefetch === true,
             sessionSeed:
               typeof body.sessionSeed === 'string'
                 ? body.sessionSeed.trim().slice(0, 80)
@@ -1060,6 +1064,53 @@ export function createReelsFeedRouter(routerOpts?: {
           awaitDb: false,
         });
         return res.json({ ok: true, ...result });
+      } catch (err) {
+        const { status, error, code } = classifyReelsRouteError(err);
+        return res.status(status).json({ error, code });
+      }
+    }
+  );
+
+  /**
+   * POST /api/reels/mark-seen
+   * Viewport-verified seen tracker used by VideoRadar's persistent Session Queue.
+   * Accepts `{ shortcodes: string[], profileId?: string }`, dedupes and caps at 50 per call,
+   * and persists ONLY truly viewed or interacted reels into `public.user_seen_videos`.
+   */
+  router.post(
+    '/api/reels/mark-seen',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const userId = getAuthenticatedUserId(req) || 'guest';
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const rawIds: unknown[] = [
+          ...(Array.isArray(body.shortcodes) ? body.shortcodes : []),
+          ...(Array.isArray(body.videoIds) ? body.videoIds : []),
+          ...(Array.isArray(body.video_ids) ? body.video_ids : []),
+        ];
+        const shortcodes = normalizeExcludeVideoIds(rawIds, 50);
+        if (shortcodes.length === 0) {
+          return res.status(400).json({
+            error: 'Provide a non-empty shortcodes array.',
+            code: 'INVALID_MARK_SEEN_PAYLOAD',
+          });
+        }
+        const supabase = resolveSupabase();
+        const result = await recordUserSeenVideoIds({
+          userId,
+          videoIds: shortcodes,
+          supabase,
+          awaitDb: true,
+        });
+        return res.json({
+          ok: true,
+          markedCount: shortcodes.length,
+          recordedCount: result.recordedCount,
+        });
       } catch (err) {
         const { status, error, code } = classifyReelsRouteError(err);
         return res.status(status).json({ error, code });
@@ -1610,6 +1661,10 @@ export function createReelsFeedRouter(routerOpts?: {
               excludeHandles,
               freshPull: isFreshPull,
               manualTrigger: isManualTrigger,
+              deferSeenTracking:
+                body.deferSeenTracking === true || body.defer_seen_tracking === true,
+              backgroundPrefetch:
+                body.backgroundPrefetch === true || body.background_prefetch === true,
               sessionSeed:
                 typeof body.sessionSeed === 'string'
                   ? body.sessionSeed.trim().slice(0, 80)
