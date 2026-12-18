@@ -388,6 +388,12 @@ test('isAllowedScrapeCreatorsVarName enforces strict allowlist for Doppler secre
   assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_KEY'), true);
   assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_KEY_1'), true);
   assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_KEY_NEW'), true);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_KEY_MAX'), true);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_KEY_EMAIL1'), true);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATOR_API_KEY_2'), true);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_TOKEN_2'), true);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPE_API_KEY_2'), true);
+  assert.equal(isAllowedScrapeCreatorsVarName('SC_API_KEY_2'), true);
   assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_KEYS'), true);
   assert.equal(isAllowedScrapeCreatorsVarName('SCRAPE_CREATORS_KEY_3'), true);
 
@@ -397,6 +403,8 @@ test('isAllowedScrapeCreatorsVarName enforces strict allowlist for Doppler secre
   assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_URL'), false);
   assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_KEY_HEADER'), false);
   assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_KEY_TIMEOUT_MS'), false);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_MAX_RETRIES'), false);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_RATE_LIMIT'), false);
   assert.equal(isAllowedScrapeCreatorsVarName('VITE_SCRAPECREATORS_API_KEY'), false);
 });
 

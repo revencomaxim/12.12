@@ -454,6 +454,10 @@ export class VideoRadarPrefetchController<T extends PrefetchReelRef = PrefetchRe
             newReels: uniqueNewReels,
             result: enrichedResult,
           });
+        } else if (result.scoutingInProgress && this.hasMore) {
+          // Background scout is still populating fresh reels: release this batch trigger so
+          // scrolling or the scouting recheck can cleanly load this batch once it lands.
+          this.triggeredBatchStarts.delete(targetBatchIndex - 1);
         } else if (!this.hasMore) {
           // No more results available -> stop prefetching cleanly
           this.hasMore = false;

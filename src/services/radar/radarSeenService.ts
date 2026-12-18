@@ -114,7 +114,7 @@ export async function loadUserSeenVideoIds(params: {
     }
   }
 
-  if (params.supabase && userId && userId !== 'guest' && userId !== 'local-user') {
+  if (params.supabase && userId && userId !== 'guest' && userId !== 'local-user' && !/^guest[:_-]/i.test(userId)) {
     try {
       const { data, error } = await params.supabase
         .from('user_seen_videos')
@@ -178,7 +178,7 @@ export async function recordUserSeenVideoIds(params: {
 
   addToBoundedMemoryBucket(userId, normalized);
 
-  if (!params.supabase || userId === 'guest' || userId === 'local-user') {
+  if (!params.supabase || userId === 'guest' || userId === 'local-user' || /^guest[:_-]/i.test(userId)) {
     return { recordedCount: normalized.length, persistedToDb: false };
   }
 

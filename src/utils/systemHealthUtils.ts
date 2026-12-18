@@ -10,6 +10,9 @@ export interface MaskedScrapeCreatorsKeyMetrics {
   label: string;
   maskedKey: string;
   status: ScrapeCreatorsKeyStatus;
+  verifiedWorking?: boolean;
+  remainingCredits?: number | null;
+  lastVerifiedWorkingAt?: string | null;
   successCount: number;
   failCount: number;
   lastUsedAt: string | null;
@@ -32,11 +35,14 @@ export interface ScrapeCreatorsDopplerSyncDiagnostics {
   ok: boolean;
   reason?: string | null;
   lastSyncedAt?: string | null;
+  project?: string | null;
+  config?: string | null;
 }
 
 export interface ScrapeCreatorsPoolSummary {
   totalKeys: number;
   activeKeys: number;
+  verifiedWorkingKeys?: number;
   rateLimitedKeys: number;
   coolingDownKeys?: number;
   exhaustedKeys: number;
@@ -93,6 +99,15 @@ export function normalizeScrapeCreatorsPoolSummary(
           ? entry.maskedKey.trim()
           : '****',
       status: normalizeKeyStatus(entry.status),
+      ...(typeof entry.verifiedWorking === 'boolean'
+        ? { verifiedWorking: entry.verifiedWorking }
+        : {}),
+      ...(typeof entry.remainingCredits === 'number' && Number.isFinite(entry.remainingCredits)
+        ? { remainingCredits: Math.max(0, Math.round(entry.remainingCredits)) }
+        : {}),
+      ...(typeof entry.lastVerifiedWorkingAt === 'string' && entry.lastVerifiedWorkingAt.trim()
+        ? { lastVerifiedWorkingAt: entry.lastVerifiedWorkingAt.trim() }
+        : {}),
       successCount: Math.max(0, Number(entry.successCount) || 0),
       failCount: Math.max(0, Number(entry.failCount) || 0),
       lastUsedAt: typeof entry.lastUsedAt === 'string' ? entry.lastUsedAt : null,
@@ -104,6 +119,10 @@ export function normalizeScrapeCreatorsPoolSummary(
     typeof obj.activeKeys === 'number' && Number.isFinite(obj.activeKeys)
       ? Math.max(0, Math.round(obj.activeKeys))
       : keys.filter((k) => k.status === 'active').length;
+  const verifiedWorkingKeys =
+    typeof obj.verifiedWorkingKeys === 'number' && Number.isFinite(obj.verifiedWorkingKeys)
+      ? Math.max(0, Math.round(obj.verifiedWorkingKeys))
+      : keys.filter((k) => k.status === 'active' && k.verifiedWorking).length;
   const rateLimitedKeys =
     typeof obj.rateLimitedKeys === 'number' && Number.isFinite(obj.rateLimitedKeys)
       ? Math.max(0, Math.round(obj.rateLimitedKeys))
@@ -157,6 +176,12 @@ export function normalizeScrapeCreatorsPoolSummary(
           typeof rawDopplerSync.lastSyncedAt === 'string' && rawDopplerSync.lastSyncedAt.trim()
             ? rawDopplerSync.lastSyncedAt.trim()
             : lastDopplerSyncAt,
+        ...(typeof rawDopplerSync.project === 'string' && rawDopplerSync.project.trim()
+          ? { project: rawDopplerSync.project.trim() }
+          : {}),
+        ...(typeof rawDopplerSync.config === 'string' && rawDopplerSync.config.trim()
+          ? { config: rawDopplerSync.config.trim() }
+          : {}),
       }
     : undefined;
 
@@ -204,6 +229,7 @@ export function normalizeScrapeCreatorsPoolSummary(
   return {
     totalKeys,
     activeKeys,
+    verifiedWorkingKeys,
     rateLimitedKeys,
     coolingDownKeys,
     exhaustedKeys,

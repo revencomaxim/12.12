@@ -350,6 +350,31 @@ export function getRadarQueueExcludeIds(
   return out;
 }
 
+/**
+ * Returns ONLY actually viewed shortcodes for a queue key (never unseen preloaded items).
+ * Used by Page-1 replacement fetches so previously queued-but-unseen reels are never hidden.
+ */
+export function getRadarQueueViewedIds(
+  queueKey: string,
+  extraIds: string[] = [],
+  nowMs = Date.now()
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const push = (raw: unknown) => {
+    const code = normalizeShortcode(raw);
+    if (!code || seen.has(code)) return;
+    seen.add(code);
+    out.push(code);
+  };
+  const entry = getRadarSessionQueueEntry(queueKey, nowMs);
+  if (entry) {
+    for (const code of entry.viewedShortcodes) push(code);
+  }
+  for (const id of extraIds) push(id);
+  return out;
+}
+
 export function shouldTriggerMidQueuePrefetch(
   queueKey: string,
   inFlight: boolean,

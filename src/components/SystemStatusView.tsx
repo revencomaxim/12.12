@@ -455,11 +455,11 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
               {isScrapeCreatorsCard && pool && (
                 <div
                   data-testid="scrapecreators-key-pool-panel"
-                  className="hidden md:flex flex-col gap-2.5 pt-1"
+                  className="flex flex-col gap-2.5 pt-1"
                 >
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#8D99A6]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#8D99A6]">
                     <span className="inline-flex items-center gap-1.5 text-[#D8E0E8]">
-                      <KeyRound className="w-3.5 h-3.5 text-[#E89D3C]" />
+                      <KeyRound className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
                       <span>{formatPoolCountsSummary(pool)}</span>
                     </span>
                     {pool.lastDopplerSyncAt && (
@@ -473,10 +473,21 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                     <div className="flex flex-wrap gap-1.5">
                       {pool.keys.map((entry) => {
                         const style = getKeyBadgeStyle(entry.status);
+                        const creditsBadge =
+                          typeof entry.remainingCredits === 'number'
+                            ? ` · ${entry.remainingCredits.toLocaleString()} cr`
+                            : '';
+                        const workingTag =
+                          entry.status === 'active' && entry.verifiedWorking
+                            ? `Verified${creditsBadge}`
+                            : style.label;
                         const tooltip = [
                           `${entry.label} (${entry.maskedKey})`,
-                          `Status: ${style.label}`,
+                          `Status: ${workingTag}`,
                           `OK: ${entry.successCount} · Fail: ${entry.failCount}`,
+                          entry.lastVerifiedWorkingAt
+                            ? `Remembered working: ${new Date(entry.lastVerifiedWorkingAt).toLocaleString()}`
+                            : null,
                           entry.lastError ? `Last error: ${entry.lastError}` : null,
                         ]
                           .filter(Boolean)
@@ -486,15 +497,15 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                             key={`${entry.label}-${entry.maskedKey}`}
                             data-testid="scrapecreators-key-badge"
                             title={tooltip}
-                            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[5px] border font-mono text-[10.5px] leading-none ${style.container}`}
+                            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[5px] border font-mono text-[10.5px] leading-none max-w-full ${style.container}`}
                           >
                             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`} />
-                            <span className="text-[#F3F5F7]/90 font-semibold">
+                            <span className="text-[#F3F5F7]/90 font-semibold truncate">
                               {formatCompactKeyLabel(entry.label)}
                             </span>
                             <span className="text-[#8D99A6]">·</span>
                             <span>{entry.maskedKey}</span>
-                            <span className="opacity-85">[{style.label}]</span>
+                            <span className="opacity-85">[{workingTag}]</span>
                           </span>
                         );
                       })}
@@ -507,7 +518,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
 
                   <div
                     data-testid="scrapecreators-pool-diagnostics"
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#7C8896]"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-[#7C8896] break-all"
                   >
                     <span>
                       Vars:{' '}
@@ -527,7 +538,11 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                         }
                       >
                         {pool.dopplerSync.ok
-                          ? `Doppler: OK${pool.dopplerSync.reason ? ` (${pool.dopplerSync.reason})` : ''}${
+                          ? `Doppler: OK${
+                              pool.dopplerSync.project && pool.dopplerSync.config
+                                ? ` (${pool.dopplerSync.project}/${pool.dopplerSync.config})`
+                                : ''
+                            }${pool.dopplerSync.reason ? ` (${pool.dopplerSync.reason})` : ''}${
                               pool.dopplerSync.lastSyncedAt || pool.lastDopplerSyncAt
                                 ? ` · ${new Date(
                                     (pool.dopplerSync.lastSyncedAt || pool.lastDopplerSyncAt) as string

@@ -20,6 +20,8 @@ export {
 } from './radarSeenService.ts';
 
 export {
+  awaitInFlightRadarScoutForCluster,
+  buildRadarClusterScoutKey,
   clearRadarScoutStateForTests,
   CLUSTER_SCOUT_COOLDOWN_MS,
   CLUSTER_SCOUT_LOW_POOL_COOLDOWN_MS,
@@ -89,6 +91,7 @@ export {
   V2_CHANNEL_LOW_THRESHOLD,
   V2_COLD_START_MIN_POOL,
   V2_DB_FETCH_LIMIT,
+  V2_DEEP_SCAN_MAX_EXTRA_SLICES,
   V2_DEFAULT_BATCH_SIZE,
   V2_DISCOVERY_DEFAULT_MAX_AGE_DAYS,
   V2_DISCOVERY_DEFAULT_MIN_VIEWS,

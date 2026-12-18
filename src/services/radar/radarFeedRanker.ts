@@ -37,6 +37,7 @@ import {
   recordUserSeenVideoIds,
 } from './radarSeenService.ts';
 import {
+  awaitInFlightRadarScoutForCluster,
   executeHybridRadarScout,
   LOW_WATERMARK_UNSEEN,
   TARGET_RESERVOIR_UNSEEN,
@@ -79,6 +80,7 @@ export { isDomainMismatchForClusters } from './radarDomainGuard.ts';
 
 export const V2_DEFAULT_BATCH_SIZE = 12;
 export const V2_DB_FETCH_LIMIT = 350;
+export const V2_DEEP_SCAN_MAX_EXTRA_SLICES = 2;
 export const V2_COLD_START_MIN_POOL = 6;
 export const V2_REPLENISH_BUFFER_THRESHOLD = LOW_WATERMARK_UNSEEN; // 35
 export const V2_TARGET_RESERVOIR_UNSEEN = TARGET_RESERVOIR_UNSEEN; // 80
@@ -97,6 +99,55 @@ export const V2_EXCLUDE_HANDLES_RELAX_STEPS = [30, 12, 5, 0] as const;
 export const V2_CAUGHT_UP_MESSAGE =
   'All caught up for now — try widening filters or check back shortly';
 
+/**
+ * Lean projection for VideoRadar feed discovery queries: skips heavy `transcript`,
+ * `ai_breakdown`, `deep_analysis_json`, and `dna_adapt_prep_json` blobs across 350-row pages
+ * so Supabase reads stay sub-200ms while preserving all filtering, ranking, and card fields.
+ */
+const RADAR_FEED_LEAN_SELECT_COLUMNS = [
+  'shortcode',
+  'permalink',
+  'creator_handle',
+  'title',
+  'caption',
+  'thumb_r2_url',
+  'thumb_source_url',
+  'video_r2_url',
+  'video_cached',
+  'media_unavailable',
+  'views',
+  'likes',
+  'comments',
+  'outlier_score',
+  'outlier_basis',
+  'source_type',
+  'engagement_rate',
+  'posted_at',
+  'last_stats_refresh_at',
+  'niche_tags',
+  'niche_clusters',
+  'trend_keywords',
+  'search_tags',
+  'video_format',
+  'video_format_secondary',
+  'format_source',
+  'format_confidence',
+  'verified_niche',
+  'niche_confidence',
+  'is_shock_or_graphic',
+  'is_low_craft',
+  'language',
+  'scout_channel',
+  'serve_count',
+  'last_served_at',
+  'audio_title',
+  'audio_is_original',
+  'duration_sec',
+  'updated_at',
+].join(',');
+
+let leanSelectDisabledForMissingCol = false;
+
 const IN_FLIGHT_USER_LOCK_MAX = 1_000;
 const IN_FLIGHT_LOCK_TTL_MS = 45_000;
 const RECENT_CREATORS_MAX_USERS = 2_000;
@@ -114,6 +165,7 @@ const recentCreatorsByUserScope = new Map<string, string[]>();
 export function clearRadarFeedRankerCachesForTests(): void {
   inFlightFeedByUserLock.clear();
   recentCreatorsByUserScope.clear();
+  leanSelectDisabledForMissingCol = false;
 }
 
 export function getActiveRadarFreshLockCountForTests(): number {
@@ -1048,18 +1100,22 @@ async function queryIndexedRadarCandidates(params: {
   sortBy?: ReelsFeedSortBy;
   enforceDiscoveryQualityFloor?: boolean;
   limit?: number;
+  offset?: number;
+  verifiedNicheOnly?: boolean;
 }): Promise<{
   candidates: RadarScoutReelRow[];
   unverifiedSample: NicheClassifiableReel[];
   rawRowCount: number;
+  sourceAttempt: 'niche_clusters' | 'verified_niche' | 'niche_tags' | 'none';
 }> {
   const { supabase, targetClusters, scope, languageCode, targetLanguageLabel, formatFilter } = params;
   // Never run an unfiltered global scan across all niches if targetClusters is empty
   if (!supabase || !Array.isArray(targetClusters) || targetClusters.length === 0) {
-    return { candidates: [], unverifiedSample: [], rawRowCount: 0 };
+    return { candidates: [], unverifiedSample: [], rawRowCount: 0, sourceAttempt: 'none' };
   }
 
   const fetchLimit = Math.max(40, Math.min(400, params.limit ?? V2_DB_FETCH_LIMIT));
+  const offset = Math.max(0, Math.floor(params.offset ?? 0));
   const minViews =
     typeof params.minViews === 'number' && Number.isFinite(params.minViews) && params.minViews > 0
       ? Math.round(params.minViews)
@@ -1148,78 +1204,129 @@ async function queryIndexedRadarCandidates(params: {
     return q;
   };
 
+  const applyPagination = <Q extends Record<string, unknown>>(qOrdered: Q): Promise<{ data: unknown; error: { message?: string } | null }> => {
+    if (offset > 0 && typeof (qOrdered as { range?: unknown }).range === 'function') {
+      return (
+        qOrdered as unknown as {
+          range: (from: number, to: number) => Promise<{ data: unknown; error: { message?: string } | null }>;
+        }
+      ).range(offset, offset + fetchLimit - 1);
+    }
+    return (
+      qOrdered as unknown as {
+        limit: (n: number) => Promise<{ data: unknown; error: { message?: string } | null }>;
+      }
+    ).limit(fetchLimit);
+  };
+
+  const selectColumns = leanSelectDisabledForMissingCol ? '*' : RADAR_FEED_LEAN_SELECT_COLUMNS;
+
   let totalRawRows = 0;
 
   // Attempt 1: Full V2 indexed query (`niche_clusters` GIN overlap with sibling expansion + nullable-safe flags/language)
-  try {
-    let q = supabase
-      .from('global_reels')
-      .select('*')
-      .overlaps('niche_clusters', expandedClusters)
-      .or('media_unavailable.is.null,media_unavailable.eq.false');
-
-    q = applyCommonPostgrestClauses(q as unknown as Record<string, unknown>) as unknown as typeof q;
-
-    const { data, error } = await q
-      .order(dbOrderColumn, { ascending: false, nullsFirst: false })
-      .limit(fetchLimit);
-
-    if (!error && Array.isArray(data)) {
-      const typedRows = data as RadarScoutReelRow[];
-      totalRawRows = Math.max(totalRawRows, typedRows.length);
-      const unverifiedSample = collectUnverified(typedRows);
-      const candidates = filterCandidates(typedRows);
-      return { candidates, unverifiedSample, rawRowCount: totalRawRows };
-    } else if (error) {
-      const errMsg = String(error.message || '').toLowerCase();
-      const isMissingV2Column =
-        errMsg.includes('niche_clusters') ||
-        errMsg.includes('is_low_craft') ||
-        errMsg.includes('is_shock_or_graphic') ||
-        errMsg.includes('verified_niche') ||
-        errMsg.includes('language') ||
-        errMsg.includes('video_format');
-      if (!isMissingV2Column) {
-        console.warn('[RadarFeedRanker] Indexed V2 query warning:', error.message);
-      }
-    }
-  } catch (err) {
-    console.warn(
-      '[RadarFeedRanker] Indexed V2 query error:',
-      err instanceof Error ? err.message : String(err)
-    );
-  }
-
-  // Attempt 1b: Canonical `verified_niche` indexed fallback (recovers valid niche reels whose `niche_clusters` lacked compound slugs)
-  if (canonicalNiches.length > 0) {
-    try {
-      const baseQuery = supabase.from('global_reels').select('*');
-      if (typeof (baseQuery as unknown as { in?: unknown }).in === 'function') {
-        let q = (
-          baseQuery as unknown as { in: (col: string, vals: readonly string[]) => typeof baseQuery }
-        )
-          .in('verified_niche', canonicalNiches)
+  if (!params.verifiedNicheOnly) {
+    for (const cols of selectColumns === '*' ? ['*'] : [selectColumns, '*']) {
+      try {
+        let q = supabase
+          .from('global_reels')
+          .select(cols)
+          .overlaps('niche_clusters', expandedClusters)
           .or('media_unavailable.is.null,media_unavailable.eq.false');
 
         q = applyCommonPostgrestClauses(q as unknown as Record<string, unknown>) as unknown as typeof q;
 
-        const { data, error } = await q
-          .order(dbOrderColumn, { ascending: false, nullsFirst: false })
-          .limit(fetchLimit);
+        const qOrdered = q.order(dbOrderColumn, { ascending: false, nullsFirst: false });
+        const { data, error } = await applyPagination(qOrdered as unknown as Record<string, unknown>);
 
-        if (!error && Array.isArray(data) && data.length > 0) {
+        if (!error && Array.isArray(data)) {
           const typedRows = data as RadarScoutReelRow[];
           totalRawRows = Math.max(totalRawRows, typedRows.length);
           const unverifiedSample = collectUnverified(typedRows);
           const candidates = filterCandidates(typedRows);
-          if (candidates.length > 0) {
-            return { candidates, unverifiedSample, rawRowCount: totalRawRows };
+          return {
+            candidates,
+            unverifiedSample,
+            rawRowCount: totalRawRows,
+            sourceAttempt: 'niche_clusters',
+          };
+        } else if (error) {
+          const errMsg = String(error.message || '').toLowerCase();
+          if (cols !== '*' && (errMsg.includes('column') || errMsg.includes('does not exist'))) {
+            leanSelectDisabledForMissingCol = true;
+            continue;
+          }
+          const isMissingV2Column =
+            errMsg.includes('niche_clusters') ||
+            errMsg.includes('is_low_craft') ||
+            errMsg.includes('is_shock_or_graphic') ||
+            errMsg.includes('verified_niche') ||
+            errMsg.includes('language') ||
+            errMsg.includes('video_format');
+          if (!isMissingV2Column) {
+            console.warn('[RadarFeedRanker] Indexed V2 query warning:', error.message);
+          }
+          break;
+        }
+      } catch (err) {
+        console.warn(
+          '[RadarFeedRanker] Indexed V2 query error:',
+          err instanceof Error ? err.message : String(err)
+        );
+        break;
+      }
+    }
+  }
+
+  // Attempt 1b: Canonical `verified_niche` indexed fallback (recovers valid niche reels whose `niche_clusters` lacked compound slugs)
+  if (canonicalNiches.length > 0) {
+    const activeCols = leanSelectDisabledForMissingCol ? '*' : RADAR_FEED_LEAN_SELECT_COLUMNS;
+    for (const cols of activeCols === '*' ? ['*'] : [activeCols, '*']) {
+      try {
+        const baseQuery = supabase.from('global_reels').select(cols);
+        if (typeof (baseQuery as unknown as { in?: unknown }).in === 'function') {
+          let q = (
+            baseQuery as unknown as { in: (col: string, vals: readonly string[]) => typeof baseQuery }
+          )
+            .in('verified_niche', canonicalNiches)
+            .or('media_unavailable.is.null,media_unavailable.eq.false');
+
+          q = applyCommonPostgrestClauses(q as unknown as Record<string, unknown>) as unknown as typeof q;
+
+          const qOrdered = q.order(dbOrderColumn, { ascending: false, nullsFirst: false });
+          const { data, error } = await applyPagination(qOrdered as unknown as Record<string, unknown>);
+
+          if (!error && Array.isArray(data)) {
+            const typedRows = data as RadarScoutReelRow[];
+            totalRawRows = Math.max(totalRawRows, typedRows.length);
+            const unverifiedSample = collectUnverified(typedRows);
+            const candidates = filterCandidates(typedRows);
+            if (candidates.length > 0 || params.verifiedNicheOnly) {
+              return {
+                candidates,
+                unverifiedSample,
+                rawRowCount: totalRawRows,
+                sourceAttempt: 'verified_niche',
+              };
+            }
+            break;
+          } else if (error) {
+            const errMsg = String(error.message || '').toLowerCase();
+            if (cols !== '*' && (errMsg.includes('column') || errMsg.includes('does not exist'))) {
+              leanSelectDisabledForMissingCol = true;
+              continue;
+            }
+            break;
           }
         }
+        break;
+      } catch {
+        break;
       }
-    } catch {
-      // Fall through to Attempt 2
     }
+  }
+
+  if (params.verifiedNicheOnly) {
+    return { candidates: [], unverifiedSample: [], rawRowCount: totalRawRows, sourceAttempt: 'none' };
   }
 
   // Attempt 2: Legacy-schema-compatible fallback (`niche_tags` overlap + strict post-filter; NEVER unfiltered global scan)
@@ -1237,22 +1344,26 @@ async function queryIndexedRadarCandidates(params: {
       q = q.gte('posted_at', postedSinceIso);
     }
 
-    const { data, error } = await q
-      .order(dbOrderColumn, { ascending: false, nullsFirst: false })
-      .limit(fetchLimit);
+    const qOrdered = q.order(dbOrderColumn, { ascending: false, nullsFirst: false });
+    const { data, error } = await applyPagination(qOrdered as unknown as Record<string, unknown>);
 
     if (!error && Array.isArray(data)) {
       const typedRows = data as RadarScoutReelRow[];
       totalRawRows = Math.max(totalRawRows, typedRows.length);
       const unverifiedSample = collectUnverified(typedRows);
       const candidates = filterCandidates(typedRows);
-      return { candidates, unverifiedSample, rawRowCount: totalRawRows };
+      return {
+        candidates,
+        unverifiedSample,
+        rawRowCount: totalRawRows,
+        sourceAttempt: 'niche_tags',
+      };
     }
   } catch {
     // Return empty so cold-start scout can populate
   }
 
-  return { candidates: [], unverifiedSample: [], rawRowCount: totalRawRows };
+  return { candidates: [], unverifiedSample: [], rawRowCount: totalRawRows, sourceAttempt: 'none' };
 }
 
 async function incrementServeCountersAsync(
@@ -1527,6 +1638,79 @@ async function executeServeVideoRadarV2Feed(
   const strictDbCandidates = applyStrictRadarFilters(rawCandidates, strictFilterCriteria);
   let { unseen: unseenCandidates, excludedCount: excludedSeenCount } = filterUnseen(strictDbCandidates);
 
+  // Step 1b: Deep Unseen DB Multi-Slice Scan!
+  // Active users can easily see the newest 350 rows in `global_reels`. Instead of declaring
+  // the warm DB empty when Slice 0 (0..349) was mostly seen, scan up to 2 additional indexed
+  // slices (350..699, 700..1049) AND union `verified_niche` rows if needed — all strictly filtered.
+  const deepScanTargetUnseen = Math.max(batchSize * 2, 24);
+  if (supabase && unseenCandidates.length < deepScanTargetUnseen) {
+    if (dbQueryResult.rawRowCount >= V2_DB_FETCH_LIMIT) {
+      for (let sliceIdx = 1; sliceIdx <= V2_DEEP_SCAN_MAX_EXTRA_SLICES; sliceIdx += 1) {
+        if (unseenCandidates.length >= deepScanTargetUnseen) break;
+        const deeperSlice = await queryIndexedRadarCandidates({
+          supabase,
+          targetClusters,
+          scope: params.scope,
+          languageCode: plan.targetLanguageCode,
+          targetLanguageLabel: plan.targetLanguageLabel,
+          formatFilter: params.formatFilter,
+          minViews: params.minViews,
+          postedWithinDays: params.postedWithinDays,
+          keyword: params.keyword,
+          sortBy: params.sortBy,
+          enforceDiscoveryQualityFloor,
+          limit: V2_DB_FETCH_LIMIT,
+          offset: sliceIdx * V2_DB_FETCH_LIMIT,
+        });
+        if (deeperSlice.candidates.length > 0) {
+          const deeperStrict = applyStrictRadarFilters(
+            deeperSlice.candidates,
+            strictFilterCriteria
+          );
+          const mergedDeep = filterUnseen([...unseenCandidates, ...deeperStrict]);
+          unseenCandidates = mergedDeep.unseen;
+          excludedSeenCount += mergedDeep.excludedCount;
+        }
+        if (deeperSlice.rawRowCount < V2_DB_FETCH_LIMIT) {
+          break;
+        }
+      }
+    }
+
+    // If Attempt 1 (`niche_clusters`) yielded < batchSize unseen reels while rows existed,
+    // also union canonical `verified_niche` rows (recovers unseen verified reels missing compound slugs).
+    if (
+      unseenCandidates.length < batchSize &&
+      dbQueryResult.sourceAttempt === 'niche_clusters' &&
+      dbQueryResult.rawRowCount >= V2_DB_FETCH_LIMIT
+    ) {
+      const verifiedSlice = await queryIndexedRadarCandidates({
+        supabase,
+        targetClusters,
+        scope: params.scope,
+        languageCode: plan.targetLanguageCode,
+        targetLanguageLabel: plan.targetLanguageLabel,
+        formatFilter: params.formatFilter,
+        minViews: params.minViews,
+        postedWithinDays: params.postedWithinDays,
+        keyword: params.keyword,
+        sortBy: params.sortBy,
+        enforceDiscoveryQualityFloor,
+        limit: V2_DB_FETCH_LIMIT,
+        verifiedNicheOnly: true,
+      });
+      if (verifiedSlice.candidates.length > 0) {
+        const verifiedStrict = applyStrictRadarFilters(
+          verifiedSlice.candidates,
+          strictFilterCriteria
+        );
+        const mergedVerified = filterUnseen([...unseenCandidates, ...verifiedStrict]);
+        unseenCandidates = mergedVerified.unseen;
+        excludedSeenCount += mergedVerified.excludedCount;
+      }
+    }
+  }
+
   // Compute effective post-dedup unique-creator candidates (using the minimum 5-handle adjacent guard window)
   const minExcludeWindow = normalizedExcludeHandles.slice(0, 5);
   let effectiveUniqueCreatorsBeforeCold = countEffectiveUniqueCreators(
@@ -1534,7 +1718,7 @@ async function executeServeVideoRadarV2Feed(
     minExcludeWindow
   );
 
-  // Step 2: Decide between instant DB read vs. bounded Wave 1 cold scout
+  // Step 2: Decide between instant DB read, piggybacking on an in-flight background scout, or bounded Wave 1 cold scout
   // Uses effective post-dedup unique-creator count so duplicate reels from the same creators never mask exhaustion.
   let coldScoutMs = 0;
   let coldScoutResult: RadarScoutResult | null = null;
@@ -1549,7 +1733,74 @@ async function executeServeVideoRadarV2Feed(
     Boolean(params.postedWithinDays && params.postedWithinDays > 0) ||
     Boolean(params.keyword && params.keyword.trim());
 
-  const isAuthenticatedUser = Boolean(userId && userId !== 'guest');
+  const isAuthenticatedUser = Boolean(
+    userId &&
+      userId !== 'guest' &&
+      userId !== 'local-user' &&
+      !/^guest[:_-]/i.test(userId)
+  );
+
+  // Step 2a: If warm DB is empty (0 unseen reels) AND a background scout for this exact cluster is
+  // ALREADY in-flight, piggyback on that existing promise (zero extra ScrapeCreators spend!) before
+  // spawning a separate cold scout or returning an empty response.
+  if (isAuthenticatedUser && unseenCandidates.length === 0 && !deps?.runColdScoutImpl) {
+    const piggybackStart = performance.now();
+    const inFlightWait = await awaitInFlightRadarScoutForCluster({
+      plan,
+      scope: params.scope,
+      formatFilter: params.formatFilter,
+      maxWaitMs: params.manualTrigger || params.forceFresh ? 8_000 : 4_500,
+    });
+    if (inFlightWait.waited) {
+      coldScoutMs += Math.max(0, Math.round(performance.now() - piggybackStart));
+      if (inFlightWait.result) {
+        keysExhausted = keysExhausted || inFlightWait.result.keysExhausted;
+        rateLimited = rateLimited || inFlightWait.result.rateLimited;
+        if (inFlightWait.result.error && !warning) warning = inFlightWait.result.error;
+        if (inFlightWait.result.savedReels.length > 0) {
+          const strictPiggyback = applyStrictRadarFilters(
+            inFlightWait.result.savedReels,
+            strictFilterCriteria
+          );
+          if (strictPiggyback.length > 0) {
+            const merged = filterUnseen([...strictPiggyback, ...unseenCandidates]);
+            unseenCandidates = merged.unseen;
+            excludedSeenCount += merged.excludedCount;
+          }
+        }
+      }
+      // If the in-flight scout completed and saved rows to DB, refresh once if still empty
+      if (inFlightWait.completed && unseenCandidates.length === 0 && supabase) {
+        const refreshedAfterWait = await queryIndexedRadarCandidates({
+          supabase,
+          targetClusters,
+          scope: params.scope,
+          languageCode: plan.targetLanguageCode,
+          targetLanguageLabel: plan.targetLanguageLabel,
+          formatFilter: params.formatFilter,
+          minViews: params.minViews,
+          postedWithinDays: params.postedWithinDays,
+          keyword: params.keyword,
+          sortBy: params.sortBy,
+          enforceDiscoveryQualityFloor,
+          limit: V2_DB_FETCH_LIMIT,
+        });
+        if (refreshedAfterWait.candidates.length > 0) {
+          const strictRefreshed = applyStrictRadarFilters(
+            refreshedAfterWait.candidates,
+            strictFilterCriteria
+          );
+          const merged = filterUnseen([...unseenCandidates, ...strictRefreshed]);
+          unseenCandidates = merged.unseen;
+        }
+      }
+      effectiveUniqueCreatorsBeforeCold = countEffectiveUniqueCreators(
+        unseenCandidates,
+        minExcludeWindow
+      );
+    }
+  }
+
   const coldWaveMinCreators = Math.min(V2_COLD_START_MIN_POOL, batchSize);
   const needsManualFreshScout =
     isAuthenticatedUser &&
@@ -1590,7 +1841,7 @@ async function executeServeVideoRadarV2Feed(
         nicheClassifierDeps: deps?.nicheClassifierDeps ?? deps?.scoutDeps?.nicheClassifierDeps,
       },
     });
-    coldScoutMs = Math.max(0, Math.round(performance.now() - coldStart));
+    coldScoutMs += Math.max(0, Math.round(performance.now() - coldStart));
     keysExhausted = coldScoutResult.keysExhausted;
     rateLimited = coldScoutResult.rateLimited;
     if (coldScoutResult.error) warning = coldScoutResult.error;
@@ -1609,9 +1860,9 @@ async function executeServeVideoRadarV2Feed(
       }
     }
 
-    // When manualTrigger/forceFresh triggered a bounded fresh scout, re-query the DB ONCE before responding
-    // so any freshly scouted (or concurrently landed) verified reels are picked up immediately.
-    if (needsManualFreshScout && supabase) {
+    // When manualTrigger/forceFresh ran (or an auto cold-wave still has 0 candidates while DB might have
+    // received concurrently scouted rows), re-query the DB ONCE before responding.
+    if ((needsManualFreshScout || unseenCandidates.length === 0) && supabase) {
       const refreshedQuery = await queryIndexedRadarCandidates({
         supabase,
         targetClusters,

@@ -1730,6 +1730,50 @@ export interface TriggerBackgroundScoutResponse {
   promise: Promise<RadarScoutResult> | null;
 }
 
+export function buildRadarClusterScoutKey(params: {
+  plan: DnaRadarPlan;
+  scope: VideoRadarScope;
+  formatFilter?: VideoRadarFormatFilter;
+}): string {
+  const clusters = deriveFallbackClustersFromPlan(params.plan, params.scope);
+  return `${params.scope}:${params.plan.targetLanguageCode}:${[...clusters].sort().join(',')}:${normalizeVideoRadarFormat(params.formatFilter)}`;
+}
+
+/**
+ * If a background scout for this exact cluster/scope/language/format is ALREADY in flight,
+ * awaits its completion up to `maxWaitMs` so an empty warm-DB feed request receives freshly
+ * scouted reels immediately with ZERO duplicate ScrapeCreators calls.
+ */
+export async function awaitInFlightRadarScoutForCluster(params: {
+  plan: DnaRadarPlan;
+  scope: VideoRadarScope;
+  formatFilter?: VideoRadarFormatFilter;
+  maxWaitMs?: number;
+}): Promise<{ waited: boolean; completed: boolean; result: RadarScoutResult | null }> {
+  const clusterKey = buildRadarClusterScoutKey(params);
+  const now = Date.now();
+  const existing = inFlightClusterScouts.get(clusterKey);
+  if (!existing || now - existing.createdAt >= CLUSTER_SCOUT_LOCK_TTL_MS) {
+    return { waited: false, completed: false, result: null };
+  }
+
+  const maxWaitMs = Math.max(500, Math.min(10_000, params.maxWaitMs ?? 4_500));
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const raced = await Promise.race([
+      existing.promise.then((res) => ({ completed: true as const, result: res })),
+      new Promise<{ completed: false; result: null }>((resolve) => {
+        timer = setTimeout(() => resolve({ completed: false, result: null }), maxWaitMs);
+      }),
+    ]);
+    return { waited: true, completed: raced.completed, result: raced.result };
+  } catch {
+    return { waited: true, completed: false, result: null };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 /**
  * Fires a non-blocking per-cluster single-flight background scout with dynamic cooldown protection
  * (3 minutes when pool is healthy; shortened to 45 seconds when effective unseen unique-creator pool < 12)
@@ -1745,8 +1789,11 @@ export function triggerBackgroundRadarScout(params: {
   tasteProfile?: RadarTasteProfile | null;
   deps?: RadarScoutDependencies;
 }): TriggerBackgroundScoutResponse {
-  const clusters = deriveFallbackClustersFromPlan(params.plan, params.scope);
-  const clusterKey = `${params.scope}:${params.plan.targetLanguageCode}:${[...clusters].sort().join(',')}:${normalizeVideoRadarFormat(params.formatFilter)}`;
+  const clusterKey = buildRadarClusterScoutKey({
+    plan: params.plan,
+    scope: params.scope,
+    formatFilter: params.formatFilter,
+  });
 
   const now = Date.now();
   const existing = inFlightClusterScouts.get(clusterKey);

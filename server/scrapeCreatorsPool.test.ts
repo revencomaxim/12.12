@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   AllScrapeCreatorsKeysExhaustedError,
   AllScrapeCreatorsKeysRateLimitedError,
@@ -17,6 +20,7 @@ import {
   ScrapeCreatorsNotConfiguredError,
   SYNC_INTERVAL_MS,
 } from './scrapeCreatorsPool.ts';
+import { hashScrapeCreatorsKey } from './scrapeCreatorsKeyMemory.ts';
 import { normalizeSystemHealthSnapshot } from '../src/utils/systemHealthUtils.ts';
 import { classifyScrapeCreatorsLookupFailure } from './reelMediaResolver.ts';
 
@@ -592,27 +596,29 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     };
 
     const summaryBoot = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
-    assert.equal(summaryBoot.totalKeys, 4);
+    assert.equal(summaryBoot.totalKeys, 3);
     assert.equal(summaryBoot.activeKeys, 3);
-    assert.equal(summaryBoot.exhaustedKeys, 1);
+    assert.equal(summaryBoot.verifiedWorkingKeys, 3);
+    assert.equal(summaryBoot.exhaustedKeys, 0);
+    assert.equal(summaryBoot.prunedDeadKeysCount, 1);
 
     // 2 minutes later (< 5m TTL): no redundant Doppler call
     now += 2 * 60 * 1000;
     dopplerStage = 2;
     const summaryCached = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
-    assert.equal(summaryCached.totalKeys, 4);
+    assert.equal(summaryCached.totalKeys, 3);
 
     // Past 5m TTL while Doppler temporarily errors: falls back cleanly to process.env keys
     now += SYNC_INTERVAL_MS;
     const summaryFallback = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
-    assert.equal(summaryFallback.totalKeys, 4);
+    assert.equal(summaryFallback.totalKeys, 3);
     assert.equal(summaryFallback.activeKeys, 3);
 
-    // Next TTL window succeeds and picks up Key 5
+    // Next TTL window succeeds and picks up Key 5 while dead Key 4 stays permanently tombstoned
     now += SYNC_INTERVAL_MS + 1_000;
     dopplerStage = 3;
     const summaryRefreshed = await pool.ensureSynced({ fetchImpl: mockFetch, nowMs: now });
-    assert.equal(summaryRefreshed.totalKeys, 5);
+    assert.equal(summaryRefreshed.totalKeys, 4);
     assert.equal(summaryRefreshed.activeKeys, 4);
   });
 
@@ -696,17 +702,23 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     assert.equal(summary.recentlyPrunedKeys[0]?.dopplerDeleted, true);
   });
 
-  it('keeps keys with 0 remaining credits marked exhausted across Doppler syncs and Sync Keys resets', async () => {
+  it('auto-prunes 0-credit keys from Doppler during syncFromDoppler while remembering funded keys as verified working (and honors autoPruneDead: false opt-out)', async () => {
     const env: Record<string, string | undefined> = {
       SCRAPECREATORS_API_KEY_1: 'sc_zero_credit_1111',
       SCRAPECREATORS_API_KEY_2: 'sc_funded_key_2222',
       DOPPLER_TOKEN: 'dp.st.dev.creditGuardToken',
     };
+    const deletedVars: string[] = [];
     const pool = new ScrapeCreatorsKeyPool(env);
 
     const mockFetch: typeof fetch = async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
+      const method = (init?.method || 'GET').toUpperCase();
       if (url.startsWith('https://api.doppler.com/')) {
+        if (method === 'DELETE') {
+          deletedVars.push(new URL(url).searchParams.get('name') || '');
+          return jsonResponse({ success: true }, 200);
+        }
         return jsonResponse(
           {
             SCRAPECREATORS_API_KEY_1: 'sc_zero_credit_1111',
@@ -732,12 +744,32 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     });
 
     assert.equal(syncRes.syncedFromDoppler, true);
-    assert.equal(syncRes.resetCount, 0);
-    assert.equal(syncRes.summary.totalKeys, 2);
+    assert.equal(syncRes.prunedDeadCount, 1);
+    assert.equal(syncRes.dopplerDeletedCount, 1);
+    assert.deepEqual(deletedVars, ['SCRAPECREATORS_API_KEY_1']);
+    assert.equal(syncRes.summary.totalKeys, 1);
     assert.equal(syncRes.summary.activeKeys, 1);
-    assert.equal(syncRes.summary.exhaustedKeys, 1);
-    assert.equal(syncRes.summary.keys[0]?.status, 'exhausted');
-    assert.equal(syncRes.summary.keys[1]?.status, 'active');
+    assert.equal(syncRes.summary.verifiedWorkingKeys, 1);
+    assert.equal(syncRes.summary.keys[0]?.maskedKey, '****2222');
+    assert.equal(syncRes.summary.keys[0]?.verifiedWorking, true);
+    assert.equal(syncRes.summary.keys[0]?.remainingCredits, 412);
+
+    // Verify opt-out autoPruneDead: false keeps 0-credit key as exhausted without deleting
+    const dryPool = new ScrapeCreatorsKeyPool({
+      SCRAPECREATORS_API_KEY_1: 'sc_zero_credit_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_funded_key_2222',
+      DOPPLER_TOKEN: 'dp.st.dev.creditGuardToken',
+    });
+    const dryRes = await dryPool.syncFromDoppler({
+      force: true,
+      resetExhausted: true,
+      autoPruneDead: false,
+      fetchImpl: mockFetch,
+    });
+    assert.equal(dryRes.summary.totalKeys, 2);
+    assert.equal(dryRes.summary.activeKeys, 1);
+    assert.equal(dryRes.summary.exhaustedKeys, 1);
+    assert.equal(deletedVars.length, 1, 'autoPruneDead: false must not call Doppler DELETE');
   });
 });
 
@@ -1444,9 +1476,11 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(recoveredSync.syncedFromDoppler, true);
     assert.equal(recoveredSync.error, null);
     assert.equal(recoveredSync.summary.dopplerSync.ok, true);
-    assert.equal(recoveredSync.summary.totalKeys, 3);
+    assert.equal(recoveredSync.summary.totalKeys, 2);
     assert.equal(recoveredSync.summary.activeKeys, 2);
-    assert.equal(recoveredSync.summary.exhaustedKeys, 1);
+    assert.equal(recoveredSync.summary.verifiedWorkingKeys, 2);
+    assert.equal(recoveredSync.summary.exhaustedKeys, 0);
+    assert.equal(recoveredSync.prunedDeadCount, 1);
   });
 });
 
@@ -1789,6 +1823,176 @@ describe('ScrapeCreatorsKeyPool — Exhaustive Rotation, Dry-Pool Auto-Sync & Au
     assert.equal(result.summary.keys[0]?.maskedKey, '****2222');
   });
 });
+
+describe('ScrapeCreatorsKeyPool — Permanent Hash-Only Memory, Broad Discovery & Auto-Delete Lifecycle', () => {
+  it('discovers broadened key names (MAX/EMAIL suffixes, singular SCRAPECREATOR, SC_API_KEY, JSON array) while still rejecting config vars', () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_MAX: 'sc_max_1111',
+      SCRAPECREATORS_API_KEY_EMAIL1: 'sc_email_2222',
+      SCRAPECREATOR_API_KEY_2: 'sc_singular_3333',
+      SC_API_KEY_1: 'sc_short_alias_4444',
+      SCRAPECREATORS_API_KEYS: '["sc_json_5555", "sc_json_6666"]',
+      // Config vars MUST remain excluded
+      SCRAPECREATORS_MAX_RETRIES: '5',
+      SCRAPECREATORS_RATE_LIMIT: '100',
+      SCRAPECREATORS_API_URL: 'https://api.scrapecreators.com',
+      SCRAPECREATORS_KEY_HEADER: 'x-api-key',
+      SCRAPECREATORS_KEY_TIMEOUT_MS: '35000',
+    };
+
+    const keys = discoverKeysFromEnv(env);
+    assert.deepEqual(
+      keys.map((k) => k.maskedKey).sort(),
+      ['****1111', '****2222', '****3333', '****4444', '****5555', '****6666']
+    );
+  });
+
+  it('permanently remembers working keys & dead keys across server restarts via SHA-256 hashes (zero raw secrets on disk) and deletes dead keys from Doppler', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-key-memory-'));
+    const memoryFilePath = path.join(tmpDir, 'key-memory.json');
+
+    const rawDeadKey = 'sc_dead_old_secret_1111';
+    const rawWorkingA = 'sc_working_funded_2222';
+    const rawWorkingB = 'sc_working_funded_3333';
+    const rawUnverified = 'sc_brand_new_unverified_4444';
+
+    try {
+      // === BOOT 1: Sync from Doppler with 1 dead key + 2 funded working keys ===
+      const deletedInDoppler: string[] = [];
+      const envBoot1: Record<string, string | undefined> = {
+        SCRAPECREATORS_API_KEY: rawDeadKey,
+        SCRAPECREATORS_API_KEY_2: rawWorkingA,
+        SCRAPECREATORS_API_KEY_3: rawWorkingB,
+        DOPPLER_TOKEN: 'dp.st.prd.persistTestToken',
+      };
+      const pool1 = new ScrapeCreatorsKeyPool(envBoot1, { memoryFilePath });
+
+      const bootSync = await pool1.syncFromDoppler({
+        force: true,
+        verifyCredits: true,
+        autoPruneDead: true,
+        fetchImpl: async (input, init) => {
+          const url = String(input);
+          const method = (init?.method || 'GET').toUpperCase();
+          if (url.startsWith('https://api.doppler.com/')) {
+            if (method === 'DELETE') {
+              deletedInDoppler.push(new URL(url).searchParams.get('name') || '');
+              return jsonResponse({ success: true }, 200);
+            }
+            return jsonResponse(
+              {
+                DOPPLER_PROJECT: 'youtumax',
+                DOPPLER_CONFIG: 'prd',
+                SCRAPECREATORS_API_KEY: rawDeadKey,
+                SCRAPECREATORS_API_KEY_2: rawWorkingA,
+                SCRAPECREATORS_API_KEY_3: rawWorkingB,
+              },
+              200
+            );
+          }
+          const key = new Headers(init?.headers).get('x-api-key');
+          if (key === rawDeadKey) {
+            return jsonResponse({ success: true, creditCount: 0 }, 200);
+          }
+          if (key === rawWorkingA) {
+            return jsonResponse({ success: true, creditCount: 2500 }, 200);
+          }
+          return jsonResponse({ success: true, creditCount: 4000 }, 200);
+        },
+      });
+
+      assert.equal(bootSync.prunedDeadCount, 1);
+      assert.equal(bootSync.dopplerDeletedCount, 1);
+      assert.deepEqual(deletedInDoppler, ['SCRAPECREATORS_API_KEY']);
+      assert.equal(bootSync.summary.activeKeys, 2);
+      assert.equal(bootSync.summary.verifiedWorkingKeys, 2);
+      assert.equal(bootSync.summary.dopplerSync.project, 'youtumax');
+      assert.equal(bootSync.summary.dopplerSync.config, 'prd');
+
+      // Rotate across both working keys cleanly
+      const rotatedKeys: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        const res = await pool1.fetch('/v1/instagram/reels/search?query=film', {
+          fetchImpl: async (_input, init) => {
+            rotatedKeys.push(new Headers(init?.headers).get('x-api-key') || '');
+            return jsonResponse({ items: [{ code: `r${i}` }] }, 200);
+          },
+        });
+        assert.equal(res.status, 200);
+      }
+      assert.deepEqual(rotatedKeys, [rawWorkingA, rawWorkingB, rawWorkingA, rawWorkingB]);
+
+      // Verify persisted memory file contains ZERO raw secrets (only SHA-256 hashes + masked tails)
+      const persistedRawText = fs.readFileSync(memoryFilePath, 'utf8');
+      assert.ok(!persistedRawText.includes(rawDeadKey), 'Dead raw key MUST NOT exist on disk');
+      assert.ok(!persistedRawText.includes(rawWorkingA), 'Working raw key A MUST NOT exist on disk');
+      assert.ok(!persistedRawText.includes(rawWorkingB), 'Working raw key B MUST NOT exist on disk');
+      assert.ok(persistedRawText.includes(hashScrapeCreatorsKey(rawWorkingA)));
+      assert.ok(persistedRawText.includes(hashScrapeCreatorsKey(rawWorkingB)));
+      assert.ok(persistedRawText.includes(hashScrapeCreatorsKey(rawDeadKey)));
+
+      // === BOOT 2 (Simulated Server Restart): Stale env still contains dead key + unverified key ahead of working keys ===
+      const envBoot2: Record<string, string | undefined> = {
+        SCRAPECREATORS_API_KEY: rawDeadKey, // stale dead key MUST stay permanently tombstoned!
+        SCRAPECREATORS_API_KEY_1: rawUnverified, // unverified key
+        SCRAPECREATORS_API_KEY_2: rawWorkingA, // remembered working
+        SCRAPECREATORS_API_KEY_3: rawWorkingB, // remembered working
+        DOPPLER_TOKEN: 'dp.st.prd.persistTestToken',
+      };
+      const pool2 = new ScrapeCreatorsKeyPool(envBoot2, { memoryFilePath });
+
+      const boot2Summary = pool2.getSummary();
+      assert.equal(boot2Summary.totalKeys, 3, 'Dead key must remain permanently skipped across restart');
+      assert.equal(boot2Summary.verifiedWorkingKeys, 2);
+      // Remembered working keys must be prioritized FIRST ahead of unverified keys
+      assert.deepEqual(
+        boot2Summary.keys.map((k) => [k.maskedKey, k.verifiedWorking, k.remainingCredits]),
+        [
+          ['****2222', true, 2500],
+          ['****3333', true, 4000],
+          ['****4444', false, null],
+        ]
+      );
+
+      // Now working key A suddenly hits 402 mid-flight -> evicted, permanently flipped to dead, deleted from Doppler,
+      // and request seamlessly succeeds on working key B!
+      const boot2Deleted: string[] = [];
+      const failoverRes = await pool2.fetch('/v1/instagram/user/reels?handle=director', {
+        fetchImpl: async (input, init) => {
+          const url = String(input);
+          if (url.startsWith('https://api.doppler.com/') && (init?.method || 'GET').toUpperCase() === 'DELETE') {
+            boot2Deleted.push(new URL(url).searchParams.get('name') || '');
+            return jsonResponse({ success: true }, 200);
+          }
+          const key = new Headers(init?.headers).get('x-api-key');
+          if (key === rawWorkingA) {
+            return jsonResponse({ message: 'Out of credits' }, 402);
+          }
+          return jsonResponse({ items: [{ code: 'KeyBSavedIt' }] }, 200);
+        },
+      });
+      await pool2.waitForPendingPrunes();
+      assert.equal(failoverRes.status, 200);
+      assert.deepEqual(boot2Deleted, ['SCRAPECREATORS_API_KEY_2']);
+
+      // === BOOT 3: Verify key A stays permanently dead across another restart even if env still had it ===
+      const pool3 = new ScrapeCreatorsKeyPool(
+        {
+          SCRAPECREATORS_API_KEY_2: rawWorkingA,
+          SCRAPECREATORS_API_KEY_3: rawWorkingB,
+        },
+        { memoryFilePath }
+      );
+      const boot3Summary = pool3.getSummary();
+      assert.equal(boot3Summary.totalKeys, 1);
+      assert.equal(boot3Summary.keys[0]?.maskedKey, '****3333');
+      assert.equal(boot3Summary.keys[0]?.verifiedWorking, true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
 
 
 

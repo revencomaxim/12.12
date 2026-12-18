@@ -86,9 +86,10 @@ const DOPPLER_SECRET_DELETE_BASE_URL =
 const DOPPLER_SECRETS_UPDATE_URL =
   'https://api.doppler.com/v3/configs/config/secrets';
 
-const ALLOWED_SCRAPECREATORS_MUTATION_VAR_REGEX = /^SCRAPE_?CREATORS.*KEY/i;
+const ALLOWED_SCRAPECREATORS_MUTATION_VAR_REGEX =
+  /^(?:[A-Z0-9_]*_)?SCRAPE_?CREATORS?(?:_[A-Z0-9_]+)?$|^(?:SCRAPE|SC)_API_KEYS?(?:_[A-Z0-9_]+)?$/i;
 
-const DISALLOWED_SCRAPECREATORS_MUTATION_TOKENS = new Set([
+const STRICT_DISALLOWED_SCRAPECREATORS_TOKENS = new Set([
   'URL',
   'URI',
   'ENDPOINT',
@@ -104,7 +105,6 @@ const DISALLOWED_SCRAPECREATORS_MUTATION_TOKENS = new Set([
   'DISABLE',
   'DEBUG',
   'VERBOSE',
-  'MODE',
   'LOG',
   'LOGS',
   'RETRIES',
@@ -119,6 +119,16 @@ const DISALLOWED_SCRAPECREATORS_MUTATION_TOKENS = new Set([
   'SECONDS',
   'PROXY',
   'MOCK',
+  'WEBHOOK',
+  'ORIGIN',
+  'DOMAIN',
+  'REGION',
+  'PATH',
+  'DIR',
+]);
+
+const AMBIGUOUS_CONFIG_SCRAPECREATORS_TOKENS = new Set([
+  'MODE',
   'DRY',
   'AGENT',
   'BUDGET',
@@ -136,24 +146,21 @@ const DISALLOWED_SCRAPECREATORS_MUTATION_TOKENS = new Set([
   'CONFIG',
   'ENVIRONMENT',
   'ENV',
-  'PATH',
-  'DIR',
   'COUNT',
   'MAX',
   'MIN',
   'QUOTA',
   'RATE',
   'CACHE',
-  'WEBHOOK',
-  'ORIGIN',
-  'DOMAIN',
-  'REGION',
 ]);
+
+const EXPLICIT_SECRET_KEY_TOKENS = new Set(['KEY', 'KEYS', 'TOKEN', 'TOKENS']);
 
 /**
  * HARD SECURITY ALLOWLIST for any automated Doppler mutation (DELETE or UPDATE).
- * Strictly permits ONLY secret names matching `/^SCRAPE_?CREATORS.*KEY/i` and rejects
- * any non-key config/metadata vars (`*_URL`, `*_HEADER`, `*_TIMEOUT`, etc.) or unrelated secrets.
+ * Strictly permits ONLY ScrapeCreators API key/token secret names (e.g. `SCRAPECREATORS_API_KEY*`,
+ * `SCRAPECREATOR_API_KEY*`, `SCRAPE_CREATORS_KEY*`, `SCRAPECREATORS_TOKEN*`, `SCRAPE_API_KEY*`,
+ * `SC_API_KEY*`, `SCRAPECREATORS_2`) and rejects all non-ScrapeCreators secrets and config vars.
  */
 export function isAllowedScrapeCreatorsVarName(varName: string): boolean {
   if (typeof varName !== 'string') return false;
@@ -165,8 +172,13 @@ export function isAllowedScrapeCreatorsVarName(varName: string): boolean {
   if (!ALLOWED_SCRAPECREATORS_MUTATION_VAR_REGEX.test(upper)) return false;
 
   const tokens = upper.split('_').filter(Boolean);
+  const hasExplicitKeyToken = tokens.some((token) => EXPLICIT_SECRET_KEY_TOKENS.has(token));
+
   for (const token of tokens) {
-    if (DISALLOWED_SCRAPECREATORS_MUTATION_TOKENS.has(token)) {
+    if (STRICT_DISALLOWED_SCRAPECREATORS_TOKENS.has(token)) {
+      return false;
+    }
+    if (!hasExplicitKeyToken && AMBIGUOUS_CONFIG_SCRAPECREATORS_TOKENS.has(token)) {
       return false;
     }
   }
@@ -540,6 +552,10 @@ export interface RefreshDopplerResult {
   updatedCount: number;
   prunedCount: number;
   error?: string | null;
+  dopplerProject?: string | null;
+  dopplerConfig?: string | null;
+  totalDopplerSecretCount?: number;
+  unmatchedScrapeVarNames?: string[];
 }
 
 /**
@@ -628,8 +644,20 @@ export async function refreshDopplerSecrets(
       };
     }
 
+    const parsedRecord = parsed as Record<string, unknown>;
+    const dopplerProject =
+      typeof parsedRecord.DOPPLER_PROJECT === 'string' && parsedRecord.DOPPLER_PROJECT.trim()
+        ? stripOuterQuotes(parsedRecord.DOPPLER_PROJECT)
+        : null;
+    const dopplerConfig =
+      typeof parsedRecord.DOPPLER_CONFIG === 'string' && parsedRecord.DOPPLER_CONFIG.trim()
+        ? stripOuterQuotes(parsedRecord.DOPPLER_CONFIG)
+        : null;
+
     const secrets: Record<string, string> = {};
-    for (const [key, rawValue] of Object.entries(parsed as Record<string, unknown>)) {
+    const unmatchedScrapeVarNames: string[] = [];
+    let totalDopplerSecretCount = 0;
+    for (const [key, rawValue] of Object.entries(parsedRecord)) {
       if (!key || DOPPLER_METADATA_KEYS.has(key)) continue;
       if (
         typeof rawValue !== 'string' &&
@@ -640,11 +668,14 @@ export async function refreshDopplerSecrets(
       }
       const value = stripOuterQuotes(String(rawValue));
       if (!value || isPlaceholderEnvValue(value)) continue;
+      totalDopplerSecretCount += 1;
       if (useDefaultEnv) {
         latestDopplerSecrets.set(key, value);
       }
       if (!options?.keyFilter || options.keyFilter(key)) {
         secrets[key] = value;
+      } else if (/SCRAPE|CREATOR/i.test(key)) {
+        unmatchedScrapeVarNames.push(key);
       }
     }
 
@@ -684,6 +715,10 @@ export async function refreshDopplerSecrets(
       updatedCount,
       prunedCount,
       error: null,
+      dopplerProject,
+      dopplerConfig,
+      totalDopplerSecretCount,
+      ...(unmatchedScrapeVarNames.length > 0 ? { unmatchedScrapeVarNames } : {}),
     };
   } catch (err) {
     const safeMsg = redactSecretSubstrings(
