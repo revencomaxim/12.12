@@ -580,3 +580,39 @@ test('flushPendingRadarMarkSeen restores pending shortcodes on transient network
   // Still queued for retry on next 4s tick or tab-leave!
   assert.equal(getPendingRadarMarkSeenCount(key), 1);
 });
+
+test('resumeRadarSessionQueue evicts cross-filter/cross-session extraViewedIds case-insensitively', () => {
+  clearRadarSessionQueueForTests();
+  const key = buildRadarQueueKey({
+    userId: 'user-cross-seen',
+    profileId: 'prof-1',
+    scope: 'my_niche',
+    minViews: 100_000,
+    videoFormat: 'talking_head',
+    sortOrder: 'fresh_mix',
+    searchQuery: '',
+  });
+
+  const items = [
+    makeReel(1, { shortcode: 'AbCdEf_001' }),
+    makeReel(2, { shortcode: 'XyZwVu_002' }),
+    makeReel(3, { shortcode: 'MnOpQr_003' }),
+  ];
+  setRadarSessionQueueItems(key, items, { hasMore: true, nextPage: 2 });
+
+  // Lowercase IDs from client seen history (readClientSeenVideoIds) evict mixed-case cached shortcodes
+  const firstResume = resumeRadarSessionQueue(key, Date.now(), ['abcdef_001', 'xyzwvu_002']);
+  assert.ok(firstResume);
+  assert.equal(firstResume.evictedCount, 2);
+  assert.deepEqual(
+    firstResume.remainingItems.map((r) => r.shortcode),
+    ['MnOpQr_003']
+  );
+
+  // When the final remaining card is also seen elsewhere, remainingItems becomes [] and evictedCount is 1
+  const secondResume = resumeRadarSessionQueue(key, Date.now(), ['mnopqr_003']);
+  assert.ok(secondResume);
+  assert.equal(secondResume.evictedCount, 1);
+  assert.equal(secondResume.remainingItems.length, 0);
+});
+

@@ -1,5 +1,6 @@
 import type { GlobalReelItem } from '../../types/reelsFeed';
 import { aiFetch } from '../../utils/aiClientUtils';
+import { toCanonicalVideoIdKey } from '../../utils/videoRadarSeenHistory';
 
 export const RADAR_SESSION_QUEUE_STORAGE_KEY = 'youtumax:radar_session_queue:v1';
 export const RADAR_SESSION_QUEUE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -292,12 +293,13 @@ export function markRadarShortcodeViewed(
 
 /**
  * Smart Resume on tab return:
- * Evicts any viewed shortcodes from the queue so unseen preloaded videos render in 0ms
- * with zero re-shown cards and zero wasted fetches.
+ * Evicts any viewed shortcodes (both queue-local and cross-filter/cross-session `extraViewedIds`)
+ * from the queue so unseen preloaded videos render in 0ms with zero re-shown cards and zero wasted fetches.
  */
 export function resumeRadarSessionQueue(
   queueKey: string,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  extraViewedIds?: Iterable<unknown>
 ): {
   remainingItems: GlobalReelItem[];
   evictedCount: number;
@@ -308,10 +310,31 @@ export function resumeRadarSessionQueue(
   const entry = getRadarSessionQueueEntry(queueKey, nowMs);
   if (!entry || entry.items.length === 0) return null;
 
+  const extraCanonicalSet = new Set<string>();
+  if (extraViewedIds) {
+    for (const raw of extraViewedIds) {
+      const canonical = toCanonicalVideoIdKey(raw);
+      if (canonical) extraCanonicalSet.add(canonical);
+    }
+  }
+
+  const viewedCanonicalSet = new Set<string>();
+  for (const code of entry.viewedShortcodes) {
+    const canonical = toCanonicalVideoIdKey(code);
+    if (canonical) viewedCanonicalSet.add(canonical);
+  }
+
   const beforeCount = entry.items.length;
   const remainingItems = entry.items.filter((item) => {
     const code = normalizeShortcode(item?.shortcode);
-    return Boolean(code) && !entry.viewedShortcodes.has(code);
+    if (!code) return false;
+    if (entry.viewedShortcodes.has(code)) return false;
+    const canonical = toCanonicalVideoIdKey(code);
+    if (canonical && (viewedCanonicalSet.has(canonical) || extraCanonicalSet.has(canonical))) {
+      entry.viewedShortcodes.add(code);
+      return false;
+    }
+    return true;
   });
   const evictedCount = Math.max(0, beforeCount - remainingItems.length);
   if (evictedCount > 0) {

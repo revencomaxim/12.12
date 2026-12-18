@@ -446,3 +446,153 @@ test('6. Prefixed guest:<uuid> sessions strictly remain warm-DB-only with zero l
   assert.equal(res.reels.length, 0);
 });
 
+test('7. Sparse strict-filtered feed (100K+ & Talking Head) auto-scouts fresh matching videos with 90s cooldown and strict filter enforcement', async () => {
+  // Warm DB only has 1 matching 100K+ talking_head reel
+  const warmRows = [
+    makeReel(1, {
+      shortcode: 'WARM_TH_100K',
+      views: 250_000,
+      video_format: 'talking_head',
+      creator_handle: 'warm_creator_1',
+    }),
+  ];
+  const mock = createRangeAwareMockSupabase(warmRows);
+
+  let coldCalls = 0;
+  let lastColdOpts: { freshPull?: boolean; lowPool?: boolean } | null = null;
+  const runColdScoutImpl = async (args: { freshPull?: boolean; lowPool?: boolean }) => {
+    coldCalls += 1;
+    lastColdOpts = args;
+    return {
+      savedReels: [
+        // Matches both 100K+ and talking_head -> MUST be included
+        makeReel(101, {
+          shortcode: 'FRESH_TH_180K',
+          views: 180_000,
+          video_format: 'talking_head',
+          creator_handle: 'fresh_creator_1',
+        }),
+        makeReel(102, {
+          shortcode: 'FRESH_TH_420K',
+          views: 420_000,
+          video_format: 'talking_head',
+          creator_handle: 'fresh_creator_2',
+        }),
+        // Fails minViews (only 40K) -> MUST be rejected strictly
+        makeReel(103, {
+          shortcode: 'LEAK_LOW_VIEWS',
+          views: 40_000,
+          video_format: 'talking_head',
+          creator_handle: 'low_view_creator',
+        }),
+        // Fails videoFormat (b_roll instead of talking_head) -> MUST be rejected strictly
+        makeReel(104, {
+          shortcode: 'LEAK_WRONG_FORMAT',
+          views: 500_000,
+          video_format: 'b_roll',
+          creator_handle: 'wrong_format_creator',
+        }),
+      ],
+      creatorMatchSavedCount: 2,
+      openDiscoverySavedCount: 2,
+      adjacentCraftSavedCount: 0,
+      filteredOffLanguageCount: 0,
+      filteredMemeSpamCount: 0,
+      filteredLowCraftCount: 0,
+      queriesUsed: ['filmmaking talking head'],
+      parallelCalls: 2,
+      apiCallsMade: 2,
+      keysExhausted: false,
+      rateLimited: false,
+      durationMs: 45,
+    };
+  };
+
+  // 1) Authenticated user with 100K+ + Talking Head and only 1 warm DB match -> triggers fresh cold wave
+  const firstRes = await serveVideoRadarV2Feed(
+    {
+      userId: 'auth-filter-user',
+      profileId: 'default',
+      primaryNiche: 'Cinematic Filmmaking & Visual Storytelling',
+      targetLanguage: 'English',
+      scope: 'my_niche',
+      formatFilter: 'talking_head',
+      minViews: 100_000,
+      batchSize: 12,
+      deferSeenTracking: true,
+    },
+    {
+      supabase: mock.supabase,
+      skipR2Mirror: true,
+      skipFormatBackfill: true,
+      skipNicheBackfill: true,
+      runColdScoutImpl: runColdScoutImpl as never,
+      triggerBackgroundScoutImpl: () => ({ triggered: false, inFlight: false, onCooldown: true, promise: null }),
+    }
+  );
+
+  assert.equal(coldCalls, 1, 'Expected 1 automatic cold wave for sparse strict-filtered feed');
+  const capturedCold = lastColdOpts as { freshPull?: boolean; lowPool?: boolean } | null;
+  assert.equal(capturedCold?.freshPull, true);
+  assert.equal(capturedCold?.lowPool, true);
+
+  const returnedCodes = firstRes.reels.map((r) => r.shortcode);
+  assert.ok(returnedCodes.includes('WARM_TH_100K'));
+  assert.ok(returnedCodes.includes('FRESH_TH_180K'));
+  assert.ok(returnedCodes.includes('FRESH_TH_420K'));
+  assert.ok(!returnedCodes.includes('LEAK_LOW_VIEWS'), 'Strict minViews=100000 must never be relaxed');
+  assert.ok(!returnedCodes.includes('LEAK_WRONG_FORMAT'), 'Strict formatFilter=talking_head must never be relaxed');
+  assert.ok(firstRes.reels.every((r) => (r.views ?? 0) >= 100_000 && r.video_format === 'talking_head'));
+
+  // 2) Immediate repeat request for same filter tuple respects 90s cooldown -> 0 extra ScrapeCreators calls
+  await serveVideoRadarV2Feed(
+    {
+      userId: 'auth-filter-user',
+      profileId: 'default',
+      primaryNiche: 'Cinematic Filmmaking & Visual Storytelling',
+      targetLanguage: 'English',
+      scope: 'my_niche',
+      formatFilter: 'talking_head',
+      minViews: 100_000,
+      batchSize: 12,
+      deferSeenTracking: true,
+    },
+    {
+      supabase: mock.supabase,
+      skipR2Mirror: true,
+      skipFormatBackfill: true,
+      skipNicheBackfill: true,
+      runColdScoutImpl: runColdScoutImpl as never,
+      triggerBackgroundScoutImpl: () => ({ triggered: false, inFlight: false, onCooldown: true, promise: null }),
+    }
+  );
+  assert.equal(coldCalls, 1, 'Repeat filtered call inside 90s cooldown must NOT burn ScrapeCreators credits');
+
+  // 3) Guest user with same sparse strict filter -> NEVER triggers live cold scout even after cache clear
+  clearRadarFeedRankerCachesForTests();
+  const guestRes = await serveVideoRadarV2Feed(
+    {
+      userId: 'guest:filter-zero-burn',
+      profileId: 'default',
+      primaryNiche: 'Cinematic Filmmaking & Visual Storytelling',
+      targetLanguage: 'English',
+      scope: 'my_niche',
+      formatFilter: 'talking_head',
+      minViews: 100_000,
+      batchSize: 12,
+    },
+    {
+      supabase: mock.supabase,
+      skipR2Mirror: true,
+      skipFormatBackfill: true,
+      skipNicheBackfill: true,
+      runColdScoutImpl: runColdScoutImpl as never,
+      triggerBackgroundScoutImpl: () => ({ triggered: false, inFlight: false, onCooldown: true, promise: null }),
+    }
+  );
+  assert.equal(coldCalls, 1, 'Guest user must NEVER trigger live ScrapeCreators cold wave');
+  assert.equal(guestRes.reels.length, 1);
+  assert.equal(guestRes.reels[0].shortcode, 'WARM_TH_100K');
+});
+
+

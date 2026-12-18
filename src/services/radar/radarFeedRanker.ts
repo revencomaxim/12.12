@@ -153,6 +153,8 @@ const IN_FLIGHT_USER_LOCK_MAX = 1_000;
 const IN_FLIGHT_LOCK_TTL_MS = 45_000;
 const RECENT_CREATORS_MAX_USERS = 2_000;
 const RECENT_CREATORS_WINDOW = 16;
+const FILTERED_COLD_WAVE_COOLDOWN_MS = 90_000;
+const FILTERED_COLD_WAVE_MAX_ENTRIES = 500;
 
 interface TimedFeedLockEntry {
   promise: Promise<VideoRadarV2FeedResult>;
@@ -162,10 +164,12 @@ interface TimedFeedLockEntry {
 // Guards ONLY explicit live ScrapeCreators fresh-pull scrapes (never blocks fast Supabase DB reads)
 const inFlightFeedByUserLock = new Map<string, TimedFeedLockEntry>();
 const recentCreatorsByUserScope = new Map<string, string[]>();
+const filteredColdWaveCooldownByKey = new Map<string, number>();
 
 export function clearRadarFeedRankerCachesForTests(): void {
   inFlightFeedByUserLock.clear();
   recentCreatorsByUserScope.clear();
+  filteredColdWaveCooldownByKey.clear();
   leanSelectDisabledForMissingCol = false;
 }
 
@@ -1685,12 +1689,13 @@ async function executeServeVideoRadarV2Feed(
       }
     }
 
-    // If Attempt 1 (`niche_clusters`) yielded < batchSize unseen reels while rows existed,
-    // also union canonical `verified_niche` rows (recovers unseen verified reels missing compound slugs).
+    // If Attempt 1 (`niche_clusters`) yielded < batchSize unseen reels (including sparse strict-filter
+    // queries like 100K+ Talking Head), also union canonical `verified_niche` rows so valid verified
+    // reels missing compound slugs are always recovered from warm DB before any live scrape.
     if (
       unseenCandidates.length < batchSize &&
       dbQueryResult.sourceAttempt === 'niche_clusters' &&
-      dbQueryResult.rawRowCount >= V2_DB_FETCH_LIMIT
+      (!params.manualTrigger || dbQueryResult.rawRowCount > 0)
     ) {
       const verifiedSlice = await queryIndexedRadarCandidates({
         supabase,
@@ -1748,10 +1753,11 @@ async function executeServeVideoRadarV2Feed(
       !/^guest[:_-]/i.test(userId)
   );
 
-  // Step 2a: If warm DB is empty (0 unseen reels) AND a background scout for this exact cluster is
+  // Step 2a: If warm DB is empty or sparse (< 4 unseen reels) AND a background scout for this exact cluster is
   // ALREADY in-flight, piggyback on that existing promise (zero extra ScrapeCreators spend!) before
-  // spawning a separate cold scout or returning an empty response.
-  if (isAuthenticatedUser && unseenCandidates.length === 0 && !deps?.runColdScoutImpl) {
+  // spawning a separate cold scout or returning a sparse/empty response.
+  const piggybackTargetUnseen = Math.min(batchSize, 4);
+  if (isAuthenticatedUser && unseenCandidates.length < piggybackTargetUnseen && !deps?.runColdScoutImpl) {
     const piggybackStart = performance.now();
     const inFlightWait = await awaitInFlightRadarScoutForCluster({
       plan,
@@ -1809,7 +1815,23 @@ async function executeServeVideoRadarV2Feed(
     }
   }
 
+  const hasKeywordFilter = Boolean(params.keyword && params.keyword.trim());
   const coldWaveMinCreators = Math.min(V2_COLD_START_MIN_POOL, batchSize);
+  const filteredColdWaveMinCreators = Math.min(4, batchSize);
+  const filteredColdWaveKey = `${plan.dnaSignature}:${params.scope}:${params.formatFilter}:${params.minViews}:${params.postedWithinDays || 0}`;
+  const lastFilteredColdWaveAt = touchBoundedMapEntry(
+    filteredColdWaveCooldownByKey,
+    filteredColdWaveKey
+  );
+  const nowForColdCooldown = Date.now();
+  const filteredColdWaveAllowed =
+    !lastFilteredColdWaveAt ||
+    nowForColdCooldown - lastFilteredColdWaveAt >= FILTERED_COLD_WAVE_COOLDOWN_MS;
+  const needsFilteredColdWave =
+    hasStrictFilter &&
+    !hasKeywordFilter &&
+    effectiveUniqueCreatorsBeforeCold < filteredColdWaveMinCreators &&
+    filteredColdWaveAllowed;
   const needsManualFreshScout =
     isAuthenticatedUser &&
     Boolean(params.manualTrigger || params.forceFresh) &&
@@ -1820,9 +1842,18 @@ async function executeServeVideoRadarV2Feed(
     (params.freshPull ||
       Boolean(params.forceFresh) ||
       needsManualFreshScout ||
+      needsFilteredColdWave ||
       (!hasStrictFilter && effectiveUniqueCreatorsBeforeCold < coldWaveMinCreators));
   let manualFreshScoutRan = false;
   if (needsColdWave) {
+    if (needsFilteredColdWave) {
+      setBoundedMapEntry(
+        filteredColdWaveCooldownByKey,
+        filteredColdWaveKey,
+        nowForColdCooldown,
+        FILTERED_COLD_WAVE_MAX_ENTRIES
+      );
+    }
     manualFreshScoutRan = Boolean(params.manualTrigger || params.freshPull || params.forceFresh);
     coldStartSeeding =
       !params.freshPull &&
@@ -1835,10 +1866,15 @@ async function executeServeVideoRadarV2Feed(
       plan,
       scope: params.scope,
       formatFilter: params.formatFilter,
-      freshPull: params.freshPull || Boolean(params.forceFresh) || needsManualFreshScout,
+      freshPull:
+        params.freshPull ||
+        Boolean(params.forceFresh) ||
+        needsManualFreshScout ||
+        needsFilteredColdWave,
       manualTrigger: Boolean(params.manualTrigger || params.forceFresh),
       lowPool:
         needsManualFreshScout ||
+        needsFilteredColdWave ||
         effectiveUniqueCreatorsBeforeCold < V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD,
       mode: 'cold_wave',
       requestedPage: currentPage,
