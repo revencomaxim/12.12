@@ -40,11 +40,12 @@ import {
   SceneDockGroupId,
   toggleDockGroup,
 } from '../utils/studioDockUtils';
+import { lazyWithRetry } from '../utils/chunkLoadRecovery';
 import {
   resolveFullscreenShortcutAction,
   resolveWorkspaceFullscreenClasses,
 } from '../utils/viewportUtils';
-const GymMonochrome3DMap = React.lazy(() =>
+const GymMonochrome3DMap = lazyWithRetry(() =>
   import('./GymMonochrome3DMap').then((mod) => ({ default: mod.GymMonochrome3DMap }))
 );
 import { StudioBottomDock, StudioDockItem } from './StudioBottomDock';

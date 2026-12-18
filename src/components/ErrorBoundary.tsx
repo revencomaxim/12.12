@@ -1,8 +1,10 @@
 import React from 'react';
+import { attemptGuardedChunkReload, isChunkLoadError } from '../utils/chunkLoadRecovery';
 
 interface ErrorBoundaryState {
   hasError: boolean;
   message: string;
+  isChunkError: boolean;
 }
 
 interface ErrorBoundaryProps {
@@ -12,22 +14,30 @@ interface ErrorBoundaryProps {
 export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, message: '', isChunkError: false };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
       message: error?.message || 'An unexpected error occurred in the studio.',
+      isChunkError: isChunkLoadError(error),
     };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     console.error('Studio ErrorBoundary caught error:', error, info.componentStack);
+    if (isChunkLoadError(error)) {
+      attemptGuardedChunkReload('root-error-boundary');
+    }
   }
 
   handleRetry = () => {
-    this.setState({ hasError: false, message: '' });
+    if (this.state.isChunkError) {
+      window.location.reload();
+      return;
+    }
+    this.setState({ hasError: false, message: '', isChunkError: false });
   };
 
   render() {
@@ -39,8 +49,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               Studio Recovery Needed
             </h1>
             <p className="text-sm text-[#A2B3BC] leading-relaxed">
-              Something interrupted the workspace. Your saved drafts remain safe—try recovering
-              this view first without losing your session.
+              {this.state.isChunkError
+                ? 'A newer version of YouTuMax was deployed or a module failed to load. Reload to fetch the latest studio files.'
+                : 'Something interrupted the workspace. Your saved drafts remain safe—try recovering this view first without losing your session.'}
             </p>
             <div className="p-3 bg-[#090F13] border border-[#1E2E37] rounded text-xs font-mono text-[#FCA5A5] break-words max-h-40 overflow-y-auto">
               {this.state.message}
@@ -51,15 +62,17 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                 onClick={this.handleRetry}
                 className="px-4 py-2 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer transition-colors"
               >
-                Retry Workspace
+                {this.state.isChunkError ? 'Reload App' : 'Retry Workspace'}
               </button>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="px-4 py-2 text-sm font-medium text-[#D4D4D8] bg-[#13181E] hover:bg-[#1A242C] border border-[#24353F] rounded-md cursor-pointer transition-colors"
-              >
-                Reload Studio
-              </button>
+              {!this.state.isChunkError && (
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="px-4 py-2 text-sm font-medium text-[#D4D4D8] bg-[#13181E] hover:bg-[#1A242C] border border-[#24353F] rounded-md cursor-pointer transition-colors"
+                >
+                  Reload Studio
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -79,7 +92,8 @@ interface SectionErrorBoundaryProps {
 /**
  * Non-reloading section-level ErrorBoundary for workspace views.
  * Isolates rendering or third-party media payload errors inside a single section
- * and provides an instant "Retry Section" action without reloading the page.
+ * and provides an instant "Retry Section" action without reloading the page
+ * (or "Reload App" when a stale deploy chunk fails to load).
  */
 export class SectionErrorBoundary extends React.Component<
   SectionErrorBoundaryProps,
@@ -87,13 +101,14 @@ export class SectionErrorBoundary extends React.Component<
 > {
   constructor(props: SectionErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, message: '', isChunkError: false };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
       message: error?.message || 'This section encountered an unexpected rendering error.',
+      isChunkError: isChunkLoadError(error),
     };
   }
 
@@ -103,16 +118,23 @@ export class SectionErrorBoundary extends React.Component<
       error,
       info.componentStack
     );
+    if (isChunkLoadError(error)) {
+      attemptGuardedChunkReload('error-boundary');
+    }
   }
 
   componentDidUpdate(prevProps: SectionErrorBoundaryProps): void {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false, message: '' });
+      this.setState({ hasError: false, message: '', isChunkError: false });
     }
   }
 
   handleRetrySection = () => {
-    this.setState({ hasError: false, message: '' });
+    if (this.state.isChunkError) {
+      window.location.reload();
+      return;
+    }
+    this.setState({ hasError: false, message: '', isChunkError: false });
   };
 
   render() {
@@ -129,7 +151,9 @@ export class SectionErrorBoundary extends React.Component<
                 {this.props.sectionName} hit a temporary snag
               </h2>
               <p className="text-xs text-[#A1A1AA] leading-relaxed">
-                Your session, drafts, and other workspace tabs are completely unaffected.
+                {this.state.isChunkError
+                  ? 'A newer studio update was deployed or a view chunk could not be fetched. Reload the app to load the latest files.'
+                  : 'Your session, drafts, and other workspace tabs are completely unaffected.'}
               </p>
             </div>
             {this.state.message && (
@@ -139,10 +163,11 @@ export class SectionErrorBoundary extends React.Component<
             )}
             <button
               type="button"
+              data-testid="section-error-action-btn"
               onClick={this.handleRetrySection}
               className="inline-flex items-center justify-center min-h-[38px] px-4 rounded-lg bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold cursor-pointer transition-colors"
             >
-              Retry Section
+              {this.state.isChunkError ? 'Reload App' : 'Retry Section'}
             </button>
           </div>
         </div>

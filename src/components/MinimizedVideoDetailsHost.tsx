@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { lazyWithRetry } from '../utils/chunkLoadRecovery';
 import { createPortal } from 'react-dom';
 import { ArrowUp, X } from 'lucide-react';
 import {
@@ -10,7 +11,7 @@ import {
 import { getSafeR2MediaUrl, getSafeStreamProxyUrl } from '../types/reelsFeed';
 import { getProxiedImageUrl } from '../utils/mediaProxy';
 
-const ReelNativePlayerModal = lazy(() =>
+const ReelNativePlayerModal = lazyWithRetry(() =>
   import('./ReelNativePlayerModal').then((m) => ({ default: m.ReelNativePlayerModal }))
 );
 

@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithRetry } from '../utils/chunkLoadRecovery';
 import { ensureDesignStudioFontsLoaded } from '../utils/onDemandFonts';
 import { ensureDisplayFontsLoaded } from '../utils/fontLoader';
 import { aiFetch, getActiveRoutingProfileId } from '../utils/aiClientUtils';
@@ -80,7 +81,7 @@ import {
 import { CarouselSlideFlowReorder } from './CarouselSlideFlowReorder';
 import type { CarouselFavoriteKind, CarouselFavorites } from '../utils/carouselFavoritesUtils';
 
-const PhotoCarouselDesigner = lazy(() =>
+const PhotoCarouselDesigner = lazyWithRetry(() =>
   import('./PhotoCarouselDesigner').then((m) => ({ default: m.PhotoCarouselDesigner }))
 );
 

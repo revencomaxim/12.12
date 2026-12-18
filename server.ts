@@ -116,6 +116,7 @@ import {
   initScrapeCreatorsPoolOnBoot,
   stopScrapeCreatorsBackgroundSync,
 } from './server/scrapeCreatorsPool.ts';
+import { createProductionStaticRouter } from './server/staticAssets.ts';
 import { createBoardItemsRouter } from './src/routes/boardItemsRoutes.ts';
 import { createNotesUploadRouter } from './src/routes/notesUploadRoutes.ts';
 import { createTimelineItemsRouter } from './src/routes/timelineItemsRoutes.ts';
@@ -21038,39 +21039,7 @@ export class ErrorOverlay {}
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    const setNoCacheHtmlHeaders = (res: express.Response) => {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
-    };
-    app.use('/api', (req, res) => {
-      return res.status(404).json({
-        error: 'API_NOT_FOUND',
-        path: req.originalUrl,
-      });
-    });
-    app.use(
-      express.static(distPath, {
-        setHeaders: (res, filePath) => {
-          const normalized = filePath.replace(/\\/g, '/');
-          if (normalized.endsWith('/index.html') || path.basename(normalized) === 'index.html') {
-            setNoCacheHtmlHeaders(res);
-          } else if (normalized.includes('/assets/')) {
-            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-          }
-        },
-      })
-    );
-    app.get('*', (req, res) => {
-      if (req.path === '/api' || req.path.startsWith('/api/')) {
-        return res.status(404).json({
-          error: 'API_NOT_FOUND',
-          path: req.originalUrl,
-        });
-      }
-      setNoCacheHtmlHeaders(res);
-      return res.sendFile(path.join(distPath, 'index.html'));
-    });
+    app.use(createProductionStaticRouter(distPath));
   }
 
   liveWss.on('connection', async (clientWs, request) => {

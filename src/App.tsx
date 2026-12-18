@@ -1,5 +1,6 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AuthUser as User } from './types/auth';
+import { lazyWithRetry } from './utils/chunkLoadRecovery';
 import { MotionConfig } from 'motion/react';
 import {
   ArrowRight,
@@ -535,127 +536,127 @@ import type { UpdatedBrainPreferencesPayload } from './constants/brainPreference
 import type { PendingBoardImportRequest } from './components/BoardImportModal';
 import type { QuickPickSubjectChip } from './components/VaultHookBankView';
 
-// Lazy-loaded heavy views & modals to keep initial entry bundle fast
-const LandingPage = lazy(() =>
+// Lazy-loaded heavy views & modals to keep initial entry bundle fast (with stale-chunk recovery)
+const LandingPage = lazyWithRetry(() =>
   import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage }))
 );
-const OnboardingExperience = lazy(() =>
+const OnboardingExperience = lazyWithRetry(() =>
   import('./components/OnboardingExperience').then((m) => ({ default: m.OnboardingExperience }))
 );
-const InteractiveStudioTour = lazy(() =>
+const InteractiveStudioTour = lazyWithRetry(() =>
   import('./components/InteractiveStudioTour').then((m) => ({ default: m.InteractiveStudioTour }))
 );
-const HomeDashboardView = lazy(() =>
+const HomeDashboardView = lazyWithRetry(() =>
   import('./components/HomeDashboardView').then((m) => ({ default: m.HomeDashboardView }))
 );
-const ReelsResearchFeedView = lazy(() =>
+const ReelsResearchFeedView = lazyWithRetry(() =>
   import('./components/ReelsResearchFeedView').then((m) => ({ default: m.ReelsResearchFeedView }))
 );
-const ScriptStudioView = lazy(() =>
+const ScriptStudioView = lazyWithRetry(() =>
   import('./components/ScriptStudioView').then((m) => ({ default: m.ScriptStudioView }))
 );
-const StoryboardStudioView = lazy(() =>
+const StoryboardStudioView = lazyWithRetry(() =>
   import('./components/StoryboardStudioView').then((m) => ({ default: m.StoryboardStudioView }))
 );
-const VideoAnalyzerView = lazy(() =>
+const VideoAnalyzerView = lazyWithRetry(() =>
   import('./components/VideoAnalyzerView').then((m) => ({ default: m.VideoAnalyzerView }))
 );
-const CarouselStudioView = lazy(() =>
+const CarouselStudioView = lazyWithRetry(() =>
   import('./components/CarouselStudioView').then((m) => ({ default: m.CarouselStudioView }))
 );
-const VisualStoryStudioView = lazy(() =>
+const VisualStoryStudioView = lazyWithRetry(() =>
   import('./components/visual-studio/VisualStoryStudioView').then((m) => ({
     default: m.VisualStoryStudioView,
   }))
 );
-const AiBoardWorkspaceView = lazy(() =>
+const AiBoardWorkspaceView = lazyWithRetry(() =>
   import('./components/AiBoardWorkspaceView').then((m) => ({ default: m.AiBoardWorkspaceView }))
 );
-const AiBoardContentStudioView = lazy(() =>
+const AiBoardContentStudioView = lazyWithRetry(() =>
   import('./components/AiBoardContentStudioView').then((m) => ({ default: m.AiBoardContentStudioView }))
 );
-const AiBoardCopilotDrawer = lazy(() =>
+const AiBoardCopilotDrawer = lazyWithRetry(() =>
   import('./components/AiBoardCopilotDrawer').then((m) => ({ default: m.AiBoardCopilotDrawer }))
 );
-const SoundLabView = lazy(() =>
+const SoundLabView = lazyWithRetry(() =>
   import('./components/SoundLabView').then((m) => ({ default: m.SoundLabView }))
 );
-const SoundsLibraryView = lazy(() =>
+const SoundsLibraryView = lazyWithRetry(() =>
   import('./components/SoundsLibraryView').then((m) => ({ default: m.SoundsLibraryView }))
 );
-const SfxVaultView = lazy(() =>
+const SfxVaultView = lazyWithRetry(() =>
   import('./components/SfxVaultView').then((m) => ({ default: m.SfxVaultView }))
 );
-const BrainstormView = lazy(() =>
+const BrainstormView = lazyWithRetry(() =>
   import('./components/BrainstormView').then((m) => ({ default: m.BrainstormView }))
 );
-const IdeaNotesView = lazy(() =>
+const IdeaNotesView = lazyWithRetry(() =>
   import('./components/IdeaNotesView').then((m) => ({ default: m.IdeaNotesView }))
 );
-const SavedVaultHooksView = lazy(() =>
+const SavedVaultHooksView = lazyWithRetry(() =>
   import('./components/SavedVaultHooksView').then((m) => ({ default: m.SavedVaultHooksView }))
 );
-const VaultHookBankView = lazy(() =>
+const VaultHookBankView = lazyWithRetry(() =>
   import('./components/VaultHookBankView').then((m) => ({ default: m.VaultHookBankView }))
 );
-const ReferenceVaultView = lazy(() =>
+const ReferenceVaultView = lazyWithRetry(() =>
   import('./components/ReferenceVaultView').then((m) => ({ default: m.ReferenceVaultView }))
 );
-const GoogleDocsView = lazy(() =>
+const GoogleDocsView = lazyWithRetry(() =>
   import('./components/GoogleDocsView').then((m) => ({ default: m.GoogleDocsView }))
 );
-const ChannelPerformanceView = lazy(() =>
+const ChannelPerformanceView = lazyWithRetry(() =>
   import('./components/ChannelPerformanceView').then((m) => ({ default: m.ChannelPerformanceView }))
 );
-const ScheduleFocusView = lazy(() =>
+const ScheduleFocusView = lazyWithRetry(() =>
   import('./components/ScheduleFocusView').then((m) => ({ default: m.ScheduleFocusView }))
 );
-const ProfileVoiceDnaView = lazy(() =>
+const ProfileVoiceDnaView = lazyWithRetry(() =>
   import('./components/ProfileVoiceDnaView').then((m) => ({ default: m.ProfileVoiceDnaView }))
 );
-const SystemStatusView = lazy(() =>
+const SystemStatusView = lazyWithRetry(() =>
   import('./components/SystemStatusView').then((m) => ({ default: m.SystemStatusView }))
 );
-const WorkspacePlanUsageView = lazy(() =>
+const WorkspacePlanUsageView = lazyWithRetry(() =>
   import('./components/WorkspacePlanUsageView').then((m) => ({ default: m.WorkspacePlanUsageView }))
 );
-const InstagramDmInboxView = lazy(() =>
+const InstagramDmInboxView = lazyWithRetry(() =>
   import('./components/InstagramDmInboxView').then((m) => ({ default: m.InstagramDmInboxView }))
 );
-const PipelineBoardSection = lazy(() =>
+const PipelineBoardSection = lazyWithRetry(() =>
   import('./components/PipelineBoardSection').then((m) => ({ default: m.PipelineBoardSection }))
 );
-const StudioSettingsModal = lazy(() =>
+const StudioSettingsModal = lazyWithRetry(() =>
   import('./components/StudioSettingsModal').then((m) => ({ default: m.StudioSettingsModal }))
 );
-const FilmingModeModal = lazy(() =>
+const FilmingModeModal = lazyWithRetry(() =>
   import('./components/FilmingModeModal').then((m) => ({ default: m.FilmingModeModal }))
 );
-const ScriptBriefInterviewModal = lazy(() =>
+const ScriptBriefInterviewModal = lazyWithRetry(() =>
   import('./components/ScriptBriefInterviewModal').then((m) => ({ default: m.ScriptBriefInterviewModal }))
 );
-const AiSkillTrainerModal = lazy(() =>
+const AiSkillTrainerModal = lazyWithRetry(() =>
   import('./components/AiSkillTrainerModal').then((m) => ({ default: m.AiSkillTrainerModal }))
 );
-const BoardImportModal = lazy(() =>
+const BoardImportModal = lazyWithRetry(() =>
   import('./components/BoardImportModal').then((m) => ({ default: m.BoardImportModal }))
 );
-const ReelContextAttachModal = lazy(() =>
+const ReelContextAttachModal = lazyWithRetry(() =>
   import('./components/ReelContextAttachModal').then((m) => ({ default: m.ReelContextAttachModal }))
 );
-const ReelNativePlayerModal = lazy(() =>
+const ReelNativePlayerModal = lazyWithRetry(() =>
   import('./components/ReelNativePlayerModal').then((m) => ({ default: m.ReelNativePlayerModal }))
 );
-const QuickJumpModal = lazy(() =>
+const QuickJumpModal = lazyWithRetry(() =>
   import('./components/QuickJumpModal').then((m) => ({ default: m.QuickJumpModal }))
 );
-const QuickIgStoriesModal = lazy(() =>
+const QuickIgStoriesModal = lazyWithRetry(() =>
   import('./components/QuickIgStoriesModal').then((m) => ({ default: m.QuickIgStoriesModal }))
 );
-const ImageNoteCaptureModal = lazy(() =>
+const ImageNoteCaptureModal = lazyWithRetry(() =>
   import('./components/ImageNoteCaptureModal').then((m) => ({ default: m.ImageNoteCaptureModal }))
 );
-const QuickNoteCaptureModal = lazy(() =>
+const QuickNoteCaptureModal = lazyWithRetry(() =>
   import('./components/QuickNoteCaptureModal').then((m) => ({ default: m.QuickNoteCaptureModal }))
 );
 

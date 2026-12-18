@@ -1,4 +1,5 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithRetry } from '../utils/chunkLoadRecovery';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -33,7 +34,7 @@ import {
 } from '../utils/videoPrewarmer';
 import { sanitizeForYouNicheSubtitle } from '../utils/reelToScriptDraft';
 import { OverlayPortal } from './OverlayPortal';
-const ReelNativePlayerModal = lazy(() =>
+const ReelNativePlayerModal = lazyWithRetry(() =>
   import('./ReelNativePlayerModal').then((m) => ({ default: m.ReelNativePlayerModal }))
 );
 import { VideoRadarFiltersSheet } from './VideoRadarFiltersSheet';
