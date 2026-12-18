@@ -23,6 +23,8 @@ export interface ScrapeCreatorsSyncResult {
   syncedFromDoppler: boolean;
   addedCount: number;
   prunedCount: number;
+  prunedDeadCount?: number;
+  dopplerDeletedCount?: number;
   resetCount: number;
   summary: ScrapeCreatorsPoolSummary | null;
   error: string | null;
@@ -33,6 +35,7 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
   const [loading, setLoading] = useState<boolean>(enabled);
   const [syncingKeys, setSyncingKeys] = useState<boolean>(false);
   const [checkingKeys, setCheckingKeys] = useState<boolean>(false);
+  const [pruningKeys, setPruningKeys] = useState<boolean>(false);
   const [authRequired, setAuthRequired] = useState<boolean>(!enabled);
   const [error, setError] = useState<string | null>(null);
 
@@ -142,6 +145,8 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
         syncedFromDoppler: Boolean(raw.syncedFromDoppler),
         addedCount: Number(raw.addedCount) || 0,
         prunedCount: Number(raw.prunedCount) || 0,
+        prunedDeadCount: Number(raw.prunedDeadCount) || 0,
+        dopplerDeletedCount: Number(raw.dopplerDeletedCount) || 0,
         resetCount: Number(raw.resetCount) || 0,
         summary,
         error: typeof raw.error === 'string' ? raw.error : null,
@@ -212,6 +217,40 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
     }
   }, [enabled, applyPoolKeyMutationResult]);
 
+  const pruneDeadScrapeCreatorsKeys = useCallback(async (): Promise<ScrapeCreatorsSyncResult> => {
+    if (!enabled) {
+      return {
+        ok: false,
+        syncedFromDoppler: false,
+        addedCount: 0,
+        prunedCount: 0,
+        prunedDeadCount: 0,
+        dopplerDeletedCount: 0,
+        resetCount: 0,
+        summary: null,
+        error: 'Sign in or start a studio session first.',
+      };
+    }
+    setPruningKeys(true);
+    try {
+      return await applyPoolKeyMutationResult('/api/system/scrapecreators/prune-dead-keys');
+    } catch (err) {
+      return {
+        ok: false,
+        syncedFromDoppler: false,
+        addedCount: 0,
+        prunedCount: 0,
+        prunedDeadCount: 0,
+        dopplerDeletedCount: 0,
+        resetCount: 0,
+        summary: null,
+        error: err instanceof Error ? err.message : 'Failed to prune dead ScrapeCreators keys.',
+      };
+    } finally {
+      setPruningKeys(false);
+    }
+  }, [enabled, applyPoolKeyMutationResult]);
+
   useEffect(() => {
     if (!enabled) {
       setAuthRequired(true);
@@ -273,10 +312,12 @@ export function useSystemHealth(pollIntervalMs = 60_000, enabled = true) {
     loading,
     syncingKeys,
     checkingKeys,
+    pruningKeys,
     error,
     status: deriveOverallHealthStatus(health, loading, authRequired),
     refresh,
     syncScrapeCreatorsKeys,
     checkScrapeCreatorsKeys,
+    pruneDeadScrapeCreatorsKeys,
   };
 }

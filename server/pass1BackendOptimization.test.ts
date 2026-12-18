@@ -392,6 +392,16 @@ test('2. ScrapeCreators sync-keys & check-keys routes enforce requireVerifiedAdm
       `Expected 401/403 for unauthenticated check-keys, got ${unauthCheck.status}`
     );
 
+    const unauthPrune = await fetch(`${baseUrl}/api/system/scrapecreators/prune-dead-keys`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.ok(
+      unauthPrune.status === 401 || unauthPrune.status === 403,
+      `Expected 401/403 for unauthenticated prune-dead-keys, got ${unauthPrune.status}`
+    );
+
     // Non-admin verified user -> MUST be 403 Forbidden
     const nonAdminSync = await fetch(`${baseUrl}/api/system/scrapecreators/sync-keys`, {
       method: 'POST',
@@ -412,6 +422,16 @@ test('2. ScrapeCreators sync-keys & check-keys routes enforce requireVerifiedAdm
       body: JSON.stringify({}),
     });
     assert.equal(nonAdminCheck.status, 403, 'Non-admin user must receive 403 on /check-keys');
+
+    const nonAdminPrune = await fetch(`${baseUrl}/api/system/scrapecreators/prune-dead-keys`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        Authorization: 'Bearer valid_regular_user_token_1234567890',
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(nonAdminPrune.status, 403, 'Non-admin user must receive 403 on /prune-dead-keys');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     setSupabaseTokenVerifierForTests(null);

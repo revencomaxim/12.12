@@ -8,6 +8,7 @@ import {
   KeyRound,
   Radar,
   RefreshCw,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -23,11 +24,13 @@ interface SystemStatusViewProps {
   loading: boolean;
   syncingKeys?: boolean;
   checkingKeys?: boolean;
+  pruningKeys?: boolean;
   error: string | null;
   status: OverallSystemStatus;
   onRefresh: () => void;
   onSyncScrapeCreatorsKeys?: () => Promise<ScrapeCreatorsSyncResult> | void;
   onCheckScrapeCreatorsKeys?: () => Promise<ScrapeCreatorsSyncResult> | void;
+  onPruneDeadScrapeCreatorsKeys?: () => Promise<ScrapeCreatorsSyncResult> | void;
   activeProfileId?: string;
   defaultNiche?: string;
 }
@@ -50,12 +53,27 @@ function formatCompactKeyLabel(rawLabel: string): string {
 function formatPoolCountsSummary(
   pool: NonNullable<SystemHealthSnapshot['scrapeCreatorsPool']>
 ): string {
-  if (pool.totalKeys === 0) return '0 keys configured';
   const coolingDown = pool.coolingDownKeys ?? pool.rateLimitedKeys;
   const skippedExhausted = pool.skippedExhaustedKeys ?? pool.exhaustedKeys;
-  const parts: string[] = [`${pool.activeKeys}/${pool.totalKeys} keys active`];
+  const prunedList = pool.recentlyPrunedKeys ?? [];
+  const prunedCount = pool.prunedDeadKeysCount ?? prunedList.length;
+  const dopplerDeletedCount = prunedList.filter((item) => item.dopplerDeleted).length;
+
+  const parts: string[] = [];
+  if (pool.totalKeys === 0) {
+    parts.push('0 keys active');
+  } else {
+    parts.push(`${pool.activeKeys}/${pool.totalKeys} keys active`);
+  }
   if (coolingDown > 0) parts.push(`${coolingDown} cooling down`);
   if (skippedExhausted > 0) parts.push(`${skippedExhausted} skipped/exhausted`);
+  if (prunedCount > 0) {
+    parts.push(
+      dopplerDeletedCount > 0
+        ? `${dopplerDeletedCount} dead ${dopplerDeletedCount === 1 ? 'key' : 'keys'} auto-pruned from Doppler`
+        : `${prunedCount} dead ${prunedCount === 1 ? 'key' : 'keys'} evicted`
+    );
+  }
   return parts.join(' · ');
 }
 
@@ -90,11 +108,13 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
   loading,
   syncingKeys = false,
   checkingKeys = false,
+  pruningKeys = false,
   error,
   status,
   onRefresh,
   onSyncScrapeCreatorsKeys,
   onCheckScrapeCreatorsKeys,
+  onPruneDeadScrapeCreatorsKeys,
   activeProfileId,
   defaultNiche,
 }) => {
@@ -104,9 +124,10 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
   } | null>(null);
 
   const pool = health?.scrapeCreatorsPool ?? null;
+  const anyKeyActionBusy = syncingKeys || checkingKeys || pruningKeys;
 
   const handleSyncKeysClick = async () => {
-    if (!onSyncScrapeCreatorsKeys || syncingKeys || checkingKeys) return;
+    if (!onSyncScrapeCreatorsKeys || anyKeyActionBusy) return;
     setSyncNotice(null);
     const result = await onSyncScrapeCreatorsKeys();
     if (!result) return;
@@ -141,7 +162,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
   };
 
   const handleCheckKeysClick = async () => {
-    if (!onCheckScrapeCreatorsKeys || checkingKeys || syncingKeys) return;
+    if (!onCheckScrapeCreatorsKeys || anyKeyActionBusy) return;
     setSyncNotice(null);
     const result = await onCheckScrapeCreatorsKeys();
     if (!result) return;
@@ -164,6 +185,36 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
     setSyncNotice({
       tone: result.error ? 'warn' : hasHealthy ? 'success' : 'error',
       text: `Live check complete · ${summaryText}${recoveredNote}${result.error ? ` · Doppler: ${result.error}` : ''}`,
+    });
+  };
+
+  const handlePruneDeadKeysClick = async () => {
+    if (!onPruneDeadScrapeCreatorsKeys || anyKeyActionBusy) return;
+    setSyncNotice(null);
+    const result = await onPruneDeadScrapeCreatorsKeys();
+    if (!result) return;
+    if (!result.ok) {
+      setSyncNotice({
+        tone: 'error',
+        text: result.error || 'Could not prune dead ScrapeCreators keys.',
+      });
+      return;
+    }
+    const summaryText = result.summary
+      ? formatPoolCountsSummary(result.summary)
+      : 'Dead keys pruned';
+    const prunedDead = result.prunedDeadCount ?? 0;
+    const deletedDoppler = result.dopplerDeletedCount ?? 0;
+    const writeWarn = result.summary?.dopplerWriteWarning;
+    const pruneNote =
+      prunedDead > 0
+        ? `Pruned ${prunedDead} dead ${prunedDead === 1 ? 'key' : 'keys'}${
+            deletedDoppler > 0 ? ` (${deletedDoppler} deleted in Doppler)` : ''
+          }`
+        : 'No dead keys found';
+    setSyncNotice({
+      tone: writeWarn || result.error ? 'warn' : 'success',
+      text: `${pruneNote} · ${summaryText}${writeWarn ? ` · ${writeWarn}` : result.error ? ` · Doppler: ${result.error}` : ''}`,
     });
   };
 
@@ -331,12 +382,26 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+                  {isScrapeCreatorsCard && onPruneDeadScrapeCreatorsKeys && (
+                    <button
+                      type="button"
+                      data-testid="system-status-prune-dead-keys-btn"
+                      disabled={anyKeyActionBusy || status === 'auth-required'}
+                      onClick={() => void handlePruneDeadKeysClick()}
+                      title="Probe all ScrapeCreators keys and auto-delete confirmed dead/0-credit keys from Doppler"
+                      className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[#E04F4F]/45 bg-[#2A1416]/80 text-[#F8B4B4] hover:bg-[#E04F4F] hover:text-[#0B0E11] font-mono text-[11px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className={`w-3 h-3 ${pruningKeys ? 'animate-pulse' : ''}`} />
+                      <span>{pruningKeys ? 'Pruning...' : 'Prune Dead Keys'}</span>
+                    </button>
+                  )}
+
                   {isScrapeCreatorsCard && onSyncScrapeCreatorsKeys && (
                     <button
                       type="button"
                       data-testid="system-status-sync-keys-btn"
-                      disabled={syncingKeys || checkingKeys || status === 'auth-required'}
+                      disabled={anyKeyActionBusy || status === 'auth-required'}
                       onClick={() => void handleSyncKeysClick()}
                       title="Re-poll Doppler for new SCRAPECREATORS_API_KEY_* keys and reset exhausted cooldowns"
                       className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[#E89D3C]/45 bg-[#261D12]/80 text-[#E89D3C] hover:bg-[#E89D3C] hover:text-[#0B0E11] font-mono text-[11px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
@@ -350,7 +415,7 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                     <button
                       type="button"
                       data-testid="system-status-check-keys-btn"
-                      disabled={checkingKeys || syncingKeys || status === 'auth-required'}
+                      disabled={anyKeyActionBusy || status === 'auth-required'}
                       onClick={() => void handleCheckKeysClick()}
                       title="Probe every ScrapeCreators key against the credit-balance API and sync Doppler"
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border font-mono text-[11px] shrink-0 transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer ${
@@ -477,6 +542,40 @@ export const SystemStatusView: React.FC<SystemStatusViewProps> = ({
                       </span>
                     )}
                   </div>
+
+                  {pool.recentlyPrunedKeys && pool.recentlyPrunedKeys.length > 0 && (
+                    <div
+                      data-testid="scrapecreators-pruned-keys-list"
+                      className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono text-[#8D99A6]"
+                    >
+                      <span className="text-[#7C8896]">Auto-pruned:</span>
+                      {pool.recentlyPrunedKeys.slice(0, 6).map((item) => (
+                        <span
+                          key={`${item.varName}-${item.maskedKey}-${item.prunedAt}`}
+                          title={`${item.varName} (${item.maskedKey})\nReason: ${item.reason}\nDoppler: ${item.dopplerNote || (item.dopplerDeleted ? 'Deleted' : 'Not deleted')}`}
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] border ${
+                            item.dopplerDeleted
+                              ? 'bg-[#1A1D24] border-white/[0.08] text-[#9AA6B2]'
+                              : 'bg-[#261D12] border-[#E89D3C]/35 text-[#E89D3C]'
+                          }`}
+                        >
+                          <span>{formatCompactKeyLabel(item.varName)}</span>
+                          <span>·</span>
+                          <span>{item.maskedKey}</span>
+                          <span>[{item.dopplerDeleted ? 'Pruned' : 'Evicted'}]</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {pool.dopplerWriteWarning && (
+                    <div
+                      data-testid="scrapecreators-doppler-write-warning"
+                      className="text-[11px] font-mono px-2.5 py-1.5 rounded-[6px] border bg-[#261D12] border-[#E89D3C]/45 text-[#E89D3C]"
+                    >
+                      {pool.dopplerWriteWarning}
+                    </div>
+                  )}
 
                   {syncNotice && (
                     <div

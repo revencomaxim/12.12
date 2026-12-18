@@ -17,6 +17,16 @@ export interface MaskedScrapeCreatorsKeyMetrics {
   lastError: string | null;
 }
 
+export interface PrunedScrapeCreatorsKeyRecord {
+  label: string;
+  varName: string;
+  maskedKey: string;
+  reason: string;
+  dopplerDeleted: boolean;
+  dopplerNote: string | null;
+  prunedAt: string;
+}
+
 export interface ScrapeCreatorsDopplerSyncDiagnostics {
   attempted: boolean;
   ok: boolean;
@@ -31,6 +41,9 @@ export interface ScrapeCreatorsPoolSummary {
   coolingDownKeys?: number;
   exhaustedKeys: number;
   skippedExhaustedKeys?: number;
+  prunedDeadKeysCount?: number;
+  recentlyPrunedKeys?: PrunedScrapeCreatorsKeyRecord[];
+  dopplerWriteWarning?: string | null;
   lastDopplerSyncAt: string | null;
   matchedEnvVarNames?: string[];
   dopplerSync?: ScrapeCreatorsDopplerSyncDiagnostics | null;
@@ -147,6 +160,47 @@ export function normalizeScrapeCreatorsPoolSummary(
       }
     : undefined;
 
+  const rawPrunedKeys = Array.isArray(obj.recentlyPrunedKeys) ? obj.recentlyPrunedKeys : [];
+  const recentlyPrunedKeys: PrunedScrapeCreatorsKeyRecord[] = rawPrunedKeys
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'))
+    .slice(0, 20)
+    .map((entry) => ({
+      label: typeof entry.label === 'string' && entry.label.trim() ? entry.label.trim() : 'KEY',
+      varName:
+        typeof entry.varName === 'string' && entry.varName.trim()
+          ? entry.varName.trim()
+          : typeof entry.label === 'string' && entry.label.trim()
+            ? entry.label.trim()
+            : 'SCRAPECREATORS_API_KEY',
+      maskedKey:
+        typeof entry.maskedKey === 'string' && entry.maskedKey.trim()
+          ? entry.maskedKey.trim()
+          : '****',
+      reason:
+        typeof entry.reason === 'string' && entry.reason.trim()
+          ? entry.reason.trim()
+          : 'Dead/exhausted key',
+      dopplerDeleted: Boolean(entry.dopplerDeleted),
+      dopplerNote:
+        typeof entry.dopplerNote === 'string' && entry.dopplerNote.trim()
+          ? entry.dopplerNote.trim()
+          : null,
+      prunedAt:
+        typeof entry.prunedAt === 'string' && entry.prunedAt.trim()
+          ? entry.prunedAt.trim()
+          : new Date().toISOString(),
+    }));
+
+  const prunedDeadKeysCount =
+    typeof obj.prunedDeadKeysCount === 'number' && Number.isFinite(obj.prunedDeadKeysCount)
+      ? Math.max(0, Math.round(obj.prunedDeadKeysCount))
+      : recentlyPrunedKeys.length;
+
+  const dopplerWriteWarning =
+    typeof obj.dopplerWriteWarning === 'string' && obj.dopplerWriteWarning.trim()
+      ? obj.dopplerWriteWarning.trim()
+      : null;
+
   return {
     totalKeys,
     activeKeys,
@@ -154,6 +208,9 @@ export function normalizeScrapeCreatorsPoolSummary(
     coolingDownKeys,
     exhaustedKeys,
     skippedExhaustedKeys,
+    prunedDeadKeysCount,
+    recentlyPrunedKeys,
+    dopplerWriteWarning,
     lastDopplerSyncAt,
     ...(matchedEnvVarNames ? { matchedEnvVarNames } : {}),
     ...(dopplerSync ? { dopplerSync } : {}),

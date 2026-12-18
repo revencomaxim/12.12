@@ -3379,11 +3379,13 @@ export default function App() {
     loading: systemHealthLoading,
     syncingKeys: systemHealthSyncingKeys,
     checkingKeys: systemHealthCheckingKeys,
+    pruningKeys: systemHealthPruningKeys,
     error: systemHealthError,
     status: systemStatus,
     refresh: refreshSystemHealth,
     syncScrapeCreatorsKeys,
     checkScrapeCreatorsKeys,
+    pruneDeadScrapeCreatorsKeys,
   } = useSystemHealth(60_000, canProbeSystemHealth);
 
   const isAdmin = useMemo(() => isAdminUser(googleUser?.email), [googleUser?.email]);
@@ -16450,11 +16452,13 @@ export default function App() {
               loading={systemHealthLoading}
               syncingKeys={systemHealthSyncingKeys}
               checkingKeys={systemHealthCheckingKeys}
+              pruningKeys={systemHealthPruningKeys}
               error={systemHealthError}
               status={systemStatus}
               onRefresh={() => void refreshSystemHealth()}
               onSyncScrapeCreatorsKeys={syncScrapeCreatorsKeys}
               onCheckScrapeCreatorsKeys={checkScrapeCreatorsKeys}
+              onPruneDeadScrapeCreatorsKeys={pruneDeadScrapeCreatorsKeys}
               activeProfileId={activeCreatorProfileRecord?.id || 'profile-primary'}
               defaultNiche={activeCreatorProfileRecord?.niche || defaultNicheLabel}
             />

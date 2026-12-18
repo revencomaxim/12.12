@@ -125,6 +125,7 @@ import {
   getScrapeCreatorsPoolSummary,
   hasAnyScrapeCreatorsKey,
   prepareScrapeCreatorsPoolForFreshPull,
+  pruneDeadScrapeCreatorsKeys,
   ScrapeCreatorsNotConfiguredError,
   syncScrapeCreatorsKeysFromDoppler,
 } from '../../server/scrapeCreatorsPool.ts';
@@ -495,6 +496,9 @@ export function createReelsFeedRouter(routerOpts?: {
           activeKeys: result.summary.activeKeys,
           exhaustedKeys: result.summary.exhaustedKeys,
           coolingDownKeys: result.summary.coolingDownKeys,
+          prunedDeadKeysCount: result.summary.prunedDeadKeysCount,
+          recentlyPrunedKeys: result.summary.recentlyPrunedKeys,
+          dopplerWriteWarning: result.summary.dopplerWriteWarning,
           matchedEnvVarNames: result.summary.matchedEnvVarNames,
           dopplerSync: result.summary.dopplerSync,
           scrapeCreatorsOk:
@@ -511,6 +515,9 @@ export function createReelsFeedRouter(routerOpts?: {
           activeKeys: pool.activeKeys,
           exhaustedKeys: pool.exhaustedKeys,
           coolingDownKeys: pool.coolingDownKeys,
+          prunedDeadKeysCount: pool.prunedDeadKeysCount,
+          recentlyPrunedKeys: pool.recentlyPrunedKeys,
+          dopplerWriteWarning: pool.dopplerWriteWarning,
           matchedEnvVarNames: pool.matchedEnvVarNames,
           dopplerSync: pool.dopplerSync,
           scrapeCreatorsPool: pool,
@@ -541,6 +548,9 @@ export function createReelsFeedRouter(routerOpts?: {
           activeKeys: result.summary.activeKeys,
           exhaustedKeys: result.summary.exhaustedKeys,
           coolingDownKeys: result.summary.coolingDownKeys,
+          prunedDeadKeysCount: result.summary.prunedDeadKeysCount,
+          recentlyPrunedKeys: result.summary.recentlyPrunedKeys,
+          dopplerWriteWarning: result.summary.dopplerWriteWarning,
           matchedEnvVarNames: result.summary.matchedEnvVarNames,
           dopplerSync: result.summary.dopplerSync,
           scrapeCreatorsOk:
@@ -557,6 +567,64 @@ export function createReelsFeedRouter(routerOpts?: {
           activeKeys: pool.activeKeys,
           exhaustedKeys: pool.exhaustedKeys,
           coolingDownKeys: pool.coolingDownKeys,
+          prunedDeadKeysCount: pool.prunedDeadKeysCount,
+          recentlyPrunedKeys: pool.recentlyPrunedKeys,
+          dopplerWriteWarning: pool.dopplerWriteWarning,
+          matchedEnvVarNames: pool.matchedEnvVarNames,
+          dopplerSync: pool.dopplerSync,
+          scrapeCreatorsPool: pool,
+        });
+      }
+    }
+  );
+
+  /**
+   * POST /api/system/scrapecreators/prune-dead-keys
+   * Syncs Doppler, probes every ScrapeCreators key via credit-balance, evicts any confirmed dead
+   * keys (0 credits, 401/402/403) from memory, and deletes/strips ONLY allowlisted ScrapeCreators
+   * key secrets in Doppler.
+   */
+  router.post(
+    '/api/system/scrapecreators/prune-dead-keys',
+    requireVerifiedAdmin,
+    async (_req: AuthRequest, res: Response) => {
+      try {
+        const result = await pruneDeadScrapeCreatorsKeys();
+        return res.json({
+          ok: true,
+          syncedFromDoppler: result.syncedFromDoppler,
+          addedCount: result.addedCount,
+          prunedCount: result.prunedCount,
+          prunedDeadCount: result.prunedDeadCount ?? 0,
+          dopplerDeletedCount: result.dopplerDeletedCount ?? 0,
+          resetCount: result.resetCount,
+          error: result.error,
+          totalKeys: result.summary.totalKeys,
+          activeKeys: result.summary.activeKeys,
+          exhaustedKeys: result.summary.exhaustedKeys,
+          coolingDownKeys: result.summary.coolingDownKeys,
+          prunedDeadKeysCount: result.summary.prunedDeadKeysCount,
+          recentlyPrunedKeys: result.summary.recentlyPrunedKeys,
+          dopplerWriteWarning: result.summary.dopplerWriteWarning,
+          matchedEnvVarNames: result.summary.matchedEnvVarNames,
+          dopplerSync: result.summary.dopplerSync,
+          scrapeCreatorsOk:
+            result.summary.totalKeys > 0 &&
+            (result.summary.activeKeys > 0 || result.summary.rateLimitedKeys > 0),
+          scrapeCreatorsPool: result.summary,
+        });
+      } catch (err) {
+        const pool = getScrapeCreatorsPoolSummary();
+        return res.status(500).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to prune dead ScrapeCreators keys.',
+          totalKeys: pool.totalKeys,
+          activeKeys: pool.activeKeys,
+          exhaustedKeys: pool.exhaustedKeys,
+          coolingDownKeys: pool.coolingDownKeys,
+          prunedDeadKeysCount: pool.prunedDeadKeysCount,
+          recentlyPrunedKeys: pool.recentlyPrunedKeys,
+          dopplerWriteWarning: pool.dopplerWriteWarning,
           matchedEnvVarNames: pool.matchedEnvVarNames,
           dopplerSync: pool.dopplerSync,
           scrapeCreatorsPool: pool,
@@ -582,6 +650,9 @@ export function createReelsFeedRouter(routerOpts?: {
       activeKeys: pool.activeKeys,
       exhaustedKeys: pool.exhaustedKeys,
       coolingDownKeys: pool.coolingDownKeys,
+      prunedDeadKeysCount: pool.prunedDeadKeysCount,
+      recentlyPrunedKeys: pool.recentlyPrunedKeys,
+      dopplerWriteWarning: pool.dopplerWriteWarning,
       matchedEnvVarNames: pool.matchedEnvVarNames,
       dopplerSync: pool.dopplerSync,
       scrapeCreatorsPool: pool,

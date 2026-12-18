@@ -6,9 +6,12 @@ import path from 'node:path';
 import {
   alignSupabaseEnvAliases,
   buildDopplerDownloadUrl,
+  deleteDopplerSecret,
+  isAllowedScrapeCreatorsVarName,
   loadDopplerSecrets,
   parseAndApplyDotEnvFile,
   refreshDopplerSecrets,
+  updateDopplerSecret,
 } from './loadDoppler.ts';
 
 test('loadDopplerSecrets returns skipped when DOPPLER_TOKEN is absent', async () => {
@@ -379,5 +382,85 @@ test('non-2xx Doppler responses extract data.messages cleanly without leaking to
   assert.ok(res.error?.includes('Missing required parameter: project'));
   assert.ok(res.error?.includes('Invalid config scope'));
   assert.ok(!res.error?.includes(secretToken), 'Doppler token must NEVER leak in error message');
+});
+
+test('isAllowedScrapeCreatorsVarName enforces strict allowlist for Doppler secret mutations', () => {
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_KEY'), true);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_KEY_1'), true);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_KEY_NEW'), true);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_KEYS'), true);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPE_CREATORS_KEY_3'), true);
+
+  assert.equal(isAllowedScrapeCreatorsVarName('SUPABASE_SERVICE_ROLE_KEY'), false);
+  assert.equal(isAllowedScrapeCreatorsVarName('DOPPLER_TOKEN'), false);
+  assert.equal(isAllowedScrapeCreatorsVarName('GEMINI_API_KEY'), false);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_API_URL'), false);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_KEY_HEADER'), false);
+  assert.equal(isAllowedScrapeCreatorsVarName('SCRAPECREATORS_KEY_TIMEOUT_MS'), false);
+  assert.equal(isAllowedScrapeCreatorsVarName('VITE_SCRAPECREATORS_API_KEY'), false);
+});
+
+test('deleteDopplerSecret & updateDopplerSecret honor allowlist, token scopes, 404 idempotency, and 403 read-only tokens', async () => {
+  let called = false;
+  const blockedDelete = await deleteDopplerSecret({
+    name: 'SUPABASE_SERVICE_ROLE_KEY',
+    env: { DOPPLER_TOKEN: 'dp.st.prd.token123' },
+    silent: true,
+    fetchFn: (async () => {
+      called = true;
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch,
+  });
+  assert.equal(blockedDelete.ok, false);
+  assert.equal(blockedDelete.blocked, true);
+  assert.equal(called, false);
+
+  // dp.st.* omits project/config; 404 is treated as cleanly deleted
+  let capturedDeleteUrl = '';
+  const notFoundRes = await deleteDopplerSecret({
+    name: 'SCRAPECREATORS_API_KEY_9',
+    env: {
+      DOPPLER_TOKEN: 'dp.st.prd.serviceToken123',
+      DOPPLER_PROJECT: 'youtumax',
+      DOPPLER_CONFIG: 'prd',
+    },
+    silent: true,
+    fetchFn: (async (url: string | URL | Request) => {
+      capturedDeleteUrl = String(url);
+      return new Response(JSON.stringify({ messages: ['Not found'] }), { status: 404 });
+    }) as typeof fetch,
+  });
+  assert.equal(
+    capturedDeleteUrl,
+    'https://api.doppler.com/v3/configs/config/secret?name=SCRAPECREATORS_API_KEY_9'
+  );
+  assert.equal(notFoundRes.ok, true);
+  assert.equal(notFoundRes.deleted, true);
+  assert.equal(notFoundRes.alreadyMissing, true);
+
+  // dp.sa.* includes project & config in POST update payload and handles 403 readOnly cleanly
+  let capturedUpdateBody: Record<string, unknown> = {};
+  const roRes = await updateDopplerSecret({
+    name: 'SCRAPECREATORS_API_KEYS',
+    value: 'good_key_2',
+    env: {
+      DOPPLER_TOKEN: 'dp.sa.serviceAccount123',
+      DOPPLER_PROJECT: 'youtumax',
+      DOPPLER_CONFIG: 'prd',
+    },
+    silent: true,
+    fetchFn: (async (_url: string | URL | Request, init?: RequestInit) => {
+      capturedUpdateBody = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({ messages: ['Forbidden: read-only'] }), { status: 403 });
+    }) as typeof fetch,
+  });
+  assert.deepEqual(capturedUpdateBody, {
+    secrets: { SCRAPECREATORS_API_KEYS: 'good_key_2' },
+    project: 'youtumax',
+    config: 'prd',
+  });
+  assert.equal(roRes.ok, false);
+  assert.equal(roRes.readOnly, true);
+  assert.equal(roRes.status, 403);
 });
 

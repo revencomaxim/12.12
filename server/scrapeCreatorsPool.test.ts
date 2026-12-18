@@ -5,10 +5,13 @@ import {
   AllScrapeCreatorsKeysRateLimitedError,
   DEFAULT_SCRAPECREATORS_TIMEOUT_MS,
   discoverKeysFromEnv,
+  DOPPLER_READ_ONLY_WARNING,
   EXHAUSTED_COOLDOWN_MS,
   EXHAUSTED_DOPPLER_THROTTLE_MS,
   getMatchedScrapeCreatorsEnvVarNames,
+  isPermanentDeadKeyResponse,
   maskScrapeCreatorsKey,
+  pruneDeadKeyFromDoppler,
   SCRAPECREATORS_CREDIT_BALANCE_PATH,
   ScrapeCreatorsKeyPool,
   ScrapeCreatorsNotConfiguredError,
@@ -177,12 +180,13 @@ describe('ScrapeCreatorsKeyPool — Round-Robin Rotation & Automatic Failover', 
       'sc_exhausted_200_2222',
       'sc_healthy_3333',
     ]);
+    await pool.waitForPendingPrunes();
     const summary = pool.getSummary();
     assert.equal(summary.activeKeys, 1);
-    assert.equal(summary.exhaustedKeys, 2);
-    assert.equal(summary.keys[0]?.status, 'exhausted');
-    assert.equal(summary.keys[1]?.status, 'exhausted');
-    assert.equal(summary.keys[2]?.status, 'active');
+    assert.equal(summary.totalKeys, 1);
+    assert.equal(summary.prunedDeadKeysCount, 2);
+    assert.equal(summary.keys[0]?.status, 'active');
+    assert.equal(summary.keys[0]?.maskedKey, '****3333');
   });
 
   it('cools down 429 rate-limited key with Retry-After, fails over immediately, and auto-recovers after cooldown', async () => {
@@ -373,13 +377,18 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
       GEMINI_API_KEY: 'gm_original_untouched_key',
     };
     const pool = new ScrapeCreatorsKeyPool(env);
-    let dopplerCalls = 0;
+    let dopplerDownloadCalls = 0;
+    let dopplerDeleteCalls = 0;
     let now = 1_700_000_000_000;
 
     const mockFetch: typeof fetch = async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.startsWith('https://api.doppler.com/')) {
-        dopplerCalls += 1;
+        if ((init?.method || 'GET').toUpperCase() === 'DELETE') {
+          dopplerDeleteCalls += 1;
+          return jsonResponse({ success: true }, 200);
+        }
+        dopplerDownloadCalls += 1;
         return jsonResponse(
           {
             SCRAPECREATORS_API_KEY_1: 'sc_old_dead_1111',
@@ -404,34 +413,40 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
       fetchImpl: mockFetch,
       nowMs: () => now,
     });
+    await pool.waitForPendingPrunes();
     assert.equal(res.status, 200);
     const body = (await res.json()) as { items: Array<{ code: string }> };
     assert.equal(body.items[0]?.code, 'FreshFromDoppler');
-    assert.equal(dopplerCalls, 1);
+    assert.equal(dopplerDownloadCalls, 1);
+    assert.equal(dopplerDeleteCalls, 1);
 
     // GEMINI_API_KEY must remain 100% untouched!
     assert.equal(env.GEMINI_API_KEY, 'gm_original_untouched_key');
 
     const summary = pool.getSummary(undefined, now);
-    assert.equal(summary.totalKeys, 2);
+    assert.equal(summary.totalKeys, 1);
     assert.equal(summary.activeKeys, 1);
-    assert.equal(summary.exhaustedKeys, 1);
+    assert.equal(summary.prunedDeadKeysCount, 1);
+    assert.equal(summary.recentlyPrunedKeys[0]?.dopplerDeleted, true);
     assert.ok(summary.lastDopplerSyncAt);
   });
 
-  it('throws AllScrapeCreatorsKeysExhaustedError when 0 healthy keys remain and throttles Doppler checks to once per 60s', async () => {
+  it('throws AllScrapeCreatorsKeysExhaustedError when 0 healthy keys remain and throttles Doppler checks to once per 45s', async () => {
     const env: Record<string, string | undefined> = {
       SCRAPECREATORS_API_KEY_1: 'sc_dead_a_1111',
       DOPPLER_TOKEN: 'dp.st.dev.fakeToken999',
     };
     const pool = new ScrapeCreatorsKeyPool(env);
-    let dopplerCalls = 0;
+    let dopplerDownloadCalls = 0;
     let now = 1_700_000_000_000;
 
-    const mockFetch: typeof fetch = async (input) => {
+    const mockFetch: typeof fetch = async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.startsWith('https://api.doppler.com/')) {
-        dopplerCalls += 1;
+        if ((init?.method || 'GET').toUpperCase() === 'DELETE') {
+          return jsonResponse({ success: true }, 200);
+        }
+        dopplerDownloadCalls += 1;
         return jsonResponse({ SCRAPECREATORS_API_KEY_1: 'sc_dead_a_1111' }, 200);
       }
       return jsonResponse({ message: 'Insufficient credits' }, 402);
@@ -447,7 +462,8 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
         err instanceof AllScrapeCreatorsKeysExhaustedError &&
         err.code === 'ALL_SCRAPECREATORS_KEYS_EXHAUSTED'
     );
-    assert.equal(dopplerCalls, 1);
+    await pool.waitForPendingPrunes();
+    assert.equal(dopplerDownloadCalls, 1);
 
     // Second request 10s later must NOT hammer Doppler again
     now += 10_000;
@@ -459,9 +475,9 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
         }),
       (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
     );
-    assert.equal(dopplerCalls, 1);
+    assert.equal(dopplerDownloadCalls, 1);
 
-    // After throttle window (> 60s), another check IS allowed
+    // After 45s throttle window, another check IS allowed
     now += EXHAUSTED_DOPPLER_THROTTLE_MS + 1_000;
     await assert.rejects(
       () =>
@@ -471,10 +487,10 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
         }),
       (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
     );
-    assert.equal(dopplerCalls, 2);
+    assert.equal(dopplerDownloadCalls, 2);
   });
 
-  it('prunes deleted keys and resets exhausted keys on manual Sync Keys', async () => {
+  it('prunes deleted keys and reloads topped-up keys on manual Sync Keys', async () => {
     const env: Record<string, string | undefined> = {
       SCRAPECREATORS_API_KEY_1: 'sc_keep_1111',
       SCRAPECREATORS_API_KEY_2: 'sc_remove_2222',
@@ -482,17 +498,22 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     };
     const pool = new ScrapeCreatorsKeyPool(env);
 
-    // Exhaust key 1
+    // Exhaust key 1 -> evicted from memory and pruned in Doppler
     await pool.fetch('/v1/instagram/post?url=https://instagram.com/reel/x', {
-      fetchImpl: async (_input, init) => {
+      fetchImpl: async (input, init) => {
+        if (String(input).startsWith('https://api.doppler.com/')) {
+          return jsonResponse({ success: true }, 200);
+        }
         const key = new Headers(init?.headers).get('x-api-key');
         if (key === 'sc_keep_1111') return jsonResponse({ message: 'Out of credits' }, 402);
         return jsonResponse({ ok: true }, 200);
       },
     });
-    assert.equal(pool.getSummary().exhaustedKeys, 1);
+    await pool.waitForPendingPrunes();
+    assert.equal(pool.getSummary().prunedDeadKeysCount, 1);
+    assert.equal(pool.getSummary().activeKeys, 1);
 
-    // Manual Sync Keys removes KEY_2, adds KEY_3, and resets KEY_1
+    // Manual Sync Keys removes KEY_2, adds KEY_3, and reloads topped-up KEY_1 from Doppler
     const syncRes = await pool.syncFromDoppler({
       force: true,
       resetExhausted: true,
@@ -507,9 +528,8 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     });
 
     assert.equal(syncRes.syncedFromDoppler, true);
-    assert.equal(syncRes.addedCount, 1);
+    assert.equal(syncRes.addedCount, 2);
     assert.equal(syncRes.prunedCount, 1);
-    assert.equal(syncRes.resetCount, 1);
     assert.equal(syncRes.summary.totalKeys, 2);
     assert.equal(syncRes.summary.activeKeys, 2);
     assert.equal(syncRes.summary.exhaustedKeys, 0);
@@ -602,7 +622,8 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
       DOPPLER_TOKEN: 'dp.st.dev.concToken',
     };
     const pool = new ScrapeCreatorsKeyPool(env);
-    let dopplerCalls = 0;
+    let dopplerDownloadCalls = 0;
+    let dopplerDeleteCalls = 0;
     const now = 1_700_000_000_000;
 
     let releaseDopplerGate!: () => void;
@@ -613,7 +634,11 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     const mockFetch: typeof fetch = async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.startsWith('https://api.doppler.com/')) {
-        dopplerCalls += 1;
+        if ((init?.method || 'GET').toUpperCase() === 'DELETE') {
+          dopplerDeleteCalls += 1;
+          return jsonResponse({ success: true }, 200);
+        }
+        dopplerDownloadCalls += 1;
         await dopplerGate;
         return jsonResponse(
           {
@@ -657,16 +682,18 @@ describe('ScrapeCreatorsKeyPool — Live Doppler Auto-Detection & Exhaustion Fai
     releaseDopplerGate();
 
     const [resA, resB, resC] = await Promise.all([reqA, reqB, reqC]);
+    await pool.waitForPendingPrunes();
     assert.equal(resA.status, 200);
     assert.equal(resB.status, 200);
     assert.equal(resC.status, 200);
-    assert.equal(dopplerCalls, 1, 'Concurrent 402 failures must share exactly ONE Doppler sync call');
+    assert.equal(dopplerDownloadCalls, 1, 'Concurrent 402 failures must share exactly ONE Doppler sync call');
+    assert.equal(dopplerDeleteCalls, 1, 'Concurrent 402 failures must deduplicate Doppler DELETE to ONE call');
 
     const summary = pool.getSummary(undefined, now);
-    assert.equal(summary.totalKeys, 2);
+    assert.equal(summary.totalKeys, 1);
     assert.equal(summary.activeKeys, 1);
-    assert.equal(summary.exhaustedKeys, 1);
-    assert.ok(summary.keys[0]?.exhaustedAt);
+    assert.equal(summary.prunedDeadKeysCount, 1);
+    assert.equal(summary.recentlyPrunedKeys[0]?.dopplerDeleted, true);
   });
 
   it('keeps keys with 0 remaining credits marked exhausted across Doppler syncs and Sync Keys resets', async () => {
@@ -808,7 +835,7 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     };
     const pool = new ScrapeCreatorsKeyPool(env);
 
-    // Exhaust both keys via 402 responses
+    // Exhaust both keys via 402 responses -> evicted from active pool
     await assert.rejects(
       () =>
         pool.fetch('/v1/instagram/user/reels?handle=test', {
@@ -817,11 +844,15 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
       (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
     );
     assert.equal(pool.getSummary().activeKeys, 0);
-    assert.equal(pool.getSummary().exhaustedKeys, 2);
+    assert.equal(pool.getSummary().prunedDeadKeysCount, 2);
 
-    // User tops up key 1 in ScrapeCreators and clicks CHECK
+    // User tops up key 1 in ScrapeCreators and clicks CHECK with fresh env/Doppler values
+    const freshEnv: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_1: 'sc_recover_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_still_dead_2222',
+    };
     const checkRes = await pool.checkAllKeys({
-      env,
+      env: freshEnv,
       fetchImpl: async (input, init) => {
         const url = String(input);
         assert.ok(url.includes(SCRAPECREATORS_CREDIT_BALANCE_PATH));
@@ -833,7 +864,6 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
       },
     });
 
-    assert.equal(checkRes.resetCount, 1);
     assert.equal(checkRes.summary.totalKeys, 2);
     assert.equal(checkRes.summary.activeKeys, 1);
     assert.equal(checkRes.summary.exhaustedKeys, 1);
@@ -841,12 +871,12 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(checkRes.summary.keys[1]?.status, 'exhausted');
   });
 
-  it('auto-skips dead 402 key, cools down 503/timeout keys, succeeds on Key 3 in same request, and preserves dead status across background Doppler sync while activating Key 4', async () => {
+  it('evicts dead 402 key, cools down 503 key, succeeds on Key 3 in same request, and tombstones dead Key 1 across background Doppler sync while activating Key 4', async () => {
     assert.ok(
       DEFAULT_SCRAPECREATORS_TIMEOUT_MS >= 35_000,
       `Expected default timeout >= 35s, got ${DEFAULT_SCRAPECREATORS_TIMEOUT_MS}`
     );
-    assert.equal(EXHAUSTED_DOPPLER_THROTTLE_MS, 30 * 1000);
+    assert.equal(EXHAUSTED_DOPPLER_THROTTLE_MS, 45 * 1000);
 
     const env: Record<string, string | undefined> = {
       SCRAPECREATORS_API_KEY_1: 'sc_dead_402_1111',
@@ -858,10 +888,14 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     let now = 1_700_000_000_000;
     const request1Keys: string[] = [];
 
-    // Request 1: Key 1 returns 402 (dead/auto-skipped) -> Key 2 returns 503 (cooling down) -> Key 3 succeeds 200
+    // Request 1: Key 1 returns 402 (evicted & pruned) -> Key 2 returns 503 (cooling down) -> Key 3 succeeds 200
     const res1 = await pool.fetch('/v1/instagram/user/reels?handle=creator', {
       nowMs: () => now,
-      fetchImpl: async (_input, init) => {
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        if (url.startsWith('https://api.doppler.com/')) {
+          return jsonResponse({ success: true }, 200);
+        }
         const key = new Headers(init?.headers).get('x-api-key') || '';
         request1Keys.push(key);
         if (key === 'sc_dead_402_1111') {
@@ -873,20 +907,21 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
         return jsonResponse({ items: [{ code: 'Key3Success' }] }, 200);
       },
     });
+    await pool.waitForPendingPrunes();
     assert.equal(res1.status, 200);
     assert.deepEqual(request1Keys, ['sc_dead_402_1111', 'sc_flaky_503_2222', 'sc_good_key_3333']);
 
     const afterReq1 = pool.getSummary(undefined, now);
+    assert.equal(afterReq1.totalKeys, 2);
     assert.equal(afterReq1.activeKeys, 1);
     assert.equal(afterReq1.coolingDownKeys, 1);
-    assert.equal(afterReq1.skippedExhaustedKeys, 1);
-    assert.equal(afterReq1.keys[0]?.status, 'exhausted');
-    assert.ok(afterReq1.keys[0]?.cooldownUntil, 'Exhausted key must carry a bounded recovery cooldown TTL');
-    assert.equal(afterReq1.keys[1]?.status, 'rate_limited');
-    assert.ok(afterReq1.keys[1]?.cooldownUntil);
-    assert.equal(afterReq1.keys[2]?.status, 'active');
+    assert.equal(afterReq1.prunedDeadKeysCount, 1);
+    assert.equal(afterReq1.recentlyPrunedKeys[0]?.dopplerDeleted, true);
+    assert.equal(afterReq1.keys[0]?.status, 'rate_limited');
+    assert.ok(afterReq1.keys[0]?.cooldownUntil);
+    assert.equal(afterReq1.keys[1]?.status, 'active');
 
-    // Request 2 (5s later): auto-skips Key 1 (dead) AND Key 2 (cooling down), goes directly to Key 3
+    // Request 2 (5s later): Key 1 is gone, Key 2 is cooling down -> goes directly to Key 3
     now += 5_000;
     const request2Keys: string[] = [];
     const res2 = await pool.fetch('/v1/instagram/user/reels?handle=creator', {
@@ -900,16 +935,14 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(res2.status, 200);
     assert.deepEqual(request2Keys, ['sc_good_key_3333']);
 
-    // Advance 61s: Key 2 auto-recovers from transient 503 cooldown, while dead Key 1 STAYS auto-skipped
+    // Advance 61s: Key 2 auto-recovers from transient 503 cooldown, while tombstoned dead Key 1 stays evicted
     now += 61_000;
     const afterCooldown = pool.getSummary(undefined, now);
     assert.equal(afterCooldown.activeKeys, 2);
     assert.equal(afterCooldown.coolingDownKeys, 0);
-    assert.equal(afterCooldown.skippedExhaustedKeys, 1);
-    assert.equal(afterCooldown.keys[0]?.status, 'exhausted');
-    assert.equal(afterCooldown.keys[1]?.status, 'active');
+    assert.equal(afterCooldown.prunedDeadKeysCount, 1);
 
-    // Background Doppler sync (resetExhausted: false) adds Key 4 while KEEPING Key 1 auto-skipped
+    // Background Doppler sync (resetExhausted: false) adds Key 4 while KEEPING tombstoned Key 1 evicted
     const bgSync = await pool.syncFromDoppler({
       force: true,
       resetExhausted: false,
@@ -932,12 +965,9 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
       },
     });
     assert.equal(bgSync.addedCount, 1);
-    assert.equal(bgSync.summary.totalKeys, 4);
+    assert.equal(bgSync.summary.totalKeys, 3);
     assert.equal(bgSync.summary.activeKeys, 3);
-    assert.equal(bgSync.summary.skippedExhaustedKeys, 1);
-    assert.equal(bgSync.summary.keys[0]?.status, 'exhausted');
-    assert.equal(bgSync.summary.keys[3]?.status, 'active');
-    assert.equal(bgSync.summary.keys[3]?.maskedKey, '****4444');
+    assert.equal(bgSync.summary.keys[2]?.maskedKey, '****4444');
   });
 
   it('cools down a timed-out/network-failing key without marking exhausted and fails over to next healthy key in the same request', async () => {
@@ -1139,7 +1169,7 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
         }),
       (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
     );
-    assert.equal(pool.getSummary(undefined, now).exhaustedKeys, 1);
+    assert.equal(pool.getSummary(undefined, now).prunedDeadKeysCount, 1);
     assert.equal(pool.getSummary(undefined, now).activeKeys, 0);
 
     // User tops up key 1 and clicks Try Fresh Pull (even twice concurrently)
@@ -1334,15 +1364,16 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(resp.status, 200);
     assert.deepEqual(tried, ['sc_key_1_VYi1', 'sc_key_2_A2b2', 'sc_key_3_C3d3']);
     const mid = pool.getSummary(undefined, now);
-    assert.equal(mid.keys[0]?.status, 'exhausted');
-    assert.equal(mid.keys[1]?.status, 'rate_limited', '502 must NEVER mark key exhausted');
-    assert.equal(mid.keys[2]?.status, 'active');
+    assert.equal(mid.prunedDeadKeysCount, 1, '402 key must be evicted immediately');
+    assert.equal(mid.keys[0]?.status, 'rate_limited', '502 must NEVER mark key exhausted or evicted');
+    assert.equal(mid.keys[1]?.status, 'active');
 
-    // After 6h EXHAUSTED_COOLDOWN_MS TTL elapses, even exhausted Key 1 auto-recovers instead of staying permanently locked
-    now += EXHAUSTED_COOLDOWN_MS + 1_000;
+    // After transient cooldown elapses, Key 2 recovers automatically while evicted Key 1 stays evicted
+    now += 61_000;
     const recovered = pool.getSummary(undefined, now);
-    assert.equal(recovered.activeKeys, 3);
-    assert.equal(recovered.exhaustedKeys, 0);
+    assert.equal(recovered.activeKeys, 2);
+    assert.equal(recovered.coolingDownKeys, 0);
+    assert.equal(recovered.prunedDeadKeysCount, 1);
   });
 
   it('bypasses cached Doppler HTTP 400 failure on Sync Keys, loads newly added Key 3, and recovers pool cleanly', async () => {
@@ -1365,7 +1396,7 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(failedSync.summary.dopplerSync.ok, false);
     assert.ok(failedSync.summary.dopplerSync.reason?.includes('Invalid parameter: project'));
 
-    // Exhaust Key 1
+    // Exhaust Key 1 -> evicted from memory
     await assert.rejects(
       () =>
         pool.fetch('/v1/instagram/user/reels?handle=test', {
@@ -1380,8 +1411,9 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
         }),
       (err: unknown) => err instanceof AllScrapeCreatorsKeysExhaustedError
     );
+    await pool.waitForPendingPrunes();
     assert.equal(pool.getSummary(undefined, now).activeKeys, 0);
-    assert.equal(pool.getSummary(undefined, now).exhaustedKeys, 1);
+    assert.equal(pool.getSummary(undefined, now).prunedDeadKeysCount, 1);
 
     // 2. Clicking Sync Keys immediately afterward MUST bypass cached failure and load Key 2 + Key 3
     now += 1_000;
@@ -1415,6 +1447,346 @@ describe('ScrapeCreatorsKeyPool — Quote Stripping, 429 Error, Diagnostics & CH
     assert.equal(recoveredSync.summary.totalKeys, 3);
     assert.equal(recoveredSync.summary.activeKeys, 2);
     assert.equal(recoveredSync.summary.exhaustedKeys, 1);
+  });
+});
+
+describe('ScrapeCreatorsKeyPool — Exhaustive Rotation, Dry-Pool Auto-Sync & Automatic Doppler Pruning', () => {
+  it('1. Exhaustive Rotation + Auto-Delete: rotates across 402 (KEY_1) -> 401 (KEY_2) -> 200 (KEY_3) in ONE request and deletes dead keys in Doppler', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_1: 'sc_dead_402_aaaa',
+      SCRAPECREATORS_API_KEY_2: 'sc_dead_401_bbbb',
+      SCRAPECREATORS_API_KEY_3: 'sc_alive_200_cccc',
+      DOPPLER_TOKEN: 'dp.st.prd.rwToken123456',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    const triedKeys: string[] = [];
+    const deletedDopplerUrls: string[] = [];
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method || 'GET').toUpperCase();
+      if (url.startsWith('https://api.doppler.com/')) {
+        if (method === 'DELETE') {
+          deletedDopplerUrls.push(url);
+          return jsonResponse({ success: true }, 200);
+        }
+        return jsonResponse({}, 200);
+      }
+
+      const apiKey = new Headers(init?.headers).get('x-api-key') || '';
+      triedKeys.push(apiKey);
+      if (apiKey === 'sc_dead_402_aaaa') {
+        return jsonResponse({ message: 'Payment required: out of credits' }, 402);
+      }
+      if (apiKey === 'sc_dead_401_bbbb') {
+        return jsonResponse({ message: 'Invalid API key' }, 401);
+      }
+      if (apiKey === 'sc_alive_200_cccc') {
+        return jsonResponse({ items: [{ code: 'Key3Succeeded' }] }, 200);
+      }
+      return jsonResponse({ message: 'Unexpected' }, 500);
+    };
+
+    const res = await pool.fetch('/v1/instagram/user/reels?handle=director', {
+      fetchImpl: mockFetch,
+    });
+    await pool.waitForPendingPrunes();
+
+    assert.equal(res.status, 200);
+    const data = (await res.json()) as { items: Array<{ code: string }> };
+    assert.equal(data.items[0]?.code, 'Key3Succeeded');
+    assert.deepEqual(triedKeys, ['sc_dead_402_aaaa', 'sc_dead_401_bbbb', 'sc_alive_200_cccc']);
+
+    // Both dead keys deleted via Doppler DELETE with no project/config params on dp.st.*
+    assert.equal(deletedDopplerUrls.length, 2);
+    assert.ok(
+      deletedDopplerUrls.includes(
+        'https://api.doppler.com/v3/configs/config/secret?name=SCRAPECREATORS_API_KEY_1'
+      )
+    );
+    assert.ok(
+      deletedDopplerUrls.includes(
+        'https://api.doppler.com/v3/configs/config/secret?name=SCRAPECREATORS_API_KEY_2'
+      )
+    );
+
+    const summary = pool.getSummary();
+    assert.equal(summary.totalKeys, 1);
+    assert.equal(summary.activeKeys, 1);
+    assert.equal(summary.keys[0]?.maskedKey, '****cccc');
+    assert.equal(summary.prunedDeadKeysCount, 2);
+    assert.equal(summary.recentlyPrunedKeys.filter((k) => k.dopplerDeleted).length, 2);
+    assert.equal(summary.dopplerWriteWarning, null);
+  });
+
+  it('2. Auto-Sync When Pool Runs Dry: boots with 1 dead 402 key, auto-syncs Doppler, discovers SCRAPECREATORS_API_KEY_NEW, and succeeds in the SAME request', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY: 'sc_stale_dead_1111',
+      DOPPLER_TOKEN: 'dp.st.prd.autoSyncToken999',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    const triedKeys: string[] = [];
+    const deletedVars: string[] = [];
+    let dopplerDownloads = 0;
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method || 'GET').toUpperCase();
+      if (url.startsWith('https://api.doppler.com/')) {
+        if (method === 'DELETE') {
+          deletedVars.push(new URL(url).searchParams.get('name') || '');
+          return jsonResponse({ success: true }, 200);
+        }
+        dopplerDownloads += 1;
+        return jsonResponse(
+          {
+            SCRAPECREATORS_API_KEY: 'sc_stale_dead_1111',
+            SCRAPECREATORS_API_KEY_NEW: 'sc_brand_new_morning_9999',
+          },
+          200
+        );
+      }
+
+      const apiKey = new Headers(init?.headers).get('x-api-key') || '';
+      triedKeys.push(apiKey);
+      if (apiKey === 'sc_stale_dead_1111') {
+        return jsonResponse({ message: 'Out of credits' }, 402);
+      }
+      if (apiKey === 'sc_brand_new_morning_9999') {
+        return jsonResponse({ items: [{ code: 'MorningKeyWorked' }] }, 200);
+      }
+      return jsonResponse({ message: 'Unexpected' }, 500);
+    };
+
+    const res = await pool.fetch('/v1/instagram/reels/search?query=filmmaking', {
+      fetchImpl: mockFetch,
+    });
+    await pool.waitForPendingPrunes();
+
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { items: Array<{ code: string }> };
+    assert.equal(body.items[0]?.code, 'MorningKeyWorked');
+    assert.deepEqual(triedKeys, ['sc_stale_dead_1111', 'sc_brand_new_morning_9999']);
+    assert.equal(dopplerDownloads, 1);
+    assert.deepEqual(deletedVars, ['SCRAPECREATORS_API_KEY']);
+
+    const summary = pool.getSummary();
+    assert.equal(summary.totalKeys, 1);
+    assert.equal(summary.activeKeys, 1);
+    assert.equal(summary.keys[0]?.maskedKey, '****9999');
+  });
+
+  it('3. Hard Safety Allowlist & Non-Destructive Errors: refuses non-ScrapeCreators vars; 429 & 502/timeout NEVER delete in Doppler', async () => {
+    let dopplerMutationAttempted = false;
+    const guardFetch: typeof fetch = async () => {
+      dopplerMutationAttempted = true;
+      return jsonResponse({ success: true }, 200);
+    };
+
+    const blockedNames = [
+      'SUPABASE_SERVICE_ROLE_KEY',
+      'DOPPLER_TOKEN',
+      'GEMINI_API_KEY',
+      'SCRAPECREATORS_API_URL',
+      'SCRAPECREATORS_KEY_HEADER',
+      'SCRAPECREATORS_KEY_TIMEOUT_MS',
+    ];
+    for (const badName of blockedNames) {
+      const res = await pruneDeadKeyFromDoppler(
+        { varName: badName, key: 'super_secret_1234' },
+        'test guard',
+        {
+          env: { DOPPLER_TOKEN: 'dp.st.prd.guardToken' },
+          fetchImpl: guardFetch,
+        }
+      );
+      assert.equal(res.ok, false, `Expected ${badName} to be refused`);
+      assert.equal(res.blocked, true, `Expected blocked=true for ${badName}`);
+      assert.equal(res.dopplerDeleted, false);
+    }
+    assert.equal(dopplerMutationAttempted, false, 'Blocked secrets must NEVER hit Doppler API');
+
+    // Verify 429 (normal rate limit) and 502 (transient) rotate cleanly WITHOUT deleting in Doppler
+    const pool = new ScrapeCreatorsKeyPool({
+      SCRAPECREATORS_API_KEY_1: 'sc_rl_429_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_502_2222',
+      SCRAPECREATORS_API_KEY_3: 'sc_ok_3333',
+      DOPPLER_TOKEN: 'dp.st.prd.nonDestructiveToken',
+    });
+    const tried: string[] = [];
+
+    const res = await pool.fetch('/v1/instagram/user/reels?handle=test', {
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        if (url.startsWith('https://api.doppler.com/')) {
+          dopplerMutationAttempted = true;
+          return jsonResponse({ success: true }, 200);
+        }
+        const key = new Headers(init?.headers).get('x-api-key') || '';
+        tried.push(key);
+        if (key === 'sc_rl_429_1111') {
+          return jsonResponse({ message: 'Too many requests' }, 429);
+        }
+        if (key === 'sc_502_2222') {
+          return jsonResponse({ message: 'Bad Gateway' }, 502);
+        }
+        return jsonResponse({ items: [{ code: 'SafeRotation' }] }, 200);
+      },
+    });
+    await pool.waitForPendingPrunes();
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(tried, ['sc_rl_429_1111', 'sc_502_2222', 'sc_ok_3333']);
+    assert.equal(dopplerMutationAttempted, false, '429 and 502 must NEVER delete secrets in Doppler');
+    const summary = pool.getSummary();
+    assert.equal(summary.totalKeys, 3);
+    assert.equal(summary.activeKeys, 1);
+    assert.equal(summary.coolingDownKeys, 2);
+    assert.equal(summary.prunedDeadKeysCount, 0);
+
+    // Verify 429 with explicit credit-exhaustion body IS classified as permanent dead key
+    assert.equal(isPermanentDeadKeyResponse(429, '{"message":"Insufficient credits remaining"}'), true);
+    assert.equal(isPermanentDeadKeyResponse(429, '{"message":"Rate limit exceeded"}'), false);
+    assert.equal(isPermanentDeadKeyResponse(502, '{"message":"Out of credits"}'), false);
+  });
+
+  it('4. Multi-Value List Stripping: 402 on dead_key_1 updates Doppler SCRAPECREATORS_API_KEYS to "good_key_2" and succeeds on good_key_2', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEYS: 'dead_key_1,good_key_2',
+      DOPPLER_TOKEN: 'dp.st.prd.listStripToken',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    const updatePayloads: Array<Record<string, unknown>> = [];
+    const deleteCalls: string[] = [];
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method || 'GET').toUpperCase();
+      if (url.startsWith('https://api.doppler.com/')) {
+        if (method === 'POST') {
+          updatePayloads.push(JSON.parse(String(init?.body || '{}')) as Record<string, unknown>);
+          return jsonResponse({ success: true }, 200);
+        }
+        if (method === 'DELETE') {
+          deleteCalls.push(url);
+          return jsonResponse({ success: true }, 200);
+        }
+      }
+      const key = new Headers(init?.headers).get('x-api-key');
+      if (key === 'dead_key_1') {
+        return jsonResponse({ message: 'Out of credits' }, 402);
+      }
+      if (key === 'good_key_2') {
+        return jsonResponse({ items: [{ code: 'ListKey2Ok' }] }, 200);
+      }
+      return jsonResponse({ message: 'Unexpected' }, 500);
+    };
+
+    const res = await pool.fetch('/v1/instagram/user/reels?handle=creator', {
+      fetchImpl: mockFetch,
+    });
+    await pool.waitForPendingPrunes();
+
+    assert.equal(res.status, 200);
+    assert.equal(deleteCalls.length, 0, 'List var with remaining good key must UPDATE, not DELETE');
+    assert.equal(updatePayloads.length, 1);
+    assert.deepEqual(updatePayloads[0], {
+      secrets: {
+        SCRAPECREATORS_API_KEYS: 'good_key_2',
+      },
+    });
+    assert.equal(env.SCRAPECREATORS_API_KEYS, 'good_key_2');
+    assert.equal(pool.getSummary().activeKeys, 1);
+    assert.equal(pool.getSummary().prunedDeadKeysCount, 1);
+    assert.equal(pool.getSummary().recentlyPrunedKeys[0]?.dopplerDeleted, true);
+  });
+
+  it('5. Read-Only Token Resilience: Doppler DELETE HTTP 403 still evicts dead key, rotates to next key, and records dopplerWriteWarning cleanly', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_1: 'sc_ro_dead_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_ro_good_2222',
+      DOPPLER_TOKEN: 'dp.st.prd.readOnlyServiceToken',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+
+    const res = await pool.fetch('/v1/instagram/user/reels?handle=creator', {
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        if (url.startsWith('https://api.doppler.com/')) {
+          return jsonResponse({ messages: ['Read-only token cannot delete secrets'] }, 403);
+        }
+        const key = new Headers(init?.headers).get('x-api-key');
+        if (key === 'sc_ro_dead_1111') {
+          return jsonResponse({ message: 'Payment required' }, 402);
+        }
+        return jsonResponse({ items: [{ code: 'ReadOnlyRotationOk' }] }, 200);
+      },
+    });
+    await pool.waitForPendingPrunes();
+
+    assert.equal(res.status, 200);
+    const summary = pool.getSummary();
+    assert.equal(summary.totalKeys, 1);
+    assert.equal(summary.activeKeys, 1);
+    assert.equal(summary.keys[0]?.maskedKey, '****2222');
+    assert.equal(summary.dopplerWriteWarning, DOPPLER_READ_ONLY_WARNING);
+    assert.equal(summary.prunedDeadKeysCount, 1);
+    assert.equal(summary.recentlyPrunedKeys[0]?.dopplerDeleted, false);
+    assert.equal(summary.recentlyPrunedKeys[0]?.dopplerNote, DOPPLER_READ_ONLY_WARNING);
+
+    // Health snapshot normalization preserves recentlyPrunedKeys & dopplerWriteWarning
+    const normalized = normalizeSystemHealthSnapshot({
+      supabaseOk: true,
+      r2Ok: true,
+      scrapeCreatorsPool: summary,
+    });
+    assert.equal(normalized.scrapeCreatorsPool?.prunedDeadKeysCount, 1);
+    assert.equal(normalized.scrapeCreatorsPool?.dopplerWriteWarning, DOPPLER_READ_ONLY_WARNING);
+    assert.equal(normalized.scrapeCreatorsPool?.recentlyPrunedKeys?.[0]?.maskedKey, '****1111');
+  });
+
+  it('6. pruneDeadKeys() probes all keys, deletes confirmed 0-credit/401 keys in Doppler, and keeps funded keys active', async () => {
+    const env: Record<string, string | undefined> = {
+      SCRAPECREATORS_API_KEY_1: 'sc_zero_credit_1111',
+      SCRAPECREATORS_API_KEY_2: 'sc_funded_good_2222',
+      DOPPLER_TOKEN: 'dp.st.prd.pruneActionToken',
+    };
+    const pool = new ScrapeCreatorsKeyPool(env);
+    const deletedVars: string[] = [];
+
+    const result = await pool.pruneDeadKeys({
+      env,
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        const method = (init?.method || 'GET').toUpperCase();
+        if (url.startsWith('https://api.doppler.com/')) {
+          if (method === 'DELETE') {
+            deletedVars.push(new URL(url).searchParams.get('name') || '');
+            return jsonResponse({ success: true }, 200);
+          }
+          return jsonResponse(
+            {
+              SCRAPECREATORS_API_KEY_1: 'sc_zero_credit_1111',
+              SCRAPECREATORS_API_KEY_2: 'sc_funded_good_2222',
+            },
+            200
+          );
+        }
+        const key = new Headers(init?.headers).get('x-api-key');
+        if (key === 'sc_zero_credit_1111') {
+          return jsonResponse({ success: true, creditCount: 0 }, 200);
+        }
+        return jsonResponse({ success: true, creditCount: 1000 }, 200);
+      },
+    });
+
+    assert.equal(result.syncedFromDoppler, true);
+    assert.equal(result.prunedDeadCount, 1);
+    assert.equal(result.dopplerDeletedCount, 1);
+    assert.deepEqual(deletedVars, ['SCRAPECREATORS_API_KEY_1']);
+    assert.equal(result.summary.totalKeys, 1);
+    assert.equal(result.summary.activeKeys, 1);
+    assert.equal(result.summary.keys[0]?.maskedKey, '****2222');
   });
 });
 

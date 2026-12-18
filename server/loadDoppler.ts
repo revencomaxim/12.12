@@ -81,6 +81,139 @@ export function buildDopplerDownloadUrl(
   return DOPPLER_DOWNLOAD_URL;
 }
 
+const DOPPLER_SECRET_DELETE_BASE_URL =
+  'https://api.doppler.com/v3/configs/config/secret';
+const DOPPLER_SECRETS_UPDATE_URL =
+  'https://api.doppler.com/v3/configs/config/secrets';
+
+const ALLOWED_SCRAPECREATORS_MUTATION_VAR_REGEX = /^SCRAPE_?CREATORS.*KEY/i;
+
+const DISALLOWED_SCRAPECREATORS_MUTATION_TOKENS = new Set([
+  'URL',
+  'URI',
+  'ENDPOINT',
+  'HEADER',
+  'HEADERS',
+  'SIGNATURE',
+  'TIMEOUT',
+  'HOST',
+  'PORT',
+  'ENABLED',
+  'ENABLE',
+  'DISABLED',
+  'DISABLE',
+  'DEBUG',
+  'VERBOSE',
+  'MODE',
+  'LOG',
+  'LOGS',
+  'RETRIES',
+  'RETRY',
+  'CONCURRENCY',
+  'TTL',
+  'INTERVAL',
+  'COOLDOWN',
+  'DELAY',
+  'MS',
+  'SEC',
+  'SECONDS',
+  'PROXY',
+  'MOCK',
+  'DRY',
+  'AGENT',
+  'BUDGET',
+  'COST',
+  'STATUS',
+  'HEALTH',
+  'FLAG',
+  'FEATURE',
+  'VERSION',
+  'LIMIT',
+  'BATCH',
+  'WINDOW',
+  'EMAIL',
+  'PROJECT',
+  'CONFIG',
+  'ENVIRONMENT',
+  'ENV',
+  'PATH',
+  'DIR',
+  'COUNT',
+  'MAX',
+  'MIN',
+  'QUOTA',
+  'RATE',
+  'CACHE',
+  'WEBHOOK',
+  'ORIGIN',
+  'DOMAIN',
+  'REGION',
+]);
+
+/**
+ * HARD SECURITY ALLOWLIST for any automated Doppler mutation (DELETE or UPDATE).
+ * Strictly permits ONLY secret names matching `/^SCRAPE_?CREATORS.*KEY/i` and rejects
+ * any non-key config/metadata vars (`*_URL`, `*_HEADER`, `*_TIMEOUT`, etc.) or unrelated secrets.
+ */
+export function isAllowedScrapeCreatorsVarName(varName: string): boolean {
+  if (typeof varName !== 'string') return false;
+  const trimmed = varName.trim();
+  if (!trimmed || trimmed !== varName) return false;
+  const upper = trimmed.toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]*$/.test(upper)) return false;
+  if (/^(VITE_|NEXT_PUBLIC_|PUBLIC_)/.test(upper)) return false;
+  if (!ALLOWED_SCRAPECREATORS_MUTATION_VAR_REGEX.test(upper)) return false;
+
+  const tokens = upper.split('_').filter(Boolean);
+  for (const token of tokens) {
+    if (DISALLOWED_SCRAPECREATORS_MUTATION_TOKENS.has(token)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function buildDopplerSecretDeleteUrl(
+  varName: string,
+  targetEnv: Record<string, string | undefined> = process.env,
+  explicitToken?: string
+): string {
+  const token = cleanDopplerValue(explicitToken) || resolveDopplerToken(targetEnv);
+  const params = new URLSearchParams({ name: varName });
+  if (!token || !isScopedDopplerServiceToken(token)) {
+    const project = cleanDopplerValue(targetEnv.DOPPLER_PROJECT);
+    const config = cleanDopplerValue(targetEnv.DOPPLER_CONFIG);
+    if (project && config) {
+      params.set('project', project);
+      params.set('config', config);
+    }
+  }
+  return `${DOPPLER_SECRET_DELETE_BASE_URL}?${params.toString()}`;
+}
+
+export function buildDopplerSecretsUpdatePayload(
+  varName: string,
+  value: string,
+  targetEnv: Record<string, string | undefined> = process.env,
+  explicitToken?: string
+): Record<string, unknown> {
+  const token = cleanDopplerValue(explicitToken) || resolveDopplerToken(targetEnv);
+  const payload: Record<string, unknown> = {
+    secrets: {
+      [varName]: value,
+    },
+  };
+  if (!token || !isScopedDopplerServiceToken(token)) {
+    const project = cleanDopplerValue(targetEnv.DOPPLER_PROJECT);
+    const config = cleanDopplerValue(targetEnv.DOPPLER_CONFIG);
+    if (project && config) {
+      payload.project = project;
+      payload.config = config;
+    }
+  }
+  return payload;
+}
+
 const DOPPLER_METADATA_KEYS = new Set([
   'DOPPLER_PROJECT',
   'DOPPLER_ENVIRONMENT',
@@ -565,6 +698,288 @@ export async function refreshDopplerSecrets(
       secrets: {},
       updatedCount: 0,
       prunedCount: 0,
+      error: safeMsg,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface DopplerSecretMutationOptions {
+  name: string;
+  env?: Record<string, string | undefined>;
+  fetchFn?: typeof fetch;
+  timeoutMs?: number;
+  silent?: boolean;
+}
+
+export interface DopplerSecretUpdateOptions extends DopplerSecretMutationOptions {
+  value: string;
+}
+
+export interface DopplerSecretMutationResult {
+  ok: boolean;
+  deleted?: boolean;
+  updated?: boolean;
+  alreadyMissing?: boolean;
+  blocked: boolean;
+  readOnly: boolean;
+  status: number | null;
+  error: string | null;
+}
+
+/**
+ * Deletes a single ScrapeCreators key secret in Doppler.
+ * HARD SECURITY ALLOWLIST: Refuses ANY secret name that does not match
+ * `isAllowedScrapeCreatorsVarName(name)` (`/^SCRAPE_?CREATORS.*KEY/i`, excluding metadata vars).
+ * Handles 404 as cleanly deleted and 401/403 read-only tokens without throwing.
+ */
+export async function deleteDopplerSecret(
+  options: DopplerSecretMutationOptions
+): Promise<DopplerSecretMutationResult> {
+  const name = String(options?.name ?? '');
+  if (!isAllowedScrapeCreatorsVarName(name)) {
+    const err = `Refused to delete non-allowlisted Doppler secret "${name || '(empty)'}". Only ScrapeCreators API key vars may be auto-pruned.`;
+    if (!options?.silent) {
+      console.warn(`[Doppler] ${err}`);
+    }
+    return {
+      ok: false,
+      deleted: false,
+      blocked: true,
+      readOnly: false,
+      status: null,
+      error: err,
+    };
+  }
+
+  const targetEnv: Record<string, string | undefined> =
+    options?.env ?? (process.env as Record<string, string | undefined>);
+  const useDefaultEnv = options?.env === undefined;
+  const token = resolveDopplerToken(targetEnv);
+
+  if (!token) {
+    return {
+      ok: false,
+      deleted: false,
+      blocked: false,
+      readOnly: false,
+      status: null,
+      error: 'DOPPLER_TOKEN not configured',
+    };
+  }
+
+  const credentialValidationError = validateDopplerCredentials(token, targetEnv);
+  if (credentialValidationError) {
+    return {
+      ok: false,
+      deleted: false,
+      blocked: false,
+      readOnly: false,
+      status: null,
+      error: credentialValidationError,
+    };
+  }
+
+  const fetchImpl = options?.fetchFn ?? fetch;
+  const timeoutMs =
+    typeof options?.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? Math.max(500, Math.round(options.timeoutMs))
+      : 5000;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const url = buildDopplerSecretDeleteUrl(name, targetEnv, token);
+
+  try {
+    const response = await fetchImpl(url, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    });
+
+    if (response.status === 404) {
+      if (useDefaultEnv) {
+        latestDopplerSecrets.delete(name);
+      }
+      return {
+        ok: true,
+        deleted: true,
+        alreadyMissing: true,
+        blocked: false,
+        readOnly: false,
+        status: 404,
+        error: null,
+      };
+    }
+
+    if (response.ok) {
+      if (useDefaultEnv) {
+        latestDopplerSecrets.delete(name);
+      }
+      return {
+        ok: true,
+        deleted: true,
+        alreadyMissing: false,
+        blocked: false,
+        readOnly: false,
+        status: response.status,
+        error: null,
+      };
+    }
+
+    const msg = await extractDopplerErrorMessage(response, token);
+    const readOnly = response.status === 401 || response.status === 403;
+    if (!options?.silent) {
+      console.warn(`[Doppler] Secret delete failed for ${name} (${msg}).`);
+    }
+    return {
+      ok: false,
+      deleted: false,
+      blocked: false,
+      readOnly,
+      status: response.status,
+      error: msg,
+    };
+  } catch (err) {
+    const safeMsg = redactSecretSubstrings(
+      err instanceof Error ? err.message : String(err || 'Request failed'),
+      token
+    );
+    if (!options?.silent) {
+      console.warn(`[Doppler] Secret delete error for ${name}: ${safeMsg}`);
+    }
+    return {
+      ok: false,
+      deleted: false,
+      blocked: false,
+      readOnly: false,
+      status: null,
+      error: safeMsg,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Updates a single ScrapeCreators list secret in Doppler (e.g., stripping a dead key out of
+ * `SCRAPECREATORS_API_KEYS` while keeping remaining working keys intact).
+ * HARD SECURITY ALLOWLIST: Refuses ANY secret name outside `isAllowedScrapeCreatorsVarName(name)`.
+ */
+export async function updateDopplerSecret(
+  options: DopplerSecretUpdateOptions
+): Promise<DopplerSecretMutationResult> {
+  const name = String(options?.name ?? '');
+  if (!isAllowedScrapeCreatorsVarName(name)) {
+    const err = `Refused to update non-allowlisted Doppler secret "${name || '(empty)'}". Only ScrapeCreators API key vars may be auto-pruned.`;
+    if (!options?.silent) {
+      console.warn(`[Doppler] ${err}`);
+    }
+    return {
+      ok: false,
+      updated: false,
+      blocked: true,
+      readOnly: false,
+      status: null,
+      error: err,
+    };
+  }
+
+  const targetEnv: Record<string, string | undefined> =
+    options?.env ?? (process.env as Record<string, string | undefined>);
+  const useDefaultEnv = options?.env === undefined;
+  const token = resolveDopplerToken(targetEnv);
+
+  if (!token) {
+    return {
+      ok: false,
+      updated: false,
+      blocked: false,
+      readOnly: false,
+      status: null,
+      error: 'DOPPLER_TOKEN not configured',
+    };
+  }
+
+  const credentialValidationError = validateDopplerCredentials(token, targetEnv);
+  if (credentialValidationError) {
+    return {
+      ok: false,
+      updated: false,
+      blocked: false,
+      readOnly: false,
+      status: null,
+      error: credentialValidationError,
+    };
+  }
+
+  const fetchImpl = options?.fetchFn ?? fetch;
+  const timeoutMs =
+    typeof options?.timeoutMs === 'number' && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? Math.max(500, Math.round(options.timeoutMs))
+      : 5000;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const payload = buildDopplerSecretsUpdatePayload(name, options.value, targetEnv, token);
+
+  try {
+    const response = await fetchImpl(DOPPLER_SECRETS_UPDATE_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    if (response.ok) {
+      if (useDefaultEnv) {
+        latestDopplerSecrets.set(name, options.value);
+      }
+      return {
+        ok: true,
+        updated: true,
+        blocked: false,
+        readOnly: false,
+        status: response.status,
+        error: null,
+      };
+    }
+
+    const msg = await extractDopplerErrorMessage(response, token);
+    const readOnly = response.status === 401 || response.status === 403;
+    if (!options?.silent) {
+      console.warn(`[Doppler] Secret update failed for ${name} (${msg}).`);
+    }
+    return {
+      ok: false,
+      updated: false,
+      blocked: false,
+      readOnly,
+      status: response.status,
+      error: msg,
+    };
+  } catch (err) {
+    const safeMsg = redactSecretSubstrings(
+      err instanceof Error ? err.message : String(err || 'Request failed'),
+      token
+    );
+    if (!options?.silent) {
+      console.warn(`[Doppler] Secret update error for ${name}: ${safeMsg}`);
+    }
+    return {
+      ok: false,
+      updated: false,
+      blocked: false,
+      readOnly: false,
+      status: null,
       error: safeMsg,
     };
   } finally {

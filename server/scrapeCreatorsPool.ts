@@ -1,12 +1,18 @@
-import { refreshDopplerSecrets, resolveDopplerToken } from './loadDoppler.ts';
+import {
+  deleteDopplerSecret,
+  isAllowedScrapeCreatorsVarName,
+  refreshDopplerSecrets,
+  resolveDopplerToken,
+  updateDopplerSecret,
+} from './loadDoppler.ts';
 
 export const SCRAPECREATORS_BASE_URL = 'https://api.scrapecreators.com';
 export const SCRAPECREATORS_CREDIT_BALANCE_PATH = '/v1/account/credit-balance';
 
 export const SYNC_INTERVAL_MS = 5 * 60 * 1000; // 5-minute automatic background Doppler refresh
-export const EXHAUSTED_DOPPLER_THROTTLE_MS = 30 * 1000; // Max 1 on-demand Doppler check per 30s when all keys are dead/cooling down
-export const EXHAUSTED_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6h cooldown TTL for 401/402/403/out-of-credits keys (auto-recovers on TTL or CHECK/Sync Keys)
-export const RATE_LIMIT_DEFAULT_COOLDOWN_MS = 60 * 1000; // 60s default HTTP 429 cooldown
+export const EXHAUSTED_DOPPLER_THROTTLE_MS = 45 * 1000; // Max 1 on-demand Doppler sync per 45s when pool runs dry
+export const EXHAUSTED_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6h cooldown TTL for non-evicted exhausted keys (auto-recovers on TTL or CHECK/Sync Keys)
+export const RATE_LIMIT_DEFAULT_COOLDOWN_MS = 15 * 60 * 1000; // 15m default HTTP 429 cooldown when Retry-After is absent
 export const TRANSIENT_FAILURE_COOLDOWN_MS = 10 * 1000; // 10s short cooldown for transient timeouts/network/5xx failover
 export const SINGLE_KEY_5XX_COOLDOWN_MS = 2 * 1000; // 2s micro-backoff when no backup key exists
 export const RATE_LIMIT_MIN_COOLDOWN_MS = 1 * 1000;
@@ -14,6 +20,9 @@ export const RATE_LIMIT_MAX_COOLDOWN_MS = 15 * 60 * 1000;
 export const DEFAULT_SCRAPECREATORS_TIMEOUT_MS = 35 * 1000; // >= 35s client timeout so ScrapeCreators requests are not cut off prematurely
 export const DOPPLER_SYNC_TIMEOUT_MS = 5_000;
 export const CREDIT_CHECK_TIMEOUT_MS = 10_000;
+export const MAX_RECENTLY_PRUNED_KEYS = 20;
+export const DOPPLER_READ_ONLY_WARNING =
+  'Doppler token is read-only — enable Read/Write on DOPPLER_TOKEN to auto-delete dead keys';
 
 export const SCRAPECREATORS_LIST_ENV_KEY = 'SCRAPECREATORS_API_KEYS';
 export const SCRAPECREATORS_LIST_ENV_PATTERN = /(?:^|_)KEYS(?:_|$)/i;
@@ -88,12 +97,15 @@ export type ScrapeCreatorsKeyStatus = 'active' | 'rate_limited' | 'exhausted';
 
 export interface DiscoveredScrapeCreatorsKey {
   label: string;
+  varName: string;
+  isListVar: boolean;
   key: string;
   maskedKey: string;
 }
 
 export interface MaskedScrapeCreatorsKeyMetrics {
   label: string;
+  varName?: string;
   maskedKey: string;
   status: ScrapeCreatorsKeyStatus;
   successCount: number;
@@ -102,6 +114,26 @@ export interface MaskedScrapeCreatorsKeyMetrics {
   exhaustedAt?: string | null;
   cooldownUntil: string | null;
   lastError: string | null;
+}
+
+export interface PrunedScrapeCreatorsKeyRecord {
+  label: string;
+  varName: string;
+  maskedKey: string;
+  reason: string;
+  dopplerDeleted: boolean;
+  dopplerNote: string | null;
+  prunedAt: string;
+}
+
+export interface PruneDeadKeyResult {
+  ok: boolean;
+  blocked: boolean;
+  readOnly: boolean;
+  dopplerDeleted: boolean;
+  dopplerNote: string | null;
+  varName: string;
+  maskedKey: string;
 }
 
 export interface ScrapeCreatorsDopplerSyncDiagnostics {
@@ -118,6 +150,9 @@ export interface ScrapeCreatorsPoolSummary {
   exhaustedKeys: number;
   coolingDownKeys: number;
   skippedExhaustedKeys: number;
+  prunedDeadKeysCount: number;
+  recentlyPrunedKeys: PrunedScrapeCreatorsKeyRecord[];
+  dopplerWriteWarning: string | null;
   lastDopplerSyncAt: string | null;
   matchedEnvVarNames: string[];
   dopplerSync: ScrapeCreatorsDopplerSyncDiagnostics;
@@ -126,6 +161,8 @@ export interface ScrapeCreatorsPoolSummary {
 
 interface InternalPoolKeyEntry {
   label: string;
+  varName: string;
+  isListVar: boolean;
   key: string;
   maskedKey: string;
   status: ScrapeCreatorsKeyStatus;
@@ -334,6 +371,8 @@ export function discoverKeysFromEnv(
         seenKeyValues.add(part);
         discovered.push({
           label: `${upperName}_${idx}`,
+          varName: name,
+          isListVar: true,
           key: part,
           maskedKey: maskScrapeCreatorsKey(part),
         });
@@ -350,6 +389,8 @@ export function discoverKeysFromEnv(
         seenKeyValues.add(part);
         discovered.push({
           label: parts.length === 1 ? upperName : `${upperName}_${idx}`,
+          varName: name,
+          isListVar: parts.length > 1,
           key: part,
           maskedKey: maskScrapeCreatorsKey(part),
         });
@@ -360,6 +401,8 @@ export function discoverKeysFromEnv(
       seenKeyValues.add(cleaned);
       discovered.push({
         label: upperName,
+        varName: name,
+        isListVar: false,
         key: cleaned,
         maskedKey: maskScrapeCreatorsKey(cleaned),
       });
@@ -432,6 +475,85 @@ function isCreditOrAuthFailureBody(bodyText: string): boolean {
   }
 
   return CREDIT_EXHAUSTION_TEXT_PATTERN.test(trimmed);
+}
+
+const TARGET_CONTENT_ACCESS_DENIED_PATTERN =
+  /private\s+account|account\s+is\s+private|user\s+is\s+private|media\s+is\s+private|content\s+unavailable|login\s+required\s+to\s+view/i;
+
+/**
+ * Strictly classifies whether an upstream ScrapeCreators HTTP response confirms the API key
+ * itself is permanently dead / exhausted / invalid (and should be evicted & pruned in Doppler).
+ *
+ * - HTTP 402 (Payment Required / Out of Credits) -> TRUE
+ * - HTTP 401 / 403 (Invalid / Revoked / Unauthorized / Exhausted key; excluding target private-account errors) -> TRUE
+ * - Any other 4xx (including 429) whose body explicitly states out/insufficient/exhausted credits,
+ *   invalid API key, account suspended, or payment required -> TRUE
+ * - Normal HTTP 429 rate-limit ("Too many requests", "Rate limit exceeded") -> FALSE
+ * - HTTP 404 or 5xx (500/502/503/504) -> FALSE
+ */
+export function isPermanentDeadKeyResponse(status: number, bodyText: string): boolean {
+  if (!Number.isFinite(status) || status < 400 || status >= 500 || status === 404) {
+    return false;
+  }
+  if (status === 402) {
+    return true;
+  }
+  if (status === 401 || status === 403) {
+    if (bodyText && TARGET_CONTENT_ACCESS_DENIED_PATTERN.test(bodyText) && !isCreditOrAuthFailureBody(bodyText)) {
+      return false;
+    }
+    return true;
+  }
+  return isCreditOrAuthFailureBody(bodyText);
+}
+
+/**
+ * Removes a single dead key from `targetEnv[varName]`.
+ * For multi-value list vars (e.g. `SCRAPECREATORS_API_KEYS="dead,good"`), strips ONLY `deadKeyValue`
+ * and returns the remaining keys so Doppler can be updated instead of wiping healthy keys.
+ */
+function stripDeadKeyFromEnvVar(
+  targetEnv: Record<string, string | undefined>,
+  varName: string,
+  deadKeyValue: string,
+  isListVar: boolean
+): { remainingKeys: string[]; remainingJoined: string | null } {
+  const rawVal = targetEnv[varName];
+  if (typeof rawVal !== 'string' || !rawVal.trim()) {
+    delete targetEnv[varName];
+    return { remainingKeys: [], remainingJoined: null };
+  }
+
+  const treatAsList =
+    isListVar ||
+    SCRAPECREATORS_LIST_ENV_PATTERN.test(varName.toUpperCase()) ||
+    /[,;\r\n]/.test(rawVal);
+
+  if (!treatAsList) {
+    if (stripWrappingQuotes(rawVal) === deadKeyValue) {
+      delete targetEnv[varName];
+      return { remainingKeys: [], remainingJoined: null };
+    }
+    const kept = stripWrappingQuotes(rawVal);
+    return {
+      remainingKeys: kept ? [kept] : [],
+      remainingJoined: kept || null,
+    };
+  }
+
+  const remainingKeys = rawVal
+    .split(/[,;\r\n]+/)
+    .map((part) => stripWrappingQuotes(part))
+    .filter((part) => Boolean(part) && !isPlaceholderSecretValue(part) && part !== deadKeyValue);
+
+  if (remainingKeys.length === 0) {
+    delete targetEnv[varName];
+    return { remainingKeys: [], remainingJoined: null };
+  }
+
+  const remainingJoined = remainingKeys.join(',');
+  targetEnv[varName] = remainingJoined;
+  return { remainingKeys, remainingJoined };
 }
 
 async function verifyKeyCreditsWithEndpoint(
@@ -534,6 +656,8 @@ export interface ScrapeCreatorsPoolSyncResult {
   syncedFromDoppler: boolean;
   addedCount: number;
   prunedCount: number;
+  prunedDeadCount?: number;
+  dopplerDeletedCount?: number;
   resetCount: number;
   summary: ScrapeCreatorsPoolSummary;
   error?: string | null;
@@ -561,6 +685,10 @@ export class ScrapeCreatorsKeyPool {
   private lastFreshPullCheckMs = 0;
   private inFlightDopplerSync: Promise<ScrapeCreatorsPoolSyncResult> | null = null;
   private inFlightFreshPullPrep: Promise<ScrapeCreatorsPoolSummary> | null = null;
+  private deadKeyValues = new Set<string>();
+  private recentlyPrunedKeys: PrunedScrapeCreatorsKeyRecord[] = [];
+  private dopplerWriteWarning: string | null = null;
+  private inFlightDopplerPrunes = new Map<string, Promise<PruneDeadKeyResult>>();
   private lastDopplerSyncDiagnostics: ScrapeCreatorsDopplerSyncDiagnostics = {
     attempted: false,
     ok: false,
@@ -581,11 +709,304 @@ export class ScrapeCreatorsKeyPool {
     return overrideEnv ?? this.boundEnv ?? (process.env as Record<string, string | undefined>);
   }
 
+  /**
+   * Waits for all background Doppler dead-key deletion/update tasks currently in flight.
+   * Primarily useful for deterministic tests and graceful shutdown.
+   */
+  async waitForPendingPrunes(): Promise<void> {
+    if (this.inFlightDopplerPrunes.size === 0) return;
+    await Promise.allSettled([...this.inFlightDopplerPrunes.values()]);
+  }
+
+  private upsertPrunedKeyRecord(record: PrunedScrapeCreatorsKeyRecord): void {
+    const existingIdx = this.recentlyPrunedKeys.findIndex(
+      (item) => item.varName === record.varName && item.maskedKey === record.maskedKey
+    );
+    if (existingIdx >= 0) {
+      this.recentlyPrunedKeys[existingIdx] = record;
+    } else {
+      this.recentlyPrunedKeys.unshift(record);
+      if (this.recentlyPrunedKeys.length > MAX_RECENTLY_PRUNED_KEYS) {
+        this.recentlyPrunedKeys.length = MAX_RECENTLY_PRUNED_KEYS;
+      }
+    }
+  }
+
+  /**
+   * Automatically removes a confirmed dead ScrapeCreators API key from Doppler (single-key DELETE
+   * or multi-value list UPDATE/DELETE). Strictly enforces `isAllowedScrapeCreatorsVarName`,
+   * deduplicates in-flight prunes per key value, and NEVER throws on read-only tokens (401/403).
+   */
+  async pruneDeadKeyFromDoppler(
+    target: {
+      varName: string;
+      key: string;
+      label?: string;
+      maskedKey?: string;
+      isListVar?: boolean;
+    },
+    reason: string,
+    options?: {
+      env?: Record<string, string | undefined>;
+      fetchImpl?: typeof fetch;
+      nowMs?: number;
+      remainingJoinedOverride?: string | null;
+      alreadyStrippedEnv?: boolean;
+    }
+  ): Promise<PruneDeadKeyResult> {
+    const varName = String(target.varName || '').trim();
+    const rawKey = String(target.key || '').trim();
+    const maskedKey = target.maskedKey || maskScrapeCreatorsKey(rawKey);
+    const label = target.label || varName.toUpperCase() || 'KEY';
+    const nowMs = options?.nowMs ?? Date.now();
+    const prunedAt = new Date(nowMs).toISOString();
+    const targetEnv = this.resolveEnv(options?.env);
+    const dopplerToken = resolveDopplerToken(targetEnv);
+    const safeReason =
+      redactSecretsFromText(reason, [rawKey, dopplerToken]) || 'Confirmed dead/exhausted key';
+
+    // HARD SECURITY ALLOWLIST: NEVER allow Doppler mutation on any non-ScrapeCreators var!
+    if (!isAllowedScrapeCreatorsVarName(varName)) {
+      const blockedNote = `Refused by security allowlist: "${varName || '(empty)'}" is not an allowed ScrapeCreators key var`;
+      console.warn(
+        `[ScrapeCreatorsPool] Blocked Doppler prune for non-allowlisted var "${varName || '(empty)'}"`
+      );
+      return {
+        ok: false,
+        blocked: true,
+        readOnly: false,
+        dopplerDeleted: false,
+        dopplerNote: blockedNote,
+        varName,
+        maskedKey,
+      };
+    }
+
+    const dedupeKey = `${varName}::${rawKey}`;
+    const existingInFlight = this.inFlightDopplerPrunes.get(dedupeKey);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
+
+    const run = (async (): Promise<PruneDeadKeyResult> => {
+      if (!dopplerToken) {
+        const note = 'Evicted locally (DOPPLER_TOKEN not configured)';
+        this.upsertPrunedKeyRecord({
+          label,
+          varName,
+          maskedKey,
+          reason: safeReason,
+          dopplerDeleted: false,
+          dopplerNote: note,
+          prunedAt,
+        });
+        return {
+          ok: false,
+          blocked: false,
+          readOnly: false,
+          dopplerDeleted: false,
+          dopplerNote: note,
+          varName,
+          maskedKey,
+        };
+      }
+
+      const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+      const isListVar =
+        Boolean(target.isListVar) || SCRAPECREATORS_LIST_ENV_PATTERN.test(varName.toUpperCase());
+
+      let remainingJoined: string | null = options?.remainingJoinedOverride ?? null;
+      if (isListVar && !options?.alreadyStrippedEnv) {
+        const stripped = stripDeadKeyFromEnvVar(targetEnv, varName, rawKey, true);
+        remainingJoined = stripped.remainingJoined;
+      }
+
+      const mutationResult =
+        isListVar && remainingJoined
+          ? await updateDopplerSecret({
+              name: varName,
+              value: remainingJoined,
+              env: targetEnv,
+              fetchFn,
+              timeoutMs: DOPPLER_SYNC_TIMEOUT_MS,
+              silent: true,
+            })
+          : await deleteDopplerSecret({
+              name: varName,
+              env: targetEnv,
+              fetchFn,
+              timeoutMs: DOPPLER_SYNC_TIMEOUT_MS,
+              silent: true,
+            });
+
+      if (mutationResult.ok) {
+        this.dopplerWriteWarning = null;
+        const note =
+          isListVar && remainingJoined
+            ? 'Stripped dead key from Doppler list'
+            : mutationResult.alreadyMissing
+              ? 'Already absent in Doppler'
+              : 'Deleted from Doppler';
+        this.upsertPrunedKeyRecord({
+          label,
+          varName,
+          maskedKey,
+          reason: safeReason,
+          dopplerDeleted: true,
+          dopplerNote: note,
+          prunedAt,
+        });
+        console.log(
+          `[ScrapeCreatorsPool] Pruned dead key ${maskedKey} (${varName}) — ${note} (${safeReason}).`
+        );
+        return {
+          ok: true,
+          blocked: false,
+          readOnly: false,
+          dopplerDeleted: true,
+          dopplerNote: note,
+          varName,
+          maskedKey,
+        };
+      }
+
+      if (mutationResult.readOnly) {
+        this.dopplerWriteWarning = DOPPLER_READ_ONLY_WARNING;
+        this.upsertPrunedKeyRecord({
+          label,
+          varName,
+          maskedKey,
+          reason: safeReason,
+          dopplerDeleted: false,
+          dopplerNote: DOPPLER_READ_ONLY_WARNING,
+          prunedAt,
+        });
+        console.warn(
+          `[ScrapeCreatorsPool] Evicted dead key ${maskedKey} (${varName}) from memory, but Doppler returned HTTP ${mutationResult.status}: ${DOPPLER_READ_ONLY_WARNING}.`
+        );
+        return {
+          ok: false,
+          blocked: false,
+          readOnly: true,
+          dopplerDeleted: false,
+          dopplerNote: DOPPLER_READ_ONLY_WARNING,
+          varName,
+          maskedKey,
+        };
+      }
+
+      const safeErr =
+        redactSecretsFromText(mutationResult.error || 'Doppler prune failed', [
+          rawKey,
+          dopplerToken,
+        ]) || 'Doppler prune failed';
+      this.upsertPrunedKeyRecord({
+        label,
+        varName,
+        maskedKey,
+        reason: safeReason,
+        dopplerDeleted: false,
+        dopplerNote: safeErr,
+        prunedAt,
+      });
+      console.warn(
+        `[ScrapeCreatorsPool] Evicted dead key ${maskedKey} (${varName}) from memory; Doppler prune failed: ${safeErr}`
+      );
+      return {
+        ok: false,
+        blocked: mutationResult.blocked,
+        readOnly: false,
+        dopplerDeleted: false,
+        dopplerNote: safeErr,
+        varName,
+        maskedKey,
+      };
+    })();
+
+    this.inFlightDopplerPrunes.set(dedupeKey, run);
+    const cleanup = () => {
+      if (this.inFlightDopplerPrunes.get(dedupeKey) === run) {
+        this.inFlightDopplerPrunes.delete(dedupeKey);
+      }
+    };
+    run.then(cleanup, cleanup);
+    return run;
+  }
+
+  /**
+   * Immediately evicts a confirmed dead key from the active in-memory pool, adds it to the
+   * `deadKeyValues` tombstone set so stale `process.env` never resurrects it, strips/removes it
+   * from `targetEnv`, records it in `recentlyPrunedKeys`, and triggers background Doppler deletion.
+   */
+  private evictDeadKey(
+    entry: InternalPoolKeyEntry,
+    reason: string,
+    targetEnv: Record<string, string | undefined>,
+    fetchFn: typeof fetch,
+    nowMs: number,
+    options?: { skipDopplerPrune?: boolean }
+  ): Promise<PruneDeadKeyResult> | null {
+    const removedIdx = this.entries.findIndex((item) => item.key === entry.key);
+    if (removedIdx >= 0) {
+      this.entries.splice(removedIdx, 1);
+      if (removedIdx < this.roundRobinCursor) {
+        this.roundRobinCursor = Math.max(0, this.roundRobinCursor - 1);
+      }
+      this.roundRobinCursor =
+        this.entries.length > 0 ? this.roundRobinCursor % this.entries.length : 0;
+    }
+
+    this.deadKeyValues.add(entry.key);
+    const stripped = stripDeadKeyFromEnvVar(targetEnv, entry.varName, entry.key, entry.isListVar);
+    const dopplerToken = resolveDopplerToken(targetEnv);
+    const safeReason =
+      redactSecretsFromText(reason, [entry.key, dopplerToken]) || 'Confirmed dead/exhausted key';
+
+    this.upsertPrunedKeyRecord({
+      label: entry.label,
+      varName: entry.varName,
+      maskedKey: entry.maskedKey,
+      reason: safeReason,
+      dopplerDeleted: false,
+      dopplerNote: dopplerToken
+        ? 'Pruning in Doppler...'
+        : 'Evicted locally (DOPPLER_TOKEN not configured)',
+      prunedAt: new Date(nowMs).toISOString(),
+    });
+
+    if (options?.skipDopplerPrune) {
+      return null;
+    }
+
+    return this.pruneDeadKeyFromDoppler(
+      {
+        varName: entry.varName,
+        key: entry.key,
+        label: entry.label,
+        maskedKey: entry.maskedKey,
+        isListVar: entry.isListVar,
+      },
+      safeReason,
+      {
+        env: targetEnv,
+        fetchImpl: fetchFn,
+        nowMs,
+        remainingJoinedOverride: stripped.remainingJoined,
+        alreadyStrippedEnv: true,
+      }
+    );
+  }
+
   syncFromEnv(
     envObj?: Record<string, string | undefined>,
     options?: { resetExhausted?: boolean; nowMs?: number }
   ): { addedCount: number; prunedCount: number; resetCount: number } {
-    const discovered = discoverKeysFromEnv(this.resolveEnv(envObj));
+    const resolvedEnv = this.resolveEnv(envObj);
+    if (options?.resetExhausted) {
+      this.deadKeyValues.clear();
+    }
+
+    const discovered = discoverKeysFromEnv(resolvedEnv);
     const existingByKey = new Map<string, InternalPoolKeyEntry>();
     for (const entry of this.entries) {
       existingByKey.set(entry.key, entry);
@@ -596,9 +1017,17 @@ export class ScrapeCreatorsKeyPool {
     const nextEntries: InternalPoolKeyEntry[] = [];
 
     for (const item of discovered) {
+      // Never allow stale process.env or in-flight Doppler downloads to resurrect a tombstoned dead key
+      if (!options?.resetExhausted && this.deadKeyValues.has(item.key)) {
+        stripDeadKeyFromEnvVar(resolvedEnv, item.varName, item.key, item.isListVar);
+        continue;
+      }
+
       const existing = existingByKey.get(item.key);
       if (existing) {
         existing.label = item.label;
+        existing.varName = item.varName;
+        existing.isListVar = item.isListVar;
         existing.maskedKey = item.maskedKey;
         if (options?.resetExhausted && existing.status !== 'active') {
           existing.status = 'active';
@@ -612,6 +1041,8 @@ export class ScrapeCreatorsKeyPool {
         addedCount += 1;
         nextEntries.push({
           label: item.label,
+          varName: item.varName,
+          isListVar: item.isListVar,
           key: item.key,
           maskedKey: item.maskedKey,
           status: 'active',
@@ -679,6 +1110,7 @@ export class ScrapeCreatorsKeyPool {
 
       return {
         label: entry.label,
+        varName: entry.varName,
         maskedKey: entry.maskedKey,
         status: entry.status,
         successCount: entry.successCount,
@@ -697,6 +1129,9 @@ export class ScrapeCreatorsKeyPool {
       exhaustedKeys,
       coolingDownKeys: rateLimitedKeys,
       skippedExhaustedKeys: exhaustedKeys,
+      prunedDeadKeysCount: this.recentlyPrunedKeys.length,
+      recentlyPrunedKeys: this.recentlyPrunedKeys.map((item) => ({ ...item })),
+      dopplerWriteWarning: this.dopplerWriteWarning,
       lastDopplerSyncAt: this.lastDopplerSyncAt,
       matchedEnvVarNames: getMatchedScrapeCreatorsEnvVarNames(resolvedEnv),
       dopplerSync: {
@@ -802,6 +1237,11 @@ export class ScrapeCreatorsKeyPool {
         const dopplerMatchedCount = Object.keys(dopplerResult.secrets).length;
         this.lastDopplerSyncAt = new Date(nowMs).toISOString();
 
+        // On manual Sync Keys (resetExhausted: true), clear dead-key tombstones so keys still in
+        // Doppler can be freshly re-verified via credit-balance (topped-up keys recover; 0-credit stay exhausted).
+        if (resetExhausted) {
+          this.deadKeyValues.clear();
+        }
         // Discover added/pruned keys first WITHOUT blindly resurrecting previously exhausted keys
         const preDelta = this.syncFromEnv(targetEnv, { resetExhausted: false, nowMs });
         this.lastDopplerSyncDiagnostics = {
@@ -906,20 +1346,29 @@ export class ScrapeCreatorsKeyPool {
   /**
    * Actively probes EVERY key in the pool (including previously exhausted/rate-limited keys)
    * after refreshing from Doppler/env so topped-up or replaced keys recover immediately.
+   * When `pruneDead: true`, confirmed dead keys (401/402/403 or 0 credits) are evicted and deleted in Doppler.
    */
   async checkAllKeys(options?: {
     env?: Record<string, string | undefined>;
     fetchImpl?: typeof fetch;
     nowMs?: number;
+    pruneDead?: boolean;
   }): Promise<ScrapeCreatorsPoolSyncResult> {
     const targetEnv = this.resolveEnv(options?.env);
     const fetchFn = options?.fetchImpl ?? globalThis.fetch;
     const nowMs = options?.nowMs ?? Date.now();
+    const pruneDead = options?.pruneDead === true;
 
     let syncedFromDoppler = false;
     let addedCount = 0;
     let prunedCount = 0;
+    let prunedDeadCount = 0;
+    let dopplerDeletedCount = 0;
     let syncError: string | null = null;
+
+    // Clear in-memory dead tombstones on explicit manual check/prune so keys still present in Doppler
+    // are freshly re-verified (topped-up keys recover; still-dead keys get pruned/marked accurately).
+    this.deadKeyValues.clear();
 
     const dopplerToken = resolveDopplerToken(targetEnv);
     if (dopplerToken) {
@@ -947,8 +1396,9 @@ export class ScrapeCreatorsKeyPool {
         ...this.entries.map((e) => e.key),
         dopplerToken,
       ];
+      const snapshotEntries = [...this.entries];
       const probeResults = await Promise.all(
-        this.entries.map(async (entry) => ({
+        snapshotEntries.map(async (entry) => ({
           entry,
           creditRes: await verifyKeyCreditsWithEndpoint(entry.key, fetchFn, allSecrets),
         }))
@@ -956,10 +1406,27 @@ export class ScrapeCreatorsKeyPool {
 
       for (const { entry, creditRes } of probeResults) {
         if (!creditRes.hasCredits) {
-          entry.status = 'exhausted';
-          entry.exhaustedAt = entry.exhaustedAt ?? new Date(nowMs).toISOString();
-          entry.cooldownUntil = nowMs + EXHAUSTED_COOLDOWN_MS;
-          entry.lastError = creditRes.reason || '0 remaining credits';
+          if (pruneDead) {
+            prunedDeadCount += 1;
+            const prunePromise = this.evictDeadKey(
+              entry,
+              creditRes.reason || '0 remaining credits',
+              targetEnv,
+              fetchFn,
+              nowMs
+            );
+            if (prunePromise) {
+              const pruneRes = await prunePromise;
+              if (pruneRes.dopplerDeleted) {
+                dopplerDeletedCount += 1;
+              }
+            }
+          } else {
+            entry.status = 'exhausted';
+            entry.exhaustedAt = entry.exhaustedAt ?? new Date(nowMs).toISOString();
+            entry.cooldownUntil = nowMs + EXHAUSTED_COOLDOWN_MS;
+            entry.lastError = creditRes.reason || '0 remaining credits';
+          }
         } else if (creditRes.rateLimited) {
           entry.status = 'rate_limited';
           entry.cooldownUntil = nowMs + (creditRes.cooldownMs ?? RATE_LIMIT_DEFAULT_COOLDOWN_MS);
@@ -979,11 +1446,28 @@ export class ScrapeCreatorsKeyPool {
     return {
       syncedFromDoppler,
       addedCount,
-      prunedCount,
+      prunedCount: prunedCount + prunedDeadCount,
+      prunedDeadCount,
+      dopplerDeletedCount,
       resetCount,
       summary: this.getSummary(undefined, nowMs),
       error: syncError,
     };
+  }
+
+  /**
+   * Probes every ScrapeCreators key in Doppler/env and immediately evicts + deletes all confirmed
+   * dead keys (0 credits, 401/402/403) from memory and Doppler.
+   */
+  async pruneDeadKeys(options?: {
+    env?: Record<string, string | undefined>;
+    fetchImpl?: typeof fetch;
+    nowMs?: number;
+  }): Promise<ScrapeCreatorsPoolSyncResult> {
+    return this.checkAllKeys({
+      ...options,
+      pruneDead: true,
+    });
   }
 
   /**
@@ -1090,6 +1574,10 @@ export class ScrapeCreatorsKeyPool {
         } else if (canRunFreshSync) {
           this.lastFreshPullCheckMs = nowMs;
           this.lastExhaustedDopplerCheckMs = nowMs;
+          // When 0 active keys remain, clear dead tombstones ONLY for this verified probe pass
+          // so a key topped-up in-place (on a read-only token) can recover if credit balance > 0,
+          // while keys with 0 credits stay exhausted.
+          this.deadKeyValues.clear();
           await this.syncFromDoppler({
             force: true,
             resetExhausted: false,
@@ -1200,17 +1688,23 @@ export class ScrapeCreatorsKeyPool {
       }
     }
 
+    let triggeredExhaustedDopplerCheck = false;
+
     if (this.entries.length === 0) {
       if (dopplerToken) {
         if (this.inFlightDopplerSync) {
+          triggeredExhaustedDopplerCheck = true;
           await this.inFlightDopplerSync;
         } else if (
           this.lastExhaustedDopplerCheckMs === 0 ||
           nowMs - this.lastExhaustedDopplerCheckMs >= EXHAUSTED_DOPPLER_THROTTLE_MS
         ) {
+          triggeredExhaustedDopplerCheck = true;
           this.lastExhaustedDopplerCheckMs = nowMs;
           await this.syncFromDoppler({
             force: true,
+            resetExhausted: false,
+            verifyCredits: false,
             env: targetEnv,
             fetchImpl: fetchFn,
             nowMs,
@@ -1218,6 +1712,9 @@ export class ScrapeCreatorsKeyPool {
         }
       }
       if (this.entries.length === 0) {
+        if (this.deadKeyValues.size > 0) {
+          throw new AllScrapeCreatorsKeysExhaustedError();
+        }
         throw new ScrapeCreatorsNotConfiguredError();
       }
     }
@@ -1227,7 +1724,6 @@ export class ScrapeCreatorsKeyPool {
       : `${SCRAPECREATORS_BASE_URL}${urlOrPath.startsWith('/') ? '' : '/'}${urlOrPath}`;
 
     const triedKeys = new Set<string>();
-    let triggeredExhaustedDopplerCheck = false;
     let lastTransientResponse: Response | null = null;
     let lastTransientError: unknown = null;
 
@@ -1248,8 +1744,8 @@ export class ScrapeCreatorsKeyPool {
       let candidate = this.pickNextHealthyKey(currentNow, triedKeys);
 
       if (!candidate) {
-        // Before giving up when 0 healthy keys remain, join any active single-flight Doppler sync
-        // or trigger a debounced (once per 30s) sync so concurrent failures share ONE Doppler request.
+        // Auto-sync when pool runs dry: join any active single-flight Doppler sync or trigger ONE
+        // debounced sync (max once per 45s) so newly added keys work on the SAME caller request!
         if (!triggeredExhaustedDopplerCheck && dopplerToken) {
           if (this.inFlightDopplerSync) {
             triggeredExhaustedDopplerCheck = true;
@@ -1263,6 +1759,8 @@ export class ScrapeCreatorsKeyPool {
             this.lastExhaustedDopplerCheckMs = currentNow;
             await this.syncFromDoppler({
               force: true,
+              resetExhausted: false,
+              verifyCredits: false,
               env: targetEnv,
               fetchImpl: fetchFn,
               nowMs: currentNow,
@@ -1279,7 +1777,7 @@ export class ScrapeCreatorsKeyPool {
         if (lastTransientError) {
           throw lastTransientError;
         }
-        if (this.entries.length === 0) {
+        if (this.entries.length === 0 && triedKeys.size === 0 && this.deadKeyValues.size === 0) {
           throw new ScrapeCreatorsNotConfiguredError();
         }
         const rateLimitedCount = this.entries.filter((e) => e.status === 'rate_limited').length;
@@ -1451,10 +1949,7 @@ export class ScrapeCreatorsKeyPool {
           if (explicitCreditError) {
             const failNow = getNowMs();
             candidate.failCount += 1;
-            candidate.status = 'exhausted';
-            candidate.exhaustedAt = new Date(failNow).toISOString();
-            candidate.cooldownUntil = failNow + EXHAUSTED_COOLDOWN_MS;
-            candidate.lastError = explicitCreditError;
+            void this.evictDeadKey(candidate, explicitCreditError, targetEnv, fetchFn, failNow);
             await response.body?.cancel().catch(() => undefined);
             continue;
           }
@@ -1483,8 +1978,22 @@ export class ScrapeCreatorsKeyPool {
         .catch(() => '');
       const cleanPreview = redactSecretsFromText(bodyPreview, allSecretsForRedaction());
 
-      // 3. Temporary Rate Limit (HTTP 429): ALWAYS cool down this key and immediately rotate to the next
-      // active key in the same request — NEVER permanently exhaust a valid key on 429 ("Rate limit exceeded").
+      // 3. CONFIRMED DEAD / EXHAUSTED KEY (HTTP 402, 401/403 invalid/revoked/exhausted key, or ANY 4xx
+      //    including 429 whose body explicitly states out/insufficient/exhausted credits, invalid key, or suspended account):
+      //    Immediately EVICT from active memory pool, tombstone in `deadKeyValues`, strip from env,
+      //    fire background Doppler deletion/update, and continue the rotation loop to the next untried key!
+      if (isPermanentDeadKeyResponse(status, bodyPreview)) {
+        const failNow = getNowMs();
+        candidate.failCount += 1;
+        const deadReason = cleanPreview || `HTTP ${status} (key exhausted or invalid)`;
+        void this.evictDeadKey(candidate, deadReason, targetEnv, fetchFn, failNow);
+        await response.body?.cancel().catch(() => undefined);
+        continue;
+      }
+
+      // 4. Temporary Rate Limit (HTTP 429 WITHOUT permanent credit-exhaustion text):
+      //    Put ONLY this key on cooldown (respect Retry-After or 15m default) and rotate immediately.
+      //    NEVER mark dead and NEVER delete from Doppler!
       if (status === 429) {
         const failNow = getNowMs();
         const cooldownMs = parseRetryAfterMs(response.headers.get('retry-after'), failNow);
@@ -1492,25 +2001,6 @@ export class ScrapeCreatorsKeyPool {
         candidate.status = 'rate_limited';
         candidate.cooldownUntil = failNow + cooldownMs;
         candidate.lastError = cleanPreview || `HTTP 429 rate limited (${Math.round(cooldownMs / 1000)}s cooldown)`;
-        await response.body?.cancel().catch(() => undefined);
-        continue;
-      }
-
-      // 4. Credit Exhausted / Expired / Invalid key (401, 402, 403, or explicit credit/quota/balance/invalid-key message)
-      // Note: NEVER treat 400 validation errors, 429 rate limits, or 5xx upstream errors as exhausted just because
-      // the JSON envelope contains `credits_remaining: 799` or generic "limit exceeded" text.
-      if (
-        status === 401 ||
-        status === 402 ||
-        status === 403 ||
-        (status < 500 && isCreditOrAuthFailureBody(bodyPreview))
-      ) {
-        const failNow = getNowMs();
-        candidate.failCount += 1;
-        candidate.status = 'exhausted';
-        candidate.exhaustedAt = new Date(failNow).toISOString();
-        candidate.cooldownUntil = failNow + EXHAUSTED_COOLDOWN_MS;
-        candidate.lastError = cleanPreview || `HTTP ${status} (key exhausted or invalid)`;
         await response.body?.cancel().catch(() => undefined);
         continue;
       }
@@ -1603,12 +2093,47 @@ export async function checkAllScrapeCreatorsKeys(options?: {
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   nowMs?: number;
+  pruneDead?: boolean;
 }): Promise<ScrapeCreatorsPoolSyncResult> {
   if (options?.env && options.env !== process.env) {
     const isolated = new ScrapeCreatorsKeyPool(options.env);
     return isolated.checkAllKeys(options);
   }
   return defaultPool.checkAllKeys(options);
+}
+
+export async function pruneDeadScrapeCreatorsKeys(options?: {
+  env?: Record<string, string | undefined>;
+  fetchImpl?: typeof fetch;
+  nowMs?: number;
+}): Promise<ScrapeCreatorsPoolSyncResult> {
+  if (options?.env && options.env !== process.env) {
+    const isolated = new ScrapeCreatorsKeyPool(options.env);
+    return isolated.pruneDeadKeys(options);
+  }
+  return defaultPool.pruneDeadKeys(options);
+}
+
+export async function pruneDeadKeyFromDoppler(
+  target: {
+    varName: string;
+    key: string;
+    label?: string;
+    maskedKey?: string;
+    isListVar?: boolean;
+  },
+  reason: string,
+  options?: {
+    env?: Record<string, string | undefined>;
+    fetchImpl?: typeof fetch;
+    nowMs?: number;
+  }
+): Promise<PruneDeadKeyResult> {
+  if (options?.env && options.env !== process.env) {
+    const isolated = new ScrapeCreatorsKeyPool(options.env);
+    return isolated.pruneDeadKeyFromDoppler(target, reason, options);
+  }
+  return defaultPool.pruneDeadKeyFromDoppler(target, reason, options);
 }
 
 export async function ensureScrapeCreatorsPoolSynced(options?: {
