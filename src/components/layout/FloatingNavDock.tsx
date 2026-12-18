@@ -1,47 +1,95 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AudioWaveform,
   Bookmark,
+  Calendar,
   CalendarDays,
   Clapperboard,
   Dna,
+  FileText,
   Film,
   Inbox,
   Kanban,
   Layers,
   LayoutGrid,
   Lightbulb,
+  MessageSquare,
+  Music,
+  Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
   Radar,
+  Repeat,
   Repeat2,
+  ScanEye,
   Scissors,
+  Search,
+  Settings,
   Sparkles,
   StickyNote,
+  Users,
+  X,
 } from 'lucide-react';
 import { LAYER_CLASS } from '../../utils/layerScale';
 import type { FloatingDockItemId } from './floatingDockUtils';
+import {
+  getOrganizedToolDirectory,
+  type WorkspaceToolIconKey,
+  type WorkspaceToolRegistryItem,
+} from './workspaceNavigation';
 
 interface DockItemDescriptor {
   id: FloatingDockItemId;
   label: string;
+  hint: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
 const DOCK_ITEM_META: Record<FloatingDockItemId, DockItemDescriptor> = {
-  discover: { id: 'discover', label: 'Discover', icon: Radar },
-  brainstorm: { id: 'brainstorm', label: 'Brainstorm', icon: Lightbulb },
-  vault: { id: 'vault', label: 'Vault', icon: Bookmark },
-  'dm-inbox': { id: 'dm-inbox', label: 'DM Inbox', icon: Inbox },
-  'video-analyzer': { id: 'video-analyzer', label: 'Video Analyzer', icon: Film },
-  studio: { id: 'studio', label: 'Studio', icon: Sparkles },
-  'video-editor': { id: 'video-editor', label: 'Video Editor', icon: Scissors },
-  carousels: { id: 'carousels', label: 'Carousels', icon: Layers },
-  'content-studio': { id: 'content-studio', label: 'Repurpose', icon: Repeat2 },
-  pipeline: { id: 'pipeline', label: 'Pipeline', icon: Kanban },
-  pulse: { id: 'pulse', label: 'My Channel Pulse', icon: Activity },
-  dna: { id: 'dna', label: 'Creator DNA', icon: Dna },
-  notes: { id: 'notes', label: 'Notes', icon: StickyNote },
-  calendar: { id: 'calendar', label: 'Timeline & Calendar', icon: CalendarDays },
-  storyboard: { id: 'storyboard', label: 'Storyboard', icon: Clapperboard },
+  discover: { id: 'discover', label: 'Discover', hint: 'Viral videos & sounds', icon: Radar },
+  vault: { id: 'vault', label: 'Library', hint: 'Saved reels, audio & notes', icon: Bookmark },
+  studio: { id: 'studio', label: 'Create', hint: 'Scripts & filming', icon: Sparkles },
+  'video-editor': { id: 'video-editor', label: 'Video Editor', hint: 'Cut silence & captions', icon: Scissors },
+  pipeline: { id: 'pipeline', label: 'Plan', hint: 'Shoot board & calendar', icon: Kanban },
+  dna: { id: 'dna', label: 'Profile', hint: 'Voice, niche & plan', icon: Dna },
+  brainstorm: { id: 'brainstorm', label: 'Brainstorm', hint: 'Hooks & video ideas', icon: Lightbulb },
+  'dm-inbox': { id: 'dm-inbox', label: 'DM Inbox', hint: 'Reels from Instagram DMs', icon: Inbox },
+  'video-analyzer': { id: 'video-analyzer', label: 'Video Analyzer', hint: 'Break down hooks', icon: Film },
+  carousels: { id: 'carousels', label: 'Carousels', hint: 'Multi-slide photo posts', icon: Layers },
+  'content-studio': { id: 'content-studio', label: 'Repurpose', hint: 'Adapt for other platforms', icon: Repeat2 },
+  pulse: { id: 'pulse', label: 'My Channel Pulse', hint: 'Channel performance stats', icon: Activity },
+  notes: { id: 'notes', label: 'Quick Notes', hint: 'Ideas, photos & reminders', icon: StickyNote },
+  calendar: { id: 'calendar', label: 'Content Calendar', hint: 'Schedule filming & posts', icon: CalendarDays },
+  storyboard: { id: 'storyboard', label: 'Storyboard', hint: 'Visual scenes & shots', icon: Clapperboard },
+};
+
+const TOOL_ICON_MAP: Record<
+  WorkspaceToolIconKey,
+  React.ComponentType<{ className?: string }>
+> = {
+  radar: Radar,
+  music: Music,
+  sparkles: Sparkles,
+  'audio-waveform': AudioWaveform,
+  users: Users,
+  'scan-eye': ScanEye,
+  activity: Activity,
+  'file-text': FileText,
+  scissors: Scissors,
+  palette: Palette,
+  layers: Layers,
+  clapperboard: Clapperboard,
+  repeat: Repeat,
+  lightbulb: Lightbulb,
+  'layout-grid': LayoutGrid,
+  bookmark: Bookmark,
+  'sticky-note': StickyNote,
+  kanban: Kanban,
+  calendar: Calendar,
+  'message-square': MessageSquare,
+  dna: Dna,
+  settings: Settings,
 };
 
 const CORE_DOCK_IDS: FloatingDockItemId[] = [
@@ -53,9 +101,8 @@ const CORE_DOCK_IDS: FloatingDockItemId[] = [
   'dna',
 ];
 
-const CORE_MORE_DOCK_IDS: FloatingDockItemId[] = ['notes'];
-
-const ADVANCED_MORE_DOCK_IDS: FloatingDockItemId[] = [
+const MORE_DOCK_ID_SET = new Set<FloatingDockItemId>([
+  'notes',
   'video-analyzer',
   'brainstorm',
   'carousels',
@@ -64,34 +111,41 @@ const ADVANCED_MORE_DOCK_IDS: FloatingDockItemId[] = [
   'dm-inbox',
   'pulse',
   'calendar',
-];
-
-const MORE_DOCK_ID_SET = new Set<FloatingDockItemId>([
-  ...CORE_MORE_DOCK_IDS,
-  ...ADVANCED_MORE_DOCK_IDS,
 ]);
 
 export interface FloatingNavDockProps {
   activeDockId: FloatingDockItemId;
+  activeSurfaceKey?: string;
   onSelectDockItem: (id: FloatingDockItemId) => void;
+  onSelectTool?: (item: WorkspaceToolRegistryItem) => void;
   dueReminderCount?: number;
   advancedMode?: boolean;
   onToggleAdvancedMode?: (next: boolean) => void;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }
 
 export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
   activeDockId,
+  activeSurfaceKey,
   onSelectDockItem,
+  onSelectTool,
   dueReminderCount = 0,
   advancedMode = false,
   onToggleAdvancedMode,
+  collapsed = false,
+  onToggleCollapsed,
 }) => {
   const [hoveredDockId, setHoveredDockId] = useState<FloatingDockItemId | 'more' | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [toolQuery, setToolQuery] = useState('');
   const dockRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!moreOpen) return;
+    if (!moreOpen) {
+      setToolQuery('');
+      return;
+    }
     const handlePointerDown = (ev: MouseEvent) => {
       if (dockRef.current && ev.target instanceof Node && !dockRef.current.contains(ev.target)) {
         setMoreOpen(false);
@@ -111,28 +165,71 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
   }, [moreOpen]);
 
   const isMoreActive = MORE_DOCK_ID_SET.has(activeDockId);
-  const visibleMoreIds = advancedMode
-    ? [...CORE_MORE_DOCK_IDS, ...ADVANCED_MORE_DOCK_IDS]
-    : CORE_MORE_DOCK_IDS;
+
+  // Inside the "All Tools" directory, always show all organized tools so newcomers
+  // can discover 100% of capabilities in 1 click without hunting behind a hidden switch.
+  const directoryGroups = useMemo(
+    () => getOrganizedToolDirectory(true, toolQuery),
+    [toolQuery]
+  );
+
+  const handleSelectDirectoryTool = (item: WorkspaceToolRegistryItem) => {
+    setMoreOpen(false);
+    if (item.advancedOnly && !advancedMode && onToggleAdvancedMode) {
+      onToggleAdvancedMode(true);
+    }
+    if (onSelectTool) {
+      onSelectTool(item);
+      return;
+    }
+    const fallbackMap: Record<string, FloatingDockItemId> = {
+      videoradar: 'discover',
+      sounds: 'discover',
+      'sfx-vault': 'discover',
+      'sound-lab': 'discover',
+      tracked: 'discover',
+      pulse: 'pulse',
+      'video-analyzer': 'video-analyzer',
+      studio: 'studio',
+      'video-editor': 'video-editor',
+      'visual-studio': 'studio',
+      carousels: 'carousels',
+      storyboard: 'storyboard',
+      'content-studio': 'content-studio',
+      brainstorm: 'brainstorm',
+      aiboard: 'studio',
+      vault: 'vault',
+      notes: 'notes',
+      pipeline: 'pipeline',
+      calendar: 'calendar',
+      'dm-inbox': 'dm-inbox',
+      dna: 'dna',
+      settings: 'dna',
+    };
+    onSelectDockItem(fallbackMap[item.id] ?? 'discover');
+  };
 
   return (
     <nav
       ref={dockRef}
-      aria-label="Workspace floating dock"
+      aria-label="Primary workspace navigation"
       data-testid="workspace-floating-dock"
-      className={`hidden md:flex fixed left-4 top-1/2 -translate-y-1/2 ${LAYER_CLASS.APP_CHROME} items-center gap-2.5 pointer-events-none select-none`}
+      data-rail-collapsed={collapsed ? 'true' : 'false'}
+      className={`hidden md:flex fixed left-3.5 top-[72px] ${LAYER_CLASS.APP_CHROME} items-start gap-2.5 pointer-events-none select-none`}
     >
-      {/* Clean Single-Column Floating Glass Dock (5 core destinations + More tools flyout) */}
+      {/* Labeled Desktop Navigation Rail (compact icon rail on md or when collapsed, labeled on lg+) */}
       <div
         data-testid="workspace-floating-dock-primary"
-        className="youtumax-float-pill pointer-events-auto relative z-20 flex flex-col items-center gap-1.5 py-2.5 px-1.5 rounded-2xl bg-[#111419]/80 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)]"
+        className={`youtumax-float-pill pointer-events-auto relative z-20 flex flex-col gap-1 p-1.5 rounded-2xl bg-[#111419]/85 backdrop-blur-xl border border-white/[0.10] shadow-[0_14px_38px_rgba(0,0,0,0.5)] transition-[width] duration-150 ${
+          collapsed ? 'w-[52px] items-center' : 'w-[52px] lg:w-[154px]'
+        }`}
       >
         {CORE_DOCK_IDS.map((id) => {
           const item = DOCK_ITEM_META[id];
           const Icon = item.icon;
           const isActive = activeDockId === id;
           return (
-            <div key={id} className="relative group flex items-center justify-center">
+            <div key={id} className="relative group flex items-center w-full">
               <button
                 type="button"
                 data-testid={`floating-dock-${id}`}
@@ -146,46 +243,59 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
                   e.currentTarget.blur();
                   onSelectDockItem(id);
                 }}
-                className={`relative w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+                className={`relative w-full h-9 rounded-xl flex items-center border cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
+                  collapsed
+                    ? 'justify-center px-0'
+                    : 'justify-center lg:justify-start lg:gap-2.5 lg:px-2.5'
+                } ${
                   isActive
-                    ? 'bg-amber-500/18 border-amber-500/40 text-[#F59E0B] shadow-[0_0_16px_rgba(245,158,11,0.18)]'
+                    ? 'bg-[#E89D3C]/16 border-[#E89D3C]/40 text-[#F5B153] shadow-[0_0_16px_rgba(232,157,60,0.14)]'
                     : 'border-transparent text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
                 }`}
               >
-                <Icon className="w-[17px] h-[17px] shrink-0 transition-transform duration-150 ease-out group-hover:scale-110 group-active:scale-90" />
+                <Icon className="w-[17px] h-[17px] shrink-0 transition-transform duration-150 ease-out group-hover:scale-105 group-active:scale-95" />
+                {!collapsed && (
+                  <span className="hidden lg:inline text-[12.5px] font-medium whitespace-nowrap truncate">
+                    {item.label}
+                  </span>
+                )}
                 {id === 'pipeline' && dueReminderCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#F59E0B] ring-2 ring-[#111419]"
-                  />
+                    className={
+                      collapsed
+                        ? 'absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#E89D3C] ring-2 ring-[#111419]'
+                        : 'hidden lg:inline-flex ml-auto min-w-[18px] h-[18px] px-1 rounded-full bg-[#E89D3C]/20 border border-[#E89D3C]/40 font-mono text-[10px] font-semibold text-[#FBBF24] items-center justify-center tabular-nums'
+                    }
+                  >
+                    {!collapsed ? dueReminderCount : null}
+                  </span>
                 )}
               </button>
 
               {hoveredDockId === id && !moreOpen && (
                 <div
                   role="tooltip"
-                  className="pointer-events-none absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs font-medium text-[#F8FAFC] shadow-2xl whitespace-nowrap"
+                  className={`pointer-events-none absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs shadow-2xl whitespace-nowrap ${
+                    collapsed ? 'block' : 'block lg:hidden'
+                  }`}
                 >
-                  {item.label}
-                  {id === 'pipeline' && dueReminderCount > 0 && (
-                    <span className="ml-1.5 font-mono text-[10px] text-[#F59E0B] tabular-nums">
-                      {dueReminderCount}
-                    </span>
-                  )}
+                  <div className="font-medium text-[#F8FAFC]">{item.label}</div>
+                  <div className="text-[10.5px] text-[#8D99A6]">{item.hint}</div>
                 </div>
               )}
             </div>
           );
         })}
 
-        <div className="w-5 h-px bg-white/[0.08] my-0.5" aria-hidden="true" />
+        <div className="w-full h-px bg-white/[0.08] my-1" aria-hidden="true" />
 
-        {/* More Tools Toggle */}
-        <div className="relative group flex items-center justify-center">
+        {/* All Tools Directory Trigger */}
+        <div className="relative group flex items-center w-full">
           <button
             type="button"
             data-testid="floating-dock-more-btn"
-            aria-label="More tools"
+            aria-label="All Tools"
             aria-expanded={moreOpen}
             aria-haspopup="menu"
             onMouseEnter={() => setHoveredDockId('more')}
@@ -195,106 +305,202 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
               e.currentTarget.blur();
               setMoreOpen((prev) => !prev);
             }}
-            className={`relative w-9 h-9 rounded-xl flex items-center justify-center border cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70 ${
+            className={`relative w-full h-9 rounded-xl flex items-center border cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
+              collapsed
+                ? 'justify-center px-0'
+                : 'justify-center lg:justify-start lg:gap-2.5 lg:px-2.5'
+            } ${
               moreOpen || isMoreActive
-                ? 'bg-amber-500/18 border-amber-500/40 text-[#F59E0B]'
+                ? 'bg-[#E89D3C]/16 border-[#E89D3C]/40 text-[#F5B153]'
                 : 'border-transparent text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
             }`}
           >
             <LayoutGrid className="w-[17px] h-[17px] shrink-0" />
+            {!collapsed && (
+              <span className="hidden lg:inline text-[12.5px] font-medium whitespace-nowrap truncate">
+                All Tools
+              </span>
+            )}
           </button>
 
           {hoveredDockId === 'more' && !moreOpen && (
             <div
               role="tooltip"
-              className="pointer-events-none absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs font-medium text-[#F8FAFC] shadow-2xl whitespace-nowrap"
+              className={`pointer-events-none absolute left-[calc(100%+10px)] top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs font-medium text-[#F8FAFC] shadow-2xl whitespace-nowrap ${
+                collapsed ? 'block' : 'block lg:hidden'
+              }`}
             >
-              {advancedMode ? 'All Studios' : 'Notes & Advanced'}
+              All Tools Directory
             </div>
           )}
 
-          {moreOpen && (
-            <div
-              role="menu"
-              data-testid="workspace-floating-dock-more-menu"
-              className="pointer-events-auto absolute left-[calc(100%+12px)] bottom-0 z-[80] w-60 rounded-2xl bg-[#111419]/95 backdrop-blur-xl border border-white/[0.12] p-2 shadow-[0_18px_48px_rgba(0,0,0,0.65)] flex flex-col gap-1"
-            >
-              <div className="px-2 py-1 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[#8D99A6]">
-                  Workspace Tools
-                </span>
-                <span className="font-mono text-[10px] text-[#64748B] tabular-nums">
-                  {advancedMode ? 'Full Suite' : 'Core Loop'}
-                </span>
+        </div>
+
+        {/* Quiet Rail Collapse Toggle (lg+ only) */}
+        {onToggleCollapsed && (
+          <button
+            type="button"
+            data-testid="floating-dock-collapse-btn"
+            onClick={onToggleCollapsed}
+            aria-label={collapsed ? 'Expand sidebar labels' : 'Collapse sidebar labels'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className={`hidden lg:flex w-full h-8 mt-0.5 rounded-lg items-center text-[#71717A] hover:text-[#D4D4D8] hover:bg-white/[0.05] transition-colors cursor-pointer ${
+              collapsed ? 'justify-center px-0' : 'justify-start gap-2 px-2.5'
+            }`}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <>
+                <PanelLeftClose className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-[11px] font-medium whitespace-nowrap">Compact</span>
+              </>
+            )}
+          </button>
+        )}
+      </div>
+
+      {moreOpen && (
+        <div
+          role="menu"
+          data-testid="workspace-floating-dock-more-menu"
+          className="pointer-events-auto relative z-[80] w-[min(640px,calc(100vw-196px))] max-h-[calc(100dvh-96px)] flex flex-col rounded-2xl bg-[#111419]/98 backdrop-blur-2xl border border-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.78)] overflow-hidden"
+        >
+          {/* Directory Header & Instant Filter */}
+          <div className="shrink-0 px-4 py-3 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 bg-[#0E1116]/90">
+            <div className="min-w-0">
+              <div className="text-[13px] font-semibold text-[#F8FAFC]">
+                All YouTuMax Tools
               </div>
-
-              {visibleMoreIds.map((id) => {
-                const item = DOCK_ITEM_META[id];
-                const Icon = item.icon;
-                const isActive = activeDockId === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="menuitem"
-                    data-testid={`floating-dock-${id}`}
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() => {
-                      setMoreOpen(false);
-                      onSelectDockItem(id);
-                    }}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer text-left ${
-                      isActive
-                        ? 'bg-amber-500/18 text-[#F59E0B] font-semibold'
-                        : 'text-[#D4D4D8] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
-
-              {onToggleAdvancedMode && (
-                <>
-                  <div className="h-px bg-white/[0.08] my-1" aria-hidden="true" />
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={advancedMode}
-                    data-testid="floating-dock-advanced-toggle"
-                    onClick={() => onToggleAdvancedMode(!advancedMode)}
-                    className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-[#F3F5F7]">
-                        Advanced Studios
-                      </div>
-                      <div className="text-[11px] text-[#8D99A6] truncate">
-                        {advancedMode
-                          ? 'Board, Carousels, Visuals & DM on'
-                          : 'Unlock 11 extra power studios'}
-                      </div>
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-                        advancedMode ? 'bg-[#E89D3C]' : 'bg-[#222B35]'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#0B0E11] transition-transform ${
-                          advancedMode ? 'translate-x-[18px]' : 'translate-x-[3px]'
-                        }`}
-                      />
-                    </span>
-                  </button>
-                </>
+              <div className="text-[11px] text-[#8D99A6]">
+                Every studio and workflow organized by step
+              </div>
+            </div>
+            <div className="relative flex-1 min-w-[180px] max-w-[240px]">
+              <Search
+                className="w-3.5 h-3.5 text-[#8D99A6] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={toolQuery}
+                onChange={(e) => setToolQuery(e.target.value)}
+                data-testid="desktop-all-tools-search"
+                placeholder="Find a tool…"
+                aria-label="Filter all tools"
+                className="w-full h-8 pl-8 pr-7 rounded-lg bg-[#0B0D10] border border-white/[0.10] text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#E89D3C]/60"
+              />
+              {toolQuery && (
+                <button
+                  type="button"
+                  onClick={() => setToolQuery('')}
+                  aria-label="Clear filter"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[#8D99A6] hover:text-[#F8FAFC] cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
               )}
+            </div>
+          </div>
+
+          {/* Categorized 2-Column Tool Grid */}
+          <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-4">
+            {directoryGroups.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[#8D99A6]">
+                No tools match &ldquo;{toolQuery}&rdquo;.
+              </div>
+            ) : (
+              directoryGroups.map((bucket) => (
+                <section key={bucket.group} aria-label={bucket.label} className="space-y-2">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#8D99A6] px-1">
+                    {bucket.label}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {bucket.items.map((item) => {
+                      const Icon = TOOL_ICON_MAP[item.icon] || LayoutGrid;
+                      const isActive =
+                        !item.actionType &&
+                        (activeSurfaceKey
+                          ? item.surfaceKey === activeSurfaceKey
+                          : item.id === activeDockId);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="menuitem"
+                          data-testid={`floating-dock-${item.id}`}
+                          aria-current={isActive ? 'page' : undefined}
+                          onClick={() => handleSelectDirectoryTool(item)}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left border transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-[#E89D3C]/14 border-[#E89D3C]/45 text-[#F8FAFC]'
+                              : 'bg-[#161B22]/60 border-white/[0.06] hover:border-white/[0.16] hover:bg-white/[0.06] text-[#E4E4E7]'
+                          }`}
+                        >
+                          <div
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                              isActive
+                                ? 'bg-[#E89D3C] text-[#0B0D10]'
+                                : 'bg-[#0B0D10] border border-white/[0.08] text-[#E89D3C]'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[12.5px] font-semibold text-[#F8FAFC] truncate">
+                              {item.label}
+                            </div>
+                            <div className="text-[11px] text-[#8D99A6] truncate">
+                              {item.description}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))
+            )}
+          </div>
+
+          {/* Footer: Extra Top Tabs Switch */}
+          {onToggleAdvancedMode && (
+            <div className="shrink-0 px-4 py-2.5 border-t border-white/[0.08] bg-[#0E1116]/90">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={advancedMode}
+                data-testid="floating-dock-advanced-toggle"
+                onClick={() => onToggleAdvancedMode(!advancedMode)}
+                className="w-full flex items-center justify-between gap-3 text-left cursor-pointer group"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-[#F3F5F7] group-hover:text-white">
+                    Show Extra Studio Tabs in Top Bar
+                  </div>
+                  <div className="text-[11px] text-[#8D99A6] truncate">
+                    {advancedMode
+                      ? 'Strategy Board, Visual Studio & Blueprints pinned to top tabs'
+                      : 'Keep top tabs clean & focused (all tools remain right here)'}
+                  </div>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                    advancedMode ? 'bg-[#E89D3C]' : 'bg-[#222B35]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#0B0E11] transition-transform ${
+                      advancedMode ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                    }`}
+                  />
+                </span>
+              </button>
             </div>
           )}
         </div>
-      </div>
+      )}
     </nav>
   );
 };

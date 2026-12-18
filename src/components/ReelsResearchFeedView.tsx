@@ -6292,7 +6292,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 className="hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-2.5 rounded-[8px] border border-[#222B35] bg-[#13181E] text-[11px] font-mono text-[#8D99A6] whitespace-nowrap shrink-0"
               >
                 <Globe className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" />
-                <span>Language: {effectiveTargetLanguage} (Auto-Filtered)</span>
+                <span>{effectiveTargetLanguage}</span>
               </span>
 
               <button
@@ -6303,7 +6303,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[40px] px-3 sm:px-3.5 rounded-[8px] bg-[#E89D3C] text-[#0B0E11] font-body text-[12px] font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity duration-[120ms] shrink-0 whitespace-nowrap cursor-pointer"
               >
                 {isBatchingMore && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
-                <span>{isBatchingMore ? 'Batching…' : 'Batch New'}</span>
+                <span>{isBatchingMore ? 'Loading…' : 'Load Fresh'}</span>
               </button>
             </form>
           )}
@@ -6322,8 +6322,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 >
                   {radarScope === 'my_niche'
                     ? sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche) ||
-                      'DNA-tailored creators'
-                    : 'Adjacent Craft'}
+                      'Your niche feed'
+                    : 'Creative Inspo'}
                 </span>
               </div>
               <span className="h-2.5 w-px bg-white/[0.1] shrink-0" aria-hidden="true" />
@@ -6412,7 +6412,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 data-testid="videoradar-format-filter-bar"
                 role="group"
                 aria-label="Filter by video format"
-                className="hidden md:flex items-center flex-wrap gap-1.5 pb-0.5 min-w-0"
+                className="hidden md:flex items-center flex-nowrap overflow-x-auto scrollbar-none gap-1.5 pb-0.5 min-w-0 max-w-full"
               >
                 <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.06em] text-[#8D99A6] shrink-0 pr-1">
                   <Film className="w-3 h-3 text-[#E89D3C]" />
@@ -6878,10 +6878,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                           : filterEmptyReason
                             ? filterEmptyReason
                             : emptyReason === 'filters_too_strict' || hasActiveFilters
-                              ? 'Your current Minimum Views, Format, or search filters are too narrow for the unseen pool. Reset filters or try Adjacent Craft.'
+                              ? 'Your current Minimum Views, Format, or search filters are too narrow for the unseen pool. Reset filters or try Creative Inspo.'
                               : emptyReason === 'upstream_error'
-                                ? 'Live search hit a temporary limit or error. Retry batching or switch to Adjacent Craft.'
-                                : 'Click Batch New Videos, switch to Adjacent Craft, or paste a single Reel URL.'}
+                                ? 'Live search hit a temporary limit or error. Try loading again or switch to Creative Inspo.'
+                                : 'Click Load Fresh Videos, switch to Creative Inspo, or paste a single Reel URL.'}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               {universalQuery.trim() && !isSearchActive && (
@@ -6972,8 +6972,8 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     {isBatchingMore
                       ? 'Scouting...'
                       : emptyReason === 'upstream_error'
-                        ? 'Retry Batch'
-                        : 'Batch New Videos'}
+                        ? 'Try Again'
+                        : 'Load Fresh Videos'}
                   </span>
                 </button>
               )}
@@ -6985,7 +6985,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                   className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] rounded-[6px] bg-[#123138] border border-[#1D4D57] hover:border-[#E89D3C] px-4 py-2 text-[12px] font-medium text-[#F3F5F7] cursor-pointer"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-[#E89D3C]" />
-                  Try Adjacent Craft
+                  Try Creative Inspo
                 </button>
               )}
               {activeTab === 'tracked' && (

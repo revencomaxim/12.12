@@ -39,8 +39,8 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
   }> = [
     {
       id: 'quick-note',
-      label: '+ Quick Note',
-      subtitle: 'Capture a spark, hook, or reminder',
+      label: 'Quick Note',
+      subtitle: 'Save an idea, hook, or reminder',
       icon: StickyNote,
       onClick: onOpenQuickNote,
     },
@@ -48,7 +48,7 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       ? [
           {
             id: 'image-note',
-            label: '+ Photo / Image Note',
+            label: 'Photo / Image Note',
             subtitle: 'Snap or upload visual inspiration',
             icon: Camera,
             onClick: onOpenImageNoteCapture,
@@ -59,8 +59,8 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       ? [
           {
             id: 'ig-stories',
-            label: '+ Quick IG Stories',
-            subtitle: 'Draft a rapid story sequence',
+            label: 'Quick IG Stories',
+            subtitle: 'Draft a daily story sequence',
             icon: Sparkles,
             onClick: onOpenQuickIgStories,
           },
@@ -70,8 +70,8 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       ? [
           {
             id: 'guided-script',
-            label: '+ Guided Script',
-            subtitle: 'Build a beat-by-beat short-form script',
+            label: 'New Guided Script',
+            subtitle: 'Write a beat-by-beat video script',
             icon: FileText,
             onClick: onOpenGuidedScript,
           },
@@ -82,7 +82,7 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
           {
             id: 'video-editor',
             label: 'Edit Video / Rough Cut',
-            subtitle: 'Cut silence, captions, -14 LUFS & GPU MP4',
+            subtitle: 'Cut silence, add captions & export MP4',
             icon: Scissors,
             onClick: onOpenVideoEditor,
           },
@@ -92,7 +92,7 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
       ? [
           {
             id: 'new-board',
-            label: '+ New Strategy Board',
+            label: 'New Strategy Board',
             subtitle: 'Start a fresh visual campaign canvas',
             icon: LayoutGrid,
             onClick: onCreateNewBoard,

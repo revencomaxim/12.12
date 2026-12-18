@@ -1389,7 +1389,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                       <Package className="w-4 h-4" />
                     </div>
                     <h2 className="text-base sm:text-lg font-semibold text-zinc-100">
-                      Platform Packaging Desk
+                      Repurpose &amp; Post Packaging
                     </h2>
                     {editingPostId && (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#F59E0B]/15 border border-[#F59E0B]/30 text-[11px] font-medium text-[#FBBF24]">
@@ -1406,7 +1406,7 @@ export const AiBoardContentStudioView: React.FC<AiBoardContentStudioViewProps> =
                     )}
                   </div>
                   <p className="text-xs text-zinc-400">
-                    Finalize platform-native hooks, captions, pinned comments, and hashtags — copy in 1 click or schedule to Timeline.
+                    Turn one script or idea into captions, hooks, pinned comments, and hashtags ready for every platform.
                   </p>
                 </div>
 

@@ -656,12 +656,12 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
       {/* Header Toolbar */}
       <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-white/[0.08]">
         <div className="min-w-0">
-          <div className="md:hidden text-[11px] font-mono tracking-wider text-amber-400">
-            Shoot Board
-          </div>
-          <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#F8FAFC] mt-0.5">
-            Idea · Ready to Film · Shot · Edited · Posted
+          <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#F8FAFC]">
+            Production Board
           </h2>
+          <p className="text-xs text-[#8D99A6] mt-0.5">
+            Track your scripts and carousels from first idea to published post.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 max-w-full">
@@ -911,39 +911,45 @@ export const PipelineBoardSection: React.FC<PipelineBoardSectionProps> = ({
                   }`}
                 >
                   <div className="text-sm font-semibold text-[#E4E4E7]">
-                    No items in {activeStageMeta.label}
+                    {scripts.length + carouselDecks.length === 0
+                      ? 'Your production board is empty'
+                      : `No items in ${activeStageMeta.label}`}
                   </div>
-                  <p className="text-xs text-[#71717A] max-w-sm">
+                  <p className="text-xs text-[#8D99A6] max-w-sm">
                     {draggedItem
                       ? `Drop here to move into ${activeStageMeta.label}.`
-                      : `Drag a card from another stage or switch slides to advance items into ${activeStageMeta.label}.`}
+                      : scripts.length + carouselDecks.length === 0
+                        ? 'Create a script in Create or a carousel post—every draft appears here automatically so you can track filming and posting.'
+                        : `Drag a card from another stage or switch stages to move items into ${activeStageMeta.label}.`}
                   </p>
-                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                    {prevStage && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveStage(prevStage.id)}
-                        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-amber-500/45 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
-                      >
-                        <ArrowLeft className="w-3.5 h-3.5" />
-                        <span>
-                          View {prevStage.shortLabel} ({itemsByStage[prevStage.id].length})
-                        </span>
-                      </button>
-                    )}
-                    {nextStage && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveStage(nextStage.id)}
-                        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-amber-500/45 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
-                      >
-                        <span>
-                          View {nextStage.shortLabel} ({itemsByStage[nextStage.id].length})
-                        </span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
+                  {scripts.length + carouselDecks.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                      {prevStage && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveStage(prevStage.id)}
+                          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-amber-500/45 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+                        >
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                          <span>
+                            View {prevStage.shortLabel} ({itemsByStage[prevStage.id].length})
+                          </span>
+                        </button>
+                      )}
+                      {nextStage && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveStage(nextStage.id)}
+                          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border border-white/[0.1] bg-[#111419] hover:border-amber-500/45 text-xs font-medium text-[#D4D4D8] hover:text-[#F8FAFC] cursor-pointer transition-colors"
+                        >
+                          <span>
+                            View {nextStage.shortLabel} ({itemsByStage[nextStage.id].length})
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

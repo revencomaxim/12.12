@@ -43,6 +43,8 @@ export interface PersonalHelperPillProps {
   onOpenNotes: () => void;
   onOpenQuickNote: () => void;
   onOpenCalendarDate: (dateKey: string) => void;
+  /** When true, renders a compact top-bar chip labeled Today's Plan with a right-aligned popover. */
+  compact?: boolean;
 }
 
 const CATEGORY_LABELS: Record<CalendarPlanCategory, string> = {
@@ -564,7 +566,7 @@ const PersonalHelperBriefBody: React.FC<SharedBriefBodyProps> = ({
 };
 
 export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => {
-  const { brief, onRenameHelper } = props;
+  const { brief, onRenameHelper, compact = false } = props;
   const [open, setOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(brief.helperName);
@@ -628,12 +630,15 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
     setIsRenaming(false);
   };
 
+  const compactDisplayName =
+    brief.helperName === 'AI Helper' ? "Today's Plan" : brief.helperName;
+
   return (
     <div
       ref={containerRef}
       className="hidden md:flex relative items-center justify-center pointer-events-auto"
     >
-      {/* Stationary Centered Floating Glass Trigger Pill */}
+      {/* Top-bar Trigger Pill */}
       <button
         type="button"
         data-testid="desktop-personal-helper-pill"
@@ -644,39 +649,45 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
           setOpen((prev) => !prev);
           if (open) setIsRenaming(false);
         }}
-        className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 bg-[#111419]/80 backdrop-blur-xl border ${
-          open ? 'border-[#F59E0B]/55' : 'border-white/[0.11] hover:border-[#F59E0B]/45'
-        } shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70`}
+        className={`inline-flex items-center gap-2 rounded-full ${
+          compact ? 'h-10 px-3' : 'px-3.5 py-1.5'
+        } bg-[#111419]/80 backdrop-blur-xl border ${
+          open ? 'border-[#E89D3C]/55' : 'border-white/[0.11] hover:border-[#E89D3C]/45'
+        } shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70`}
       >
         <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
           {brief.hasUrgentPulse && (
-            <span className="absolute inline-flex h-full w-full rounded-full bg-[#F59E0B]/60 animate-ping motion-reduce:hidden" />
+            <span className="absolute inline-flex h-full w-full rounded-full bg-[#E89D3C]/60 animate-ping motion-reduce:hidden" />
           )}
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#F59E0B]" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#E89D3C]" />
         </span>
 
         <span
           data-testid="desktop-personal-helper-name"
           className="text-[12px] font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap"
         >
-          {brief.helperName}
+          {compact ? compactDisplayName : brief.helperName}
         </span>
 
-        <span className="text-[11px] text-white/30" aria-hidden="true">
-          ·
-        </span>
+        {!compact && (
+          <>
+            <span className="text-[11px] text-white/30" aria-hidden="true">
+              ·
+            </span>
 
-        <span
-          data-testid="desktop-personal-helper-cue"
-          className="text-[12px] font-normal text-[#CBD5E1] max-w-[240px] lg:max-w-[340px] truncate"
-        >
-          {stripMarkdownForPreview(brief.headlineCue)}
-        </span>
+            <span
+              data-testid="desktop-personal-helper-cue"
+              className="text-[12px] font-normal text-[#CBD5E1] max-w-[240px] lg:max-w-[340px] truncate"
+            >
+              {stripMarkdownForPreview(brief.headlineCue)}
+            </span>
+          </>
+        )}
 
         {brief.badgeCount > 0 && (
           <span
             data-testid="desktop-personal-helper-badge"
-            className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/35 font-mono text-[10px] font-semibold text-[#FBBF24] shrink-0"
+            className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#E89D3C]/15 border border-[#E89D3C]/35 font-mono text-[10px] font-semibold text-[#FBBF24] shrink-0"
           >
             {brief.badgeCount}
           </span>
@@ -684,7 +695,7 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
 
         <ChevronDown
           className={`w-3.5 h-3.5 text-[#94A3B8] shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180 text-[#F59E0B]' : ''
+            open ? 'rotate-180 text-[#E89D3C]' : ''
           }`}
         />
       </button>
@@ -695,7 +706,9 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
           role="dialog"
           aria-label={`${brief.helperName} Daily Brief`}
           data-testid="desktop-personal-helper-popover"
-          className="absolute left-1/2 -translate-x-1/2 top-[calc(100%+10px)] z-[65] w-[460px] max-w-[calc(100vw-32px)] max-h-[min(76vh,620px)] overflow-y-auto rounded-2xl bg-[#111419]/95 backdrop-blur-2xl border border-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.72)] text-left"
+          className={`absolute ${
+            compact ? 'right-0' : 'left-1/2 -translate-x-1/2'
+          } top-[calc(100%+10px)] z-[65] w-[460px] max-w-[calc(100vw-32px)] max-h-[min(76vh,620px)] overflow-y-auto rounded-2xl bg-[#111419]/95 backdrop-blur-2xl border border-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.72)] text-left`}
         >
           <PersonalHelperBriefBody
             {...props}

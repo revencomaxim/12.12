@@ -489,7 +489,7 @@ test('7. Sparse strict-filtered feed (100K+ & Talking Head) auto-scouts fresh ma
         makeReel(104, {
           shortcode: 'LEAK_WRONG_FORMAT',
           views: 500_000,
-          video_format: 'b_roll',
+          video_format: 'cinematic_broll',
           creator_handle: 'wrong_format_creator',
         }),
       ],

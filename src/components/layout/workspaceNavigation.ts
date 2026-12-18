@@ -106,14 +106,14 @@ export const SECTION_SUB_TABS: {
 
 export const SECTION_TITLES: Record<WorkspaceSection, { step?: string; label: string; mobileLabel: string }> = {
   discover: { step: '01', label: 'Discover', mobileLabel: 'Discover' },
-  vault: { step: '02', label: 'Vault', mobileLabel: 'Vault' },
+  vault: { step: '02', label: 'Library', mobileLabel: 'Library' },
   'dm-inbox': { label: 'DM Inbox', mobileLabel: 'DM Inbox' },
   'video-analyzer': { label: 'Video Analyzer', mobileLabel: 'Analyzer' },
-  studio: { step: '03', label: 'Studio', mobileLabel: 'Studio' },
+  studio: { step: '03', label: 'Create', mobileLabel: 'Create' },
   'video-editor': { label: 'Video Editor', mobileLabel: 'Editor' },
-  'content-studio': { label: 'Repurpose', mobileLabel: 'Studio' },
-  pipeline: { step: '04', label: 'Pipeline', mobileLabel: 'Pipeline' },
-  dna: { label: 'Creator DNA', mobileLabel: 'DNA' },
+  'content-studio': { label: 'Repurpose', mobileLabel: 'Repurpose' },
+  pipeline: { step: '04', label: 'Plan', mobileLabel: 'Plan' },
+  dna: { label: 'Creator Profile', mobileLabel: 'Profile' },
 };
 
 export interface DesktopSubTabContext {
@@ -690,10 +690,10 @@ export interface WorkspaceToolRegistryItem {
 }
 
 export const WORKSPACE_TOOL_GROUP_LABELS: Record<WorkspaceToolGroup, string> = {
-  discover: 'Discover',
-  create: 'Create',
-  plan: 'Plan',
-  system: 'System',
+  discover: 'Discover & Research',
+  create: 'Create & Edit',
+  plan: 'Library & Plan',
+  system: 'Profile & Settings',
 };
 
 export const WORKSPACE_TOOL_GROUP_ORDER: readonly WorkspaceToolGroup[] = [
@@ -710,7 +710,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'discover',
     subTab: 'videoradar',
     label: 'VideoRadar',
-    description: 'Viral short-form winners feed',
+    description: 'Find viral videos in niche',
     icon: 'radar',
     group: 'discover',
     surfaceKey: 'videoradar',
@@ -721,7 +721,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'discover',
     subTab: 'sounds',
     label: 'Sounds Library',
-    description: 'Trending audio and tracks',
+    description: 'Find trending music and audio',
     icon: 'music',
     group: 'discover',
     surfaceKey: 'sounds',
@@ -733,7 +733,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'discover',
     subTab: 'sounds',
     label: 'SFX Vault',
-    description: 'Sound effects and risers',
+    description: 'Browse sound effects and risers',
     icon: 'audio-waveform',
     group: 'discover',
     surfaceKey: 'sfx-vault',
@@ -745,7 +745,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'discover',
     subTab: 'sounds',
     label: 'AI Sound Lab',
-    description: 'Custom soundtrack bed builder',
+    description: 'Generate custom background music',
     icon: 'sparkles',
     group: 'discover',
     surfaceKey: 'sound-lab',
@@ -758,7 +758,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'video-analyzer',
     subTab: 'analyzer',
     label: 'Video Analyzer',
-    description: 'Dissect hooks and pacing',
+    description: 'Break down hooks and pacing',
     icon: 'scan-eye',
     group: 'discover',
     surfaceKey: 'video-analyzer',
@@ -770,7 +770,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'discover',
     subTab: 'tracked',
     label: 'My Channel Pulse',
-    description: 'Views and outlier analytics',
+    description: 'Track your channel growth stats',
     icon: 'activity',
     group: 'discover',
     surfaceKey: 'pulse',
@@ -783,7 +783,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'discover',
     subTab: 'tracked',
     label: 'Tracked Channels',
-    description: 'Monitor niche creator feeds',
+    description: 'Follow favorite creators for ideas',
     icon: 'users',
     group: 'discover',
     surfaceKey: 'tracked',
@@ -798,7 +798,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'studio',
     subTab: 'scripts',
     label: 'Script Studio',
-    description: 'Write and film beat scripts',
+    description: 'Write scripts and film easily',
     icon: 'file-text',
     group: 'create',
     surfaceKey: 'studio',
@@ -810,7 +810,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'video-editor',
     subTab: 'editor',
     label: 'Video Editor',
-    description: 'Rough cut, captions and MP4',
+    description: 'Cut silence, captions and export',
     icon: 'scissors',
     group: 'create',
     surfaceKey: 'video-editor',
@@ -832,7 +832,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'studio',
     subTab: 'visual-studio',
     label: 'Visual Studio',
-    description: 'Story and post visual canvas',
+    description: 'Design stories and cover graphics',
     icon: 'palette',
     group: 'create',
     surfaceKey: 'visual-studio',
@@ -844,7 +844,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'studio',
     subTab: 'carousels',
     label: 'Carousels',
-    description: 'Multi-slide photo deck designer',
+    description: 'Build multi-slide photo posts',
     icon: 'layers',
     group: 'create',
     surfaceKey: 'carousels',
@@ -856,7 +856,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'studio',
     subTab: 'scripts',
     label: 'Storyboard',
-    description: 'Shot list and visual beats',
+    description: 'Plan shots and visual scenes',
     icon: 'clapperboard',
     group: 'create',
     surfaceKey: 'storyboard',
@@ -869,7 +869,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'content-studio',
     subTab: 'studio',
     label: 'Repurpose',
-    description: 'Cross-platform post adaptations',
+    description: 'Adapt posts for other platforms',
     icon: 'repeat',
     group: 'create',
     surfaceKey: 'content-studio',
@@ -881,7 +881,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'studio',
     subTab: 'scripts',
     label: 'Brainstorm',
-    description: 'Sparks, angles and hooks',
+    description: 'Generate fresh hooks and angles',
     icon: 'lightbulb',
     group: 'create',
     surfaceKey: 'brainstorm',
@@ -896,7 +896,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'studio',
     subTab: 'ai-agent',
     label: 'Strategy Board',
-    description: 'Visual canvas and AI Agent',
+    description: 'Plan campaigns on visual board',
     icon: 'layout-grid',
     group: 'plan',
     surfaceKey: 'aiboard',
@@ -907,19 +907,19 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     id: 'vault',
     section: 'vault',
     subTab: 'saved-reels',
-    label: 'Vault',
-    description: 'Saved reels, hooks and docs',
+    label: 'Library',
+    description: 'Saved videos, hooks and sounds',
     icon: 'bookmark',
     group: 'plan',
     surfaceKey: 'vault',
-    keywords: ['vault', 'saved', 'bookmarks', 'blueprints', 'hook bank'],
+    keywords: ['vault', 'library', 'saved', 'bookmarks', 'blueprints', 'hook bank'],
   },
   {
     id: 'notes',
     section: 'vault',
     subTab: 'quick-notes',
-    label: 'Image & Idea Notes',
-    description: 'Quick capture and reminders',
+    label: 'Quick Notes',
+    description: 'Save ideas, photos and reminders',
     icon: 'sticky-note',
     group: 'plan',
     surfaceKey: 'notes',
@@ -929,8 +929,8 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     id: 'pipeline',
     section: 'pipeline',
     subTab: 'board',
-    label: 'Pipeline / Shoot Board',
-    description: 'Filming and edit production',
+    label: 'Production Board',
+    description: 'Track ideas from draft to post',
     icon: 'kanban',
     group: 'plan',
     surfaceKey: 'pipeline',
@@ -941,8 +941,8 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     id: 'calendar',
     section: 'pipeline',
     subTab: 'board',
-    label: 'Content Timeline / Calendar',
-    description: 'Schedule shoots and posts',
+    label: 'Content Calendar',
+    description: 'Schedule filming and posting dates',
     icon: 'calendar',
     group: 'plan',
     surfaceKey: 'calendar',
@@ -955,7 +955,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'dm-inbox',
     subTab: 'inbox',
     label: 'DM Inbox',
-    description: 'Instagram DMs and replies',
+    description: 'Reels sent from Instagram DMs',
     icon: 'message-square',
     group: 'plan',
     surfaceKey: 'dm-inbox',
@@ -968,8 +968,8 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     id: 'dna',
     section: 'dna',
     subTab: 'profile',
-    label: 'Creator DNA & Visual Kit',
-    description: 'Voice, niche, gear and brand',
+    label: 'Creator Profile',
+    description: 'Your voice, niche and style',
     icon: 'dna',
     group: 'system',
     surfaceKey: 'dna',
@@ -980,7 +980,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     section: 'dna',
     subTab: 'profile',
     label: 'Settings',
-    description: 'Sync, backup and preferences',
+    description: 'Sync, backup and app preferences',
     icon: 'settings',
     group: 'system',
     surfaceKey: 'settings',
@@ -1001,6 +1001,142 @@ export function getVisibleToolsForMode(advancedMode: boolean): WorkspaceToolRegi
   return advancedMode
     ? [...WORKSPACE_TOOL_REGISTRY]
     : WORKSPACE_TOOL_REGISTRY.filter((item) => !item.advancedOnly);
+}
+
+export interface OrganizedToolDirectoryGroup {
+  group: WorkspaceToolGroup;
+  label: string;
+  items: WorkspaceToolRegistryItem[];
+}
+
+/**
+ * Groups all workspace tools by creator workflow stage for the desktop All Tools
+ * directory and mobile All Tools sheet, with instant keyword filtering.
+ */
+export function getOrganizedToolDirectory(
+  includeAllTools = true,
+  query = ''
+): OrganizedToolDirectoryGroup[] {
+  const q = query.trim().toLowerCase();
+  const basePool = q || includeAllTools
+    ? WORKSPACE_TOOL_REGISTRY
+    : WORKSPACE_TOOL_REGISTRY.filter((item) => !item.advancedOnly);
+
+  const filtered = q
+    ? basePool.filter(
+        (item) =>
+          item.label.toLowerCase().includes(q) ||
+          item.description.toLowerCase().includes(q) ||
+          item.keywords.some((k) => k.toLowerCase().includes(q))
+      )
+    : basePool;
+
+  return WORKSPACE_TOOL_GROUP_ORDER.map((group) => ({
+    group,
+    label: WORKSPACE_TOOL_GROUP_LABELS[group],
+    items: filtered.filter((item) => item.group === group),
+  })).filter((bucket) => bucket.items.length > 0);
+}
+
+export interface WorkspacePageGuide {
+  title: string;
+  subtitle: string;
+}
+
+const WORKSPACE_PAGE_GUIDES: Record<string, WorkspacePageGuide> = {
+  videoradar: {
+    title: 'Discover Viral Videos',
+    subtitle: 'Spot high-performing videos in your niche and save winners to your Library.',
+  },
+  sounds: {
+    title: 'Sounds Library',
+    subtitle: 'Find trending music tracks to match your next video.',
+  },
+  'sfx-vault': {
+    title: 'SFX Vault',
+    subtitle: 'Browse risers, hits, and transitions for your edits.',
+  },
+  'sound-lab': {
+    title: 'AI Sound Lab',
+    subtitle: 'Create custom background music tailored to your pacing.',
+  },
+  tracked: {
+    title: 'Tracked Channels',
+    subtitle: 'Follow creators you admire to spot their top-performing videos.',
+  },
+  pulse: {
+    title: 'My Channel Pulse',
+    subtitle: 'Review your recent videos and see what outperformed your average.',
+  },
+  'video-analyzer': {
+    title: 'Video Analyzer',
+    subtitle: 'Paste or upload a video to break down its hook, pacing, and shots.',
+  },
+  vault: {
+    title: 'Your Library',
+    subtitle: 'Everything you saved—reference videos, hooks, blueprints, and sounds.',
+  },
+  notes: {
+    title: 'Quick Notes',
+    subtitle: 'Capture ideas, photos, and reminders before they slip away.',
+  },
+  studio: {
+    title: 'Script Studio',
+    subtitle: 'Write your script beat-by-beat, then shoot with the built-in teleprompter.',
+  },
+  'video-editor': {
+    title: 'Video Editor',
+    subtitle: 'Cut silence automatically, style captions, and export ready-to-post MP4s.',
+  },
+  'visual-studio': {
+    title: 'Visual Studio',
+    subtitle: 'Design Instagram Stories, cover frames, and visual posts.',
+  },
+  carousels: {
+    title: 'Carousels',
+    subtitle: 'Create swipeable multi-slide posts matched to your voice.',
+  },
+  storyboard: {
+    title: 'Storyboard',
+    subtitle: 'Map out your shots, B-roll, and visual beats before filming.',
+  },
+  brainstorm: {
+    title: 'Brainstorm',
+    subtitle: 'Turn a rough idea into strong hooks and fresh video angles.',
+  },
+  aiboard: {
+    title: 'Strategy Board',
+    subtitle: 'Arrange references, notes, and ideas visually with AI help.',
+  },
+  'content-studio': {
+    title: 'Repurpose & Post Packaging',
+    subtitle: 'Turn one video into captions, threads, and posts for every platform.',
+  },
+  pipeline: {
+    title: 'Production Board',
+    subtitle: 'Move your videos cleanly from idea to scripted, filmed, edited, and posted.',
+  },
+  calendar: {
+    title: 'Content Calendar',
+    subtitle: 'Schedule your filming sessions and publishing days.',
+  },
+  'dm-inbox': {
+    title: 'Instagram DM Inbox',
+    subtitle: 'Reels you send to @youtumaxapp appear here ready to save or analyze.',
+  },
+  dna: {
+    title: 'Creator Profile',
+    subtitle: 'Set your niche, voice, and style so every AI suggestion sounds like you.',
+  },
+};
+
+export function getWorkspacePageGuide(surfaceKey: string): WorkspacePageGuide {
+  return (
+    WORKSPACE_PAGE_GUIDES[surfaceKey] ?? {
+      title: 'YouTuMax Studio',
+      subtitle: 'Discover ideas, write scripts, edit videos, and stay on schedule.',
+    }
+  );
 }
 
 export interface WorkspaceRuntimeRouteState {

@@ -14,7 +14,7 @@ export const RADAR_SCOPE_OPTIONS: ReadonlyArray<{
   { id: 'my_niche', label: 'My Niche', testId: 'videoradar-scope-my-niche' },
   {
     id: 'adjacent_craft',
-    label: 'Adjacent Craft',
+    label: 'Creative Inspo',
     testId: 'videoradar-scope-adjacent-craft',
   },
 ];

@@ -2106,7 +2106,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
             className="w-full min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer disabled:opacity-50"
           >
             {isGeneratingQuick && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            {isGeneratingQuick ? 'Generating...' : 'Generate Full Blueprint'}
+            {isGeneratingQuick ? 'Generating...' : 'Generate Script'}
           </button>
         </form>
       )}
@@ -3800,13 +3800,13 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                     >
                       <div className="space-y-1.5 max-w-xl">
                         <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#E89D3C]">
-                          Blank Draft Ready
+                          Ready to Write
                         </div>
                         <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F1F5F6]">
-                          How do you want to start this script?
+                          Write your first video script
                         </h2>
                         <p className="text-xs sm:text-sm text-[#8CA0AB] leading-relaxed">
-                          Pick a fast starting path—you can always switch between Write, Shoot, and Teleprompter anytime.
+                          Pick how you want to start—you can switch between Write, Shoot, and Teleprompter anytime.
                         </p>
                       </div>
 
@@ -3822,10 +3822,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </span>
                           <div className="min-w-0 space-y-0.5">
                             <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#F8C27A] transition-colors">
-                              Build with AI Brief
+                              Write with AI Guide
                             </div>
                             <p className="text-xs text-[#9AB0BC]">
-                              Answer 3 quick prompts for a high-retention script tailored to your voice.
+                              Answer 3 quick questions to get a complete script in your voice.
                             </p>
                           </div>
                         </button>
@@ -3841,10 +3841,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </span>
                           <div className="min-w-0 space-y-0.5">
                             <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#7DE3ED] transition-colors">
-                              Start from 10 Blueprints
+                              Use a Proven Template
                             </div>
                             <p className="text-xs text-[#9AB0BC]">
-                              Choose a proven viral structure with pre-mapped pacing and beats.
+                              Pick from 10 viral short-form structures with built-in pacing.
                             </p>
                           </div>
                         </button>
@@ -3860,7 +3860,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </span>
                           <div className="min-w-0 space-y-0.5">
                             <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#6EE7B7] transition-colors">
-                              Voice Brainstorm (Speak Idea)
+                              Speak Your Idea
                             </div>
                             <p className="text-xs text-[#9AB0BC]">
                               Talk out your rough idea and turn it into a clean spoken script draft.
@@ -3879,10 +3879,10 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </span>
                           <div className="min-w-0 space-y-0.5">
                             <div className="text-sm font-bold text-[#F1F5F6]">
-                              Start Writing Blank
+                              Blank Script
                             </div>
                             <p className="text-xs text-[#9AB0BC]">
-                              Jump straight into Beat 1 with a clean spoken-script editor.
+                              Start typing right away on a clean page.
                             </p>
                           </div>
                         </button>

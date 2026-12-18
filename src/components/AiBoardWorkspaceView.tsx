@@ -2448,10 +2448,10 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                 </div>
                 <div className="space-y-1.5">
                   <h2 className="font-display text-xl font-bold text-[#F1F5F6]">
-                    Start Your First AI Agent Board
+                    Start Your First Strategy Board
                   </h2>
                   <p className="text-xs text-[#94A3B8] leading-relaxed">
-                    Drop Reels, notes, links, and scripts onto an open visual canvas so your AI Agent can synthesize hooks and content ideas from your sources.
+                    Collect saved videos, notes, links, and scripts on one visual board so AI can help turn them into fresh hooks and content plans.
                   </p>
                 </div>
                 <button
@@ -2461,7 +2461,7 @@ export const AiBoardWorkspaceView: React.FC<AiBoardWorkspaceViewProps> = ({
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-amber-400 text-[#0B0D10] text-xs font-semibold transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  Create Blank Board
+                  New Strategy Board
                 </button>
               </div>
             </div>

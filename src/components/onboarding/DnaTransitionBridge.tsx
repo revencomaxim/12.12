@@ -64,11 +64,11 @@ export const DnaTransitionBridge: React.FC<DnaTransitionBridgeProps> = ({
           {/* Main Bridge Headline */}
           <div className="space-y-2">
             <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[#F8FAFC] leading-snug">
-              Locking in your Creator DNA → Tuning VideoRadar to{' '}
-              <span className="text-amber-400">{cleanNiche}</span>...
+              Personalizing your workspace for{' '}
+              <span className="text-amber-400">{cleanNiche}</span>…
             </h1>
             <p className="text-xs text-[#A1A1AA] leading-relaxed">
-              Calibrating your Discover feed, outlier benchmarks, and AI Agent voice profile.
+              Setting up your viral video feed, voice style, and AI script assistant.
             </p>
           </div>
 

@@ -913,16 +913,15 @@ export const InstagramDmInboxView: React.FC<InstagramDmInboxViewProps> = ({
               )}
             </div>
             <h2 className="text-lg sm:text-xl font-semibold text-zinc-100 tracking-tight">
-              Instagram DM Reel Intake &amp; Active Intelligence Inbox
+              Instagram DM Inbox
             </h2>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-              Share any public Instagram Reel or Post via DM to{' '}
-              <span className="text-zinc-200 font-medium">@{botHandle}</span>. Use optional DM Note
-              micro-commands (<span className="font-mono text-zinc-300">hook</span>,{' '}
+              DM any public Instagram Reel to{' '}
+              <span className="text-zinc-200 font-medium">@{botHandle}</span> and it shows up here
+              ready to save, analyze, or turn into a script. Add a quick note like{' '}
+              <span className="font-mono text-zinc-300">hook</span>,{' '}
               <span className="font-mono text-zinc-300">lighting</span>, or{' '}
-              <span className="font-mono text-zinc-300">board</span>) to steer analysis, extract{' '}
-              <span className="font-mono text-zinc-300">[BRACKETED]</span> hook templates, or
-              auto-build a 3-Zone Strategy Board.
+              <span className="font-mono text-zinc-300">board</span> if you want a specific focus.
             </p>
           </div>
 

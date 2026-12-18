@@ -829,7 +829,7 @@ export const OnboardingBrandGuidedFlow: React.FC<OnboardingBrandGuidedFlowProps>
                   htmlFor="onboarding-brand-context"
                   className="block text-xs font-medium text-[#C5D4DD]"
                 >
-                  Optional 1-line context <span className="text-[#6B808E]">(optional)</span>
+                  1-line description <span className="text-[#6B808E]">(optional)</span>
                 </label>
                 <input
                   id="onboarding-brand-context"

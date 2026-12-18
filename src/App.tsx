@@ -4288,6 +4288,7 @@ export default function App() {
             resetWorkspaceToCleanStarter({
               clearLocalStorage: false,
               preserveCalibrationProfile: true,
+              preserveLocation: true,
             });
             const rememberedGuest = restoreRememberedCalibrationForIdentity({ isGuest: true });
             setCreatorProfile(rememberedGuest);
@@ -6488,7 +6489,12 @@ export default function App() {
   const resetWorkspaceToCleanStarter = ({
     clearLocalStorage = true,
     preserveCalibrationProfile = false,
-  }: { clearLocalStorage?: boolean; preserveCalibrationProfile?: boolean } = {}) => {
+    preserveLocation = false,
+  }: {
+    clearLocalStorage?: boolean;
+    preserveCalibrationProfile?: boolean;
+    preserveLocation?: boolean;
+  } = {}) => {
     if (workspaceSaveTimerRef.current) {
       window.clearTimeout(workspaceSaveTimerRef.current);
       workspaceSaveTimerRef.current = null;
@@ -6595,9 +6601,11 @@ export default function App() {
     setCloudProfileHydrated(false);
     setOnboardingForceOpen(false);
     setProductTourOpen(false);
-    setActiveSection('discover');
-    setActiveSubTabs({ ...DEFAULT_SUB_TABS });
-    setActiveTab('videoradar');
+    if (!preserveLocation) {
+      setActiveSection('discover');
+      setActiveSubTabs({ ...DEFAULT_SUB_TABS });
+      setActiveTab('videoradar');
+    }
     setWorkspaceSessionEpoch((epoch) => epoch + 1);
   };
 
@@ -15090,7 +15098,7 @@ export default function App() {
         videoRadarSlot={
           <>
             {discoverTopStrip}
-            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-3 md:py-5">
+            <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-2 md:py-3">
               <Suspense fallback={<LazyViewFallback />}>
                 <ReelsResearchFeedView
                   initialMode="feed"
@@ -16371,31 +16379,35 @@ export default function App() {
             ============================================================ */}
         {activeSection === 'pipeline' && (
           <div key={`pipeline-${pipelineMode}`} className="animate-view-enter">
-            {/* Mobile-only Pipeline mode switcher (< 768px untouched); desktop switches via secondary floating dock */}
-            <div className="md:hidden max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+            {/* Unified Plan view switcher (Desktop & Mobile): Production Board | Content Calendar */}
+            <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-1 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
               <button
                 type="button"
                 data-testid="pipeline-mode-board"
-                onClick={() => setPipelineMode('shoot-board')}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                onClick={() =>
+                  navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' })
+                }
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   pipelineMode === 'shoot-board'
-                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
+                    ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153] font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
-                Shoot Board
+                Production Board
               </button>
               <button
                 type="button"
                 data-testid="pipeline-mode-timeline"
-                onClick={() => setPipelineMode('timeline')}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                onClick={() =>
+                  navigateWorkspace('pipeline', 'board', { pipelineMode: 'timeline' })
+                }
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   pipelineMode === 'timeline'
-                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold'
+                    ? 'bg-[#E89D3C]/16 border-[#E89D3C]/45 text-[#F5B153] font-semibold'
                     : 'bg-[#111419] border-white/[0.08] text-[#A1A1AA] hover:text-[#F8FAFC]'
                 }`}
               >
-                Timeline &amp; Calendar
+                Content Calendar
               </button>
             </div>
 
