@@ -120,10 +120,20 @@ import {
   type RetentionWarning,
 } from '../services/videoEditor/retentionHeatmapEngine';
 
+export const STANDALONE_ROUGH_CUT_PROJECT_ID = 'standalone-rough-cut';
+
+export interface RoughCutLiveEditorState {
+  clipCount: number;
+  cutCount: number;
+  savedSec: number;
+  missingBeats: number[];
+}
+
 export interface ScriptRoughCutEditorProps {
-  script: ScriptBlueprint;
+  script?: ScriptBlueprint | null;
   visualKit?: VisualKitSummary | null;
   onUpdateScript?: (script: ScriptBlueprint) => void;
+  onEditorStateChange?: (state: RoughCutLiveEditorState) => void;
 }
 
 interface ExportReceiptState {
@@ -217,10 +227,13 @@ async function decodeAudioArrayBuffer(arrayBuffer: ArrayBuffer): Promise<AudioBu
 }
 
 export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
-  script,
+  script = null,
   visualKit = null,
   onUpdateScript,
+  onEditorStateChange,
 }) => {
+  const edlStorageId = script?.id || STANDALONE_ROUGH_CUT_PROJECT_ID;
+  const effectiveScriptTitle = script?.title?.trim() || 'Freeform Rough Cut';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const addClipsInputRef = useRef<HTMLInputElement | null>(null);
   const musicFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -294,7 +307,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
 
   // Persistent EDL & Smart Relink state
   const [savedEdl, setSavedEdl] = useState<RoughCutEdl | null>(() =>
-    resolveBestRoughCutEdl(script.id, script.roughCutEdl)
+    resolveBestRoughCutEdl(edlStorageId, script?.roughCutEdl)
   );
   const [relinkNotice, setRelinkNotice] = useState<string | null>(null);
 
@@ -325,10 +338,14 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
   const exportAbortRef = useRef<AbortController | null>(null);
   const receiptUrlRef = useRef<string | null>(null);
   const lastSavedSignatureRef = useRef<string>('');
-  const latestScriptRef = useRef<ScriptBlueprint>(script);
+  const latestScriptRef = useRef<ScriptBlueprint | null>(script);
   latestScriptRef.current = script;
+  const latestEdlStorageIdRef = useRef<string>(edlStorageId);
+  latestEdlStorageIdRef.current = edlStorageId;
   const onUpdateScriptRef = useRef(onUpdateScript);
   onUpdateScriptRef.current = onUpdateScript;
+  const onEditorStateChangeRef = useRef(onEditorStateChange);
+  onEditorStateChangeRef.current = onEditorStateChange;
 
   const clipsRef = useRef<RoughCutClip[]>(clips);
   clipsRef.current = clips;
@@ -353,17 +370,17 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
 
   const scriptBeats = useMemo(
     () =>
-      (script.timeline || []).map((b, idx) => ({
+      (script?.timeline || []).map((b, idx) => ({
         index: idx + 1,
         label: (b.section || `Beat ${idx + 1}`).trim(),
         spokenText: (b.spokenScript || b.voiceover || '').trim(),
       })),
-    [script.timeline]
+    [script?.timeline]
   );
 
-  // Sync saved EDL when switching active scripts cleanly
+  // Sync saved EDL when switching active scripts cleanly (or toggling Freeform mode)
   useEffect(() => {
-    const resolved = resolveBestRoughCutEdl(script.id, script.roughCutEdl);
+    const resolved = resolveBestRoughCutEdl(edlStorageId, script?.roughCutEdl);
     setSavedEdl(resolved);
     setRelinkNotice(null);
 
@@ -390,7 +407,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [script.id]);
+  }, [edlStorageId]);
 
   // Revoke all local clip objectUrls cleanly on unmount
   useEffect(() => {
@@ -524,11 +541,11 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
 
     const timer = window.setTimeout(() => {
       lastSavedSignatureRef.current = signature;
-      const savedLocal = saveLocalRoughCutEdl(latestScriptRef.current.id, sanitized);
+      const savedLocal = saveLocalRoughCutEdl(latestEdlStorageIdRef.current, sanitized);
       if (savedLocal) {
         setSavedEdl(savedLocal);
       }
-      if (onUpdateScriptRef.current) {
+      if (onUpdateScriptRef.current && latestScriptRef.current) {
         onUpdateScriptRef.current({
           ...latestScriptRef.current,
           roughCutEdl: sanitized,
@@ -912,6 +929,15 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
   }, [videoObjectUrl, startMusicPreviewAtEditedTime, stopMusicPreview]);
 
   const timelineStats = useMemo(() => computeEditedTimelineStats(segments), [segments]);
+
+  useEffect(() => {
+    onEditorStateChangeRef.current?.({
+      clipCount: clips.length > 0 ? clips.length : videoFile ? 1 : 0,
+      cutCount: timelineStats.cutCount,
+      savedSec: Math.round(timelineStats.savedSec * 10) / 10,
+      missingBeats,
+    });
+  }, [clips.length, videoFile, timelineStats.cutCount, timelineStats.savedSec, missingBeats]);
   const punchInMap = useMemo(
     () => computeSegmentPunchInMap(segments, autoPunchIn),
     [segments, autoPunchIn]
@@ -1032,7 +1058,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
           setWaveformPeaks(primary.waveformPeaks);
 
           const currentSavedEdl =
-            savedEdl ?? resolveBestRoughCutEdl(script.id, script.roughCutEdl);
+            savedEdl ?? resolveBestRoughCutEdl(edlStorageId, script?.roughCutEdl);
           const isSingleClipRelink =
             nextClips.length === 1 &&
             currentSavedEdl &&
@@ -1129,11 +1155,11 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
       }
     },
     [
+      edlStorageId,
       primaryClipId,
       revokeReceiptUrl,
       savedEdl,
-      script.id,
-      script.roughCutEdl,
+      script?.roughCutEdl,
       scriptBeats,
       silenceOptions,
       stopMusicPreview,
@@ -1188,7 +1214,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
   };
 
   const handleStartFreshEdl = () => {
-    clearLocalRoughCutEdl(script.id);
+    clearLocalRoughCutEdl(edlStorageId);
     setSavedEdl(null);
     setRelinkNotice(null);
     setCaptionCues([]);
@@ -1196,7 +1222,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
     setAiSummary(null);
     setMissingBeats([]);
     lastSavedSignatureRef.current = '';
-    if (onUpdateScript) {
+    if (onUpdateScript && script) {
       onUpdateScript({
         ...script,
         roughCutEdl: undefined,
@@ -1320,7 +1346,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          scriptTitle: script.title || 'Untitled Script',
+          scriptTitle: effectiveScriptTitle,
           beats: scriptBeats,
           clips: clipPayloads,
         }),
@@ -1667,7 +1693,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
           audioBase64: extracted.wavBase64,
           mimeType: extracted.mimeType,
           durationSec: extracted.durationSec,
-          scriptTitle: script.title || 'Untitled Script',
+          scriptTitle: effectiveScriptTitle,
           beats: scriptBeats,
           existingSilences: silenceHints,
         }),
@@ -1769,7 +1795,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
       durationSec,
       fps: exportFps,
       keptSegments: segments,
-      scriptTitle: script.title || 'YouTuMax Rough Cut',
+      scriptTitle: script?.title || 'YouTuMax Rough Cut',
       beats: scriptBeats.map((b) => ({ index: b.index, label: b.label })),
       autoPunchIn,
       ...(clips.length > 0
@@ -1794,7 +1820,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
           }
         : {}),
     });
-    downloadFcpxml(xml, `${script.title || 'rough-cut'}-${exportFps}fps`);
+    downloadFcpxml(xml, `${script?.title || 'rough-cut'}-${exportFps}fps`);
     setExportFeedback(
       `Downloaded .fcpxml (${exportFps} fps) with Beat markers${autoPunchIn.enabled ? ` & ${autoPunchIn.scalePct}% punch-ins` : ''}${musicTrack?.enabled ? ' + Auto-Ducked Music' : ''}.`
     );
@@ -1805,7 +1831,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
     if (editedCaptionCues.length === 0) return;
     const srt = exportSrt(editedCaptionCues);
     if (!srt) return;
-    downloadSrtFile(srt, `${script.title || videoFile?.name || 'rough-cut'}-captions`);
+    downloadSrtFile(srt, `${script?.title || videoFile?.name || 'rough-cut'}-captions`);
     setExportFeedback(`Downloaded .SRT (${editedCaptionCues.length} edited caption cues).`);
     window.setTimeout(() => setExportFeedback(null), 3200);
   };
@@ -1866,7 +1892,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
       });
       const wavBlob = encodeStereoWavBlob(mastered.masteredBuffer);
       const wavUrl = URL.createObjectURL(wavBlob);
-      const baseName = (script.title || videoFile.name || 'rough-cut')
+      const baseName = (script?.title || videoFile.name || 'rough-cut')
         .replace(/\.[^/.]+$/, '')
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
@@ -2000,7 +2026,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
   const handleCopyCutSheet = async () => {
     if (!videoFile || segments.length === 0) return;
     const txt = formatCutSheetText({
-      scriptTitle: script.title || 'Untitled Script',
+      scriptTitle: effectiveScriptTitle,
       fileName: videoFile.name,
       segments,
       stats: timelineStats,
@@ -2767,11 +2793,19 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
               <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] font-mono text-[#7DE3ED]">
                 <span>Rough Cut &amp; Voice Studio</span>
                 <span aria-hidden="true">·</span>
-                <span className="truncate max-w-[240px] sm:max-w-[260px]">
-                  Matched to: &ldquo;{script.title || 'Active Script'}&rdquo;
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">{scriptBeats.length} beats</span>
+                {script ? (
+                  <>
+                    <span className="truncate max-w-[240px] sm:max-w-[260px]">
+                      Matched to: &ldquo;{script.title || 'Active Script'}&rdquo;
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">{scriptBeats.length} beats</span>
+                  </>
+                ) : (
+                  <span data-testid="rough-cut-freeform-indicator">
+                    Freeform Mode · No Script Required
+                  </span>
+                )}
               </div>
 
               <h3 className="text-lg sm:text-xl font-semibold text-[#F4F6F8] tracking-tight">

@@ -1,8 +1,20 @@
 import type { ScriptBlueprint, TimelineBeat } from '../types/script';
 import type { ScriptCreativeBrief } from '../types/scriptBrief';
 
-export type DesktopScriptCanvasMode = 'spoken' | 'two_column' | 'teleprompter' | 'rough_cut';
+export type DesktopScriptCanvasMode = 'spoken' | 'two_column' | 'teleprompter';
 export type DesktopInspectorTab = 'brief' | 'shoot' | 'caption' | 'edit' | 'results';
+
+export interface ScriptStudioCanvasTab {
+  id: DesktopScriptCanvasMode;
+  label: string;
+  title: string;
+}
+
+export const SCRIPT_STUDIO_CANVAS_TABS: readonly ScriptStudioCanvasTab[] = [
+  { id: 'spoken', label: 'Write', title: 'Write Spoken Script' },
+  { id: 'two_column', label: 'Shoot', title: 'Shoot Sheet (Production Cues)' },
+  { id: 'teleprompter', label: 'Teleprompter', title: 'Clean Read / Teleprompter' },
+] as const;
 
 export interface QuickRewritePreset {
   id: 'punchier' | 'shorter' | 'raw' | 'custom';
@@ -145,4 +157,23 @@ export function formatReferenceBlueprintBadge(
     .trim();
   if (!handle) return null;
   return `Adapted from @${handle}`;
+}
+
+/**
+ * Returns true when a script draft has 0 spoken words across all beats and no
+ * generated creativeBrief yet — triggers the welcoming Starter Canvas instead
+ * of dropping creators onto empty form fields.
+ */
+export function isScriptDraftEmpty(script: ScriptBlueprint | null | undefined): boolean {
+  if (!script) return true;
+  if (script.creativeBrief) return false;
+  const fullSpoken = String(script.full_spoken_script || '').trim();
+  if (fullSpoken.length > 0) return false;
+  const beats = Array.isArray(script.timeline) ? script.timeline : [];
+  let totalWords = 0;
+  for (const beat of beats) {
+    totalWords += computeBeatWordCount(beat);
+    if (totalWords > 0) return false;
+  }
+  return true;
 }

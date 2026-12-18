@@ -20,6 +20,7 @@ import {
   Radar,
   Repeat,
   ScanEye,
+  Scissors,
   Search,
   Settings,
   Sparkles,
@@ -52,6 +53,7 @@ const TOOL_ICON_MAP: Record<
   'scan-eye': ScanEye,
   activity: Activity,
   'file-text': FileText,
+  scissors: Scissors,
   palette: Palette,
   layers: Layers,
   clapperboard: Clapperboard,
@@ -192,6 +194,46 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
             </div>
           </div>
         )}
+
+        {/* Featured Standalone Video Editor Card */}
+        {(() => {
+          const videoEditorTool = WORKSPACE_TOOL_REGISTRY.find((t) => t.id === 'video-editor');
+          if (!videoEditorTool) return null;
+          const isEditorActive = activeSurfaceKey === 'video-editor';
+          return (
+            <button
+              type="button"
+              data-testid="hub-featured-video-editor-card"
+              onClick={() => {
+                handleClose();
+                onSelectTool(videoEditorTool);
+              }}
+              className={`w-full flex items-center gap-3.5 min-h-[60px] p-3.5 rounded-2xl border text-left cursor-pointer transition-colors ${
+                isEditorActive
+                  ? 'bg-[#E89D3C]/14 border-[#E89D3C]/65'
+                  : 'bg-gradient-to-r from-[#161B22] via-[#131820] to-[#17130D] border-[#E89D3C]/30 hover:border-[#E89D3C]/60'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-[#E89D3C]/15 border border-[#E89D3C]/40 flex items-center justify-center text-[#E89D3C] shrink-0">
+                <Scissors className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13.5px] font-semibold text-[#F8FAFC]">
+                    Video Editor
+                  </span>
+                  <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#E89D3C]">
+                    Rough Cut Studio
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-[#94A3B8] truncate mt-0.5">
+                  Cut dead air, DNA captions, -14 LUFS &amp; GPU MP4
+                </p>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#E89D3C] shrink-0" />
+            </button>
+          );
+        })()}
 
         {/* 2. Quick Create 1-Tap Row */}
         <div className="space-y-2">

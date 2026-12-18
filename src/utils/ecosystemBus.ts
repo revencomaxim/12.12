@@ -132,10 +132,12 @@ export function resetEcosystemBusState(): void {
   linkedAssetsSnapshot = [];
   liveWorkspaceStateSnapshot = {
     activePage: 'aiboard',
+    activeSurface: 'aiboard',
     activeReelShortcode: null,
     selectedBoardCardIds: [],
     activeScriptId: null,
     activeTimelineTab: 'Upcoming',
+    videoEditorState: null,
     recentActions: [],
   };
   emitAssetsChanged();
@@ -339,7 +341,17 @@ export interface LiveWorkspaceStateSnapshot {
   radarFilters?: LiveRadarFilterSnapshot | null;
   visibleReelShortcodes?: string[];
   activeSfxCategory?: string | null;
+  activeSurface?: string | null;
+  videoEditorState?: LiveVideoEditorStateSnapshot | null;
   recentActions: string[];
+}
+
+export interface LiveVideoEditorStateSnapshot {
+  linkedScriptTitle?: string | null;
+  clipCount: number;
+  cutCount: number;
+  savedSec: number;
+  missingBeats?: number[];
 }
 
 export type EcosystemDomainEvent =
@@ -390,6 +402,7 @@ export type AgentNavigateTargetView =
   | 'pipeline'
   | 'dm-inbox'
   | 'video-analyzer'
+  | 'video-editor'
   | 'pulse'
   | 'dna';
 
@@ -436,6 +449,7 @@ export interface AgentActionReceiptItem {
     | 'pipeline'
     | 'studio'
     | 'visual-studio'
+    | 'video-editor'
     | 'radar'
     | 'vault'
     | 'sound'
@@ -469,6 +483,7 @@ export interface AgentActionReceiptItem {
       | 'pipeline'
       | 'studio'
       | 'visual-studio'
+      | 'video-editor'
       | 'radar'
       | 'vault'
       | 'sound'
@@ -497,6 +512,7 @@ const MAX_RECENT_WORKSPACE_ACTIONS = 5;
 
 let liveWorkspaceStateSnapshot: LiveWorkspaceStateSnapshot = {
   activePage: 'aiboard',
+  activeSurface: 'aiboard',
   activeSection: 'discover',
   activeSubTab: 'videoradar',
   isMobileViewport: false,
@@ -514,6 +530,7 @@ let liveWorkspaceStateSnapshot: LiveWorkspaceStateSnapshot = {
   radarFilters: null,
   visibleReelShortcodes: [],
   activeSfxCategory: null,
+  videoEditorState: null,
   recentActions: [],
 };
 
@@ -554,6 +571,29 @@ function areRadarFiltersEqual(
     a.videoFormat === b.videoFormat &&
     a.sortOrder === b.sortOrder
   );
+}
+
+function areVideoEditorStatesEqual(
+  a?: LiveVideoEditorStateSnapshot | null,
+  b?: LiveVideoEditorStateSnapshot | null
+): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  if (
+    (a.linkedScriptTitle ?? null) !== (b.linkedScriptTitle ?? null) ||
+    a.clipCount !== b.clipCount ||
+    a.cutCount !== b.cutCount ||
+    a.savedSec !== b.savedSec
+  ) {
+    return false;
+  }
+  const aBeats = a.missingBeats ?? [];
+  const bBeats = b.missingBeats ?? [];
+  if (aBeats.length !== bBeats.length) return false;
+  for (let i = 0; i < aBeats.length; i += 1) {
+    if (aBeats[i] !== bBeats[i]) return false;
+  }
+  return true;
 }
 
 export function getLiveWorkspaceState(): LiveWorkspaceStateSnapshot {
@@ -687,6 +727,44 @@ export function updateLiveWorkspaceState(
       : patch.activeNoteId
         ? String(patch.activeNoteId).trim().slice(0, 80)
         : null;
+  const nextActiveSurface =
+    patch.activeSurface === undefined
+      ? prev.activeSurface ?? nextActivePage
+      : patch.activeSurface
+        ? String(patch.activeSurface).trim().slice(0, 64)
+        : null;
+  const nextVideoEditorState: LiveVideoEditorStateSnapshot | null =
+    patch.videoEditorState === undefined
+      ? prev.videoEditorState ?? null
+      : patch.videoEditorState
+        ? {
+            ...(patch.videoEditorState.linkedScriptTitle
+              ? {
+                  linkedScriptTitle: String(patch.videoEditorState.linkedScriptTitle)
+                    .trim()
+                    .slice(0, 80),
+                }
+              : {}),
+            clipCount: Math.max(0, Math.floor(Number(patch.videoEditorState.clipCount) || 0)),
+            cutCount: Math.max(0, Math.floor(Number(patch.videoEditorState.cutCount) || 0)),
+            savedSec: Math.max(
+              0,
+              Math.round((Number(patch.videoEditorState.savedSec) || 0) * 10) / 10
+            ),
+            ...(Array.isArray(patch.videoEditorState.missingBeats) &&
+            patch.videoEditorState.missingBeats.length > 0
+              ? {
+                  missingBeats: Array.from(
+                    new Set(
+                      patch.videoEditorState.missingBeats
+                        .map((n) => Math.floor(Number(n)))
+                        .filter((n) => Number.isFinite(n) && n > 0)
+                    )
+                  ).slice(0, 10),
+                }
+              : {}),
+          }
+        : null;
   const nextRecentActions =
     patch.recentActions === undefined
       ? prev.recentActions
@@ -697,6 +775,7 @@ export function updateLiveWorkspaceState(
 
   if (
     nextActivePage === prev.activePage &&
+    nextActiveSurface === (prev.activeSurface ?? null) &&
     nextActiveSection === (prev.activeSection ?? null) &&
     nextActiveSubTab === (prev.activeSubTab ?? null) &&
     nextIsMobileViewport === Boolean(prev.isMobileViewport) &&
@@ -712,6 +791,7 @@ export function updateLiveWorkspaceState(
     nextActiveTimelineTab === prev.activeTimelineTab &&
     nextActiveSfxCategory === (prev.activeSfxCategory ?? null) &&
     areRadarFiltersEqual(nextRadarFilters, prev.radarFilters) &&
+    areVideoEditorStatesEqual(nextVideoEditorState, prev.videoEditorState) &&
     areStringArraysEqual(nextVisibleReels, prev.visibleReelShortcodes ?? []) &&
     areStringArraysEqual(nextSelectedIds, prev.selectedBoardCardIds) &&
     areStringArraysEqual(nextRecentActions, prev.recentActions)
@@ -721,6 +801,7 @@ export function updateLiveWorkspaceState(
 
   liveWorkspaceStateSnapshot = {
     activePage: nextActivePage,
+    activeSurface: nextActiveSurface,
     activeSection: nextActiveSection,
     activeSubTab: nextActiveSubTab,
     isMobileViewport: nextIsMobileViewport,
@@ -738,6 +819,7 @@ export function updateLiveWorkspaceState(
     radarFilters: nextRadarFilters,
     visibleReelShortcodes: nextVisibleReels,
     activeSfxCategory: nextActiveSfxCategory,
+    videoEditorState: nextVideoEditorState,
     recentActions: nextRecentActions,
   };
   emitLiveStateChanged();

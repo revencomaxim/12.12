@@ -30,6 +30,8 @@ interface ProductionCalendarDashboardProps {
   productionSettings?: ProductionSettings;
   onUpdateProductionSettings?: (next: ProductionSettings) => void;
   onOpenSettings?: () => void;
+  /** When true (default), renders a sleek 1-line status pill above the fold that expands on click */
+  defaultCollapsed?: boolean;
 }
 
 export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardProps> = ({
@@ -41,7 +43,9 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
   productionSettings = DEFAULT_PRODUCTION_SETTINGS,
   onUpdateProductionSettings,
   onOpenSettings,
+  defaultCollapsed = true,
 }) => {
+  const [isExpanded, setIsExpanded] = useState(!defaultCollapsed);
   const [showBreakdown, setShowBreakdown] = useState(false);
 
   const summary = useMemo(
@@ -65,11 +69,48 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
     onUpdateProductionSettings?.({ ...productionSettings, [key]: value });
   };
 
+  const streakWeeks = consistencyStats?.weekStreak ?? 0;
+
+  if (!isExpanded) {
+    return (
+      <section
+        aria-label="Video production goal and runtime tracker"
+        data-testid="calendar-volume-dashboard"
+        data-collapsed="true"
+        className="min-w-0"
+      >
+        <button
+          type="button"
+          data-testid="production-tracker-pill-toggle"
+          aria-expanded={false}
+          onClick={() => setIsExpanded(true)}
+          className="w-full flex items-center justify-between gap-2 min-h-[44px] md:min-h-[36px] px-3.5 py-2 rounded-xl bg-[#0D1418] hover:bg-[#111B21] border border-white/[0.08] hover:border-[#E89D3C]/40 transition-colors cursor-pointer text-left min-w-0"
+        >
+          <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
+            <Target className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+            <span className="font-mono text-xs tabular-nums text-[#E2EBEE] truncate">
+              Goal: {productionSettings.videosDone}/{productionSettings.videoGoalTarget}
+              <span className="text-[#4B606B] mx-1.5">·</span>
+              {summary.activeScriptCount} {summary.activeScriptCount === 1 ? 'script' : 'scripts'}
+              <span className="text-[#4B606B] mx-1.5">·</span>
+              <span className="text-[#F28C28]">{streakWeeks}w streak</span>
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8CA0AB] shrink-0 whitespace-nowrap">
+            <span className="hidden sm:inline">Tracker</span>
+            <ChevronDown className="w-4 h-4 text-[#8CA0AB]" aria-hidden="true" />
+          </span>
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label="Video production goal and runtime tracker"
       data-testid="calendar-volume-dashboard"
-      className="bg-[#0D1418] border border-[#1C2A32] rounded-lg p-4 sm:p-5 space-y-4"
+      data-collapsed="false"
+      className="bg-[#0D1418] border border-[#1C2A32] rounded-xl p-4 sm:p-5 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -118,6 +159,17 @@ export const ProductionCalendarDashboard: React.FC<ProductionCalendarDashboardPr
               )}
             </button>
           )}
+          <button
+            type="button"
+            data-testid="production-tracker-pill-toggle"
+            aria-expanded={true}
+            aria-label="Collapse production tracker"
+            onClick={() => setIsExpanded(false)}
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-1.5 text-xs font-medium text-[#8CA0AB] hover:text-[#F1F5F6] bg-[#111B21] hover:bg-[#17242C] border border-[#24353F] rounded-md transition-colors cursor-pointer"
+          >
+            <span>Collapse</span>
+            <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
         </div>
       </div>
 

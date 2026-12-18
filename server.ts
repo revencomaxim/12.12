@@ -15204,8 +15204,19 @@ MANDATORY RESPONSE RULES:
                   const rf = ls.radarFilters && typeof ls.radarFilters === 'object'
                     ? (ls.radarFilters as Record<string, unknown>)
                     : null;
+                  const ve = ls.videoEditorState && typeof ls.videoEditorState === 'object'
+                    ? (ls.videoEditorState as Record<string, unknown>)
+                    : null;
+                  const veMissingBeats = Array.isArray(ve?.missingBeats)
+                    ? ve.missingBeats.slice(0, 10).map((b) => Number(b)).filter((b) => Number.isFinite(b) && b > 0)
+                    : [];
                   const parts = [
                     typeof ls.activePage === 'string' && ls.activePage ? `Active Page: ${ls.activePage}` : '',
+                    typeof ls.activeSurface === 'string' &&
+                    ls.activeSurface &&
+                    ls.activeSurface !== ls.activePage
+                      ? `Active Surface: ${ls.activeSurface}`
+                      : '',
                     typeof ls.activeProfileId === 'string' && ls.activeProfileId
                       ? `Active Profile ID: ${ls.activeProfileId}`
                       : '',
@@ -15226,6 +15237,15 @@ MANDATORY RESPONSE RULES:
                       : '',
                     typeof ls.activeScriptId === 'string' && ls.activeScriptId
                       ? `Active Script ID: ${ls.activeScriptId}`
+                      : '',
+                    ve
+                      ? `Video Editor: ${
+                          typeof ve.linkedScriptTitle === 'string' && ve.linkedScriptTitle.trim()
+                            ? `linkedScript="${ve.linkedScriptTitle.trim().slice(0, 80)}"`
+                            : 'mode=freeform'
+                        }, clips=${Math.max(0, Number(ve.clipCount) || 0)}, cuts=${Math.max(0, Number(ve.cutCount) || 0)}, savedSec=${Math.max(0, Number(ve.savedSec) || 0)}${
+                          veMissingBeats.length > 0 ? `, missingBeats=[${veMissingBeats.join(',')}]` : ''
+                        }`
                       : '',
                     Array.isArray(ls.selectedBoardCardIds) && ls.selectedBoardCardIds.length > 0
                       ? `Selected Board Cards: ${ls.selectedBoardCardIds.length}`

@@ -18,6 +18,7 @@ import {
   Radar,
   Repeat,
   ScanEye,
+  Scissors,
   Search,
   Settings,
   Sparkles,
@@ -49,6 +50,7 @@ const TOOL_ICON_MAP: Record<WorkspaceToolIconKey, React.ComponentType<{ classNam
   'scan-eye': ScanEye,
   activity: Activity,
   'file-text': FileText,
+  scissors: Scissors,
   palette: Palette,
   layers: Layers,
   clapperboard: Clapperboard,
@@ -68,6 +70,7 @@ const QUICK_JUMP_BADGE_MAP: Partial<Record<string, string>> = {
   videoradar: 'LIVE',
   aiboard: 'BOARD',
   'visual-studio': 'STUDIO',
+  'video-editor': 'EDITOR',
   'content-studio': 'REPURPOSE',
 };
 

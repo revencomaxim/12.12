@@ -13,6 +13,7 @@ import {
   Lightbulb,
   Radar,
   Repeat2,
+  Scissors,
   Sparkles,
   StickyNote,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ const DOCK_ITEM_META: Record<FloatingDockItemId, DockItemDescriptor> = {
   'dm-inbox': { id: 'dm-inbox', label: 'DM Inbox', icon: Inbox },
   'video-analyzer': { id: 'video-analyzer', label: 'Video Analyzer', icon: Film },
   studio: { id: 'studio', label: 'Studio', icon: Sparkles },
+  'video-editor': { id: 'video-editor', label: 'Video Editor', icon: Scissors },
   carousels: { id: 'carousels', label: 'Carousels', icon: Layers },
   'content-studio': { id: 'content-studio', label: 'Repurpose', icon: Repeat2 },
   pipeline: { id: 'pipeline', label: 'Pipeline', icon: Kanban },
@@ -42,7 +44,14 @@ const DOCK_ITEM_META: Record<FloatingDockItemId, DockItemDescriptor> = {
   storyboard: { id: 'storyboard', label: 'Storyboard', icon: Clapperboard },
 };
 
-const CORE_DOCK_IDS: FloatingDockItemId[] = ['discover', 'vault', 'studio', 'pipeline', 'dna'];
+const CORE_DOCK_IDS: FloatingDockItemId[] = [
+  'discover',
+  'vault',
+  'studio',
+  'video-editor',
+  'pipeline',
+  'dna',
+];
 
 const MORE_DOCK_IDS: FloatingDockItemId[] = [
   'video-analyzer',

@@ -30,7 +30,7 @@ import {
   saveSecondaryDockOrder,
 } from './floatingDockUtils';
 
-test('primary and secondary defaults match D5 11+3 desktop dock architecture', () => {
+test('primary and secondary defaults match 12+3 desktop dock architecture with standalone video-editor', () => {
   assert.deepEqual(sanitizePrimaryDockOrder(null), [
     'discover',
     'brainstorm',
@@ -38,6 +38,7 @@ test('primary and secondary defaults match D5 11+3 desktop dock architecture', (
     'dm-inbox',
     'video-analyzer',
     'studio',
+    'video-editor',
     'carousels',
     'content-studio',
     'pipeline',
@@ -45,9 +46,9 @@ test('primary and secondary defaults match D5 11+3 desktop dock architecture', (
     'dna',
   ]);
   assert.deepEqual(sanitizeSecondaryDockOrder(null), ['notes', 'calendar', 'storyboard']);
-  assert.equal(DEFAULT_PRIMARY_DOCK_ORDER.length, 11);
+  assert.equal(DEFAULT_PRIMARY_DOCK_ORDER.length, 12);
   assert.equal(DEFAULT_SECONDARY_DOCK_ORDER.length, 3);
-  assert.equal(DEFAULT_FLOATING_DOCK_ORDER.length, 14);
+  assert.equal(DEFAULT_FLOATING_DOCK_ORDER.length, 15);
 });
 
 test('primary and secondary sanitizers keep pills strictly disjoint and strip invalid/duplicate entries', () => {
@@ -59,6 +60,7 @@ test('primary and secondary sanitizers keep pills strictly disjoint and strip in
     'discover',
     'brainstorm',
     'studio',
+    'video-editor',
     'carousels',
     'content-studio',
     'pipeline',
@@ -72,7 +74,7 @@ test('primary and secondary sanitizers keep pills strictly disjoint and strip in
   ]);
 });
 
-test('localStorage migration slots dm-inbox and video-analyzer after vault while preserving custom order', () => {
+test('localStorage migration slots dm-inbox, video-analyzer, and video-editor cleanly while preserving custom order', () => {
   const store = new Map<string, string>();
   const mockStorage = {
     getItem: (k: string) => store.get(k) ?? null,
@@ -81,7 +83,7 @@ test('localStorage migration slots dm-inbox and video-analyzer after vault while
     },
   };
 
-  // Pre-D5 saved 9-item primary order (lacks dm-inbox & video-analyzer)
+  // Pre-D5 saved 9-item primary order (lacks dm-inbox, video-analyzer & video-editor)
   store.set(
     PRIMARY_DOCK_STORAGE_KEY,
     JSON.stringify([
@@ -103,6 +105,7 @@ test('localStorage migration slots dm-inbox and video-analyzer after vault while
     'dm-inbox',
     'video-analyzer',
     'studio',
+    'video-editor',
     'carousels',
     'content-studio',
     'pipeline',
@@ -110,7 +113,7 @@ test('localStorage migration slots dm-inbox and video-analyzer after vault while
     'dna',
   ]);
 
-  // Pre-D1 saved 7-item primary order (has content-studio, lacks brainstorm, carousels, dm-inbox, video-analyzer)
+  // Pre-D1 saved 7-item primary order (has content-studio, lacks brainstorm, carousels, dm-inbox, video-analyzer, video-editor)
   store.set(
     PRIMARY_DOCK_STORAGE_KEY,
     JSON.stringify(['discover', 'vault', 'studio', 'content-studio', 'pipeline', 'pulse', 'dna'])
@@ -122,6 +125,7 @@ test('localStorage migration slots dm-inbox and video-analyzer after vault while
     'dm-inbox',
     'video-analyzer',
     'studio',
+    'video-editor',
     'carousels',
     'content-studio',
     'pipeline',
@@ -142,6 +146,7 @@ test('localStorage migration slots dm-inbox and video-analyzer after vault while
     'dm-inbox',
     'video-analyzer',
     'studio',
+    'video-editor',
     'carousels',
     'content-studio',
     'pipeline',
@@ -160,6 +165,7 @@ test('localStorage migration slots dm-inbox and video-analyzer after vault while
   );
   assert.deepEqual(loadPrimaryDockOrder(mockStorage), [
     'studio',
+    'video-editor',
     'carousels',
     'content-studio',
     'discover',
@@ -253,6 +259,13 @@ test('resolveActiveDockId enforces mutually exclusive active highlighting across
       activeSubTabs: { ...DEFAULT_SUB_TABS },
     }),
     'video-analyzer'
+  );
+  assert.equal(
+    resolveActiveDockId({
+      activeSection: 'video-editor',
+      activeSubTabs: { ...DEFAULT_SUB_TABS },
+    }),
+    'video-editor'
   );
   assert.equal(
     resolveActiveDockId({

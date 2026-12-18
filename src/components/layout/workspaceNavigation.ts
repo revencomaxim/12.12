@@ -9,6 +9,7 @@ export type WorkspaceSection =
   | 'dm-inbox'
   | 'video-analyzer'
   | 'studio'
+  | 'video-editor'
   | 'content-studio'
   | 'pipeline'
   | 'dna';
@@ -18,6 +19,7 @@ export type VaultSubTab = 'saved-reels' | 'blueprints' | 'saved-sounds' | 'quick
 export type DmInboxSubTab = 'inbox';
 export type VideoAnalyzerSubTab = 'analyzer';
 export type StudioSubTab = 'ai-agent' | 'scripts' | 'visual-studio' | 'carousels';
+export type VideoEditorSubTab = 'editor';
 export type ContentStudioNavSubTab = 'studio';
 export type PipelineSubTab = 'board';
 export type DnaSubTab = 'profile' | 'usage' | 'system-status';
@@ -28,6 +30,7 @@ export type WorkspaceSubTab =
   | DmInboxSubTab
   | VideoAnalyzerSubTab
   | StudioSubTab
+  | VideoEditorSubTab
   | ContentStudioNavSubTab
   | PipelineSubTab
   | DnaSubTab;
@@ -43,6 +46,7 @@ export interface WorkspaceSubTabMap {
   'dm-inbox': DmInboxSubTab;
   'video-analyzer': VideoAnalyzerSubTab;
   studio: StudioSubTab;
+  'video-editor': VideoEditorSubTab;
   'content-studio': ContentStudioNavSubTab;
   pipeline: PipelineSubTab;
   dna: DnaSubTab;
@@ -54,6 +58,7 @@ export const DEFAULT_SUB_TABS: WorkspaceSubTabMap = {
   'dm-inbox': 'inbox',
   'video-analyzer': 'analyzer',
   studio: 'scripts',
+  'video-editor': 'editor',
   'content-studio': 'studio',
   pipeline: 'board',
   dna: 'profile',
@@ -65,6 +70,7 @@ export const SECTION_SUB_TABS: {
   'dm-inbox': SubTabDescriptor<DmInboxSubTab>[];
   'video-analyzer': SubTabDescriptor<VideoAnalyzerSubTab>[];
   studio: SubTabDescriptor<StudioSubTab>[];
+  'video-editor': SubTabDescriptor<VideoEditorSubTab>[];
   'content-studio': SubTabDescriptor<ContentStudioNavSubTab>[];
   pipeline: SubTabDescriptor<PipelineSubTab>[];
   dna: SubTabDescriptor<DnaSubTab>[];
@@ -88,6 +94,7 @@ export const SECTION_SUB_TABS: {
     { id: 'visual-studio', label: 'Visual Studio' },
     { id: 'carousels', label: 'Carousels' },
   ],
+  'video-editor': [],
   'content-studio': [],
   pipeline: [],
   dna: [
@@ -103,6 +110,7 @@ export const SECTION_TITLES: Record<WorkspaceSection, { step?: string; label: st
   'dm-inbox': { label: 'DM Inbox', mobileLabel: 'DM Inbox' },
   'video-analyzer': { label: 'Video Analyzer', mobileLabel: 'Analyzer' },
   studio: { step: '03', label: 'Studio', mobileLabel: 'Studio' },
+  'video-editor': { label: 'Video Editor', mobileLabel: 'Editor' },
   'content-studio': { label: 'Repurpose', mobileLabel: 'Studio' },
   pipeline: { step: '04', label: 'Pipeline', mobileLabel: 'Pipeline' },
   dna: { label: 'Creator DNA', mobileLabel: 'DNA' },
@@ -218,6 +226,9 @@ export function getDesktopStandaloneSectionLabel({
   if (activeSection === 'video-analyzer') {
     return { label: 'Video Analyzer' };
   }
+  if (activeSection === 'video-editor') {
+    return { label: 'Video Editor' };
+  }
   if (activeSection === 'content-studio') {
     return { label: 'Repurpose' };
   }
@@ -238,6 +249,7 @@ const VALID_SECTIONS: readonly WorkspaceSection[] = [
   'dm-inbox',
   'video-analyzer',
   'studio',
+  'video-editor',
   'content-studio',
   'pipeline',
   'dna',
@@ -256,6 +268,7 @@ export function isValidSubTabForSection(
   if (section === 'content-studio') return tab === 'studio';
   if (section === 'dm-inbox') return tab === 'inbox';
   if (section === 'video-analyzer') return tab === 'analyzer';
+  if (section === 'video-editor') return tab === 'editor';
   return SECTION_SUB_TABS[section].some((item) => item.id === tab);
 }
 
@@ -338,6 +351,13 @@ export function parseWorkspaceLocationFromUrl(href: string): {
     if (rawSection === 'repurpose') {
       return {
         section: 'content-studio',
+        subTabs: { ...DEFAULT_SUB_TABS },
+      };
+    }
+
+    if (rawSection === 'rough-cut' || rawSection === 'video-editor') {
+      return {
+        section: 'video-editor',
         subTabs: { ...DEFAULT_SUB_TABS },
       };
     }
@@ -441,7 +461,8 @@ export function syncWorkspaceUrl(
     } else if (
       section === 'pipeline' ||
       section === 'dm-inbox' ||
-      section === 'video-analyzer'
+      section === 'video-analyzer' ||
+      section === 'video-editor'
     ) {
       if (currentSection === section && !currentTab) return;
       url.searchParams.set('section', section);
@@ -536,6 +557,8 @@ export function mapLegacyTabToWorkspace(
       return { section: 'studio', subTab: 'scripts', studioScriptsMode: 'storyboard' };
     case 'carousels':
       return { section: 'studio', subTab: 'carousels' };
+    case 'video-editor':
+      return { section: 'video-editor', subTab: 'editor' };
     case 'schedule':
     case 'home':
       return { section: 'pipeline', subTab: 'board', pipelineMode: 'timeline' };
@@ -567,6 +590,9 @@ export function mapWorkspaceToLegacyTab(
   }
   if (section === 'video-analyzer') {
     return 'analyzer';
+  }
+  if (section === 'video-editor') {
+    return 'video-editor';
   }
   if (section === 'studio') {
     if (subTab === 'scripts') return 'studio';
@@ -602,6 +628,7 @@ export type WorkspaceToolIconKey =
   | 'scan-eye'
   | 'activity'
   | 'file-text'
+  | 'scissors'
   | 'palette'
   | 'layers'
   | 'clapperboard'
@@ -745,6 +772,28 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     surfaceKey: 'studio',
     studioScriptsMode: 'scripts',
     keywords: ['script', 'write', 'teleprompter', 'beats', 'editor'],
+  },
+  {
+    id: 'video-editor',
+    section: 'video-editor',
+    subTab: 'editor',
+    label: 'Video Editor',
+    description: 'Rough cut, captions and MP4',
+    icon: 'scissors',
+    group: 'create',
+    surfaceKey: 'video-editor',
+    keywords: [
+      'video editor',
+      'rough cut',
+      'silence',
+      'captions',
+      'srt',
+      'mp4',
+      'fcpxml',
+      'lufs',
+      'trim',
+      'cut',
+    ],
   },
   {
     id: 'visual-studio',
@@ -924,6 +973,7 @@ export function resolveCanonicalSurfaceKey({
   if (activeSection === 'content-studio') return 'content-studio';
   if (activeSection === 'dm-inbox') return 'dm-inbox';
   if (activeSection === 'video-analyzer') return 'video-analyzer';
+  if (activeSection === 'video-editor') return 'video-editor';
   if (activeSection === 'dna') return 'dna';
   if (activeSection === 'pipeline') {
     return pipelineMode === 'timeline' ? 'calendar' : 'pipeline';
@@ -956,13 +1006,14 @@ export function resolveCanonicalSurfaceKey({
 
 /**
  * Returns true when the active workspace is a secondary destination reached via the
- * Mobile OS Command Hub (DNA, DM Inbox, Video Analyzer, Repurpose, Pulse, Calendar,
+ * Mobile OS Command Hub (Video Editor, DNA, DM Inbox, Video Analyzer, Repurpose, Pulse, Calendar,
  * Brainstorm, Storyboard, Notes, Visual Studio, Carousels), so the 5th thumb dock slot
  * (`Hub`) highlights cleanly.
  */
 export function isSecondaryMobileHubDestination(state: WorkspaceRuntimeRouteState): boolean {
   const key = resolveCanonicalSurfaceKey(state);
   return (
+    key === 'video-editor' ||
     key === 'dna' ||
     key === 'dm-inbox' ||
     key === 'video-analyzer' ||
@@ -1029,6 +1080,10 @@ export function resolveAgentNavigateTarget(
       };
     case 'video-analyzer':
       return { section: 'video-analyzer', subTab: 'analyzer' };
+    case 'video-editor':
+    case 'rough-cut':
+    case 'rough_cut':
+      return { section: 'video-editor', subTab: 'editor' };
     case 'dm-inbox':
       return { section: 'dm-inbox', subTab: 'inbox' };
     case 'vault':

@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
 import {
+  ArrowRight,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   Loader2,
   Play,
   Plus,
   RotateCcw,
+  Scissors,
   Sparkles,
   Square,
   Trash2,
@@ -30,8 +34,7 @@ import {
   type InjectedRhythmPhrase,
 } from '../utils/scriptRhythmUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
-import { ScriptRoughCutEditor } from './ScriptRoughCutEditor';
-import type { VisualKitSummary } from './visual-studio/types';
+import { VoiceDictationButton } from './VoiceDictationButton';
 
 interface ScriptStudioDesktopCanvasProps {
   script: ScriptBlueprint;
@@ -65,8 +68,16 @@ interface ScriptStudioDesktopCanvasProps {
   onApplyRewriteBeat: (beatId: string) => void;
   onCancelRewriteBeat: () => void;
   onFocusBeatIndex?: (index: number) => void;
-  visualKit?: VisualKitSummary | null;
-  onUpdateScript?: (script: ScriptBlueprint) => void;
+  onOpenVideoEditor?: () => void;
+}
+
+function countFilledProductionCues(beat: TimelineBeat): number {
+  let count = 0;
+  if ((beat.visualCue || beat.cameraAndFraming || '').trim()) count += 1;
+  if ((beat.deliveryNote || '').trim()) count += 1;
+  if ((beat.audioOrCutCue || '').trim()) count += 1;
+  if ((beat.onScreenText || '').trim()) count += 1;
+  return count;
 }
 
 export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps> = ({
@@ -97,15 +108,13 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
   onApplyRewriteBeat,
   onCancelRewriteBeat,
   onFocusBeatIndex,
-  visualKit = null,
-  onUpdateScript,
+  onOpenVideoEditor,
 }) => {
   const [openRewriteMenuBeatId, setOpenRewriteMenuBeatId] = useState<string | null>(null);
   const [copiedFullSpoken, setCopiedFullSpoken] = useState(false);
+  const [expandedCuesByBeatId, setExpandedCuesByBeatId] = useState<Record<string, boolean>>({});
 
-  const beatPaceById = new Map(
-    (paceReport?.beats || []).map((b) => [b.beatId, b])
-  );
+  const beatPaceById = new Map((paceReport?.beats || []).map((b) => [b.beatId, b]));
 
   const addButtonLabel =
     activeFormat === 'cinematic_visual'
@@ -124,6 +133,10 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
     } catch {
       // ignore clipboard restrictions
     }
+  };
+
+  const toggleBeatCues = (beatId: string) => {
+    setExpandedCuesByBeatId((prev) => ({ ...prev, [beatId]: !prev[beatId] }));
   };
 
   const renderQuickRewriteControl = (beat: TimelineBeat) => {
@@ -184,7 +197,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
     if (rewritingBeatId !== beat.id) return null;
     return (
       <div className="mt-3 pt-3 border-t border-white/[0.06] space-y-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
           <input
             type="text"
             value={rewriteInstruction}
@@ -196,13 +209,13 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               }
             }}
             placeholder={`Custom rewrite for "${beat.section}"${cameraGear ? ` (using ${cameraGear})` : ''}...`}
-            className="flex-1 px-3 py-1.5 text-xs text-[#F1F5F6] placeholder:text-[#64748B] bg-[#090F13] border border-white/[0.1] rounded-md focus:outline-none focus:border-[#2BB3C0]"
+            className="flex-1 min-w-[180px] px-3 py-1.5 text-xs text-[#F1F5F6] placeholder:text-[#64748B] bg-[#090F13] border border-white/[0.1] rounded-md focus:outline-none focus:border-[#2BB3C0]"
           />
           <button
             type="button"
             onClick={() => onApplyRewriteBeat(beat.id)}
             disabled={isRewriting}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             {isRewriting ? (
               <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
@@ -214,7 +227,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
           <button
             type="button"
             onClick={onCancelRewriteBeat}
-            className="px-2 py-1.5 text-xs text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
+            className="min-h-[44px] md:min-h-0 px-2.5 py-1.5 text-xs text-[#8CA0AB] hover:text-[#F1F5F6] cursor-pointer"
           >
             Cancel
           </button>
@@ -227,19 +240,6 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
       </div>
     );
   };
-
-  // Mode 4: Rough Cut & Voice Studio
-  if (canvasMode === 'rough_cut') {
-    return (
-      <div data-testid="desktop-canvas-rough-cut" className="min-w-0">
-        <ScriptRoughCutEditor
-          script={script}
-          visualKit={visualKit}
-          onUpdateScript={onUpdateScript}
-        />
-      </div>
-    );
-  }
 
   // Mode 3: Clean Read / Teleprompter
   if (canvasMode === 'teleprompter') {
@@ -322,18 +322,18 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
 
         {blocks.length === 0 ? (
           <p className="py-10 text-center text-sm text-[#7D939E]">
-            No spoken lines drafted yet. Switch to Spoken Script to write Beat 01.
+            No spoken lines drafted yet. Switch to Write to draft Beat 01.
           </p>
         ) : (
           <div className="space-y-6 max-w-2xl">
             {blocks.map((block, idx) => (
               <div key={block.id} className="space-y-1.5">
-                <div className="flex items-center gap-2 text-[11px] font-mono text-[#6D828D] tabular-nums">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#6D828D] tabular-nums">
                   <span className="text-[#2BB3C0]">{String(idx + 1).padStart(2, '0')}</span>
                   {block.timeSegment && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span>{block.timeSegment}</span>
+                      <span className="whitespace-nowrap">{block.timeSegment}</span>
                     </>
                   )}
                   {block.section && (
@@ -356,11 +356,29 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             ))}
           </div>
         )}
+
+        {onOpenVideoEditor && (
+          <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-[#8CA0AB]">
+              Done filming? Cut dead air, add captions &amp; export in one tap.
+            </span>
+            <button
+              type="button"
+              data-testid="teleprompter-open-video-editor-btn"
+              onClick={onOpenVideoEditor}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 py-2 md:py-1.5 rounded-lg bg-[#E89D3C]/14 hover:bg-[#E89D3C]/22 border border-[#E89D3C]/45 text-xs font-semibold text-[#FDE68A] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Scissors className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+              <span>Done Filming? Open in Video Editor</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
     );
   }
 
-  // Mode 2: Shot Sheet (Responsive: Stacked production cards on < md, 2-column table strictly on md+)
+  // Mode 2: Shoot Sheet (Full production cue card on mobile < md, 2-col table on md+)
   if (canvasMode === 'two_column') {
     return (
       <div data-testid="desktop-canvas-two-column" className="space-y-3 min-w-0">
@@ -369,7 +387,7 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
           className="hidden md:grid grid-cols-12 gap-4 px-4 py-2 rounded-lg bg-[#090F13] border border-white/[0.08] text-[11px] font-mono uppercase tracking-wider text-[#8CA0AB]"
         >
           <div className="col-span-6 text-[#F28C28]">Spoken Line (Verbatim)</div>
-          <div className="col-span-6 text-[#2BB3C0]">Shot / Visual / On-Screen Text / SFX</div>
+          <div className="col-span-6 text-[#2BB3C0]">Shot / Visual / Delivery / SFX / On-Screen</div>
         </div>
 
         {script.timeline.map((beat, idx) => {
@@ -389,8 +407,8 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   : 'border-white/[0.08] hover:border-white/[0.14]'
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
-                <div className="flex items-center gap-2 flex-1 min-w-[130px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06] min-w-0">
+                <div className="flex items-center gap-2 flex-1 min-w-[140px]">
                   <span className="inline-flex items-center justify-center px-1.5 h-6 rounded-md bg-white/[0.05] border border-white/[0.08] font-mono text-[11px] tabular-nums text-[#F28C28] font-semibold shrink-0">
                     <span className="md:hidden mr-0.5 text-[#8CA0AB]">#</span>
                     {String(idx + 1).padStart(2, '0')}
@@ -404,14 +422,14 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     className="w-full min-w-0 flex-1 text-xs font-semibold uppercase tracking-wider text-[#F28C28] bg-transparent border-b border-transparent hover:border-white/[0.12] focus:border-[#F28C28] focus:outline-none truncate"
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-1.5 max-w-full">
                   <input
                     type="text"
-                    size={1}
+                    data-testid={`shoot-timecode-input-${idx}`}
                     aria-label={`Timecode for ${beat.section}`}
                     value={beat.timeSegment}
                     onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
-                    className="font-mono text-[11px] tabular-nums text-[#8CA0AB] bg-[#0D1418] border border-white/[0.08] rounded px-2 py-1 md:py-0.5 w-[116px] md:w-[86px] focus:outline-none focus:border-[#2BB3C0]"
+                    className="font-mono text-xs md:text-[11px] tabular-nums whitespace-nowrap text-[#CBD5E1] bg-[#0D1418] border border-white/[0.1] rounded-md px-2.5 py-1.5 md:py-0.5 min-w-[148px] w-[152px] md:min-w-[116px] md:w-[118px] focus:outline-none focus:border-[#2BB3C0]"
                   />
                   {renderQuickRewriteControl(beat)}
                   {script.timeline.length > 1 && (
@@ -428,13 +446,15 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-4 items-start min-w-0">
-                <div className="md:col-span-6 space-y-1 min-w-0">
-                  <label
-                    htmlFor={`shot-spoken-${beat.id}`}
-                    className="md:hidden block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
-                  >
-                    Spoken
-                  </label>
+                <div className="md:col-span-6 space-y-1.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={`shot-spoken-${beat.id}`}
+                      className="md:hidden block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
+                    >
+                      Spoken Script
+                    </label>
+                  </div>
                   <AutoResizeTextarea
                     id={`shot-spoken-${beat.id}`}
                     rows={3}
@@ -445,17 +465,18 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                     className="w-full px-3 py-2 text-[14px] leading-relaxed text-[#F4F6F8] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#F28C28]/70"
                   />
                 </div>
-                <div className="md:col-span-6 space-y-2.5 md:space-y-2 min-w-0">
+                <div className="md:col-span-6 space-y-2.5 min-w-0">
                   <div className="space-y-1">
                     <label
                       htmlFor={`shot-visual-${beat.id}`}
-                      className="md:hidden block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
                     >
                       Visual / Shot
                     </label>
                     <AutoResizeTextarea
                       id={`shot-visual-${beat.id}`}
                       rows={2}
+                      data-testid={`shoot-visual-textarea-${idx}`}
                       aria-label={`Visual shot for ${beat.section}`}
                       value={visualVal}
                       placeholder="Camera framing, B-roll shot, or action..."
@@ -463,59 +484,61 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                       className="w-full px-3 py-2 text-[13px] leading-relaxed text-[#CBD5E1] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/70"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div className="space-y-1 md:space-y-0">
-                      <label
-                        htmlFor={`shot-onscreen-${beat.id}`}
-                        className="md:hidden block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
-                      >
-                        On-Screen
-                      </label>
-                      <input
-                        id={`shot-onscreen-${beat.id}`}
-                        type="text"
-                        aria-label={`On-screen text for ${beat.section}`}
-                        value={beat.onScreenText || ''}
-                        onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
-                        placeholder="On-screen text"
-                        className="w-full px-2.5 py-2 md:py-1.5 text-xs md:text-[11px] font-mono text-[#F28C28] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-md focus:outline-none focus:border-[#F28C28]/60"
-                      />
-                    </div>
-                    <div className="space-y-1 md:space-y-0">
-                      <label
-                        htmlFor={`shot-sfx-${beat.id}`}
-                        className="md:hidden block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
-                      >
-                        SFX / Cut
-                      </label>
-                      <input
-                        id={`shot-sfx-${beat.id}`}
-                        type="text"
-                        aria-label={`SFX or cut cue for ${beat.section}`}
-                        value={beat.audioOrCutCue || ''}
-                        onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
-                        placeholder="SFX / cut cue"
-                        className="w-full px-2.5 py-2 md:py-1.5 text-xs md:text-[11px] font-mono text-[#2BB3C0] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-md focus:outline-none focus:border-[#2BB3C0]/60"
-                      />
-                    </div>
-                  </div>
-                  {/* Delivery Note visible cleanly on mobile stacked shot card */}
-                  <div className="md:hidden space-y-1">
+                  <div className="space-y-1">
                     <label
                       htmlFor={`shot-delivery-${beat.id}`}
-                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/80"
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/90"
                     >
                       Delivery
                     </label>
-                    <input
+                    <AutoResizeTextarea
                       id={`shot-delivery-${beat.id}`}
-                      type="text"
+                      rows={2}
+                      data-testid={`shoot-delivery-textarea-${idx}`}
                       aria-label={`Delivery note for ${beat.section}`}
                       value={beat.deliveryNote || ''}
                       onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
-                      placeholder="Tone, pace, or energy cue..."
-                      className="w-full px-2.5 py-2 text-xs text-[#A7F3D0] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-md focus:outline-none focus:border-[#34D399]/60"
+                      placeholder="Tone, pace, pause, or energy cue..."
+                      className="w-full px-3 py-2 text-[13px] leading-relaxed text-[#A7F3D0] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#34D399]/60"
                     />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-1 min-w-0">
+                      <label
+                        htmlFor={`shot-sfx-${beat.id}`}
+                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                      >
+                        SFX / Cut
+                      </label>
+                      <AutoResizeTextarea
+                        id={`shot-sfx-${beat.id}`}
+                        rows={2}
+                        data-testid={`shoot-sfx-textarea-${idx}`}
+                        aria-label={`SFX or cut cue for ${beat.section}`}
+                        value={beat.audioOrCutCue || ''}
+                        onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
+                        placeholder="Whoosh, riser, or hard cut..."
+                        className="w-full px-2.5 py-2 text-xs leading-relaxed font-mono text-[#7DE3ED] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#2BB3C0]/60"
+                      />
+                    </div>
+                    <div className="space-y-1 min-w-0">
+                      <label
+                        htmlFor={`shot-onscreen-${beat.id}`}
+                        className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
+                      >
+                        On-Screen
+                      </label>
+                      <AutoResizeTextarea
+                        id={`shot-onscreen-${beat.id}`}
+                        rows={2}
+                        data-testid={`shoot-onscreen-textarea-${idx}`}
+                        aria-label={`On-screen text for ${beat.section}`}
+                        value={beat.onScreenText || ''}
+                        onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
+                        placeholder="On-screen text overlay..."
+                        className="w-full px-2.5 py-2 text-xs leading-relaxed font-mono text-[#FDE68A] placeholder:text-[#475569] bg-[#0D1418] border border-white/[0.08] rounded-lg focus:outline-none focus:border-[#F28C28]/60"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -540,15 +563,17 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
     );
   }
 
-  // Mode 1 (Default): Spoken Script Beat Cards
+  // Mode 1 (Default): Write — Clean Distraction-Free Spoken Script (+ collapsible per-beat Production cues)
   return (
-    <div data-testid="desktop-canvas-spoken" className="space-y-3.5">
+    <div data-testid="desktop-canvas-spoken" className="space-y-3.5 min-w-0">
       {script.timeline.map((beat, idx) => {
         const spokenVal = beat.spokenScript || beat.voiceover || '';
         const beatWords = computeBeatWordCount(beat);
         const beatPace = beatPaceById.get(beat.id);
         const isDragging = beatPace?.status === 'dragging';
         const isFocused = focusedBeatId === beat.id;
+        const cuesExpanded = Boolean(expandedCuesByBeatId[beat.id]);
+        const filledCuesCount = countFilledProductionCues(beat);
         const injectedForBeat =
           rhythmReviewReport?.scriptId === script.id
             ? rhythmReviewReport.byBeatId[beat.id] || []
@@ -561,15 +586,15 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
             data-beat-index={idx + 1}
             data-testid={`desktop-beat-card-${idx}`}
             onFocus={() => onFocusBeatIndex?.(idx)}
-            className={`rounded-xl border bg-[#090F13] p-3.5 sm:p-5 space-y-4 transition-colors min-w-0 ${
+            className={`rounded-xl border bg-[#090F13] p-3.5 sm:p-5 space-y-3 transition-colors min-w-0 ${
               isFocused
                 ? 'border-[#F28C28] ring-1 ring-[#F28C28]/40'
                 : 'border-white/[0.08] hover:border-white/[0.14]'
             }`}
           >
             {/* Crisp Beat Header Row */}
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2.5 border-b border-white/[0.06]">
-              <div className="flex items-center gap-2 flex-1 min-w-[130px]">
+            <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 pb-2.5 border-b border-white/[0.06] min-w-0">
+              <div className="flex items-center gap-2 flex-1 min-w-[140px]">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-white/[0.05] border border-white/[0.08] font-mono text-[11px] tabular-nums text-[#F28C28] font-semibold shrink-0">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
@@ -587,15 +612,15 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
               <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0 max-w-full">
                 <span
                   data-testid={`desktop-beat-duration-pill-${idx}`}
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0D1418] border border-white/[0.06] shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2 py-1 md:py-0.5 rounded-md bg-[#0D1418] border border-white/[0.08] shrink-0"
                 >
                   <input
                     type="text"
-                    size={1}
+                    data-testid={`write-timecode-input-${idx}`}
                     aria-label={`Time segment for ${beat.section}`}
                     value={beat.timeSegment}
                     onChange={(e) => onBeatFieldChange(beat.id, 'timeSegment', e.target.value)}
-                    className="w-[110px] md:w-[82px] font-mono text-[11px] tabular-nums text-[#8CA0AB] bg-transparent focus:text-[#F1F5F6] focus:outline-none"
+                    className="min-w-[136px] w-[140px] md:min-w-[106px] md:w-[108px] font-mono text-xs md:text-[11px] tabular-nums whitespace-nowrap text-[#CBD5E1] bg-transparent focus:text-[#F1F5F6] focus:outline-none"
                   />
                   <span aria-hidden="true" className="text-[#2C404C] text-[11px]">
                     ·
@@ -610,6 +635,15 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
                   </span>
                 </span>
                 {renderQuickRewriteControl(beat)}
+                <VoiceDictationButton
+                  iconOnly
+                  subtle
+                  label={`Dictate spoken lines for ${beat.section}`}
+                  onTranscript={(spoken) => {
+                    const next = spokenVal.trim() ? `${spokenVal.trim()} ${spoken}` : spoken;
+                    onBeatFieldChange(beat.id, 'spokenScript', next);
+                  }}
+                />
                 {script.timeline.length > 1 && (
                   <button
                     type="button"
@@ -625,12 +659,6 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
 
             {/* Spoken Script Front-and-Center */}
             <div className="space-y-1.5">
-              <label
-                htmlFor={`desktop-spoken-beat-${beat.id}`}
-                className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#6D828D]"
-              >
-                Spoken Script
-              </label>
               <AutoResizeTextarea
                 id={`desktop-spoken-beat-${beat.id}`}
                 rows={2}
@@ -671,82 +699,107 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
 
             {renderInlineCustomRewriteDrawer(beat)}
 
-            {/* Scannable 2-Column Wrapped Director Metadata Grid (Zero '...' truncation) */}
-            <div
-              data-testid={`desktop-beat-director-grid-${idx}`}
-              className="pt-2 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
-            >
-              <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#2BB3C0]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
-                <label
-                  htmlFor={`desktop-visual-${beat.id}`}
-                  className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#7D939E]"
-                >
-                  Visual / Shot
-                </label>
-                <AutoResizeTextarea
-                  id={`desktop-visual-${beat.id}`}
-                  rows={1}
-                  aria-label={`Visual cue for ${beat.section}`}
-                  value={beat.visualCue || beat.cameraAndFraming || ''}
-                  onChange={(e) => onBeatFieldChange(beat.id, 'visualCue', e.target.value)}
-                  placeholder="Camera framing or B-roll cue..."
-                  className="w-full bg-transparent text-xs leading-relaxed text-[#D7E2E7] placeholder:text-[#4B606B] focus:text-[#F1F5F6] focus:outline-none"
-                />
-              </div>
+            {/* Progressive Disclosure: + Production cues (collapsed by default in Write mode) */}
+            <div className="pt-1">
+              <button
+                type="button"
+                data-testid={`beat-toggle-cues-btn-${idx}`}
+                aria-expanded={cuesExpanded}
+                onClick={() => toggleBeatCues(beat.id)}
+                className="inline-flex items-center gap-1.5 min-h-[36px] md:min-h-[26px] px-2 py-1 text-[11px] font-medium text-[#7D939E] hover:text-[#CBD5E1] rounded-md hover:bg-white/[0.04] transition-colors cursor-pointer"
+              >
+                {cuesExpanded ? (
+                  <ChevronUp className="w-3.5 h-3.5 text-[#8CA0AB]" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 text-[#8CA0AB]" aria-hidden="true" />
+                )}
+                <span>
+                  {cuesExpanded
+                    ? 'Hide production cues'
+                    : filledCuesCount > 0
+                      ? `+ Production cues (${filledCuesCount})`
+                      : '+ Production cues'}
+                </span>
+              </button>
 
-              <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#34D399]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
-                <label
-                  htmlFor={`desktop-delivery-${beat.id}`}
-                  className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/80"
+              {cuesExpanded && (
+                <div
+                  data-testid={`desktop-beat-director-grid-${idx}`}
+                  className="mt-2 pt-2.5 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
                 >
-                  Delivery
-                </label>
-                <AutoResizeTextarea
-                  id={`desktop-delivery-${beat.id}`}
-                  rows={1}
-                  aria-label={`Delivery note for ${beat.section}`}
-                  value={beat.deliveryNote || ''}
-                  onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
-                  placeholder="Tone, pause, or energy cue..."
-                  className="w-full bg-transparent text-xs leading-relaxed text-[#A7F3D0] placeholder:text-[#4B606B] focus:text-[#34D399] focus:outline-none"
-                />
-              </div>
+                  <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#2BB3C0]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`desktop-visual-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#7D939E]"
+                    >
+                      Visual / Shot
+                    </label>
+                    <AutoResizeTextarea
+                      id={`desktop-visual-${beat.id}`}
+                      rows={2}
+                      aria-label={`Visual cue for ${beat.section}`}
+                      value={beat.visualCue || beat.cameraAndFraming || ''}
+                      onChange={(e) => onBeatFieldChange(beat.id, 'visualCue', e.target.value)}
+                      placeholder="Camera framing or B-roll cue..."
+                      className="w-full bg-transparent text-xs leading-relaxed text-[#D7E2E7] placeholder:text-[#4B606B] focus:text-[#F1F5F6] focus:outline-none"
+                    />
+                  </div>
 
-              <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#2BB3C0]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
-                <label
-                  htmlFor={`desktop-sfx-${beat.id}`}
-                  className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
-                >
-                  SFX / Cut
-                </label>
-                <AutoResizeTextarea
-                  id={`desktop-sfx-${beat.id}`}
-                  rows={1}
-                  aria-label={`SFX or cut cue for ${beat.section}`}
-                  value={beat.audioOrCutCue || ''}
-                  onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
-                  placeholder="Whoosh, riser, or hard cut..."
-                  className="w-full bg-transparent text-xs leading-relaxed text-[#7DE3ED] placeholder:text-[#4B606B] focus:text-[#9CEEF5] focus:outline-none"
-                />
-              </div>
+                  <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#34D399]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`desktop-delivery-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#34D399]/80"
+                    >
+                      Delivery
+                    </label>
+                    <AutoResizeTextarea
+                      id={`desktop-delivery-${beat.id}`}
+                      rows={2}
+                      aria-label={`Delivery note for ${beat.section}`}
+                      value={beat.deliveryNote || ''}
+                      onChange={(e) => onBeatFieldChange(beat.id, 'deliveryNote', e.target.value)}
+                      placeholder="Tone, pause, or energy cue..."
+                      className="w-full bg-transparent text-xs leading-relaxed text-[#A7F3D0] placeholder:text-[#4B606B] focus:text-[#34D399] focus:outline-none"
+                    />
+                  </div>
 
-              <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#F28C28]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
-                <label
-                  htmlFor={`desktop-onscreen-${beat.id}`}
-                  className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
-                >
-                  On-Screen
-                </label>
-                <AutoResizeTextarea
-                  id={`desktop-onscreen-${beat.id}`}
-                  rows={1}
-                  aria-label={`On-screen text for ${beat.section}`}
-                  value={beat.onScreenText || ''}
-                  onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
-                  placeholder="Optional text overlay..."
-                  className="w-full bg-transparent text-xs font-mono leading-relaxed text-[#FDE68A] placeholder:text-[#4B606B] focus:text-[#F28C28] focus:outline-none"
-                />
-              </div>
+                  <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#2BB3C0]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`desktop-sfx-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#2BB3C0]"
+                    >
+                      SFX / Cut
+                    </label>
+                    <AutoResizeTextarea
+                      id={`desktop-sfx-${beat.id}`}
+                      rows={2}
+                      aria-label={`SFX or cut cue for ${beat.section}`}
+                      value={beat.audioOrCutCue || ''}
+                      onChange={(e) => onBeatFieldChange(beat.id, 'audioOrCutCue', e.target.value)}
+                      placeholder="Whoosh, riser, or hard cut..."
+                      className="w-full bg-transparent text-xs leading-relaxed text-[#7DE3ED] placeholder:text-[#4B606B] focus:text-[#9CEEF5] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="rounded-lg bg-[#0D1418]/65 border border-white/[0.06] focus-within:border-[#F28C28]/60 px-3 py-2 space-y-1 transition-colors min-w-0">
+                    <label
+                      htmlFor={`desktop-onscreen-${beat.id}`}
+                      className="block text-[10px] font-mono uppercase tracking-[0.12em] text-[#F28C28]"
+                    >
+                      On-Screen
+                    </label>
+                    <AutoResizeTextarea
+                      id={`desktop-onscreen-${beat.id}`}
+                      rows={2}
+                      aria-label={`On-screen text for ${beat.section}`}
+                      value={beat.onScreenText || ''}
+                      onChange={(e) => onBeatFieldChange(beat.id, 'onScreenText', e.target.value)}
+                      placeholder="Optional text overlay..."
+                      className="w-full bg-transparent text-xs font-mono leading-relaxed text-[#FDE68A] placeholder:text-[#4B606B] focus:text-[#F28C28] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </article>
         );

@@ -7,6 +7,7 @@ export type PrimaryDockItemId =
   | 'dm-inbox'
   | 'video-analyzer'
   | 'studio'
+  | 'video-editor'
   | 'carousels'
   | 'content-studio'
   | 'pipeline'
@@ -28,6 +29,7 @@ export const DEFAULT_PRIMARY_DOCK_ORDER: readonly PrimaryDockItemId[] = [
   'dm-inbox',
   'video-analyzer',
   'studio',
+  'video-editor',
   'carousels',
   'content-studio',
   'pipeline',
@@ -48,6 +50,7 @@ export const DEFAULT_FLOATING_DOCK_ORDER: readonly FloatingDockItemId[] = [
   'dm-inbox',
   'video-analyzer',
   'studio',
+  'video-editor',
   'carousels',
   'content-studio',
   'pipeline',
@@ -136,8 +139,14 @@ function sanitizeGroupOrder<T extends FloatingDockItemId>(
         continue;
       }
       if (
-        canonicalId === ('carousels' as T) &&
+        canonicalId === ('video-editor' as T) &&
         insertAfterAnchor(result, canonicalId, ['studio'])
+      ) {
+        continue;
+      }
+      if (
+        canonicalId === ('carousels' as T) &&
+        insertAfterAnchor(result, canonicalId, ['video-editor', 'studio'])
       ) {
         continue;
       }
@@ -395,6 +404,10 @@ export function resolveActiveDockId({
       if (studioScriptsMode === 'storyboard') return 'storyboard';
     }
     return 'studio';
+  }
+
+  if (activeSection === 'video-editor') {
+    return 'video-editor';
   }
 
   if (activeSection === 'content-studio') {

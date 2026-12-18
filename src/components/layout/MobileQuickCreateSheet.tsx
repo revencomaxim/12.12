@@ -3,6 +3,7 @@ import {
   Camera,
   FileText,
   LayoutGrid,
+  Scissors,
   Sparkles,
   StickyNote,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ export interface MobileQuickCreateSheetProps {
   onOpenImageNoteCapture?: () => void;
   onOpenQuickIgStories?: () => void;
   onOpenGuidedScript?: () => void;
+  onOpenVideoEditor?: () => void;
   onCreateNewBoard?: () => void;
 }
 
@@ -25,6 +27,7 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
   onOpenImageNoteCapture,
   onOpenQuickIgStories,
   onOpenGuidedScript,
+  onOpenVideoEditor,
   onCreateNewBoard,
 }) => {
   const actions: Array<{
@@ -71,6 +74,17 @@ export const MobileQuickCreateSheet: React.FC<MobileQuickCreateSheetProps> = ({
             subtitle: 'Build a beat-by-beat short-form script',
             icon: FileText,
             onClick: onOpenGuidedScript,
+          },
+        ]
+      : []),
+    ...(onOpenVideoEditor
+      ? [
+          {
+            id: 'video-editor',
+            label: 'Edit Video / Rough Cut',
+            subtitle: 'Cut silence, captions, -14 LUFS & GPU MP4',
+            icon: Scissors,
+            onClick: onOpenVideoEditor,
           },
         ]
       : []),

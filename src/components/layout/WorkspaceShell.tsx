@@ -69,12 +69,15 @@ export interface WorkspaceShellProps {
   onOpenQuickIgStories?: () => void;
   onOpenImageNoteCapture?: () => void;
   onOpenGuidedScript?: () => void;
+  onOpenVideoEditor?: () => void;
   onCreateNewBoard?: () => void;
   onSelectHubTool?: (item: WorkspaceToolRegistryItem) => void;
   onToggleAiAgent: () => void;
   onOpenQuickJump?: () => void;
   aiAgentOpen: boolean;
   hideAiAgentTrigger?: boolean;
+  /** When true on mobile (< 768px), suppresses the global 5-tab bottom dock so full-screen canvas tools (like Storyboard) avoid double bottom toolbars */
+  hideMobileBottomNav?: boolean;
   fullViewportContent?: boolean;
   /** When true on desktop (md:+), removes outer padding so the AI Agent Board canvas spans 100% edge-to-edge */
   fullBleedDesktopCanvas?: boolean;
@@ -109,7 +112,10 @@ export interface WorkspaceShellProps {
 }
 
 const PRIMARY_STEPS: Array<{
-  id: Exclude<WorkspaceSection, 'dna' | 'content-studio' | 'dm-inbox' | 'video-analyzer'>;
+  id: Exclude<
+    WorkspaceSection,
+    'dna' | 'content-studio' | 'dm-inbox' | 'video-analyzer' | 'video-editor'
+  >;
   step: string;
   label: string;
   mobileLabel: string;
@@ -138,12 +144,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   onOpenQuickIgStories,
   onOpenImageNoteCapture,
   onOpenGuidedScript,
+  onOpenVideoEditor,
   onCreateNewBoard,
   onSelectHubTool,
   onToggleAiAgent,
   onOpenQuickJump,
   aiAgentOpen,
   hideAiAgentTrigger = false,
+  hideMobileBottomNav = false,
   fullViewportContent = false,
   fullBleedDesktopCanvas = false,
   resetHeaderKey,
@@ -1275,8 +1283,16 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               id="studio-tour-content-stage"
               className={
                 fullViewportContent
-                  ? 'relative flex-1 min-h-0 flex flex-col overflow-hidden pb-[calc(72px+env(safe-area-inset-bottom))] md:pb-0'
-                  : 'relative flex-1 min-w-0 pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-6'
+                  ? `relative flex-1 min-h-0 flex flex-col overflow-hidden ${
+                      hideMobileBottomNav
+                        ? 'pb-0'
+                        : 'pb-[calc(72px+env(safe-area-inset-bottom))] md:pb-0'
+                    }`
+                  : `relative flex-1 min-w-0 ${
+                      hideMobileBottomNav
+                        ? 'pb-0 md:pb-6'
+                        : 'pb-[calc(76px+env(safe-area-inset-bottom))] md:pb-6'
+                    }`
               }
             >
               {/* Persistent VideoRadar Mount (never unmounts on tab switch — zero lost scroll / zero extra API calls) */}
@@ -1307,7 +1323,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
       {/* =========================================================
           MOBILE OS 5-SLOT THUMB DOCK (< 768px)
           Discover · Vault · Studio · Pipeline · Hub (⊞)
+          Hidden on full-screen canvas modes (e.g. Storyboard) so only one bottom toolbar appears
           ========================================================= */}
+      {!hideMobileBottomNav && (
       <nav
         aria-label="Mobile workspace navigation"
         data-testid="workspace-mobile-bottom-nav"
@@ -1379,6 +1397,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           </button>
         </div>
       </nav>
+      )}
 
       {/* Mobile OS Slide-Up Command Hub (strictly unmounted when closed) */}
       <MobileCommandHub
@@ -1437,6 +1456,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         onOpenImageNoteCapture={onOpenImageNoteCapture}
         onOpenQuickIgStories={onOpenQuickIgStories}
         onOpenGuidedScript={onOpenGuidedScript}
+        onOpenVideoEditor={onOpenVideoEditor}
         onCreateNewBoard={onCreateNewBoard}
       />
     </div>

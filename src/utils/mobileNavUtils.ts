@@ -17,6 +17,7 @@ export type StudioTab =
   | 'performance'
   | 'vault'
   | 'profile'
+  | 'video-editor'
   | 'system-status';
 
 export type StudioMobileScreen = 'overview' | 'editor';
@@ -76,6 +77,7 @@ const TAB_LABELS: Record<StudioTab, string> = {
   performance: 'My Channel',
   vault: 'Saved Vault & Hooks',
   profile: 'Profile & Brand DNA',
+  'video-editor': 'Video Editor',
   'system-status': 'System Status',
 };
 

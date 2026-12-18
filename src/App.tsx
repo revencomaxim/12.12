@@ -3,6 +3,7 @@ import type { AuthUser as User } from './types/auth';
 import { lazyWithRetry } from './utils/chunkLoadRecovery';
 import { MotionConfig } from 'motion/react';
 import {
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
@@ -560,6 +561,11 @@ const StoryboardStudioView = lazyWithRetry(() =>
 );
 const VideoAnalyzerView = lazyWithRetry(() =>
   import('./components/VideoAnalyzerView').then((m) => ({ default: m.VideoAnalyzerView }))
+);
+const VideoEditorWorkspaceView = lazyWithRetry(() =>
+  import('./components/VideoEditorWorkspaceView').then((m) => ({
+    default: m.VideoEditorWorkspaceView,
+  }))
 );
 const CarouselStudioView = lazyWithRetry(() =>
   import('./components/CarouselStudioView').then((m) => ({ default: m.CarouselStudioView }))
@@ -1486,6 +1492,10 @@ export default function App() {
           navigateWorkspace('video-analyzer', 'analyzer');
           break;
         }
+        case 'video-editor': {
+          navigateWorkspace('video-editor', 'editor');
+          break;
+        }
         case 'studio': {
           const nextSubTab =
             activeSubTabs.studio === 'carousels' ? 'ai-agent' : activeSubTabs.studio;
@@ -1534,6 +1544,18 @@ export default function App() {
       }
     },
     [activeSubTabs, vaultBlueprintsMode, navigateWorkspace]
+  );
+
+  // Standalone Video Editor workspace optional linked script ID (null = Freeform / No Script)
+  const [videoEditorScriptId, setVideoEditorScriptId] = useState<string | null>(null);
+  const handleOpenVideoEditor = useCallback(
+    (scriptId?: string | null) => {
+      if (scriptId !== undefined) {
+        setVideoEditorScriptId(scriptId || null);
+      }
+      navigateWorkspace('video-editor', 'editor');
+    },
+    [navigateWorkspace]
   );
 
   // Fresh post-Creator DNA transition bridge (strictly in-memory, never triggered on refresh)
@@ -2741,12 +2763,14 @@ export default function App() {
           : null;
     updateLiveWorkspaceState({
       activePage: canonicalSurface,
+      activeSurface: canonicalSurface,
       activeSection,
       activeSubTab: activeSubTabs[activeSection],
       isMobileViewport,
       openMobileSheet,
       activeProfileId: resolvedProfileId,
-      activeScriptId: activeScriptId || null,
+      activeScriptId:
+        activeSection === 'video-editor' ? videoEditorScriptId || null : activeScriptId || null,
       activeCarouselDeckId: activeCarouselDeckId || null,
       activeNoteId: focusedNoteId || null,
       selectedBoardCardIds: selectedBoardNodeIds,
@@ -14900,6 +14924,7 @@ export default function App() {
             sourceReelItem: null,
           })
         }
+        onOpenVideoEditor={() => handleOpenVideoEditor(null)}
         onCreateNewBoard={() => {
           handleCreateBlankStrategyBoard();
           navigateWorkspace('studio', 'ai-agent');
@@ -14932,6 +14957,11 @@ export default function App() {
         onOpenQuickJump={() => setQuickJumpOpen(true)}
         aiAgentOpen={isStudioAiAgent ? studioDesktopAgentOpen : mrCopilotOpen}
         hideAiAgentTrigger={isStudioAiAgent}
+        hideMobileBottomNav={
+          activeSection === 'studio' &&
+          activeSubTabs.studio === 'scripts' &&
+          studioScriptsMode === 'storyboard'
+        }
         fullViewportContent={isFullViewportStudio}
         fullBleedDesktopCanvas={isFullBleedDesktopCanvas}
         resetHeaderKey={`${aiBoardSection}:${studioViewMode}:${studioMobileScreen}:${carouselWorkspaceMode}:${analyzerMode}:${discoverSoundsMode}:${discoverTrackedMode}:${pipelineMode}`}
@@ -15699,11 +15729,25 @@ export default function App() {
 
                   return (
                     <>
-                      {/* Mobile (< md) Sticky Storyboard Script Source Pill + Sheet */}
+                      {/* Mobile (< md) Sticky Storyboard Header: Back to Script + Script Source Picker */}
                       <div
                         data-testid="mobile-storyboard-script-bar"
                         className="md:hidden sticky top-0 z-20 flex items-center justify-between gap-2 px-3 py-2 bg-[#0B0D10]/96 border-b border-white/[0.08] shrink-0"
                       >
+                        <button
+                          type="button"
+                          data-testid="mobile-storyboard-back-to-script-btn"
+                          onClick={() => {
+                            setStudioScriptsMode('scripts');
+                            navigateWorkspace('studio', 'scripts', {
+                              studioScriptsMode: 'scripts',
+                            });
+                          }}
+                          className="min-h-[44px] px-3 rounded-xl bg-[#111419] border border-white/[0.1] hover:border-[#E89D3C]/45 text-xs font-semibold text-[#F8FAFC] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+                        >
+                          <ArrowLeft className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                          <span>Back to Script</span>
+                        </button>
                         <button
                           type="button"
                           data-testid="mobile-storyboard-script-picker-btn"
@@ -15716,7 +15760,7 @@ export default function App() {
                           <span className="inline-flex items-center gap-2 min-w-0">
                             <Clapperboard className="w-4 h-4 text-[#E89D3C] shrink-0" />
                             <span className="text-xs font-medium text-[#F8FAFC] truncate">
-                              Script: {pickedScript?.title || 'Select Script'}
+                              Storyboard · {pickedScript?.title || 'Select Script'}
                             </span>
                           </span>
                           <ChevronDown className="w-4 h-4 text-[#94A3B8] shrink-0" />
@@ -16036,6 +16080,10 @@ export default function App() {
                 imageNotesRefreshKey={imageNotesRefreshKey}
                 onSaveBriefScript={handleSaveGuidedStudioScript}
                 onOpenVisualStudio={handleOpenVisualStudio}
+                onOpenVideoEditor={(scriptId) => handleOpenVideoEditor(scriptId)}
+                onOpenPipelineTab={() =>
+                  navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' })
+                }
                 externalInspectorRequest={pendingInspectorTabRequest}
                 onConsumeExternalInspectorRequest={() => setPendingInspectorTabRequest(null)}
                 onOpenImageNoteForScript={(scriptId, scriptTitle) => {
@@ -16049,6 +16097,37 @@ export default function App() {
                 }}
               />
             )}
+          </div>
+        )}
+
+        {/* ============================================================
+            STANDALONE VIDEO EDITOR WORKSPACE (STRICTLY LAZY-LOADED)
+            ============================================================ */}
+        {activeSection === 'video-editor' && (
+          <div key="standalone-video-editor" className="animate-view-enter w-full">
+            <Suspense
+              fallback={
+                <div className="min-h-[320px] flex items-center justify-center gap-2.5 text-xs font-mono text-[#94A3B8]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#E89D3C]" />
+                  <span>Loading Video Editor Studio...</span>
+                </div>
+              }
+            >
+              <VideoEditorWorkspaceView
+                scripts={savedScripts}
+                linkedScriptId={videoEditorScriptId}
+                onSelectLinkedScriptId={setVideoEditorScriptId}
+                visualKit={activePersonalization.visualKit}
+                onUpdateScript={handleUpdateScript}
+                onOpenScriptInStudio={(scriptId) => {
+                  if (savedScripts.some((s) => s.id === scriptId)) {
+                    handleSelectScript(scriptId, true);
+                  }
+                  setStudioScriptsMode('scripts');
+                  navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
+                }}
+              />
+            </Suspense>
           </div>
         )}
 

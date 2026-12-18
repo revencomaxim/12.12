@@ -4,8 +4,13 @@ import { LinkToAgentButton } from './LinkToAgentButton';
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
 import { ObsidianSelect } from './ObsidianSelect';
-import { ScriptBriefInterviewModal } from './ScriptBriefInterviewModal';
+import { ScriptBriefInterviewModal, type ScriptBriefInterviewModalProps } from './ScriptBriefInterviewModal';
 import { ScriptAiPlaybookModal, type PlaybookTab } from './ScriptAiPlaybookModal';
+import { VoiceDictationButton } from './VoiceDictationButton';
+import { ProvenBlueprintsGallery } from './ProvenBlueprintsGallery';
+import type { ProvenScriptBlueprint } from '../data/provenScriptBlueprints';
+import { compileProvenBlueprintByIdContract } from '../utils/provenStructureContract';
+import { snapBriefDurationSec } from '../utils/scriptBriefModalUtils';
 import type { ScriptBriefMode } from '../types/scriptBrief';
 import type {
   GoldenExemplar,
@@ -42,6 +47,7 @@ import {
   Clapperboard,
   Search,
   ArrowRight,
+  ArrowLeft,
   Maximize2,
   Minimize2,
   Star,
@@ -52,6 +58,9 @@ import {
   PanelLeft,
   PanelRight,
   Bookmark,
+  Scissors,
+  Mic,
+  LayoutTemplate,
 } from 'lucide-react';
 import {
   ProductionFormat,
@@ -76,6 +85,8 @@ import { updateLiveWorkspaceState } from '../utils/ecosystemBus';
 import type { VisualKitSummary } from './visual-studio/types';
 import {
   formatReferenceBlueprintBadge,
+  isScriptDraftEmpty,
+  SCRIPT_STUDIO_CANVAS_TABS,
   type DesktopInspectorTab,
   type DesktopScriptCanvasMode,
 } from '../utils/scriptStudioUtils';
@@ -276,6 +287,8 @@ interface ScriptStudioViewProps {
     openSheet?: boolean;
   } | null;
   onConsumeExternalInspectorRequest?: () => void;
+  onOpenVideoEditor?: (scriptId?: string | null) => void;
+  onOpenPipelineTab?: () => void;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -341,12 +354,15 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   visualKit = null,
   externalInspectorRequest = null,
   onConsumeExternalInspectorRequest,
+  onOpenVideoEditor,
+  onOpenPipelineTab,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
     isOpen: boolean;
     mode: ScriptBriefMode;
     editingScript: ScriptBlueprint | null;
+    initialBriefOverride?: ScriptBriefInterviewModalProps['initialBrief'];
   } | null>(null);
   const seriesModeEnabled = productionSettings.seriesModeEnabled;
   const activeScript = useMemo(
@@ -404,24 +420,51 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   const [isXlViewport, setIsXlViewport] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1280px)').matches
   );
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window === 'undefined' ? false : window.matchMedia('(max-width: 767px)').matches
+  );
   const [isLibraryCollapsed, setIsLibraryCollapsed] = useState<boolean>(false);
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(() =>
     typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1280px)').matches
   );
+  const [newScriptMenuOpen, setNewScriptMenuOpen] = useState(false);
+  const [mobileNewScriptSheetOpen, setMobileNewScriptSheetOpen] = useState(false);
+  const [mobileAiSheetOpen, setMobileAiSheetOpen] = useState(false);
+  const [mobileMoreSheetOpen, setMobileMoreSheetOpen] = useState(false);
+  const [blueprintsModalOpen, setBlueprintsModalOpen] = useState(false);
+  const [voiceBrainstormOpen, setVoiceBrainstormOpen] = useState(false);
+  const [voiceBrainstormText, setVoiceBrainstormText] = useState('');
+  const [voiceBrainstormError, setVoiceBrainstormError] = useState<string | null>(null);
+  const [dismissedStarterScriptIds, setDismissedStarterScriptIds] = useState<Record<string, boolean>>({});
+  const newScriptMenuRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mqXl = window.matchMedia('(min-width: 1280px)');
+    const mqMobile = window.matchMedia('(max-width: 767px)');
     const onXlChange = (event: MediaQueryListEvent) => {
       setIsXlViewport(event.matches);
       setIsInspectorOpen(event.matches);
     };
+    const onMobileChange = (event: MediaQueryListEvent) => {
+      setIsMobileViewport(event.matches);
+    };
     setIsXlViewport(mqXl.matches);
+    setIsMobileViewport(mqMobile.matches);
     if (typeof mqXl.addEventListener === 'function') {
       mqXl.addEventListener('change', onXlChange);
-      return () => mqXl.removeEventListener('change', onXlChange);
+      mqMobile.addEventListener('change', onMobileChange);
+      return () => {
+        mqXl.removeEventListener('change', onXlChange);
+        mqMobile.removeEventListener('change', onMobileChange);
+      };
     }
     mqXl.addListener(onXlChange);
-    return () => mqXl.removeListener(onXlChange);
+    mqMobile.addListener(onMobileChange);
+    return () => {
+      mqXl.removeListener(onXlChange);
+      mqMobile.removeListener(onMobileChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -974,7 +1017,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   } | null>(null);
 
   useEffect(() => {
-    if (!aiEnhanceMenuOpen && !desktopExportMenuOpen && !moreMenuOpen) return;
+    if (!aiEnhanceMenuOpen && !desktopExportMenuOpen && !moreMenuOpen && !newScriptMenuOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
       if (aiEnhanceMenuOpen && aiEnhanceMenuRef.current && !aiEnhanceMenuRef.current.contains(target)) {
@@ -990,12 +1033,16 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       if (moreMenuOpen && moreMenuRef.current && !moreMenuRef.current.contains(target)) {
         setMoreMenuOpen(false);
       }
+      if (newScriptMenuOpen && newScriptMenuRef.current && !newScriptMenuRef.current.contains(target)) {
+        setNewScriptMenuOpen(false);
+      }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setAiEnhanceMenuOpen(false);
         setDesktopExportMenuOpen(false);
         setMoreMenuOpen(false);
+        setNewScriptMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -1004,7 +1051,91 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [aiEnhanceMenuOpen, desktopExportMenuOpen, moreMenuOpen]);
+  }, [aiEnhanceMenuOpen, desktopExportMenuOpen, moreMenuOpen, newScriptMenuOpen]);
+
+  const handleSelectProvenBlueprint = (blueprint: ProvenScriptBlueprint) => {
+    setBlueprintsModalOpen(false);
+    const structureContract = compileProvenBlueprintByIdContract(blueprint.id);
+    setStudioBriefModalState({
+      isOpen: true,
+      mode: 'from_scratch',
+      editingScript: null,
+      initialBriefOverride: {
+        blueprintId: blueprint.id,
+        blueprintName: blueprint.name,
+        targetDurationSec: snapBriefDurationSec(blueprint.durationSec),
+        structureContract,
+      },
+    });
+  };
+
+  const handleRunVoiceBrainstorm = async () => {
+    const cleaned = voiceBrainstormText.trim();
+    if (cleaned.length < 3) {
+      setVoiceBrainstormError('Speak or type at least a quick phrase about your video idea.');
+      return;
+    }
+    setVoiceBrainstormError(null);
+    try {
+      await onQuickGenerateScript({
+        topic: cleaned.slice(0, 120),
+        personalNotes: cleaned,
+        dayNumber: activeScripts.length + 1,
+        seriesTotal: productionSettings.seriesTotal || 30,
+        targetDurationSeconds:
+          defaultTargetDurationSeconds || activeStyle.targetDurationSeconds || 40,
+        styleId: quickStyleId,
+      });
+      setVoiceBrainstormText('');
+      setVoiceBrainstormOpen(false);
+    } catch (err) {
+      setVoiceBrainstormError(
+        err instanceof Error ? err.message : 'Could not generate a draft right now. Please try again.'
+      );
+    }
+  };
+
+  const handleStartWritingBlank = () => {
+    if (!activeScript) {
+      onCreateBlankScript();
+      return;
+    }
+    setDismissedStarterScriptIds((prev) => ({ ...prev, [activeScript.id]: true }));
+    setDesktopCanvasMode('spoken');
+    const firstBeatId = activeScript.timeline?.[0]?.id;
+    window.requestAnimationFrame(() => {
+      const target =
+        (firstBeatId
+          ? (document.getElementById(`beat-spoken-${firstBeatId}`) as HTMLTextAreaElement | null)
+          : null) ||
+        (document.querySelector('[data-testid="desktop-script-spoken-canvas"] textarea') as HTMLTextAreaElement | null);
+      target?.focus();
+    });
+  };
+
+  const openNewScriptAction = (path: 'brief' | 'blueprints' | 'voice' | 'blank') => {
+    setNewScriptMenuOpen(false);
+    setMobileNewScriptSheetOpen(false);
+    if (path === 'brief') {
+      setStudioBriefModalState({
+        isOpen: true,
+        mode: 'from_scratch',
+        editingScript: null,
+      });
+      return;
+    }
+    if (path === 'blueprints') {
+      setBlueprintsModalOpen(true);
+      return;
+    }
+    if (path === 'voice') {
+      setVoiceBrainstormError(null);
+      setVoiceBrainstormOpen(true);
+      return;
+    }
+    onCreateBlankScript();
+    setDesktopCanvasMode('spoken');
+  };
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -1041,7 +1172,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
 
   const handleFocusPaceBeat = (beatId: string) => {
     setFocusedPaceBeatId(beatId);
-    if (desktopCanvasMode === 'teleprompter' || desktopCanvasMode === 'rough_cut') {
+    if (desktopCanvasMode === 'teleprompter') {
       setDesktopCanvasMode('spoken');
     }
     const idx = activeScript?.timeline?.findIndex((b) => b.id === beatId) ?? -1;
@@ -2215,107 +2346,782 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
     </div>
   );
 
-  return (
-    <div className="max-w-[1520px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5 overflow-x-clip">
-      <div className={mobileScreen === 'editor' && studioViewMode === 'editor' ? 'hidden' : 'block md:hidden'}>
-        <ProductionCalendarDashboard
-          scripts={scripts}
-          activeScriptId={activeScript?.id ?? activeScriptId}
-          onSelectScript={(id) => {
-            onSelectScript(id);
-            setStudioViewMode('editor');
-            onChangeMobileScreen?.('editor');
-          }}
-          defaultTargetSeconds={
-            defaultTargetDurationSeconds || activeStyle.targetDurationSeconds || 40
-          }
-          consistencyStats={consistencyStats}
-          productionSettings={productionSettings}
-          onUpdateProductionSettings={onUpdateProductionSettings}
-          onOpenSettings={onOpenSettings}
-        />
-      </div>
+  const renderNewScriptOptions = () => (
+    <div className="space-y-1">
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="new-script-path-brief"
+        onClick={() => openNewScriptAction('brief')}
+        className="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
+      >
+        <span className="w-8 h-8 rounded-lg bg-[#E89D3C]/15 border border-[#E89D3C]/35 flex items-center justify-center shrink-0">
+          <Sparkles className="w-4 h-4 text-[#E89D3C]" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-[#F1F5F6]">Guided AI Brief</div>
+          <div className="text-[11px] text-[#7D939E]">Smart structure-aware interview</div>
+        </div>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="new-script-path-blueprints"
+        onClick={() => openNewScriptAction('blueprints')}
+        className="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
+      >
+        <span className="w-8 h-8 rounded-lg bg-[#2BB3C0]/15 border border-[#2BB3C0]/35 flex items-center justify-center shrink-0">
+          <LayoutTemplate className="w-4 h-4 text-[#2BB3C0]" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-[#F1F5F6]">10 Proven Blueprints</div>
+          <div className="text-[11px] text-[#7D939E]">Pick a battle-tested viral format</div>
+        </div>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="new-script-path-voice"
+        onClick={() => openNewScriptAction('voice')}
+        className="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
+      >
+        <span className="w-8 h-8 rounded-lg bg-[#34D399]/15 border border-[#34D399]/35 flex items-center justify-center shrink-0">
+          <Mic className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-[#F1F5F6]">Voice Brainstorm</div>
+          <div className="text-[11px] text-[#7D939E]">Speak a rough idea into an instant draft</div>
+        </div>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="new-script-path-blank"
+        onClick={() => openNewScriptAction('blank')}
+        className="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
+      >
+        <span className="w-8 h-8 rounded-lg bg-white/[0.06] border border-white/[0.12] flex items-center justify-center shrink-0">
+          <FileText className="w-4 h-4 text-[#C6D4DB]" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-[#F1F5F6]">Blank Script</div>
+          <div className="text-[11px] text-[#7D939E]">Write directly from scratch</div>
+        </div>
+      </button>
+    </div>
+  );
 
-      {/* Studio Mode Switcher: Blueprint Editor vs Visual Pipeline Board */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div
-          className="inline-flex bg-[#0D1418] border border-[#1C2A32] rounded-md p-1 gap-1"
-          role="group"
-          aria-label="Script Studio view mode"
-        >
+  const renderAiActionsContent = (forMobileSheet: boolean) => {
+    if (!activeScript) return null;
+    const closeMenu = () => {
+      setAiEnhanceMenuOpen(false);
+      setMobileAiSheetOpen(false);
+    };
+    const launchStoriesChip = buildScriptNextMoveChips(activeScript).find(
+      (c) => c.actionKind === 'draft-launch-stories'
+    );
+    const itemCls = forMobileSheet
+      ? 'w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-left rounded-xl hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50'
+      : 'w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50';
+
+    return (
+      <div className="space-y-0.5">
+        {forMobileSheet ? (
           <button
             type="button"
-            aria-pressed={studioViewMode === 'editor'}
-            onClick={() => setStudioViewMode('editor')}
-            className={`inline-flex items-center gap-1.5 min-h-[40px] md:min-h-0 px-3 sm:px-3.5 py-1.5 text-xs font-semibold rounded cursor-pointer whitespace-nowrap ${
-              studioViewMode === 'editor'
-                ? 'bg-[#F28C28] text-[#070B0E]'
-                : 'bg-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
-            }`}
+            role="menuitem"
+            data-testid="mobile-edit-brief-btn"
+            onClick={() => {
+              closeMenu();
+              setStudioBriefModalState({
+                isOpen: true,
+                mode: activeScript.creativeBrief?.mode || 'from_scratch',
+                editingScript: activeScript,
+              });
+            }}
+            className={itemCls}
           >
-            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-            Blueprint Editor
+            <RefreshCw className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[#F1F5F6]">Edit Brief</div>
+              <div className="text-[11px] text-[#7D939E]">Tune angle, duration &amp; structure</div>
+            </div>
+          </button>
+        ) : (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="desktop-edit-brief-regenerate-btn"
+            onClick={() => {
+              closeMenu();
+              setStudioBriefModalState({
+                isOpen: true,
+                mode: activeScript.creativeBrief?.mode || 'from_scratch',
+                editingScript: activeScript,
+              });
+            }}
+            className={itemCls}
+          >
+            <RefreshCw className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[#F1F5F6]">Edit Brief</div>
+              <div className="text-[11px] text-[#7D939E]">Tune angle, duration &amp; structure</div>
+            </div>
+          </button>
+        )}
+
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="studio-ai-blueprints-btn"
+          onClick={() => {
+            closeMenu();
+            setBlueprintsModalOpen(true);
+          }}
+          className={itemCls}
+        >
+          <LayoutTemplate className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[#F1F5F6]">10 Proven Blueprints</div>
+            <div className="text-[11px] text-[#7D939E]">Start a script from a viral template</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="desktop-playbook-btn"
+          onClick={() => {
+            closeMenu();
+            setPlaybookInitialTab('rules');
+            setIsPlaybookOpen(true);
+            void refreshPlaybook();
+          }}
+          className={itemCls}
+        >
+          <Sparkles className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[#F8C27A]">
+              AI Playbook ({playbookBadgeCount})
+            </div>
+            <div className="text-[11px] text-[#7D939E]">Learned preferences &amp; golden examples</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="desktop-pin-golden-btn"
+          disabled={isPinningGolden}
+          aria-pressed={isActiveScriptGolden}
+          onClick={() => {
+            closeMenu();
+            void handleTogglePinGoldenExemplar(activeScript);
+          }}
+          className={itemCls}
+        >
+          <Bookmark
+            className={`w-4 h-4 shrink-0 ${
+              isActiveScriptGolden ? 'text-[#E89D3C] fill-[#E89D3C]' : 'text-[#E89D3C]'
+            }`}
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[#F1F5F6]">
+              {isActiveScriptGolden ? 'Pinned as Golden Example' : 'Pin as Golden Example'}
+            </div>
+            <div className="text-[11px] text-[#7D939E]">Teach AI to match this script&apos;s cadence</div>
+          </div>
+        </button>
+
+        <div className="my-1.5 border-t border-white/[0.08]" />
+
+        <button
+          type="button"
+          role="menuitem"
+          disabled={isPolishingScript}
+          onClick={() => {
+            closeMenu();
+            void handleRunDirectorPolish();
+          }}
+          className={itemCls}
+        >
+          <Wand2 className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[#F1F5F6]">
+              {isPolishingScript ? 'Polishing Script...' : 'Director Polish'}
+            </div>
+            <div className="text-[11px] text-[#7D939E]">2nd-pass hook &amp; cadence quality gate</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          disabled={isRunningRhythmPass}
+          onClick={() => {
+            closeMenu();
+            void handleRunRhythmAndLiveness();
+          }}
+          className={itemCls}
+        >
+          <Activity className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[#F1F5F6]">
+              {isRunningRhythmPass ? 'Adding Rhythm...' : 'Add Rhythm & Liveness'}
+            </div>
+            <div className="text-[11px] text-[#7D939E]">Natural spoken cadence &amp; punch-in sync</div>
+          </div>
+        </button>
+
+        {preRhythmSnapshot && preRhythmSnapshot.id === activeScript.id && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              closeMenu();
+              handleUndoRhythmPass();
+            }}
+            className={itemCls}
+          >
+            <Undo2 className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
+            <div className="text-xs font-semibold text-[#FDE68A]">Undo Rhythm Pass</div>
+          </button>
+        )}
+
+        {onReviseScript && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              closeMenu();
+              setShowRedoPanel((prev) => !prev);
+            }}
+            className={itemCls}
+          >
+            <RefreshCw className="w-4 h-4 text-[#A2B3BC] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[#F1F5F6]">Redo / Adjust</div>
+              <div className="text-[11px] text-[#7D939E]">Change angle, length, or script style</div>
+            </div>
+          </button>
+        )}
+
+        <div className="my-1.5 border-t border-white/[0.08]" />
+
+        {onRepurposeToCarousel && (
+          <button
+            type="button"
+            role="menuitem"
+            disabled={isRepurposingToCarousel}
+            onClick={() => {
+              closeMenu();
+              void onRepurposeToCarousel(activeScript);
+            }}
+            className={itemCls}
+          >
+            <Columns3 className="w-4 h-4 text-[#7DE3ED] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[#F1F5F6]">
+                {isRepurposingToCarousel ? 'Building Carousel...' : 'Turn Into Carousel'}
+              </div>
+              <div className="text-[11px] text-[#7D939E]">
+                Open {defaultCarouselSlideCount}-slide deck in Carousels
+              </div>
+            </div>
+          </button>
+        )}
+
+        {launchStoriesChip && onTriggerScriptNextMoveChip && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              closeMenu();
+              onTriggerScriptNextMoveChip(launchStoriesChip, activeScript);
+            }}
+            className={itemCls}
+          >
+            <Layers className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[#F1F5F6]">Draft 3 Launch Stories</div>
+              <div className="text-[11px] text-[#7D939E]">Teaser Story frames + sticker prompts</div>
+            </div>
+          </button>
+        )}
+
+        <button
+          type="button"
+          role="menuitem"
+          disabled={isMultiplyingCampaign}
+          onClick={() => {
+            closeMenu();
+            void handleMultiplyCampaign();
+          }}
+          className={itemCls}
+        >
+          <Sparkles className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-[#F1F5F6]">
+              {isMultiplyingCampaign ? 'Multiplying...' : 'Multiply Campaign'}
+            </div>
+            <div className="text-[11px] text-[#7D939E]">Trial hooks + carousel + story pack</div>
+          </div>
+        </button>
+      </div>
+    );
+  };
+
+  const renderMoreActionsContent = (forMobileSheet: boolean) => {
+    if (!activeScript) return null;
+    const closeMenu = () => {
+      setMoreMenuOpen(false);
+      setMobileMoreSheetOpen(false);
+    };
+    const isFavorited = isScriptFavorite(activeScript);
+    const isArchived = isScriptArchived(activeScript);
+    const stageNow = getScriptStage(activeScript);
+    const isInPipeline = stageNow !== 'idea' || Boolean(addedToPipelineMap[activeScript.id]);
+    const itemCls = forMobileSheet
+      ? 'w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-left text-xs font-medium text-[#E2EBEE] rounded-xl hover:bg-white/[0.06] transition-colors cursor-pointer'
+      : 'w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-[#E2EBEE] rounded-lg hover:bg-white/[0.06] cursor-pointer';
+
+    return (
+      <div className="space-y-0.5">
+        {onOpenVideoEditor && (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="studio-open-video-editor-btn"
+            onClick={() => {
+              closeMenu();
+              onOpenVideoEditor(activeScript.id);
+            }}
+            className={`${itemCls} text-[#F8C27A] bg-[#E89D3C]/10 border border-[#E89D3C]/30 hover:bg-[#E89D3C]/20`}
+          >
+            <Scissors className="w-4 h-4 text-[#E89D3C] shrink-0" aria-hidden="true" />
+            <span className="flex-1 font-semibold">Edit Footage in Video Editor</span>
+            <ArrowRight className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+          </button>
+        )}
+
+        {onOpenStoryboardForScript && (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="desktop-storyboard-btn"
+            onClick={() => {
+              closeMenu();
+              onOpenStoryboardForScript(activeScript);
+            }}
+            className={itemCls}
+          >
+            <Clapperboard className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <span>Storyboard</span>
+          </button>
+        )}
+
+        {forMobileSheet ? (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="mobile-inspector-sheet-btn"
+            onClick={() => {
+              closeMenu();
+              setMobileInspectorSheetOpen(true);
+            }}
+            className={itemCls}
+          >
+            <PanelRight className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+            <span>Inspector / Settings</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="studio-toggle-inspector-btn"
+            onClick={() => {
+              closeMenu();
+              setIsInspectorOpen((prev) => !prev);
+            }}
+            className={itemCls}
+          >
+            <PanelRight className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+            <span>{isInspectorOpen ? 'Hide Inspector' : 'Show Inspector / Settings'}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="studio-view-in-pipeline-btn"
+          onClick={() => {
+            closeMenu();
+            if (onOpenPipelineTab) {
+              onOpenPipelineTab();
+            } else {
+              setStudioViewMode('pipeline');
+            }
+          }}
+          className={itemCls}
+        >
+          <Columns3 className="w-4 h-4 text-[#A2B3BC] shrink-0" aria-hidden="true" />
+          <span className="flex-1">View in Pipeline</span>
+          <ArrowRight className="w-3.5 h-3.5 text-[#6D828D] shrink-0" aria-hidden="true" />
+        </button>
+
+        {onStartFilmingMode && (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="desktop-filming-mode-btn"
+            onClick={() => {
+              closeMenu();
+              onStartFilmingMode(activeScript.id);
+            }}
+            className={`${itemCls} text-[#7DE3ED]`}
+          >
+            <Video className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+            <span>Filming Mode</span>
+          </button>
+        )}
+
+        {onAddToPipeline && (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="desktop-add-to-pipeline-btn"
+            onClick={() => {
+              closeMenu();
+              setAddedToPipelineMap((prev) => ({
+                ...prev,
+                [activeScript.id]: true,
+              }));
+              onAddToPipeline(activeScript);
+            }}
+            className={itemCls}
+          >
+            <Clapperboard className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+            <span>
+              {isInPipeline
+                ? `In Pipeline · ${getStageMeta(stageNow).shortLabel}`
+                : 'Add to Pipeline'}
+            </span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            closeMenu();
+            setDesktopCanvasMode('teleprompter');
+            setShowRehearsal((prev) => !prev);
+          }}
+          className={itemCls}
+        >
+          <Clock className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+          <span>{showRehearsal ? 'Hide Read-Through Timer' : 'Read-Through Timer'}</span>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            closeMenu();
+            setIsEditorFullscreen((prev) => !prev);
+          }}
+          className={itemCls}
+        >
+          {isEditorFullscreen ? (
+            <Minimize2 className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+          ) : (
+            <Maximize2 className="w-4 h-4 text-[#F28C28] shrink-0" aria-hidden="true" />
+          )}
+          <span>{isEditorFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mode'}</span>
+        </button>
+
+        <div className="my-1.5 border-t border-white/[0.08]" />
+        <div className="px-2.5 pt-0.5 pb-1 text-[10px] font-mono uppercase tracking-wider text-[#6D828D]">
+          Export &amp; Sync
+        </div>
+
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            closeMenu();
+            void handleCopyMarkdown();
+          }}
+          className={itemCls}
+        >
+          <Copy className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+          <span>{copiedMarkdown ? 'Copied Markdown' : 'Copy Markdown'}</span>
+        </button>
+
+        <div className="grid grid-cols-3 gap-1 px-1 pb-1">
+          {(['txt', 'pdf', 'docx'] as const).map((fmt) => (
+            <button
+              key={fmt}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                closeMenu();
+                void handleDownloadExport(fmt);
+              }}
+              className="min-h-[36px] px-2 py-1 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
+            >
+              .{fmt}
+            </button>
+          ))}
+        </div>
+
+        <div
+          className={
+            supportsFcpxmlExport(editingSoftware)
+              ? 'grid grid-cols-3 gap-1 px-1 pb-1'
+              : 'grid grid-cols-2 gap-1 px-1 pb-1'
+          }
+        >
+          {supportsFcpxmlExport(editingSoftware) && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                closeMenu();
+                void handleDownloadExport('fcpxml');
+              }}
+              className="min-h-[36px] px-2 py-1 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
+            >
+              .fcpxml
+            </button>
+          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              closeMenu();
+              void handleDownloadExport('edl');
+            }}
+            className="min-h-[36px] px-2 py-1 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
+          >
+            .edl
           </button>
           <button
             type="button"
-            aria-pressed={studioViewMode === 'pipeline'}
-            onClick={() => setStudioViewMode('pipeline')}
-            className={`inline-flex items-center gap-1.5 min-h-[40px] md:min-h-0 px-3 sm:px-3.5 py-1.5 text-xs font-semibold rounded cursor-pointer whitespace-nowrap ${
-              studioViewMode === 'pipeline'
-                ? 'bg-[#F28C28] text-[#070B0E]'
-                : 'bg-transparent text-[#8CA0AB] hover:text-[#F1F5F6]'
-            }`}
+            role="menuitem"
+            onClick={() => {
+              closeMenu();
+              void handleDownloadExport('srt');
+            }}
+            className="min-h-[36px] px-2 py-1 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
           >
-            <Columns3 className="w-3.5 h-3.5" aria-hidden="true" />
-            Pipeline Board ({activeScripts.length + carouselDecks.length})
+            .srt
           </button>
         </div>
 
-        {(!activeScript || studioViewMode === 'pipeline') && (
-          <div className="flex items-center gap-2">
+        {activeScript.googleDocId &&
+          activeScript.googleDocSyncMode === 'dedicated' &&
+          onManualSyncScriptDoc && (
             <button
               type="button"
-              data-testid="studio-playbook-btn"
+              role="menuitem"
+              disabled={activeDocSyncStatus === 'syncing'}
               onClick={() => {
-                setPlaybookInitialTab('rules');
-                setIsPlaybookOpen(true);
-                void refreshPlaybook();
+                closeMenu();
+                onManualSyncScriptDoc(activeScript.id);
               }}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[32px] px-3 py-1.5 text-xs font-semibold text-[#F8C27A] bg-[#16140F] hover:bg-[#221D13] border border-[#E89D3C]/45 hover:border-[#E89D3C] rounded-md transition-colors whitespace-nowrap cursor-pointer"
+              className={itemCls}
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
-              <span>Playbook ({playbookBadgeCount})</span>
+              <RefreshCw className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+              <span>Sync Google Doc Now</span>
             </button>
-          </div>
-        )}
+          )}
+
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            closeMenu();
+            onOpenGoogleDocsExport(activeScript.id);
+          }}
+          className={itemCls}
+        >
+          <ExternalLink className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
+          <span>
+            {activeScript.googleDocId ? 'Manage Google Doc Link' : 'Google Doc Sync / Link'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          data-testid="studio-copy-share-link-btn"
+          onClick={() => {
+            try {
+              const shareUrl = new URL(window.location.href);
+              shareUrl.searchParams.set('tab', 'studio');
+              shareUrl.searchParams.set('script', activeScript.id);
+              void navigator.clipboard.writeText(shareUrl.toString());
+              setCopiedShareLink(true);
+              window.setTimeout(() => setCopiedShareLink(false), 1800);
+            } catch {
+              // ignore clipboard restrictions
+            }
+            closeMenu();
+          }}
+          className={itemCls}
+        >
+          {copiedShareLink ? (
+            <Check className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
+          ) : (
+            <Link2 className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+          )}
+          <span>{copiedShareLink ? 'Share Link Copied' : 'Copy Share Link'}</span>
+        </button>
+
+        <div className="px-1 py-1">
+          <LinkToAgentButton
+            testId="script-studio-link-agent-btn-desktop"
+            className="w-full justify-start min-h-[38px]"
+            asset={{
+              id: activeScript.id,
+              type: 'script',
+              title: activeScript.title || 'Untitled Script',
+              subtitle: `${activeScript.format || activeScript.productionFormat || 'talking_head'} · ${activeScript.timeline?.length || 0} beats`,
+              payload: {
+                format: activeScript.format || activeScript.productionFormat,
+                full_spoken_script:
+                  activeScript.full_spoken_script ||
+                  (activeScript.timeline || [])
+                    .map((b) => b.spokenScript)
+                    .filter(Boolean)
+                    .join('\n\n'),
+                sections: activeScript.sections,
+                timeline: activeScript.timeline,
+              },
+            }}
+          />
+        </div>
+
+        <div className="my-1 border-t border-white/[0.08]" />
+
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            closeMenu();
+            handleFavoriteAction(activeScript, !isFavorited);
+          }}
+          className={itemCls}
+        >
+          <Star
+            className={`w-4 h-4 shrink-0 ${
+              isFavorited ? 'text-[#FBBF24] fill-[#FBBF24]' : 'text-[#8CA0AB]'
+            }`}
+            aria-hidden="true"
+          />
+          <span>{isFavorited ? 'Remove Favorite' : 'Favorite Script'}</span>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            closeMenu();
+            handleArchiveAction(activeScript, !isArchived);
+          }}
+          className={itemCls}
+        >
+          {isArchived ? (
+            <ArchiveRestore className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+          ) : (
+            <Archive className="w-4 h-4 text-[#8CA0AB] shrink-0" aria-hidden="true" />
+          )}
+          <span>{isArchived ? 'Restore from Archive' : 'Archive Script'}</span>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            closeMenu();
+            setPendingDeleteScript(activeScript);
+          }}
+          className={`${itemCls} text-[#FCA5A5] hover:bg-[#2A1414]/60`}
+        >
+          <Trash2 className="w-4 h-4 text-[#F87171] shrink-0" aria-hidden="true" />
+          <span>Delete Script</span>
+        </button>
       </div>
+    );
+  };
+
+  const showStarterCanvas =
+    Boolean(activeScript) &&
+    desktopCanvasMode === 'spoken' &&
+    isScriptDraftEmpty(activeScript) &&
+    !dismissedStarterScriptIds[activeScript!.id];
+
+  return (
+    <div className="max-w-[1520px] mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-3 sm:space-y-4 overflow-x-clip">
+      {/* 1-Line Collapsible Production Tracker Pill (Collapsed by Default — Editor Stays Above the Fold) */}
+      <ProductionCalendarDashboard
+        scripts={scripts}
+        activeScriptId={activeScript?.id ?? activeScriptId}
+        defaultCollapsed
+        onSelectScript={(id) => {
+          onSelectScript(id);
+          setStudioViewMode('editor');
+          onChangeMobileScreen?.('editor');
+        }}
+        defaultTargetSeconds={
+          defaultTargetDurationSeconds || activeStyle.targetDurationSeconds || 40
+        }
+        consistencyStats={consistencyStats}
+        productionSettings={productionSettings}
+        onUpdateProductionSettings={onUpdateProductionSettings}
+        onOpenSettings={onOpenSettings}
+      />
 
       {studioViewMode === 'pipeline' ? (
-        <PipelineBoardSection
-          scripts={activeScripts}
-          carouselDecks={carouselDecks}
-          seriesModeEnabled={seriesModeEnabled}
-          onOpenScript={(scriptId) => {
-            onSelectScript(scriptId);
-            setStudioViewMode('editor');
-            onChangeMobileScreen?.('editor');
-          }}
-          onStartFilmingScript={(scriptId) => {
-            onSelectScript(scriptId);
-            onStartFilmingMode?.(scriptId);
-          }}
-          onAdvanceScriptStage={(script, nextStage) =>
-            onUpdateScript({
-              ...script,
-              productionStage: nextStage,
-              updatedAt: new Date().toISOString(),
-            })
-          }
-          onOpenCarousel={(deckId) => onOpenCarousel?.(deckId)}
-          onAdvanceCarouselStage={(deck, nextStage) =>
-            onAdvanceCarouselStage?.(deck, nextStage)
-          }
-        />
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setStudioViewMode('editor')}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-semibold text-[#EEF4F7] bg-[#0D1418] border border-white/[0.12] hover:border-[#E89D3C]/60 rounded-lg cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+              <span>Back to Script Studio</span>
+            </button>
+          </div>
+          <PipelineBoardSection
+            scripts={activeScripts}
+            carouselDecks={carouselDecks}
+            seriesModeEnabled={seriesModeEnabled}
+            onOpenScript={(scriptId) => {
+              onSelectScript(scriptId);
+              setStudioViewMode('editor');
+              onChangeMobileScreen?.('editor');
+            }}
+            onStartFilmingScript={(scriptId) => {
+              onSelectScript(scriptId);
+              onStartFilmingMode?.(scriptId);
+            }}
+            onAdvanceScriptStage={(script, nextStage) =>
+              onUpdateScript({
+                ...script,
+                productionStage: nextStage,
+                updatedAt: new Date().toISOString(),
+              })
+            }
+            onOpenCarousel={(deckId) => onOpenCarousel?.(deckId)}
+            onAdvanceCarouselStage={(deck, nextStage) =>
+              onAdvanceCarouselStage?.(deck, nextStage)
+            }
+          />
+        </div>
       ) : (
       <div className="flex flex-col md:flex-row gap-5 items-start min-w-0 max-w-full overflow-x-clip">
         {/* Left Library Rail on Desktop (hidden on < md; mobile uses MobileSheet) */}
@@ -2341,49 +3147,70 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               : 'flex-1 min-w-0 w-full space-y-3'
           }
         >
-          {/* Wave 2 Mobile Studio Top Action Strip (< md) */}
+          {/* ONE Clean Primary Header Bar: Left = Active Script Selector Pill | Right = Prominent Amber + New */}
           <div
             data-testid="mobile-script-top-strip"
-            className="md:hidden flex flex-wrap items-center gap-2"
+            className="flex items-center justify-between gap-2 min-w-0"
           >
             <button
               type="button"
               data-testid="mobile-scripts-sheet-btn"
-              onClick={() => setMobileLibrarySheetOpen(true)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 text-xs font-semibold text-[#EEF4F7] bg-[#0D1418] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
+              onClick={() => {
+                if (isMobileViewport) {
+                  setMobileLibrarySheetOpen(true);
+                } else {
+                  setIsLibraryCollapsed((prev) => !prev);
+                }
+              }}
+              className="flex-1 min-w-0 md:flex-none md:max-w-[360px] inline-flex items-center justify-between md:justify-start gap-2 min-h-[44px] md:min-h-[38px] px-3 py-2 text-xs font-semibold text-[#EEF4F7] bg-[#0D1418] hover:bg-[#121C22] border border-white/[0.12] hover:border-[#2BB3C0]/50 rounded-xl cursor-pointer transition-colors"
             >
-              <PanelLeft className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-              <span>Scripts ▾ ({activeScripts.length})</span>
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <PanelLeft className="w-4 h-4 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {activeScript?.title?.trim() || 'Select Script'}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#8CA0AB] shrink-0">
+                <span>({activeScripts.length})</span>
+                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
             </button>
 
-            {activeScript && (
-              <>
-                <button
-                  type="button"
-                  data-testid="mobile-edit-brief-btn"
-                  onClick={() =>
-                    setStudioBriefModalState({
-                      isOpen: true,
-                      mode: activeScript.creativeBrief?.mode || 'from_scratch',
-                      editingScript: activeScript,
-                    })
+            <div ref={newScriptMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="studio-new-script-btn"
+                aria-haspopup="menu"
+                aria-expanded={newScriptMenuOpen || mobileNewScriptSheetOpen}
+                onClick={() => {
+                  setAiEnhanceMenuOpen(false);
+                  setMoreMenuOpen(false);
+                  if (isMobileViewport) {
+                    setMobileNewScriptSheetOpen(true);
+                  } else {
+                    setNewScriptMenuOpen((prev) => !prev);
                   }
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 text-xs font-semibold text-[#7DE3ED] bg-[#10242A] border border-[#2BB3C0]/45 rounded-lg cursor-pointer whitespace-nowrap"
+                }}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] md:min-h-[38px] px-3.5 py-2 text-xs font-bold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F3AD4E] rounded-xl shadow-[0_6px_18px_rgba(232,157,60,0.28)] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+                <span>New</span>
+              </button>
+
+              {newScriptMenuOpen && (
+                <div
+                  role="menu"
+                  data-testid="studio-new-script-menu"
+                  aria-label="Create New Script"
+                  className={`hidden md:block absolute right-0 mt-2 w-72 bg-[#0D1418] border border-white/[0.12] rounded-xl shadow-2xl p-2 ${LAYER_CLASS.DROPDOWN_POPOVER}`}
                 >
-                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Edit Brief</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="mobile-inspector-sheet-btn"
-                  onClick={() => setMobileInspectorSheetOpen(true)}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] rounded-lg cursor-pointer whitespace-nowrap ml-auto"
-                >
-                  <PanelRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Inspector</span>
-                </button>
-              </>
-            )}
+                  <div className="px-2.5 pt-1 pb-1.5 text-[10px] font-mono uppercase tracking-wider text-[#6D828D]">
+                    Create New Script
+                  </div>
+                  {renderNewScriptOptions()}
+                </div>
+              )}
+            </div>
           </div>
 
           {isEditorFullscreen && activeScript && (
@@ -2451,14 +3278,14 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
               data-testid="desktop-script-workspace"
               className={`space-y-4 min-w-0 ${isEditorFullscreen ? 'max-w-6xl mx-auto' : ''}`}
             >
-              {/* Slim 2-Row Top Header */}
+              {/* Slim 2-Row Script Header */}
               <header
                 data-testid="desktop-script-slim-header"
-                className="rounded-xl border border-white/[0.08] bg-[#0D1418] px-3.5 sm:px-5 py-3 sm:py-3.5 space-y-2.5"
+                className="rounded-xl border border-white/[0.08] bg-[#0D1418] px-3 sm:px-5 py-2.5 sm:py-3.5 space-y-2.5"
               >
-                {/* Row 1: Editable Title + Inline Stage + Word Count/Duration + Subtle Reference Link */}
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex-1 min-w-[260px] space-y-1">
+                {/* Row 1: Editable Title + Compact Stats + Critic Quality Pill */}
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0 space-y-1">
                     <label htmlFor="desktop-script-title" className="sr-only">
                       Episode Title
                     </label>
@@ -2469,20 +3296,18 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       value={activeScript.title}
                       onChange={(e) => handleFieldChange('title', e.target.value)}
                       placeholder="Episode Title"
-                      className="w-full font-display text-xl xl:text-2xl font-bold leading-tight text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-white/[0.12] focus:border-[#2BB3C0] focus:outline-none pb-0.5"
+                      className="w-full font-display text-lg sm:text-xl xl:text-2xl font-bold leading-tight text-[#F1F5F6] bg-transparent border-b border-transparent hover:border-white/[0.12] focus:border-[#2BB3C0] focus:outline-none pb-0.5"
                     />
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono tabular-nums text-[#8CA0AB]">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-mono tabular-nums text-[#8CA0AB]">
                       {seriesModeEnabled && (
                         <>
                           <span className="text-[#C6D4DB]">
                             Day {activeScript.dayNumber}/{activeScript.seriesTotal}
                           </span>
-                          <span aria-hidden="true" className="text-[#2C404C]">
-                            ·
-                          </span>
+                          <span aria-hidden="true" className="text-[#2C404C]">·</span>
                         </>
                       )}
-                      <label className="inline-flex items-center gap-1.5">
+                      <label className="inline-flex items-center gap-1">
                         <span className="sr-only">Production stage</span>
                         <select
                           aria-label="Production stage"
@@ -2500,15 +3325,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           ))}
                         </select>
                       </label>
-                      <span aria-hidden="true" className="text-[#2C404C]">
-                        ·
-                      </span>
+                      <span aria-hidden="true" className="text-[#2C404C]">·</span>
                       <span>
-                        {wordCount} words · ~{estSeconds}s
+                        {wordCount}w · ~{estSeconds}s
                       </span>
-                      <span aria-hidden="true" className="text-[#2C404C]">
-                        ·
-                      </span>
+                      <span aria-hidden="true" className="text-[#2C404C]">·</span>
                       <span
                         className={
                           pacing.status === 'on-target'
@@ -2520,16 +3341,34 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       >
                         {pacing.label}
                       </span>
+                      {typeof activeScript.qualityAudit?.finalScore === 'number' && (
+                        <>
+                          <span aria-hidden="true" className="text-[#2C404C]">·</span>
+                          <span
+                            data-testid="script-quality-audit-badge"
+                            title={
+                              activeScript.qualityAudit.revised
+                                ? `Critic Gate auto-revised script (${activeScript.qualityAudit.initialScore ?? activeScript.qualityAudit.finalScore} → ${activeScript.qualityAudit.finalScore}/100)`
+                                : `Critic Gate score: ${activeScript.qualityAudit.finalScore}/100`
+                            }
+                            className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded border border-[#34D399]/35 bg-[#0C1F19] text-[#6EE7B7] whitespace-nowrap"
+                          >
+                            Critic {activeScript.qualityAudit.finalScore}/100
+                          </span>
+                        </>
+                      )}
                       {formatReferenceBlueprintBadge(activeScript) && (
                         <>
-                          <span aria-hidden="true" className="text-[#2C404C]">
-                            ·
-                          </span>
+                          <span aria-hidden="true" className="text-[#2C404C]">·</span>
                           <button
                             type="button"
                             data-testid="desktop-reference-blueprint-link"
                             onClick={() => {
-                              setIsInspectorOpen(true);
+                              if (isMobileViewport) {
+                                setMobileInspectorSheetOpen(true);
+                              } else {
+                                setIsInspectorOpen(true);
+                              }
                               setDesktopInspectorTab('brief');
                             }}
                             className="text-[11px] font-sans text-[#F28C28] hover:text-[#FFB162] hover:underline cursor-pointer"
@@ -2542,812 +3381,118 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                   </div>
                 </div>
 
-                {/* Row 2: Library Toggle + Segmented View Switch + Primary Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/[0.06] min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 min-w-0 w-full md:w-auto">
-                    {!isEditorFullscreen && (
-                      <button
-                        type="button"
-                        data-testid="studio-toggle-library-btn"
-                        aria-pressed={!isLibraryCollapsed}
-                        title={isLibraryCollapsed ? 'Show Script Library' : 'Hide Script Library'}
-                        onClick={() => setIsLibraryCollapsed((prev) => !prev)}
-                        className={`hidden md:inline-flex items-center gap-1.5 h-7 px-2 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
-                          isLibraryCollapsed
-                            ? 'text-[#7DE3ED] bg-[#10242A] border-[#2BB3C0]/45 hover:border-[#2BB3C0]'
-                            : 'text-[#B3C4CD] bg-[#111B21] hover:bg-[#17242C] border-white/[0.1] hover:border-white/[0.2]'
-                        }`}
-                      >
-                        <PanelLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{isLibraryCollapsed ? 'Library' : 'Hide Library'}</span>
-                      </button>
-                    )}
-
-                    <div
-                      role="tablist"
-                      aria-label="Script canvas view"
-                      className="flex flex-wrap items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-0.5 gap-0.5 w-full sm:w-auto"
-                    >
-                      {(
-                        [
-                          {
-                            id: 'spoken',
-                            label: 'Spoken Script',
-                            title: 'Spoken Script',
-                          },
-                          {
-                            id: 'two_column',
-                            label: 'Shoot Sheet (2-Col)',
-                            title: 'Shoot Sheet (2-Col)',
-                          },
-                          {
-                            id: 'teleprompter',
-                            label: 'Teleprompter',
-                            title: 'Clean Read / Teleprompter',
-                          },
-                          {
-                            id: 'rough_cut',
-                            label: 'Rough Cut',
-                            title: 'Rough Cut & Voice Studio',
-                          },
-                        ] as const
-                      ).map((modeOption) => {
-                        const isActive = desktopCanvasMode === modeOption.id;
-                        return (
-                          <button
-                            key={modeOption.id}
-                            type="button"
-                            role="tab"
-                            title={modeOption.title}
-                            aria-label={modeOption.title}
-                            aria-selected={isActive}
-                            data-testid={`desktop-view-tab-${modeOption.id}`}
-                            onClick={() => setDesktopCanvasMode(modeOption.id)}
-                            className={`flex-1 sm:flex-none min-h-[40px] md:min-h-0 px-2.5 py-1 text-[11px] rounded-md cursor-pointer whitespace-nowrap ${
-                              isActive
-                                ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
-                                : 'text-[#8CA0AB] hover:text-[#F1F5F6] font-medium'
-                            }`}
-                          >
-                            {modeOption.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                {/* Row 2: Strictly ONE Horizontal Row — 3 Short Mode Tabs (Write | Shoot | Teleprompter) + 2 Compact Menus (✦ AI, ···) */}
+                <div className="flex items-center justify-between gap-1.5 sm:gap-2 pt-2 border-t border-white/[0.06] min-w-0">
+                  <div
+                    role="tablist"
+                    aria-label="Script canvas view"
+                    data-testid="studio-mode-tablist"
+                    className="flex flex-nowrap items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-0.5 gap-0.5 min-w-0 flex-1 sm:flex-none"
+                  >
+                    {SCRIPT_STUDIO_CANVAS_TABS.map((modeOption) => {
+                      const isActive = desktopCanvasMode === modeOption.id;
+                      return (
+                        <button
+                          key={modeOption.id}
+                          type="button"
+                          role="tab"
+                          title={modeOption.title}
+                          aria-label={modeOption.title}
+                          aria-selected={isActive}
+                          data-testid={`desktop-view-tab-${modeOption.id}`}
+                          onClick={() => setDesktopCanvasMode(modeOption.id)}
+                          className={`flex-1 sm:flex-none min-h-[40px] md:min-h-[32px] px-2 sm:px-3 py-1 text-[11px] sm:text-xs rounded-md cursor-pointer whitespace-nowrap transition-colors ${
+                            isActive
+                              ? 'bg-[#E89D3C] text-[#070B0E] font-semibold'
+                              : 'text-[#8CA0AB] hover:text-[#F1F5F6] font-medium'
+                          }`}
+                        >
+                          {modeOption.label}
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                    {typeof activeScript.qualityAudit?.finalScore === 'number' && (
-                      <span
-                        data-testid="script-quality-audit-badge"
-                        title={
-                          activeScript.qualityAudit.revised
-                            ? `Critic Gate auto-revised script (${activeScript.qualityAudit.initialScore ?? activeScript.qualityAudit.finalScore} → ${activeScript.qualityAudit.finalScore}/100)`
-                            : `Critic Gate score: ${activeScript.qualityAudit.finalScore}/100`
-                        }
-                        className="inline-flex items-center gap-1 h-7 px-2 text-[11px] font-mono tabular-nums rounded-md border border-[#34D399]/35 bg-[#0C1F19] text-[#6EE7B7] whitespace-nowrap"
-                      >
-                        Critic {activeScript.qualityAudit.finalScore}/100
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      data-testid="desktop-playbook-btn"
-                      title="Open AI Playbook — Learned Rules & Golden Exemplars"
-                      onClick={() => {
-                        setPlaybookInitialTab('rules');
-                        setIsPlaybookOpen(true);
-                        void refreshPlaybook();
-                      }}
-                      className="inline-flex items-center gap-1 min-h-[40px] md:min-h-[28px] md:h-7 px-2.5 md:px-2 text-[11px] font-semibold text-[#F8C27A] bg-[#16140F] hover:bg-[#221D13] border border-[#E89D3C]/45 hover:border-[#E89D3C] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      <Sparkles className="w-3 h-3 text-[#E89D3C] shrink-0" aria-hidden="true" />
-                      <span>Playbook ({playbookBadgeCount})</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="desktop-pin-golden-btn"
-                      disabled={isPinningGolden}
-                      aria-pressed={isActiveScriptGolden}
-                      title={
-                        isActiveScriptGolden
-                          ? 'Pinned as Golden Example in your AI Playbook'
-                          : 'Pin this script as a Golden Example so AI matches its cadence'
-                      }
-                      onClick={() => void handleTogglePinGoldenExemplar(activeScript)}
-                      className={`inline-flex items-center gap-1 min-h-[40px] md:min-h-[28px] md:h-7 px-2.5 md:px-2 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60 ${
-                        isActiveScriptGolden
-                          ? 'bg-[#E89D3C]/20 text-[#F8C27A] border-[#E89D3C]/60'
-                          : 'text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border-white/[0.1] hover:border-[#E89D3C]/60'
-                      }`}
-                    >
-                      <Bookmark
-                        className={`w-3 h-3 shrink-0 ${
-                          isActiveScriptGolden ? 'text-[#E89D3C] fill-[#E89D3C]' : 'text-[#E89D3C]'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span>{isActiveScriptGolden ? 'Golden Example' : 'Pin Golden'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="studio-toggle-inspector-btn"
-                      aria-pressed={isInspectorOpen}
-                      title={isInspectorOpen ? 'Hide Inspector' : 'Show Inspector'}
-                      onClick={() => setIsInspectorOpen((prev) => !prev)}
-                      className={`hidden md:inline-flex items-center gap-1.5 h-7 px-2.5 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap cursor-pointer ${
-                        isInspectorOpen
-                          ? 'text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border-white/[0.12] hover:border-white/[0.22]'
-                          : 'text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] border-[#2BB3C0] font-semibold'
-                      }`}
-                    >
-                      <PanelRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>{isInspectorOpen ? 'Hide Inspector' : 'Show Inspector'}</span>
-                    </button>
-                    {activeScript.creativeBrief && (
+                  {/* Consolidated Secondary Tools: ✦ AI + ··· More */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {/* ✦ AI Menu */}
+                    <div ref={aiEnhanceMenuRef} className="relative">
                       <button
                         type="button"
-                        data-testid="desktop-edit-brief-regenerate-btn"
-                        title="Edit Brief & Regenerate"
-                        aria-label="Edit Brief & Regenerate"
-                        onClick={() =>
-                          setStudioBriefModalState({
-                            isOpen: true,
-                            mode: activeScript.creativeBrief!.mode || 'from_scratch',
-                            editingScript: activeScript,
-                          })
-                        }
-                        className="hidden md:inline-flex items-center gap-1 h-7 px-2 text-[11px] font-semibold text-[#7DE3ED] bg-[#10242A] hover:bg-[#153139] border border-[#2BB3C0]/45 hover:border-[#2BB3C0] rounded-md transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        <RefreshCw className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>Edit Brief</span>
-                      </button>
-                    )}
-
-                    {onOpenStoryboardForScript && (
-                      <button
-                        type="button"
-                        data-testid="desktop-storyboard-btn"
-                        title="Open in Storyboard"
-                        onClick={() => onOpenStoryboardForScript(activeScript)}
-                        className="inline-flex items-center gap-1 min-h-[40px] md:min-h-0 md:h-7 px-2.5 md:px-2 text-[11px] font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border border-white/[0.1] hover:border-[#F28C28]/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
-                      >
-                        <Clapperboard className="w-3 h-3 text-[#F28C28] shrink-0" aria-hidden="true" />
-                        <span>Storyboard</span>
-                      </button>
-                    )}
-
-                    {/* Export Popover */}
-                    <div ref={desktopExportMenuRef} className="relative">
-                      <button
-                        type="button"
-                        data-testid="studio-export-menu-btn"
+                        data-testid="studio-ai-enhance-btn"
                         aria-haspopup="menu"
-                        aria-expanded={desktopExportMenuOpen}
-                        disabled={Boolean(exportingFormat)}
+                        aria-expanded={aiEnhanceMenuOpen || mobileAiSheetOpen}
                         onClick={() => {
-                          setAiEnhanceMenuOpen(false);
                           setMoreMenuOpen(false);
-                          setDesktopExportMenuOpen((prev) => !prev);
+                          setNewScriptMenuOpen(false);
+                          if (isMobileViewport) {
+                            setMobileAiSheetOpen(true);
+                          } else {
+                            setAiEnhanceMenuOpen((prev) => !prev);
+                          }
                         }}
-                        className="inline-flex items-center gap-1 min-h-[40px] md:min-h-0 md:h-7 px-2.5 text-[11px] font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border border-white/[0.1] hover:border-[#2BB3C0]/60 rounded-md transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
+                        className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-0 px-2.5 text-xs font-semibold text-[#F8C27A] bg-[#16140F] hover:bg-[#221D13] border border-[#E89D3C]/45 hover:border-[#E89D3C] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                       >
-                        {exportingFormat ? (
-                          <>
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                            <span>.{exportingFormat}</span>
-                          </>
-                        ) : exportFeedback ? (
-                          <>
-                            <Check className="w-3 h-3 text-[#34D399]" />
-                            <span>{exportFeedback}</span>
-                          </>
-                        ) : copiedMarkdown ? (
-                          <>
-                            <Check className="w-3 h-3 text-[#34D399]" />
-                            <span>Copied MD</span>
-                          </>
+                        {isPolishingScript ||
+                        isRunningRhythmPass ||
+                        isRepurposingToCarousel ||
+                        isMultiplyingCampaign ? (
+                          <Loader2
+                            className="w-3.5 h-3.5 animate-spin text-[#E89D3C]"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <>
-                            <Download className="w-3 h-3 text-[#2BB3C0]" />
-                            <span>Export</span>
-                            <ChevronDown
-                              className={`w-3 h-3 text-[#8CA0AB] transition-transform ${
-                                desktopExportMenuOpen ? 'rotate-180' : ''
-                              }`}
-                            />
-                          </>
+                          <Sparkles className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
                         )}
+                        <span>AI</span>
                       </button>
 
-                      {desktopExportMenuOpen && (
+                      {aiEnhanceMenuOpen && (
                         <div
                           role="menu"
-                          data-testid="studio-export-menu"
-                          aria-label="Export and sync options"
-                          className={`absolute right-0 mt-2 w-72 bg-[#0D1418] border border-white/[0.12] rounded-xl shadow-2xl p-1.5 ${LAYER_CLASS.DROPDOWN_POPOVER}`}
+                          data-testid="studio-ai-enhance-menu"
+                          aria-label="AI script actions"
+                          className={`hidden md:block absolute right-0 mt-2 w-72 max-h-[75vh] overflow-y-auto bg-[#0D1418] border border-white/[0.12] rounded-xl shadow-2xl p-1.5 ${LAYER_CLASS.DROPDOWN_POPOVER}`}
                         >
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setDesktopExportMenuOpen(false);
-                              void handleCopyMarkdown();
-                            }}
-                            className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
-                          >
-                            <Copy className="w-4 h-4 text-[#2BB3C0] shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-xs font-semibold text-[#F1F5F6]">
-                                Copy Markdown
-                              </div>
-                              <div className="text-[11px] text-[#7D939E]">
-                                Full script &amp; shot timeline to clipboard
-                              </div>
-                            </div>
-                          </button>
-
-                          <div className="my-1.5 border-t border-white/[0.08]" />
-                          <div className="px-2.5 pt-0.5 pb-1 text-[10px] font-mono uppercase tracking-wider text-[#6D828D]">
-                            Download Script
-                          </div>
-
-                          <div className="grid grid-cols-3 gap-1 px-1 pb-1">
-                            {(['txt', 'pdf', 'docx'] as const).map((fmt) => (
-                              <button
-                                key={fmt}
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setDesktopExportMenuOpen(false);
-                                  void handleDownloadExport(fmt);
-                                }}
-                                className="px-2 py-1.5 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
-                              >
-                                .{fmt}
-                              </button>
-                            ))}
-                          </div>
-
-                          <div className="px-2.5 pt-1 pb-1 text-[10px] font-mono uppercase tracking-wider text-[#6D828D]">
-                            Timeline &amp; Captions
-                          </div>
-                          <div
-                            className={
-                              supportsFcpxmlExport(editingSoftware)
-                                ? 'grid grid-cols-3 gap-1 px-1 pb-1'
-                                : 'grid grid-cols-2 gap-1 px-1 pb-1'
-                            }
-                          >
-                            {supportsFcpxmlExport(editingSoftware) && (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setDesktopExportMenuOpen(false);
-                                  void handleDownloadExport('fcpxml');
-                                }}
-                                className="px-2 py-1.5 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
-                              >
-                                .fcpxml
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setDesktopExportMenuOpen(false);
-                                void handleDownloadExport('edl');
-                              }}
-                              className="px-2 py-1.5 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
-                            >
-                              .edl
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setDesktopExportMenuOpen(false);
-                                void handleDownloadExport('srt');
-                              }}
-                              className="px-2 py-1.5 text-center text-xs font-medium text-[#E2EBEE] bg-white/[0.04] hover:bg-white/[0.1] rounded-md cursor-pointer"
-                            >
-                              .srt
-                            </button>
-                          </div>
-
-                          <div className="my-1.5 border-t border-white/[0.08]" />
-                          <div className="px-2.5 pt-0.5 pb-1 text-[10px] font-mono uppercase tracking-wider text-[#6D828D]">
-                            Google Docs
-                          </div>
-
-                          {activeScript.googleDocId &&
-                            activeScript.googleDocSyncMode === 'dedicated' &&
-                            onManualSyncScriptDoc && (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={activeDocSyncStatus === 'syncing'}
-                                onClick={() => {
-                                  setDesktopExportMenuOpen(false);
-                                  onManualSyncScriptDoc(activeScript.id);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                <RefreshCw className="w-4 h-4 text-[#2BB3C0] shrink-0" />
-                                <div className="text-xs font-semibold text-[#F1F5F6]">
-                                  Sync Google Doc Now
-                                </div>
-                              </button>
-                            )}
-
-                          {activeScript.googleDocId &&
-                            activeScript.googleDocSyncMode === 'dedicated' &&
-                            onToggleScriptAutoDocSync && (
-                              <label className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-[#A2B3BC] cursor-pointer rounded-lg hover:bg-white/[0.04]">
-                                <span>Auto-sync edits</span>
-                                <input
-                                  type="checkbox"
-                                  checked={activeScript.autoDocSync !== false}
-                                  onChange={(e) =>
-                                    onToggleScriptAutoDocSync(activeScript.id, e.target.checked)
-                                  }
-                                  className="accent-[#F28C28] rounded cursor-pointer"
-                                />
-                              </label>
-                            )}
-
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setDesktopExportMenuOpen(false);
-                              onOpenGoogleDocsExport(activeScript.id);
-                            }}
-                            className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
-                          >
-                            <ExternalLink className="w-4 h-4 text-[#34D399] shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-xs font-semibold text-[#F1F5F6]">
-                                {activeScript.googleDocId
-                                  ? 'Manage Google Doc Link'
-                                  : 'Google Doc Sync / Link'}
-                              </div>
-                              <div className="text-[11px] text-[#7D939E]">
-                                Create or append in Google Docs
-                              </div>
-                            </div>
-                          </button>
+                          {renderAiActionsContent(false)}
                         </div>
                       )}
                     </div>
 
-                    {/* AI Enhance Popover */}
-                    {(() => {
-                      const launchStoriesChip = buildScriptNextMoveChips(activeScript).find(
-                        (c) => c.actionKind === 'draft-launch-stories'
-                      );
-                      return (
-                        <div ref={aiEnhanceMenuRef} className="relative">
-                          <button
-                            type="button"
-                            data-testid="studio-ai-enhance-btn"
-                            aria-haspopup="menu"
-                            aria-expanded={aiEnhanceMenuOpen}
-                            onClick={() => {
-                              setDesktopExportMenuOpen(false);
-                              setMoreMenuOpen(false);
-                              setAiEnhanceMenuOpen((prev) => !prev);
-                            }}
-                            className="inline-flex items-center gap-1 min-h-[40px] md:min-h-0 md:h-7 px-2.5 md:px-2 text-[11px] font-medium text-[#E2EBEE] bg-[#111B21] hover:bg-[#17242C] border border-white/[0.1] hover:border-[#2BB3C0]/60 rounded-md transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            {isPolishingScript ||
-                            isRunningRhythmPass ||
-                            isRepurposingToCarousel ||
-                            isMultiplyingCampaign ? (
-                              <Loader2
-                                className="w-3 h-3 animate-spin text-[#2BB3C0]"
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <Sparkles
-                                className="w-3 h-3 text-[#F28C28]"
-                                aria-hidden="true"
-                              />
-                            )}
-                            <span>AI Enhance</span>
-                            <ChevronDown
-                              className={`w-3 h-3 text-[#8CA0AB] transition-transform ${
-                                aiEnhanceMenuOpen ? 'rotate-180' : ''
-                              }`}
-                              aria-hidden="true"
-                            />
-                          </button>
+                    {/* ··· More Menu */}
+                    <div ref={moreMenuRef} className="relative">
+                      <button
+                        type="button"
+                        data-testid="studio-more-menu-btn"
+                        aria-haspopup="menu"
+                        aria-expanded={moreMenuOpen || mobileMoreSheetOpen}
+                        aria-label="More script actions"
+                        title="More actions"
+                        onClick={() => {
+                          setAiEnhanceMenuOpen(false);
+                          setNewScriptMenuOpen(false);
+                          if (isMobileViewport) {
+                            setMobileMoreSheetOpen(true);
+                          } else {
+                            setMoreMenuOpen((prev) => !prev);
+                          }
+                        }}
+                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[32px] md:min-w-[34px] text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#111B21] hover:bg-[#17242C] border border-white/[0.1] hover:border-white/[0.2] rounded-lg transition-colors cursor-pointer"
+                      >
+                        <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                      </button>
 
-                          {aiEnhanceMenuOpen && (
-                            <div
-                              role="menu"
-                              data-testid="studio-ai-enhance-menu"
-                              aria-label="AI Enhance script actions"
-                              className={`absolute right-0 mt-2 w-64 bg-[#0D1418] border border-white/[0.12] rounded-xl shadow-2xl p-1.5 ${LAYER_CLASS.DROPDOWN_POPOVER}`}
-                            >
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={isPolishingScript}
-                                onClick={() => {
-                                  setAiEnhanceMenuOpen(false);
-                                  void handleRunDirectorPolish();
-                                }}
-                                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                <Wand2 className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" />
-                                <div className="min-w-0">
-                                  <div className="text-xs font-semibold text-[#F1F5F6]">
-                                    {isPolishingScript ? 'Polishing Script...' : 'Director Polish'}
-                                  </div>
-                                  <div className="text-[11px] text-[#7D939E]">
-                                    2nd-pass hook &amp; cadence quality gate
-                                  </div>
-                                </div>
-                              </button>
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={isRunningRhythmPass}
-                                onClick={() => {
-                                  setAiEnhanceMenuOpen(false);
-                                  void handleRunRhythmAndLiveness();
-                                }}
-                                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                <Activity className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
-                                <div className="min-w-0">
-                                  <div className="text-xs font-semibold text-[#F1F5F6]">
-                                    {isRunningRhythmPass
-                                      ? 'Adding Rhythm...'
-                                      : 'Add Rhythm & Liveness'}
-                                  </div>
-                                  <div className="text-[11px] text-[#7D939E]">
-                                    Natural spoken cadence &amp; punch-in sync
-                                  </div>
-                                </div>
-                              </button>
-
-                              {preRhythmSnapshot && preRhythmSnapshot.id === activeScript.id && (
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setAiEnhanceMenuOpen(false);
-                                    handleUndoRhythmPass();
-                                  }}
-                                  className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
-                                >
-                                  <Undo2 className="w-3.5 h-3.5 text-[#FBBF24] shrink-0" />
-                                  <div className="text-xs font-semibold text-[#FDE68A]">
-                                    Undo Rhythm Pass
-                                  </div>
-                                </button>
-                              )}
-
-                              {onReviseScript && (
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setAiEnhanceMenuOpen(false);
-                                    setShowRedoPanel((prev) => !prev);
-                                  }}
-                                  className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
-                                >
-                                  <RefreshCw className="w-3.5 h-3.5 text-[#A2B3BC] shrink-0" />
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-semibold text-[#F1F5F6]">
-                                      Redo / Adjust
-                                    </div>
-                                    <div className="text-[11px] text-[#7D939E]">
-                                      Change angle, length, or script style
-                                    </div>
-                                  </div>
-                                </button>
-                              )}
-
-                              <div className="my-1.5 border-t border-white/[0.08]" />
-
-                              {onRepurposeToCarousel && (
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  disabled={isRepurposingToCarousel}
-                                  onClick={() => {
-                                    setAiEnhanceMenuOpen(false);
-                                    void onRepurposeToCarousel(activeScript);
-                                  }}
-                                  className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
-                                >
-                                  <Columns3 className="w-3.5 h-3.5 text-[#7DE3ED] shrink-0" />
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-semibold text-[#F1F5F6]">
-                                      {isRepurposingToCarousel
-                                        ? 'Building Carousel...'
-                                        : 'Turn Into Carousel'}
-                                    </div>
-                                    <div className="text-[11px] text-[#7D939E]">
-                                      Open {defaultCarouselSlideCount}-slide deck in Carousels
-                                    </div>
-                                  </div>
-                                </button>
-                              )}
-
-                              {launchStoriesChip && onTriggerScriptNextMoveChip && (
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => {
-                                    setAiEnhanceMenuOpen(false);
-                                    onTriggerScriptNextMoveChip(launchStoriesChip, activeScript);
-                                  }}
-                                  className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer"
-                                >
-                                  <Layers className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-semibold text-[#F1F5F6]">
-                                      Draft 3 Launch Stories
-                                    </div>
-                                    <div className="text-[11px] text-[#7D939E]">
-                                      Teaser Story frames + sticker prompts
-                                    </div>
-                                  </div>
-                                </button>
-                              )}
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={isMultiplyingCampaign}
-                                onClick={() => {
-                                  setAiEnhanceMenuOpen(false);
-                                  void handleMultiplyCampaign();
-                                }}
-                                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left rounded-lg hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                <Sparkles className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
-                                <div className="min-w-0">
-                                  <div className="text-xs font-semibold text-[#F1F5F6]">
-                                    {isMultiplyingCampaign ? 'Multiplying...' : 'Multiply Campaign'}
-                                  </div>
-                                  <div className="text-[11px] text-[#7D939E]">
-                                    Trial hooks + carousel + story pack
-                                  </div>
-                                </div>
-                              </button>
-                            </div>
-                          )}
+                      {moreMenuOpen && (
+                        <div
+                          role="menu"
+                          data-testid="studio-more-menu"
+                          aria-label="More script actions"
+                          className={`hidden md:block absolute right-0 mt-2 w-64 max-h-[75vh] overflow-y-auto bg-[#0D1418] border border-white/[0.12] rounded-xl shadow-2xl p-1.5 ${LAYER_CLASS.DROPDOWN_POPOVER}`}
+                        >
+                          {renderMoreActionsContent(false)}
                         </div>
-                      );
-                    })()}
-
-                    {/* Overflow Utilities Menu (⋯) */}
-                    {(() => {
-                      const isFavorited = isScriptFavorite(activeScript);
-                      const isArchived = isScriptArchived(activeScript);
-                      const stageNow = getScriptStage(activeScript);
-                      const isInPipeline =
-                        stageNow !== 'idea' || Boolean(addedToPipelineMap[activeScript.id]);
-                      return (
-                        <div ref={moreMenuRef} className="relative">
-                          <button
-                            type="button"
-                            data-testid="studio-more-menu-btn"
-                            aria-haspopup="menu"
-                            aria-expanded={moreMenuOpen}
-                            aria-label="More script actions"
-                            title="More actions"
-                            onClick={() => {
-                              setAiEnhanceMenuOpen(false);
-                              setDesktopExportMenuOpen(false);
-                              setMoreMenuOpen((prev) => !prev);
-                            }}
-                            className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0 md:h-7 md:w-7 text-[#A2B3BC] hover:text-[#F1F5F6] bg-[#111B21] hover:bg-[#17242C] border border-white/[0.1] hover:border-white/[0.2] rounded-md transition-colors cursor-pointer"
-                          >
-                            <MoreHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-
-                          {moreMenuOpen && (
-                            <div
-                              role="menu"
-                              data-testid="studio-more-menu"
-                              aria-label="Additional script utilities"
-                              className={`absolute right-0 mt-2 w-56 bg-[#0D1418] border border-white/[0.12] rounded-xl shadow-2xl p-1.5 space-y-0.5 ${LAYER_CLASS.DROPDOWN_POPOVER}`}
-                            >
-                              {onStartFilmingMode && (
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  data-testid="desktop-filming-mode-btn"
-                                  onClick={() => {
-                                    setMoreMenuOpen(false);
-                                    onStartFilmingMode(activeScript.id);
-                                  }}
-                                  className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-[#7DE3ED] rounded-lg hover:bg-white/[0.06] cursor-pointer"
-                                >
-                                  <Video className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" />
-                                  <span>Filming Mode</span>
-                                </button>
-                              )}
-
-                              {onAddToPipeline && (
-                                <button
-                                  type="button"
-                                  role="menuitem"
-                                  data-testid="desktop-add-to-pipeline-btn"
-                                  onClick={() => {
-                                    setMoreMenuOpen(false);
-                                    setAddedToPipelineMap((prev) => ({
-                                      ...prev,
-                                      [activeScript.id]: true,
-                                    }));
-                                    onAddToPipeline(activeScript);
-                                  }}
-                                  className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-[#E2EBEE] rounded-lg hover:bg-white/[0.06] cursor-pointer"
-                                >
-                                  <Clapperboard className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
-                                  <span>
-                                    {isInPipeline
-                                      ? `In Pipeline · ${getStageMeta(stageNow).shortLabel}`
-                                      : 'Add to Pipeline'}
-                                  </span>
-                                </button>
-                              )}
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMoreMenuOpen(false);
-                                  setDesktopCanvasMode('teleprompter');
-                                  setShowRehearsal((prev) => !prev);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-[#E2EBEE] rounded-lg hover:bg-white/[0.06] cursor-pointer"
-                              >
-                                <Clock className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" />
-                                <span>
-                                  {showRehearsal ? 'Hide Read-Through Timer' : 'Read-Through Timer'}
-                                </span>
-                              </button>
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMoreMenuOpen(false);
-                                  setIsEditorFullscreen((prev) => !prev);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-[#E2EBEE] rounded-lg hover:bg-white/[0.06] cursor-pointer"
-                              >
-                                {isEditorFullscreen ? (
-                                  <Minimize2 className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
-                                ) : (
-                                  <Maximize2 className="w-3.5 h-3.5 text-[#F28C28] shrink-0" />
-                                )}
-                                <span>
-                                  {isEditorFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mode'}
-                                </span>
-                              </button>
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                data-testid="studio-copy-share-link-btn"
-                                onClick={() => {
-                                  try {
-                                    const shareUrl = new URL(window.location.href);
-                                    shareUrl.searchParams.set('tab', 'studio');
-                                    shareUrl.searchParams.set('script', activeScript.id);
-                                    void navigator.clipboard.writeText(shareUrl.toString());
-                                    setCopiedShareLink(true);
-                                    window.setTimeout(() => setCopiedShareLink(false), 1800);
-                                  } catch {
-                                    // ignore clipboard restrictions
-                                  }
-                                  setMoreMenuOpen(false);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-[#E2EBEE] rounded-lg hover:bg-white/[0.06] cursor-pointer"
-                              >
-                                {copiedShareLink ? (
-                                  <Check className="w-3.5 h-3.5 text-[#34D399] shrink-0" />
-                                ) : (
-                                  <Link2 className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" />
-                                )}
-                                <span>
-                                  {copiedShareLink ? 'Share Link Copied' : 'Copy Share Link'}
-                                </span>
-                              </button>
-
-                              {activeScript.googleDocUrl && (
-                                <a
-                                  href={activeScript.googleDocUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  role="menuitem"
-                                  className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-[#34D399] rounded-lg hover:bg-white/[0.06]"
-                                >
-                                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                                  <span>Open Linked Google Doc</span>
-                                </a>
-                              )}
-
-                              <div className="px-1 py-1">
-                                <LinkToAgentButton
-                                  testId="script-studio-link-agent-btn-desktop"
-                                  className="w-full justify-start min-h-[34px]"
-                                  asset={{
-                                    id: activeScript.id,
-                                    type: 'script',
-                                    title: activeScript.title || 'Untitled Script',
-                                    subtitle: `${activeScript.format || activeScript.productionFormat || 'talking_head'} · ${activeScript.timeline?.length || 0} beats`,
-                                    payload: {
-                                      format:
-                                        activeScript.format || activeScript.productionFormat,
-                                      full_spoken_script:
-                                        activeScript.full_spoken_script ||
-                                        (activeScript.timeline || [])
-                                          .map((b) => b.spokenScript)
-                                          .filter(Boolean)
-                                          .join('\n\n'),
-                                      sections: activeScript.sections,
-                                      timeline: activeScript.timeline,
-                                    },
-                                  }}
-                                />
-                              </div>
-
-                              <div className="my-1 border-t border-white/[0.08]" />
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMoreMenuOpen(false);
-                                  handleFavoriteAction(activeScript, !isFavorited);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-[#E2EBEE] rounded-lg hover:bg-white/[0.06] cursor-pointer"
-                              >
-                                <Star
-                                  className={`w-3.5 h-3.5 shrink-0 ${
-                                    isFavorited
-                                      ? 'text-[#FBBF24] fill-[#FBBF24]'
-                                      : 'text-[#8CA0AB]'
-                                  }`}
-                                />
-                                <span>{isFavorited ? 'Remove Favorite' : 'Favorite Script'}</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setMoreMenuOpen(false);
-                                  handleArchiveAction(activeScript, !isArchived);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-[#E2EBEE] rounded-lg hover:bg-white/[0.06] cursor-pointer"
-                              >
-                                {isArchived ? (
-                                  <ArchiveRestore className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" />
-                                ) : (
-                                  <Archive className="w-3.5 h-3.5 text-[#8CA0AB] shrink-0" />
-                                )}
-                                <span>
-                                  {isArchived ? 'Restore from Archive' : 'Archive Script'}
-                                </span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
+                      )}
+                    </div>
                   </div>
                 </div>
               </header>
@@ -3644,54 +3789,153 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                 </section>
               )}
 
-              {/* Responsive 2-Pane Split: Flexible Center Writing Canvas + Collapsible 396px-416px Inspector (Inline on xl+, Slide-Over Drawer on < xl) */}
+              {/* Responsive 2-Pane Split: Flexible Center Writing Canvas (or Empty-Draft Starter Canvas) + Collapsible Inspector */}
               <div className="flex items-start gap-5 min-w-0">
                 <div className="flex-1 min-w-0">
-                  <ScriptStudioDesktopCanvas
-                    script={activeScript}
-                    canvasMode={desktopCanvasMode}
-                    activeFormat={activeFormat}
-                    focusedBeatId={focusedPaceBeatId}
-                    paceReport={paceReport}
-                    rewritingBeatId={rewritingBeatId}
-                    rewriteInstruction={rewriteInstruction}
-                    isRewriting={isRewriting}
-                    rewriteError={rewriteError}
-                    rhythmReviewReport={rhythmReviewReport}
-                    cameraGear={productionSettings.cameraGear}
-                    scriptTargetSeconds={scriptTargetSeconds}
-                    showRehearsal={showRehearsal}
-                    timerRunning={timerRunning}
-                    elapsedSeconds={elapsedSeconds}
-                    onToggleRehearsal={() => setShowRehearsal((prev) => !prev)}
-                    onToggleTimerRunning={() => setTimerRunning((prev) => !prev)}
-                    onResetTimer={() => {
-                      setTimerRunning(false);
-                      setElapsedMs(0);
-                    }}
-                    onBeatFieldChange={handleBeatChange}
-                    onAddBeat={handleAddBeat}
-                    onRemoveBeat={handleRemoveBeat}
-                    onTriggerQuickRewrite={(beatId, instruction) => {
-                      void handleRewriteBeat(beatId, instruction);
-                    }}
-                    onOpenCustomRewrite={(beatId) => {
-                      setRewriteError(null);
-                      setRewriteInstruction('');
-                      setRewritingBeatId((curr) => (curr === beatId ? null : beatId));
-                    }}
-                    onChangeRewriteInstruction={setRewriteInstruction}
-                    onApplyRewriteBeat={(beatId) => {
-                      void handleRewriteBeat(beatId);
-                    }}
-                    onCancelRewriteBeat={() => {
-                      setRewritingBeatId(null);
-                      setRewriteError(null);
-                    }}
-                    onFocusBeatIndex={(idx) => updateLiveWorkspaceState({ activeBeatIndex: idx })}
-                    visualKit={visualKit}
-                    onUpdateScript={onUpdateScript}
-                  />
+                  {showStarterCanvas ? (
+                    <section
+                      data-testid="script-empty-starter-canvas"
+                      aria-label="Start writing your script"
+                      className="rounded-2xl border border-white/[0.08] bg-[#0D1418] p-5 sm:p-8 space-y-5"
+                    >
+                      <div className="space-y-1.5 max-w-xl">
+                        <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#E89D3C]">
+                          Blank Draft Ready
+                        </div>
+                        <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F1F5F6]">
+                          How do you want to start this script?
+                        </h2>
+                        <p className="text-xs sm:text-sm text-[#8CA0AB] leading-relaxed">
+                          Pick a fast starting path—you can always switch between Write, Shoot, and Teleprompter anytime.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          data-testid="empty-state-guided-script-btn"
+                          onClick={() => openNewScriptAction('brief')}
+                          className="group flex items-start gap-3.5 p-4 min-h-[76px] text-left rounded-xl border border-[#E89D3C]/35 bg-[#15120B] hover:border-[#E89D3C] hover:bg-[#1B160D] transition-all cursor-pointer"
+                        >
+                          <span className="w-10 h-10 rounded-xl bg-[#E89D3C]/15 border border-[#E89D3C]/40 flex items-center justify-center shrink-0">
+                            <Sparkles className="w-5 h-5 text-[#E89D3C]" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#F8C27A] transition-colors">
+                              Build with AI Brief
+                            </div>
+                            <p className="text-xs text-[#9AB0BC]">
+                              Answer 3 quick prompts for a high-retention script tailored to your voice.
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="starter-canvas-blueprints-btn"
+                          onClick={() => openNewScriptAction('blueprints')}
+                          className="group flex items-start gap-3.5 p-4 min-h-[76px] text-left rounded-xl border border-white/[0.1] bg-[#090F13] hover:border-[#2BB3C0]/60 hover:bg-[#0E1920] transition-all cursor-pointer"
+                        >
+                          <span className="w-10 h-10 rounded-xl bg-[#2BB3C0]/15 border border-[#2BB3C0]/35 flex items-center justify-center shrink-0">
+                            <LayoutTemplate className="w-5 h-5 text-[#2BB3C0]" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#7DE3ED] transition-colors">
+                              Start from 10 Blueprints
+                            </div>
+                            <p className="text-xs text-[#9AB0BC]">
+                              Choose a proven viral structure with pre-mapped pacing and beats.
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="starter-canvas-voice-btn"
+                          onClick={() => openNewScriptAction('voice')}
+                          className="group flex items-start gap-3.5 p-4 min-h-[76px] text-left rounded-xl border border-white/[0.1] bg-[#090F13] hover:border-[#34D399]/60 hover:bg-[#0D1A17] transition-all cursor-pointer"
+                        >
+                          <span className="w-10 h-10 rounded-xl bg-[#34D399]/15 border border-[#34D399]/35 flex items-center justify-center shrink-0">
+                            <Mic className="w-5 h-5 text-[#34D399]" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-sm font-bold text-[#F1F5F6] group-hover:text-[#6EE7B7] transition-colors">
+                              Voice Brainstorm (Speak Idea)
+                            </div>
+                            <p className="text-xs text-[#9AB0BC]">
+                              Talk out your rough idea and turn it into a clean spoken script draft.
+                            </p>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="starter-canvas-blank-btn"
+                          onClick={handleStartWritingBlank}
+                          className="group flex items-start gap-3.5 p-4 min-h-[76px] text-left rounded-xl border border-white/[0.1] bg-[#090F13] hover:border-white/[0.25] hover:bg-[#111B21] transition-all cursor-pointer"
+                        >
+                          <span className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center shrink-0">
+                            <FileText className="w-5 h-5 text-[#C6D4DB]" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-sm font-bold text-[#F1F5F6]">
+                              Start Writing Blank
+                            </div>
+                            <p className="text-xs text-[#9AB0BC]">
+                              Jump straight into Beat 1 with a clean spoken-script editor.
+                            </p>
+                          </div>
+                        </button>
+                      </div>
+                    </section>
+                  ) : (
+                    <ScriptStudioDesktopCanvas
+                      script={activeScript}
+                      canvasMode={desktopCanvasMode}
+                      activeFormat={activeFormat}
+                      focusedBeatId={focusedPaceBeatId}
+                      paceReport={paceReport}
+                      rewritingBeatId={rewritingBeatId}
+                      rewriteInstruction={rewriteInstruction}
+                      isRewriting={isRewriting}
+                      rewriteError={rewriteError}
+                      rhythmReviewReport={rhythmReviewReport}
+                      cameraGear={productionSettings.cameraGear}
+                      scriptTargetSeconds={scriptTargetSeconds}
+                      showRehearsal={showRehearsal}
+                      timerRunning={timerRunning}
+                      elapsedSeconds={elapsedSeconds}
+                      onToggleRehearsal={() => setShowRehearsal((prev) => !prev)}
+                      onToggleTimerRunning={() => setTimerRunning((prev) => !prev)}
+                      onResetTimer={() => {
+                        setTimerRunning(false);
+                        setElapsedMs(0);
+                      }}
+                      onBeatFieldChange={handleBeatChange}
+                      onAddBeat={handleAddBeat}
+                      onRemoveBeat={handleRemoveBeat}
+                      onTriggerQuickRewrite={(beatId, instruction) => {
+                        void handleRewriteBeat(beatId, instruction);
+                      }}
+                      onOpenCustomRewrite={(beatId) => {
+                        setRewriteError(null);
+                        setRewriteInstruction('');
+                        setRewritingBeatId((curr) => (curr === beatId ? null : beatId));
+                      }}
+                      onChangeRewriteInstruction={setRewriteInstruction}
+                      onApplyRewriteBeat={(beatId) => {
+                        void handleRewriteBeat(beatId);
+                      }}
+                      onCancelRewriteBeat={() => {
+                        setRewritingBeatId(null);
+                        setRewriteError(null);
+                      }}
+                      onFocusBeatIndex={(idx) => updateLiveWorkspaceState({ activeBeatIndex: idx })}
+                      onOpenVideoEditor={
+                        onOpenVideoEditor ? () => onOpenVideoEditor(activeScript.id) : undefined
+                      }
+                    />
+                  )}
                 </div>
 
                 {isInspectorOpen && isXlViewport && (
@@ -4183,6 +4427,195 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
           setPendingDeleteScript(null);
         }}
       />
+      {/* Mobile Create New Script Bottom Sheet (< md) */}
+      <MobileSheet
+        open={mobileNewScriptSheetOpen}
+        onClose={() => setMobileNewScriptSheetOpen(false)}
+        title="Create New Script"
+        subtitle="Pick a fast starting path"
+        overlayId="mobile-new-script-sheet"
+        testId="mobile-new-script-sheet"
+        heightMode="auto"
+      >
+        {renderNewScriptOptions()}
+      </MobileSheet>
+
+      {/* Mobile ✦ AI Actions Bottom Sheet (< md) */}
+      <MobileSheet
+        open={mobileAiSheetOpen && Boolean(activeScript)}
+        onClose={() => setMobileAiSheetOpen(false)}
+        title="AI Studio Tools"
+        subtitle={activeScript?.title || 'Brief, Blueprints, Playbook & Polish'}
+        overlayId="mobile-ai-actions-sheet"
+        testId="mobile-ai-actions-sheet"
+        heightMode="tall"
+      >
+        {renderAiActionsContent(true)}
+      </MobileSheet>
+
+      {/* Mobile ··· More Actions Bottom Sheet (< md) */}
+      <MobileSheet
+        open={mobileMoreSheetOpen && Boolean(activeScript)}
+        onClose={() => setMobileMoreSheetOpen(false)}
+        title="More Actions"
+        subtitle={activeScript?.title || 'Video Editor, Storyboard, Inspector & Export'}
+        overlayId="mobile-more-actions-sheet"
+        testId="mobile-more-actions-sheet"
+        heightMode="tall"
+      >
+        {renderMoreActionsContent(true)}
+      </MobileSheet>
+
+      {/* 10 Proven Blueprints Picker Modal */}
+      {blueprintsModalOpen && (
+        <OverlayPortal
+          tier="MODAL_DIALOG"
+          overlayId="studio-blueprints-modal"
+          onForceClose={() => setBlueprintsModalOpen(false)}
+          lockScroll
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="10 Proven Script Blueprints"
+            data-testid="studio-blueprints-modal"
+            className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} bg-[#05080B]/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6`}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setBlueprintsModalOpen(false);
+            }}
+          >
+            <div className="w-full max-w-5xl max-h-[90dvh] bg-[#0D1418] border border-white/[0.12] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+              <div className="px-4 sm:px-6 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#E89D3C]">
+                    10 Proven Blueprints
+                  </div>
+                  <h2 className="font-display text-base sm:text-lg font-bold text-[#F1F5F6]">
+                    Choose a Viral Script Format
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close blueprints gallery"
+                  onClick={() => setBlueprintsModalOpen(false)}
+                  className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-[#8CA0AB] hover:text-white rounded-lg border border-white/[0.1] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                <ProvenBlueprintsGallery
+                  compactHeader
+                  onSelectBlueprint={handleSelectProvenBlueprint}
+                />
+              </div>
+            </div>
+          </div>
+        </OverlayPortal>
+      )}
+
+      {/* Voice Brainstorm Modal */}
+      {voiceBrainstormOpen && (
+        <OverlayPortal
+          tier="MODAL_DIALOG"
+          overlayId="studio-voice-brainstorm-modal"
+          onForceClose={() => setVoiceBrainstormOpen(false)}
+          lockScroll
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Voice Brainstorm"
+            data-testid="studio-voice-brainstorm-modal"
+            className={`fixed inset-0 ${LAYER_CLASS.MODAL_DIALOG} bg-[#05080B]/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6`}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setVoiceBrainstormOpen(false);
+            }}
+          >
+            <div className="w-full max-w-lg bg-[#0D1418] border border-white/[0.12] rounded-2xl shadow-2xl p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#34D399]">
+                    Voice Brainstorm
+                  </div>
+                  <h2 className="font-display text-lg font-bold text-[#F1F5F6]">
+                    Speak your rough idea
+                  </h2>
+                  <p className="text-xs text-[#8CA0AB] mt-0.5">
+                    Tap the mic, talk it out naturally, and we&apos;ll turn it into a ready-to-film script draft.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close voice brainstorm"
+                  onClick={() => setVoiceBrainstormOpen(false)}
+                  className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-[#8CA0AB] hover:text-white rounded-lg border border-white/[0.1] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-[#090F13] border border-white/[0.08]">
+                <VoiceDictationButton
+                  label="Speak idea"
+                  onTranscript={(text) => {
+                    setVoiceBrainstormError(null);
+                    setVoiceBrainstormText((prev) =>
+                      prev.trim() ? `${prev.trim()} ${text}` : text
+                    );
+                  }}
+                />
+                <span className="text-xs text-[#8CA0AB]">
+                  Tap to dictate — transcript appends below.
+                </span>
+              </div>
+
+              <textarea
+                rows={4}
+                data-testid="voice-brainstorm-textarea"
+                value={voiceBrainstormText}
+                onChange={(e) => {
+                  setVoiceBrainstormError(null);
+                  setVoiceBrainstormText(e.target.value);
+                }}
+                placeholder="Example: Tell founders why editing 4K reels takes too long and show a 3-step shortcut..."
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] bg-[#090F13] border border-white/[0.1] focus:border-[#34D399] rounded-xl focus:outline-none placeholder-[#556974]"
+              />
+
+              {voiceBrainstormError && (
+                <p role="alert" className="text-xs text-[#FCA5A5]">
+                  {voiceBrainstormError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setVoiceBrainstormOpen(false)}
+                  className="min-h-[44px] px-4 py-2 text-xs font-medium text-[#A2B3BC] hover:text-white rounded-xl border border-white/[0.1] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-testid="voice-brainstorm-generate-btn"
+                  disabled={isGeneratingQuick || voiceBrainstormText.trim().length < 3}
+                  onClick={() => void handleRunVoiceBrainstorm()}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 text-xs font-bold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F3AD4E] rounded-xl cursor-pointer disabled:opacity-50"
+                >
+                  {isGeneratingQuick ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>{isGeneratingQuick ? 'Drafting Script...' : 'Generate Script Draft'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </OverlayPortal>
+      )}
+
       <ScriptBriefInterviewModal
         isOpen={Boolean(studioBriefModalState?.isOpen)}
         mode={studioBriefModalState?.mode || 'from_scratch'}
@@ -4190,7 +4623,11 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
         referenceReel={
           studioBriefModalState?.editingScript?.creativeBrief?.referenceReel || null
         }
-        initialBrief={studioBriefModalState?.editingScript?.creativeBrief || null}
+        initialBrief={
+          studioBriefModalState?.initialBriefOverride ||
+          studioBriefModalState?.editingScript?.creativeBrief ||
+          null
+        }
         onClose={() => setStudioBriefModalState(null)}
         onScriptGenerated={(rawScript) => {
           if (onSaveBriefScript) {
