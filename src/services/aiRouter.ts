@@ -57,6 +57,9 @@ export type AiRouterTask =
   | 'sparks'
   | 'hook-battle'
   | 'hook-rank'
+  | 'structure-compile'
+  | 'slot-suggestions'
+  | 'script-critic'
   | 'daily-pulse'
   | 'text-hooks'
   | 'soundtrack'
@@ -196,6 +199,9 @@ const TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
   sparks: 1800,
   'hook-battle': 1800,
   'hook-rank': 1200,
+  'structure-compile': 2400,
+  'slot-suggestions': 1800,
+  'script-critic': 1600,
   'daily-pulse': 2000,
   'text-hooks': 1400,
   soundtrack: 1400,
@@ -253,6 +259,9 @@ const VERTEX_POWER_TASK_MAX_OUTPUT_TOKENS: Record<AiRouterTask, number> = {
   sparks: 4096,
   'hook-battle': 4096,
   'hook-rank': 1200,
+  'structure-compile': 2600,
+  'slot-suggestions': 2000,
+  'script-critic': 1800,
   'daily-pulse': 4096,
   'text-hooks': 4096,
   soundtrack: 4096,
@@ -511,10 +520,15 @@ export function resolveTaskTierAndCascade(
     };
   }
 
-  // Dedicated low-latency interactive ranking path ('hook-rank'):
-  // Always stays on Vertex AI gemini-3.8-flash (low thinking) with gemini-4-hydrogen fallback
-  // even when vertex_power is active, keeping interactive Hook Bank ranking ~1s instead of 8s+.
-  if (task === 'hook-rank') {
+  // Dedicated low-latency interactive Flash paths ('hook-rank', 'structure-compile', 'slot-suggestions', 'script-critic'):
+  // Always stay on Vertex AI gemini-3.8-flash (low thinking) with gemini-4-hydrogen fallback
+  // even when vertex_power is active, keeping interactive compilation, slot suggestions & critic passes crisp.
+  if (
+    task === 'hook-rank' ||
+    task === 'structure-compile' ||
+    task === 'slot-suggestions' ||
+    task === 'script-critic'
+  ) {
     const cascade: CascadeStep[] = [
       { model: TIER_2_CREATIVE_MODEL, thinkingLevel: 'low' },
       { model: TIER_1_HEAVY_MODEL, thinkingLevel: 'low' },

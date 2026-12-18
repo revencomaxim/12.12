@@ -31,6 +31,7 @@ import {
 } from '../utils/scriptRhythmUtils';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { ScriptRoughCutEditor } from './ScriptRoughCutEditor';
+import type { VisualKitSummary } from './visual-studio/types';
 
 interface ScriptStudioDesktopCanvasProps {
   script: ScriptBlueprint;
@@ -64,6 +65,8 @@ interface ScriptStudioDesktopCanvasProps {
   onApplyRewriteBeat: (beatId: string) => void;
   onCancelRewriteBeat: () => void;
   onFocusBeatIndex?: (index: number) => void;
+  visualKit?: VisualKitSummary | null;
+  onUpdateScript?: (script: ScriptBlueprint) => void;
 }
 
 export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps> = ({
@@ -94,6 +97,8 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
   onApplyRewriteBeat,
   onCancelRewriteBeat,
   onFocusBeatIndex,
+  visualKit = null,
+  onUpdateScript,
 }) => {
   const [openRewriteMenuBeatId, setOpenRewriteMenuBeatId] = useState<string | null>(null);
   const [copiedFullSpoken, setCopiedFullSpoken] = useState(false);
@@ -227,7 +232,11 @@ export const ScriptStudioDesktopCanvas: React.FC<ScriptStudioDesktopCanvasProps>
   if (canvasMode === 'rough_cut') {
     return (
       <div data-testid="desktop-canvas-rough-cut" className="min-w-0">
-        <ScriptRoughCutEditor script={script} />
+        <ScriptRoughCutEditor
+          script={script}
+          visualKit={visualKit}
+          onUpdateScript={onUpdateScript}
+        />
       </div>
     );
   }

@@ -7,6 +7,7 @@ import {
   SCRIPT_GENERATE_ROUTE_BUDGET_MS,
   buildScriptGenerationPrompt,
   generateBriefQuestions,
+  generateDynamicSlotSuggestions,
   generateIdeaLockedBriefSparks,
   generateScriptFromBrief,
   normalizeBriefDurationSec,
@@ -15,6 +16,17 @@ import {
   sanitizeDynamicQuestions,
   validateGeneratedScriptOutput,
 } from './scriptBriefService.ts';
+import {
+  clearStructureContractCacheForTests,
+  compileStructureContract,
+} from './structureCompilerService.ts';
+import {
+  CRITIC_PASS_THRESHOLD_SCORE,
+  computeRuntimeWordBudgetScore,
+  gradeScriptAgainstContract,
+  runCriticAndBoundedRevisionGate,
+} from './scriptCriticService.ts';
+import { compileProvenBlueprintByIdContract } from '../src/utils/provenStructureContract.ts';
 
 function buildCleanScriptFixture() {
   return {
@@ -1353,6 +1365,736 @@ test('generateIdeaLockedBriefSparks routes strictly to Vertex fast sparks (minim
     'Deterministic fallback hooks must stay locked to the user idea'
   );
 });
+
+test('compileStructureContract compiles blueprints in ~0ms, caches custom/vault compilations, clamps invariants, and falls back on timeout', async () => {
+  clearStructureContractCacheForTests();
+
+  // 1. Instant 0ms blueprint compilation
+  const bpRes = await compileStructureContract({
+    sourceType: 'blueprint',
+    blueprintId: 'i-tried-x-so-you-dont-have-to',
+  });
+  assert.equal(bpRes.usedFallback, false);
+  assert.equal(bpRes.structureContract.structureArchetype, 'experiment_verdict');
+  assert.ok(bpRes.structureContract.requiredSlots.filter((s) => s.isHookSlot).length === 1);
+
+  // 2. AI compilation with deliberately noisy/over-flagged hook slots -> invariants clamp <=1 hook slot & deduplicate
+  let aiCallCount = 0;
+  const customInput = {
+    userId: 'u1',
+    profileId: 'p1',
+    sourceType: 'custom_reference' as const,
+    customStructureText: 'Hook: Why I threw away my gimbal. Test: 7 days handheld. Result: 3x cleaner pacing.',
+  };
+
+  const firstCustom = await compileStructureContract(customInput, {
+    buildBrainContextFn: async () => buildMockBrainContext({ primaryNiche: 'Filmmaking' }),
+    callStructuredAiFn: async () => {
+      aiCallCount += 1;
+      return {
+        structureName: 'Handheld 7-Day Test',
+        structureArchetype: 'experiment_verdict',
+        premiseRule: 'Must test a concrete gear constraint with measurable output.',
+        premisePromptQuestion: 'What exact filming constraint did you test?',
+        premisePlaceholder: 'Shooting handheld-only for 7 days',
+        beat1HookRule: 'Open on the bold gear rejection + timeframe.',
+        requiredSlots: [
+          {
+            slotId: 'opening_constraint',
+            label: 'The Gear Constraint',
+            question: 'What exact gear did you drop and for how long?',
+            placeholder: 'Dropped my gimbal for 7 days',
+            powersBeats: [1, 2],
+            isHookSlot: true,
+            required: true,
+            structuralRule: 'Must state object + duration',
+          },
+          {
+            slotId: 'opening_constraint', // duplicate slotId must be deduplicated
+            label: 'Duplicate Slot',
+            question: 'Duplicate?',
+            placeholder: 'Dup',
+            powersBeats: [1],
+            isHookSlot: true,
+            required: true,
+            structuralRule: 'Dup',
+          },
+          {
+            slotId: 'real_verdict',
+            label: 'Honest Result',
+            question: 'Did handheld win or hurt retention?',
+            placeholder: 'Faster setup, 2 shaky takes cut',
+            powersBeats: [3, 99], // out-of-range beat clamped cleanly
+            isHookSlot: true, // second isHookSlot must be clamped false
+            required: true,
+            structuralRule: 'Honest trade-off',
+          },
+        ],
+        beatPlan: [
+          {
+            index: 1,
+            label: 'Constraint Hook',
+            timeRange: '0–4s',
+            structuralJob: 'Name discarded gear + timeframe',
+            transitionToNext: 'Explain test rules',
+            targetWordShare: 0.25,
+            forbiddenDrift: 'No generic intro',
+          },
+          {
+            index: 2,
+            label: 'Mid-Test Friction',
+            timeRange: '4–18s',
+            structuralJob: 'Show one shot that struggled',
+            transitionToNext: 'Lead to final numbers',
+            targetWordShare: 0.45,
+            forbiddenDrift: 'No gear specs list',
+          },
+          {
+            index: 3,
+            label: 'Final Verdict',
+            timeRange: '18–35s',
+            structuralJob: 'Deliver honest recommendation',
+            transitionToNext: 'End cleanly',
+            targetWordShare: 0.3,
+            forbiddenDrift: 'No empty hype',
+          },
+        ],
+      };
+    },
+  });
+
+  assert.equal(aiCallCount, 1);
+  assert.equal(firstCustom.cached, false);
+  assert.equal(firstCustom.usedFallback, false);
+  assert.equal(firstCustom.structureContract.requiredSlots.length, 2);
+  assert.equal(
+    firstCustom.structureContract.requiredSlots.filter((s) => s.isHookSlot).length,
+    1
+  );
+  assert.ok(
+    firstCustom.structureContract.requiredSlots
+      .flatMap((s) => s.powersBeats)
+      .every((b) => b >= 1 && b <= 3)
+  );
+
+  // 3. Repeat call hits LRU cache (0 AI calls)
+  const cachedRes = await compileStructureContract(customInput, {
+    callStructuredAiFn: async () => {
+      aiCallCount += 1;
+      return {};
+    },
+  });
+  assert.equal(cachedRes.cached, true);
+  assert.equal(aiCallCount, 1);
+
+  // 4. Timeout falls back deterministically without throwing
+  const vaultFallback = await compileStructureContract(
+    {
+      sourceType: 'vault_reel',
+      referenceReel: {
+        shortcode: 'VAULT99',
+        title: 'Cold Open Mistake Breakdown',
+        caption: 'Stop ruining pour-over extraction before bloom.',
+      },
+    },
+    {
+      buildBrainContextFn: async () => buildMockBrainContext({ primaryNiche: 'Coffee' }),
+      callStructuredAiFn: async () => {
+        throw new Error('Compile timeout');
+      },
+    }
+  );
+  assert.equal(vaultFallback.usedFallback, true);
+  assert.ok(vaultFallback.structureContract.requiredSlots.length >= 2);
+  assert.ok(vaultFallback.structureContract.beatPlan.length >= 3);
+});
+
+test('generateBriefQuestions & generateDynamicSlotSuggestions enforce StructureContract premiseRule, omit duplicate additionalQuestions, and inject Hand 4B rules', async () => {
+  const contract = compileProvenBlueprintByIdContract('i-tried-x-so-you-dont-have-to')!;
+  let questionsPrompt = '';
+
+  const qRes = await generateBriefQuestions(
+    {
+      userId: 'u1',
+      profileId: 'p1',
+      mode: 'adapt_reference',
+      referenceReel: { shortcode: 'REF1', caption: '7-day lens challenge' },
+      structureContract: contract,
+    },
+    {
+      buildBrainContextFn: async () => buildMockBrainContext({ primaryNiche: 'Filmmaking' }),
+      callStructuredAiFn: async (args) => {
+        questionsPrompt = args.prompt;
+        return {
+          questions: [
+            {
+              id: 'subject',
+              label: 'Video Idea',
+              prompt: contract.premisePromptQuestion,
+              required: true,
+              selectionMode: 'text_with_chips',
+              quickOptions: [
+                'I filmed 7 days only on an iPhone Ultra-Wide lens',
+                'Editing every reel with zero background music for 10 days',
+              ],
+            },
+          ],
+          additionalQuestions: [
+            {
+              id: 'dup_beat_1',
+              label: 'Beat 1 Duplicate',
+              question: 'Should be suppressed!',
+              whyNeeded: 'Suppressed when StructureContract active',
+              targetBeatIndex: 1,
+              targetBeatLabel: 'Commitment Hook',
+              quickOptions: [],
+            },
+          ],
+        };
+      },
+    }
+  );
+
+  assert.ok(questionsPrompt.includes(contract.premiseRule));
+  assert.equal(qRes.additionalQuestions?.length ?? 0, 0);
+  assert.equal(qRes.dynamicQuestions?.length ?? 0, 0);
+  assert.equal(qRes.structureContract?.structureArchetype, 'experiment_verdict');
+
+  let slotPrompt = '';
+  const slotRes = await generateDynamicSlotSuggestions(
+    {
+      userId: 'u1',
+      profileId: 'p1',
+      idea: 'Shooting 14 client reels using a $90 vintage 35mm lens',
+      targetLength: 35,
+      deliveryFormat: 'Talking Head + B-Roll',
+      videoGoal: 'Attract / Reach',
+      structureContract: contract,
+      excludeBySlot: {
+        experiment_commitment: ['Old excluded suggestion'],
+      },
+    },
+    {
+      buildBrainContextFn: async () => buildMockBrainContext({ primaryNiche: 'Filmmaking' }),
+      listVerifiedPerformanceRulesFn: async () => [
+        {
+          id: 'rule-1',
+          user_id: 'u1',
+          profile_id: 'p1',
+          category: 'winning_pattern',
+          fact_key: 'beat1_cost_timeframe',
+          fact_text: 'Lead Beat 1 with the dollar cost or timeframe inside the first 8 words.',
+          confidence: 0.92,
+          source_thread_id: null,
+          expires_at: null,
+          dismissed_at: null,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+      ],
+      callStructuredAiFn: async (args) => {
+        slotPrompt = args.prompt;
+        return {
+          slotSuggestions: {
+            experiment_commitment: [
+              'Old excluded suggestion',
+              'I shot 14 paid client reels on a $90 manual lens.',
+              'Two weeks, one $90 vintage lens, zero autofocus backups.',
+            ],
+            ugly_middle_dip: [
+              'Missed focus on three walking shots on day four.',
+              'Client thought the manual rig looked too slow on set.',
+            ],
+            honest_verdict: [
+              'Keep the $90 lens for studio interviews; skip it for weddings.',
+              'Clients loved the organic softness once exposure was locked.',
+            ],
+          },
+        };
+      },
+    }
+  );
+
+  assert.ok(slotPrompt.includes('Lead Beat 1 with the dollar cost or timeframe'));
+  assert.equal(slotRes.usedFallback, false);
+  assert.equal(
+    slotRes.slotSuggestions.experiment_commitment.includes('Old excluded suggestion'),
+    false
+  );
+  assert.equal(slotRes.slotSuggestions.experiment_commitment.length, 2);
+  assert.equal(slotRes.slotSuggestions.ugly_middle_dip.length, 2);
+
+  // Timeout fallback stays deterministic and populated for every slot
+  const timeoutSlotRes = await generateDynamicSlotSuggestions(
+    {
+      userId: 'u1',
+      profileId: 'p1',
+      idea: 'Dialing espresso at 93C for 7 mornings',
+      targetLength: 35,
+      deliveryFormat: 'Talking Head + B-Roll',
+      videoGoal: 'Attract / Reach',
+      structureContract: contract,
+    },
+    {
+      buildBrainContextFn: async () => buildMockBrainContext({ primaryNiche: 'Coffee' }),
+      listVerifiedPerformanceRulesFn: async () => [],
+      callStructuredAiFn: async () => {
+        throw new Error('Slot suggestions timeout');
+      },
+    }
+  );
+  assert.equal(timeoutSlotRes.usedFallback, true);
+  assert.ok(timeoutSlotRes.slotSuggestions.experiment_commitment.length >= 3);
+  assert.ok(timeoutSlotRes.slotSuggestions.honest_verdict.length >= 3);
+});
+
+test('computeRuntimeWordBudgetScore & runCriticAndBoundedRevisionGate repair Beat 1 drift and roll back regressions', async () => {
+  const contract = compileProvenBlueprintByIdContract('i-tried-x-so-you-dont-have-to')!;
+
+  // 1. ~2.4 words/sec budget check (35s -> target 84, tolerance 63..105 words -> score 15)
+  const inBudgetWords = Array.from({ length: 80 }, (_, i) => `word${i}`).join(' ');
+  const okBudget = computeRuntimeWordBudgetScore([inBudgetWords], 35);
+  assert.equal(okBudget.score, 15);
+  assert.equal(okBudget.violation, null);
+
+  const tooShortBudget = computeRuntimeWordBudgetScore(['Too short script.'], 45);
+  assert.ok(tooShortBudget.score < 15);
+  assert.equal(tooShortBudget.violation?.code, 'runtime_word_budget');
+
+  // 2. Beat 1 mismatch (< threshold) -> triggers surgical revision and keeps improved script
+  const baseScript = {
+    title: 'Manual Lens Test',
+    timeline: [
+      {
+        section: 'Commitment Hook',
+        spokenScript: 'I looked awkward on camera.',
+        visualCue: 'Creator standing still',
+      },
+      {
+        section: 'Simple Test Rules',
+        spokenScript:
+          'Rule one: shoot every scene at f/2.8 for fourteen days straight without swapping camera glass once.',
+        visualCue: 'Close-up lens aperture ring',
+      },
+      {
+        section: 'Honest Verdict',
+        spokenScript: 'Keep it for studio portraits, skip it for fast street weddings where autofocus saves the take.',
+        visualCue: 'Side by side sharpest frame',
+      },
+    ],
+  };
+
+  let criticCalls = 0;
+  let reviseCalls = 0;
+  const repairedOutcome = await runCriticAndBoundedRevisionGate(
+    {
+      stage1Script: baseScript,
+      structureContract: contract,
+      targetDurationSec: 20, // target ~48w
+      applySurgicalRevisionToScript: (rawAi, prev) => {
+        const revBeats = Array.isArray(rawAi.beats) ? rawAi.beats : [];
+        return {
+          ...prev,
+          timeline: prev.timeline.map((b, idx) => ({
+            ...b,
+            spokenScript:
+              typeof (revBeats[idx] as { spokenText?: string } | undefined)?.spokenText === 'string'
+                ? (revBeats[idx] as { spokenText: string }).spokenText
+                : b.spokenScript,
+          })),
+        };
+      },
+    },
+    {
+      callCriticAiFn: async () => {
+        criticCalls += 1;
+        if (criticCalls === 1) {
+          return {
+            beat1HookFidelity: 10,
+            beatJobAlignment: 18,
+            transitionContinuity: 14,
+            voiceAndAntiCliche: 13,
+            violations: [
+              {
+                beatIndex: 1,
+                code: 'beat1_hook_mismatch',
+                issue: 'Beat 1 complains about looking awkward instead of stating the experiment commitment.',
+                concreteFix: 'Reframe Beat 1 around the 14-day $90 manual lens test.',
+              },
+            ],
+          };
+        }
+        return {
+          beat1HookFidelity: 23,
+          beatJobAlignment: 23,
+          transitionContinuity: 18,
+          voiceAndAntiCliche: 14,
+          violations: [],
+        };
+      },
+      callReviseAiFn: async () => {
+        reviseCalls += 1;
+        return {
+          beats: [
+            {
+              index: 1,
+              spokenText: 'I forced myself to shoot every client reel on a $90 manual 35mm lens for 14 days.',
+            },
+            { index: 2, spokenText: baseScript.timeline[1].spokenScript },
+            { index: 3, spokenText: baseScript.timeline[2].spokenScript },
+          ],
+        };
+      },
+    }
+  );
+
+  assert.equal(criticCalls, 2);
+  assert.equal(reviseCalls, 1);
+  assert.equal(repairedOutcome.qualityAudit.revised, true);
+  assert.ok(repairedOutcome.qualityAudit.initialScore < CRITIC_PASS_THRESHOLD_SCORE);
+  assert.ok(repairedOutcome.qualityAudit.finalScore > repairedOutcome.qualityAudit.initialScore);
+  assert.match(repairedOutcome.finalScript.timeline[0].spokenScript || '', /\$90 manual 35mm/);
+  assert.equal(repairedOutcome.qualityAudit.fixedViolations.length, 1);
+
+  // 3. Regression in Beat 1 / overall score -> strict score-gate rollback preserves Stage 1 script
+  let rbCriticCalls = 0;
+  const rollbackOutcome = await runCriticAndBoundedRevisionGate(
+    {
+      stage1Script: baseScript,
+      structureContract: contract,
+      targetDurationSec: 20,
+      applySurgicalRevisionToScript: () => ({
+        ...baseScript,
+        timeline: baseScript.timeline.map((b, i) =>
+          i === 0 ? { ...b, spokenScript: 'Regressed generic opener.' } : b
+        ),
+      }),
+    },
+    {
+      callCriticAiFn: async () => {
+        rbCriticCalls += 1;
+        if (rbCriticCalls === 1) {
+          return {
+            beat1HookFidelity: 15,
+            beatJobAlignment: 19,
+            transitionContinuity: 15,
+            voiceAndAntiCliche: 12,
+            violations: [
+              {
+                beatIndex: 1,
+                code: 'beat1_hook_mismatch',
+                issue: 'Beat 1 weak commitment.',
+                concreteFix: 'State constraint clearly.',
+              },
+            ],
+          };
+        }
+        return {
+          beat1HookFidelity: 12,
+          beatJobAlignment: 17,
+          transitionContinuity: 14,
+          voiceAndAntiCliche: 10,
+          violations: [],
+        };
+      },
+      callReviseAiFn: async () => ({ beats: [] }),
+    }
+  );
+
+  assert.equal(rollbackOutcome.qualityAudit.revised, false);
+  assert.equal(
+    rollbackOutcome.finalScript.timeline[0].spokenScript,
+    'I looked awkward on camera.'
+  );
+
+  // 4. Critic failure fails open cleanly without throwing
+  const failOpen = await gradeScriptAgainstContract(
+    { script: baseScript, structureContract: contract, targetDurationSec: 20 },
+    {
+      callCriticAiFn: async () => {
+        throw new Error('Critic service unavailable');
+      },
+    }
+  );
+  assert.equal(failOpen.failedOpen, true);
+  assert.equal(failOpen.passed, true);
+});
+
+test('compileStructureContract compiles an arbitrary Vault reel with transcript & deepAnalysis into a valid contract with word shares summing to ~1.0', async () => {
+  const arbitraryVaultReel = {
+    shortcode: 'VAULT_VIRAL_88',
+    title: 'Why 90% of Creators Mix Dialogue Too Loud',
+    creatorHandle: 'audio_master_pro',
+    durationSec: 42,
+    transcript: 'If your dialogue is clipping above minus six, your vocal clarity is already dead. Here is the two-step sidechain compression fix.',
+    deepAnalysis: {
+      transcript: 'Full transcript here',
+      onScreenText: ['AUDIO CLIPPING ERROR'],
+      hookMechanic: {
+        type: 'Audio Clipping Callout',
+        openingLine: 'If your dialogue is clipping above minus six, your vocal clarity is already dead.',
+        whyItStopsScroll: 'Sudden audio technical callout that triggers immediate review of personal workflow.',
+        first3SecVisual: 'Red clipped audio waveform peaking past zero.',
+      },
+      beats: [
+        {
+          index: 1,
+          label: 'Clipping Hook',
+          startSec: 0,
+          endSec: 5,
+          summary: 'Highlight the fatal -6dB clipping mistake.',
+          visualAction: 'Red audio meters',
+          retentionRole: 'Instant scroll stop',
+        },
+        {
+          index: 2,
+          label: 'The Masking Problem',
+          startSec: 5,
+          endSec: 20,
+          summary: 'Why loud dialogue fights background music.',
+          visualAction: 'Frequency spectrum clash',
+          retentionRole: 'Deepen the mechanical problem',
+        },
+        {
+          index: 3,
+          label: 'Sidechain Compression Fix',
+          startSec: 20,
+          endSec: 36,
+          summary: 'Walk through the 2dB multiband ducking trick.',
+          visualAction: 'Timeline compressor settings',
+          retentionRole: 'The actionable solution',
+        },
+        {
+          index: 4,
+          label: 'Before vs After Result',
+          startSec: 36,
+          endSec: 42,
+          summary: 'Side-by-side audio toggle and clean sign-off.',
+          visualAction: 'A/B listening test',
+          retentionRole: 'Decisive proof and close',
+        },
+      ],
+      category: 'Audio Production',
+      tags: ['audio', 'dialogue', 'mixing'],
+      productionSpecs: {
+        pacing: 'Fast 145 wpm',
+        lighting: 'Studio moody',
+        framing: 'Tight chest-up',
+        audioStyle: 'Crisp broadcast',
+        videoFormat: 'talking_head',
+      },
+      viralFormula: 'Technical Mistake -> Spectral Clash -> Surgical Fix -> Clean A/B',
+    },
+  };
+
+  const compiled = await compileStructureContract(
+    {
+      userId: 'u-arbitrary',
+      profileId: 'p-arbitrary',
+      sourceType: 'vault_reel',
+      referenceReel: arbitraryVaultReel,
+    },
+    {
+      buildBrainContextFn: async () => buildMockBrainContext({ primaryNiche: 'Music Production' }),
+      callStructuredAiFn: async () => {
+        return {
+          structureName: 'Audio Mistake & Sidechain Fix',
+          structureArchetype: 'technical_mistake_fix',
+          premiseRule: 'Must expose a common audio mixing error with measurable A/B proof.',
+          premisePromptQuestion: 'What specific audio setting or mixing mistake are you diagnosing?',
+          premisePlaceholder: 'Fixing vocal mud by carving 300Hz from background guitar.',
+          beat1HookRule: 'Beat 1 MUST name the clipping/dB threshold immediately in <= 16 words.',
+          requiredSlots: [
+            {
+              slotId: 'fatal_audio_mistake',
+              label: 'The Audio Mistake',
+              question: 'What specific mistake or clipping error opens the reel?',
+              placeholder: 'Setting dialogue volume above -6dB',
+              powersBeats: [1],
+              isHookSlot: true,
+              required: true,
+              structuralRule: 'Must name threshold',
+            },
+            {
+              slotId: 'sidechain_mechanism',
+              label: 'Surgical Correction',
+              question: 'What exact ducking or compression fix resolves it?',
+              placeholder: '2dB multiband ducking at 2.5kHz',
+              powersBeats: [2, 3],
+              isHookSlot: false,
+              required: true,
+              structuralRule: 'Must state parameter swap',
+            },
+            {
+              slotId: 'ab_proof_verdict',
+              label: 'A/B Proof Verdict',
+              question: 'How do you demonstrate the before/after difference?',
+              placeholder: 'Instant toggle comparison showing clear separation',
+              powersBeats: [4],
+              isHookSlot: false,
+              required: false,
+              structuralRule: 'Closes on tangible proof',
+            },
+          ],
+          beatPlan: [
+            {
+              index: 1,
+              label: 'Clipping Hook',
+              timeRange: '0–5s',
+              structuralJob: 'Stop scroll with fatal volume threshold',
+              transitionToNext: 'Show why it happens',
+              targetWordShare: 0.18,
+              forbiddenDrift: 'No intro greeting',
+            },
+            {
+              index: 2,
+              label: 'Spectral Clash',
+              timeRange: '5–20s',
+              structuralJob: 'Demonstrate frequency masking',
+              transitionToNext: 'Introduce fix',
+              targetWordShare: 0.35,
+              forbiddenDrift: 'No DAW history',
+            },
+            {
+              index: 3,
+              label: 'Multiband Ducking',
+              timeRange: '20–36s',
+              structuralJob: 'Show exact knob turns',
+              transitionToNext: 'Play result',
+              targetWordShare: 0.35,
+              forbiddenDrift: 'No brand endorsements',
+            },
+            {
+              index: 4,
+              label: 'A/B Verdict',
+              timeRange: '36–42s',
+              structuralJob: 'Play toggled audio comparison',
+              transitionToNext: 'Sign off',
+              targetWordShare: 0.12,
+              forbiddenDrift: 'No generic CTA',
+            },
+          ],
+        };
+      },
+    }
+  );
+
+  assert.equal(compiled.structureContract.sourceType, 'vault_reel');
+  assert.equal(compiled.structureContract.structureArchetype, 'technical_mistake_fix');
+  assert.ok(compiled.structureContract.premiseRule.length >= 10);
+  assert.ok(compiled.structureContract.beat1HookRule.length >= 10);
+  assert.ok(
+    compiled.structureContract.requiredSlots.length >= 2 &&
+      compiled.structureContract.requiredSlots.length <= 4
+  );
+  assert.equal(
+    compiled.structureContract.requiredSlots.filter((s) => s.isHookSlot).length,
+    1
+  );
+  const shareSum = compiled.structureContract.beatPlan.reduce(
+    (acc, b) => acc + b.targetWordShare,
+    0
+  );
+  assert.ok(Math.abs(shareSum - 1) <= 0.05);
+});
+
+test('generateScriptFromBrief wires structureContract, qualityAudit, initialAiBeatsSnapshot, and structureArchetype (Prompt B runway)', async () => {
+  const contract = compileProvenBlueprintByIdContract('i-tried-x-so-you-dont-have-to')!;
+  const clean = buildCleanScriptFixture();
+
+  const result = await generateScriptFromBrief(
+    {
+      userId: 'user-verified-1',
+      profileId: 'prof-cafe-1',
+      mode: 'from_scratch',
+      structureContract: contract,
+      answers: {
+        subject: 'I only filmed on a 35mm manual lens for 14 straight days',
+        video_goal: 'Attract / Reach',
+        shoot_style: 'Talking Head + B-Roll',
+        slot_experiment_commitment: 'I threw away autofocus for 14 straight days to see if framing improved.',
+        slot_ugly_middle_dip: 'Day 5 outdoor sun made focus peaking unreadable.',
+        slot_honest_verdict: 'Keep it for sit-down interviews, skip for wedding run-and-gun.',
+      },
+      targetDurationSec: 35,
+      shootStyle: 'Talking Head + B-Roll',
+    },
+    {
+      buildBrainContextFn: async () => buildMockBrainContext(),
+      callStructuredAiFn: async () => ({
+        title: 'The 14-Day Manual Lens Test',
+        episodeGoal: 'Test whether manual focus improves short-form retention.',
+        studioSetup: clean.studioSetup,
+        activeOnScreenHook: 'I THREW AWAY AUTOFOCUS FOR 14 DAYS',
+        hookAlternatives: clean.hookAlternatives,
+        beats: [
+          {
+            label: 'Commitment Hook',
+            startSec: 0,
+            endSec: 7,
+            spokenText: 'I forced myself to shoot every client reel on a $90 manual lens for 14 days straight.',
+            deliveryNote: 'Direct, crisp pause after $90.',
+            visualDirection: 'Tight close-up manual focus ring turn.',
+            audioOrCutCue: 'Clean click cut',
+            onScreenText: 'NO AUTOFOCUS FOR 14 DAYS',
+          },
+          {
+            label: 'Simple Test Rules',
+            startSec: 7,
+            endSec: 16,
+            spokenText: 'Rule one: no autofocus backups, even when clients were watching the monitor live.',
+            deliveryNote: 'Steady, pointing to camera rig.',
+            visualDirection: 'Cut to live monitor peaking.',
+            audioOrCutCue: 'Subtle snap cut',
+            onScreenText: 'ZERO AUTOFOCUS BACKUPS',
+          },
+          {
+            label: 'The Ugly Middle Dip',
+            startSec: 16,
+            endSec: 25,
+            spokenText: 'Day five hit: direct sunlight washed out my focus peaking and I ruined three outdoor takes.',
+            deliveryNote: 'Slight grimace, conversational.',
+            visualDirection: 'B-roll out of focus washed sunlight.',
+            audioOrCutCue: 'Low bass hit',
+            onScreenText: 'DAY 5 BREAKDOWN',
+          },
+          {
+            label: 'Breakout Shift & Verdict',
+            startSec: 25,
+            endSec: 35,
+            spokenText: 'Keep a vintage manual thirty-five for talking heads—skip it when you have to run and gun.',
+            deliveryNote: 'Warm direct wrap-up.',
+            visualDirection: 'Final sharp frame comparison.',
+            audioOrCutCue: 'Warm chime fade',
+            onScreenText: 'HONEST VERDICT',
+          },
+        ],
+        socialCaption: clean.socialCaption,
+      }),
+      criticDeps: {
+        callCriticAiFn: async () => ({
+          beat1HookFidelity: 24,
+          beatJobAlignment: 23,
+          transitionContinuity: 19,
+          voiceAndAntiCliche: 14,
+          violations: [],
+        }),
+      },
+    }
+  );
+
+  assert.equal(result.validationPassed, true);
+  assert.equal(result.script.structureArchetype, 'experiment_verdict');
+  assert.equal(result.script.structureContract?.contractId, contract.contractId);
+  assert.ok(result.script.qualityAudit);
+  assert.equal(result.script.qualityAudit.finalScore >= 82, true);
+  assert.equal(result.script.qualityAudit.revised, false);
+  assert.ok(Array.isArray(result.script.initialAiBeatsSnapshot));
+  assert.equal(result.script.initialAiBeatsSnapshot?.length, 4);
+  assert.equal(result.script.initialAiBeatsSnapshot?.[0].label, 'Commitment Hook');
+});
+
+
 
 
 

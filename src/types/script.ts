@@ -1,4 +1,10 @@
-import type { ScriptCreativeBrief } from './scriptBrief';
+import type {
+  InitialAiBeatSnapshot,
+  ScriptCreativeBrief,
+  ScriptQualityAudit,
+  StructureContract,
+} from './scriptBrief';
+import type { RoughCutEdl } from '../services/videoEditor/roughCutEdlStorage';
 
 export type ProductionFormat =
   | 'cinematic_visual'
@@ -193,6 +199,12 @@ export interface ScriptBlueprint {
   googleDocSyncedAt?: string;
   autoDocSync?: boolean;
   creativeBrief?: ScriptCreativeBrief;
+  structureArchetype?: string;
+  structureContract?: StructureContract | null;
+  qualityAudit?: ScriptQualityAudit | null;
+  initialAiBeatsSnapshot?: InitialAiBeatSnapshot[];
+  /** Lightweight JSON EDL (<= 24 KB) for Rough Cut & Voice Studio; zero binary media */
+  roughCutEdl?: RoughCutEdl;
 }
 
 export interface StyleDNA {

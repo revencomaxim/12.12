@@ -1,10 +1,27 @@
-import type { EditedTimelineStats, RoughCutSegment } from './audioSilenceAnalyzer';
+import { hasMultiClipSegments, type EditedTimelineStats, type RoughCutSegment } from './audioSilenceAnalyzer';
+import type { DuckingEnvelopePoint } from './autoDuckingEngine';
+import type { BrollOverlayItem } from './multiClipPool';
+import { computeSegmentPunchInMap, type AutoPunchInConfig } from './punchInPlanner';
 
 export type SupportedFcpxmlFps = 24 | 25 | 30 | 60;
 
 export interface FcpxmlBeatMeta {
   index: number;
   label: string;
+}
+
+export interface FcpxmlClipMeta {
+  clipId: string;
+  fileName: string;
+  durationSec: number;
+}
+
+export interface FcpxmlMusicTrackMeta {
+  title: string;
+  fileName?: string;
+  durationSec?: number;
+  startOffsetSec?: number;
+  envelopePoints?: DuckingEnvelopePoint[];
 }
 
 export interface GenerateFcpxmlInput {
@@ -14,6 +31,10 @@ export interface GenerateFcpxmlInput {
   keptSegments: RoughCutSegment[];
   scriptTitle: string;
   beats: FcpxmlBeatMeta[];
+  autoPunchIn?: AutoPunchInConfig;
+  clips?: FcpxmlClipMeta[];
+  brollOverlays?: BrollOverlayItem[];
+  musicTrack?: FcpxmlMusicTrackMeta | null;
 }
 
 const FPS_RATIONAL_MAP: Record<
@@ -75,6 +96,8 @@ export function toRationalTime(seconds: number, fps: SupportedFcpxmlFps): string
 /**
  * Generates a spec-valid FCPXML v1.10 rough-cut timeline document ready for
  * DaVinci Resolve, Adobe Premiere Pro, and Final Cut Pro import.
+ * Supports single-clip and multi-clip spines, connected `lane="1"` muted B-roll overlays,
+ * and `lane="-1"` ducked music track keyframes.
  */
 export function generateFcpxmlV110(input: GenerateFcpxmlInput): string {
   const cfg = resolveFpsConfig(input.fps);
@@ -86,30 +109,134 @@ export function generateFcpxmlV110(input: GenerateFcpxmlInput): string {
     (input.beats || []).map((b) => [b.index, (b.label || `Beat ${b.index}`).trim()])
   );
 
-  // Strictly include ONLY enabled === true segments with non-zero frame length
-  const rawKept = (input.keptSegments || [])
-    .filter((s) => s.enabled && s.endSec > s.startSec)
-    .sort((a, b) => a.startSec - b.startSec);
+  const isMultiClip =
+    hasMultiClipSegments(input.keptSegments) || (input.clips && input.clips.length > 1);
+  const orderedAll = isMultiClip
+    ? [...(input.keptSegments || [])]
+    : [...(input.keptSegments || [])].sort((a, b) => a.startSec - b.startSec);
 
-  const totalSourceFrames = Math.max(1, toFrameCount(input.durationSec, cfg.fps));
-  const totalSourceDuration = framesToRationalTime(totalSourceFrames, cfg.fps);
+  const punchMap = input.autoPunchIn?.enabled
+    ? computeSegmentPunchInMap(orderedAll, input.autoPunchIn)
+    : {};
+  const rawKept = orderedAll.filter((s) => s.enabled && s.endSec > s.startSec);
 
+  // Build resource <asset> catalog cleanly (r2 = primary or first clip; r3.. = additional clips; rMusic = audio)
+  const assetList: Array<{ refId: string; clipId: string; fileName: string; durationSec: number }> = [];
+  const refByClipId = new Map<string, string>();
+  let nextAssetNum = 2;
+
+  const ensureClipAsset = (clipId: string, fileName: string, durationSec: number): string => {
+    const existing = refByClipId.get(clipId);
+    if (existing) return existing;
+    const refId = `r${nextAssetNum++}`;
+    refByClipId.set(clipId, refId);
+    assetList.push({
+      refId,
+      clipId,
+      fileName: (fileName || safeFileName).trim() || safeFileName,
+      durationSec: Math.max(0.2, durationSec || input.durationSec || 1),
+    });
+    return refId;
+  };
+
+  if (Array.isArray(input.clips) && input.clips.length > 0) {
+    for (const c of input.clips) {
+      ensureClipAsset(c.clipId, c.fileName, c.durationSec);
+    }
+  } else {
+    ensureClipAsset('__primary__', safeFileName, input.durationSec);
+  }
+
+  for (const seg of rawKept) {
+    if (seg.clipId && !refByClipId.has(seg.clipId)) {
+      ensureClipAsset(seg.clipId, safeFileName, Math.max(input.durationSec, seg.endSec));
+    }
+  }
+
+  const enabledBroll = (input.brollOverlays || []).filter(
+    (b) => b.enabled && b.timelineEndSec > b.timelineStartSec && b.sourceEndSec > b.sourceStartSec
+  );
+  for (const broll of enabledBroll) {
+    if (!refByClipId.has(broll.clipId)) {
+      ensureClipAsset(broll.clipId, `${broll.clipId}.mp4`, Math.max(broll.sourceEndSec, 5));
+    }
+  }
+
+  const defaultPrimaryRefId = assetList[0]?.refId ?? 'r2';
+
+  let musicAssetXml = '';
+  let musicRefId = '';
+  if (input.musicTrack && input.musicTrack.title) {
+    musicRefId = `r${nextAssetNum++}`;
+    const musicName = (input.musicTrack.fileName || input.musicTrack.title).trim();
+    const musicDurFrames = Math.max(
+      1,
+      toFrameCount(Math.max(input.durationSec, input.musicTrack.durationSec || 30), cfg.fps)
+    );
+    const musicUri = `file://localhost/${encodeURIComponent(musicName)}`;
+    musicAssetXml = `\n    <asset id="${musicRefId}" name="${escapeXml(musicName)}" src="${escapeXml(
+      musicUri
+    )}" start="0/${cfg.frameDen}s" duration="${framesToRationalTime(
+      musicDurFrames,
+      cfg.fps
+    )}" hasVideo="0" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000"/>`;
+  }
+
+  // Precompute spine clip timing slots so B-roll & Music lanes attach cleanly to parent spine clips
+  interface SpineClipInfo {
+    seg: RoughCutSegment;
+    refId: string;
+    spineOffsetFrames: number;
+    startFrame: number;
+    clipFrames: number;
+    timelineStartSec: number;
+    timelineEndSec: number;
+  }
+
+  const spineInfos: SpineClipInfo[] = [];
   let spineOffsetFrames = 0;
-  let lastMarkedBeat: number | undefined;
-  const clipXmlLines: string[] = [];
-
   for (const seg of rawKept) {
     const startFrame = toFrameCount(seg.startSec, cfg.fps);
     const endFrame = toFrameCount(seg.endSec, cfg.fps);
     const clipFrames = Math.max(1, endFrame - startFrame);
+    const refId = (seg.clipId && refByClipId.get(seg.clipId)) || defaultPrimaryRefId;
+    const tlStart = spineOffsetFrames * (cfg.frameNum / cfg.frameDen);
+    const tlEnd = (spineOffsetFrames + clipFrames) * (cfg.frameNum / cfg.frameDen);
+    spineInfos.push({
+      seg,
+      refId,
+      spineOffsetFrames,
+      startFrame,
+      clipFrames,
+      timelineStartSec: tlStart,
+      timelineEndSec: tlEnd,
+    });
+    spineOffsetFrames += clipFrames;
+  }
 
+  const totalSequenceFrames = Math.max(1, spineOffsetFrames);
+  const totalSequenceDuration = framesToRationalTime(totalSequenceFrames, cfg.fps);
+
+  let lastMarkedBeat: number | undefined;
+  const clipXmlLines: string[] = [];
+
+  spineInfos.forEach((info, infoIdx) => {
+    const { seg, refId, startFrame, clipFrames } = info;
+    const clipMeta = assetList.find((a) => a.refId === refId);
+    const clipBaseName = clipMeta?.fileName || safeFileName;
     const clipName = seg.matchedBeatIndex
       ? `Beat ${String(seg.matchedBeatIndex).padStart(2, '0')} · ${beatByIndex.get(seg.matchedBeatIndex) || 'Take'}`
-      : safeFileName;
+      : clipBaseName;
 
-    const offsetAttr = framesToRationalTime(spineOffsetFrames, cfg.fps);
+    const offsetAttr = framesToRationalTime(info.spineOffsetFrames, cfg.fps);
     const startAttr = framesToRationalTime(startFrame, cfg.fps);
     const durationAttr = framesToRationalTime(clipFrames, cfg.fps);
+
+    const punchScale = punchMap[seg.id] ?? 1.0;
+    const transformXml =
+      punchScale > 1.01
+        ? `\n              <adjust-transform scale="${punchScale.toFixed(2)} ${punchScale.toFixed(2)}" position="0 -4" />`
+        : '';
 
     let markerXml = '';
     if (
@@ -124,15 +251,72 @@ export function generateFcpxmlV110(input: GenerateFcpxmlInput): string {
       markerXml = `\n              <marker start="${startAttr}" duration="${frameDurationStr}" value="${escapeXml(markerLabel)}"${markerNote ? ` note="${escapeXml(markerNote)}"` : ''}/>`;
     }
 
+    // Attach any connected B-roll overlays (lane="1", muted audio) whose timelineStart falls inside this spine clip
+    let brollXml = '';
+    for (const broll of enabledBroll) {
+      const belongsHere =
+        infoIdx === spineInfos.length - 1
+          ? broll.timelineStartSec >= info.timelineStartSec - 0.02
+          : broll.timelineStartSec >= info.timelineStartSec - 0.02 &&
+            broll.timelineStartSec < info.timelineEndSec - 0.02;
+      if (!belongsHere) continue;
+
+      const bRefId = refByClipId.get(broll.clipId) || defaultPrimaryRefId;
+      const bClipName = assetList.find((a) => a.refId === bRefId)?.fileName || 'B-Roll';
+      const relOffsetFrames =
+        startFrame + toFrameCount(Math.max(0, broll.timelineStartSec - info.timelineStartSec), cfg.fps);
+      const bSrcStartFrames = toFrameCount(broll.sourceStartSec, cfg.fps);
+      const bDurFrames = Math.max(1, toFrameCount(broll.timelineEndSec - broll.timelineStartSec, cfg.fps));
+
+      brollXml += `\n              <asset-clip ref="${bRefId}" lane="1" offset="${framesToRationalTime(
+        relOffsetFrames,
+        cfg.fps
+      )}" name="${escapeXml(bClipName)}" start="${framesToRationalTime(
+        bSrcStartFrames,
+        cfg.fps
+      )}" duration="${framesToRationalTime(bDurFrames, cfg.fps)}" tcFormat="NDF" audioRole="none">\n                <adjust-volume amount="-96dB"/>\n              </asset-clip>`;
+    }
+
+    // Attach optional music/SFX lane (lane="-1") with ducking keyframe anchors to first spine clip
+    let musicXml = '';
+    if (infoIdx === 0 && musicRefId && input.musicTrack) {
+      const musicStartFrames = toFrameCount(input.musicTrack.startOffsetSec ?? 0, cfg.fps);
+      const keyframes = (input.musicTrack.envelopePoints || []).slice(0, 64);
+      const keyframeXml =
+        keyframes.length > 0
+          ? `\n                <adjust-volume amount="0dB">\n                  <keyframeAnimation>\n${keyframes
+              .map(
+                (kf) =>
+                  `                    <keyframe time="${framesToRationalTime(
+                    musicStartFrames + toFrameCount(kf.timeSec, cfg.fps),
+                    cfg.fps
+                  )}" value="${kf.gainDb.toFixed(1)}dB"/>`
+              )
+              .join('\n')}\n                  </keyframeAnimation>\n                </adjust-volume>`
+          : '\n                <adjust-volume amount="-12dB"/>';
+
+      musicXml = `\n              <asset-clip ref="${musicRefId}" lane="-1" offset="${startAttr}" name="${escapeXml(
+        input.musicTrack.title
+      )}" start="${framesToRationalTime(
+        musicStartFrames,
+        cfg.fps
+      )}" duration="${totalSequenceDuration}" tcFormat="NDF" audioRole="music">${keyframeXml}\n              </asset-clip>`;
+    }
+
+    const innerXml = `${transformXml}${markerXml}${brollXml}${musicXml}`;
     clipXmlLines.push(
-      `            <asset-clip ref="r2" offset="${offsetAttr}" name="${escapeXml(clipName)}" start="${startAttr}" duration="${durationAttr}" tcFormat="NDF">${markerXml}${markerXml ? '\n            ' : ''}</asset-clip>`
+      `            <asset-clip ref="${refId}" offset="${offsetAttr}" name="${escapeXml(clipName)}" start="${startAttr}" duration="${durationAttr}" tcFormat="NDF">${innerXml}${innerXml ? '\n            ' : ''}</asset-clip>`
     );
+  });
 
-    spineOffsetFrames += clipFrames;
-  }
-
-  const totalSequenceDuration = framesToRationalTime(Math.max(1, spineOffsetFrames), cfg.fps);
-  const srcUri = `file://localhost/${encodeURIComponent(safeFileName)}`;
+  const resourceAssetLines = assetList.map((a) => {
+    const totalSrcFrames = Math.max(1, toFrameCount(a.durationSec, cfg.fps));
+    const totalSrcDur = framesToRationalTime(totalSrcFrames, cfg.fps);
+    const uri = `file://localhost/${encodeURIComponent(a.fileName)}`;
+    return `    <asset id="${a.refId}" name="${escapeXml(a.fileName)}" src="${escapeXml(
+      uri
+    )}" start="0/${cfg.frameDen}s" duration="${totalSrcDur}" hasVideo="1" format="r1" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000"/>`;
+  });
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -140,7 +324,8 @@ export function generateFcpxmlV110(input: GenerateFcpxmlInput): string {
     '<fcpxml version="1.10">',
     '  <resources>',
     `    <format id="r1" name="${cfg.formatName}" frameDuration="${frameDurationStr}" width="1080" height="1920" colorSpace="1-1-1 (Rec. 709)"/>`,
-    `    <asset id="r2" name="${escapeXml(safeFileName)}" src="${escapeXml(srcUri)}" start="0/${cfg.frameDen}s" duration="${totalSourceDuration}" hasVideo="1" format="r1" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000"/>`,
+    ...resourceAssetLines,
+    ...(musicAssetXml ? [musicAssetXml.trimStart()] : []),
     '  </resources>',
     '  <library>',
     `    <event name="${escapeXml(safeTitle)}">`,

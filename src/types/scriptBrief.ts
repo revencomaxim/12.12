@@ -51,6 +51,7 @@ export interface BriefSparksRequest {
   angleKey?: StoryAngleKey;
   excludeSuggestions?: string[];
   creatorDna?: Record<string, unknown> | null;
+  structureContract?: StructureContract | null;
 }
 
 export interface BriefSparksResponse {
@@ -184,9 +185,116 @@ export interface BriefDnaSnapshot {
   tabooWordsCount?: number;
 }
 
+export type StructureContractSourceType =
+  | 'blueprint'
+  | 'vault_reel'
+  | 'custom_reference';
+
+export interface StructureContractSlot {
+  slotId: string;
+  label: string;
+  question: string;
+  placeholder: string;
+  powersBeats: number[];
+  isHookSlot: boolean;
+  required: boolean;
+  structuralRule: string;
+}
+
+export interface StructureBeatPlanItem {
+  index: number;
+  label: string;
+  timeRange: string;
+  structuralJob: string;
+  transitionToNext: string;
+  targetWordShare: number;
+  forbiddenDrift: string;
+}
+
+export interface StructureContract {
+  contractId: string;
+  sourceType: StructureContractSourceType;
+  structureName: string;
+  structureArchetype: string;
+  premiseRule: string;
+  premisePromptQuestion: string;
+  premisePlaceholder: string;
+  beat1HookRule: string;
+  requiredSlots: StructureContractSlot[];
+  beatPlan: StructureBeatPlanItem[];
+}
+
+export interface ScriptCriticViolation {
+  beatIndex: number;
+  code: string;
+  issue: string;
+  concreteFix: string;
+}
+
+export interface ScriptCriticBreakdown {
+  beat1HookFidelity: number;
+  beatJobAlignment: number;
+  transitionContinuity: number;
+  voiceAndAntiCliche: number;
+  runtimeWordBudget: number;
+}
+
+export interface ScriptQualityAudit {
+  initialScore: number;
+  finalScore: number;
+  revised: boolean;
+  fixedViolations: string[];
+  checkedAt: string;
+  breakdown?: ScriptCriticBreakdown;
+  remainingViolations?: string[];
+}
+
+export interface InitialAiBeatSnapshot {
+  index: number;
+  label: string;
+  spokenScript: string;
+}
+
+export interface CompileStructureRequest {
+  profileId?: string;
+  sourceType: StructureContractSourceType;
+  blueprintId?: string;
+  referenceReel?: BriefReferenceReelInput | null;
+  referenceBlueprint?: BriefReferenceBlueprint | null;
+  customStructureText?: string;
+  creatorDna?: Record<string, unknown> | null;
+}
+
+export interface CompileStructureResponse {
+  ok: boolean;
+  structureContract: StructureContract;
+  cached?: boolean;
+  usedFallback?: boolean;
+  latencyMs?: number;
+}
+
+export interface SlotSuggestionsRequest {
+  profileId?: string;
+  idea: string;
+  structureContract: StructureContract;
+  targetLength?: BriefDurationSec;
+  deliveryFormat?: string;
+  videoGoal?: string;
+  excludeBySlot?: Record<string, string[]>;
+  creatorDna?: Record<string, unknown> | null;
+}
+
+export interface SlotSuggestionsResponse {
+  ok: boolean;
+  slotSuggestions: Record<string, string[]>;
+  usedFallback?: boolean;
+  latencyMs?: number;
+}
+
 export interface BriefQuestionsResponse {
   ok: boolean;
   referenceBlueprint?: BriefReferenceBlueprint | null;
+  structureContract?: StructureContract | null;
   questions: BriefInterviewQuestion[];
   additionalQuestions?: BriefDynamicQuestion[];
   dynamicQuestions?: BriefDynamicQuestion[];
@@ -271,6 +379,8 @@ export interface ScriptCreativeBrief {
   blueprintId?: string;
   blueprintName?: string;
   blueprintStructure?: BlueprintPromptStructure | null;
+  structureContract?: StructureContract | null;
+  structureArchetype?: string;
   preloadedIdeaSparks?: string[];
   preloadedHookSparks?: string[];
   whyItFitsYourDna?: string | null;

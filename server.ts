@@ -472,6 +472,7 @@ import {
 import { createStudioInspirationRouter } from './src/routes/studioInspirationRoutes.ts';
 import {
   generateBriefQuestions,
+  generateDynamicSlotSuggestions,
   generateIdeaLockedBriefSparks,
   generateScriptFromBrief,
   normalizeBriefDurationSec,
@@ -480,11 +481,16 @@ import {
   normalizeFootageRealityKey,
   normalizeStoryAngleKey,
 } from './server/scriptBriefService.ts';
+import { compileStructureContract } from './server/structureCompilerService.ts';
 import { previewBlueprintInCreatorDna } from './server/blueprintPreviewService.ts';
 import {
   MAX_ROUGH_CUT_AUDIO_BASE64_BYTES,
   analyzeRoughCutAudio,
 } from './server/roughCutAnalyzeService.ts';
+import {
+  MAX_ROUGH_CUT_ASSEMBLE_PAYLOAD_BYTES,
+  assembleRoughCutClips,
+} from './server/roughCutAssembleService.ts';
 import { rankHookBankForBrief } from './server/hookBankRankService.ts';
 import type {
   BlueprintPromptStructure,
@@ -497,6 +503,8 @@ import type {
   ScriptBriefMode,
   SelectedHookBankItem,
   StoryAngleKey,
+  StructureContract,
+  StructureContractSourceType,
 } from './src/types/scriptBrief.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -4786,6 +4794,14 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         !Array.isArray(body.existingBlueprint)
           ? (body.existingBlueprint as BriefReferenceBlueprint)
           : null;
+      const rawStructureContract =
+        body.structureContract &&
+        typeof body.structureContract === 'object' &&
+        !Array.isArray(body.structureContract) &&
+        Array.isArray((body.structureContract as Record<string, unknown>).requiredSlots) &&
+        Array.isArray((body.structureContract as Record<string, unknown>).beatPlan)
+          ? (body.structureContract as StructureContract)
+          : null;
       const refreshSparksOnly = body.refreshSparksOnly === true;
       const brainIdentity = resolveBrainRequestIdentity(req);
       const resolvedProfileId =
@@ -4802,6 +4818,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         initialIdea,
         avoidRecentAngles,
         existingBlueprint,
+        structureContract: rawStructureContract,
         refreshSparksOnly,
         creatorDna,
       });
@@ -4860,6 +4877,14 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
             .map((item) => item.trim().slice(0, 180))
             .slice(0, 24)
         : undefined;
+      const structureContract =
+        body.structureContract &&
+        typeof body.structureContract === 'object' &&
+        !Array.isArray(body.structureContract) &&
+        Array.isArray((body.structureContract as Record<string, unknown>).requiredSlots) &&
+        Array.isArray((body.structureContract as Record<string, unknown>).beatPlan)
+          ? (body.structureContract as StructureContract)
+          : null;
       const creatorDna = buildBrainDnaInputFromRequest(req);
 
       const result = await generateIdeaLockedBriefSparks({
@@ -4871,6 +4896,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         videoGoal,
         angleKey,
         excludeSuggestions,
+        structureContract,
         creatorDna,
       });
 
@@ -4884,6 +4910,178 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
       return res.status(status).json({ ok: false, error: message, code, retryable: true });
     }
   });
+
+  // 3-brief-compile-structure. Universal Dynamic Structure Compiler (Blueprint 0ms / Vault & Custom gemini-3.8-flash low thinking)
+  app.post(
+    '/api/scripts/compile-structure',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res) => {
+      try {
+        const verifiedUserId = String(
+          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+        ).trim();
+        if (!verifiedUserId) {
+          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+        }
+
+        const body =
+          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+            ? (req.body as Record<string, unknown>)
+            : {};
+
+        const rawSourceType = typeof body.sourceType === 'string' ? body.sourceType.trim() : '';
+        if (
+          rawSourceType !== 'blueprint' &&
+          rawSourceType !== 'vault_reel' &&
+          rawSourceType !== 'custom_reference'
+        ) {
+          return res.status(400).json({
+            ok: false,
+            error: 'sourceType must be "blueprint", "vault_reel", or "custom_reference".',
+          });
+        }
+
+        const brainIdentity = resolveBrainRequestIdentity(req);
+        const bodyProfileId =
+          typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+        const resolvedProfileId =
+          bodyProfileId && bodyProfileId !== 'default'
+            ? bodyProfileId
+            : brainIdentity.profileId || bodyProfileId || 'default';
+
+        const blueprintId =
+          typeof body.blueprintId === 'string' ? body.blueprintId.trim().slice(0, 80) : undefined;
+        const referenceReel =
+          body.referenceReel &&
+          typeof body.referenceReel === 'object' &&
+          !Array.isArray(body.referenceReel)
+            ? (body.referenceReel as BriefReferenceReelInput)
+            : null;
+        const referenceBlueprint =
+          body.referenceBlueprint &&
+          typeof body.referenceBlueprint === 'object' &&
+          !Array.isArray(body.referenceBlueprint)
+            ? (body.referenceBlueprint as BriefReferenceBlueprint)
+            : null;
+        const customStructureText =
+          typeof body.customStructureText === 'string'
+            ? body.customStructureText.trim().slice(0, 6000)
+            : undefined;
+        const creatorDna = buildBrainDnaInputFromRequest(req);
+
+        const result = await compileStructureContract({
+          userId: verifiedUserId,
+          profileId: resolvedProfileId,
+          sourceType: rawSourceType as StructureContractSourceType,
+          blueprintId,
+          referenceReel,
+          referenceBlueprint,
+          customStructureText,
+          creatorDna,
+        });
+
+        return res.json({ ok: true, ...result });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err || '');
+        if (/unknown blueprintId/i.test(msg)) {
+          return res.status(404).json({ ok: false, error: 'Blueprint not found.' });
+        }
+        const { status, message, code } = formatErrorMessage(err);
+        return res.status(status).json({ ok: false, error: message, code, retryable: true });
+      }
+    }
+  );
+
+  // 3-brief-slot-suggestions. Dynamic Tab 2 per-slot suggestions honoring Idea + StructureContract + Creator DNA + Hand 4B rules
+  app.post(
+    '/api/scripts/slot-suggestions',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res) => {
+      try {
+        const verifiedUserId = String(
+          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+        ).trim();
+        if (!verifiedUserId) {
+          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+        }
+
+        const body =
+          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+            ? (req.body as Record<string, unknown>)
+            : {};
+
+        const idea = typeof body.idea === 'string' ? body.idea.trim().slice(0, 320) : '';
+        if (!idea) {
+          return res.status(400).json({ ok: false, error: 'idea is required.' });
+        }
+
+        const rawContract =
+          body.structureContract &&
+          typeof body.structureContract === 'object' &&
+          !Array.isArray(body.structureContract) &&
+          Array.isArray((body.structureContract as Record<string, unknown>).requiredSlots) &&
+          Array.isArray((body.structureContract as Record<string, unknown>).beatPlan)
+            ? (body.structureContract as StructureContract)
+            : null;
+        if (!rawContract || rawContract.requiredSlots.length === 0) {
+          return res.status(400).json({
+            ok: false,
+            error: 'structureContract with requiredSlots is required.',
+          });
+        }
+
+        const brainIdentity = resolveBrainRequestIdentity(req);
+        const bodyProfileId =
+          typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+        const resolvedProfileId =
+          bodyProfileId && bodyProfileId !== 'default'
+            ? bodyProfileId
+            : brainIdentity.profileId || bodyProfileId || 'default';
+
+        const targetLength = normalizeBriefDurationSec(body.targetLength) ?? 35;
+        const deliveryFormat =
+          typeof body.deliveryFormat === 'string'
+            ? body.deliveryFormat.trim().slice(0, 120)
+            : undefined;
+        const videoGoal =
+          typeof body.videoGoal === 'string' ? body.videoGoal.trim().slice(0, 120) : undefined;
+        const excludeBySlot =
+          body.excludeBySlot &&
+          typeof body.excludeBySlot === 'object' &&
+          !Array.isArray(body.excludeBySlot)
+            ? Object.fromEntries(
+                Object.entries(body.excludeBySlot as Record<string, unknown>)
+                  .filter(([, v]) => Array.isArray(v))
+                  .map(([k, v]) => [
+                    k.slice(0, 64),
+                    (v as unknown[])
+                      .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+                      .map((s) => s.trim().slice(0, 180))
+                      .slice(0, 12),
+                  ])
+              )
+            : undefined;
+        const creatorDna = buildBrainDnaInputFromRequest(req);
+
+        const result = await generateDynamicSlotSuggestions({
+          userId: verifiedUserId,
+          profileId: resolvedProfileId,
+          idea,
+          structureContract: rawContract,
+          targetLength,
+          deliveryFormat,
+          videoGoal,
+          excludeBySlot,
+          creatorDna,
+        });
+
+        return res.json(result);
+      } catch (err) {
+        const { status, message, code } = formatErrorMessage(err);
+        return res.status(status).json({ ok: false, error: message, code, retryable: true });
+      }
+    }
+  );
 
   // 3-brief-hook-rank. Real-time context-aware Hook Bank ranking for Q4 ("Opening Hook Angle")
   app.post('/api/scripts/rank-hook-bank', async (req: AuthRequest, res) => {
@@ -5091,10 +5289,118 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         return res.json({
           ok: false,
           segments: [],
+          captionCues: [],
           bestTakeSummary: '',
           missingBeats: [],
           error: 'AI alignment failed — local silence cuts remain ready.',
           fallbackToLocalSilence: true,
+        });
+      }
+    }
+  );
+
+  // 3-brief-rough-cut-assemble. Multi-clip beat-ordered assembly & B-roll cutaway placement via Vertex AI gemini-3.8-flash (low thinking, <= 15 MB)
+  app.post(
+    '/api/scripts/rough-cut-assemble',
+    requireVerifiedUserOrGuest,
+    async (req: AuthRequest, res) => {
+      req.setTimeout(45_000);
+      res.setTimeout(45_000);
+      try {
+        const verifiedUserId = String(
+          req.verifiedActor?.uid || req.verifiedActor?.id || req.user?.uid || ''
+        ).trim();
+        if (!verifiedUserId) {
+          return res.status(401).json({ ok: false, error: 'Unauthorized: Sign in required.' });
+        }
+
+        const contentLength = Number(req.headers['content-length'] || 0);
+        if (contentLength > MAX_ROUGH_CUT_ASSEMBLE_PAYLOAD_BYTES + 262_144) {
+          return res.status(413).json({
+            ok: false,
+            error: 'Multi-clip assembly payload exceeds 15 MB limit.',
+          });
+        }
+
+        const body =
+          req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+            ? (req.body as Record<string, unknown>)
+            : {};
+
+        const rawClips = Array.isArray(body.clips)
+          ? (body.clips as Array<Record<string, unknown>>)
+          : [];
+        if (rawClips.length === 0) {
+          return res.status(400).json({
+            ok: false,
+            error: 'At least one clip is required for assembly.',
+          });
+        }
+
+        const scriptTitle =
+          typeof body.scriptTitle === 'string'
+            ? body.scriptTitle.trim().slice(0, 140)
+            : 'Untitled Script';
+
+        const beats = Array.isArray(body.beats)
+          ? (body.beats as Array<Record<string, unknown>>).slice(0, 24).map((b, idx) => ({
+              index: Number.isFinite(Number(b?.index)) ? Math.round(Number(b.index)) : idx + 1,
+              label: typeof b?.label === 'string' ? b.label : `Beat ${idx + 1}`,
+              spokenText: typeof b?.spokenText === 'string' ? b.spokenText : '',
+            }))
+          : [];
+
+        const clips = rawClips.slice(0, 16).map((c, idx) => ({
+          clipId: typeof c?.clipId === 'string' && c.clipId.trim() ? c.clipId.trim() : `clip-${idx}`,
+          fileName: typeof c?.fileName === 'string' ? c.fileName : `clip-${idx + 1}.mp4`,
+          durationSec: Number(c?.durationSec) || 10,
+          role: (c?.role === 'broll' || c?.role === 'talking_head' ? c.role : 'auto') as
+            | 'auto'
+            | 'talking_head'
+            | 'broll',
+          speechSegments: Array.isArray(c?.speechSegments)
+            ? (c.speechSegments as Array<Record<string, unknown>>)
+                .slice(0, 60)
+                .map((s) => ({
+                  startSec: Number(s?.startSec) || 0,
+                  endSec: Number(s?.endSec) || 0,
+                }))
+                .filter((s) => s.endSec > s.startSec)
+            : [],
+          ...(typeof c?.audioBase64 === 'string' && c.audioBase64.trim()
+            ? { audioBase64: c.audioBase64.trim() }
+            : {}),
+          ...(typeof c?.mimeType === 'string' && c.mimeType.trim()
+            ? { mimeType: c.mimeType.trim().slice(0, 40) }
+            : {}),
+        }));
+
+        const result = await assembleRoughCutClips({
+          scriptTitle,
+          beats,
+          clips,
+        });
+
+        return res.json(result);
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err || '');
+        if (/PAYLOAD_TOO_LARGE/i.test(errMsg)) {
+          return res.status(413).json({
+            ok: false,
+            error: 'Multi-clip audio payload exceeds 15 MB limit.',
+          });
+        }
+        if (/INVALID_CLIPS_PAYLOAD/i.test(errMsg)) {
+          return res.status(400).json({ ok: false, error: errMsg });
+        }
+        return res.json({
+          ok: false,
+          assembledSegments: [],
+          brollOverlays: [],
+          assemblySummary: '',
+          missingBeats: [],
+          error: 'AI multi-clip assembly failed — local sequence assembly remains ready.',
+          fallbackToLocal: true,
         });
       }
     }
@@ -5239,6 +5545,14 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         rawBpStruct.beats.length > 0
           ? rawBpStruct
           : null;
+      const rawStructureContract =
+        body.structureContract &&
+        typeof body.structureContract === 'object' &&
+        !Array.isArray(body.structureContract) &&
+        Array.isArray((body.structureContract as Record<string, unknown>).requiredSlots) &&
+        Array.isArray((body.structureContract as Record<string, unknown>).beatPlan)
+          ? (body.structureContract as StructureContract)
+          : null;
 
       const brainIdentity = resolveBrainRequestIdentity(req);
       const resolvedProfileId =
@@ -5255,6 +5569,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         referenceBlueprint,
         blueprintId,
         blueprintStructure,
+        structureContract: rawStructureContract,
         answers,
         hookSelectionMode,
         selectedHookBankItem,

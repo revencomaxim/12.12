@@ -34,7 +34,52 @@ import {
   buildTimelineFrameSchedule,
   exportRoughCutVideo,
 } from './webCodecsMp4Exporter.ts';
+import {
+  ARRAY_BUFFER_FALLBACK_MAX_BYTES,
+  downsampleInterleavedF32ToMonoChunk,
+} from './streamingAudioDemux.ts';
+import {
+  MAX_ROUGH_CUT_EDL_BYTES,
+  doesFileMatchEdlFingerprint,
+  sanitizeRoughCutEdl,
+  type RoughCutEdl,
+} from './roughCutEdlStorage.ts';
+import {
+  exportSrt,
+  formatSrtTimestamp,
+  generateFallbackCaptionCuesFromSegments,
+  remapCaptionCuesToEditedTimeline,
+  resolveCreatorDnaCaptionTheme,
+} from './captionEngine.ts';
+import { computeSegmentPunchInMap } from './punchInPlanner.ts';
+import {
+  computePunchInDrawRect,
+  computeSafeZoneCaptionPosition,
+} from './roughCutFrameCompositor.ts';
 import { analyzeRoughCutAudio } from '../../../server/roughCutAnalyzeService.ts';
+import { assembleRoughCutClips } from '../../../server/roughCutAssembleService.ts';
+import {
+  assembleClipsLocallyFallback,
+  buildSequenceTimelineLayout,
+  classifyClipRoleFromSpeechRatio,
+  findActiveBrollOverlayAtTime,
+  mapEditedTimeToClipTarget,
+  prepareClipsAudioSlicesForAi,
+  processClipsSequentially,
+  type RoughCutClip,
+} from './multiClipPool.ts';
+import {
+  applyDuckingEnvelopeToBuffer,
+  buildAutoDuckingEnvelope,
+  dbToGainLinear,
+  evaluateDuckingGainAtTime,
+  mergeCloseSpeechWindows,
+} from './autoDuckingEngine.ts';
+import {
+  analyzeRetentionHeatmap,
+  applyRetentionWarningFix,
+  type RetentionFixState,
+} from './retentionHeatmapEngine.ts';
 
 function buildSyntheticSpeechWithSilences(sampleRate = 16_000): {
   samples: Float32Array;
@@ -577,4 +622,707 @@ test('buildTimelineFrameSchedule maps kept intervals continuously and exportRoug
     (err: unknown) => err instanceof Error && err.name === 'AbortError'
   );
 });
+
+test('streamingAudioDemux downsamples stereo 48kHz PCM chunks cleanly to 16kHz mono within compact budget', () => {
+  assert.equal(ARRAY_BUFFER_FALLBACK_MAX_BYTES, 80 * 1024 * 1024);
+  const srcFrames = 4800; // 0.1s stereo @ 48 kHz
+  const interleaved = new Float32Array(srcFrames * 2);
+  for (let i = 0; i < srcFrames; i += 1) {
+    interleaved[i * 2] = 0.6;
+    interleaved[i * 2 + 1] = 0.2;
+  }
+  const compact = downsampleInterleavedF32ToMonoChunk(interleaved, 2, srcFrames, 48_000, 16_000);
+  assert.equal(compact.length, 1600);
+  assert.ok(Math.abs(compact[100] - 0.4) < 0.01, 'Stereo average preserved cleanly');
+});
+
+test('roughCutEdlStorage enforces <= 24KB cap, strips unexpected data, and matches Smart Relink fingerprints', () => {
+  const oversizedCues = Array.from({ length: 300 }, (_, i) => ({
+    id: `c-${i}`,
+    startSec: i * 0.5,
+    endSec: i * 0.5 + 0.4,
+    text: 'Creator hook caption line that repeats cleanly across long cuts',
+  }));
+  const rawEdl: RoughCutEdl & { rawVideoBlob?: string } = {
+    version: 1,
+    fileFingerprint: { name: 'IMG_4021.MOV', sizeBytes: 420_000_000, durationSec: 42.3 },
+    silenceSettings: { silenceThresholdDb: -34, minSilenceSec: 0.45, paddingMs: 100 },
+    voicePreset: 'clean_voice',
+    normalizeTo14Lufs: true,
+    autoPunchIn: { enabled: true, scalePct: 112 },
+    safeZoneOverlay: true,
+    segments: Array.from({ length: 120 }, (_, i) => ({
+      id: `s-${i}`,
+      startSec: i * 0.35,
+      endSec: i * 0.35 + 0.3,
+      kind: 'speech' as const,
+      enabled: i % 2 === 0,
+      transcriptSnippet: 'Sample spoken take snippet for persistence test '.repeat(3),
+    })),
+    captions: {
+      enabled: true,
+      stylePreset: 'dna_clean',
+      placement: 'lower_third',
+      cues: oversizedCues,
+    },
+    rawVideoBlob: 'SHOULD_NEVER_PERSIST',
+    updatedAt: '2026-12-17T12:00:00.000Z',
+  };
+
+  const sanitized = sanitizeRoughCutEdl(rawEdl);
+  assert.ok(sanitized);
+  assert.equal('rawVideoBlob' in (sanitized as unknown as Record<string, unknown>), false);
+  assert.ok(JSON.stringify(sanitized).length <= MAX_ROUGH_CUT_EDL_BYTES);
+
+  // Exact name + size match
+  assert.equal(
+    doesFileMatchEdlFingerprint({ name: 'img_4021.mov', size: 420_000_000 }, sanitized.fileFingerprint),
+    true
+  );
+  // Different name/size but matching duration within ±0.5s
+  assert.equal(
+    doesFileMatchEdlFingerprint(
+      { name: 'renamed-export.mp4', size: 123_456, durationSec: 42.65 },
+      sanitized.fileFingerprint
+    ),
+    true
+  );
+  // Mismatched duration outside tolerance
+  assert.equal(
+    doesFileMatchEdlFingerprint(
+      { name: 'other-clip.mp4', size: 123_456, durationSec: 18.0 },
+      sanitized.fileFingerprint
+    ),
+    false
+  );
+});
+
+test('captionEngine maps Creator DNA visualKit defaults, drops cues in cut ranges, remaps edited timeline, and exports valid .SRT', () => {
+  const dna = resolveCreatorDnaCaptionTheme({
+    primaryAccentHex: '#ff5500',
+    fontPairingId: 'editorial-serif',
+  });
+  assert.equal(dna.accentHex, '#FF5500');
+  assert.match(dna.fontFamily, /Georgia|serif/i);
+
+  const fallbackTheme = resolveCreatorDnaCaptionTheme(null);
+  assert.equal(fallbackTheme.accentHex, '#E89D3C');
+
+  const segments = [
+    { id: 'k1', startSec: 1.0, endSec: 3.0, kind: 'speech' as const, enabled: true, transcriptSnippet: 'Stop scrolling right now' },
+    { id: 'cut', startSec: 3.0, endSec: 5.5, kind: 'silence' as const, enabled: false },
+    { id: 'k2', startSec: 5.5, endSec: 7.5, kind: 'speech' as const, enabled: true, transcriptSnippet: 'Watch how fast this works' },
+  ];
+
+  const cues = [
+    { id: 'c1', startSec: 1.2, endSec: 2.8, text: 'Stop scrolling right now' },
+    { id: 'c-cut', startSec: 3.4, endSec: 4.8, text: 'Um false start inside cut' },
+    { id: 'c2', startSec: 5.7, endSec: 7.2, text: 'Watch how fast' },
+  ];
+
+  const remapped = remapCaptionCuesToEditedTimeline(cues, segments);
+  assert.equal(remapped.length, 2, 'Cue inside disabled segment must be dropped cleanly');
+  assert.equal(remapped[0].startSec, 0.2);
+  assert.equal(remapped[0].endSec, 1.8);
+  // Segment k1 had duration 2.0s; cue c2 started 0.2s into k2 -> 2.2s on edited timeline
+  assert.equal(remapped[1].startSec, 2.2);
+  assert.equal(remapped[1].endSec, 3.7);
+
+  const srt = exportSrt(remapped);
+  assert.equal(formatSrtTimestamp(2.2), '00:00:02,200');
+  assert.match(srt, /^1\n00:00:00,200 --> 00:00:01,800\nStop scrolling right now\n\n2\n00:00:02,200 --> 00:00:03,700\nWatch how fast/m);
+
+  const fallbackGenerated = generateFallbackCaptionCuesFromSegments(segments);
+  assert.ok(fallbackGenerated.length >= 2);
+
+  const blankSpeechSegments = [
+    { id: 'b1', startSec: 0, endSec: 1.4, kind: 'speech' as const, enabled: true },
+    { id: 'b2', startSec: 2.0, endSec: 3.4, kind: 'speech' as const, enabled: true },
+  ];
+  assert.equal(generateFallbackCaptionCuesFromSegments(blankSpeechSegments).length, 0);
+  const starterCues = generateFallbackCaptionCuesFromSegments(blankSpeechSegments, [], true);
+  assert.equal(starterCues.length, 2);
+  assert.match(starterCues[0].text, /Take 1/);
+});
+
+test('punchInPlanner alternates 1.00 <-> 1.12 strictly across cut boundaries and fcpxmlExporter emits adjust-transform', () => {
+  const segments = [
+    { id: 's1', startSec: 0, endSec: 2, kind: 'speech' as const, enabled: true },
+    { id: 's2', startSec: 2, endSec: 4, kind: 'speech' as const, enabled: true }, // unbroken -> stays 1.00
+    { id: 'cut1', startSec: 4, endSec: 5, kind: 'silence' as const, enabled: false },
+    { id: 's3', startSec: 5, endSec: 7, kind: 'speech' as const, enabled: true }, // after cut -> 1.12
+    { id: 'cut2', startSec: 7, endSec: 8, kind: 'retake' as const, enabled: false },
+    { id: 's4', startSec: 8, endSec: 10, kind: 'speech' as const, enabled: true }, // after cut -> 1.00
+    { id: 'cut3', startSec: 10, endSec: 11, kind: 'silence' as const, enabled: false },
+    { id: 's5', startSec: 11, endSec: 13, kind: 'speech' as const, enabled: true }, // after cut -> 1.12
+  ];
+
+  const map = computeSegmentPunchInMap(segments, { enabled: true, scalePct: 112 });
+  assert.equal(map.s1, 1.0);
+  assert.equal(map.s2, 1.0, 'Continuous speech without cut must NOT zoom');
+  assert.equal(map.s3, 1.12);
+  assert.equal(map.s4, 1.0);
+  assert.equal(map.s5, 1.12);
+
+  const fcpxml = generateFcpxmlV110({
+    fileName: 'take.mov',
+    durationSec: 13,
+    fps: 30,
+    keptSegments: segments,
+    scriptTitle: 'Punch Test',
+    beats: [{ index: 1, label: 'Hook' }],
+    autoPunchIn: { enabled: true, scalePct: 112 },
+  });
+  assert.match(fcpxml, /<adjust-transform scale="1\.12 1\.12" position="0 -4" \/>/);
+
+  const drawRect = computePunchInDrawRect(1080, 1920, 1080, 1920, 1.12, 0.5, 0.35);
+  assert.ok(drawRect.dw > 1080 && drawRect.dh > 1920);
+  assert.ok(drawRect.dx < 0 && drawRect.dy < 0);
+
+  const safeCaption = computeSafeZoneCaptionPosition(1080, 1920, 'lower_third');
+  assert.ok(safeCaption.centerY < 1920 * 0.74, 'Lower-third caption sits strictly above bottom 26% safe bar');
+  assert.ok(safeCaption.maxTextWidth <= 1080 * 0.82);
+});
+
+test('analyzeRoughCutAudio returns captionCues cleanly and synthesizes fallback cues when AI omits captionCues', async () => {
+  const fakeWavBase64 = Buffer.alloc(1024, 1).toString('base64');
+  const res = await analyzeRoughCutAudio(
+    {
+      audioBase64: fakeWavBase64,
+      mimeType: 'audio/wav',
+      durationSec: 8,
+      scriptTitle: 'Caption Fallback Test',
+      beats: [{ index: 1, label: 'Hook', spokenText: 'Never skip this framing rule when shooting vertical video' }],
+    },
+    {
+      provider: 'vertex_ai',
+      invokeModelFn: async () => ({
+        text: JSON.stringify({
+          segments: [
+            {
+              startSec: 0.4,
+              endSec: 4.2,
+              text: 'Never skip this framing rule when shooting vertical video',
+              kind: 'keep',
+              matchedBeatIndex: 1,
+            },
+            {
+              startSec: 4.5,
+              endSec: 5.5,
+              text: 'um hold on',
+              kind: 'filler',
+            },
+          ],
+          bestTakeSummary: 'Kept Beat 1 and removed filler.',
+          missingBeats: [],
+        }),
+      }),
+    }
+  );
+  assert.equal(res.ok, true);
+  assert.ok(Array.isArray(res.captionCues) && res.captionCues.length >= 2);
+  assert.ok(res.captionCues[0].words && res.captionCues[0].words.length >= 2);
+});
+
+test('autoDuckingEngine merges rapid <0.45s gaps, dips 120ms pre-speech, swells 350ms on pauses, and scales PCM cleanly', () => {
+  // Gaps < 0.45s between rapid speech bursts must be merged so music never pumps nervously
+  const merged = mergeCloseSpeechWindows(
+    [
+      { startSec: 1.0, endSec: 2.0 },
+      { startSec: 2.25, endSec: 3.5 }, // 0.25s gap < 0.45s -> merged!
+      { startSec: 5.0, endSec: 6.5 }, // 1.50s gap >= 0.45s -> stays distinct pause!
+    ],
+    0.45,
+    8.0
+  );
+  assert.equal(merged.length, 2);
+  assert.deepEqual(merged[0], { startSec: 1.0, endSec: 3.5 });
+  assert.deepEqual(merged[1], { startSec: 5.0, endSec: 6.5 });
+
+  const envelope = buildAutoDuckingEnvelope({
+    editedDurationSec: 8.0,
+    speechWindows: [
+      { startSec: 1.0, endSec: 2.0 },
+      { startSec: 2.25, endSec: 3.5 },
+      { startSec: 5.0, endSec: 6.5 },
+    ],
+    baseVolumeDb: -6,
+    duckedVolumeDb: -18,
+    attackSec: 0.12,
+    releaseSec: 0.35,
+    minGapToSwellSec: 0.45,
+    enabled: true,
+  });
+
+  const baseGain = dbToGainLinear(-6);
+  const duckedGain = dbToGainLinear(-18);
+
+  // Before 120ms attack pre-roll (e.g. t=0.5s), music sits at baseGain (-6 dB)
+  assert.ok(Math.abs(evaluateDuckingGainAtTime(envelope, 0.5) - baseGain) < 0.005);
+  // Mid-attack at t=0.94s (60ms before speech starts), gain is halfway between base and ducked
+  const midAttack = evaluateDuckingGainAtTime(envelope, 0.94);
+  assert.ok(midAttack < baseGain && midAttack > duckedGain);
+  // Throughout merged rapid speech (t=2.25s, inside the 0.25s micro-gap), music stays steadily ducked (zero pumping!)
+  assert.ok(Math.abs(evaluateDuckingGainAtTime(envelope, 2.25) - duckedGain) < 0.005);
+  // After 350ms release inside long pause (t=4.2s), music swells cleanly back to baseGain
+  assert.ok(Math.abs(evaluateDuckingGainAtTime(envelope, 4.2) - baseGain) < 0.005);
+
+  // Pure PCM buffer application stays bounded in [-1, 1] and finite
+  const sr = 48_000;
+  const music = new Float32Array(sr * 8);
+  music.fill(0.5);
+  const duckedSamples = applyDuckingEnvelopeToBuffer(music, sr, envelope);
+  assert.equal(duckedSamples.length, music.length);
+  for (let i = 0; i < duckedSamples.length; i += 2400) {
+    assert.ok(Number.isFinite(duckedSamples[i]));
+    assert.ok(duckedSamples[i] >= -1 && duckedSamples[i] <= 1);
+  }
+  assert.ok(Math.abs(duckedSamples[Math.round(0.5 * sr)] - 0.5 * baseGain) < 0.01);
+  assert.ok(Math.abs(duckedSamples[Math.round(2.25 * sr)] - 0.5 * duckedGain) < 0.01);
+});
+
+test('retentionHeatmapEngine detects all 5 swipe-risk rules and applyRetentionWarningFix raises retentionScore', () => {
+  const clips: Array<Pick<RoughCutClip, 'clipId' | 'fileName' | 'durationSec' | 'role'>> = [
+    { clipId: 'c-main', fileName: 'a-roll.mp4', durationSec: 18, role: 'talking_head' },
+    { clipId: 'c-broll', fileName: 'product-broll.mov', durationSec: 4.5, role: 'broll' },
+  ];
+
+  const initialState: RetentionFixState = {
+    segments: [
+      { id: 'lead-gap', clipId: 'c-main', startSec: 0, endSec: 0.6, kind: 'silence' as const, enabled: true },
+      { id: 'talk-long', clipId: 'c-main', startSec: 0.6, endSec: 13.6, kind: 'speech' as const, enabled: true, matchedBeatIndex: 1 },
+      { id: 'mid-gap', clipId: 'c-main', startSec: 13.6, endSec: 14.5, kind: 'silence' as const, enabled: true },
+      { id: 'talk-end', clipId: 'c-main', startSec: 14.5, endSec: 16.5, kind: 'speech' as const, enabled: true, matchedBeatIndex: 2 },
+    ],
+    brollOverlays: [],
+    autoPunchIn: { enabled: false, scalePct: 112 as const },
+    captionsEnabled: false,
+    clips,
+  };
+
+  const beats = [
+    { index: 1, label: 'Hook' },
+    { index: 2, label: 'Payoff' },
+    { index: 3, label: 'The Ugly Middle' },
+  ];
+
+  const analysis = analyzeRetentionHeatmap({
+    ...initialState,
+    beats,
+  });
+
+  assert.equal(analysis.heatmapBuckets.length, 24);
+  const types = new Set(analysis.warnings.map((w) => w.type));
+  assert.ok(types.has('slow_hook_entry'));
+  assert.ok(types.has('static_visual_stretch'));
+  assert.ok(types.has('lingering_dead_gap'));
+  assert.ok(types.has('dense_no_captions'));
+  assert.ok(types.has('missing_script_beat'));
+
+  const missingBeatWarning = analysis.warnings.find((w) => w.type === 'missing_script_beat');
+  assert.equal(missingBeatWarning?.title, 'Missing Beat 3: The Ugly Middle');
+
+  const hookWarn = analysis.warnings.find((w) => w.type === 'slow_hook_entry')!;
+  assert.equal(hookWarn.fixLabel, 'Tighten Hook Cut');
+  const brollWarn = analysis.warnings.find((w) => w.type === 'static_visual_stretch')!;
+  assert.equal(brollWarn.fixLabel, 'Drop B-Roll Here');
+  const gapWarn = analysis.warnings.find((w) => w.type === 'lingering_dead_gap')!;
+  assert.equal(gapWarn.fixLabel, 'Cut Gap');
+  const capWarn = analysis.warnings.find((w) => w.type === 'dense_no_captions')!;
+  assert.equal(capWarn.fixLabel, 'Enable DNA Captions');
+
+  // Apply 1-tap fixes sequentially and confirm warnings clear & retentionScore rises
+  let state = initialState;
+  for (const w of [hookWarn, gapWarn, brollWarn, capWarn]) {
+    state = applyRetentionWarningFix(state, w);
+  }
+  const improved = analyzeRetentionHeatmap({ ...state, beats });
+  assert.ok(
+    improved.retentionScore > analysis.retentionScore,
+    `Expected score gain (${improved.retentionScore} > ${analysis.retentionScore})`
+  );
+  assert.equal(improved.warnings.some((w) => w.type === 'slow_hook_entry'), false);
+  assert.equal(improved.warnings.some((w) => w.type === 'lingering_dead_gap'), false);
+  assert.equal(improved.warnings.some((w) => w.type === 'dense_no_captions'), false);
+  assert.ok(state.brollOverlays.length >= 1, 'Drop B-Roll Here inserts enabled B-roll overlay');
+});
+
+test('multiClipPool classifies B-Roll <0.12 speechRatio, processes files strictly sequentially (concurrency=1), maps timeline & builds AI slices', async () => {
+  assert.equal(classifyClipRoleFromSpeechRatio(0.05, true), 'broll');
+  assert.equal(classifyClipRoleFromSpeechRatio(0.45, false), 'broll');
+  assert.equal(classifyClipRoleFromSpeechRatio(0.24, true), 'talking_head');
+
+  let activeConcurrency = 0;
+  let maxConcurrency = 0;
+  const mockFiles = [
+    { name: 'take-1.mp4', size: 1200, type: 'video/mp4' } as File,
+    { name: 'desk-broll.mov', size: 900, type: 'video/quicktime' } as File,
+  ];
+
+  const poolResult = await processClipsSequentially(mockFiles, {
+    createObjectUrlFn: (f) => `blob:mock/${f.name}`,
+    probeMetadataFn: async (url) => ({
+      width: 1080,
+      height: 1920,
+      durationSec: url.includes('broll') ? 4.0 : 6.0,
+    }),
+    analyzeFileFn: async (file) => {
+      activeConcurrency += 1;
+      maxConcurrency = Math.max(maxConcurrency, activeConcurrency);
+      await new Promise((r) => setTimeout(r, 8));
+      activeConcurrency -= 1;
+
+      if (file.name.includes('broll')) {
+        throw new Error('No audio track found in video.');
+      }
+      const mono = new Float32Array(16_000 * 6);
+      mono.fill(0.2, 8_000, 16_000 * 5);
+      return {
+        durationSec: 6.0,
+        sampleRate: 16_000,
+        waveformPeaks: new Array(200).fill(0.5),
+        silenceRanges: [{ startSec: 0, endSec: 0.5 }],
+        segments: [
+          { id: 's0', startSec: 0, endSec: 0.5, kind: 'silence', enabled: false },
+          { id: 's1', startSec: 0.5, endSec: 5.5, kind: 'speech', enabled: true },
+        ],
+        audioBuffer: createAudioBufferLike([mono], 16_000),
+        usedStreamingDemux: true,
+      };
+    },
+  });
+
+  assert.equal(maxConcurrency, 1, 'Clips MUST process strictly one at a time for mobile RAM safety');
+  assert.equal(poolResult.errors.length, 0);
+  assert.equal(poolResult.clips.length, 2);
+  assert.equal(poolResult.clips[0].role, 'talking_head');
+  assert.equal(poolResult.clips[0].hasSpeech, true);
+  assert.equal(poolResult.clips[1].role, 'broll');
+  assert.equal(poolResult.clips[1].hasSpeech, false);
+
+  const fallback = assembleClipsLocallyFallback({
+    clips: poolResult.clips,
+    beats: [{ index: 1, label: 'Hook' }],
+  });
+  assert.equal(fallback.assembledSegments.length, 1);
+  assert.equal(fallback.brollOverlays.length, 1);
+
+  const layout = buildSequenceTimelineLayout([
+    { id: 'a1', clipId: 'clip-a', startSec: 1.0, endSec: 3.0, kind: 'speech', enabled: true },
+    { id: 'b1', clipId: 'clip-b', startSec: 0.5, endSec: 2.5, kind: 'speech', enabled: true },
+  ]);
+  assert.equal(layout.totalEditedSec, 4.0);
+  const hitB = mapEditedTimeToClipTarget(layout, 2.5);
+  assert.equal(hitB?.clipId, 'clip-b');
+  assert.equal(hitB?.srcTimeSec, 1.0);
+
+  const activeBroll = findActiveBrollOverlayAtTime(
+    [
+      {
+        id: 'ov-1',
+        clipId: 'broll-1',
+        sourceStartSec: 0.2,
+        sourceEndSec: 2.2,
+        timelineStartSec: 1.0,
+        timelineEndSec: 3.0,
+        reason: 'Visual cutaway',
+        enabled: true,
+      },
+    ],
+    1.75
+  );
+  assert.equal(activeBroll?.overlay.id, 'ov-1');
+  assert.equal(activeBroll?.brollSourceTimeSec, 0.95);
+
+  const aiSlices = await prepareClipsAudioSlicesForAi(poolResult.clips);
+  assert.equal(aiSlices.length, 2);
+  assert.ok(aiSlices[0].audioBase64 && aiSlices[0].audioBase64.startsWith('UklGR'));
+  assert.equal(aiSlices[1].audioBase64, undefined, 'B-roll silent clips must NOT attach audio payloads');
+});
+
+test('generateFcpxmlV110 emits multi-clip assets, spine refs, lane=1 muted B-roll, and lane=-1 ducked music keyframes', () => {
+  const envelope = buildAutoDuckingEnvelope({
+    editedDurationSec: 5.0,
+    speechWindows: [{ startSec: 0.5, endSec: 3.0 }],
+    baseVolumeDb: -6,
+    duckedVolumeDb: -18,
+    enabled: true,
+  });
+
+  const xml = generateFcpxmlV110({
+    fileName: 'take-a.mp4',
+    durationSec: 6.0,
+    fps: 30,
+    scriptTitle: 'Multi-Clip Studio Cut',
+    beats: [
+      { index: 1, label: 'Hook' },
+      { index: 2, label: 'Proof' },
+    ],
+    clips: [
+      { clipId: 'clip-a', fileName: 'take-a.mp4', durationSec: 6.0 },
+      { clipId: 'clip-b', fileName: 'take-b.mp4', durationSec: 5.0 },
+      { clipId: 'clip-broll', fileName: 'broll-cutaway.mov', durationSec: 4.0 },
+    ],
+    keptSegments: [
+      { id: 'seg-1', clipId: 'clip-a', startSec: 0.5, endSec: 3.0, kind: 'speech', enabled: true, matchedBeatIndex: 1 },
+      { id: 'seg-2', clipId: 'clip-b', startSec: 1.0, endSec: 3.5, kind: 'speech', enabled: true, matchedBeatIndex: 2 },
+    ],
+    brollOverlays: [
+      {
+        id: 'ov-1',
+        clipId: 'clip-broll',
+        sourceStartSec: 0.2,
+        sourceEndSec: 2.2,
+        timelineStartSec: 0.8,
+        timelineEndSec: 2.8,
+        reason: 'B-roll punch',
+        enabled: true,
+      },
+    ],
+    musicTrack: {
+      title: 'Midnight Pulse',
+      fileName: 'midnight-pulse.mp3',
+      durationSec: 30,
+      startOffsetSec: 1.5,
+      envelopePoints: envelope,
+    },
+  });
+
+  assert.match(xml, /id="r2" name="take-a\.mp4"/);
+  assert.match(xml, /id="r3" name="take-b\.mp4"/);
+  assert.match(xml, /id="r4" name="broll-cutaway\.mov"/);
+  assert.match(xml, /id="r5" name="midnight-pulse\.mp3"/);
+  assert.match(xml, /<asset-clip ref="r3" offset=/);
+  assert.match(xml, /<asset-clip ref="r4" lane="1"[^>]*audioRole="none">/);
+  assert.match(xml, /<adjust-volume amount="-96dB"\/>/);
+  assert.match(xml, /<asset-clip ref="r5" lane="-1"[^>]*audioRole="music">/);
+  assert.match(xml, /<keyframeAnimation>/);
+  assert.match(xml, /value="-18\.0dB"/);
+});
+
+test('assembleRoughCutClips routes strictly to Vertex gemini-3.8-flash (low), enforces 15 MB cap, and falls back on timeout', async () => {
+  const sampleWavB64 = Buffer.alloc(1024, 1).toString('base64');
+  let capturedModel = '';
+  let capturedThinking = '';
+
+  const res = await assembleRoughCutClips(
+    {
+      scriptTitle: 'Multi-Clip Hook Test',
+      beats: [
+        { index: 1, label: 'Hook', spokenText: 'Watch what happens next.' },
+        { index: 2, label: 'Shift', spokenText: 'Here is why it works.' },
+      ],
+      clips: [
+        {
+          clipId: 'c1',
+          fileName: 'hook-take.mp4',
+          durationSec: 5,
+          role: 'talking_head',
+          speechSegments: [{ startSec: 0.4, endSec: 2.8 }],
+          audioBase64: sampleWavB64,
+          mimeType: 'audio/wav',
+        },
+        {
+          clipId: 'c2',
+          fileName: 'broll.mov',
+          durationSec: 4,
+          role: 'broll',
+          speechSegments: [],
+        },
+      ],
+    },
+    {
+      provider: 'vertex_ai',
+      invokeModelFn: async (args) => {
+        capturedModel = args.model;
+        capturedThinking = args.thinkingLevel;
+        return {
+          text: JSON.stringify({
+            assembledSegments: [
+              {
+                clipId: 'c1',
+                startSec: 0.4,
+                endSec: 2.8,
+                kind: 'keep',
+                matchedBeatIndex: 1,
+                text: 'Watch what happens next.',
+              },
+            ],
+            brollOverlays: [
+              {
+                id: 'b1',
+                clipId: 'c2',
+                sourceStartSec: 0,
+                sourceEndSec: 2.0,
+                timelineStartSec: 0.4,
+                timelineEndSec: 2.4,
+                reason: 'Cutaway over demo line',
+              },
+            ],
+            assemblySummary: 'Kept Beat 1 take and overlaid 2.0s B-roll; Beat 2 missing.',
+            missingBeats: [2],
+          }),
+        };
+      },
+    }
+  );
+
+  assert.equal(capturedModel, 'gemini-3.8-flash');
+  assert.equal(capturedThinking, 'low');
+  assert.equal(res.ok, true);
+  assert.equal(res.assembledSegments.length, 1);
+  assert.equal(res.brollOverlays.length, 1);
+  assert.deepEqual(res.missingBeats, [2]);
+
+  await assert.rejects(
+    assembleRoughCutClips({
+      scriptTitle: 'Oversized',
+      beats: [],
+      clips: [
+        {
+          clipId: 'c1',
+          fileName: 'huge.mp4',
+          durationSec: 10,
+          role: 'talking_head',
+          speechSegments: [],
+          audioBase64: 'A'.repeat(15 * 1024 * 1024 + 32),
+        },
+      ],
+    }),
+    /PAYLOAD_TOO_LARGE/
+  );
+
+  const timeoutRes = await assembleRoughCutClips(
+    {
+      scriptTitle: 'Timeout Check',
+      beats: [{ index: 1, label: 'Hook', spokenText: 'Hi' }],
+      clips: [
+        {
+          clipId: 'c1',
+          fileName: 'take.mp4',
+          durationSec: 5,
+          role: 'talking_head',
+          speechSegments: [{ startSec: 0.2, endSec: 2.0 }],
+          audioBase64: sampleWavB64,
+        },
+      ],
+    },
+    {
+      provider: 'vertex_ai',
+      timeoutMs: 25,
+      invokeModelFn: async () =>
+        new Promise((_resolve, reject) => {
+          setTimeout(() => reject(new Error('aborted timeout')), 5);
+        }),
+    }
+  );
+  assert.equal(timeoutRes.ok, false);
+  assert.equal(timeoutRes.fallbackToLocal, true);
+});
+
+test('masterRoughCutAudio mixes multi-clip voice with auto-ducked music bed at -14 LUFS and <= -1.5 dBTP', async () => {
+  const sr = 48_000;
+  const clipA = new Float32Array(sr * 2);
+  const clipB = new Float32Array(sr * 2);
+  const music = new Float32Array(sr * 4);
+  for (let i = 0; i < sr * 2; i += 1) {
+    const t = i / sr;
+    clipA[i] = 0.09 * Math.sin(2 * Math.PI * 260 * t);
+    clipB[i] = 0.09 * Math.sin(2 * Math.PI * 310 * t);
+  }
+  for (let i = 0; i < music.length; i += 1) {
+    music[i] = 0.22 * Math.sin(2 * Math.PI * 110 * (i / sr));
+  }
+
+  const bufA = createAudioBufferLike([clipA], sr);
+  const bufB = createAudioBufferLike([clipB], sr);
+  const musicBuf = createAudioBufferLike([music, music], sr);
+
+  const res = await masterRoughCutAudio({
+    sourceBuffer: bufA,
+    sourceBuffersByClipId: { 'clip-a': bufA, 'clip-b': bufB },
+    segments: [
+      { id: 'sa', clipId: 'clip-a', startSec: 0.2, endSec: 1.4, kind: 'speech', enabled: true },
+      { id: 'sb', clipId: 'clip-b', startSec: 0.2, endSec: 1.4, kind: 'speech', enabled: true },
+    ],
+    voicePreset: 'clean_voice',
+    normalizeTo14Lufs: true,
+    musicMix: {
+      buffer: musicBuf,
+      enabled: true,
+      duckingEnabled: true,
+      baseVolumeDb: -6,
+      duckedVolumeDb: -18,
+      startOffsetSec: 0.5,
+    },
+  });
+
+  assert.ok(Math.abs(res.durationSec - 2.4) < 0.02);
+  assert.ok(Math.abs(res.outputLufs - -14.0) <= 1.0, `Got ${res.outputLufs} LUFS`);
+  assert.ok(res.peakLinear <= PEAK_CEILING_LINEAR + 1e-4);
+  assert.ok(res.peakDbTp <= PEAK_CEILING_DBTP + 0.02);
+});
+
+test('roughCutEdlStorage round-trips multi-clip fingerprints, brollOverlays, and musicLane cleanly within <= 24 KB', () => {
+  const edl: RoughCutEdl = {
+    version: 1,
+    fileFingerprint: { name: 'clip-1.mp4', sizeBytes: 12_000_000, durationSec: 14.5 },
+    clips: [
+      { clipId: 'clip-1', fileName: 'clip-1.mp4', sizeBytes: 12_000_000, durationSec: 14.5, role: 'talking_head' },
+      { clipId: 'clip-broll', fileName: 'desk.mov', sizeBytes: 8_000_000, durationSec: 4.2, role: 'broll' },
+    ],
+    brollOverlays: [
+      {
+        id: 'ov-1',
+        clipId: 'clip-broll',
+        sourceStartSec: 0.2,
+        sourceEndSec: 2.6,
+        timelineStartSec: 2.0,
+        timelineEndSec: 4.4,
+        reason: 'Cutaway',
+        enabled: true,
+      },
+    ],
+    musicLane: {
+      trackId: 'trk-1',
+      sourceType: 'library',
+      title: 'Midnight Groove',
+      artist: 'Studio',
+      streamUrl: '/api/sounds/audio-proxy?url=abc',
+      enabled: true,
+      duckingEnabled: true,
+      baseVolumeDb: -6,
+      duckedVolumeDb: -18,
+      startOffsetSec: 2.5,
+    },
+    silenceSettings: { silenceThresholdDb: -34, minSilenceSec: 0.45, paddingMs: 100 },
+    voicePreset: 'clean_voice',
+    normalizeTo14Lufs: true,
+    autoPunchIn: { enabled: true, scalePct: 112 },
+    safeZoneOverlay: true,
+    segments: [
+      { id: 's1', clipId: 'clip-1', startSec: 0.5, endSec: 5.5, kind: 'speech', enabled: true },
+    ],
+    captions: { enabled: true, stylePreset: 'dna_clean', placement: 'lower_third', cues: [] },
+    updatedAt: '2026-12-17T12:00:00.000Z',
+  };
+
+  const sanitized = sanitizeRoughCutEdl(edl);
+  assert.ok(sanitized);
+  assert.equal(sanitized.clips?.length, 2);
+  assert.equal(sanitized.brollOverlays?.length, 1);
+  assert.equal(sanitized.musicLane?.title, 'Midnight Groove');
+  assert.equal(sanitized.musicLane?.duckedVolumeDb, -18);
+  assert.equal(sanitized.segments[0].clipId, 'clip-1');
+  assert.ok(JSON.stringify(sanitized).length <= MAX_ROUGH_CUT_EDL_BYTES);
+
+  // Blob URLs must NEVER persist in streamUrl
+  const withBlob = sanitizeRoughCutEdl({
+    ...edl,
+    musicLane: { ...edl.musicLane!, sourceType: 'local', streamUrl: 'blob:http://localhost:3000/123' },
+  });
+  assert.equal(withBlob?.musicLane?.streamUrl, undefined);
+});
+
+
 

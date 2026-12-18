@@ -26,6 +26,7 @@ import {
 } from '../utils/aiClientUtils';
 import { OverlayPortal } from './OverlayPortal';
 import { BriefHookBankPickerModal } from './BriefHookBankPickerModal';
+import { VoiceDictationButton } from './VoiceDictationButton';
 import type {
   BlueprintPromptStructure,
   BriefDnaSnapshot,
@@ -36,6 +37,7 @@ import type {
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
   BriefSparksResponse,
+  CompileStructureResponse,
   DeliveryToneKey,
   EndingStyleKey,
   FootageRealityKey,
@@ -43,7 +45,10 @@ import type {
   ReferenceAnalysisDepth,
   ScriptBriefMode,
   SelectedHookBankItem,
+  SlotSuggestionsResponse,
   StoryAngleKey,
+  StructureContract,
+  StructureContractSlot,
 } from '../types/scriptBrief';
 import {
   BRIEF_DURATION_OPTIONS,
@@ -64,13 +69,16 @@ import {
   deriveHookSelectionMode,
   evaluateBriefGenerationReadiness,
   isCustomBriefOptionValue,
+  readSlotAnswerFromState,
   resolveDefaultStoryAngleKey,
   resolveInitialBriefState,
+  shouldShowLegacyReferenceBeatContext,
   sliceProgressiveOptions,
   snapBriefDurationSec,
   suggestDefaultEndingStyle,
   toggleChipAnswerValue,
 } from '../utils/scriptBriefModalUtils';
+import { compileProvenBlueprintByIdContract } from '../utils/provenStructureContract';
 import {
   buildAvoidRecentAngles,
   recordShownSparkAngles,
@@ -100,6 +108,8 @@ export interface ScriptBriefInterviewModalProps {
     blueprintId?: string;
     blueprintName?: string;
     blueprintStructure?: BlueprintPromptStructure | null;
+    structureContract?: StructureContract | null;
+    structureArchetype?: string;
     preloadedIdeaSparks?: string[];
     preloadedHookSparks?: string[];
     whyItFitsYourDna?: string | null;
@@ -181,6 +191,14 @@ function preventEnterSubmit(e: React.KeyboardEvent<HTMLInputElement>) {
   if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
     e.preventDefault();
   }
+}
+
+function appendDictatedTranscript(existingValue: string, spokenText: string): string {
+  const cleanSpoken = spokenText.trim();
+  if (!cleanSpoken) return existingValue;
+  const cleanExisting = existingValue.trimEnd();
+  if (!cleanExisting) return cleanSpoken;
+  return `${cleanExisting} ${cleanSpoken}`;
 }
 
 export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps> = ({
@@ -273,8 +291,27 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const [blueprintDnaFitNote, setBlueprintDnaFitNote] = useState<string | null>(null);
   const [showProvenBlueprintBeats, setShowProvenBlueprintBeats] = useState(false);
 
+  // Dynamic Structure Contract + Per-Slot Suggestion state (Prompt A)
+  const [structureContract, setStructureContract] = useState<StructureContract | null>(
+    () =>
+      initialBrief?.structureContract ??
+      (initialBrief?.blueprintId
+        ? compileProvenBlueprintByIdContract(initialBrief.blueprintId)
+        : null)
+  );
+  const [showCustomStructureCompiler, setShowCustomStructureCompiler] = useState(false);
+  const [customStructureInput, setCustomStructureInput] = useState('');
+  const [isCompilingStructure, setIsCompilingStructure] = useState(false);
+  const [compileStructureError, setCompileStructureError] = useState<string | null>(null);
+  const [slotSuggestions, setSlotSuggestions] = useState<Record<string, string[]>>({});
+  const [isLoadingSlotSuggestions, setIsLoadingSlotSuggestions] = useState(false);
+  const [isRefreshingSlotSuggestions, setIsRefreshingSlotSuggestions] = useState(false);
+  const [slotSuggestionsError, setSlotSuggestionsError] = useState<string | null>(null);
+
   const questionsAbortRef = useRef<AbortController | null>(null);
   const sparksAbortRef = useRef<AbortController | null>(null);
+  const structureAbortRef = useRef<AbortController | null>(null);
+  const slotSuggestionsAbortRef = useRef<AbortController | null>(null);
   const generateAbortRef = useRef<AbortController | null>(null);
   const generateAbortSourceRef = useRef<ScriptGenerationAbortSource | null>(null);
   const isGeneratingRef = useRef(false);
@@ -283,6 +320,9 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   const sparksCacheRef = useRef<
     Map<string, { hooks: string[]; angleSuggestions: string[]; latencyMs?: number }>
   >(new Map());
+  const slotSuggestionsCacheRef = useRef<Map<string, Record<string, string[]>>>(new Map());
+  const shownSlotSuggestionsRef = useRef<Record<string, Set<string>>>({});
+  const lastSlotSuggestionsKeyRef = useRef('');
   const vaultPrehydratedSparksRef = useRef<{
     ideaSparks: Set<string>;
     hookSparks: string[];
@@ -298,6 +338,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   latestQuestionsRef.current = questions;
   const latestBlueprintRef = useRef(referenceBlueprint);
   latestBlueprintRef.current = referenceBlueprint;
+  const latestStructureContractRef = useRef(structureContract);
+  latestStructureContractRef.current = structureContract;
 
   const referenceKey =
     referenceReel?.shortcode ||
@@ -320,7 +362,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   }, []);
 
   const fetchBriefQuestions = useCallback(
-    async (opts: { isRefresh?: boolean; refreshSparksOnly?: boolean; seedIdeaOverride?: string } = {}) => {
+    async (
+      opts: {
+        isRefresh?: boolean;
+        refreshSparksOnly?: boolean;
+        seedIdeaOverride?: string;
+        structureContractOverride?: StructureContract | null;
+      } = {}
+    ) => {
       const isRefresh = Boolean(opts.isRefresh);
       const refreshSparksOnly = Boolean(opts.refreshSparksOnly);
       if (questionsAbortRef.current) {
@@ -370,6 +419,10 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
               : undefined;
 
         const liveCreatorDna = resolveLiveCreatorDnaPayload();
+        const activeContract =
+          opts.structureContractOverride !== undefined
+            ? opts.structureContractOverride
+            : latestStructureContractRef.current;
 
         const res = await aiFetch('/api/scripts/brief-questions', {
           method: 'POST',
@@ -379,6 +432,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             profileId: profileId || 'default',
             mode,
             referenceReel: mode === 'adapt_reference' ? activeRefReel : null,
+            ...(activeContract ? { structureContract: activeContract } : {}),
             ...(Object.keys(liveCreatorDna).length > 0 ? { creatorDna: liveCreatorDna } : {}),
             ...(initialIdea ? { initialIdea } : {}),
             ...(avoidRecentAngles.length > 0 ? { avoidRecentAngles } : {}),
@@ -417,7 +471,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         setQuestions(mergedQuestions);
         recordShownSparkAngles(profileId, collectSparkOptionsFromQuestions(mergedQuestions));
 
-        if (!refreshSparksOnly && !activeInitBrief?.blueprintId) {
+        if (!refreshSparksOnly && !activeInitBrief?.blueprintId && !activeContract) {
           const extraQs = Array.isArray(payload.additionalQuestions)
             ? payload.additionalQuestions
             : Array.isArray(payload.dynamicQuestions)
@@ -434,6 +488,14 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             setTargetDurationSec(
               snapBriefDurationSec(payload.referenceBlueprint.recommendedDurationSec)
             );
+          }
+          if (!latestStructureContractRef.current) {
+            void latestCompileStructureRef.current({
+              sourceType: 'vault_reel',
+              referenceReel: activeRefReel,
+              referenceBlueprint: payload.referenceBlueprint,
+              refreshIdeaSparks: false,
+            });
           }
         } else if (mode === 'from_scratch') {
           setReferenceBlueprint(null);
@@ -609,6 +671,241 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     [profileId, resolveLiveCreatorDnaPayload]
   );
 
+  const compileStructureFromSource = useCallback(
+    async (opts: {
+      sourceType: 'vault_reel' | 'custom_reference' | 'blueprint';
+      blueprintId?: string;
+      referenceReel?: BriefReferenceReelInput | null;
+      referenceBlueprint?: BriefReferenceBlueprint | null;
+      customStructureText?: string;
+      refreshIdeaSparks?: boolean;
+    }) => {
+      if (structureAbortRef.current) {
+        structureAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      structureAbortRef.current = controller;
+      let didTimeout = false;
+      const timeoutId = window.setTimeout(() => {
+        didTimeout = true;
+        controller.abort();
+      }, BRIEF_SPARKS_CLIENT_TIMEOUT_MS);
+
+      setIsCompilingStructure(true);
+      setCompileStructureError(null);
+
+      try {
+        const token = await getActiveAuthToken();
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const liveCreatorDna = resolveLiveCreatorDnaPayload();
+        const res = await aiFetch(
+          '/api/scripts/compile-structure',
+          {
+            method: 'POST',
+            headers,
+            signal: controller.signal,
+            body: JSON.stringify({
+              profileId: profileId || 'default',
+              sourceType: opts.sourceType,
+              ...(opts.blueprintId ? { blueprintId: opts.blueprintId } : {}),
+              ...(opts.referenceReel ? { referenceReel: opts.referenceReel } : {}),
+              ...(opts.referenceBlueprint ? { referenceBlueprint: opts.referenceBlueprint } : {}),
+              ...(opts.customStructureText ? { customStructureText: opts.customStructureText } : {}),
+              ...(Object.keys(liveCreatorDna).length > 0 ? { creatorDna: liveCreatorDna } : {}),
+            }),
+          },
+          { disableAutoRetry: true }
+        );
+
+        const data = (await res.json().catch(() => ({}))) as Partial<CompileStructureResponse> & {
+          error?: string;
+        };
+
+        if (controller.signal.aborted && !didTimeout) return;
+        if (!res.ok || !data?.structureContract) {
+          throw new Error(data?.error || 'Could not compile that structure right now.');
+        }
+
+        latestStructureContractRef.current = data.structureContract;
+        setStructureContract(data.structureContract);
+        setDynamicQuestions([]);
+        slotSuggestionsCacheRef.current.clear();
+        shownSlotSuggestionsRef.current = {};
+        lastSlotSuggestionsKeyRef.current = '';
+        setSlotSuggestions({});
+        setSlotSuggestionsError(null);
+        if (opts.sourceType === 'custom_reference') {
+          setShowCustomStructureCompiler(false);
+        }
+        if (opts.refreshIdeaSparks) {
+          void latestFetchQuestionsRef.current({
+            isRefresh: true,
+            refreshSparksOnly: true,
+            structureContractOverride: data.structureContract,
+          });
+        }
+      } catch (err) {
+        if (controller.signal.aborted && !didTimeout) return;
+        setCompileStructureError(
+          didTimeout
+            ? 'Structure compilation timed out. Try again or trim your pasted script.'
+            : err instanceof Error && err.message.trim()
+              ? err.message.trim().slice(0, 160)
+              : 'Could not compile that structure right now.'
+        );
+      } finally {
+        window.clearTimeout(timeoutId);
+        if (structureAbortRef.current === controller) {
+          structureAbortRef.current = null;
+        }
+        setIsCompilingStructure(false);
+      }
+    },
+    [profileId, resolveLiveCreatorDnaPayload]
+  );
+
+  const latestCompileStructureRef = useRef(compileStructureFromSource);
+  latestCompileStructureRef.current = compileStructureFromSource;
+
+  const fetchDynamicSlotSuggestions = useCallback(
+    async (opts: {
+      idea: string;
+      contract: StructureContract;
+      deliveryFormat: string;
+      videoGoal: string;
+      targetLength: BriefDurationSec;
+      forceRefresh?: boolean;
+    }) => {
+      const cleanIdea = opts.idea.trim();
+      if (!cleanIdea) return;
+
+      const cacheKey = `${opts.contract.contractId}::${cleanIdea.toLowerCase()}::${opts.deliveryFormat.trim().toLowerCase()}::${opts.videoGoal.trim().toLowerCase()}`;
+      if (!opts.forceRefresh) {
+        const cached = slotSuggestionsCacheRef.current.get(cacheKey);
+        if (cached) {
+          lastSlotSuggestionsKeyRef.current = cacheKey;
+          setSlotSuggestions(cached);
+          setSlotSuggestionsError(null);
+          setIsLoadingSlotSuggestions(false);
+          setIsRefreshingSlotSuggestions(false);
+          return;
+        }
+      }
+
+      if (slotSuggestionsAbortRef.current) {
+        slotSuggestionsAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      slotSuggestionsAbortRef.current = controller;
+      let didTimeout = false;
+      const timeoutId = window.setTimeout(() => {
+        didTimeout = true;
+        controller.abort();
+      }, BRIEF_SPARKS_CLIENT_TIMEOUT_MS);
+
+      if (opts.forceRefresh) {
+        setIsRefreshingSlotSuggestions(true);
+      } else {
+        setIsLoadingSlotSuggestions(true);
+      }
+      setSlotSuggestionsError(null);
+      lastSlotSuggestionsKeyRef.current = cacheKey;
+
+      const excludeBySlot: Record<string, string[]> = {};
+      if (opts.forceRefresh) {
+        for (const [slotId, setVals] of Object.entries(shownSlotSuggestionsRef.current)) {
+          if (setVals.size > 0) {
+            excludeBySlot[slotId] = Array.from(setVals).slice(-12);
+          }
+        }
+      }
+
+      try {
+        const token = await getActiveAuthToken();
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`;
+        }
+
+        const liveCreatorDna = resolveLiveCreatorDnaPayload();
+        const res = await aiFetch(
+          '/api/scripts/slot-suggestions',
+          {
+            method: 'POST',
+            headers,
+            signal: controller.signal,
+            body: JSON.stringify({
+              profileId: profileId || 'default',
+              idea: cleanIdea.slice(0, 320),
+              structureContract: opts.contract,
+              targetLength: opts.targetLength,
+              deliveryFormat: opts.deliveryFormat.trim() || 'Talking Head + B-Roll',
+              videoGoal: opts.videoGoal.trim() || 'Position / Show Expertise',
+              ...(Object.keys(excludeBySlot).length > 0 ? { excludeBySlot } : {}),
+              ...(Object.keys(liveCreatorDna).length > 0 ? { creatorDna: liveCreatorDna } : {}),
+            }),
+          },
+          { disableAutoRetry: true }
+        );
+
+        const data = (await res.json().catch(() => ({}))) as Partial<SlotSuggestionsResponse> & {
+          error?: string;
+        };
+
+        if (controller.signal.aborted && !didTimeout) return;
+        if (!res.ok || !data?.slotSuggestions) {
+          throw new Error(data?.error || 'Could not load slot suggestions right now.');
+        }
+
+        const cleaned: Record<string, string[]> = {};
+        for (const slot of opts.contract.requiredSlots) {
+          const items = Array.isArray(data.slotSuggestions[slot.slotId])
+            ? data.slotSuggestions[slot.slotId]
+                .filter((v) => typeof v === 'string' && v.trim().length > 0)
+                .slice(0, 4)
+            : [];
+          cleaned[slot.slotId] = items;
+          if (!shownSlotSuggestionsRef.current[slot.slotId]) {
+            shownSlotSuggestionsRef.current[slot.slotId] = new Set();
+          }
+          for (const item of items) {
+            shownSlotSuggestionsRef.current[slot.slotId].add(item);
+          }
+        }
+
+        slotSuggestionsCacheRef.current.set(cacheKey, cleaned);
+        setSlotSuggestions(cleaned);
+        setSlotSuggestionsError(null);
+      } catch (err) {
+        if (controller.signal.aborted && !didTimeout) return;
+        lastSlotSuggestionsKeyRef.current = '';
+        setSlotSuggestionsError(
+          didTimeout
+            ? 'Slot suggestions took too long. Click Refresh to retry or type your own.'
+            : err instanceof Error && err.message.trim()
+              ? err.message.trim().slice(0, 160)
+              : 'Could not load slot suggestions right now.'
+        );
+      } finally {
+        window.clearTimeout(timeoutId);
+        if (slotSuggestionsAbortRef.current === controller) {
+          slotSuggestionsAbortRef.current = null;
+        }
+        setIsLoadingSlotSuggestions(false);
+        setIsRefreshingSlotSuggestions(false);
+      }
+    },
+    [profileId, resolveLiveCreatorDnaPayload]
+  );
+
   const abortInFlightGenerationAsUserCancel = useCallback(() => {
     if (generateAbortRef.current && !generateAbortRef.current.signal.aborted) {
       generateAbortSourceRef.current = 'user-cancel';
@@ -619,6 +916,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
 
   const handleRequestClose = useCallback(() => {
     sparksAbortRef.current?.abort();
+    structureAbortRef.current?.abort();
+    slotSuggestionsAbortRef.current?.abort();
     abortInFlightGenerationAsUserCancel();
     onClose();
   }, [abortInFlightGenerationAsUserCancel, onClose]);
@@ -627,14 +926,20 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     if (!isOpen) {
       questionsAbortRef.current?.abort();
       sparksAbortRef.current?.abort();
+      structureAbortRef.current?.abort();
+      slotSuggestionsAbortRef.current?.abort();
       abortInFlightGenerationAsUserCancel();
       activeSessionKeyRef.current = '';
       isGeneratingRef.current = false;
       angleManuallySwappedRef.current = false;
       sparksCacheRef.current.clear();
+      slotSuggestionsCacheRef.current.clear();
+      shownSlotSuggestionsRef.current = {};
+      lastSlotSuggestionsKeyRef.current = '';
       vaultPrehydratedSparksRef.current = null;
       lastSparksKeyRef.current = '';
       shownTab2SparksRef.current.clear();
+      latestStructureContractRef.current = null;
       setIsLoadingQuestions(false);
       setIsRefreshingQuestions(false);
       setIsLoadingTab2Sparks(false);
@@ -642,6 +947,15 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setTab2SparksError(null);
       setIdeaLockedHooks([]);
       setIdeaLockedAngleSuggestions([]);
+      setStructureContract(null);
+      setShowCustomStructureCompiler(false);
+      setCustomStructureInput('');
+      setIsCompilingStructure(false);
+      setCompileStructureError(null);
+      setSlotSuggestions({});
+      setIsLoadingSlotSuggestions(false);
+      setIsRefreshingSlotSuggestions(false);
+      setSlotSuggestionsError(null);
       setVaultWhyItFits(null);
       setIsVaultInstantHydrated(false);
       setIsVaultDnaStale(false);
@@ -772,6 +1086,18 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       setIsVaultInstantHydrated(true);
       setIsVaultDnaStale(hydrated.isDnaStale);
 
+      const resolvedVaultContract = initialState.structureContract ?? null;
+      latestStructureContractRef.current = resolvedVaultContract;
+      setStructureContract(resolvedVaultContract);
+      if (!resolvedVaultContract && activeRefReel) {
+        void latestCompileStructureRef.current({
+          sourceType: 'vault_reel',
+          referenceReel: activeRefReel,
+          referenceBlueprint: hydrated.referenceBlueprint || initialState.referenceBlueprint,
+          refreshIdeaSparks: false,
+        });
+      }
+
       const subjectQ = hydrated.questions.find((q) => q.id === 'subject');
       vaultPrehydratedSparksRef.current = {
         ideaSparks: new Set(
@@ -838,12 +1164,24 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     setActiveBlueprintId(initialState.blueprintId);
     setActiveBlueprintName(initialState.blueprintName);
     setActiveBlueprintStructure(initialState.blueprintStructure ?? null);
+    const resolvedContract =
+      initialState.structureContract ??
+      (initialState.blueprintId
+        ? compileProvenBlueprintByIdContract(initialState.blueprintId)
+        : null);
+    latestStructureContractRef.current = resolvedContract;
+    setStructureContract(resolvedContract);
+    setShowCustomStructureCompiler(false);
+    setCustomStructureInput('');
+    setCompileStructureError(null);
+    setSlotSuggestions({});
+    setSlotSuggestionsError(null);
     setPreloadedHookSparks(initialState.preloadedHookSparks || []);
     setBlueprintDnaFitNote(initialState.whyItFitsYourDna || null);
     setShowProvenBlueprintBeats(false);
     setHookSelectionMode(initialState.hookSelectionMode);
     setSelectedHookBankItem(initialState.selectedHookBankItem);
-    setDynamicQuestions(initialState.dynamicQuestions);
+    setDynamicQuestions(resolvedContract ? [] : initialState.dynamicQuestions);
     setDynamicAnswers(initialState.dynamicAnswers);
     setShowBlueprintInspector(false);
     setShowDnaPopover(false);
@@ -1017,9 +1355,20 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         shootStyle,
         storyAngleKey,
         storyAngleAnswer: activeAngleAnswer,
+        structureContract,
+        dynamicAnswers,
         isGenerating,
       }),
-    [answers, targetDurationSec, shootStyle, storyAngleKey, activeAngleAnswer, isGenerating]
+    [
+      answers,
+      targetDurationSec,
+      shootStyle,
+      storyAngleKey,
+      activeAngleAnswer,
+      structureContract,
+      dynamicAnswers,
+      isGenerating,
+    ]
   );
   const canGenerateScript = generationReadiness.canGenerateScript;
 
@@ -1107,6 +1456,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       ...prev,
       hook_angle: item.text,
     }));
+    const hookSlot = structureContract?.requiredSlots?.find((s) => s.isHookSlot);
+    if (hookSlot) {
+      setDynamicAnswers((prev) => ({
+        ...prev,
+        [`slot_${hookSlot.slotId}`]: item.text,
+      }));
+    }
   };
 
   const handleResetToReferenceHook = () => {
@@ -1117,6 +1473,13 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       ...prev,
       hook_angle: '',
     }));
+    const hookSlot = structureContract?.requiredSlots?.find((s) => s.isHookSlot);
+    if (hookSlot) {
+      setDynamicAnswers((prev) => ({
+        ...prev,
+        [`slot_${hookSlot.slotId}`]: '',
+      }));
+    }
   };
 
   const handleDynamicAnswerChange = (questionId: string, value: string) => {
@@ -1127,6 +1490,22 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     }));
   };
 
+  const handleSlotAnswerChange = (slot: StructureContractSlot, value: string) => {
+    setGenerateError(null);
+    setDynamicAnswers((prev) => ({
+      ...prev,
+      [`slot_${slot.slotId}`]: value,
+    }));
+    if (slot.isHookSlot) {
+      setSelectedHookBankItem(null);
+      setHookSelectionMode(value.trim() ? 'custom' : 'reference_default');
+      setAnswers((prev) => ({
+        ...prev,
+        hook_angle: value,
+      }));
+    }
+  };
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     const liveReadiness = evaluateBriefGenerationReadiness({
@@ -1135,6 +1514,8 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       shootStyle,
       storyAngleKey,
       storyAngleAnswer: activeAngleAnswer,
+      structureContract,
+      dynamicAnswers,
       isGenerating: isGeneratingRef.current,
     });
     if (!liveReadiness.canGenerateScript || isGeneratingRef.current) return;
@@ -1204,13 +1585,17 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
             referenceBlueprint: mode === 'adapt_reference' ? referenceBlueprint : null,
             ...(activeBlueprintId ? { blueprintId: activeBlueprintId } : {}),
             ...(activeBlueprintStructure ? { blueprintStructure: activeBlueprintStructure } : {}),
+            ...(structureContract ? { structureContract } : {}),
+            ...(structureContract?.structureArchetype
+              ? { structureArchetype: structureContract.structureArchetype }
+              : {}),
             ...(Object.keys(liveCreatorDna).length > 0 ? { creatorDna: liveCreatorDna } : {}),
             answers: cleanAnswers,
             hookSelectionMode: effectiveHookMode,
             selectedHookBankItem:
               effectiveHookMode === 'hook_bank' ? selectedHookBankItem : null,
-            additionalQuestions: dynamicQuestions.slice(0, 3),
-            dynamicQuestions: dynamicQuestions.slice(0, 3),
+            additionalQuestions: structureContract ? [] : dynamicQuestions.slice(0, 3),
+            dynamicQuestions: structureContract ? [] : dynamicQuestions.slice(0, 3),
             dynamicAnswers: cleanDynamicAnswers,
             targetDurationSec,
             shootStyle: cleanAnswers.shoot_style || shootStyle,
@@ -1321,6 +1706,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
         answers,
         dynamicQuestions,
         dynamicAnswers,
+        structureContract,
         targetDurationSec,
         shootStyle,
         storyAngleKey,
@@ -1334,6 +1720,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
       answers,
       dynamicQuestions,
       dynamicAnswers,
+      structureContract,
       targetDurationSec,
       shootStyle,
       storyAngleKey,
@@ -1386,12 +1773,32 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
     }
   }, [isOpen, shootAnswer, goalAnswer, storyAngleKey, angleDrafts]);
 
-  // Auto-fetch idea-locked Tab 2 sparks ONCE when entering Tab 2 if (idea, deliveryFormat, videoGoal, angleKey) changed
-  // ZERO-WAIT VAULT GUARD: When hydrated from Vault pre-analysis, keep pre-loaded Hook & Story Angle sparks
-  // with ZERO /api/scripts/brief-sparks round-trips unless the user types a brand-new custom idea or swaps Story Angle!
+  // Auto-fetch idea-locked Tab 2 slot suggestions OR legacy Tab 2 sparks when entering Tab 2
   const subjectTextForSparks = String(answers.subject || '').trim();
+  const hasActiveStructureContract = Boolean(
+    structureContract && Array.isArray(structureContract.requiredSlots) && structureContract.requiredSlots.length > 0
+  );
   useEffect(() => {
     if (!isOpen || activeTab !== 'hook_proof') return;
+    if (hasActiveStructureContract && structureContract) {
+      if (!subjectTextForSparks) {
+        setSlotSuggestions({});
+        setSlotSuggestionsError(null);
+        return;
+      }
+      const cacheKey = `${structureContract.contractId}::${subjectTextForSparks.toLowerCase()}::${shootAnswer.trim().toLowerCase()}::${goalAnswer.trim().toLowerCase()}`;
+      if (lastSlotSuggestionsKeyRef.current === cacheKey) return;
+      void fetchDynamicSlotSuggestions({
+        idea: subjectTextForSparks,
+        contract: structureContract,
+        deliveryFormat: shootAnswer,
+        videoGoal: goalAnswer,
+        targetLength: targetDurationSec,
+        forceRefresh: false,
+      });
+      return;
+    }
+
     const prehydrated = vaultPrehydratedSparksRef.current;
     if (
       prehydrated &&
@@ -1425,12 +1832,15 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
   }, [
     isOpen,
     activeTab,
+    hasActiveStructureContract,
+    structureContract,
     subjectTextForSparks,
     shootAnswer,
     goalAnswer,
     storyAngleKey,
     targetDurationSec,
     fetchTab2Sparks,
+    fetchDynamicSlotSuggestions,
   ]);
 
   const handleRefreshForUpdatedDna = useCallback(async () => {
@@ -1539,7 +1949,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   aria-label="Close"
                   data-testid="script-brief-close-btn"
                   onClick={handleRequestClose}
-                  className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-[#1E2C35] bg-[#0F171D] text-[#8CA0AB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center justify-center h-11 w-11 sm:h-8 sm:w-8 rounded-lg border border-[#1E2C35] bg-[#0F171D] text-[#8CA0AB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1592,7 +2002,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 type="button"
                 data-testid="brief-tab-idea"
                 onClick={() => setActiveTab('idea')}
-                className={`relative flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+                className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                   activeTab === 'idea'
                     ? 'text-[#F1F5F6] bg-[#0E151B]'
                     : 'text-[#8CA0AB] hover:text-[#D5DFE4]'
@@ -1605,12 +2015,26 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       className="w-3.5 h-3.5 text-[#34D399] shrink-0"
                       aria-hidden="true"
                     />
-                    <span className="text-[#34D399] truncate">1. Idea &amp; Setup</span>
+                    <span className="text-[#34D399] truncate">
+                      <span className="sm:hidden">
+                        {hasActiveStructureContract ? '1. Premise' : '1. Idea'}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {hasActiveStructureContract ? '1. Idea & Premise' : '1. Idea & Setup'}
+                      </span>
+                    </span>
                   </>
                 ) : (
                   <>
                     <span className="font-mono text-[11px] text-[#F28C28] shrink-0">1.</span>
-                    <span className="truncate">Idea &amp; Setup</span>
+                    <span className="truncate">
+                      <span className="sm:hidden">
+                        {hasActiveStructureContract ? 'Premise' : 'Idea & Setup'}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {hasActiveStructureContract ? 'Idea & Premise' : 'Idea & Setup'}
+                      </span>
+                    </span>
                   </>
                 )}
                 {activeTab === 'idea' && (
@@ -1625,7 +2049,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 type="button"
                 data-testid="brief-tab-hook_proof"
                 onClick={() => setActiveTab('hook_proof')}
-                className={`relative flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap border-x border-[#141F26] min-w-0 ${
+                className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap border-x border-[#141F26] min-w-0 ${
                   activeTab === 'hook_proof'
                     ? 'text-[#F1F5F6] bg-[#0E151B]'
                     : 'text-[#8CA0AB] hover:text-[#D5DFE4]'
@@ -1639,19 +2063,33 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       aria-hidden="true"
                     />
                     <span className="text-[#34D399] truncate">
-                      <span className="sm:hidden">2. Hook</span>
-                      <span className="hidden sm:inline">2. Hook &amp; Story Engine</span>
+                      <span className="sm:hidden">
+                        {hasActiveStructureContract ? '2. Slots' : '2. Hook'}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {hasActiveStructureContract
+                          ? '2. Structure Slots'
+                          : '2. Hook & Story Engine'}
+                      </span>
                     </span>
-                    <span className="font-mono text-[10px] text-[#34D399] shrink-0">(2/2)</span>
+                    <span className="font-mono text-[10px] text-[#34D399] shrink-0">
+                      ({tabStatus.hookProofFilledCount}/{tabStatus.hookProofTotalCount})
+                    </span>
                   </>
                 ) : (
                   <>
                     <span className="truncate">
-                      <span className="sm:hidden">2. Hook</span>
-                      <span className="hidden sm:inline">2. Hook &amp; Story Engine</span>
+                      <span className="sm:hidden">
+                        {hasActiveStructureContract ? '2. Slots' : '2. Hook'}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {hasActiveStructureContract
+                          ? '2. Structure Slots'
+                          : '2. Hook & Story Engine'}
+                      </span>
                     </span>
                     <span className="font-mono text-[10px] text-[#7D939E] shrink-0">
-                      ({tabStatus.hookProofFilledCount}/2)
+                      ({tabStatus.hookProofFilledCount}/{tabStatus.hookProofTotalCount})
                     </span>
                   </>
                 )}
@@ -1667,15 +2105,19 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 type="button"
                 data-testid="brief-tab-beat_details"
                 onClick={() => setActiveTab('beat_details')}
-                className={`relative flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+                className={`relative flex items-center justify-center gap-1 sm:gap-1.5 min-h-[44px] sm:min-h-[40px] px-1.5 sm:px-2 py-2.5 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                   activeTab === 'beat_details'
                     ? 'text-[#F1F5F6] bg-[#0E151B]'
                     : 'text-[#8CA0AB] hover:text-[#D5DFE4]'
                 }`}
               >
                 <span className="truncate">
-                  <span className="sm:hidden">3. Polish</span>
-                  <span className="hidden sm:inline">3. Polish &amp; Footage</span>
+                  <span className="sm:hidden">
+                    {hasActiveStructureContract ? '3. Beat Map' : '3. Polish'}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {hasActiveStructureContract ? '3. Polish & Beat Map' : '3. Polish & Footage'}
+                  </span>
                 </span>
                 {tabStatus.polishFilledCount + tabStatus.beatDetailsFilledCount > 0 ? (
                   <span className="font-mono text-[10px] text-[#7DE3ED] shrink-0">
@@ -2030,82 +2472,220 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     </section>
                   )}
 
-                  {/* Story Concept (Required) */}
-                  {isLoadingQuestions ? (
-                    <div
-                      data-testid="brief-questions-skeleton"
-                      className="space-y-3 py-1"
-                      aria-busy="true"
+                  {/* Custom Script / Reference Structure Compiler (optional in from_scratch mode) */}
+                  {mode === 'from_scratch' && !activeBlueprintId && (
+                    <section
+                      aria-label="Custom script or reference structure"
+                      data-testid="brief-custom-structure-section"
+                      className="rounded-lg border border-[#1B2831] bg-[#0C1318] overflow-hidden"
                     >
-                      <div className="flex items-center gap-2 text-xs text-[#7DE3ED]">
-                        <Loader2
-                          className="w-4 h-4 animate-spin text-[#2BB3C0]"
-                          aria-hidden="true"
-                        />
-                        <span>Tailoring Idea Sparks to your Creator DNA...</span>
-                      </div>
-                      {[1, 2, 3].map((row) => (
-                        <div
-                          key={row}
-                          className="h-10 rounded-lg bg-[#111920] border border-[#18242C] animate-pulse"
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    subjectQuestion && (() => {
-                      const currentSubject = String(answers.subject || '');
-                      const progressive = sliceProgressiveOptions(
-                        subjectQuestion.quickOptions,
-                        Boolean(expandedSparkGroups.subject),
-                        currentSubject,
-                        4
-                      );
-                      return (
-                        <section
-                          data-testid="brief-question-subject"
-                          className="space-y-3"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="inline-flex items-center gap-1.5">
-                              <span className="text-sm font-semibold text-[#F1F5F6]">
-                                Idea Sparks
-                              </span>
-                              <span className="text-[11px] font-medium text-[#F28C28]">
-                                · Required
-                              </span>
-                            </div>
-
+                      <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0 flex items-center gap-2 text-xs">
+                          <Layers className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                          {structureContract?.sourceType === 'custom_reference' ? (
+                            <span className="text-[#FEF3C7] font-medium truncate">
+                              Custom Contract: {structureContract.structureName} ({structureContract.beatPlan.length} beats)
+                            </span>
+                          ) : (
+                            <span className="text-[#B8C7CF]">
+                              Have a winning script or outline to model?
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {structureContract?.sourceType === 'custom_reference' && (
                             <button
                               type="button"
-                              data-testid="brief-refresh-sparks-btn"
+                              data-testid="brief-clear-custom-structure-btn"
+                              disabled={isGenerating || isCompilingStructure}
+                              onClick={() => {
+                                latestStructureContractRef.current = null;
+                                setStructureContract(null);
+                                setSlotSuggestions({});
+                                lastSlotSuggestionsKeyRef.current = '';
+                                void latestFetchQuestionsRef.current({
+                                  isRefresh: false,
+                                  refreshSparksOnly: true,
+                                  structureContractOverride: null,
+                                });
+                              }}
+                              className="text-[11px] font-medium text-[#9EB1BC] hover:text-[#F1F5F6] cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            data-testid="brief-toggle-custom-structure-btn"
+                            disabled={isGenerating || isCompilingStructure}
+                            onClick={() => setShowCustomStructureCompiler((prev) => !prev)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#22323C] bg-[#090E13] hover:border-[#E89D3C]/60 text-[11px] font-medium text-[#FDE68A] cursor-pointer"
+                          >
+                            <span>
+                              {showCustomStructureCompiler
+                                ? 'Hide'
+                                : structureContract?.sourceType === 'custom_reference'
+                                  ? 'Edit Structure'
+                                  : 'Use Custom Script / Reference'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {showCustomStructureCompiler && (
+                        <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[#16212A] space-y-2.5">
+                          <label
+                            htmlFor="brief-custom-structure-input"
+                            className="block text-[11px] text-[#9EB1BC]"
+                          >
+                            Paste any sample script, transcript, or beat outline — AI will extract its exact opening rule, required slots, and pacing arc.
+                          </label>
+                          <textarea
+                            id="brief-custom-structure-input"
+                            data-testid="brief-custom-structure-textarea"
+                            rows={3}
+                            disabled={isGenerating || isCompilingStructure}
+                            value={customStructureInput}
+                            onChange={(e) => {
+                              setCompileStructureError(null);
+                              setCustomStructureInput(e.target.value);
+                            }}
+                            placeholder="e.g., 1. Pattern-interrupt claim (0-3s) -> 2. Failed attempt & cost (3-15s) -> 3. Exact mechanism swap -> 4. Measured outcome"
+                            className="w-full px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#E89D3C] disabled:opacity-60 resize-y leading-snug"
+                          />
+                          {compileStructureError && (
+                            <p
+                              role="alert"
+                              className="text-[11px] text-[#FCA5A5]"
+                            >
+                              {compileStructureError}
+                            </p>
+                          )}
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              data-testid="brief-compile-custom-structure-btn"
                               disabled={
-                                isLoadingQuestions || isRefreshingQuestions || isGenerating
+                                isGenerating ||
+                                isCompilingStructure ||
+                                customStructureInput.trim().length < 15
                               }
                               onClick={() =>
-                                void fetchBriefQuestions({
-                                  isRefresh: true,
-                                  refreshSparksOnly: true,
+                                void compileStructureFromSource({
+                                  sourceType: 'custom_reference',
+                                  customStructureText: customStructureInput.trim(),
+                                  refreshIdeaSparks: true,
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#22323C] bg-[#0E161C] hover:border-[#2BB3C0]/60 text-[11px] font-medium text-[#7DE3ED] hover:text-[#E6FAFC] transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg bg-[#E89D3C] hover:bg-[#F5AE52] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                             >
-                              <RefreshCw
-                                className={`w-3 h-3 ${
-                                  isRefreshingQuestions ? 'animate-spin' : ''
-                                }`}
-                                aria-hidden="true"
-                              />
-                              <span>
-                                {isRefreshingQuestions ? 'Refreshing...' : 'Refresh Sparks'}
-                              </span>
+                              {isCompilingStructure ? (
+                                <>
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                  <span>Compiling Structure...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Compile Structure →</span>
+                                </>
+                              )}
                             </button>
                           </div>
+                        </div>
+                      )}
+                    </section>
+                  )}
 
-                          <p className="text-xs text-[#9EB1BC] leading-relaxed">
-                            {subjectQuestion.prompt}
-                          </p>
+                  {/* Story Concept (Required) — immediately interactive even while sparks load */}
+                  {(() => {
+                    const currentSubject = String(answers.subject || '');
+                    const subjectOptions = subjectQuestion?.quickOptions ?? [];
+                    const progressive = sliceProgressiveOptions(
+                      subjectOptions,
+                      Boolean(expandedSparkGroups.subject),
+                      currentSubject,
+                      4
+                    );
+                    const handleChipSelect = (chip: string) => {
+                      if (subjectQuestion) {
+                        handleSelectChip(subjectQuestion, chip);
+                      } else {
+                        handleTextAnswerChange('subject', currentSubject.trim() === chip.trim() ? '' : chip);
+                      }
+                    };
+                    return (
+                      <section
+                        data-testid="brief-question-subject"
+                        className="space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="text-sm font-semibold text-[#F1F5F6]">
+                              Idea Sparks
+                            </span>
+                            <span className="text-[11px] font-medium text-[#F28C28]">
+                              · Required
+                            </span>
+                          </div>
 
-                          {progressive.visibleOptions.length > 0 && (
+                          <button
+                            type="button"
+                            data-testid="brief-refresh-sparks-btn"
+                            disabled={
+                              isLoadingQuestions || isRefreshingQuestions || isGenerating
+                            }
+                            onClick={() =>
+                              void fetchBriefQuestions({
+                                isRefresh: true,
+                                refreshSparksOnly: true,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-md border border-[#22323C] bg-[#0E161C] hover:border-[#2BB3C0]/60 text-[11px] font-medium text-[#7DE3ED] hover:text-[#E6FAFC] transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                          >
+                            <RefreshCw
+                              className={`w-3 h-3 ${
+                                isRefreshingQuestions ? 'animate-spin' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {isRefreshingQuestions ? 'Refreshing...' : 'Refresh Sparks'}
+                            </span>
+                          </button>
+                        </div>
+
+                        <p
+                          data-testid="brief-premise-prompt-question"
+                          className="text-xs text-[#9EB1BC] leading-relaxed"
+                        >
+                          {structureContract?.premisePromptQuestion ||
+                            subjectQuestion?.prompt ||
+                            'What core topic, story, or experiment do you want to film?'}
+                        </p>
+
+                        {isLoadingQuestions ? (
+                          <div
+                            data-testid="brief-questions-skeleton"
+                            className="space-y-2 py-0.5"
+                            aria-busy="true"
+                          >
+                            <div className="flex items-center gap-2 text-xs text-[#7DE3ED]">
+                              <Loader2
+                                className="w-3.5 h-3.5 animate-spin text-[#2BB3C0]"
+                                aria-hidden="true"
+                              />
+                              <span>Tailoring Idea Sparks to your Creator DNA...</span>
+                            </div>
+                            {[1, 2].map((row) => (
+                              <div
+                                key={row}
+                                className="h-9 rounded-lg bg-[#111920] border border-[#18242C] animate-pulse"
+                              />
+                            ))}
+                          </div>
+                        ) : (
+                          progressive.visibleOptions.length > 0 && (
                             <div className="space-y-1.5">
                               {progressive.visibleOptions.map((chip) => {
                                 const selected = currentSubject.trim() === chip.trim();
@@ -2114,7 +2694,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                     key={chip}
                                     type="button"
                                     disabled={isGenerating}
-                                    onClick={() => handleSelectChip(subjectQuestion, chip)}
+                                    onClick={() => handleChipSelect(chip)}
                                     aria-pressed={selected}
                                     className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-xs border transition-colors cursor-pointer disabled:opacity-50 text-left ${
                                       selected
@@ -2133,7 +2713,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 );
                               })}
 
-                              {subjectQuestion.quickOptions.length > 4 && (
+                              {subjectOptions.length > 4 && (
                                 <button
                                   type="button"
                                   data-testid="brief-sparks-toggle-subject"
@@ -2151,9 +2731,11 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 </button>
                               )}
                             </div>
-                          )}
+                          )
+                        )}
 
-                          <div className="space-y-1.5 pt-1">
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <label
                               htmlFor="brief-input-subject"
                               className="block text-xs font-medium text-[#C6D4DB]"
@@ -2163,21 +2745,36 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 — pick a spark above or write your own
                               </span>
                             </label>
-                            <textarea
-                              id="brief-input-subject"
-                              rows={2}
-                              aria-required="true"
+                            <VoiceDictationButton
+                              compact
+                              subtle
+                              label="Dictate"
                               disabled={isGenerating}
-                              value={currentSubject}
-                              onChange={(e) => handleTextAnswerChange('subject', e.target.value)}
-                              placeholder="Describe the specific moment, realization, or mistake..."
-                              className="w-full px-3.5 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug"
+                              onTranscript={(spoken) =>
+                                handleTextAnswerChange(
+                                  'subject',
+                                  appendDictatedTranscript(currentSubject, spoken)
+                                )
+                              }
                             />
                           </div>
-                        </section>
-                      );
-                    })()
-                  )}
+                          <textarea
+                            id="brief-input-subject"
+                            rows={2}
+                            aria-required="true"
+                            disabled={isGenerating}
+                            value={currentSubject}
+                            onChange={(e) => handleTextAnswerChange('subject', e.target.value)}
+                            placeholder={
+                              structureContract?.premisePlaceholder ||
+                              'Describe the specific moment, realization, or mistake...'
+                            }
+                            className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug"
+                          />
+                        </div>
+                      </section>
+                    );
+                  })()}
 
                   {/* Quick Setup Strip */}
                   <section
@@ -2294,7 +2891,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             handleTextAnswerChange('shoot_style', e.target.value)
                           }
                           placeholder="Type a custom delivery format..."
-                          className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+                          className="w-full px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
                         />
                       )}
                     </div>
@@ -2368,7 +2965,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                             handleTextAnswerChange('video_goal', e.target.value)
                           }
                           placeholder="Type a custom video goal..."
-                          className="w-full px-3 py-2 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+                          className="w-full px-3 py-2 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
                         />
                       )}
                     </div>
@@ -2376,530 +2973,920 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                 </div>
               )}
 
-              {/* ==================== TAB 2: HOOK & STORY ENGINE ==================== */}
+              {/* ==================== TAB 2: STRUCTURE SLOTS / LEGACY HOOK & ENGINE ==================== */}
               {activeTab === 'hook_proof' && (
                 <div className="space-y-5" data-testid="brief-tabpanel-hook_proof">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p
-                      data-testid="brief-hook-proof-subheader"
-                      className="text-xs text-[#C6D4DB]"
-                    >
-                      <span className="font-semibold text-[#F28C28]">Required</span> — pick or write
-                      your opening hook and story engine before generating.
-                    </p>
-                    {subjectTextForSparks && (
-                      <span
-                        data-testid="brief-idea-locked-badge"
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0E1E24] border border-[#2BB3C0]/35 text-[10px] font-medium text-[#7DE3ED] max-w-full truncate"
-                      >
-                        <Sparkles className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                        <span className="truncate">Locked to your Tab 1 idea</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {!subjectTextForSparks && !isVaultInstantHydrated && (
-                    <div
-                      data-testid="brief-tab2-needs-idea-notice"
-                      className="rounded-lg border border-[#F28C28]/35 bg-[#19130B] px-3 py-2 text-xs text-[#FDE68A] flex items-center justify-between gap-2"
-                    >
-                      <span>Add your Video Idea in Step 1 to generate idea-matched hooks &amp; angles.</span>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('idea')}
-                        className="text-[11px] font-semibold text-[#F28C28] hover:text-[#FFB15C] cursor-pointer shrink-0"
-                      >
-                        Go to Step 1
-                      </button>
-                    </div>
-                  )}
-
-                  {tab2SparksError && (
-                    <div
-                      role="status"
-                      data-testid="brief-tab2-sparks-error"
-                      className="rounded-lg border border-[#F28C28]/35 bg-[#1B150C] px-3 py-2 flex items-center justify-between gap-2 text-xs text-[#FDE68A]"
-                    >
-                      <span>{tab2SparksError}</span>
-                      {subjectTextForSparks && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void fetchTab2Sparks({
-                              idea: subjectTextForSparks,
-                              deliveryFormat: shootAnswer,
-                              videoGoal: goalAnswer,
-                              angleKey: storyAngleKey,
-                              targetLength: targetDurationSec,
-                              forceRefresh: true,
-                            })
-                          }
-                          disabled={isLoadingTab2Sparks || isRefreshingTab2Sparks || isGenerating}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#F28C28]/50 bg-[#2A1E0E] hover:bg-[#3A2912] text-[11px] font-semibold text-[#FEF3C7] cursor-pointer shrink-0"
+                  {hasActiveStructureContract && structureContract ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p
+                          data-testid="brief-structure-slots-subheader"
+                          className="text-xs text-[#C6D4DB]"
                         >
-                          <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                          <span>Retry</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Opening Hook Angle (Idea-Locked) */}
-                  {(() => {
-                    const currentHook = String(answers.hook_angle || '');
-                    const activeHookOptions = subjectTextForSparks
-                      ? ideaLockedHooks
-                      : preloadedHookSparks.length > 0
-                        ? Array.from(
-                            new Set([
-                              ...preloadedHookSparks,
-                              ...(hookAngleQuestion?.quickOptions || []),
-                            ])
-                          )
-                        : hookAngleQuestion?.quickOptions || [];
-                    const progressive = sliceProgressiveOptions(
-                      activeHookOptions,
-                      Boolean(expandedSparkGroups.hook_angle),
-                      currentHook,
-                      4
-                    );
-                    return (
-                      <section
-                        data-testid="brief-question-hook_angle"
-                        className="space-y-2.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label
-                            htmlFor="brief-input-hook_angle"
-                            className="text-sm font-semibold text-[#F1F5F6] inline-flex items-center gap-1.5"
-                          >
-                            <span>Opening Hook</span>
-                            <span className="text-[11px] font-medium text-[#F28C28]">
-                              · Required
+                          <span className="font-semibold text-[#E89D3C]">
+                            {structureContract.structureName}
+                          </span>{' '}
+                          — fill the specific story ingredients this structure needs.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {subjectTextForSparks && (
+                            <span
+                              data-testid="brief-idea-locked-badge"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0E1E24] border border-[#2BB3C0]/35 text-[10px] font-medium text-[#7DE3ED] max-w-full truncate"
+                            >
+                              <Sparkles className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">Locked to your Tab 1 idea</span>
                             </span>
-                          </label>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {effectiveHookMode === 'hook_bank' && (
-                              <span
-                                data-testid="brief-hook-bank-active-badge"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#10272E] border border-[#2BB3C0]/45 text-[10px] font-semibold text-[#7DE3ED]"
-                              >
-                                <Bookmark className="w-2.5 h-2.5" aria-hidden="true" />
-                                Hook Bank
-                              </span>
-                            )}
-
-                            {effectiveHookMode !== 'reference_default' &&
-                              mode === 'adapt_reference' && (
-                                <button
-                                  type="button"
-                                  data-testid="brief-reset-reference-hook-btn"
-                                  disabled={isGenerating}
-                                  onClick={handleResetToReferenceHook}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#22323C] bg-[#0B1217] hover:border-[#F28C28]/60 text-[11px] text-[#B8C7CF] hover:text-[#FDE68A] transition-colors cursor-pointer disabled:opacity-50"
-                                >
-                                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                                  <span>Reset Hook</span>
-                                </button>
-                              )}
-
-                            {subjectTextForSparks && (
-                              <button
-                                type="button"
-                                data-testid="brief-refresh-hook-sparks-btn"
-                                disabled={
-                                  isLoadingTab2Sparks || isRefreshingTab2Sparks || isGenerating
-                                }
-                                onClick={() =>
-                                  void fetchTab2Sparks({
-                                    idea: subjectTextForSparks,
-                                    deliveryFormat: shootAnswer,
-                                    videoGoal: goalAnswer,
-                                    angleKey: storyAngleKey,
-                                    targetLength: targetDurationSec,
-                                    forceRefresh: true,
-                                  })
-                                }
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#22323C] bg-[#0E161C] hover:border-[#2BB3C0]/60 text-[11px] font-medium text-[#7DE3ED] hover:text-[#E6FAFC] transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                <RefreshCw
-                                  className={`w-3 h-3 ${
-                                    isLoadingTab2Sparks || isRefreshingTab2Sparks
-                                      ? 'animate-spin'
-                                      : ''
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                                <span>Refresh</span>
-                              </button>
-                            )}
-
+                          )}
+                          {subjectTextForSparks && (
                             <button
                               type="button"
-                              data-testid="brief-open-hook-bank-btn"
-                              disabled={isGenerating}
-                              onClick={() => setHookBankOpen(true)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#2BB3C0]/55 bg-[#0E2329] hover:bg-[#13313A] text-[11px] font-semibold text-[#8CE9F2] transition-colors cursor-pointer disabled:opacity-50"
+                              data-testid="brief-refresh-slot-suggestions-btn"
+                              disabled={
+                                isLoadingSlotSuggestions ||
+                                isRefreshingSlotSuggestions ||
+                                isGenerating
+                              }
+                              onClick={() =>
+                                void fetchDynamicSlotSuggestions({
+                                  idea: subjectTextForSparks,
+                                  contract: structureContract,
+                                  deliveryFormat: shootAnswer,
+                                  videoGoal: goalAnswer,
+                                  targetLength: targetDurationSec,
+                                  forceRefresh: true,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#22323C] bg-[#0E161C] hover:border-[#2BB3C0]/60 text-[11px] font-medium text-[#7DE3ED] hover:text-[#E6FAFC] transition-colors cursor-pointer disabled:opacity-50"
                             >
-                              <Bookmark className="w-3 h-3" aria-hidden="true" />
-                              <span>Open Hook Bank</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        <p className="text-xs text-[#9EB1BC] leading-relaxed">
-                          How should the first 3 seconds stop the scroll on this exact idea?
-                        </p>
-
-                        {mode === 'adapt_reference' &&
-                          effectiveHookMode === 'reference_default' && (
-                            <div
-                              data-testid="brief-reference-hook-default-indicator"
-                              className="flex items-center gap-1.5 text-[11px] text-[#8CC5CE]"
-                            >
-                              <Sparkles
-                                className="w-3 h-3 text-[#2BB3C0] shrink-0"
+                              <RefreshCw
+                                className={`w-3 h-3 ${
+                                  isLoadingSlotSuggestions || isRefreshingSlotSuggestions
+                                    ? 'animate-spin'
+                                    : ''
+                                }`}
                                 aria-hidden="true"
                               />
-                              <span>
-                                Reference hook structure
-                                {referenceBlueprint?.hook?.mechanicType
-                                  ? ` (${referenceBlueprint.hook.mechanicType})`
-                                  : ''}
-                              </span>
-                            </div>
+                              <span>Refresh Slots</span>
+                            </button>
                           )}
+                        </div>
+                      </div>
 
-                        {subjectTextForSparks && isLoadingTab2Sparks && activeHookOptions.length === 0 ? (
-                          <div
-                            data-testid="brief-tab2-hooks-skeleton"
-                            className="space-y-1.5"
-                            aria-busy="true"
+                      {!subjectTextForSparks && (
+                        <div
+                          data-testid="brief-tab2-needs-idea-notice"
+                          className="rounded-lg border border-[#F28C28]/35 bg-[#19130B] px-3 py-2 text-xs text-[#FDE68A] flex items-center justify-between gap-2"
+                        >
+                          <span>
+                            Add your Video Idea in Step 1 to generate tailored suggestions for each slot.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('idea')}
+                            className="text-[11px] font-semibold text-[#F28C28] hover:text-[#FFB15C] cursor-pointer shrink-0"
                           >
-                            {[1, 2, 3].map((idx) => (
-                              <div
-                                key={`hook-skel-${idx}`}
-                                className="h-9 rounded-lg bg-[#111920] border border-[#18242C] animate-pulse"
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          progressive.visibleOptions.length > 0 && (
-                            <div className="space-y-1.5">
-                              {progressive.visibleOptions.map((chip) => {
-                                const selected = currentHook.trim() === chip.trim();
-                                return (
-                                  <button
-                                    key={chip}
-                                    type="button"
-                                    disabled={isGenerating}
-                                    onClick={() => {
-                                      const nextVal = selected ? '' : chip;
-                                      handleTextAnswerChange('hook_angle', nextVal);
-                                    }}
-                                    aria-pressed={selected}
-                                    className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-xs border transition-colors cursor-pointer disabled:opacity-50 text-left ${
-                                      selected
-                                        ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-medium'
-                                        : 'bg-[#0E151B] border-[#1D2A33] text-[#C6D4DB] hover:border-[#324654] hover:text-[#F1F5F6]'
-                                    }`}
-                                  >
-                                    <span className="leading-snug">{chip}</span>
-                                    {selected && (
-                                      <Check
-                                        className="w-3.5 h-3.5 text-[#F28C28] shrink-0"
-                                        aria-hidden="true"
-                                      />
-                                    )}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )
-                        )}
+                            Go to Step 1
+                          </button>
+                        </div>
+                      )}
 
-                        <input
-                          id="brief-input-hook_angle"
-                          type="text"
-                          aria-required="true"
-                          disabled={isGenerating}
-                          value={currentHook}
-                          onKeyDown={preventEnterSubmit}
-                          onChange={(e) => handleTextAnswerChange('hook_angle', e.target.value)}
-                          placeholder="Pick an idea-matched hook above or write your own opening line..."
-                          className="w-full px-3.5 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
-                        />
-                      </section>
-                    );
-                  })()}
-
-                  {/* Adaptive + Swappable Story Engine Question (Required) */}
-                  {(() => {
-                    const progressive = sliceProgressiveOptions(
-                      ideaLockedAngleSuggestions,
-                      Boolean(expandedSparkGroups[`angle:${storyAngleKey}`]),
-                      activeAngleAnswer,
-                      4
-                    );
-                    return (
-                      <section
-                        data-testid="brief-question-personal_proof"
-                        className="pt-4 border-t border-[#1A2630] space-y-2.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label
-                            htmlFor="brief-input-personal_proof"
-                            data-testid="brief-active-angle-label"
-                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F1F5F6]"
-                          >
-                            <span>{activeAngleMeta.label}</span>
-                            <span className="text-[11px] font-medium text-[#F28C28]">
-                              · Required
-                            </span>
-                          </label>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
+                      {slotSuggestionsError && (
+                        <div
+                          role="status"
+                          data-testid="brief-slot-suggestions-error"
+                          className="rounded-lg border border-[#F28C28]/35 bg-[#1B150C] px-3 py-2 flex items-center justify-between gap-2 text-xs text-[#FDE68A]"
+                        >
+                          <span>{slotSuggestionsError}</span>
+                          {subjectTextForSparks && (
                             <button
                               type="button"
-                              data-testid="brief-swap-angle-btn"
-                              aria-expanded={swapAngleMenuOpen}
-                              disabled={isGenerating}
-                              onClick={() => setSwapAngleMenuOpen((prev) => !prev)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                                swapAngleMenuOpen
-                                  ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7]'
-                                  : 'bg-[#0E161C] border-[#22323C] text-[#C6D4DB] hover:border-[#F28C28]/60 hover:text-[#FEF3C7]'
-                              }`}
+                              onClick={() =>
+                                void fetchDynamicSlotSuggestions({
+                                  idea: subjectTextForSparks,
+                                  contract: structureContract,
+                                  deliveryFormat: shootAnswer,
+                                  videoGoal: goalAnswer,
+                                  targetLength: targetDurationSec,
+                                  forceRefresh: true,
+                                })
+                              }
+                              disabled={
+                                isLoadingSlotSuggestions ||
+                                isRefreshingSlotSuggestions ||
+                                isGenerating
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#F28C28]/50 bg-[#2A1E0E] hover:bg-[#3A2912] text-[11px] font-semibold text-[#FEF3C7] cursor-pointer shrink-0"
                             >
-                              <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
-                              <span>Swap Question</span>
+                              <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                              <span>Retry</span>
                             </button>
-
-                            {subjectTextForSparks && (
-                              <button
-                                type="button"
-                                data-testid="brief-refresh-angle-sparks-btn"
-                                disabled={
-                                  isLoadingTab2Sparks || isRefreshingTab2Sparks || isGenerating
-                                }
-                                onClick={() =>
-                                  void fetchTab2Sparks({
-                                    idea: subjectTextForSparks,
-                                    deliveryFormat: shootAnswer,
-                                    videoGoal: goalAnswer,
-                                    angleKey: storyAngleKey,
-                                    targetLength: targetDurationSec,
-                                    forceRefresh: true,
-                                  })
-                                }
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#22323C] bg-[#0E161C] hover:border-[#2BB3C0]/60 text-[11px] font-medium text-[#7DE3ED] hover:text-[#E6FAFC] transition-colors cursor-pointer disabled:opacity-50"
-                              >
-                                <RefreshCw
-                                  className={`w-3 h-3 ${
-                                    isLoadingTab2Sparks || isRefreshingTab2Sparks
-                                      ? 'animate-spin'
-                                      : ''
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                                <span>Refresh</span>
-                              </button>
-                            )}
-                          </div>
+                          )}
                         </div>
+                      )}
 
-                        {/* Inline 4-Angle Swap Selector */}
-                        {swapAngleMenuOpen && (
-                          <div
-                            data-testid="brief-swap-angle-menu"
-                            className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2 rounded-lg border border-[#22323C] bg-[#090E13]"
-                          >
-                            {STORY_ANGLE_OPTIONS.map((opt) => {
-                              const isCurrent = opt.key === storyAngleKey;
-                              const hasDraft = Boolean((angleDrafts[opt.key] || '').trim());
-                              return (
-                                <button
-                                  key={opt.key}
-                                  type="button"
-                                  data-testid={`brief-angle-option-${opt.key}`}
-                                  onClick={() => handleSwapStoryAngle(opt.key)}
-                                  className={`flex items-start justify-between gap-2 px-2.5 py-2 rounded-md border text-left transition-colors cursor-pointer ${
-                                    isCurrent
-                                      ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7]'
-                                      : 'bg-[#0E151B] border-[#1B2831] text-[#C6D4DB] hover:border-[#324654]'
-                                  }`}
-                                >
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-semibold flex items-center gap-1.5">
-                                      <span>{opt.label}</span>
-                                      {hasDraft && !isCurrent && (
-                                        <span className="text-[10px] font-normal text-[#7DE3ED]">
-                                          · draft saved
-                                        </span>
-                                      )}
-                                    </div>
-                                    <p className="text-[11px] text-[#8CA0AB] mt-0.5 leading-snug">
-                                      {opt.question}
-                                    </p>
-                                  </div>
-                                  {isCurrent && (
-                                    <Check
-                                      className="w-3.5 h-3.5 text-[#F28C28] shrink-0 mt-0.5"
-                                      aria-hidden="true"
-                                    />
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
+                      <div className="divide-y divide-[#1A2630] space-y-4">
+                        {structureContract.requiredSlots.map((slot, slotIdx) => {
+                          const slotVal = readSlotAnswerFromState(slot, answers, dynamicAnswers);
+                          const chips = slotSuggestions[slot.slotId] || [];
+                          const progressive = sliceProgressiveOptions(
+                            chips,
+                            Boolean(expandedSparkGroups[`slot:${slot.slotId}`]),
+                            slotVal,
+                            4
+                          );
+                          const slotInputId = `brief-slot-input-${slot.slotId}`;
+                          const powersLabel =
+                            slot.powersBeats.length === 1
+                              ? `Powers Beat ${slot.powersBeats[0]}`
+                              : `Powers Beats ${slot.powersBeats.join(', ')}`;
 
-                        <p
-                          data-testid="brief-active-angle-question"
-                          className="text-xs text-[#9EB1BC] leading-relaxed"
-                        >
-                          {activeAngleMeta.question}
-                        </p>
-
-                        {subjectTextForSparks &&
-                        isLoadingTab2Sparks &&
-                        progressive.visibleOptions.length === 0 ? (
-                          <div
-                            data-testid="brief-tab2-angles-skeleton"
-                            className="space-y-1.5"
-                            aria-busy="true"
-                          >
-                            {[1, 2, 3].map((idx) => (
-                              <div
-                                key={`angle-skel-${idx}`}
-                                className="h-9 rounded-lg bg-[#111920] border border-[#18242C] animate-pulse"
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          progressive.visibleOptions.length > 0 && (
-                            <div className="space-y-1.5">
-                              {progressive.visibleOptions.map((chip) => {
-                                const selected = activeAngleAnswer.trim() === chip.trim();
-                                return (
-                                  <button
-                                    key={chip}
-                                    type="button"
-                                    disabled={isGenerating}
-                                    onClick={() =>
-                                      handleAngleAnswerChange(selected ? '' : chip)
-                                    }
-                                    aria-pressed={selected}
-                                    className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-xs border transition-colors cursor-pointer disabled:opacity-50 text-left ${
-                                      selected
-                                        ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-medium'
-                                        : 'bg-[#0E151B] border-[#1D2A33] text-[#C6D4DB] hover:border-[#324654] hover:text-[#F1F5F6]'
+                          return (
+                            <section
+                              key={slot.slotId}
+                              data-testid={`brief-contract-slot-${slot.slotId}`}
+                              className={`${slotIdx === 0 ? '' : 'pt-4'} space-y-2.5`}
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                  <label
+                                    htmlFor={slotInputId}
+                                    className="text-sm font-semibold text-[#F1F5F6]"
+                                  >
+                                    {slot.label}
+                                  </label>
+                                  <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#1B150C] border border-[#E89D3C]/35 text-[#FDE68A]">
+                                    {powersLabel}
+                                  </span>
+                                  <span
+                                    className={`text-[11px] font-medium ${
+                                      slot.required !== false
+                                        ? 'text-[#F28C28]'
+                                        : 'text-[#7D939E]'
                                     }`}
                                   >
-                                    <span className="leading-snug">{chip}</span>
-                                    {selected && (
-                                      <Check
-                                        className="w-3.5 h-3.5 text-[#F28C28] shrink-0"
-                                        aria-hidden="true"
-                                      />
+                                    · {slot.required !== false ? 'Required' : 'Optional'}
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <VoiceDictationButton
+                                    compact
+                                    subtle
+                                    label="Dictate"
+                                    disabled={isGenerating}
+                                    onTranscript={(spoken) =>
+                                      handleSlotAnswerChange(
+                                        slot,
+                                        appendDictatedTranscript(slotVal, spoken)
+                                      )
+                                    }
+                                  />
+
+                                  {slot.isHookSlot && effectiveHookMode === 'hook_bank' && (
+                                    <span
+                                      data-testid="brief-hook-bank-active-badge"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#10272E] border border-[#2BB3C0]/45 text-[10px] font-semibold text-[#7DE3ED]"
+                                    >
+                                      <Bookmark className="w-2.5 h-2.5" aria-hidden="true" />
+                                      Hook Bank
+                                    </span>
+                                  )}
+
+                                  {slot.isHookSlot &&
+                                    effectiveHookMode !== 'reference_default' &&
+                                    mode === 'adapt_reference' && (
+                                      <button
+                                        type="button"
+                                        data-testid="brief-reset-reference-hook-btn"
+                                        disabled={isGenerating}
+                                        onClick={handleResetToReferenceHook}
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#22323C] bg-[#0B1217] hover:border-[#F28C28]/60 text-[11px] text-[#B8C7CF] hover:text-[#FDE68A] transition-colors cursor-pointer disabled:opacity-50"
+                                      >
+                                        <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                                        <span>Reset Hook</span>
+                                      </button>
                                     )}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )
-                        )}
 
-                        <textarea
-                          id="brief-input-personal_proof"
-                          rows={2}
-                          aria-required="true"
-                          disabled={isGenerating}
-                          value={activeAngleAnswer}
-                          onChange={(e) => handleAngleAnswerChange(e.target.value)}
-                          placeholder={activeAngleMeta.placeholder}
-                          className="w-full px-3.5 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug"
-                        />
-                      </section>
-                    );
-                  })()}
+                                  {slot.isHookSlot && (
+                                    <button
+                                      type="button"
+                                      data-testid="brief-open-hook-bank-btn"
+                                      disabled={isGenerating}
+                                      onClick={() => setHookBankOpen(true)}
+                                      className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1 rounded-md border border-[#2BB3C0]/55 bg-[#0E2329] hover:bg-[#13313A] text-[11px] font-semibold text-[#8CE9F2] transition-colors cursor-pointer disabled:opacity-50"
+                                    >
+                                      <Bookmark className="w-3 h-3" aria-hidden="true" />
+                                      <span>Open Hook Bank</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
 
-                  {/* Any extra non-standard base questions returned by backend */}
-                  {extraBaseQuestions.map((question) => {
-                    const currentValue = String(answers[question.id] || '');
-                    const progressive = sliceProgressiveOptions(
-                      question.quickOptions,
-                      Boolean(expandedSparkGroups[question.id]),
-                      currentValue,
-                      3
-                    );
-                    const inputId = `brief-input-${question.id}`;
-                    return (
-                      <section
-                        key={question.id}
-                        data-testid={`brief-question-${question.id}`}
-                        className="pt-4 border-t border-[#1A2630] space-y-2.5"
-                      >
-                        <label
-                          htmlFor={inputId}
-                          className="block text-sm font-semibold text-[#F1F5F6]"
-                        >
-                          {question.label}
-                        </label>
-                        <p className="text-xs text-[#9EB1BC] leading-relaxed">
-                          {question.prompt}
-                        </p>
-                        {progressive.visibleOptions.length > 0 && (
-                          <div className="space-y-1.5">
-                            {progressive.visibleOptions.map((chip) => {
-                              const selected = currentValue.trim() === chip.trim();
-                              return (
-                                <button
-                                  key={chip}
-                                  type="button"
-                                  disabled={isGenerating}
-                                  onClick={() => handleSelectChip(question, chip)}
-                                  aria-pressed={selected}
-                                  className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg text-xs border transition-colors cursor-pointer disabled:opacity-50 text-left ${
-                                    selected
-                                      ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-medium'
-                                      : 'bg-[#0E151B] border-[#1D2A33] text-[#C6D4DB] hover:border-[#324654] hover:text-[#F1F5F6]'
-                                  }`}
-                                >
-                                  <span className="leading-snug">{chip}</span>
-                                  {selected && (
-                                    <Check
-                                      className="w-3.5 h-3.5 text-[#F28C28] shrink-0"
+                              <p className="text-xs text-[#9EB1BC] leading-relaxed">
+                                {slot.question}
+                              </p>
+
+                              {slot.isHookSlot &&
+                                mode === 'adapt_reference' &&
+                                effectiveHookMode === 'reference_default' && (
+                                  <div
+                                    data-testid="brief-reference-hook-default-indicator"
+                                    className="flex items-center gap-1.5 text-[11px] text-[#8CC5CE]"
+                                  >
+                                    <Sparkles
+                                      className="w-3 h-3 text-[#2BB3C0] shrink-0"
                                       aria-hidden="true"
                                     />
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
+                                    <span>
+                                      Reference hook rule: {structureContract.beat1HookRule}
+                                    </span>
+                                  </div>
+                                )}
+
+                              {subjectTextForSparks &&
+                              isLoadingSlotSuggestions &&
+                              progressive.visibleOptions.length === 0 ? (
+                                <div
+                                  data-testid={`brief-slot-skeleton-${slot.slotId}`}
+                                  className="space-y-1.5"
+                                  aria-busy="true"
+                                >
+                                  {[1, 2, 3].map((idx) => (
+                                    <div
+                                      key={`slot-skel-${slot.slotId}-${idx}`}
+                                      className="h-9 rounded-lg bg-[#111920] border border-[#18242C] animate-pulse"
+                                    />
+                                  ))}
+                                </div>
+                              ) : (
+                                progressive.visibleOptions.length > 0 && (
+                                  <div className="space-y-1.5">
+                                    {progressive.visibleOptions.map((chip) => {
+                                      const selected = slotVal.trim() === chip.trim();
+                                      return (
+                                        <button
+                                          key={chip}
+                                          type="button"
+                                          disabled={isGenerating}
+                                          onClick={() =>
+                                            handleSlotAnswerChange(slot, selected ? '' : chip)
+                                          }
+                                          aria-pressed={selected}
+                                          className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-xs border transition-colors cursor-pointer disabled:opacity-50 text-left ${
+                                            selected
+                                              ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-medium'
+                                              : 'bg-[#0E151B] border-[#1D2A33] text-[#C6D4DB] hover:border-[#324654] hover:text-[#F1F5F6]'
+                                          }`}
+                                        >
+                                          <span className="leading-snug">{chip}</span>
+                                          {selected && (
+                                            <Check
+                                              className="w-3.5 h-3.5 text-[#F28C28] shrink-0"
+                                              aria-hidden="true"
+                                            />
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )
+                              )}
+
+                              <textarea
+                                id={slotInputId}
+                                data-testid={`brief-slot-textarea-${slot.slotId}`}
+                                rows={2}
+                                aria-required={slot.required !== false ? 'true' : undefined}
+                                disabled={isGenerating}
+                                value={slotVal}
+                                onChange={(e) => handleSlotAnswerChange(slot, e.target.value)}
+                                placeholder={slot.placeholder}
+                                className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug"
+                              />
+                            </section>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p
+                          data-testid="brief-hook-proof-subheader"
+                          className="text-xs text-[#C6D4DB]"
+                        >
+                          <span className="font-semibold text-[#F28C28]">Required</span> — pick or
+                          write your opening hook and story engine before generating.
+                        </p>
+                        {subjectTextForSparks && (
+                          <span
+                            data-testid="brief-idea-locked-badge"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0E1E24] border border-[#2BB3C0]/35 text-[10px] font-medium text-[#7DE3ED] max-w-full truncate"
+                          >
+                            <Sparkles className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">Locked to your Tab 1 idea</span>
+                          </span>
                         )}
-                        <input
-                          id={inputId}
-                          type="text"
-                          disabled={isGenerating}
-                          value={currentValue}
-                          onKeyDown={preventEnterSubmit}
-                          onChange={(e) => handleTextAnswerChange(question.id, e.target.value)}
-                          placeholder={question.placeholder || 'Type your own answer...'}
-                          className="w-full px-3.5 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
-                        />
-                      </section>
-                    );
-                  })}
+                      </div>
+
+                      {!subjectTextForSparks && !isVaultInstantHydrated && (
+                        <div
+                          data-testid="brief-tab2-needs-idea-notice"
+                          className="rounded-lg border border-[#F28C28]/35 bg-[#19130B] px-3 py-2 text-xs text-[#FDE68A] flex items-center justify-between gap-2"
+                        >
+                          <span>
+                            Add your Video Idea in Step 1 to generate idea-matched hooks &amp;
+                            angles.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('idea')}
+                            className="text-[11px] font-semibold text-[#F28C28] hover:text-[#FFB15C] cursor-pointer shrink-0"
+                          >
+                            Go to Step 1
+                          </button>
+                        </div>
+                      )}
+
+                      {tab2SparksError && (
+                        <div
+                          role="status"
+                          data-testid="brief-tab2-sparks-error"
+                          className="rounded-lg border border-[#F28C28]/35 bg-[#1B150C] px-3 py-2 flex items-center justify-between gap-2 text-xs text-[#FDE68A]"
+                        >
+                          <span>{tab2SparksError}</span>
+                          {subjectTextForSparks && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void fetchTab2Sparks({
+                                  idea: subjectTextForSparks,
+                                  deliveryFormat: shootAnswer,
+                                  videoGoal: goalAnswer,
+                                  angleKey: storyAngleKey,
+                                  targetLength: targetDurationSec,
+                                  forceRefresh: true,
+                                })
+                              }
+                              disabled={
+                                isLoadingTab2Sparks || isRefreshingTab2Sparks || isGenerating
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#F28C28]/50 bg-[#2A1E0E] hover:bg-[#3A2912] text-[11px] font-semibold text-[#FEF3C7] cursor-pointer shrink-0"
+                            >
+                              <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                              <span>Retry</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Opening Hook Angle (Idea-Locked) */}
+                      {(() => {
+                        const currentHook = String(answers.hook_angle || '');
+                        const activeHookOptions = subjectTextForSparks
+                          ? ideaLockedHooks
+                          : preloadedHookSparks.length > 0
+                            ? Array.from(
+                                new Set([
+                                  ...preloadedHookSparks,
+                                  ...(hookAngleQuestion?.quickOptions || []),
+                                ])
+                              )
+                            : hookAngleQuestion?.quickOptions || [];
+                        const progressive = sliceProgressiveOptions(
+                          activeHookOptions,
+                          Boolean(expandedSparkGroups.hook_angle),
+                          currentHook,
+                          4
+                        );
+                        return (
+                          <section
+                            data-testid="brief-question-hook_angle"
+                            className="space-y-2.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label
+                                htmlFor="brief-input-hook_angle"
+                                className="text-sm font-semibold text-[#F1F5F6] inline-flex items-center gap-1.5"
+                              >
+                                <span>Opening Hook</span>
+                                <span className="text-[11px] font-medium text-[#F28C28]">
+                                  · Required
+                                </span>
+                              </label>
+
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <VoiceDictationButton
+                                  compact
+                                  subtle
+                                  label="Dictate"
+                                  disabled={isGenerating}
+                                  onTranscript={(spoken) =>
+                                    handleTextAnswerChange(
+                                      'hook_angle',
+                                      appendDictatedTranscript(currentHook, spoken)
+                                    )
+                                  }
+                                />
+
+                                {effectiveHookMode === 'hook_bank' && (
+                                  <span
+                                    data-testid="brief-hook-bank-active-badge"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#10272E] border border-[#2BB3C0]/45 text-[10px] font-semibold text-[#7DE3ED]"
+                                  >
+                                    <Bookmark className="w-2.5 h-2.5" aria-hidden="true" />
+                                    Hook Bank
+                                  </span>
+                                )}
+
+                                {effectiveHookMode !== 'reference_default' &&
+                                  mode === 'adapt_reference' && (
+                                    <button
+                                      type="button"
+                                      data-testid="brief-reset-reference-hook-btn"
+                                      disabled={isGenerating}
+                                      onClick={handleResetToReferenceHook}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#22323C] bg-[#0B1217] hover:border-[#F28C28]/60 text-[11px] text-[#B8C7CF] hover:text-[#FDE68A] transition-colors cursor-pointer disabled:opacity-50"
+                                    >
+                                      <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                                      <span>Reset Hook</span>
+                                    </button>
+                                  )}
+
+                                {subjectTextForSparks && (
+                                  <button
+                                    type="button"
+                                    data-testid="brief-refresh-hook-sparks-btn"
+                                    disabled={
+                                      isLoadingTab2Sparks || isRefreshingTab2Sparks || isGenerating
+                                    }
+                                    onClick={() =>
+                                      void fetchTab2Sparks({
+                                        idea: subjectTextForSparks,
+                                        deliveryFormat: shootAnswer,
+                                        videoGoal: goalAnswer,
+                                        angleKey: storyAngleKey,
+                                        targetLength: targetDurationSec,
+                                        forceRefresh: true,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#22323C] bg-[#0E161C] hover:border-[#2BB3C0]/60 text-[11px] font-medium text-[#7DE3ED] hover:text-[#E6FAFC] transition-colors cursor-pointer disabled:opacity-50"
+                                  >
+                                    <RefreshCw
+                                      className={`w-3 h-3 ${
+                                        isLoadingTab2Sparks || isRefreshingTab2Sparks
+                                          ? 'animate-spin'
+                                          : ''
+                                      }`}
+                                      aria-hidden="true"
+                                    />
+                                    <span>Refresh</span>
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  data-testid="brief-open-hook-bank-btn"
+                                  disabled={isGenerating}
+                                  onClick={() => setHookBankOpen(true)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#2BB3C0]/55 bg-[#0E2329] hover:bg-[#13313A] text-[11px] font-semibold text-[#8CE9F2] transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <Bookmark className="w-3 h-3" aria-hidden="true" />
+                                  <span>Open Hook Bank</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <p className="text-xs text-[#9EB1BC] leading-relaxed">
+                              How should the first 3 seconds stop the scroll on this exact idea?
+                            </p>
+
+                            {mode === 'adapt_reference' &&
+                              effectiveHookMode === 'reference_default' && (
+                                <div
+                                  data-testid="brief-reference-hook-default-indicator"
+                                  className="flex items-center gap-1.5 text-[11px] text-[#8CC5CE]"
+                                >
+                                  <Sparkles
+                                    className="w-3 h-3 text-[#2BB3C0] shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    Reference hook structure
+                                    {referenceBlueprint?.hook?.mechanicType
+                                      ? ` (${referenceBlueprint.hook.mechanicType})`
+                                      : ''}
+                                  </span>
+                                </div>
+                              )}
+
+                            {subjectTextForSparks &&
+                            isLoadingTab2Sparks &&
+                            activeHookOptions.length === 0 ? (
+                              <div
+                                data-testid="brief-tab2-hooks-skeleton"
+                                className="space-y-1.5"
+                                aria-busy="true"
+                              >
+                                {[1, 2, 3].map((idx) => (
+                                  <div
+                                    key={`hook-skel-${idx}`}
+                                    className="h-9 rounded-lg bg-[#111920] border border-[#18242C] animate-pulse"
+                                  />
+                                ))}
+                              </div>
+                            ) : (
+                              progressive.visibleOptions.length > 0 && (
+                                <div className="space-y-1.5">
+                                  {progressive.visibleOptions.map((chip) => {
+                                    const selected = currentHook.trim() === chip.trim();
+                                    return (
+                                      <button
+                                        key={chip}
+                                        type="button"
+                                        disabled={isGenerating}
+                                        onClick={() => {
+                                          const nextVal = selected ? '' : chip;
+                                          handleTextAnswerChange('hook_angle', nextVal);
+                                        }}
+                                        aria-pressed={selected}
+                                        className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-xs border transition-colors cursor-pointer disabled:opacity-50 text-left ${
+                                          selected
+                                            ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-medium'
+                                            : 'bg-[#0E151B] border-[#1D2A33] text-[#C6D4DB] hover:border-[#324654] hover:text-[#F1F5F6]'
+                                        }`}
+                                      >
+                                        <span className="leading-snug">{chip}</span>
+                                        {selected && (
+                                          <Check
+                                            className="w-3.5 h-3.5 text-[#F28C28] shrink-0"
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )
+                            )}
+
+                            <input
+                              id="brief-input-hook_angle"
+                              type="text"
+                              aria-required="true"
+                              disabled={isGenerating}
+                              value={currentHook}
+                              onKeyDown={preventEnterSubmit}
+                              onChange={(e) => handleTextAnswerChange('hook_angle', e.target.value)}
+                              placeholder="Pick an idea-matched hook above or write your own opening line..."
+                              className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+                            />
+                          </section>
+                        );
+                      })()}
+
+                      {/* Adaptive + Swappable Story Engine Question (Required) */}
+                      {(() => {
+                        const progressive = sliceProgressiveOptions(
+                          ideaLockedAngleSuggestions,
+                          Boolean(expandedSparkGroups[`angle:${storyAngleKey}`]),
+                          activeAngleAnswer,
+                          4
+                        );
+                        return (
+                          <section
+                            data-testid="brief-question-personal_proof"
+                            className="pt-4 border-t border-[#1A2630] space-y-2.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label
+                                htmlFor="brief-input-personal_proof"
+                                data-testid="brief-active-angle-label"
+                                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#F1F5F6]"
+                              >
+                                <span>{activeAngleMeta.label}</span>
+                                <span className="text-[11px] font-medium text-[#F28C28]">
+                                  · Required
+                                </span>
+                              </label>
+
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <VoiceDictationButton
+                                  compact
+                                  subtle
+                                  label="Dictate"
+                                  disabled={isGenerating}
+                                  onTranscript={(spoken) =>
+                                    handleAngleAnswerChange(
+                                      appendDictatedTranscript(activeAngleAnswer, spoken)
+                                    )
+                                  }
+                                />
+
+                                <button
+                                  type="button"
+                                  data-testid="brief-swap-angle-btn"
+                                  aria-expanded={swapAngleMenuOpen}
+                                  disabled={isGenerating}
+                                  onClick={() => setSwapAngleMenuOpen((prev) => !prev)}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                                    swapAngleMenuOpen
+                                      ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7]'
+                                      : 'bg-[#0E161C] border-[#22323C] text-[#C6D4DB] hover:border-[#F28C28]/60 hover:text-[#FEF3C7]'
+                                  }`}
+                                >
+                                  <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
+                                  <span>Swap Question</span>
+                                </button>
+
+                                {subjectTextForSparks && (
+                                  <button
+                                    type="button"
+                                    data-testid="brief-refresh-angle-sparks-btn"
+                                    disabled={
+                                      isLoadingTab2Sparks || isRefreshingTab2Sparks || isGenerating
+                                    }
+                                    onClick={() =>
+                                      void fetchTab2Sparks({
+                                        idea: subjectTextForSparks,
+                                        deliveryFormat: shootAnswer,
+                                        videoGoal: goalAnswer,
+                                        angleKey: storyAngleKey,
+                                        targetLength: targetDurationSec,
+                                        forceRefresh: true,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#22323C] bg-[#0E161C] hover:border-[#2BB3C0]/60 text-[11px] font-medium text-[#7DE3ED] hover:text-[#E6FAFC] transition-colors cursor-pointer disabled:opacity-50"
+                                  >
+                                    <RefreshCw
+                                      className={`w-3 h-3 ${
+                                        isLoadingTab2Sparks || isRefreshingTab2Sparks
+                                          ? 'animate-spin'
+                                          : ''
+                                      }`}
+                                      aria-hidden="true"
+                                    />
+                                    <span>Refresh</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Inline 4-Angle Swap Selector */}
+                            {swapAngleMenuOpen && (
+                              <div
+                                data-testid="brief-swap-angle-menu"
+                                className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2 rounded-lg border border-[#22323C] bg-[#090E13]"
+                              >
+                                {STORY_ANGLE_OPTIONS.map((opt) => {
+                                  const isCurrent = opt.key === storyAngleKey;
+                                  const hasDraft = Boolean((angleDrafts[opt.key] || '').trim());
+                                  return (
+                                    <button
+                                      key={opt.key}
+                                      type="button"
+                                      data-testid={`brief-angle-option-${opt.key}`}
+                                      onClick={() => handleSwapStoryAngle(opt.key)}
+                                      className={`flex items-start justify-between gap-2 px-2.5 py-2 rounded-md border text-left transition-colors cursor-pointer ${
+                                        isCurrent
+                                          ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7]'
+                                          : 'bg-[#0E151B] border-[#1B2831] text-[#C6D4DB] hover:border-[#324654]'
+                                      }`}
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="text-xs font-semibold flex items-center gap-1.5">
+                                          <span>{opt.label}</span>
+                                          {hasDraft && !isCurrent && (
+                                            <span className="text-[10px] font-normal text-[#7DE3ED]">
+                                              · draft saved
+                                            </span>
+                                          )}
+                                        </div>
+                                        <p className="text-[11px] text-[#8CA0AB] mt-0.5 leading-snug">
+                                          {opt.question}
+                                        </p>
+                                      </div>
+                                      {isCurrent && (
+                                        <Check
+                                          className="w-3.5 h-3.5 text-[#F28C28] shrink-0 mt-0.5"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            <p
+                              data-testid="brief-active-angle-question"
+                              className="text-xs text-[#9EB1BC] leading-relaxed"
+                            >
+                              {activeAngleMeta.question}
+                            </p>
+
+                            {subjectTextForSparks &&
+                            isLoadingTab2Sparks &&
+                            progressive.visibleOptions.length === 0 ? (
+                              <div
+                                data-testid="brief-tab2-angles-skeleton"
+                                className="space-y-1.5"
+                                aria-busy="true"
+                              >
+                                {[1, 2, 3].map((idx) => (
+                                  <div
+                                    key={`angle-skel-${idx}`}
+                                    className="h-9 rounded-lg bg-[#111920] border border-[#18242C] animate-pulse"
+                                  />
+                                ))}
+                              </div>
+                            ) : (
+                              progressive.visibleOptions.length > 0 && (
+                                <div className="space-y-1.5">
+                                  {progressive.visibleOptions.map((chip) => {
+                                    const selected = activeAngleAnswer.trim() === chip.trim();
+                                    return (
+                                      <button
+                                        key={chip}
+                                        type="button"
+                                        disabled={isGenerating}
+                                        onClick={() =>
+                                          handleAngleAnswerChange(selected ? '' : chip)
+                                        }
+                                        aria-pressed={selected}
+                                        className={`w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-xs border transition-colors cursor-pointer disabled:opacity-50 text-left ${
+                                          selected
+                                            ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-medium'
+                                            : 'bg-[#0E151B] border-[#1D2A33] text-[#C6D4DB] hover:border-[#324654] hover:text-[#F1F5F6]'
+                                        }`}
+                                      >
+                                        <span className="leading-snug">{chip}</span>
+                                        {selected && (
+                                          <Check
+                                            className="w-3.5 h-3.5 text-[#F28C28] shrink-0"
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )
+                            )}
+
+                            <textarea
+                              id="brief-input-personal_proof"
+                              rows={2}
+                              aria-required="true"
+                              disabled={isGenerating}
+                              value={activeAngleAnswer}
+                              onChange={(e) => handleAngleAnswerChange(e.target.value)}
+                              placeholder={activeAngleMeta.placeholder}
+                              className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60 resize-none leading-snug"
+                            />
+                          </section>
+                        );
+                      })()}
+
+                      {/* Any extra non-standard base questions returned by backend */}
+                      {extraBaseQuestions.map((question) => {
+                        const currentValue = String(answers[question.id] || '');
+                        const progressive = sliceProgressiveOptions(
+                          question.quickOptions,
+                          Boolean(expandedSparkGroups[question.id]),
+                          currentValue,
+                          3
+                        );
+                        const inputId = `brief-input-${question.id}`;
+                        return (
+                          <section
+                            key={question.id}
+                            data-testid={`brief-question-${question.id}`}
+                            className="pt-4 border-t border-[#1A2630] space-y-2.5"
+                          >
+                            <label
+                              htmlFor={inputId}
+                              className="block text-sm font-semibold text-[#F1F5F6]"
+                            >
+                              {question.label}
+                            </label>
+                            <p className="text-xs text-[#9EB1BC] leading-relaxed">
+                              {question.prompt}
+                            </p>
+                            {progressive.visibleOptions.length > 0 && (
+                              <div className="space-y-1.5">
+                                {progressive.visibleOptions.map((chip) => {
+                                  const selected = currentValue.trim() === chip.trim();
+                                  return (
+                                    <button
+                                      key={chip}
+                                      type="button"
+                                      disabled={isGenerating}
+                                      onClick={() => handleSelectChip(question, chip)}
+                                      aria-pressed={selected}
+                                      className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg text-xs border transition-colors cursor-pointer disabled:opacity-50 text-left ${
+                                        selected
+                                          ? 'bg-[#1D160D] border-[#F28C28] text-[#FEF3C7] font-medium'
+                                          : 'bg-[#0E151B] border-[#1D2A33] text-[#C6D4DB] hover:border-[#324654] hover:text-[#F1F5F6]'
+                                      }`}
+                                    >
+                                      <span className="leading-snug">{chip}</span>
+                                      {selected && (
+                                        <Check
+                                          className="w-3.5 h-3.5 text-[#F28C28] shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            <input
+                              id={inputId}
+                              type="text"
+                              disabled={isGenerating}
+                              value={currentValue}
+                              onKeyDown={preventEnterSubmit}
+                              onChange={(e) => handleTextAnswerChange(question.id, e.target.value)}
+                              placeholder={question.placeholder || 'Type your own answer...'}
+                              className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+                            />
+                          </section>
+                        );
+                      })}
+                    </>
+                  )}
                 </div>
               )}
 
-              {/* ==================== TAB 3: POLISH & FOOTAGE ==================== */}
+              {/* ==================== TAB 3: POLISH & BEAT MAP ==================== */}
               {activeTab === 'beat_details' && (
                 <div className="space-y-5" data-testid="brief-tabpanel-beat_details">
-                  {/* Blueprint Beat-Specific Questions (preserved for Adapt This Format when present) */}
-                  {dynamicQuestions.length > 0 && (
+                  {/* Pre-Flight Beat Map Preview (shown whenever active StructureContract governs the brief) */}
+                  {hasActiveStructureContract && structureContract && (
+                    <section
+                      aria-label="Pre-Flight Beat Map Preview"
+                      data-testid="brief-preflight-beat-map"
+                      className="rounded-lg border border-[#E89D3C]/30 bg-[#12100B] p-3.5 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-[#FEF3C7]">
+                          <Layers className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                          <span>Pre-Flight Beat Map</span>
+                        </div>
+                        <span className="font-mono text-[10px] text-[#9EB1BC]">
+                          {structureContract.beatPlan.length} beats · {targetDurationSec}s (~
+                          {Math.round(targetDurationSec * 2.4)}w)
+                        </span>
+                      </div>
+                      <div className="divide-y divide-white/[0.06]">
+                        {structureContract.beatPlan.map((beat) => {
+                          const mappedSlots = structureContract.requiredSlots.filter((s) =>
+                            s.powersBeats.includes(beat.index)
+                          );
+                          const mappedAnswer = mappedSlots
+                            .map((s) => readSlotAnswerFromState(s, answers, dynamicAnswers))
+                            .find(Boolean);
+                          return (
+                            <div
+                              key={`beat-map-${beat.index}`}
+                              data-testid={`brief-beat-map-row-${beat.index}`}
+                              className="py-2 first:pt-0 last:pb-0 space-y-1"
+                            >
+                              <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                                <span className="font-semibold text-[#F1F5F6]">
+                                  <span className="font-mono text-[#E89D3C] mr-1.5">
+                                    {String(beat.index).padStart(2, '0')}
+                                  </span>
+                                  {beat.label}
+                                </span>
+                                <span className="font-mono text-[10px] text-[#7D939E]">
+                                  {beat.timeRange} · {Math.round(beat.targetWordShare * 100)}%
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#9EB1BC] leading-snug">
+                                {beat.structuralJob}
+                              </p>
+                              <div className="text-[11px] text-[#7DE3ED] leading-snug truncate">
+                                {mappedAnswer ? (
+                                  <span>Your input: {mappedAnswer}</span>
+                                ) : (
+                                  <span className="text-[#6E828D]">
+                                    AI drafts cleanly from your Idea &amp; Contract
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Legacy Blueprint Beat-Specific Questions (strictly hidden whenever StructureContract is active!) */}
+                  {shouldShowLegacyReferenceBeatContext(structureContract, dynamicQuestions) && (
                     <section
                       aria-label="Reference beat context"
                       data-testid="brief-dynamic-questions-section"
@@ -3047,7 +4034,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                                 placeholder={
                                   dq.placeholder || 'Optional — type your own detail...'
                                 }
-                                className="w-full px-3.5 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+                                className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
                               />
                             </div>
                           );
@@ -3215,13 +4202,24 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                       data-testid="brief-polish-must-include"
                       className="pt-3.5 border-t border-[#152028] space-y-2"
                     >
-                      <label
-                        htmlFor="brief-input-must-include"
-                        className="block text-xs font-semibold text-[#E2EBEE]"
-                      >
-                        Must-Include Line or Detail{' '}
-                        <span className="text-[#7D939E] font-normal">(Optional)</span>
-                      </label>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label
+                          htmlFor="brief-input-must-include"
+                          className="block text-xs font-semibold text-[#E2EBEE]"
+                        >
+                          Must-Include Line or Detail{' '}
+                          <span className="text-[#7D939E] font-normal">(Optional)</span>
+                        </label>
+                        <VoiceDictationButton
+                          compact
+                          subtle
+                          label="Dictate"
+                          disabled={isGenerating}
+                          onTranscript={(spoken) =>
+                            setMustIncludeLine((prev) => appendDictatedTranscript(prev, spoken))
+                          }
+                        />
+                      </div>
                       <input
                         id="brief-input-must-include"
                         type="text"
@@ -3230,7 +4228,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                         onKeyDown={preventEnterSubmit}
                         onChange={(e) => setMustIncludeLine(e.target.value)}
                         placeholder="Any specific line, detail, gear, or moment you definitely want included? (Optional)"
-                        className="w-full px-3.5 py-2.5 text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
+                        className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#F1F5F6] placeholder:text-[#5B707B] bg-[#070B0E] border border-[#22313B] rounded-lg focus:outline-none focus:border-[#F28C28] disabled:opacity-60"
                       />
                     </div>
                   </section>
@@ -3280,7 +4278,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   type="button"
                   data-testid="script-brief-cancel-btn"
                   onClick={handleRequestClose}
-                  className="px-3.5 py-2 min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Cancel
                 </button>
@@ -3289,7 +4287,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   type="button"
                   data-testid="script-brief-back-btn"
                   onClick={handleTabStepBack}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#10181E] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Back</span>
@@ -3303,7 +4301,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                     data-testid="script-brief-next-btn"
                     disabled={isGenerating}
                     onClick={handleTabStepNext}
-                    className="inline-flex items-center gap-1 px-3 py-2 min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg border border-[#22323C] bg-[#0F171D] text-xs font-medium text-[#C6D4DB] hover:text-[#F1F5F6] hover:border-[#2BB3C0]/50 transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
                   >
                     <span>Next</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3317,7 +4315,7 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
                   disabled={!canGenerateScript}
                   aria-disabled={!canGenerateScript}
                   title={!canGenerateScript && generationReadiness.missingHint ? generationReadiness.missingHint : undefined}
-                  className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#7E7060] disabled:border disabled:border-[#342B21] disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 min-h-[44px] sm:min-h-[40px] rounded-lg bg-[#F28C28] hover:bg-[#FF9E3D] text-[#070B0E] text-xs font-bold transition-colors cursor-pointer disabled:bg-[#231E18] disabled:hover:bg-[#231E18] disabled:text-[#7E7060] disabled:border disabled:border-[#342B21] disabled:opacity-65 disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   {isGenerating ? (
                     <>
@@ -3349,7 +4347,16 @@ export const ScriptBriefInterviewModal: React.FC<ScriptBriefInterviewModalProps>
           subject: answers.subject || '',
           videoGoal: answers.video_goal || '',
           personalProof: answers.personal_proof || '',
-          currentHookDraft: answers.hook_angle || '',
+          currentHookDraft:
+            (structureContract?.requiredSlots?.find((s) => s.isHookSlot)
+              ? readSlotAnswerFromState(
+                  structureContract.requiredSlots.find((s) => s.isHookSlot)!,
+                  answers,
+                  dynamicAnswers
+                )
+              : '') ||
+            answers.hook_angle ||
+            '',
           shootStyle: answers.shoot_style || shootStyle,
         }}
         referenceReel={mode === 'adapt_reference' ? referenceReel : null}

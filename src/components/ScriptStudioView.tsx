@@ -308,6 +308,7 @@ interface ScriptStudioViewProps {
     openSheet?: boolean;
   } | null;
   onConsumeExternalInspectorRequest?: () => void;
+  visualKit?: import('./visual-studio/types').VisualKitSummary | null;
 }
 
 export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
@@ -372,6 +373,7 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   onOpenVisualStudio,
   externalInspectorRequest = null,
   onConsumeExternalInspectorRequest,
+  visualKit = null,
 }) => {
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [studioBriefModalState, setStudioBriefModalState] = useState<{
@@ -382,6 +384,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
   } | null>(null);
   const [selectedProvenBlueprint, setSelectedProvenBlueprint] =
     useState<ProvenScriptBlueprint | null>(null);
+  const [showQualityAuditReceipt, setShowQualityAuditReceipt] = useState(false);
+  const qualityReceiptAnchorRef = useRef<HTMLButtonElement | null>(null);
   const seriesModeEnabled = productionSettings.seriesModeEnabled;
   const activeScript = useMemo(
     () =>
@@ -391,6 +395,9 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
       null,
     [scripts, activeScriptId]
   );
+  useEffect(() => {
+    setShowQualityAuditReceipt(false);
+  }, [activeScript?.id]);
   const matchedSfxInput = useMemo(() => {
     if (!activeScript) {
       return { contentText: '', explicitCues: [] as string[], packTitle: '' };
@@ -2433,6 +2440,105 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                           </button>
                         </>
                       )}
+                      {activeScript.qualityAudit && (
+                        <>
+                          <span aria-hidden="true" className="text-[#2C404C]">
+                            ·
+                          </span>
+                          <button
+                            ref={qualityReceiptAnchorRef}
+                            type="button"
+                            data-testid="script-quality-audit-pill"
+                            aria-expanded={showQualityAuditReceipt}
+                            onClick={() => setShowQualityAuditReceipt((prev) => !prev)}
+                            className={`inline-flex items-center gap-1 min-h-[28px] px-2 py-0.5 rounded border text-[11px] font-sans font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                              activeScript.qualityAudit.revised
+                                ? 'bg-[#1D160D] border-[#E89D3C]/50 text-[#FDE68A] hover:border-[#E89D3C]'
+                                : 'bg-[#0C1D18] border-[#34D399]/40 text-[#6EE7B7] hover:border-[#34D399]/80'
+                            }`}
+                          >
+                            <Sparkles className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                            <span>
+                              {activeScript.qualityAudit.revised
+                                ? `Critic fixed ${activeScript.qualityAudit.fixedViolations.length} ${activeScript.qualityAudit.fixedViolations.length === 1 ? 'mismatch' : 'mismatches'} · ${activeScript.qualityAudit.finalScore}/100`
+                                : `Structure Match · ${activeScript.qualityAudit.finalScore}/100`}
+                            </span>
+                            {showQualityAuditReceipt ? (
+                              <ChevronUp className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <ChevronDown className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            )}
+                          </button>
+                          <AnchoredPopover
+                            isOpen={showQualityAuditReceipt}
+                            anchorRef={qualityReceiptAnchorRef}
+                            onClose={() => setShowQualityAuditReceipt(false)}
+                            overlayId="script-quality-audit-popover"
+                            preferredAlign="start"
+                            className="w-[min(340px,calc(100vw-2rem))] rounded-lg border border-white/[0.12] bg-[#0B1217] p-3.5 shadow-2xl text-xs text-[#E2EBEE] space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[#FEF3C7]">
+                                Structure Critic Receipt
+                              </span>
+                              <span className="font-mono text-[11px] text-[#34D399]">
+                                {activeScript.qualityAudit.revised
+                                  ? `${activeScript.qualityAudit.initialScore} → ${activeScript.qualityAudit.finalScore}/100`
+                                  : `${activeScript.qualityAudit.finalScore}/100`}
+                              </span>
+                            </div>
+                            {activeScript.qualityAudit.breakdown && (
+                              <div className="grid grid-cols-2 gap-1.5 text-[11px] bg-[#080D11] border border-white/[0.06] rounded-md p-2">
+                                <div className="flex justify-between gap-1">
+                                  <span className="text-[#8CA0AB]">Beat 1 Hook</span>
+                                  <span className="font-mono text-[#F1F5F6]">
+                                    {activeScript.qualityAudit.breakdown.beat1HookFidelity}/25
+                                  </span>
+                                </div>
+                                <div className="flex justify-between gap-1">
+                                  <span className="text-[#8CA0AB]">Beat Jobs</span>
+                                  <span className="font-mono text-[#F1F5F6]">
+                                    {activeScript.qualityAudit.breakdown.beatJobAlignment}/25
+                                  </span>
+                                </div>
+                                <div className="flex justify-between gap-1">
+                                  <span className="text-[#8CA0AB]">Flow</span>
+                                  <span className="font-mono text-[#F1F5F6]">
+                                    {activeScript.qualityAudit.breakdown.transitionContinuity}/20
+                                  </span>
+                                </div>
+                                <div className="flex justify-between gap-1">
+                                  <span className="text-[#8CA0AB]">Voice</span>
+                                  <span className="font-mono text-[#F1F5F6]">
+                                    {activeScript.qualityAudit.breakdown.voiceAndAntiCliche}/15
+                                  </span>
+                                </div>
+                                <div className="flex justify-between gap-1 col-span-2 pt-1 border-t border-white/[0.06]">
+                                  <span className="text-[#8CA0AB]">Runtime Word Budget</span>
+                                  <span className="font-mono text-[#7DE3ED]">
+                                    {activeScript.qualityAudit.breakdown.runtimeWordBudget}/15
+                                  </span>
+                                </div>
+                              </div>
+                            )}
+                            {activeScript.qualityAudit.fixedViolations.length > 0 && (
+                              <div className="space-y-1">
+                                <div className="font-mono text-[10px] uppercase tracking-wider text-[#E89D3C]">
+                                  Repaired Before Delivery
+                                </div>
+                                <ul className="space-y-1 text-[11px] text-[#CBD5E1]">
+                                  {activeScript.qualityAudit.fixedViolations.map((fix, idx) => (
+                                    <li key={`critic-fix-${idx}`} className="flex items-start gap-1.5">
+                                      <Check className="w-3 h-3 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
+                                      <span>{fix}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </AnchoredPopover>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -3552,6 +3658,8 @@ export const ScriptStudioView: React.FC<ScriptStudioViewProps> = ({
                       setRewriteError(null);
                     }}
                     onFocusBeatIndex={handleFocusBeatIndex}
+                    visualKit={visualKit}
+                    onUpdateScript={onUpdateScript}
                   />
                 </div>
 

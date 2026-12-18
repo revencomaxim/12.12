@@ -15962,6 +15962,7 @@ export default function App() {
                 activeStyle={activeStyle}
                 styleProfiles={styleProfiles}
                 onSelectStyle={handleSelectStyleProfile}
+                visualKit={activePersonalization.visualKit}
                 isGeneratingQuick={isGeneratingQuick}
                 ultraEcoMode={ultraEcoMode}
                 carouselDecks={carouselDecks}

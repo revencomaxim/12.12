@@ -5,19 +5,27 @@ import {
   SCRIPT_GENERATE_CLIENT_TIMEOUT_MS,
   SCRIPT_GENERATE_TIMEOUT_USER_MESSAGE,
   buildDefaultBriefQuestions,
+  buildInitialBriefFromProvenBlueprint,
   classifyScriptGenerationError,
   computeBriefTabStatus,
   evaluateBriefGenerationReadiness,
   isCustomBriefOptionValue,
   mapGlobalReelToBriefInput,
   normalizeGeneratedScriptForStudio,
+  readSlotAnswerFromState,
   resolveDefaultStoryAngleKey,
   resolveInitialBriefState,
+  shouldShowLegacyReferenceBeatContext,
   sliceProgressiveOptions,
   snapBriefDurationSec,
   suggestDefaultEndingStyle,
   toggleChipAnswerValue,
 } from './scriptBriefModalUtils.ts';
+import {
+  compileProvenBlueprintByIdContract,
+  compileProvenBlueprintContract,
+} from './provenStructureContract.ts';
+import { PROVEN_SCRIPT_BLUEPRINTS } from '../data/provenScriptBlueprints.ts';
 import type { GlobalReelItem } from '../types/reelsFeed.ts';
 import type { ScriptBlueprint } from '../types/script.ts';
 
@@ -569,5 +577,185 @@ test('resolveInitialBriefState restores new storyAngle and Tab 3 Polish & Footag
   assert.equal(restored.footageReality, 'existing_broll');
   assert.equal(restored.mustIncludeLine, 'Include the tram 28 B-roll shot');
 });
+
+test('compileProvenBlueprintContract produces valid deduplicated contracts across all 10 Proven Blueprints', () => {
+  assert.equal(PROVEN_SCRIPT_BLUEPRINTS.length, 10);
+
+  for (const bp of PROVEN_SCRIPT_BLUEPRINTS) {
+    const contract = compileProvenBlueprintContract(bp);
+    assert.equal(contract.sourceType, 'blueprint');
+    assert.ok(contract.structureArchetype.length > 0, `${bp.id} missing archetype`);
+    assert.ok(contract.premiseRule.length >= 10, `${bp.id} missing premiseRule`);
+    assert.ok(contract.premisePromptQuestion.length >= 10, `${bp.id} missing premisePromptQuestion`);
+    assert.ok(contract.beat1HookRule.length >= 10, `${bp.id} missing beat1HookRule`);
+    assert.ok(
+      contract.requiredSlots.length >= 2 && contract.requiredSlots.length <= 4,
+      `${bp.id} expected 2..4 slots, got ${contract.requiredSlots.length}`
+    );
+    const hookSlotCount = contract.requiredSlots.filter((s) => s.isHookSlot).length;
+    assert.ok(hookSlotCount <= 1, `${bp.id} had ${hookSlotCount} hook slots`);
+    const requiredCount = contract.requiredSlots.filter((s) => s.required).length;
+    assert.ok(requiredCount >= 1 && requiredCount <= 3, `${bp.id} required slot count=${requiredCount}`);
+
+    const beatCount = contract.beatPlan.length;
+    assert.ok(beatCount >= 3, `${bp.id} beatPlan too short`);
+    const shareSum = contract.beatPlan.reduce((acc, b) => acc + b.targetWordShare, 0);
+    assert.ok(Math.abs(shareSum - 1) <= 0.05, `${bp.id} targetWordShare sum=${shareSum}`);
+
+    for (const slot of contract.requiredSlots) {
+      for (const beatIdx of slot.powersBeats) {
+        assert.ok(
+          beatIdx >= 1 && beatIdx <= beatCount,
+          `${bp.id}.${slot.slotId} invalid powersBeats index ${beatIdx}`
+        );
+      }
+    }
+  }
+
+  const triedContract = compileProvenBlueprintByIdContract('i-tried-x-so-you-dont-have-to');
+  assert.ok(triedContract);
+  assert.equal(triedContract.structureArchetype, 'experiment_verdict');
+  const expSlot = triedContract.requiredSlots.find((s) => s.slotId === 'experiment_commitment');
+  assert.ok(expSlot);
+  assert.equal(expSlot.isHookSlot, true);
+  assert.deepEqual(expSlot.powersBeats, [1, 2]);
+  assert.ok(triedContract.requiredSlots.some((s) => s.slotId === 'ugly_middle_dip'));
+  assert.ok(triedContract.requiredSlots.some((s) => s.slotId === 'honest_verdict'));
+
+  const bpTried = PROVEN_SCRIPT_BLUEPRINTS.find((b) => b.id === 'i-tried-x-so-you-dont-have-to')!;
+  const initialBrief = buildInitialBriefFromProvenBlueprint({ blueprint: bpTried });
+  assert.equal(initialBrief.structureArchetype, 'experiment_verdict');
+  assert.equal(initialBrief.structureContract?.structureArchetype, 'experiment_verdict');
+});
+
+test('shouldShowLegacyReferenceBeatContext enforces Zero-Duplicate-Questions Guard when StructureContract is active', () => {
+  const triedContract = compileProvenBlueprintByIdContract('i-tried-x-so-you-dont-have-to');
+  const sampleDynamicQs = [
+    {
+      id: 'q1',
+      label: 'Beat 1: High-Cost Commitment',
+      question: 'Duplicate question?',
+      whyNeeded: 'Legacy context',
+      targetBeatIndex: 1,
+      targetBeatLabel: 'Commitment Hook',
+      quickOptions: [],
+    },
+  ];
+  assert.equal(shouldShowLegacyReferenceBeatContext(triedContract, sampleDynamicQs), false);
+  assert.equal(shouldShowLegacyReferenceBeatContext(null, sampleDynamicQs), true);
+  assert.equal(shouldShowLegacyReferenceBeatContext(null, []), false);
+});
+
+test('evaluateBriefGenerationReadiness & computeBriefTabStatus gate on StructureContract requiredSlots dynamically', () => {
+  const triedContract = compileProvenBlueprintByIdContract('i-tried-x-so-you-dont-have-to')!;
+
+  // Hook filled in Tab 2, but missing ugly_middle_dip and honest_verdict required slots
+  const partialReadiness = evaluateBriefGenerationReadiness({
+    answers: {
+      subject: 'I only filmed with a 35mm manual lens for 14 days',
+      video_goal: 'Attract / Reach',
+      shoot_style: 'Talking Head + B-Roll',
+      hook_angle: 'I threw away my zoom lenses for 14 straight days.',
+    },
+    targetDurationSec: 35,
+    shootStyle: 'Talking Head + B-Roll',
+    structureContract: triedContract,
+    dynamicAnswers: {
+      slot_experiment_commitment: 'I threw away my zoom lenses for 14 straight days.',
+    },
+  });
+  assert.equal(partialReadiness.canGenerateScript, false);
+  assert.equal(partialReadiness.hasOpeningHook, true);
+  assert.equal(partialReadiness.hookProofFilledCount, 1);
+  assert.ok(partialReadiness.missingFields.some((f) => /dip|breakdown|middle/i.test(f)));
+
+  const completeDynamicAnswers = {
+    slot_experiment_commitment: 'I filmed every client reel with a $90 manual 35mm lens for 14 days.',
+    slot_ugly_middle_dip: 'Missed focus on 3 outdoor shots on day 5.',
+    slot_honest_verdict: 'Worth keeping for talking-head control; skip for run-and-gun.',
+  };
+
+  assert.equal(
+    readSlotAnswerFromState(triedContract.requiredSlots[0], {}, completeDynamicAnswers),
+    completeDynamicAnswers.slot_experiment_commitment
+  );
+
+  const fullReadiness = evaluateBriefGenerationReadiness({
+    answers: {
+      subject: 'I only filmed with a 35mm manual lens for 14 days',
+      video_goal: 'Attract / Reach',
+      shoot_style: 'Talking Head + B-Roll',
+      hook_angle: completeDynamicAnswers.slot_experiment_commitment,
+    },
+    targetDurationSec: 35,
+    shootStyle: 'Talking Head + B-Roll',
+    structureContract: triedContract,
+    dynamicAnswers: completeDynamicAnswers,
+  });
+  assert.equal(fullReadiness.canGenerateScript, true);
+  assert.equal(fullReadiness.hookProofFilledCount, 3);
+
+  const tabStatus = computeBriefTabStatus({
+    answers: {
+      subject: 'I only filmed with a 35mm manual lens for 14 days',
+      video_goal: 'Attract / Reach',
+      shoot_style: 'Talking Head + B-Roll',
+      hook_angle: completeDynamicAnswers.slot_experiment_commitment,
+    },
+    dynamicQuestions: [
+      {
+        id: 'legacy_dup',
+        label: 'Beat 1',
+        question: 'Dup?',
+        whyNeeded: 'Dup',
+        targetBeatIndex: 1,
+        targetBeatLabel: 'Commitment Hook',
+        quickOptions: [],
+      },
+    ],
+    dynamicAnswers: completeDynamicAnswers,
+    structureContract: triedContract,
+    targetDurationSec: 35,
+    shootStyle: 'Talking Head + B-Roll',
+  });
+  assert.equal(tabStatus.hookProofTotalCount, 3);
+  assert.equal(tabStatus.hookProofFilledCount, 3);
+  assert.equal(tabStatus.beatDetailsTotal, 0);
+});
+
+test('normalizeGeneratedScriptForStudio preserves structureArchetype, structureContract, qualityAudit, and initialAiBeatsSnapshot', () => {
+  const triedContract = compileProvenBlueprintByIdContract('i-tried-x-so-you-dont-have-to')!;
+  const normalized = normalizeGeneratedScriptForStudio({
+    title: 'Manual 35mm 14-Day Test',
+    structureArchetype: 'experiment_verdict',
+    structureContract: triedContract,
+    qualityAudit: {
+      initialScore: 74,
+      finalScore: 91,
+      revised: true,
+      fixedViolations: ['Beat 1 reframed into explicit experiment commitment'],
+      checkedAt: '2026-12-17T00:00:00.000Z',
+    },
+    initialAiBeatsSnapshot: [
+      { index: 1, label: 'Commitment Hook', spokenScript: 'I shot every client reel on manual focus.' },
+    ],
+    beats: [
+      {
+        label: 'Commitment Hook',
+        startSec: 0,
+        endSec: 5,
+        spokenText: 'I shot every client reel on manual focus.',
+      },
+    ],
+  });
+
+  assert.equal(normalized.structureArchetype, 'experiment_verdict');
+  assert.equal(normalized.structureContract?.contractId, triedContract.contractId);
+  assert.equal(normalized.qualityAudit?.revised, true);
+  assert.equal(normalized.qualityAudit?.finalScore, 91);
+  assert.equal(normalized.initialAiBeatsSnapshot?.length, 1);
+  assert.equal(normalized.initialAiBeatsSnapshot?.[0].label, 'Commitment Hook');
+});
+
 
 

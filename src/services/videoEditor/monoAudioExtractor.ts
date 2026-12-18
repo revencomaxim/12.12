@@ -1,4 +1,5 @@
 import { mixAudioBufferToMono } from './audioSilenceAnalyzer';
+import type { AudioBufferLike } from './offlineAudioMaster';
 
 export const DEFAULT_TARGET_SAMPLE_RATE = 16_000;
 export const FALLBACK_LONG_CLIP_SAMPLE_RATE = 12_000;
@@ -104,7 +105,7 @@ export function uint8ArrayToBase64(bytes: Uint8Array): string {
  * mono 16-bit PCM WAV payload ready for fast Vertex AI audio alignment.
  */
 export async function extractCompactMonoWavForAi(
-  audioBuffer: AudioBuffer,
+  audioBuffer: AudioBufferLike,
   options?: { maxBytes?: number }
 ): Promise<ExtractedMonoWavResult> {
   if (!audioBuffer || audioBuffer.length === 0) {

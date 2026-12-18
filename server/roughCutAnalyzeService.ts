@@ -42,9 +42,24 @@ export interface AnalyzeRoughCutParams {
   existingSilences?: RoughCutExistingSilence[];
 }
 
+export interface RoughCutCaptionWord {
+  word: string;
+  startSec: number;
+  endSec: number;
+}
+
+export interface RoughCutCaptionCue {
+  id: string;
+  startSec: number;
+  endSec: number;
+  text: string;
+  words?: RoughCutCaptionWord[];
+}
+
 export interface AnalyzeRoughCutResult {
   ok: boolean;
   segments: RoughCutAiSegment[];
+  captionCues?: RoughCutCaptionCue[];
   bestTakeSummary: string;
   missingBeats: number[];
   modelUsed?: string;
@@ -170,8 +185,9 @@ INSTRUCTIONS:
 2. Match each spoken take to its corresponding Script Beat index (1..${Math.max(1, beats.length)}). Omit matchedBeatIndex for ad-lib chatter that doesn't match a beat.
 3. CRITICAL TAKE-SELECTION RULE: If the creator stumbles, restarts a sentence, says "wait let me redo that", pauses mid-line and repeats the same Beat, mark the earlier failed/weaker attempt(s) as kind="retake" and mark ONLY the cleanest final delivery of that Beat as kind="keep".
 4. Mark isolated hesitation crutches ("um", "uh", "like", "you know", false cough/throat clear) cleanly as kind="filler" with concise reason.
-5. List missingBeats (sorted beat indices from 1..${Math.max(1, beats.length)} that have zero kept/spoken coverage in the audio).
-6. Return 1 crisp bestTakeSummary sentence describing what was kept vs cut.
+5. Also output compact timed captionCues for the spoken kept segments (each cue strictly 2-5 short punchy words, with startSec/endSec matching the spoken words).
+6. List missingBeats (sorted beat indices from 1..${Math.max(1, beats.length)} that have zero kept/spoken coverage in the audio).
+7. Return 1 crisp bestTakeSummary sentence describing what was kept vs cut.
 
 Return strictly JSON matching the schema.`;
 
@@ -191,6 +207,31 @@ Return strictly JSON matching the schema.`;
             reason: { type: Type.STRING },
           },
           required: ['startSec', 'endSec', 'text', 'kind'],
+        },
+      },
+      captionCues: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            id: { type: Type.STRING },
+            startSec: { type: Type.NUMBER },
+            endSec: { type: Type.NUMBER },
+            text: { type: Type.STRING },
+            words: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  word: { type: Type.STRING },
+                  startSec: { type: Type.NUMBER },
+                  endSec: { type: Type.NUMBER },
+                },
+                required: ['word', 'startSec', 'endSec'],
+              },
+            },
+          },
+          required: ['startSec', 'endSec', 'text'],
         },
       },
       bestTakeSummary: { type: Type.STRING },
@@ -282,6 +323,83 @@ Return strictly JSON matching the schema.`;
       : [];
     const missingBeats = Array.from(new Set(rawMissing)).sort((a, b) => a - b);
 
+    const rawCues = Array.isArray(parsed.captionCues)
+      ? (parsed.captionCues as Array<Record<string, unknown>>)
+      : [];
+
+    let captionCues: RoughCutCaptionCue[] = rawCues
+      .slice(0, 220)
+      .map((c, idx): RoughCutCaptionCue | null => {
+        const startSec = clampTime(c?.startSec, durationSec);
+        const endSec = Math.max(startSec, clampTime(c?.endSec, durationSec));
+        const text = cleanText(c?.text, 100);
+        if (!text || endSec - startSec <= 0.04) return null;
+        const words = Array.isArray(c?.words)
+          ? (c.words as Array<Record<string, unknown>>)
+              .slice(0, 8)
+              .map((w): RoughCutCaptionWord | null => {
+                const word = cleanText(w?.word, 36);
+                const ws = clampTime(w?.startSec, durationSec);
+                const we = Math.max(ws, clampTime(w?.endSec, durationSec));
+                return word && we > ws ? { word, startSec: ws, endSec: we } : null;
+              })
+              .filter((w): w is RoughCutCaptionWord => Boolean(w))
+          : undefined;
+        return {
+          id: cleanText(c?.id, 36) || `ai-cue-${idx}`,
+          startSec,
+          endSec,
+          text,
+          ...(words && words.length > 0 ? { words } : {}),
+        };
+      })
+      .filter((c): c is RoughCutCaptionCue => Boolean(c))
+      .sort((a, b) => a.startSec - b.startSec);
+
+    // Deterministic fallback 2-5 word cue chunking from kept segments if AI omitted captionCues
+    if (captionCues.length === 0) {
+      const synthesized: RoughCutCaptionCue[] = [];
+      segments
+        .filter((s) => s.kind === 'keep' && s.text.trim())
+        .forEach((seg, segIdx) => {
+          const words = seg.text.trim().split(/\s+/).filter(Boolean);
+          if (words.length === 0) return;
+          const totalDur = Math.max(0.2, seg.endSec - seg.startSec);
+          const groups: string[][] = [];
+          for (let i = 0; i < words.length; i += 4) {
+            const chunk = words.slice(i, i + 4);
+            if (chunk.length === 1 && groups.length > 0 && groups[groups.length - 1].length >= 3) {
+              const moved = groups[groups.length - 1].pop()!;
+              groups.push([moved, ...chunk]);
+            } else if (chunk.length === 1 && groups.length > 0) {
+              groups[groups.length - 1].push(chunk[0]);
+            } else {
+              groups.push(chunk);
+            }
+          }
+          let cursor = 0;
+          groups.forEach((gw, gi) => {
+            const cs = Math.round((seg.startSec + (cursor / words.length) * totalDur) * 1000) / 1000;
+            const nextCursor = cursor + gw.length;
+            const ce = Math.round((seg.startSec + (nextCursor / words.length) * totalDur) * 1000) / 1000;
+            const cueDur = Math.max(0.08, ce - cs);
+            synthesized.push({
+              id: `ai-cue-${segIdx}-${gi}`,
+              startSec: cs,
+              endSec: Math.max(cs + 0.08, ce),
+              text: gw.join(' '),
+              words: gw.map((w, wi) => ({
+                word: w,
+                startSec: Math.round((cs + (wi / gw.length) * cueDur) * 1000) / 1000,
+                endSec: Math.round((cs + ((wi + 1) / gw.length) * cueDur) * 1000) / 1000,
+              })),
+            });
+            cursor = nextCursor;
+          });
+        });
+      captionCues = synthesized;
+    }
+
     const bestTakeSummary =
       cleanText(parsed.bestTakeSummary, 240) ||
       `Aligned ${segments.filter((s) => s.kind === 'keep').length} kept takes and flagged ${
@@ -291,6 +409,7 @@ Return strictly JSON matching the schema.`;
     return {
       ok: true,
       segments,
+      captionCues,
       bestTakeSummary,
       missingBeats,
       modelUsed: routed.modelUsed,

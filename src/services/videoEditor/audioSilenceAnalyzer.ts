@@ -1,7 +1,10 @@
+import type { AudioBufferLike } from './offlineAudioMaster';
+
 export type RoughCutSegmentKind = 'speech' | 'silence' | 'retake' | 'filler';
 
 export interface RoughCutSegment {
   id: string;
+  clipId?: string;
   startSec: number;
   endSec: number;
   kind: RoughCutSegmentKind;
@@ -10,6 +13,16 @@ export interface RoughCutSegment {
   transcriptSnippet?: string;
   reason?: string;
   manualOverride?: boolean;
+}
+
+export function hasMultiClipSegments(segments: RoughCutSegment[]): boolean {
+  if (!Array.isArray(segments) || segments.length <= 1) return false;
+  const clipIds = new Set<string>();
+  for (const s of segments) {
+    if (s.clipId) clipIds.add(s.clipId);
+    if (clipIds.size > 1) return true;
+  }
+  return false;
 }
 
 export interface SilenceDetectionOptions {
@@ -48,7 +61,8 @@ export interface SilenceAnalysisResult {
 }
 
 export interface LocalVideoAudioAnalysis extends SilenceAnalysisResult {
-  audioBuffer: AudioBuffer;
+  audioBuffer: AudioBufferLike;
+  usedStreamingDemux?: boolean;
 }
 
 export const MAX_LOCAL_VIDEO_BYTES = 1.5 * 1024 * 1024 * 1024; // 1.5 GB browser safety guard
@@ -99,9 +113,9 @@ function roundSec(sec: number): number {
 }
 
 /**
- * Downmixes multi-channel AudioBuffer PCM to a single mono Float32Array cleanly.
+ * Downmixes multi-channel AudioBuffer / AudioBufferLike PCM to a single mono Float32Array cleanly.
  */
-export function mixAudioBufferToMono(audioBuffer: AudioBuffer): Float32Array {
+export function mixAudioBufferToMono(audioBuffer: AudioBufferLike): Float32Array {
   const numChannels = Math.max(1, audioBuffer.numberOfChannels || 1);
   const length = audioBuffer.length;
   if (numChannels === 1) {
@@ -509,8 +523,10 @@ export function computeEditedTimelineStats(segments: RoughCutSegment[]): EditedT
     };
   }
 
-  const ordered = [...segments].sort((a, b) => a.startSec - b.startSec);
+  const isMultiClip = hasMultiClipSegments(segments);
+  const ordered = isMultiClip ? [...segments] : [...segments].sort((a, b) => a.startSec - b.startSec);
   let maxEnd = 0;
+  let totalSpanSec = 0;
   let editedSec = 0;
   let cutCount = 0;
   const keptRanges: Array<{ id: string; startSec: number; endSec: number }> = [];
@@ -520,6 +536,7 @@ export function computeEditedTimelineStats(segments: RoughCutSegment[]): EditedT
     const end = Math.max(start, Number(seg.endSec) || 0);
     if (end > maxEnd) maxEnd = end;
     const dur = end - start;
+    totalSpanSec += dur;
     if (seg.enabled && dur > 0.01) {
       editedSec += dur;
       keptRanges.push({ id: seg.id, startSec: roundSec(start), endSec: roundSec(end) });
@@ -528,7 +545,7 @@ export function computeEditedTimelineStats(segments: RoughCutSegment[]): EditedT
     }
   }
 
-  const originalSec = roundSec(maxEnd);
+  const originalSec = roundSec(isMultiClip ? Math.max(totalSpanSec, editedSec) : maxEnd);
   const roundedEdited = roundSec(Math.min(originalSec, editedSec));
   const savedSec = roundSec(Math.max(0, originalSec - roundedEdited));
   const savedPct = originalSec > 0 ? Math.round((savedSec / originalSec) * 100) : 0;
@@ -600,8 +617,11 @@ export function findSkipCutPlaybackAction(
 }
 
 /**
- * Decodes local video file's audio track strictly in browser memory (zero uploads),
- * then explicitly closes AudioContext to prevent WebAudio leaks.
+ * Extracts local video audio strictly in browser memory (zero uploads) using
+ * dynamically imported `mediabunny` streaming demux (`AudioSampleSink`) downsampled
+ * on the fly to compact `16 kHz` mono PCM so 4K mobile footage uses `< 25 MB` peak RAM.
+ * Falls back to `file.arrayBuffer() + decodeAudioData()` strictly for small clips (`<= 80 MB`)
+ * or exotic containers when streaming demux reports an unsupported codec/container.
  */
 export async function analyzeLocalVideoSilence(
   file: File,
@@ -617,12 +637,48 @@ export async function analyzeLocalVideoSilence(
     throw new Error('Video exceeds 1.5 GB browser memory guard. Trim or use a smaller clip.');
   }
 
+  let streamingError: unknown = null;
+  try {
+    const { extractStreaming16kMonoAudio } = await import('./streamingAudioDemux');
+    const streamed = await extractStreaming16kMonoAudio(file);
+    const analysis = detectSilenceAndSegmentsFromSamples(
+      streamed.monoSamples,
+      streamed.sampleRate,
+      streamed.durationSec,
+      options
+    );
+    return {
+      ...analysis,
+      audioBuffer: streamed.audioBuffer,
+      usedStreamingDemux: true,
+    };
+  } catch (err) {
+    streamingError = err;
+    const msg = err instanceof Error ? err.message : String(err || '');
+    if (/No audio track/i.test(msg)) {
+      throw new Error('No audio track found in this video. Choose a talking-head clip with audio.');
+    }
+  }
+
+  // Only allow full-file arrayBuffer fallback on smaller clips (<= 80 MB) so mobile Safari never OOMs on 4K video
+  const { ARRAY_BUFFER_FALLBACK_MAX_BYTES } = await import('./streamingAudioDemux');
+  if (file.size > ARRAY_BUFFER_FALLBACK_MAX_BYTES) {
+    const detail = streamingError instanceof Error ? streamingError.message : '';
+    throw new Error(
+      detail ||
+        'Could not stream-decode audio from this large 4K container in this browser. Try .MP4 or .MOV (AAC/H.264).'
+    );
+  }
+
   const AudioCtxCtor =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    typeof window !== 'undefined'
+      ? window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      : undefined;
 
   if (!AudioCtxCtor) {
-    throw new Error('WebAudio API is not supported in this browser.');
+    const detail = streamingError instanceof Error ? streamingError.message : '';
+    throw new Error(detail || 'WebAudio API is not supported in this browser.');
   }
 
   const audioCtx = new AudioCtxCtor();
@@ -639,6 +695,7 @@ export async function analyzeLocalVideoSilence(
     return {
       ...analysis,
       audioBuffer,
+      usedStreamingDemux: false,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err || '');

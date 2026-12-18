@@ -2,18 +2,26 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   AudioLines,
+  Captions,
   Check,
   CheckCircle2,
   Copy,
   Download,
   Film,
+  Focus,
+  Layers,
+  LayoutGrid,
   Loader2,
+  Music2,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Scissors,
+  Search,
   SlidersHorizontal,
   Sparkles,
+  Subtitles,
   Trash2,
   Upload,
   Volume2,
@@ -21,14 +29,15 @@ import {
   X,
 } from 'lucide-react';
 import type { ScriptBlueprint } from '../types/script';
+import type { VisualKitSummary } from './visual-studio/types';
 import { aiFetch } from '../utils/aiClientUtils';
 import { MobileSheet } from './layout/MobileSheet';
 import {
   DEFAULT_SILENCE_OPTIONS,
-  analyzeLocalVideoSilence,
   computeEditedTimelineStats,
   detectSilenceAndSegmentsFromSamples,
   findSkipCutPlaybackAction,
+  hasMultiClipSegments,
   mergeAiAlignmentIntoSegments,
   mergeSilenceRecalcPreservingManualOverrides,
   mixAudioBufferToMono,
@@ -37,6 +46,10 @@ import {
   type SilenceDetectionOptions,
 } from '../services/videoEditor/audioSilenceAnalyzer';
 import { extractCompactMonoWavForAi } from '../services/videoEditor/monoAudioExtractor';
+import {
+  toNativeAudioBuffer,
+  type AudioBufferLike,
+} from '../services/videoEditor/offlineAudioMaster';
 import {
   VOICE_POLISH_PRESETS,
   attachVoicePolishController,
@@ -55,9 +68,62 @@ import {
   type ExportResolutionPreset,
 } from '../services/videoEditor/exportCapabilities';
 import type { RoughCutExportProgress } from '../services/videoEditor/webCodecsMp4Exporter';
+import {
+  DEFAULT_AUTO_PUNCH_IN,
+  computeSegmentPunchInMap,
+  getPunchInScaleAtSourceTime,
+  type AutoPunchInConfig,
+  type PunchInScalePct,
+} from '../services/videoEditor/punchInPlanner';
+import {
+  CAPTION_STYLE_PRESETS,
+  downloadSrtFile,
+  exportSrt,
+  findActiveCaptionCueAtTime,
+  generateFallbackCaptionCuesFromSegments,
+  remapCaptionCuesToEditedTimeline,
+  resolveCreatorDnaCaptionTheme,
+  type CaptionCue,
+  type CaptionPlacement,
+  type CaptionStylePreset,
+} from '../services/videoEditor/captionEngine';
+import {
+  clearLocalRoughCutEdl,
+  doesFileMatchEdlFingerprint,
+  resolveBestRoughCutEdl,
+  sanitizeRoughCutEdl,
+  saveLocalRoughCutEdl,
+  type RoughCutEdl,
+  type RoughCutMusicLaneConfig,
+} from '../services/videoEditor/roughCutEdlStorage';
+import {
+  assembleClipsLocallyFallback,
+  buildSequenceTimelineLayout,
+  findActiveBrollOverlayAtTime,
+  mapEditedTimeToClipTarget,
+  mapSourceTimeToEditedTime,
+  prepareClipsAudioSlicesForAi,
+  processClipsSequentially,
+  revokeClipObjectUrl,
+  toClipFingerprint,
+  type BrollOverlayItem,
+  type RoughCutClip,
+} from '../services/videoEditor/multiClipPool';
+import {
+  buildAutoDuckingEnvelope,
+  evaluateDuckingGainAtTime,
+  extractSpeechWindowsFromEditedSegments,
+} from '../services/videoEditor/autoDuckingEngine';
+import {
+  analyzeRetentionHeatmap,
+  applyRetentionWarningFix,
+  type RetentionWarning,
+} from '../services/videoEditor/retentionHeatmapEngine';
 
 export interface ScriptRoughCutEditorProps {
   script: ScriptBlueprint;
+  visualKit?: VisualKitSummary | null;
+  onUpdateScript?: (script: ScriptBlueprint) => void;
 }
 
 interface ExportReceiptState {
@@ -105,12 +171,75 @@ function triggerBlobDownload(url: string, fileName: string): void {
 }
 
 const SUPPORTED_FPS_OPTIONS: readonly SupportedFcpxmlFps[] = [24, 25, 30, 60];
+const PUNCH_IN_SCALE_OPTIONS: readonly PunchInScalePct[] = [108, 112, 116];
+const DUCK_DEPTH_OPTIONS = [
+  { db: -12, label: '-12 dB (Subtle)' },
+  { db: -16, label: '-16 dB (Balanced)' },
+  { db: -22, label: '-22 dB (Deep)' },
+] as const;
 
-export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ script }) => {
+interface SoundsLibraryTrackOption {
+  audio_id: string;
+  title: string;
+  artist: string;
+  duration_ms: number | null;
+  audio_stream_url: string | null;
+  r2_audio_url?: string | null;
+}
+
+interface SfxLibraryTrackOption {
+  id: string;
+  title: string;
+  category: string;
+  duration_ms: number | null;
+  public_url?: string | null;
+}
+
+async function decodeAudioArrayBuffer(arrayBuffer: ArrayBuffer): Promise<AudioBufferLike> {
+  const AudioCtxCtor =
+    typeof window !== 'undefined'
+      ? window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      : undefined;
+  if (!AudioCtxCtor) {
+    throw new Error('WebAudio API is unavailable to decode music track.');
+  }
+  const ctx = new AudioCtxCtor();
+  try {
+    return await ctx.decodeAudioData(arrayBuffer.slice(0));
+  } finally {
+    try {
+      await ctx.close();
+    } catch {
+      // ignore close error
+    }
+  }
+}
+
+export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
+  script,
+  visualKit = null,
+  onUpdateScript,
+}) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const addClipsInputRef = useRef<HTMLInputElement | null>(null);
+  const musicFileInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const brollVideoRef = useRef<HTMLVideoElement | null>(null);
   const voicePolishRef = useRef<VoicePolishController | null>(null);
   const waveformSvgRef = useRef<SVGSVGElement | null>(null);
+
+  // Multi-clip local pool + primary clip state
+  const [clips, setClips] = useState<RoughCutClip[]>([]);
+  const [primaryClipId, setPrimaryClipId] = useState<string | null>(null);
+  const [activeVideoClipId, setActiveVideoClipId] = useState<string | null>(null);
+  const [brollOverlays, setBrollOverlays] = useState<BrollOverlayItem[]>([]);
+  const [clipDecodeProgress, setClipDecodeProgress] = useState<{
+    index: number;
+    total: number;
+    fileName: string;
+  } | null>(null);
+  const [isAssemblingMultiClip, setIsAssemblingMultiClip] = useState(false);
 
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoObjectUrl, setVideoObjectUrl] = useState<string | null>(null);
@@ -118,7 +247,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
 
   const [isDecodingAudio, setIsDecodingAudio] = useState(false);
   const [decodeError, setDecodeError] = useState<string | null>(null);
-  const [decodedAudioBuffer, setDecodedAudioBuffer] = useState<AudioBuffer | null>(null);
+  const [decodedAudioBuffer, setDecodedAudioBuffer] = useState<AudioBufferLike | null>(null);
   const [durationSec, setDurationSec] = useState(0);
   const [waveformPeaks, setWaveformPeaks] = useState<number[]>([]);
   const [segments, setSegments] = useState<RoughCutSegment[]>([]);
@@ -132,8 +261,42 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
   // Playback & Voice DSP state
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
+  const [editedPlayheadSec, setEditedPlayheadSec] = useState(0);
   const [previewCutsEnabled, setPreviewCutsEnabled] = useState(true);
   const [voicePreset, setVoicePreset] = useState<VoicePolishPreset>('clean_voice');
+
+  // Auto Punch-In Zoom & Safe Zones
+  const [autoPunchIn, setAutoPunchIn] = useState<AutoPunchInConfig>(DEFAULT_AUTO_PUNCH_IN);
+  const [safeZoneOverlay, setSafeZoneOverlay] = useState(false);
+
+  // Creator DNA Captions state
+  const [captionsEnabled, setCaptionsEnabled] = useState(false);
+  const [captionStylePreset, setCaptionStylePreset] = useState<CaptionStylePreset>('dna_clean');
+  const [captionPlacement, setCaptionPlacement] = useState<CaptionPlacement>('lower_third');
+  const [captionCues, setCaptionCues] = useState<CaptionCue[]>([]);
+  const [mobileCaptionsSheetOpen, setMobileCaptionsSheetOpen] = useState(false);
+
+  // Sounds Library & Auto-Ducking Music Lane state
+  const [musicTrack, setMusicTrack] = useState<RoughCutMusicLaneConfig | null>(null);
+  const [musicAudioBuffer, setMusicAudioBuffer] = useState<AudioBufferLike | null>(null);
+  const [isLoadingMusicAudio, setIsLoadingMusicAudio] = useState(false);
+  const [musicError, setMusicError] = useState<string | null>(null);
+  const [musicPanelExpanded, setMusicPanelExpanded] = useState(false);
+  const [mobileMusicSheetOpen, setMobileMusicSheetOpen] = useState(false);
+  const [musicCatalogTab, setMusicCatalogTab] = useState<'library' | 'sfx'>('library');
+  const [musicSearchQuery, setMusicSearchQuery] = useState('');
+  const [libraryTracks, setLibraryTracks] = useState<SoundsLibraryTrackOption[]>([]);
+  const [sfxItems, setSfxItems] = useState<SfxLibraryTrackOption[]>([]);
+  const [isFetchingMusicCatalog, setIsFetchingMusicCatalog] = useState(false);
+
+  // Swipe-Risk Retention Heatmap state
+  const [selectedWarningId, setSelectedWarningId] = useState<string | null>(null);
+
+  // Persistent EDL & Smart Relink state
+  const [savedEdl, setSavedEdl] = useState<RoughCutEdl | null>(() =>
+    resolveBestRoughCutEdl(script.id, script.roughCutEdl)
+  );
+  const [relinkNotice, setRelinkNotice] = useState<string | null>(null);
 
   // AI Script Alignment state
   const [isAligningAi, setIsAligningAi] = useState(false);
@@ -161,6 +324,23 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
 
   const exportAbortRef = useRef<AbortController | null>(null);
   const receiptUrlRef = useRef<string | null>(null);
+  const lastSavedSignatureRef = useRef<string>('');
+  const latestScriptRef = useRef<ScriptBlueprint>(script);
+  latestScriptRef.current = script;
+  const onUpdateScriptRef = useRef(onUpdateScript);
+  onUpdateScriptRef.current = onUpdateScript;
+
+  const clipsRef = useRef<RoughCutClip[]>(clips);
+  clipsRef.current = clips;
+  const pendingClipSeekRef = useRef<{
+    clipId: string;
+    srcTimeSec: number;
+    autoPlay: boolean;
+  } | null>(null);
+
+  const musicAudioCtxRef = useRef<AudioContext | null>(null);
+  const musicSourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
+  const musicGainNodeRef = useRef<GainNode | null>(null);
 
   const revokeReceiptUrl = useCallback(() => {
     if (receiptUrlRef.current) {
@@ -168,6 +348,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
       receiptUrlRef.current = null;
     }
   }, []);
+
+  const dnaTheme = useMemo(() => resolveCreatorDnaCaptionTheme(visualKit), [visualKit]);
 
   const scriptBeats = useMemo(
     () =>
@@ -179,20 +361,60 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     [script.timeline]
   );
 
-  // Clean up object URL whenever file changes or component unmounts
+  // Sync saved EDL when switching active scripts cleanly
+  useEffect(() => {
+    const resolved = resolveBestRoughCutEdl(script.id, script.roughCutEdl);
+    setSavedEdl(resolved);
+    setRelinkNotice(null);
+
+    if (resolved && !videoFile) {
+      setSilenceOptions((prev) => ({
+        ...prev,
+        silenceThresholdDb: resolved.silenceSettings.silenceThresholdDb,
+        minSilenceSec: resolved.silenceSettings.minSilenceSec,
+        paddingMs: resolved.silenceSettings.paddingMs,
+      }));
+      setVoicePreset(resolved.voicePreset);
+      setNormalizeTo14Lufs(resolved.normalizeTo14Lufs);
+      setAutoPunchIn(resolved.autoPunchIn);
+      setSafeZoneOverlay(resolved.safeZoneOverlay);
+      setCaptionsEnabled(resolved.captions.enabled);
+      setCaptionStylePreset(resolved.captions.stylePreset);
+      setCaptionPlacement(resolved.captions.placement);
+      setCaptionCues(resolved.captions.cues);
+      if (resolved.brollOverlays) {
+        setBrollOverlays(resolved.brollOverlays);
+      }
+      if (resolved.musicLane) {
+        setMusicTrack(resolved.musicLane);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [script.id]);
+
+  // Revoke all local clip objectUrls cleanly on unmount
   useEffect(() => {
     return () => {
-      if (videoObjectUrl) {
-        URL.revokeObjectURL(videoObjectUrl);
-      }
+      clipsRef.current.forEach((c) => revokeClipObjectUrl(c));
     };
-  }, [videoObjectUrl]);
+  }, []);
 
-  // Clean up export receipt URL and any active export on unmount
+  // Clean up export receipt URL, music AudioContext, and active export on unmount
   useEffect(() => {
     return () => {
       exportAbortRef.current?.abort();
       revokeReceiptUrl();
+      try {
+        musicSourceNodeRef.current?.stop();
+        musicSourceNodeRef.current?.disconnect();
+      } catch {
+        // ignore
+      }
+      try {
+        void musicAudioCtxRef.current?.close();
+      } catch {
+        // ignore
+      }
     };
   }, [revokeReceiptUrl]);
 
@@ -226,9 +448,9 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
         voicePolishRef.current = null;
       }
     };
-    // Intentionally attach once per loaded video object URL
+    // Intentionally attach once per mounted video element
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoObjectUrl]);
+  }, [Boolean(videoObjectUrl)]);
 
   // Sync live Voice Polish preset changes
   useEffect(() => {
@@ -236,8 +458,10 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
   }, [voicePreset]);
 
   // Recalculate silence cuts dynamically whenever sensitivity sliders move (preserving manual & AI cuts)
+  // In multi-clip assembled mode, keep assembled sequence intact unless user only has single raw clip
   useEffect(() => {
     if (!decodedAudioBuffer) return;
+    if (hasMultiClipSegments(segments) || clips.length > 1) return;
     const mono = mixAudioBufferToMono(decodedAudioBuffer);
     const updated = detectSilenceAndSegmentsFromSamples(
       mono,
@@ -248,6 +472,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     setLatestSilenceAnalysis(updated);
     setWaveformPeaks(updated.waveformPeaks);
     setSegments((prev) => mergeSilenceRecalcPreservingManualOverrides(prev, updated));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     decodedAudioBuffer,
     silenceOptions.silenceThresholdDb,
@@ -255,11 +480,266 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     silenceOptions.paddingMs,
   ]);
 
-  // Keep latest refs for smooth 60fps requestAnimationFrame skip-cut playback without restarting RAF loop
+  // Auto-persist lightweight EDL (`<= 24 KB`, zero binary media) to localStorage + studio_records
+  useEffect(() => {
+    if (!videoFile || segments.length === 0 || durationSec <= 0) return;
+
+    const candidate: RoughCutEdl = {
+      version: 1,
+      fileFingerprint: {
+        name: videoFile.name,
+        sizeBytes: videoFile.size,
+        durationSec: Math.round(durationSec * 1000) / 1000,
+      },
+      ...(clips.length > 0 ? { clips: clips.map(toClipFingerprint) } : {}),
+      ...(brollOverlays.length > 0 ? { brollOverlays } : {}),
+      ...(musicTrack ? { musicLane: musicTrack } : {}),
+      silenceSettings: {
+        silenceThresholdDb: silenceOptions.silenceThresholdDb,
+        minSilenceSec: silenceOptions.minSilenceSec,
+        paddingMs: silenceOptions.paddingMs,
+      },
+      voicePreset,
+      normalizeTo14Lufs,
+      autoPunchIn,
+      safeZoneOverlay,
+      segments,
+      captions: {
+        enabled: captionsEnabled,
+        stylePreset: captionStylePreset,
+        placement: captionPlacement,
+        cues: captionCues,
+      },
+      ...(aiSummary ? { aiSummary } : {}),
+      ...(missingBeats.length > 0 ? { missingBeats } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const sanitized = sanitizeRoughCutEdl(candidate);
+    if (!sanitized) return;
+
+    const { updatedAt: _ignoredTs, ...contentOnly } = sanitized;
+    const signature = JSON.stringify(contentOnly);
+    if (signature === lastSavedSignatureRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      lastSavedSignatureRef.current = signature;
+      const savedLocal = saveLocalRoughCutEdl(latestScriptRef.current.id, sanitized);
+      if (savedLocal) {
+        setSavedEdl(savedLocal);
+      }
+      if (onUpdateScriptRef.current) {
+        onUpdateScriptRef.current({
+          ...latestScriptRef.current,
+          roughCutEdl: sanitized,
+          updatedAt: sanitized.updatedAt,
+        });
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    aiSummary,
+    autoPunchIn,
+    brollOverlays,
+    captionCues,
+    captionPlacement,
+    captionStylePreset,
+    captionsEnabled,
+    clips,
+    durationSec,
+    missingBeats,
+    musicTrack,
+    normalizeTo14Lufs,
+    safeZoneOverlay,
+    segments,
+    silenceOptions.minSilenceSec,
+    silenceOptions.paddingMs,
+    silenceOptions.silenceThresholdDb,
+    videoFile,
+    voicePreset,
+  ]);
+
+  const sequenceLayout = useMemo(
+    () => buildSequenceTimelineLayout(segments, primaryClipId || '__primary__'),
+    [segments, primaryClipId]
+  );
+
+  const isMultiClipTimeline = useMemo(
+    () => hasMultiClipSegments(segments) || clips.length > 1,
+    [segments, clips.length]
+  );
+
+  const speechWindows = useMemo(
+    () => extractSpeechWindowsFromEditedSegments(segments, primaryClipId || '__primary__'),
+    [segments, primaryClipId]
+  );
+
+  const musicDuckingEnvelope = useMemo(() => {
+    if (!musicTrack || !musicTrack.enabled) return [];
+    const totalEdited = Math.max(0.1, sequenceLayout.totalEditedSec || durationSec || 1);
+    return buildAutoDuckingEnvelope({
+      editedDurationSec: totalEdited,
+      speechWindows,
+      baseVolumeDb: musicTrack.baseVolumeDb,
+      duckedVolumeDb: musicTrack.duckedVolumeDb,
+      enabled: musicTrack.duckingEnabled,
+    });
+  }, [musicTrack, sequenceLayout.totalEditedSec, durationSec, speechWindows]);
+
+  const stopMusicPreview = useCallback(() => {
+    if (musicSourceNodeRef.current) {
+      try {
+        musicSourceNodeRef.current.stop();
+        musicSourceNodeRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      musicSourceNodeRef.current = null;
+    }
+    if (musicGainNodeRef.current) {
+      try {
+        musicGainNodeRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      musicGainNodeRef.current = null;
+    }
+  }, []);
+
+  const startMusicPreviewAtEditedTime = useCallback(
+    async (editedSec: number) => {
+      stopMusicPreview();
+      if (!musicTrack || !musicTrack.enabled || !musicAudioBuffer) return;
+
+      const AudioCtxCtor =
+        typeof window !== 'undefined'
+          ? window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+          : undefined;
+      if (!AudioCtxCtor) return;
+
+      try {
+        if (!musicAudioCtxRef.current || musicAudioCtxRef.current.state === 'closed') {
+          musicAudioCtxRef.current = new AudioCtxCtor();
+        }
+        const ctx = musicAudioCtxRef.current;
+        if (ctx.state === 'suspended') {
+          await ctx.resume();
+        }
+        const nativeBuf = toNativeAudioBuffer(musicAudioBuffer);
+        const srcNode = ctx.createBufferSource();
+        srcNode.buffer = nativeBuf;
+        srcNode.loop = true;
+
+        const gainNode = ctx.createGain();
+        const now = ctx.currentTime;
+        const env = musicDuckingEnvelope;
+        const startGain = evaluateDuckingGainAtTime(env, editedSec);
+        gainNode.gain.setValueAtTime(startGain, now);
+        for (const pt of env) {
+          if (pt.timeSec > editedSec + 0.002) {
+            gainNode.gain.linearRampToValueAtTime(pt.gainLinear, now + (pt.timeSec - editedSec));
+          }
+        }
+
+        srcNode.connect(gainNode);
+        gainNode.connect(ctx.destination);
+
+        const offset =
+          ((musicTrack.startOffsetSec || 0) + Math.max(0, editedSec)) %
+          Math.max(0.1, nativeBuf.duration);
+        srcNode.start(now, offset);
+
+        musicSourceNodeRef.current = srcNode;
+        musicGainNodeRef.current = gainNode;
+      } catch {
+        // non-fatal audio context restriction
+      }
+    },
+    [musicAudioBuffer, musicDuckingEnvelope, musicTrack, stopMusicPreview]
+  );
+
+  // Re-sync live music preview if music track settings change while playing
+  useEffect(() => {
+    if (!isPlaying) return;
+    if (!musicTrack?.enabled || !musicAudioBuffer) {
+      stopMusicPreview();
+      return;
+    }
+    void startMusicPreviewAtEditedTime(editedPlayheadSec);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    musicTrack?.enabled,
+    musicTrack?.duckingEnabled,
+    musicTrack?.baseVolumeDb,
+    musicTrack?.duckedVolumeDb,
+    musicTrack?.startOffsetSec,
+    musicAudioBuffer,
+  ]);
+
+  // Sync muted B-roll cutaway overlay video whenever activeBrollMatch changes
+  const activeBrollMatch = useMemo(
+    () => findActiveBrollOverlayAtTime(brollOverlays, editedPlayheadSec),
+    [brollOverlays, editedPlayheadSec]
+  );
+  const activeBrollClip = useMemo(
+    () => (activeBrollMatch ? clips.find((c) => c.clipId === activeBrollMatch.overlay.clipId) ?? null : null),
+    [activeBrollMatch, clips]
+  );
+
+  useEffect(() => {
+    const bEl = brollVideoRef.current;
+    if (!bEl) return;
+    if (!activeBrollMatch || !activeBrollClip) {
+      if (!bEl.paused) bEl.pause();
+      return;
+    }
+    if (bEl.getAttribute('data-clip-id') !== activeBrollClip.clipId) {
+      bEl.src = activeBrollClip.objectUrl;
+      bEl.setAttribute('data-clip-id', activeBrollClip.clipId);
+    }
+    if (Math.abs((bEl.currentTime || 0) - activeBrollMatch.brollSourceTimeSec) > 0.22) {
+      try {
+        bEl.currentTime = activeBrollMatch.brollSourceTimeSec;
+      } catch {
+        // ignore metadata not ready
+      }
+    }
+    if (isPlaying && bEl.paused) {
+      void bEl.play().catch(() => {});
+    } else if (!isPlaying && !bEl.paused) {
+      bEl.pause();
+    }
+  }, [activeBrollClip, activeBrollMatch, isPlaying]);
+
+  // Keep latest refs for smooth 60fps requestAnimationFrame playback across single or multi-clip timelines
   const segmentsRef = useRef<RoughCutSegment[]>(segments);
   segmentsRef.current = segments;
   const previewCutsRef = useRef<boolean>(previewCutsEnabled);
   previewCutsRef.current = previewCutsEnabled;
+  const sequenceLayoutRef = useRef(sequenceLayout);
+  sequenceLayoutRef.current = sequenceLayout;
+  const isMultiClipRef = useRef(isMultiClipTimeline);
+  isMultiClipRef.current = isMultiClipTimeline;
+  const activeVideoClipIdRef = useRef<string | null>(activeVideoClipId ?? primaryClipId);
+  activeVideoClipIdRef.current = activeVideoClipId ?? primaryClipId;
+  const clipsByIdMap = useMemo(() => {
+    const map = new Map<string, RoughCutClip>();
+    clips.forEach((c) => map.set(c.clipId, c));
+    return map;
+  }, [clips]);
+  const clipsByIdMapRef = useRef(clipsByIdMap);
+  clipsByIdMapRef.current = clipsByIdMap;
+  const editedPlayheadRef = useRef(editedPlayheadSec);
+  editedPlayheadRef.current = editedPlayheadSec;
+
+  const activeVideoClip =
+    (activeVideoClipId && clipsByIdMap.get(activeVideoClipId)) ||
+    (primaryClipId && clipsByIdMap.get(primaryClipId)) ||
+    clips[0] ||
+    null;
+  const stageVideoSrc = activeVideoClip?.objectUrl || videoObjectUrl || '';
 
   useEffect(() => {
     const videoEl = videoRef.current;
@@ -269,22 +749,85 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     const tick = () => {
       const t = videoEl.currentTime;
       setCurrentTimeSec(t);
+
       if (!videoEl.paused && !videoEl.ended) {
-        const decision = findSkipCutPlaybackAction(
-          segmentsRef.current,
-          t,
-          previewCutsRef.current
-        );
-        if (decision.action === 'jump' && typeof decision.targetTimeSec === 'number') {
-          videoEl.currentTime = decision.targetTimeSec;
-          setCurrentTimeSec(decision.targetTimeSec);
-        } else if (decision.action === 'end') {
-          videoEl.pause();
-          if (typeof decision.targetTimeSec === 'number') {
+        const layout = sequenceLayoutRef.current;
+        const activeCid = activeVideoClipIdRef.current || '__primary__';
+
+        if (isMultiClipRef.current && previewCutsRef.current && layout.slots.length > 0) {
+          // Multi-clip / sequence playback: step across slots smoothly and switch <video> src across clips
+          let slotIdx = layout.slots.findIndex(
+            (s) =>
+              s.clipId === activeCid &&
+              t >= s.srcStartSec - 0.04 &&
+              t <= s.srcEndSec + 0.04 &&
+              Math.abs(s.timelineStartSec + (t - s.srcStartSec) - editedPlayheadRef.current) < 0.75
+          );
+          if (slotIdx < 0) {
+            slotIdx = layout.slots.findIndex(
+              (s) => s.clipId === activeCid && t >= s.srcStartSec - 0.04 && t <= s.srcEndSec + 0.04
+            );
+          }
+
+          if (slotIdx >= 0) {
+            const slot = layout.slots[slotIdx];
+            if (t >= slot.srcEndSec - 0.025) {
+              const nextSlot = layout.slots[slotIdx + 1];
+              if (!nextSlot) {
+                videoEl.pause();
+                stopMusicPreview();
+                setEditedPlayheadSec(layout.totalEditedSec);
+                setIsPlaying(false);
+                return;
+              }
+              setEditedPlayheadSec(nextSlot.timelineStartSec);
+              if (nextSlot.clipId === activeCid) {
+                videoEl.currentTime = nextSlot.srcStartSec;
+                setCurrentTimeSec(nextSlot.srcStartSec);
+              } else {
+                const targetClip = clipsByIdMapRef.current.get(nextSlot.clipId);
+                if (targetClip) {
+                  pendingClipSeekRef.current = {
+                    clipId: nextSlot.clipId,
+                    srcTimeSec: nextSlot.srcStartSec,
+                    autoPlay: true,
+                  };
+                  setActiveVideoClipId(nextSlot.clipId);
+                  return;
+                }
+              }
+            } else {
+              const ed = Math.max(
+                slot.timelineStartSec,
+                Math.min(slot.timelineEndSec, slot.timelineStartSec + Math.max(0, t - slot.srcStartSec))
+              );
+              setEditedPlayheadSec(ed);
+            }
+          }
+        } else {
+          // Single-clip raw/skip-cut playback
+          const decision = findSkipCutPlaybackAction(
+            segmentsRef.current,
+            t,
+            previewCutsRef.current
+          );
+          if (decision.action === 'jump' && typeof decision.targetTimeSec === 'number') {
             videoEl.currentTime = decision.targetTimeSec;
             setCurrentTimeSec(decision.targetTimeSec);
+            setEditedPlayheadSec(mapSourceTimeToEditedTime(layout, activeCid, decision.targetTimeSec));
+          } else if (decision.action === 'end') {
+            videoEl.pause();
+            stopMusicPreview();
+            if (typeof decision.targetTimeSec === 'number') {
+              videoEl.currentTime = decision.targetTimeSec;
+              setCurrentTimeSec(decision.targetTimeSec);
+            }
+            setEditedPlayheadSec(layout.totalEditedSec);
+            setIsPlaying(false);
+            return;
+          } else {
+            setEditedPlayheadSec(mapSourceTimeToEditedTime(layout, activeCid, t));
           }
-          setIsPlaying(false);
         }
         rafId = window.requestAnimationFrame(tick);
       }
@@ -293,28 +836,60 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     const onPlay = () => {
       setIsPlaying(true);
       void voicePolishRef.current?.resumeOnPlay();
-      // If playhead is currently inside a cut region while Preview Cuts is ON, jump to next kept start right away
-      const decision = findSkipCutPlaybackAction(
-        segmentsRef.current,
-        videoEl.currentTime,
-        previewCutsRef.current
-      );
-      if (decision.action === 'jump' && typeof decision.targetTimeSec === 'number') {
-        videoEl.currentTime = decision.targetTimeSec;
-      } else if (decision.action === 'end') {
-        const firstKept = segmentsRef.current.find((s) => s.enabled);
-        if (firstKept) videoEl.currentTime = firstKept.startSec;
+      const layout = sequenceLayoutRef.current;
+      const activeCid = activeVideoClipIdRef.current || '__primary__';
+      let currentEd = editedPlayheadRef.current;
+
+      if (!isMultiClipRef.current) {
+        const decision = findSkipCutPlaybackAction(
+          segmentsRef.current,
+          videoEl.currentTime,
+          previewCutsRef.current
+        );
+        if (decision.action === 'jump' && typeof decision.targetTimeSec === 'number') {
+          videoEl.currentTime = decision.targetTimeSec;
+        } else if (decision.action === 'end') {
+          const firstKept = segmentsRef.current.find((s) => s.enabled);
+          if (firstKept) videoEl.currentTime = firstKept.startSec;
+        }
+        currentEd = mapSourceTimeToEditedTime(layout, activeCid, videoEl.currentTime);
+        setEditedPlayheadSec(currentEd);
       }
+
+      void startMusicPreviewAtEditedTime(currentEd);
       rafId = window.requestAnimationFrame(tick);
     };
 
     const onPause = () => {
       setIsPlaying(false);
+      stopMusicPreview();
       if (rafId) window.cancelAnimationFrame(rafId);
     };
 
     const onEnded = () => {
+      // In multi-clip mode, check if there is another slot after this clip ends
+      const layout = sequenceLayoutRef.current;
+      const activeCid = activeVideoClipIdRef.current || '__primary__';
+      if (isMultiClipRef.current && previewCutsRef.current && layout.slots.length > 0) {
+        const nextIdx = layout.slots.findIndex(
+          (s) => s.timelineStartSec > editedPlayheadRef.current + 0.05
+        );
+        if (nextIdx >= 0) {
+          const nextSlot = layout.slots[nextIdx];
+          if (nextSlot.clipId !== activeCid && clipsByIdMapRef.current.has(nextSlot.clipId)) {
+            pendingClipSeekRef.current = {
+              clipId: nextSlot.clipId,
+              srcTimeSec: nextSlot.srcStartSec,
+              autoPlay: true,
+            };
+            setEditedPlayheadSec(nextSlot.timelineStartSec);
+            setActiveVideoClipId(nextSlot.clipId);
+            return;
+          }
+        }
+      }
       setIsPlaying(false);
+      stopMusicPreview();
       if (rafId) window.cancelAnimationFrame(rafId);
     };
 
@@ -334,54 +909,215 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
       videoEl.removeEventListener('ended', onEnded);
       videoEl.removeEventListener('timeupdate', onTimeUpdate);
     };
-  }, [videoObjectUrl]);
+  }, [videoObjectUrl, startMusicPreviewAtEditedTime, stopMusicPreview]);
 
   const timelineStats = useMemo(() => computeEditedTimelineStats(segments), [segments]);
+  const punchInMap = useMemo(
+    () => computeSegmentPunchInMap(segments, autoPunchIn),
+    [segments, autoPunchIn]
+  );
+  const activeZoomScale = useMemo(() => {
+    if (activeBrollMatch) return 1.0;
+    return getPunchInScaleAtSourceTime(
+      segments,
+      punchInMap,
+      currentTimeSec,
+      previewCutsEnabled && autoPunchIn.enabled
+    );
+  }, [activeBrollMatch, segments, punchInMap, currentTimeSec, previewCutsEnabled, autoPunchIn.enabled]);
 
-  const handleSelectLocalVideoFile = useCallback(
-    async (file: File) => {
+  const editedCaptionCues = useMemo(
+    () => remapCaptionCuesToEditedTimeline(captionCues, segments),
+    [captionCues, segments]
+  );
+
+  const activePreviewCue = useMemo(() => {
+    if (!captionsEnabled) return null;
+    if (isMultiClipTimeline && editedCaptionCues.length > 0) {
+      return findActiveCaptionCueAtTime(editedCaptionCues, editedPlayheadSec);
+    }
+    if (captionCues.length === 0) return null;
+    return findActiveCaptionCueAtTime(captionCues, currentTimeSec);
+  }, [captionsEnabled, isMultiClipTimeline, editedCaptionCues, editedPlayheadSec, captionCues, currentTimeSec]);
+
+  // Fast <5ms Swipe-Risk & Retention Heatmap diagnostics
+  const retentionAnalysis = useMemo(
+    () =>
+      analyzeRetentionHeatmap({
+        segments,
+        brollOverlays,
+        autoPunchIn,
+        captionsEnabled,
+        beats: scriptBeats.map((b) => ({ index: b.index, label: b.label })),
+        clips,
+        missingBeats,
+      }),
+    [segments, brollOverlays, autoPunchIn, captionsEnabled, scriptBeats, clips, missingBeats]
+  );
+
+  const selectedWarning = useMemo(
+    () =>
+      selectedWarningId
+        ? retentionAnalysis.warnings.find((w) => w.id === selectedWarningId) ?? null
+        : null,
+    [retentionAnalysis.warnings, selectedWarningId]
+  );
+
+  const handleSelectClipBatch = useCallback(
+    async (files: File[], mode: 'replace' | 'append') => {
+      if (!files || files.length === 0) return;
       setDecodeError(null);
       setAiError(null);
-      setAiSummary(null);
-      setMissingBeats([]);
       setExportFeedback(null);
+      setRelinkNotice(null);
 
-      const isSupportedExt = /\.(mp4|mov|webm|m4v|quicktime)$/i.test(file.name);
-      const isSupportedMime = !file.type || file.type.startsWith('video/');
-      if (!isSupportedExt && !isSupportedMime) {
-        setDecodeError('Please choose a .mp4, .mov, or .webm video file.');
-        return;
+      if (mode === 'replace') {
+        exportAbortRef.current?.abort();
+        exportAbortRef.current = null;
+        revokeReceiptUrl();
+        stopMusicPreview();
+        setExportReceipt(null);
+        setExportProgress(null);
+        setExportError(null);
+        setVideoDimensions(null);
+        clipsRef.current.forEach((c) => revokeClipObjectUrl(c));
+        setClips([]);
+        setBrollOverlays([]);
+        setCurrentTimeSec(0);
+        setEditedPlayheadSec(0);
+        setIsPlaying(false);
       }
 
-      exportAbortRef.current?.abort();
-      exportAbortRef.current = null;
-      revokeReceiptUrl();
-      setExportReceipt(null);
-      setExportProgress(null);
-      setExportError(null);
-      setVideoDimensions(null);
-
-      if (videoObjectUrl) {
-        URL.revokeObjectURL(videoObjectUrl);
-      }
-      const nextUrl = URL.createObjectURL(file);
-      setVideoFile(file);
-      setVideoObjectUrl(nextUrl);
-      setCurrentTimeSec(0);
-      setIsPlaying(false);
       setIsDecodingAudio(true);
 
       try {
-        const analysis = await analyzeLocalVideoSilence(file, silenceOptions);
-        setDecodedAudioBuffer(analysis.audioBuffer);
-        setDurationSec(analysis.durationSec);
-        setWaveformPeaks(analysis.waveformPeaks);
-        setLatestSilenceAnalysis(analysis);
-        setSegments(analysis.segments);
+        const result = await processClipsSequentially(files, {
+          silenceOptions,
+          existingCount: mode === 'append' ? clipsRef.current.length : 0,
+          onProgress: (index, total, fileName) => {
+            setClipDecodeProgress({ index, total, fileName });
+          },
+        });
+
+        if (result.errors.length > 0 && result.clips.length === 0) {
+          setDecodeError(result.errors.join(' '));
+          return;
+        }
+        if (result.errors.length > 0) {
+          setDecodeError(result.errors.join(' '));
+        }
+        if (result.clips.length === 0) return;
+
+        const nextClips =
+          mode === 'append' ? [...clipsRef.current, ...result.clips] : result.clips;
+        setClips(nextClips);
+
+        const primary =
+          (mode === 'append' && primaryClipId
+            ? nextClips.find((c) => c.clipId === primaryClipId)
+            : null) ||
+          nextClips.find((c) => c.role !== 'broll' && c.hasSpeech) ||
+          nextClips[0];
+
+        if (!primary) return;
+
+        if (mode === 'replace' || !videoFile) {
+          setPrimaryClipId(primary.clipId);
+          setActiveVideoClipId(primary.clipId);
+          setVideoFile(primary.file);
+          setVideoObjectUrl(primary.objectUrl);
+          setVideoDimensions({ width: primary.width, height: primary.height });
+          setDecodedAudioBuffer(primary.audioBuffer ?? null);
+          setDurationSec(primary.durationSec);
+          setWaveformPeaks(primary.waveformPeaks);
+
+          const currentSavedEdl =
+            savedEdl ?? resolveBestRoughCutEdl(script.id, script.roughCutEdl);
+          const isSingleClipRelink =
+            nextClips.length === 1 &&
+            currentSavedEdl &&
+            currentSavedEdl.segments.length > 0 &&
+            doesFileMatchEdlFingerprint(
+              {
+                name: primary.fileName,
+                size: primary.sizeBytes,
+                durationSec: primary.durationSec,
+              },
+              currentSavedEdl.fileFingerprint
+            );
+
+          if (isSingleClipRelink && currentSavedEdl) {
+            setSegments(
+              currentSavedEdl.segments.map((s) => ({
+                ...s,
+                clipId: s.clipId || primary.clipId,
+              }))
+            );
+            setSilenceOptions((prev) => ({
+              ...prev,
+              silenceThresholdDb: currentSavedEdl.silenceSettings.silenceThresholdDb,
+              minSilenceSec: currentSavedEdl.silenceSettings.minSilenceSec,
+              paddingMs: currentSavedEdl.silenceSettings.paddingMs,
+            }));
+            setVoicePreset(currentSavedEdl.voicePreset);
+            setNormalizeTo14Lufs(currentSavedEdl.normalizeTo14Lufs);
+            setAutoPunchIn(currentSavedEdl.autoPunchIn);
+            setSafeZoneOverlay(currentSavedEdl.safeZoneOverlay);
+            setCaptionsEnabled(currentSavedEdl.captions.enabled);
+            setCaptionStylePreset(currentSavedEdl.captions.stylePreset);
+            setCaptionPlacement(currentSavedEdl.captions.placement);
+            setCaptionCues(currentSavedEdl.captions.cues);
+            setBrollOverlays(currentSavedEdl.brollOverlays || []);
+            if (currentSavedEdl.musicLane) {
+              setMusicTrack(currentSavedEdl.musicLane);
+            }
+            setAiSummary(currentSavedEdl.aiSummary || null);
+            setMissingBeats(currentSavedEdl.missingBeats || []);
+
+            const cutCount = currentSavedEdl.segments.filter((s) => !s.enabled).length;
+            const cueCount = currentSavedEdl.captions.cues.length;
+            setRelinkNotice(
+              `Restored saved timeline (${cutCount} cuts · ${cueCount} captions) without re-running AI.`
+            );
+          } else if (nextClips.length > 1) {
+            // Multi-clip initial batch: build instant local stitch ready for preview & AI beat assembly
+            const stitched = assembleClipsLocallyFallback({
+              clips: nextClips,
+              beats: scriptBeats.map((b) => ({ index: b.index, label: b.label })),
+            });
+            setSegments(stitched.assembledSegments);
+            setBrollOverlays(stitched.brollOverlays);
+            setAiSummary(stitched.assemblySummary);
+            setMissingBeats(stitched.missingBeats);
+          } else {
+            setSegments(primary.rawSegments || []);
+            setLatestSilenceAnalysis(
+              primary.rawSegments
+                ? {
+                    segments: primary.rawSegments,
+                    silenceRanges: primary.silenceRanges || [],
+                    durationSec: primary.durationSec,
+                    sampleRate: primary.audioBuffer?.sampleRate || 16_000,
+                    waveformPeaks: primary.waveformPeaks,
+                  }
+                : null
+            );
+            setAiSummary(null);
+            setMissingBeats([]);
+          }
+        } else {
+          // Appended clips cleanly added to pool; inform creator they can run Assemble Takes & B-Roll
+          setExportFeedback(
+            `Added ${result.clips.length} clip(s) to Media Pool (${nextClips.length} total).`
+          );
+          window.setTimeout(() => setExportFeedback(null), 3200);
+        }
       } catch (err) {
-        setDecodedAudioBuffer(null);
-        setSegments([]);
-        setWaveformPeaks([]);
+        if (mode === 'replace') {
+          setDecodedAudioBuffer(null);
+          setSegments([]);
+          setWaveformPeaks([]);
+        }
         setDecodeError(
           err instanceof Error
             ? err.message
@@ -389,21 +1125,45 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
         );
       } finally {
         setIsDecodingAudio(false);
+        setClipDecodeProgress(null);
       }
     },
-    [revokeReceiptUrl, silenceOptions, videoObjectUrl]
+    [
+      primaryClipId,
+      revokeReceiptUrl,
+      savedEdl,
+      script.id,
+      script.roughCutEdl,
+      scriptBeats,
+      silenceOptions,
+      stopMusicPreview,
+      videoFile,
+    ]
+  );
+
+  const handleSelectLocalVideoFile = useCallback(
+    async (file: File) => {
+      await handleSelectClipBatch([file], 'replace');
+    },
+    [handleSelectClipBatch]
   );
 
   const handleClearVideo = () => {
     exportAbortRef.current?.abort();
     exportAbortRef.current = null;
     revokeReceiptUrl();
+    stopMusicPreview();
     if (videoRef.current) {
       videoRef.current.pause();
     }
-    if (videoObjectUrl) {
-      URL.revokeObjectURL(videoObjectUrl);
+    if (brollVideoRef.current) {
+      brollVideoRef.current.pause();
     }
+    clipsRef.current.forEach((c) => revokeClipObjectUrl(c));
+    setClips([]);
+    setPrimaryClipId(null);
+    setActiveVideoClipId(null);
+    setBrollOverlays([]);
     setVideoFile(null);
     setVideoObjectUrl(null);
     setVideoDimensions(null);
@@ -420,19 +1180,429 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     setExportProgress(null);
     setExportReceipt(null);
     setExportFeedback(null);
+    setRelinkNotice(null);
     setCurrentTimeSec(0);
+    setEditedPlayheadSec(0);
+    setSelectedWarningId(null);
     setIsPlaying(false);
   };
 
-  const handleSeekAndPlay = (timeSec: number, autoPlay = false) => {
-    const videoEl = videoRef.current;
-    if (!videoEl) return;
-    const clamped = Math.max(0, Math.min(durationSec || videoEl.duration || 0, timeSec));
-    videoEl.currentTime = clamped;
-    setCurrentTimeSec(clamped);
-    if (autoPlay && videoEl.paused) {
-      void videoEl.play().catch(() => {});
+  const handleStartFreshEdl = () => {
+    clearLocalRoughCutEdl(script.id);
+    setSavedEdl(null);
+    setRelinkNotice(null);
+    setCaptionCues([]);
+    setCaptionsEnabled(false);
+    setAiSummary(null);
+    setMissingBeats([]);
+    lastSavedSignatureRef.current = '';
+    if (onUpdateScript) {
+      onUpdateScript({
+        ...script,
+        roughCutEdl: undefined,
+        updatedAt: new Date().toISOString(),
+      });
     }
+  };
+
+  const handleSeekAndPlay = useCallback(
+    (timeSec: number, autoPlay = false, targetClipId?: string) => {
+      const videoEl = videoRef.current;
+      if (!videoEl) return;
+      const desiredClipId = targetClipId || activeVideoClipId || primaryClipId;
+      const targetClip = desiredClipId ? clipsByIdMap.get(desiredClipId) : null;
+
+      if (targetClip && desiredClipId && desiredClipId !== (activeVideoClipId || primaryClipId)) {
+        pendingClipSeekRef.current = {
+          clipId: desiredClipId,
+          srcTimeSec: Math.max(0, Math.min(targetClip.durationSec || 9999, timeSec)),
+          autoPlay,
+        };
+        setActiveVideoClipId(desiredClipId);
+        return;
+      }
+
+      const maxDur = targetClip?.durationSec || durationSec || videoEl.duration || 0;
+      const clamped = Math.max(0, Math.min(maxDur, timeSec));
+      videoEl.currentTime = clamped;
+      setCurrentTimeSec(clamped);
+      const edTime = mapSourceTimeToEditedTime(
+        sequenceLayout,
+        desiredClipId || '__primary__',
+        clamped
+      );
+      setEditedPlayheadSec(edTime);
+
+      if (autoPlay && videoEl.paused) {
+        void videoEl.play().catch(() => {});
+      } else if (!videoEl.paused && musicTrack?.enabled && musicAudioBuffer) {
+        void startMusicPreviewAtEditedTime(edTime);
+      }
+    },
+    [
+      activeVideoClipId,
+      clipsByIdMap,
+      durationSec,
+      musicAudioBuffer,
+      musicTrack?.enabled,
+      primaryClipId,
+      sequenceLayout,
+      startMusicPreviewAtEditedTime,
+    ]
+  );
+
+  const handleSeekToEditedTime = useCallback(
+    (editedSec: number, autoPlay = false) => {
+      const target = mapEditedTimeToClipTarget(sequenceLayout, editedSec);
+      setEditedPlayheadSec(Math.max(0, Math.min(sequenceLayout.totalEditedSec, editedSec)));
+      if (!target) {
+        handleSeekAndPlay(editedSec, autoPlay);
+        return;
+      }
+      handleSeekAndPlay(target.srcTimeSec, autoPlay, target.clipId);
+    },
+    [handleSeekAndPlay, sequenceLayout]
+  );
+
+  const handleToggleClipRole = (clipId: string) => {
+    setClips((prev) =>
+      prev.map((c) => {
+        if (c.clipId !== clipId) return c;
+        const nextRole = c.role === 'broll' ? 'talking_head' : 'broll';
+        return { ...c, role: nextRole };
+      })
+    );
+  };
+
+  const handleRemoveClip = (clipId: string) => {
+    const target = clipsRef.current.find((c) => c.clipId === clipId);
+    if (!target) return;
+    if (clipsRef.current.length <= 1) {
+      handleClearVideo();
+      return;
+    }
+    revokeClipObjectUrl(target);
+    const remaining = clipsRef.current.filter((c) => c.clipId !== clipId);
+    setClips(remaining);
+    setBrollOverlays((prev) => prev.filter((b) => b.clipId !== clipId));
+    setSegments((prev) => prev.filter((s) => s.clipId !== clipId));
+    if (primaryClipId === clipId || activeVideoClipId === clipId) {
+      const nextPrimary =
+        remaining.find((c) => c.role !== 'broll' && c.hasSpeech) ?? remaining[0];
+      if (nextPrimary) {
+        setPrimaryClipId(nextPrimary.clipId);
+        setActiveVideoClipId(nextPrimary.clipId);
+        setVideoFile(nextPrimary.file);
+        setVideoObjectUrl(nextPrimary.objectUrl);
+        setDecodedAudioBuffer(nextPrimary.audioBuffer ?? null);
+        setDurationSec(nextPrimary.durationSec);
+        setWaveformPeaks(nextPrimary.waveformPeaks);
+      }
+    }
+  };
+
+  const handleToggleBrollOverlay = (overlayId: string) => {
+    setBrollOverlays((prev) =>
+      prev.map((b) => (b.id === overlayId ? { ...b, enabled: !b.enabled } : b))
+    );
+  };
+
+  const handleAssembleMultiClip = async () => {
+    if (clips.length === 0 || isAssemblingMultiClip) return;
+    setIsAssemblingMultiClip(true);
+    setAiError(null);
+    setAiStepLabel(`Preparing ${clips.length} clip(s) for beat assembly...`);
+
+    try {
+      const clipPayloads = await prepareClipsAudioSlicesForAi(clips);
+      setAiStepLabel('Vertex AI is ordering takes & B-roll cutaways...');
+      const resp = await aiFetch('/api/scripts/rough-cut-assemble', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scriptTitle: script.title || 'Untitled Script',
+          beats: scriptBeats,
+          clips: clipPayloads,
+        }),
+      });
+
+      const payload = (await resp.json().catch(() => null)) as {
+        ok?: boolean;
+        assembledSegments?: Array<{
+          clipId: string;
+          startSec: number;
+          endSec: number;
+          kind: 'keep' | 'retake' | 'filler';
+          matchedBeatIndex?: number;
+          text?: string;
+          reason?: string;
+        }>;
+        brollOverlays?: Array<{
+          id: string;
+          clipId: string;
+          sourceStartSec: number;
+          sourceEndSec: number;
+          timelineStartSec: number;
+          timelineEndSec: number;
+          targetBeatIndex?: number;
+          reason: string;
+        }>;
+        assemblySummary?: string;
+        missingBeats?: number[];
+        fallbackToLocal?: boolean;
+        error?: string;
+      } | null;
+
+      if (resp.ok && payload?.ok && Array.isArray(payload.assembledSegments) && payload.assembledSegments.length > 0) {
+        const nextSegs: RoughCutSegment[] = payload.assembledSegments.map((s, idx) => ({
+          id: `asm-${idx}`,
+          clipId: s.clipId,
+          startSec: s.startSec,
+          endSec: s.endSec,
+          kind: s.kind === 'keep' ? 'speech' : s.kind,
+          enabled: s.kind === 'keep',
+          ...(typeof s.matchedBeatIndex === 'number' ? { matchedBeatIndex: s.matchedBeatIndex } : {}),
+          ...(s.text ? { transcriptSnippet: s.text } : {}),
+          ...(s.reason ? { reason: s.reason } : {}),
+        }));
+        const nextOverlays: BrollOverlayItem[] = (payload.brollOverlays || []).map((b) => ({
+          ...b,
+          enabled: true,
+        }));
+        setSegments(nextSegs);
+        setBrollOverlays(nextOverlays);
+        setAiSummary(payload.assemblySummary || 'Assembled multi-clip sequence.');
+        setMissingBeats(Array.isArray(payload.missingBeats) ? payload.missingBeats : []);
+
+        if (captionCues.length === 0) {
+          const fallbackCues = generateFallbackCaptionCuesFromSegments(
+            nextSegs,
+            scriptBeats.map((b) => b.spokenText).filter(Boolean)
+          );
+          if (fallbackCues.length > 0) {
+            setCaptionCues(fallbackCues);
+          }
+        }
+        return;
+      }
+
+      // Deterministic local fallback if AI unavailable/timed out
+      const local = assembleClipsLocallyFallback({
+        clips,
+        beats: scriptBeats.map((b) => ({ index: b.index, label: b.label })),
+      });
+      setSegments(local.assembledSegments);
+      setBrollOverlays(local.brollOverlays);
+      setAiSummary(local.assemblySummary);
+      setMissingBeats(local.missingBeats);
+      if (payload?.error) {
+        setAiError(`${payload.error} Used deterministic local multi-clip stitch instead.`);
+      }
+    } catch {
+      const local = assembleClipsLocallyFallback({
+        clips,
+        beats: scriptBeats.map((b) => ({ index: b.index, label: b.label })),
+      });
+      setSegments(local.assembledSegments);
+      setBrollOverlays(local.brollOverlays);
+      setAiSummary(local.assemblySummary);
+      setMissingBeats(local.missingBeats);
+    } finally {
+      setIsAssemblingMultiClip(false);
+      setAiStepLabel(null);
+    }
+  };
+
+  const fetchMusicCatalog = useCallback(async (queryText: string) => {
+    setIsFetchingMusicCatalog(true);
+    setMusicError(null);
+    try {
+      const libParams = new URLSearchParams({
+        sort: 'trending',
+        limit: '24',
+      });
+      const sfxParams = new URLSearchParams({ limit: '40' });
+      if (queryText.trim()) {
+        libParams.set('q', queryText.trim());
+        sfxParams.set('q', queryText.trim());
+      }
+
+      const [libRes, sfxRes] = await Promise.all([
+        aiFetch(`/api/audio/library?${libParams.toString()}`, { method: 'GET' }),
+        aiFetch(`/api/sfx?${sfxParams.toString()}`, { method: 'GET' }),
+      ]);
+
+      if (libRes.ok) {
+        const libData = (await libRes.json().catch(() => null)) as {
+          tracks?: SoundsLibraryTrackOption[];
+        } | null;
+        if (Array.isArray(libData?.tracks)) {
+          setLibraryTracks(libData.tracks);
+        }
+      }
+      if (sfxRes.ok) {
+        const sfxData = (await sfxRes.json().catch(() => null)) as {
+          items?: SfxLibraryTrackOption[];
+        } | null;
+        if (Array.isArray(sfxData?.items)) {
+          setSfxItems(sfxData.items);
+        }
+      }
+    } catch (err) {
+      setMusicError(
+        err instanceof Error ? err.message : 'Could not load Sounds Library catalog.'
+      );
+    } finally {
+      setIsFetchingMusicCatalog(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (
+      (musicPanelExpanded || mobileMusicSheetOpen) &&
+      libraryTracks.length === 0 &&
+      sfxItems.length === 0 &&
+      !isFetchingMusicCatalog
+    ) {
+      void fetchMusicCatalog('');
+    }
+  }, [
+    fetchMusicCatalog,
+    isFetchingMusicCatalog,
+    libraryTracks.length,
+    mobileMusicSheetOpen,
+    musicPanelExpanded,
+    sfxItems.length,
+  ]);
+
+  const handleSelectLibraryTrack = async (track: SoundsLibraryTrackOption) => {
+    const rawUrl = track.r2_audio_url || track.audio_stream_url || '';
+    const proxyUrl = `/api/sounds/audio-proxy?trackId=${encodeURIComponent(
+      track.audio_id
+    )}&url=${encodeURIComponent(rawUrl)}&title=${encodeURIComponent(
+      track.title
+    )}&artist=${encodeURIComponent(track.artist || '')}&full=1`;
+
+    setIsLoadingMusicAudio(true);
+    setMusicError(null);
+    try {
+      const resp = await aiFetch(proxyUrl, { method: 'GET' });
+      if (!resp.ok) {
+        throw new Error('Audio stream is unavailable for this track right now.');
+      }
+      const arr = await resp.arrayBuffer();
+      const decoded = await decodeAudioArrayBuffer(arr);
+      setMusicAudioBuffer(decoded);
+      setMusicTrack((prev) => ({
+        trackId: track.audio_id,
+        sourceType: 'library',
+        title: track.title,
+        artist: track.artist,
+        streamUrl: proxyUrl,
+        enabled: true,
+        duckingEnabled: prev?.duckingEnabled ?? true,
+        baseVolumeDb: prev?.baseVolumeDb ?? -6,
+        duckedVolumeDb: prev?.duckedVolumeDb ?? -16,
+        startOffsetSec: 0,
+      }));
+    } catch (err) {
+      setMusicError(
+        err instanceof Error ? err.message : 'Could not decode Sounds Library track.'
+      );
+    } finally {
+      setIsLoadingMusicAudio(false);
+    }
+  };
+
+  const handleSelectSfxItem = async (item: SfxLibraryTrackOption) => {
+    const previewUrl = `/api/sfx/${encodeURIComponent(item.id)}/preview`;
+    setIsLoadingMusicAudio(true);
+    setMusicError(null);
+    try {
+      const resp = await aiFetch(previewUrl, { method: 'GET' });
+      if (!resp.ok) {
+        throw new Error('SFX preview audio is unavailable right now.');
+      }
+      const arr = await resp.arrayBuffer();
+      const decoded = await decodeAudioArrayBuffer(arr);
+      setMusicAudioBuffer(decoded);
+      setMusicTrack((prev) => ({
+        trackId: item.id,
+        sourceType: 'sfx',
+        title: item.title,
+        artist: item.category,
+        streamUrl: previewUrl,
+        enabled: true,
+        duckingEnabled: prev?.duckingEnabled ?? true,
+        baseVolumeDb: prev?.baseVolumeDb ?? -6,
+        duckedVolumeDb: prev?.duckedVolumeDb ?? -16,
+        startOffsetSec: 0,
+      }));
+    } catch (err) {
+      setMusicError(err instanceof Error ? err.message : 'Could not load SFX audio.');
+    } finally {
+      setIsLoadingMusicAudio(false);
+    }
+  };
+
+  const handleSelectLocalMusicFile = async (file: File) => {
+    setIsLoadingMusicAudio(true);
+    setMusicError(null);
+    try {
+      const arr = await file.arrayBuffer();
+      const decoded = await decodeAudioArrayBuffer(arr);
+      setMusicAudioBuffer(decoded);
+      setMusicTrack((prev) => ({
+        sourceType: 'local',
+        title: file.name,
+        enabled: true,
+        duckingEnabled: prev?.duckingEnabled ?? true,
+        baseVolumeDb: prev?.baseVolumeDb ?? -6,
+        duckedVolumeDb: prev?.duckedVolumeDb ?? -16,
+        startOffsetSec: 0,
+      }));
+    } catch (err) {
+      setMusicError(
+        err instanceof Error ? err.message : 'Could not decode local audio file (.mp3/.wav/.m4a).'
+      );
+    } finally {
+      setIsLoadingMusicAudio(false);
+    }
+  };
+
+  const handleClearMusicTrack = () => {
+    stopMusicPreview();
+    setMusicTrack(null);
+    setMusicAudioBuffer(null);
+    setMusicError(null);
+  };
+
+  const handleApplyRetentionFix = (warning: RetentionWarning) => {
+    const fixed = applyRetentionWarningFix(
+      {
+        segments,
+        brollOverlays,
+        autoPunchIn,
+        captionsEnabled,
+        clips,
+      },
+      warning
+    );
+    setSegments(fixed.segments);
+    setBrollOverlays(fixed.brollOverlays);
+    setAutoPunchIn(fixed.autoPunchIn);
+    setCaptionsEnabled(fixed.captionsEnabled);
+    if (fixed.captionsEnabled && captionCues.length === 0) {
+      const cues = generateFallbackCaptionCuesFromSegments(
+        fixed.segments,
+        scriptBeats.map((b) => b.spokenText).filter(Boolean),
+        true
+      );
+      if (cues.length > 0) setCaptionCues(cues);
+    }
+    setSelectedWarningId(null);
+    setExportFeedback(`Applied fix: ${warning.fixLabel || warning.title}`);
+    window.setTimeout(() => setExportFeedback(null), 2800);
   };
 
   const handleTogglePlayPause = () => {
@@ -485,7 +1655,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     try {
       const extracted = await extractCompactMonoWavForAi(decodedAudioBuffer);
       setAiStepLabel(
-        `Matching spoken takes to ${scriptBeats.length || 'your'} script beats...`
+        `Matching spoken takes & captions to ${scriptBeats.length || 'your'} script beats...`
       );
 
       const silenceHints = (latestSilenceAnalysis?.silenceRanges || []).slice(0, 60);
@@ -513,6 +1683,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
           matchedBeatIndex?: number;
           reason?: string;
         }>;
+        captionCues?: CaptionCue[];
         bestTakeSummary?: string;
         missingBeats?: number[];
         error?: string;
@@ -535,6 +1706,19 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
       setSegments(merged);
       setAiSummary(payload.bestTakeSummary || null);
       setMissingBeats(Array.isArray(payload.missingBeats) ? payload.missingBeats : []);
+
+      // Hydrate Creator DNA Auto-Captions from AI captionCues or deterministic segment fallback
+      const aiCues =
+        Array.isArray(payload.captionCues) && payload.captionCues.length > 0
+          ? payload.captionCues
+          : generateFallbackCaptionCuesFromSegments(
+              merged,
+              scriptBeats.map((b) => b.spokenText).filter(Boolean)
+            );
+      if (aiCues.length > 0) {
+        setCaptionCues(aiCues);
+        setCaptionsEnabled(true);
+      }
     } catch (err) {
       setAiError(
         err instanceof Error
@@ -547,14 +1731,35 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     }
   };
 
+  const handleGenerateLocalCaptions = () => {
+    const generated = generateFallbackCaptionCuesFromSegments(
+      segments,
+      scriptBeats.map((b) => b.spokenText).filter(Boolean),
+      true
+    );
+    if (generated.length > 0) {
+      setCaptionCues(generated);
+      setCaptionsEnabled(true);
+    }
+  };
+
+  const handleUpdateCaptionCueText = (cueId: string, nextText: string) => {
+    setCaptionCues((prev) =>
+      prev.map((cue) => (cue.id === cueId ? { ...cue, text: nextText, words: undefined } : cue))
+    );
+  };
+
   const handleWaveformClick = (event: React.MouseEvent<SVGSVGElement>) => {
     const svg = waveformSvgRef.current;
-    if (!svg || durationSec <= 0) return;
+    if (!svg) return;
     const rect = svg.getBoundingClientRect();
     if (rect.width <= 0) return;
     const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const clickedSec = ratio * durationSec;
-    handleSeekAndPlay(clickedSec, false);
+    if (isMultiClipTimeline && sequenceLayout.totalEditedSec > 0) {
+      handleSeekToEditedTime(ratio * sequenceLayout.totalEditedSec, false);
+    } else if (durationSec > 0) {
+      handleSeekAndPlay(ratio * durationSec, false);
+    }
   };
 
   const handleExportFcpxml = () => {
@@ -566,9 +1771,42 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
       keptSegments: segments,
       scriptTitle: script.title || 'YouTuMax Rough Cut',
       beats: scriptBeats.map((b) => ({ index: b.index, label: b.label })),
+      autoPunchIn,
+      ...(clips.length > 0
+        ? {
+            clips: clips.map((c) => ({
+              clipId: c.clipId,
+              fileName: c.fileName,
+              durationSec: c.durationSec,
+            })),
+          }
+        : {}),
+      ...(brollOverlays.length > 0 ? { brollOverlays } : {}),
+      ...(musicTrack?.enabled
+        ? {
+            musicTrack: {
+              title: musicTrack.title,
+              fileName: musicTrack.title,
+              durationSec: musicAudioBuffer?.duration || 30,
+              startOffsetSec: musicTrack.startOffsetSec,
+              envelopePoints: musicDuckingEnvelope,
+            },
+          }
+        : {}),
     });
     downloadFcpxml(xml, `${script.title || 'rough-cut'}-${exportFps}fps`);
-    setExportFeedback(`Downloaded .fcpxml (${exportFps} fps) with Beat markers.`);
+    setExportFeedback(
+      `Downloaded .fcpxml (${exportFps} fps) with Beat markers${autoPunchIn.enabled ? ` & ${autoPunchIn.scalePct}% punch-ins` : ''}${musicTrack?.enabled ? ' + Auto-Ducked Music' : ''}.`
+    );
+    window.setTimeout(() => setExportFeedback(null), 3200);
+  };
+
+  const handleExportSrt = () => {
+    if (editedCaptionCues.length === 0) return;
+    const srt = exportSrt(editedCaptionCues);
+    if (!srt) return;
+    downloadSrtFile(srt, `${script.title || videoFile?.name || 'rough-cut'}-captions`);
+    setExportFeedback(`Downloaded .SRT (${editedCaptionCues.length} edited caption cues).`);
     window.setTimeout(() => setExportFeedback(null), 3200);
   };
 
@@ -578,14 +1816,53 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     setExportError(null);
     setExportFeedback(null);
     try {
-      const { masterRoughCutAudio, encodeStereoWavBlob } = await import(
-        '../services/videoEditor/offlineAudioMaster'
-      );
+      const [{ masterRoughCutAudio, encodeStereoWavBlob }, streamingMod] = await Promise.all([
+        import('../services/videoEditor/offlineAudioMaster'),
+        decodedAudioBuffer.sampleRate < 44_100
+          ? import('../services/videoEditor/streamingAudioDemux')
+          : Promise.resolve(null),
+      ]);
+
+      let sourceForMaster = decodedAudioBuffer;
+      if (streamingMod && decodedAudioBuffer.sampleRate < 44_100) {
+        try {
+          sourceForMaster = await streamingMod.extractFullRateAudioViaStreaming(
+            videoFile,
+            segments
+          );
+        } catch {
+          sourceForMaster = decodedAudioBuffer;
+        }
+      }
+
+      const sourceBuffersByClipId: Record<string, AudioBufferLike> = {};
+      for (const c of clips) {
+        if (c.audioBuffer) {
+          sourceBuffersByClipId[c.clipId] = c.audioBuffer;
+        }
+      }
+      if (primaryClipId) {
+        sourceBuffersByClipId[primaryClipId] = sourceForMaster;
+      }
+
       const mastered = await masterRoughCutAudio({
-        sourceBuffer: decodedAudioBuffer,
+        sourceBuffer: sourceForMaster,
+        sourceBuffersByClipId,
         segments,
         voicePreset,
         normalizeTo14Lufs,
+        musicMix:
+          musicTrack && musicTrack.enabled && musicAudioBuffer
+            ? {
+                buffer: musicAudioBuffer,
+                enabled: true,
+                duckingEnabled: musicTrack.duckingEnabled,
+                baseVolumeDb: musicTrack.baseVolumeDb,
+                duckedVolumeDb: musicTrack.duckedVolumeDb,
+                startOffsetSec: musicTrack.startOffsetSec,
+                envelopePoints: musicDuckingEnvelope,
+              }
+            : null,
       });
       const wavBlob = encodeStereoWavBlob(mastered.masteredBuffer);
       const wavUrl = URL.createObjectURL(wavBlob);
@@ -635,14 +1912,45 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
       const { exportRoughCutVideo } = await import(
         '../services/videoEditor/webCodecsMp4Exporter'
       );
+      const clipFilesById: Record<string, File> = {};
+      const clipAudioBuffersById: Record<string, AudioBufferLike | null> = {};
+      clips.forEach((c) => {
+        clipFilesById[c.clipId] = c.file;
+        clipAudioBuffersById[c.clipId] = c.audioBuffer ?? null;
+      });
+
       const result = await exportRoughCutVideo({
         videoFile,
         decodedAudioBuffer,
+        clipFilesById,
+        clipAudioBuffersById,
+        primaryClipId: primaryClipId || undefined,
+        brollOverlays,
+        musicMix:
+          musicTrack && musicTrack.enabled && musicAudioBuffer
+            ? {
+                buffer: musicAudioBuffer,
+                enabled: true,
+                duckingEnabled: musicTrack.duckingEnabled,
+                baseVolumeDb: musicTrack.baseVolumeDb,
+                duckedVolumeDb: musicTrack.duckedVolumeDb,
+                startOffsetSec: musicTrack.startOffsetSec,
+                envelopePoints: musicDuckingEnvelope,
+              }
+            : null,
         keptSegments: segments,
         fps: exportFps,
         resolution: exportResolution,
         voicePreset,
         normalizeTo14Lufs,
+        autoPunchIn,
+        captions: {
+          enabled: captionsEnabled,
+          stylePreset: captionStylePreset,
+          placement: captionPlacement,
+          cues: captionCues,
+          visualKit,
+        },
         signal: controller.signal,
         onProgress: (prog) => {
           setExportProgress(prog);
@@ -793,29 +2101,639 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
     </div>
   );
 
+  const renderCaptionsBody = () => (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+            style={{ backgroundColor: dnaTheme.accentHex }}
+            aria-hidden="true"
+          />
+          <span className="text-xs font-medium text-[#CBD5E1]">
+            Creator DNA: {dnaTheme.fontPairingLabel}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="rough-cut-generate-captions-btn"
+            onClick={handleGenerateLocalCaptions}
+            disabled={segments.length === 0}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer disabled:opacity-45 whitespace-nowrap"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+            <span>Generate from Takes</span>
+          </button>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={captionsEnabled}
+            data-testid="rough-cut-captions-toggle"
+            onClick={() => setCaptionsEnabled((prev) => !prev)}
+            className={`inline-flex items-center gap-2 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium rounded-lg border cursor-pointer whitespace-nowrap ${
+              captionsEnabled
+                ? 'bg-[#10242A] border-[#2BB3C0]/55 text-[#E2F7FA]'
+                : 'bg-[#0D1418] border-white/[0.1] text-[#94A3B8]'
+            }`}
+          >
+            <Captions className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+            <span>{captionsEnabled ? 'Captions ON' : 'Captions OFF'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Style Presets + Vertical Placement */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label="Caption style preset"
+          className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1 max-w-full"
+        >
+          {CAPTION_STYLE_PRESETS.map((preset) => {
+            const active = captionStylePreset === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                title={preset.description}
+                aria-pressed={active}
+                data-testid={`caption-preset-${preset.id}`}
+                onClick={() => {
+                  setCaptionStylePreset(preset.id);
+                  if (!captionsEnabled && captionCues.length > 0) {
+                    setCaptionsEnabled(true);
+                  }
+                }}
+                className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F6] font-medium'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          role="group"
+          aria-label="Caption safe-zone placement"
+          className="inline-flex items-center gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1"
+        >
+          {(
+            [
+              { id: 'center', label: 'Center' },
+              { id: 'lower_third', label: 'Lower Third' },
+            ] as const
+          ).map((pos) => {
+            const active = captionPlacement === pos.id;
+            return (
+              <button
+                key={pos.id}
+                type="button"
+                aria-pressed={active}
+                data-testid={`caption-placement-${pos.id}`}
+                onClick={() => setCaptionPlacement(pos.id)}
+                className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F6] font-medium'
+                }`}
+              >
+                {pos.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Inline Editable Caption Cues */}
+      {captionCues.length === 0 ? (
+        <p className="text-xs text-[#7D939E] bg-[#0D1418] border border-white/[0.06] rounded-lg px-3 py-3">
+          Run <span className="text-[#F28C28] font-medium">AI Script-Align</span> or tap{' '}
+          <span className="text-[#F1F5F6] font-medium">Generate from Takes</span> to populate
+          timed Creator DNA captions.
+        </p>
+      ) : (
+        <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+          {captionCues.map((cue) => (
+            <div
+              key={cue.id}
+              className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg bg-[#0D1418] border border-white/[0.08] p-2"
+            >
+              <button
+                type="button"
+                onClick={() => handleSeekAndPlay(cue.startSec, true)}
+                className="min-h-[44px] md:min-h-0 md:h-7 px-2 text-left text-[11px] font-mono tabular-nums text-[#7DE3ED] hover:text-[#2BB3C0] shrink-0 cursor-pointer"
+              >
+                {formatDetailedTime(cue.startSec)} – {formatDetailedTime(cue.endSec)}
+              </button>
+              <input
+                type="text"
+                value={cue.text}
+                aria-label={`Edit caption at ${formatDetailedTime(cue.startSec)}`}
+                onChange={(e) => handleUpdateCaptionCueText(cue.id, e.target.value)}
+                className="w-full min-w-0 px-2.5 py-2 md:py-1 text-base md:text-xs text-[#F1F5F6] bg-[#060A0D] border border-white/[0.1] focus:border-[#2BB3C0] rounded-md focus:outline-none"
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const renderMusicBody = () => {
+    const maxMusicOffset = Math.max(
+      10,
+      Math.floor(musicAudioBuffer?.duration ?? 30)
+    );
+    return (
+      <div className="space-y-3.5">
+        {/* Selected Track & Auto-Ducking Controls */}
+        {musicTrack ? (
+          <div className="rounded-lg border border-[#2BB3C0]/35 bg-[#0A181D] p-3 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
+                  <Music2 className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{musicTrack.title}</span>
+                </div>
+                <p className="text-[11px] font-mono text-[#7DE3ED]">
+                  {musicTrack.sourceType === 'sfx'
+                    ? `SFX · ${musicTrack.artist || 'Vault'}`
+                    : musicTrack.sourceType === 'local'
+                      ? 'Local audio file'
+                      : musicTrack.artist || 'Sounds Library'}
+                  {musicAudioBuffer
+                    ? ` · ${formatDetailedTime(musicAudioBuffer.duration)}`
+                    : ' · Ready'}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={musicTrack.duckingEnabled}
+                  data-testid="rough-cut-autoduck-toggle"
+                  onClick={() =>
+                    setMusicTrack((prev) =>
+                      prev ? { ...prev, duckingEnabled: !prev.duckingEnabled } : prev
+                    )
+                  }
+                  className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium rounded-lg border cursor-pointer whitespace-nowrap ${
+                    musicTrack.duckingEnabled
+                      ? 'bg-[#10242A] border-[#2BB3C0]/55 text-[#E2F7FA]'
+                      : 'bg-[#0D1418] border-white/[0.1] text-[#94A3B8]'
+                  }`}
+                >
+                  <span>
+                    Auto-Duck Under Voice ({musicTrack.duckingEnabled ? 'ON' : 'OFF'})
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Remove music track"
+                  onClick={handleClearMusicTrack}
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:w-8 text-[#94A3B8] hover:text-[#FCA5A5] bg-[#0D1418] border border-white/[0.1] rounded-lg cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs md:text-[11px]">
+                  <label htmlFor="rc-music-level" className="text-[#CBD5E1]">
+                    Music Level
+                  </label>
+                  <span className="font-mono tabular-nums text-[#2BB3C0]">
+                    {musicTrack.baseVolumeDb} dB
+                  </span>
+                </div>
+                <input
+                  id="rc-music-level"
+                  type="range"
+                  min={-24}
+                  max={0}
+                  step={1}
+                  value={musicTrack.baseVolumeDb}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setMusicTrack((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            baseVolumeDb: val,
+                            duckedVolumeDb: Math.min(prev.duckedVolumeDb, val),
+                          }
+                        : prev
+                    );
+                  }}
+                  className="w-full accent-[#F28C28] cursor-pointer h-8 md:h-5"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs md:text-[11px]">
+                  <label htmlFor="rc-music-offset" className="text-[#CBD5E1]">
+                    Track Start Offset
+                  </label>
+                  <span className="font-mono tabular-nums text-[#2BB3C0]">
+                    {musicTrack.startOffsetSec.toFixed(1)}s
+                  </span>
+                </div>
+                <input
+                  id="rc-music-offset"
+                  type="range"
+                  min={0}
+                  max={maxMusicOffset}
+                  step={0.5}
+                  value={musicTrack.startOffsetSec}
+                  onChange={(e) =>
+                    setMusicTrack((prev) =>
+                      prev ? { ...prev, startOffsetSec: Number(e.target.value) } : prev
+                    )
+                  }
+                  className="w-full accent-[#2BB3C0] cursor-pointer h-8 md:h-5"
+                />
+              </div>
+            </div>
+
+            {musicTrack.duckingEnabled && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/[0.06]">
+                <span className="text-[11px] font-mono text-[#94A3B8]">Duck Depth:</span>
+                <div
+                  role="group"
+                  aria-label="Music duck depth presets"
+                  className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1"
+                >
+                  {DUCK_DEPTH_OPTIONS.map((opt) => {
+                    const active = Math.abs(musicTrack.duckedVolumeDb - opt.db) <= 2;
+                    return (
+                      <button
+                        key={opt.db}
+                        type="button"
+                        data-testid={`duck-depth-${Math.abs(opt.db)}`}
+                        aria-pressed={active}
+                        onClick={() =>
+                          setMusicTrack((prev) =>
+                            prev ? { ...prev, duckedVolumeDb: opt.db } : prev
+                          )
+                        }
+                        className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] font-mono rounded-md cursor-pointer whitespace-nowrap ${
+                          active
+                            ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                            : 'text-[#94A3B8] hover:text-[#F1F5F6]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs text-[#8CA0AB] bg-[#0D1418] border border-white/[0.06] rounded-lg px-3 py-2.5">
+            Attach a track from YouTuMax&apos;s <span className="text-[#F1F5F6] font-medium">Sounds Library</span> or your device — it automatically ducks under your voice and swells cleanly in pauses.
+          </p>
+        )}
+
+        {musicError && (
+          <p
+            role="alert"
+            className="text-xs text-[#FCA5A5] bg-[#231013] border border-[#EF4444]/40 rounded-lg px-3 py-2"
+          >
+            {musicError}
+          </p>
+        )}
+
+        {/* Sounds Library / SFX Picker + Local File Upload */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="tablist"
+              aria-label="Music and SFX catalog"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={musicCatalogTab === 'library'}
+                onClick={() => setMusicCatalogTab('library')}
+                className={`min-h-[44px] md:min-h-0 md:h-7 px-3 text-xs md:text-[11px] rounded-md cursor-pointer whitespace-nowrap ${
+                  musicCatalogTab === 'library'
+                    ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F6]'
+                }`}
+              >
+                Sounds Library ({libraryTracks.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={musicCatalogTab === 'sfx'}
+                onClick={() => setMusicCatalogTab('sfx')}
+                className={`min-h-[44px] md:min-h-0 md:h-7 px-3 text-xs md:text-[11px] rounded-md cursor-pointer whitespace-nowrap ${
+                  musicCatalogTab === 'sfx'
+                    ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F6]'
+                }`}
+              >
+                SFX Vault ({sfxItems.length})
+              </button>
+            </div>
+
+            <button
+              type="button"
+              data-testid="rough-cut-upload-music-btn"
+              onClick={() => musicFileInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+              <span>Local .MP3 / .WAV</span>
+            </button>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void fetchMusicCatalog(musicSearchQuery);
+            }}
+            className="flex items-center gap-2"
+          >
+            <div className="relative flex-1 min-w-0">
+              <Search
+                className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={musicSearchQuery}
+                onChange={(e) => setMusicSearchQuery(e.target.value)}
+                placeholder={
+                  musicCatalogTab === 'library'
+                    ? 'Search Sounds Library tracks...'
+                    : 'Search risers, whooshes, hits...'
+                }
+                aria-label="Search sounds library or SFX"
+                className="w-full min-w-0 pl-8 pr-3 py-2 md:py-1.5 text-base md:text-xs text-[#F1F5F6] bg-[#060A0D] border border-white/[0.1] focus:border-[#2BB3C0] rounded-lg focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={isFetchingMusicCatalog}
+              className="min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-lg cursor-pointer whitespace-nowrap disabled:opacity-50"
+            >
+              {isFetchingMusicCatalog ? 'Loading...' : 'Search'}
+            </button>
+          </form>
+
+          {isLoadingMusicAudio && (
+            <div className="flex items-center gap-2 text-xs text-[#7DE3ED] px-1">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              <span>Decoding studio audio for auto-ducked preview &amp; export...</span>
+            </div>
+          )}
+
+          <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+            {musicCatalogTab === 'library' ? (
+              libraryTracks.length === 0 ? (
+                <p className="text-xs text-[#64748B] py-3 text-center">
+                  {isFetchingMusicCatalog
+                    ? 'Loading Sounds Library...'
+                    : 'No library tracks matched — try another search or drop a local .MP3/.WAV.'}
+                </p>
+              ) : (
+                libraryTracks.slice(0, 18).map((track) => {
+                  const selected = musicTrack?.trackId === track.audio_id;
+                  return (
+                    <div
+                      key={track.audio_id}
+                      className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 ${
+                        selected
+                          ? 'bg-[#0E2026] border-[#2BB3C0]/60'
+                          : 'bg-[#0D1418] border-white/[0.08]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-[#F1F5F6] truncate">
+                          {track.title}
+                        </div>
+                        <div className="text-[11px] font-mono text-[#7D939E] truncate">
+                          {track.artist || 'Creator Audio'}
+                          {track.duration_ms
+                            ? ` · ${formatTimeMMSS(track.duration_ms / 1000)}`
+                            : ''}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isLoadingMusicAudio}
+                        onClick={() => void handleSelectLibraryTrack(track)}
+                        className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] font-semibold rounded-md cursor-pointer whitespace-nowrap shrink-0 ${
+                          selected
+                            ? 'bg-[#2BB3C0] text-[#070B0E]'
+                            : 'bg-[#131D24] text-[#E2EBEE] hover:bg-[#1A2730] border border-white/[0.1]'
+                        }`}
+                      >
+                        {selected ? 'Active' : 'Use Track'}
+                      </button>
+                    </div>
+                  );
+                })
+              )
+            ) : sfxItems.length === 0 ? (
+              <p className="text-xs text-[#64748B] py-3 text-center">
+                {isFetchingMusicCatalog ? 'Loading SFX Vault...' : 'No SFX items matched.'}
+              </p>
+            ) : (
+              sfxItems.slice(0, 18).map((item) => {
+                const selected = musicTrack?.trackId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 ${
+                      selected
+                        ? 'bg-[#1B1308] border-[#F28C28]/60'
+                        : 'bg-[#0D1418] border-white/[0.08]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-[#F1F5F6] truncate">
+                        {item.title}
+                      </div>
+                      <div className="text-[11px] font-mono text-[#7D939E] truncate">
+                        {item.category}
+                        {item.duration_ms
+                          ? ` · ${(item.duration_ms / 1000).toFixed(1)}s`
+                          : ''}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isLoadingMusicAudio}
+                      onClick={() => void handleSelectSfxItem(item)}
+                      className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] font-semibold rounded-md cursor-pointer whitespace-nowrap shrink-0 ${
+                        selected
+                          ? 'bg-[#F28C28] text-[#070B0E]'
+                          : 'bg-[#131D24] text-[#E2EBEE] hover:bg-[#1A2730] border border-white/[0.1]'
+                      }`}
+                    >
+                      {selected ? 'Active' : 'Use SFX'}
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Multi-clip stitched waveform when >1 clip assembled; single-clip raw waveform otherwise
+  const activeTimelineDurationSec =
+    isMultiClipTimeline && sequenceLayout.totalEditedSec > 0
+      ? sequenceLayout.totalEditedSec
+      : durationSec;
+
+  const displayWaveformPeaks = useMemo(() => {
+    if (!isMultiClipTimeline || sequenceLayout.totalEditedSec <= 0 || sequenceLayout.slots.length === 0) {
+      return waveformPeaks;
+    }
+    const barCount = 160;
+    const total = sequenceLayout.totalEditedSec;
+    const out: number[] = [];
+    for (let i = 0; i < barCount; i += 1) {
+      const edSec = ((i + 0.5) / barCount) * total;
+      const target = mapEditedTimeToClipTarget(sequenceLayout, edSec);
+      const clip = target ? clipsByIdMap.get(target.clipId) : null;
+      if (!target || !clip || clip.waveformPeaks.length === 0 || clip.durationSec <= 0) {
+        out.push(0.2);
+        continue;
+      }
+      const idx = Math.max(
+        0,
+        Math.min(
+          clip.waveformPeaks.length - 1,
+          Math.floor((target.srcTimeSec / clip.durationSec) * clip.waveformPeaks.length)
+        )
+      );
+      out.push(clip.waveformPeaks[idx] ?? 0.25);
+    }
+    return out;
+  }, [clipsByIdMap, isMultiClipTimeline, sequenceLayout, waveformPeaks]);
+
   const playheadPct =
-    durationSec > 0 ? Math.max(0, Math.min(100, (currentTimeSec / durationSec) * 100)) : 0;
+    isMultiClipTimeline && sequenceLayout.totalEditedSec > 0
+      ? Math.max(0, Math.min(100, (editedPlayheadSec / sequenceLayout.totalEditedSec) * 100))
+      : durationSec > 0
+        ? Math.max(0, Math.min(100, (currentTimeSec / durationSec) * 100))
+        : 0;
+
+  const savedCutCount = savedEdl ? savedEdl.segments.filter((s) => !s.enabled).length : 0;
+  const savedCueCount = savedEdl ? savedEdl.captions.cues.length : 0;
 
   return (
     <div
       data-testid="rough-cut-studio"
-      className="space-y-4 min-w-0 max-w-full pb-20 md:pb-2"
+      className="space-y-4 min-w-0 max-w-full pb-20 md:pb-2 overflow-x-hidden"
     >
       <input
         ref={fileInputRef}
         type="file"
+        multiple
         accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm,.m4v"
-        aria-label="Choose raw local video file"
+        aria-label="Choose raw local video files"
         data-testid="rough-cut-file-input"
         className="sr-only"
         onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) {
-            void handleSelectLocalVideoFile(file);
+          const files = e.target.files ? Array.from(e.target.files) : [];
+          if (files.length > 0) {
+            void handleSelectClipBatch(files, 'replace');
           }
           e.target.value = '';
         }}
       />
+
+      <input
+        ref={addClipsInputRef}
+        type="file"
+        multiple
+        accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm,.m4v"
+        aria-label="Add additional takes or B-roll clips"
+        data-testid="rough-cut-add-clips-input"
+        className="sr-only"
+        onChange={(e) => {
+          const files = e.target.files ? Array.from(e.target.files) : [];
+          if (files.length > 0) {
+            void handleSelectClipBatch(files, 'append');
+          }
+          e.target.value = '';
+        }}
+      />
+
+      <input
+        ref={musicFileInputRef}
+        type="file"
+        accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg"
+        aria-label="Choose local music or SFX audio file"
+        data-testid="rough-cut-music-file-input"
+        className="sr-only"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) {
+            void handleSelectLocalMusicFile(f);
+          }
+          e.target.value = '';
+        }}
+      />
+
+      {/* Smart Relink Banner when script already has saved EDL cuts/captions but no local file attached */}
+      {(!videoFile || !videoObjectUrl) && savedEdl && (
+        <div
+          data-testid="rough-cut-relink-banner"
+          className="rounded-xl border border-[#2BB3C0]/45 bg-[#0A1B20] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-xs font-semibold text-[#E2F7FA]">
+              Saved Rough Cut found ({savedCutCount} cuts · {savedCueCount} captions for &lsquo;
+              {savedEdl.fileFingerprint.name || 'local video'}&rsquo;)
+            </div>
+            <p className="text-[11px] text-[#94B0BC]">
+              Relink your raw local clip to restore every cut decision and caption without
+              re-running AI.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="rough-cut-relink-btn"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-lg cursor-pointer whitespace-nowrap"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Relink Video File</span>
+            </button>
+            <button
+              type="button"
+              data-testid="rough-cut-start-fresh-btn"
+              onClick={handleStartFreshEdl}
+              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#CBD5E1] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
+            >
+              Start Fresh
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Empty / Dropzone State */}
       {!videoFile || !videoObjectUrl ? (
@@ -829,9 +2747,9 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
           onDrop={(e) => {
             e.preventDefault();
             setIsDragOver(false);
-            const file = e.dataTransfer?.files?.[0];
-            if (file) {
-              void handleSelectLocalVideoFile(file);
+            const droppedFiles = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+            if (droppedFiles.length > 0) {
+              void handleSelectClipBatch(droppedFiles, 'replace');
             }
           }}
           className={`rounded-xl border-2 border-dashed p-5 sm:p-10 text-center transition-colors ${
@@ -857,11 +2775,12 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
               </div>
 
               <h3 className="text-lg sm:text-xl font-semibold text-[#F4F6F8] tracking-tight">
-                Drop or pick your raw talking-head take
+                Drop one or multiple takes &amp; B-roll clips
               </h3>
               <p className="text-xs sm:text-sm text-[#8CA0AB] leading-relaxed">
-                Processed 100% locally in your browser — your raw video never uploads. Auto-cuts
-                dead air, aligns takes to script beats, masters voice to{' '}
+                4K streaming audio demux runs 100% locally in your browser — zero uploads.
+                Assembles multi-clip takes onto script beats, cuts dead air, adds auto-ducked music
+                &amp; captions, masters to{' '}
                 <span className="font-mono text-[#F1F5F6]">-14 LUFS</span>, and exports GPU{' '}
                 <span className="font-mono text-[#F1F5F6]">MP4</span> or{' '}
                 <span className="font-mono text-[#F1F5F6]">.FCPXML</span>.
@@ -885,7 +2804,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                 className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap text-center"
               >
                 <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Tap or Drop Raw Video (.MP4, .MOV, .WEBM)</span>
+                <span>Tap or Drop Takes &amp; B-Roll (.MP4, .MOV, .WEBM)</span>
               </button>
             </div>
           </div>
@@ -898,7 +2817,9 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
                 <Film className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
                 <span className="font-medium text-[#F1F5F6] truncate max-w-[200px] sm:max-w-[300px]">
-                  {videoFile.name}
+                  {clips.length > 1
+                    ? `${clips.length} Clips Loaded (${videoFile.name})`
+                    : videoFile.name}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono text-[11px] tabular-nums text-[#7DE3ED]">
@@ -923,6 +2844,15 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                data-testid="rough-cut-add-clips-btn"
+                onClick={() => addClipsInputRef.current?.click()}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Add Clips / B-Roll</span>
+              </button>
+              <button
+                type="button"
                 data-testid="rough-cut-replace-video-btn"
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#CBD5E1] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.1] rounded-lg cursor-pointer whitespace-nowrap"
@@ -941,6 +2871,129 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
             </div>
           </div>
 
+          {/* Multi-Clip Media Pool & AI Beat Assembly Strip */}
+          {clips.length > 0 && (
+            <section
+              data-testid="rough-cut-media-pool"
+              className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3 sm:p-3.5 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs">
+                  <Layers className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+                  <span className="font-mono uppercase tracking-wider text-[#F28C28]">
+                    Local Media Pool ({clips.length})
+                  </span>
+                </div>
+
+                {clips.length >= 2 && (
+                  <button
+                    type="button"
+                    data-testid="rough-cut-assemble-btn"
+                    disabled={isAssemblingMultiClip || isDecodingAudio}
+                    onClick={() => void handleAssembleMultiClip()}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg cursor-pointer whitespace-nowrap disabled:opacity-50"
+                  >
+                    {isAssemblingMultiClip ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isAssemblingMultiClip
+                        ? aiStepLabel || 'Assembling Takes...'
+                        : 'Assemble Takes & B-Roll'}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {clips.map((clip) => (
+                  <div
+                    key={clip.clipId}
+                    data-testid={`media-pool-clip-${clip.clipId}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0D1418] px-2.5 py-2 min-w-0"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-medium text-[#F1F5F6] truncate">
+                        {clip.fileName}
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-[#7D939E]">
+                        {formatDetailedTime(clip.durationSec)} ·{' '}
+                        {clip.hasSpeech ? 'Speech' : 'Silent / Visual'}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        data-testid={`clip-role-toggle-${clip.clipId}`}
+                        onClick={() => handleToggleClipRole(clip.clipId)}
+                        className={`min-h-[44px] md:min-h-0 md:h-7 px-2 text-[11px] font-mono font-semibold rounded-md border cursor-pointer whitespace-nowrap ${
+                          clip.role === 'broll'
+                            ? 'bg-[#1D150A] border-[#F28C28]/50 text-[#FDE68A]'
+                            : 'bg-[#0F2429] border-[#2BB3C0]/50 text-[#7DE3ED]'
+                        }`}
+                      >
+                        {clip.role === 'broll' ? 'B-Roll' : 'A-Roll'}
+                      </button>
+
+                      {clips.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={`Remove ${clip.fileName}`}
+                          onClick={() => handleRemoveClip(clip.clipId)}
+                          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-7 md:w-7 text-[#94A3B8] hover:text-[#FCA5A5] bg-[#090F13] border border-white/[0.08] rounded-md cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {brollOverlays.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/[0.06]">
+                  <span className="text-[11px] font-mono text-[#94A3B8] mr-1">
+                    B-Roll Cutaways:
+                  </span>
+                  {brollOverlays.map((ov) => {
+                    const bClip = clipsByIdMap.get(ov.clipId);
+                    return (
+                      <button
+                        key={ov.id}
+                        type="button"
+                        data-testid={`broll-overlay-toggle-${ov.id}`}
+                        aria-pressed={ov.enabled}
+                        onClick={() => handleToggleBrollOverlay(ov.id)}
+                        className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-[11px] font-mono rounded-md border cursor-pointer whitespace-nowrap ${
+                          ov.enabled
+                            ? 'bg-[#1C140A] border-[#F28C28]/50 text-[#FDE68A]'
+                            : 'bg-[#090F13] border-white/[0.08] text-[#64748B] line-through'
+                        }`}
+                      >
+                        {formatDetailedTime(ov.timelineStartSec)}–
+                        {formatDetailedTime(ov.timelineEndSec)} ·{' '}
+                        {bClip?.fileName.slice(0, 18) || ov.clipId}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+
+          {relinkNotice && (
+            <div
+              role="status"
+              data-testid="rough-cut-relink-restored"
+              className="rounded-lg border border-[#34D399]/35 bg-[#0A1F18] px-3.5 py-2 text-xs text-[#6EE7B7]"
+            >
+              {relinkNotice}
+            </div>
+          )}
+
           {decodeError && (
             <div
               role="alert"
@@ -950,27 +3003,150 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
             </div>
           )}
 
-          {/* Video Preview Stage + Live Voice Polish */}
+          {/* Video Preview Stage + Live Voice Polish + Safe Zones + Kinetic Captions */}
           <section className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3 sm:p-4 space-y-3">
             <div className="relative flex justify-center bg-[#040709] rounded-lg border border-white/[0.06] overflow-hidden">
-              <video
-                ref={videoRef}
-                src={videoObjectUrl}
-                playsInline
-                preload="metadata"
-                onLoadedMetadata={(e) => {
-                  const vw = e.currentTarget.videoWidth;
-                  const vh = e.currentTarget.videoHeight;
-                  if (vw > 0 && vh > 0) {
-                    setVideoDimensions({ width: vw, height: vh });
-                  }
-                }}
-                onClick={handleTogglePlayPause}
-                className="max-h-[340px] sm:max-h-[400px] w-auto max-w-full object-contain cursor-pointer"
-              />
+              <div className="relative inline-flex justify-center max-w-full overflow-hidden">
+                <video
+                  ref={videoRef}
+                  src={stageVideoSrc}
+                  playsInline
+                  preload="metadata"
+                  onLoadedMetadata={(e) => {
+                    const vw = e.currentTarget.videoWidth;
+                    const vh = e.currentTarget.videoHeight;
+                    if (vw > 0 && vh > 0) {
+                      setVideoDimensions({ width: vw, height: vh });
+                    }
+                  }}
+                  onLoadedData={(e) => {
+                    const pending = pendingClipSeekRef.current;
+                    const curCid = activeVideoClipId || primaryClipId;
+                    if (pending && (!curCid || pending.clipId === curCid)) {
+                      pendingClipSeekRef.current = null;
+                      e.currentTarget.currentTime = pending.srcTimeSec;
+                      setCurrentTimeSec(pending.srcTimeSec);
+                      if (pending.autoPlay) {
+                        void e.currentTarget.play().catch(() => {});
+                      }
+                    }
+                  }}
+                  onClick={handleTogglePlayPause}
+                  style={{
+                    transform: `scale(${activeZoomScale})`,
+                    transformOrigin: '50% 35%',
+                  }}
+                  className="max-h-[340px] sm:max-h-[400px] w-auto max-w-full object-contain cursor-pointer transition-transform duration-100 ease-out"
+                />
+
+                {/* Muted B-Roll Cutaway Overlay Layer (audio continues cleanly underneath) */}
+                <video
+                  ref={brollVideoRef}
+                  data-testid="rough-cut-broll-overlay"
+                  muted
+                  playsInline
+                  preload="auto"
+                  onClick={handleTogglePlayPause}
+                  className={`absolute inset-0 w-full h-full object-contain bg-[#040709] cursor-pointer transition-opacity duration-150 ${
+                    activeBrollMatch && activeBrollClip
+                      ? 'opacity-100 pointer-events-auto'
+                      : 'opacity-0 pointer-events-none'
+                  }`}
+                />
+
+                {activeBrollMatch && activeBrollClip && (
+                  <div className="pointer-events-none absolute top-2 left-2 rounded-md bg-[#070B0E]/85 border border-[#F28C28]/60 px-2 py-0.5 text-[10px] font-mono text-[#FDE68A]">
+                    B-ROLL · {activeBrollClip.fileName}
+                  </div>
+                )}
+
+                {/* IG / TikTok 9:16 Safe-Zone Preview Overlay (pointer-events-none, NEVER exported) */}
+                {safeZoneOverlay && (
+                  <div
+                    data-testid="rough-cut-safe-zones-overlay"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                  >
+                    {/* Top ~14% danger bar */}
+                    <div className="absolute top-0 left-0 right-0 h-[14%] bg-[#EF4444]/18 border-b border-dashed border-[#FCA5A5]/70 flex items-end justify-center pb-1">
+                      <span className="text-[9px] font-mono uppercase tracking-wider text-[#FECACA]">
+                        Top UI · 14%
+                      </span>
+                    </div>
+                    {/* Right ~18% IG/TikTok icon column */}
+                    <div className="absolute top-[14%] right-0 bottom-[26%] w-[18%] bg-[#F59E0B]/16 border-l border-dashed border-[#FDE68A]/70 flex items-center justify-center">
+                      <span className="text-[9px] font-mono uppercase tracking-wider text-[#FDE68A] [writing-mode:vertical-rl]">
+                        Icons · 18%
+                      </span>
+                    </div>
+                    {/* Bottom ~26% caption / handle bar */}
+                    <div className="absolute bottom-0 left-0 right-0 h-[26%] bg-[#EF4444]/18 border-t border-dashed border-[#FCA5A5]/70 flex items-start justify-center pt-1">
+                      <span className="text-[9px] font-mono uppercase tracking-wider text-[#FECACA]">
+                        Handle &amp; Caption Bar · 26%
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Live Creator DNA Kinetic Captions inside Safe Zone */}
+                {captionsEnabled && activePreviewCue && (
+                  <div
+                    data-testid="rough-cut-live-caption"
+                    aria-live="off"
+                    className={`pointer-events-none absolute left-1.5 right-[19%] flex justify-center px-1 ${
+                      captionPlacement === 'center'
+                        ? 'top-1/2 -translate-y-1/2'
+                        : 'bottom-[28%]'
+                    }`}
+                    style={{ fontFamily: dnaTheme.fontFamily }}
+                  >
+                    <div
+                      className={`text-center leading-tight px-2.5 py-1.5 rounded-lg max-w-full break-words ${
+                        captionStylePreset === 'high_contrast_pill'
+                          ? 'bg-[#070B0E]/90 border border-white/15 font-extrabold text-xs sm:text-base shadow-lg'
+                          : captionStylePreset === 'minimal_cinema'
+                            ? 'bg-[#070B0E]/65 font-semibold text-[11px] sm:text-sm tracking-wide'
+                            : 'font-extrabold text-xs sm:text-base drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]'
+                      }`}
+                    >
+                      {activePreviewCue.cue.text
+                        .trim()
+                        .split(/\s+/)
+                        .map((word, wi) => {
+                          const isCurrent = wi === activePreviewCue.activeWordIndex;
+                          if (captionStylePreset === 'high_contrast_pill' && isCurrent) {
+                            return (
+                              <span
+                                key={wi}
+                                className="inline-block px-1.5 py-0.5 mx-0.5 rounded text-[#070B0E]"
+                                style={{ backgroundColor: dnaTheme.accentHex }}
+                              >
+                                {word}
+                              </span>
+                            );
+                          }
+                          return (
+                            <span
+                              key={wi}
+                              className="mx-0.5"
+                              style={{
+                                color:
+                                  captionStylePreset === 'dna_clean' && isCurrent
+                                    ? dnaTheme.accentHex
+                                    : '#FFFFFF',
+                              }}
+                            >
+                              {word}
+                            </span>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Playback + Skip-Cut Toggle + Voice Polish Preset Bar */}
+            {/* Playback + Skip-Cut + Safe Zones + Auto Punch-In + Voice Polish Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -994,7 +3170,15 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                 </button>
 
                 <span className="font-mono text-xs tabular-nums text-[#CBD5E1] px-1">
-                  {formatDetailedTime(currentTimeSec)} / {formatDetailedTime(durationSec)}
+                  {formatDetailedTime(
+                    isMultiClipTimeline ? editedPlayheadSec : currentTimeSec
+                  )}{' '}
+                  /{' '}
+                  {formatDetailedTime(
+                    isMultiClipTimeline && sequenceLayout.totalEditedSec > 0
+                      ? sequenceLayout.totalEditedSec
+                      : durationSec
+                  )}
                 </span>
 
                 <button
@@ -1011,6 +3195,63 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                   <Scissors className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Preview Cuts: {previewCutsEnabled ? 'ON' : 'Raw'}</span>
                 </button>
+
+                <button
+                  type="button"
+                  data-testid="rough-cut-safe-zones-toggle"
+                  aria-pressed={safeZoneOverlay}
+                  onClick={() => setSafeZoneOverlay((prev) => !prev)}
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                    safeZoneOverlay
+                      ? 'bg-[#1C140A] text-[#FDE68A] border-[#F28C28]/55'
+                      : 'bg-[#0D1418] text-[#94A3B8] border-white/[0.1]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Safe Zones</span>
+                </button>
+
+                {/* Auto Punch-In Zoom Toggle + 108% / 112% / 116% Scale */}
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1">
+                  <button
+                    type="button"
+                    data-testid="rough-cut-punch-in-toggle"
+                    aria-pressed={autoPunchIn.enabled}
+                    onClick={() =>
+                      setAutoPunchIn((prev) => ({ ...prev, enabled: !prev.enabled }))
+                    }
+                    className={`inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                      autoPunchIn.enabled
+                        ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
+                        : 'text-[#94A3B8] hover:text-[#F1F5F6] font-medium'
+                    }`}
+                  >
+                    <Focus className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>Punch-In</span>
+                  </button>
+                  {autoPunchIn.enabled &&
+                    PUNCH_IN_SCALE_OPTIONS.map((pctOpt) => {
+                      const active = autoPunchIn.scalePct === pctOpt;
+                      return (
+                        <button
+                          key={pctOpt}
+                          type="button"
+                          data-testid={`punch-in-scale-${pctOpt}`}
+                          aria-pressed={active}
+                          onClick={() =>
+                            setAutoPunchIn((prev) => ({ ...prev, scalePct: pctOpt }))
+                          }
+                          className={`min-h-[44px] md:min-h-0 md:h-7 px-2 text-xs md:text-[11px] font-mono tabular-nums rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                            active
+                              ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
+                              : 'text-[#94A3B8] hover:text-[#F1F5F6]'
+                          }`}
+                        >
+                          {pctOpt}%
+                        </button>
+                      );
+                    })}
+                </div>
               </div>
 
               {/* 3-Preset WebAudio Voice Polish Selector */}
@@ -1047,13 +3288,27 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
             </div>
           </section>
 
-          {/* Interactive Waveform Timeline + Auto-Cut Controls */}
+          {/* Interactive Waveform Timeline + Retention Heatmap + Auto-Cut Controls */}
           <section className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="space-y-0.5 min-w-0">
-                <h4 className="text-xs font-mono uppercase tracking-wider text-[#F28C28]">
-                  Waveform &amp; Smart Cuts
-                </h4>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="text-xs font-mono uppercase tracking-wider text-[#F28C28]">
+                    Waveform &amp; Retention Heatmap
+                  </h4>
+                  <span
+                    data-testid="rough-cut-retention-badge"
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border ${
+                      retentionAnalysis.retentionScore >= 80
+                        ? 'bg-[#0B2219] border-[#34D399]/45 text-[#6EE7B7]'
+                        : retentionAnalysis.retentionScore >= 55
+                          ? 'bg-[#211708] border-[#F59E0B]/45 text-[#FDE68A]'
+                          : 'bg-[#240F12] border-[#EF4444]/45 text-[#FCA5A5]'
+                    }`}
+                  >
+                    {retentionAnalysis.retentionScore}/100 · {retentionAnalysis.grade}
+                  </span>
+                </div>
                 <p className="text-xs text-[#8CA0AB]">
                   Teal = kept speech · Red = cut dead air · Amber = cut retake/filler
                 </p>
@@ -1087,16 +3342,133 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                   <SlidersHorizontal className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
                   <span>Tune Silences</span>
                 </button>
+
+                <button
+                  type="button"
+                  data-testid="rough-cut-mobile-captions-btn"
+                  onClick={() => setMobileCaptionsSheetOpen(true)}
+                  className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
+                >
+                  <Subtitles className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                  <span>Captions ({editedCaptionCues.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="rough-cut-mobile-music-btn"
+                  onClick={() => setMobileMusicSheetOpen(true)}
+                  className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
+                >
+                  <Music2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                  <span>{musicTrack ? 'Music ON' : 'Music / SFX'}</span>
+                </button>
               </div>
             </div>
 
             {isDecodingAudio ? (
               <div className="h-24 rounded-lg bg-[#0D1418] border border-white/[0.06] flex items-center justify-center gap-2 text-xs text-[#94A3B8]">
                 <Loader2 className="w-4 h-4 animate-spin text-[#2BB3C0]" aria-hidden="true" />
-                <span>Analyzing local waveform &amp; silence pauses...</span>
+                <span>
+                  {clipDecodeProgress
+                    ? `Analyzing clip ${clipDecodeProgress.index} of ${clipDecodeProgress.total}: ${clipDecodeProgress.fileName}`
+                    : 'Streaming 4K audio track & analyzing waveform...'}
+                </span>
               </div>
             ) : (
               <>
+                {/* Swipe-Risk & Retention Heatmap Strip directly above Waveform SVG */}
+                {retentionAnalysis.heatmapBuckets.length > 0 && (
+                  <div className="space-y-2">
+                    <div
+                      data-testid="rough-cut-retention-heatmap"
+                      className="relative w-full h-2.5 rounded-full bg-[#060A0D] border border-white/[0.08] overflow-visible flex"
+                    >
+                      {retentionAnalysis.heatmapBuckets.map((bucket) => {
+                        const bgClass =
+                          bucket.color === 'red'
+                            ? 'bg-[#EF4444]'
+                            : bucket.color === 'amber'
+                              ? 'bg-[#F59E0B]'
+                              : 'bg-[#34D399]/80';
+                        return (
+                          <button
+                            key={bucket.index}
+                            type="button"
+                            title={bucket.label}
+                            onClick={() => handleSeekToEditedTime(bucket.startSec, false)}
+                            className={`flex-1 h-full first:rounded-l-full last:rounded-r-full transition-opacity hover:opacity-100 opacity-90 cursor-pointer ${bgClass}`}
+                            aria-label={bucket.label}
+                          />
+                        );
+                      })}
+
+                      {/* Tappable Warning Pins */}
+                      {retentionAnalysis.warnings.map((w) => {
+                        const leftPct = Math.max(
+                          2,
+                          Math.min(
+                            98,
+                            (w.timelineSec / Math.max(0.1, retentionAnalysis.editedDurationSec)) * 100
+                          )
+                        );
+                        return (
+                          <button
+                            key={w.id}
+                            type="button"
+                            data-testid={`retention-pin-${w.id}`}
+                            aria-label={`Jump to warning: ${w.title}`}
+                            title={w.title}
+                            onClick={() => {
+                              handleSeekToEditedTime(w.timelineSec, false);
+                              setSelectedWarningId((prev) => (prev === w.id ? null : w.id));
+                            }}
+                            style={{ left: `${leftPct}%` }}
+                            className={`absolute -top-1.5 -translate-x-1/2 w-5 h-5 rounded-full border-2 border-[#060A0D] flex items-center justify-center shadow cursor-pointer ${
+                              w.severity === 'red'
+                                ? 'bg-[#EF4444] text-white'
+                                : 'bg-[#F59E0B] text-[#070B0E]'
+                            }`}
+                          >
+                            <span className="text-[9px] font-bold">!</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Quick Tappable Alert Chips for Zero-Friction Mobile & Desktop Access */}
+                    {retentionAnalysis.warnings.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {retentionAnalysis.warnings.map((w) => {
+                          const isSelected = selectedWarning?.id === w.id;
+                          return (
+                            <button
+                              key={w.id}
+                              type="button"
+                              data-testid={`retention-chip-${w.id}`}
+                              onClick={() => {
+                                handleSeekToEditedTime(w.timelineSec, false);
+                                setSelectedWarningId(w.id);
+                              }}
+                              className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-[11px] font-mono rounded-md border cursor-pointer whitespace-nowrap ${
+                                isSelected
+                                  ? 'bg-[#251315] border-[#EF4444] text-[#FEE2E2]'
+                                  : w.severity === 'red'
+                                    ? 'bg-[#1D1012] border-[#EF4444]/40 text-[#FCA5A5]'
+                                    : 'bg-[#1B1408] border-[#F59E0B]/40 text-[#FDE68A]'
+                              }`}
+                            >
+                              <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              <span>
+                                {w.timeLabel} · {w.fixLabel || w.title}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* SVG Waveform with color-coded cut zones & playhead */}
                 <div className="relative rounded-lg bg-[#060A0D] border border-white/[0.08] p-2 overflow-hidden">
                   <svg
@@ -1109,8 +3481,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                     role="img"
                     aria-label="Audio waveform with cut zones and playhead"
                   >
-                    {/* Background segment bands */}
-                    {durationSec > 0 &&
+                    {!isMultiClipTimeline &&
+                      durationSec > 0 &&
                       segments.map((seg) => {
                         const x = (seg.startSec / durationSec) * 1000;
                         const w = Math.max(1.5, ((seg.endSec - seg.startSec) / durationSec) * 1000);
@@ -1133,16 +3505,41 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                         );
                       })}
 
-                    {/* Peak bars colored by segment state */}
-                    {waveformPeaks.map((peak, idx) => {
-                      const barWidth = 1000 / Math.max(1, waveformPeaks.length);
+                    {isMultiClipTimeline &&
+                      sequenceLayout.totalEditedSec > 0 &&
+                      sequenceLayout.slots.map((slot, sIdx) => {
+                        const x = (slot.timelineStartSec / sequenceLayout.totalEditedSec) * 1000;
+                        const w = Math.max(
+                          1.5,
+                          ((slot.timelineEndSec - slot.timelineStartSec) /
+                            sequenceLayout.totalEditedSec) *
+                            1000
+                        );
+                        return (
+                          <rect
+                            key={slot.segment.id}
+                            x={x}
+                            y={0}
+                            width={w}
+                            height={100}
+                            fill={
+                              sIdx % 2 === 0
+                                ? 'rgba(43, 179, 192, 0.12)'
+                                : 'rgba(242, 140, 40, 0.11)'
+                            }
+                          />
+                        );
+                      })}
+
+                    {displayWaveformPeaks.map((peak, idx) => {
+                      const barWidth = 1000 / Math.max(1, displayWaveformPeaks.length);
                       const barSec =
-                        durationSec > 0
-                          ? ((idx + 0.5) / waveformPeaks.length) * durationSec
+                        activeTimelineDurationSec > 0
+                          ? ((idx + 0.5) / displayWaveformPeaks.length) * activeTimelineDurationSec
                           : 0;
-                      const seg = segments.find(
-                        (s) => barSec >= s.startSec && barSec <= s.endSec
-                      );
+                      const seg = !isMultiClipTimeline
+                        ? segments.find((s) => barSec >= s.startSec && barSec <= s.endSec)
+                        : undefined;
                       const h = Math.max(6, peak * 84);
                       const y = (100 - h) / 2;
                       let color = '#2BB3C0';
@@ -1167,7 +3564,6 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                     })}
                   </svg>
 
-                  {/* Vertical Playhead */}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[#EF4444]"
@@ -1175,7 +3571,46 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                   />
                 </div>
 
-                {/* Clickable Segment Strip for Direct Timeline Toggling */}
+                {/* Inline Retention Warning Fix Card */}
+                {selectedWarning && (
+                  <div
+                    data-testid="rough-cut-retention-fix-card"
+                    className="rounded-lg border border-[#F59E0B]/45 bg-[#161209] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-[#FDE68A]">
+                        <AlertTriangle className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+                        <span>
+                          {selectedWarning.timeLabel} · {selectedWarning.title}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#CBD5E1]">{selectedWarning.detail}</p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {selectedWarning.fixActionId && (
+                        <button
+                          type="button"
+                          data-testid="rough-cut-apply-fix-btn"
+                          onClick={() => handleApplyRetentionFix(selectedWarning)}
+                          className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg cursor-pointer whitespace-nowrap"
+                        >
+                          {selectedWarning.fixLabel || 'Apply Fix'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        aria-label="Dismiss retention tip"
+                        onClick={() => setSelectedWarningId(null)}
+                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:w-8 text-[#94A3B8] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] rounded-lg cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Clickable Segment Strip */}
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
@@ -1320,7 +3755,55 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
             )}
           </section>
 
-          {/* Interactive Beat-Aligned Transcript (Descript-Style) */}
+          {/* Desktop Music / SFX Auto-Ducking Panel */}
+          <section
+            data-testid="rough-cut-music-panel"
+            className="hidden md:block rounded-xl border border-white/[0.08] bg-[#090F13] p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <h4 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
+                  Music / SFX &amp; Auto-Ducking Lane
+                </h4>
+                <p className="text-xs text-[#8CA0AB]">
+                  {musicTrack
+                    ? `Active: ${musicTrack.title} · Auto-duck ${musicTrack.duckingEnabled ? `${musicTrack.duckedVolumeDb} dB` : 'OFF'}`
+                    : 'Add background music or SFX from Sounds Library — automatically dips under your voice.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="rough-cut-music-expand-btn"
+                onClick={() => setMusicPanelExpanded((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <Music2 className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
+                <span>{musicPanelExpanded ? 'Hide Music Picker' : musicTrack ? 'Adjust / Swap Music' : 'Browse Sounds & SFX'}</span>
+              </button>
+            </div>
+            {(musicPanelExpanded || Boolean(musicTrack)) && renderMusicBody()}
+          </section>
+
+          {/* Creator DNA Auto-Captions Inline Panel (visible across desktop & tablet cleanly) */}
+          <section
+            data-testid="rough-cut-captions-panel"
+            className="hidden md:block rounded-xl border border-white/[0.08] bg-[#090F13] p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <h4 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
+                  Creator DNA Auto-Captions ({editedCaptionCues.length})
+                </h4>
+                <p className="text-xs text-[#8CA0AB]">
+                  Styled from your Visual Kit font &amp; brand accent. Automatically synced to
+                  kept cuts.
+                </p>
+              </div>
+            </div>
+            {renderCaptionsBody()}
+          </section>
+
+          {/* Interactive Beat-Aligned Transcript */}
           <section className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
@@ -1343,8 +3826,12 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                   const matchedBeat = seg.matchedBeatIndex
                     ? scriptBeats.find((b) => b.index === seg.matchedBeatIndex)
                     : undefined;
+                  const segClip = seg.clipId ? clipsByIdMap.get(seg.clipId) : undefined;
                   const isActivePlayhead =
-                    currentTimeSec >= seg.startSec && currentTimeSec < seg.endSec;
+                    (!seg.clipId || seg.clipId === (activeVideoClipId || primaryClipId)) &&
+                    currentTimeSec >= seg.startSec &&
+                    currentTimeSec < seg.endSec;
+                  const segScale = punchInMap[seg.id] ?? 1.0;
 
                   let kindLabel = 'Speech';
                   if (seg.kind === 'retake') kindLabel = 'Retake';
@@ -1368,6 +3855,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono tabular-nums">
                           <span className="text-[#94A3B8]">
                             {formatDetailedTime(seg.startSec)} – {formatDetailedTime(seg.endSec)}
+                            {clips.length > 1 && segClip ? ` · ${segClip.fileName.slice(0, 14)}` : ''}
                           </span>
                           <span
                             className={`font-semibold ${
@@ -1379,6 +3867,9 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                             }`}
                           >
                             {kindLabel} · {seg.enabled ? 'KEPT' : 'CUT'}
+                            {seg.enabled && autoPunchIn.enabled && segScale > 1.01
+                              ? ` · ${Math.round(segScale * 100)}%`
+                              : ''}
                           </span>
                         </div>
 
@@ -1416,7 +3907,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
                         <button
                           type="button"
                           aria-label={`Jump playhead to ${formatDetailedTime(seg.startSec)}`}
-                          onClick={() => handleSeekAndPlay(seg.startSec, true)}
+                          onClick={() => handleSeekAndPlay(seg.startSec, true, seg.clipId)}
                           className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:px-2.5 text-xs text-[#CBD5E1] bg-[#090F13] border border-white/[0.1] hover:border-[#2BB3C0] rounded-md cursor-pointer"
                         >
                           <Play className="w-3 h-3" aria-hidden="true" />
@@ -1428,11 +3919,10 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
               </div>
             )}
           </section>
-
         </div>
       )}
 
-      {/* Export Studio Panel (Browser GPU MP4/WebM + -14 LUFS Audio Master + .FCPXML) */}
+      {/* Export Studio Panel */}
       {(() => {
         const hasLoadedVideo = Boolean(videoFile && videoObjectUrl);
         const hasKeptSegments = timelineStats.keptRanges.length > 0;
@@ -1675,7 +4165,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
               </div>
             )}
 
-            {/* Primary GPU CTA + Pro NLE Secondary Actions */}
+            {/* Primary GPU CTA + Pro NLE Secondary Actions + Export .SRT */}
             <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 pt-0.5">
               <button
                 type="button"
@@ -1718,6 +4208,22 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
 
               <button
                 type="button"
+                data-testid="rough-cut-export-srt-btn"
+                disabled={editedCaptionCues.length === 0}
+                onClick={handleExportSrt}
+                title={
+                  editedCaptionCues.length === 0
+                    ? 'Generate or align captions above to unlock .SRT download'
+                    : 'Download SubRip .SRT captions synced to your kept cuts'
+                }
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-10 px-3.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+              >
+                <Subtitles className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
+                <span>Export .SRT</span>
+              </button>
+
+              <button
+                type="button"
                 data-testid="rough-cut-export-wav-btn"
                 disabled={secondaryDisabled || !decodedAudioBuffer || isExportingWav || isExportingVideo}
                 onClick={() => void handleExportMasteredWav()}
@@ -1754,8 +4260,8 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
 
             {!hasLoadedVideo && (
               <p className="text-[11px] text-[#7D939E]">
-                Load a local raw video above to unlock 100% in-browser GPU MP4, Mastered .WAV, and
-                .FCPXML exports.
+                Load a local raw video above to unlock 100% in-browser GPU MP4, Mastered .WAV,
+                .FCPXML, and .SRT exports.
               </p>
             )}
           </section>
@@ -1763,25 +4269,73 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({ scri
       })()}
 
       {/* Mobile Sheet for Silence Tuning Sliders (<768px) */}
-      <MobileSheet
-        open={mobileTuneSheetOpen}
-        onClose={() => setMobileTuneSheetOpen(false)}
-        overlayId="rough-cut-tune-sheet"
-        testId="rough-cut-tune-sheet"
-        title="Tune Silence & Breath Padding"
-        heightMode="auto"
-      >
-        <div className="p-4 space-y-4">
-          {renderTuneSliders()}
-          <button
-            type="button"
-            onClick={() => setMobileTuneSheetOpen(false)}
-            className="w-full min-h-[44px] text-xs font-semibold text-[#070B0E] bg-[#F28C28] rounded-lg cursor-pointer"
-          >
-            Done
-          </button>
-        </div>
-      </MobileSheet>
+      {mobileTuneSheetOpen && (
+        <MobileSheet
+          open={mobileTuneSheetOpen}
+          onClose={() => setMobileTuneSheetOpen(false)}
+          overlayId="rough-cut-tune-sheet"
+          testId="rough-cut-tune-sheet"
+          title="Tune Silence & Breath Padding"
+          heightMode="auto"
+        >
+          <div className="p-4 space-y-4">
+            {renderTuneSliders()}
+            <button
+              type="button"
+              onClick={() => setMobileTuneSheetOpen(false)}
+              className="w-full min-h-[44px] text-xs font-semibold text-[#070B0E] bg-[#F28C28] rounded-lg cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </MobileSheet>
+      )}
+
+      {/* Mobile Sheet for Music / SFX & Auto-Ducking (<768px) */}
+      {mobileMusicSheetOpen && (
+        <MobileSheet
+          open={mobileMusicSheetOpen}
+          onClose={() => setMobileMusicSheetOpen(false)}
+          overlayId="rough-cut-music-sheet"
+          testId="rough-cut-music-sheet"
+          title="Music / SFX & Auto-Ducking"
+          heightMode="auto"
+        >
+          <div className="p-4 space-y-4">
+            {renderMusicBody()}
+            <button
+              type="button"
+              onClick={() => setMobileMusicSheetOpen(false)}
+              className="w-full min-h-[44px] text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] rounded-lg cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </MobileSheet>
+      )}
+
+      {/* Mobile Sheet for Creator DNA Auto-Captions (<768px) */}
+      {mobileCaptionsSheetOpen && (
+        <MobileSheet
+          open={mobileCaptionsSheetOpen}
+          onClose={() => setMobileCaptionsSheetOpen(false)}
+          overlayId="rough-cut-captions-sheet"
+          testId="rough-cut-captions-sheet"
+          title="Creator DNA Auto-Captions"
+          heightMode="auto"
+        >
+          <div className="p-4 space-y-4">
+            {renderCaptionsBody()}
+            <button
+              type="button"
+              onClick={() => setMobileCaptionsSheetOpen(false)}
+              className="w-full min-h-[44px] text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] rounded-lg cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </MobileSheet>
+      )}
     </div>
   );
 };

@@ -13,16 +13,21 @@ import type {
   EndingStyleKey,
   FootageRealityKey,
   HookSelectionMode,
+  InitialAiBeatSnapshot,
   ScriptBriefMode,
   ScriptCreativeBrief,
+  ScriptQualityAudit,
   SelectedHookBankItem,
   StoryAngleKey,
+  StructureContract,
+  StructureContractSlot,
 } from '../types/scriptBrief.ts';
 import {
   toPromptBlueprintStructure,
   type BlueprintGoalCategory,
   type ProvenScriptBlueprint,
 } from '../data/provenScriptBlueprints.ts';
+import { compileProvenBlueprintContract } from './provenStructureContract.ts';
 
 export const BRIEF_DURATION_OPTIONS: readonly BriefDurationSec[] = [20, 35, 45, 60, 90];
 export const DEFAULT_DELIVERY_PRESETS: readonly string[] = [
@@ -587,6 +592,8 @@ export interface BriefInitialFormState {
   blueprintId?: string;
   blueprintName?: string;
   blueprintStructure?: BlueprintPromptStructure | null;
+  structureContract?: StructureContract | null;
+  structureArchetype?: string;
   preloadedIdeaSparks?: string[];
   preloadedHookSparks?: string[];
   whyItFitsYourDna?: string | null;
@@ -631,6 +638,8 @@ export function resolveInitialBriefState(params: {
     blueprintId?: string;
     blueprintName?: string;
     blueprintStructure?: BlueprintPromptStructure | null;
+    structureContract?: StructureContract | null;
+    structureArchetype?: string;
     preloadedIdeaSparks?: string[];
     preloadedHookSparks?: string[];
     whyItFitsYourDna?: string | null;
@@ -727,6 +736,12 @@ export function resolveInitialBriefState(params: {
         ? params.initialBrief.blueprintName.trim()
         : undefined,
     blueprintStructure: params.initialBrief?.blueprintStructure ?? null,
+    structureContract: params.initialBrief?.structureContract ?? null,
+    structureArchetype:
+      typeof params.initialBrief?.structureArchetype === 'string' &&
+      params.initialBrief.structureArchetype.trim()
+        ? params.initialBrief.structureArchetype.trim()
+        : params.initialBrief?.structureContract?.structureArchetype,
     preloadedIdeaSparks: Array.isArray(params.initialBrief?.preloadedIdeaSparks)
       ? params.initialBrief.preloadedIdeaSparks
           .map((s) => String(s || '').trim())
@@ -847,10 +862,49 @@ function formatMissingFieldsList(fields: ReadonlyArray<string>): string {
 }
 
 /**
+ * Zero-Duplicate-Questions Guard:
+ * Whenever an active StructureContract governs the brief, Tab 3 MUST NOT render
+ * the legacy "Reference Beat Context" (dynamicQuestions) section because Tab 2
+ * already renders the structure's deduplicated dynamic slots.
+ */
+export function shouldShowLegacyReferenceBeatContext(
+  structureContract: StructureContract | null | undefined,
+  dynamicQuestions: ReadonlyArray<BriefDynamicQuestion>
+): boolean {
+  if (structureContract && Array.isArray(structureContract.requiredSlots) && structureContract.requiredSlots.length > 0) {
+    return false;
+  }
+  return Array.isArray(dynamicQuestions) && dynamicQuestions.length > 0;
+}
+
+export function readSlotAnswerFromState(
+  slot: Pick<StructureContractSlot, 'slotId' | 'isHookSlot'>,
+  answers: Record<string, string>,
+  dynamicAnswers?: Record<string, string>
+): string {
+  const prefixedKey = `slot_${slot.slotId}`;
+  const candidates = [
+    dynamicAnswers?.[prefixedKey],
+    dynamicAnswers?.[slot.slotId],
+    answers?.[prefixedKey],
+    answers?.[slot.slotId],
+    slot.isHookSlot ? answers?.hook_angle : undefined,
+  ];
+  for (const val of candidates) {
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
+/**
  * Single source of truth for required-field gating on "Generate My Script ->".
- * - Tab 1 (1. Idea & Setup) REQUIRED: Idea, Target Length, Delivery Format, Video Goal.
- * - Tab 2 (2. Hook & Story Engine) REQUIRED: Opening Hook + Active Story Angle answer.
- * - Tab 3 (3. Polish & Footage) OPTIONAL: never blocks script generation.
+ * - Tab 1 (1. Idea & Setup / Idea & Premise) REQUIRED: Idea, Target Length, Delivery Format, Video Goal.
+ * - Tab 2:
+ *     - When StructureContract active: REQUIRED slots inside `structureContract.requiredSlots`.
+ *     - Otherwise (blank scratch): Opening Hook + Active Story Angle answer.
+ * - Tab 3 (Polish & Beat Map / Polish & Footage) OPTIONAL: never blocks script generation.
  */
 export function evaluateBriefGenerationReadiness(params: {
   answers: Record<string, string>;
@@ -858,6 +912,8 @@ export function evaluateBriefGenerationReadiness(params: {
   shootStyle?: string | null;
   storyAngleKey?: StoryAngleKey | null;
   storyAngleAnswer?: string | null;
+  structureContract?: StructureContract | null;
+  dynamicAnswers?: Record<string, string>;
   isGenerating?: boolean;
 }): BriefGenerationReadiness {
   const hasIdea = String(params.answers.subject || '').trim().length > 0;
@@ -872,6 +928,60 @@ export function evaluateBriefGenerationReadiness(params: {
   const hasDeliveryFormat = String(rawDelivery || '').trim().length > 0;
   const hasVideoGoal = String(params.answers.video_goal || '').trim().length > 0;
 
+  const isIdeaStepComplete = hasIdea && hasTargetLength && hasDeliveryFormat && hasVideoGoal;
+
+  const contractSlots = params.structureContract?.requiredSlots ?? [];
+  if (contractSlots.length > 0) {
+    const requiredOnly = contractSlots.filter((s) => s.required !== false);
+    const activeRequired = requiredOnly.length > 0 ? requiredOnly : [contractSlots[0]];
+    const missingSlotLabels: string[] = [];
+    let filledCount = 0;
+
+    for (const slot of activeRequired) {
+      const val = readSlotAnswerFromState(slot, params.answers, params.dynamicAnswers);
+      if (val.length > 0) {
+        filledCount += 1;
+      } else {
+        missingSlotLabels.push(slot.label);
+      }
+    }
+
+    const hookSlot = contractSlots.find((s) => s.isHookSlot) ?? contractSlots[0];
+    const hasOpeningHook = hookSlot
+      ? readSlotAnswerFromState(hookSlot, params.answers, params.dynamicAnswers).length > 0
+      : false;
+    const isHookAndProofStepComplete = missingSlotLabels.length === 0;
+    const canGenerateScript =
+      isIdeaStepComplete && isHookAndProofStepComplete && !Boolean(params.isGenerating);
+
+    const missingFields: string[] = [];
+    if (!hasIdea) missingFields.push('Idea');
+    if (!hasTargetLength) missingFields.push('Target Length');
+    if (!hasDeliveryFormat) missingFields.push('Delivery Format');
+    if (!hasVideoGoal) missingFields.push('Video Goal');
+    missingFields.push(...missingSlotLabels);
+
+    const missingHint =
+      missingFields.length > 0
+        ? `Complete ${formatMissingFieldsList(missingFields)} to generate`
+        : '';
+
+    return {
+      hasIdea,
+      hasTargetLength,
+      hasDeliveryFormat,
+      hasVideoGoal,
+      hasOpeningHook,
+      hasVisualProof: isHookAndProofStepComplete,
+      isIdeaStepComplete,
+      isHookAndProofStepComplete,
+      hookProofFilledCount: filledCount,
+      canGenerateScript,
+      missingFields,
+      missingHint,
+    };
+  }
+
   const hasOpeningHook = String(params.answers.hook_angle || '').trim().length > 0;
   const rawAngleAnswer =
     params.storyAngleAnswer !== undefined && params.storyAngleAnswer !== null
@@ -879,7 +989,6 @@ export function evaluateBriefGenerationReadiness(params: {
       : (params.answers.personal_proof ?? '');
   const hasVisualProof = String(rawAngleAnswer || '').trim().length > 0;
 
-  const isIdeaStepComplete = hasIdea && hasTargetLength && hasDeliveryFormat && hasVideoGoal;
   const hookProofFilledCount = (hasOpeningHook ? 1 : 0) + (hasVisualProof ? 1 : 0);
   const isHookAndProofStepComplete = hasOpeningHook && hasVisualProof;
   const canGenerateScript =
@@ -922,6 +1031,7 @@ export interface BriefTabStatusSummary {
   ideaReady: boolean;
   hookProofReady: boolean;
   hookProofFilledCount: number;
+  hookProofTotalCount: number;
   beatDetailsTotal: number;
   beatDetailsFilledCount: number;
   polishFilledCount: number;
@@ -931,6 +1041,7 @@ export function computeBriefTabStatus(params: {
   answers: Record<string, string>;
   dynamicQuestions: ReadonlyArray<BriefDynamicQuestion>;
   dynamicAnswers: Record<string, string>;
+  structureContract?: StructureContract | null;
   targetDurationSec?: BriefDurationSec | number | null;
   shootStyle?: string | null;
   storyAngleKey?: StoryAngleKey | null;
@@ -948,12 +1059,31 @@ export function computeBriefTabStatus(params: {
       params.shootStyle !== undefined ? params.shootStyle : 'Talking Head + B-Roll',
     storyAngleKey: params.storyAngleKey,
     storyAngleAnswer: params.storyAngleAnswer,
+    structureContract: params.structureContract,
+    dynamicAnswers: params.dynamicAnswers,
   });
-  const beatDetailsTotal = params.dynamicQuestions.length;
+
+  const contractSlots = params.structureContract?.requiredSlots ?? [];
+  const requiredContractSlots =
+    contractSlots.length > 0
+      ? contractSlots.filter((s) => s.required !== false)
+      : [];
+  const hookProofTotalCount =
+    contractSlots.length > 0
+      ? Math.max(1, requiredContractSlots.length || contractSlots.length)
+      : 2;
+
+  const showLegacyDynamic = shouldShowLegacyReferenceBeatContext(
+    params.structureContract,
+    params.dynamicQuestions
+  );
+  const beatDetailsTotal = showLegacyDynamic ? params.dynamicQuestions.length : 0;
   let beatDetailsFilledCount = 0;
-  for (const dq of params.dynamicQuestions) {
-    if (String(params.dynamicAnswers[dq.id] || '').trim().length > 0) {
-      beatDetailsFilledCount += 1;
+  if (showLegacyDynamic) {
+    for (const dq of params.dynamicQuestions) {
+      if (String(params.dynamicAnswers[dq.id] || '').trim().length > 0) {
+        beatDetailsFilledCount += 1;
+      }
     }
   }
   const polishFilledCount =
@@ -966,6 +1096,7 @@ export function computeBriefTabStatus(params: {
     ideaReady: readiness.isIdeaStepComplete,
     hookProofReady: readiness.isHookAndProofStepComplete,
     hookProofFilledCount: readiness.hookProofFilledCount,
+    hookProofTotalCount,
     beatDetailsTotal,
     beatDetailsFilledCount,
     polishFilledCount,
@@ -1135,6 +1266,22 @@ export function normalizeGeneratedScriptForStudio(
     source: 'generated',
     productionStage: existing?.productionStage || 'scripted',
     creativeBrief,
+    structureArchetype:
+      (typeof rec.structureArchetype === 'string' && rec.structureArchetype.trim()) ||
+      creativeBrief?.structureArchetype ||
+      creativeBrief?.structureContract?.structureArchetype ||
+      existing?.structureArchetype,
+    structureContract:
+      rec.structureContract && typeof rec.structureContract === 'object'
+        ? (rec.structureContract as StructureContract)
+        : creativeBrief?.structureContract ?? existing?.structureContract ?? undefined,
+    qualityAudit:
+      rec.qualityAudit && typeof rec.qualityAudit === 'object'
+        ? (rec.qualityAudit as ScriptQualityAudit)
+        : existing?.qualityAudit ?? undefined,
+    initialAiBeatsSnapshot: Array.isArray(rec.initialAiBeatsSnapshot)
+      ? (rec.initialAiBeatsSnapshot as InitialAiBeatSnapshot[])
+      : existing?.initialAiBeatsSnapshot,
     createdAt: existing?.createdAt || (typeof rec.createdAt === 'string' ? rec.createdAt : nowIso),
     updatedAt: nowIso,
   };
@@ -1153,9 +1300,10 @@ export function buildInitialBriefFromProvenBlueprint(params: {
 }): ScriptCreativeBrief {
   const { blueprint, dnaPreview } = params;
   const blueprintStructure = toPromptBlueprintStructure(blueprint);
+  const structureContract = compileProvenBlueprintContract(blueprint);
   const videoGoalPreset = BLUEPRINT_GOAL_PRESET_MAP[blueprint.goalCategory] || blueprint.videoGoal;
 
-  // Populate Tab 3 dynamic beat questions directly from the blueprint beats' adaptQuestion & adaptPlaceholder prompts (top 3 high-leverage beats)
+  // Populate lightweight beat metadata (hidden from Tab 3 whenever structureContract is active)
   const prioritizedBeats =
     blueprint.beats.length >= 4
       ? [blueprint.beats[0], blueprint.beats[2], blueprint.beats[blueprint.beats.length - 1]]
@@ -1186,6 +1334,8 @@ export function buildInitialBriefFromProvenBlueprint(params: {
     blueprintId: blueprint.id,
     blueprintName: blueprint.name,
     blueprintStructure,
+    structureContract,
+    structureArchetype: structureContract.structureArchetype,
     ...(preloadedIdeaSparks && preloadedIdeaSparks.length > 0 ? { preloadedIdeaSparks } : {}),
     ...(preloadedHookSparks && preloadedHookSparks.length > 0 ? { preloadedHookSparks } : {}),
     ...(dnaPreview?.whyItFitsYourDna ? { whyItFitsYourDna: dnaPreview.whyItFitsYourDna } : {}),

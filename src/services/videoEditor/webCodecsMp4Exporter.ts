@@ -1,6 +1,32 @@
-import type { RoughCutSegment } from './audioSilenceAnalyzer';
+import type { VisualKitSummary } from '../../components/visual-studio/types';
+import { hasMultiClipSegments, type RoughCutSegment } from './audioSilenceAnalyzer';
+import {
+  remapCaptionCuesToEditedTimeline,
+  resolveCreatorDnaCaptionTheme,
+  type CaptionCue,
+  type CaptionPlacement,
+  type CaptionStylePreset,
+} from './captionEngine';
 import type { SupportedFcpxmlFps } from './fcpxmlExporter';
-import { masterRoughCutAudio, toNativeAudioBuffer } from './offlineAudioMaster';
+import {
+  findActiveBrollOverlayAtTime,
+  type BrollOverlayItem,
+} from './multiClipPool';
+import {
+  masterRoughCutAudio,
+  toNativeAudioBuffer,
+  type AudioBufferLike,
+  type MasterRoughCutMusicMixOptions,
+} from './offlineAudioMaster';
+import { computeSegmentPunchInMap, type AutoPunchInConfig } from './punchInPlanner';
+import {
+  renderCompositedExportFrame,
+  type CompositorCaptionsConfig,
+} from './roughCutFrameCompositor';
+import {
+  ARRAY_BUFFER_FALLBACK_MAX_BYTES,
+  extractFullRateAudioViaStreaming,
+} from './streamingAudioDemux';
 import type { VoicePolishPreset } from './voicePolishChain';
 import {
   computeEvenExportDimensions,
@@ -34,14 +60,29 @@ export interface RoughCutExportProgress {
   totalFrames?: number;
 }
 
+export interface ExportRoughCutCaptionsOptions {
+  enabled: boolean;
+  stylePreset: CaptionStylePreset;
+  placement: CaptionPlacement;
+  cues: CaptionCue[];
+  visualKit?: VisualKitSummary | null;
+}
+
 export interface ExportRoughCutVideoOptions {
   videoFile: File;
-  decodedAudioBuffer?: AudioBuffer | null;
+  decodedAudioBuffer?: AudioBufferLike | null;
+  clipFilesById?: Record<string, File>;
+  clipAudioBuffersById?: Record<string, AudioBufferLike | null>;
+  primaryClipId?: string;
+  brollOverlays?: BrollOverlayItem[];
+  musicMix?: MasterRoughCutMusicMixOptions | null;
   keptSegments: RoughCutSegment[];
   fps: SupportedFcpxmlFps;
   resolution: ExportResolutionPreset;
   voicePreset: VoicePolishPreset;
   normalizeTo14Lufs: boolean;
+  autoPunchIn?: AutoPunchInConfig;
+  captions?: ExportRoughCutCaptionsOptions;
   signal?: AbortSignal;
   onProgress?: (progress: RoughCutExportProgress) => void;
 }
@@ -69,9 +110,12 @@ export interface ExportRoughCutVideoResult {
 
 export interface TimelineFrameEntry {
   frameIndex: number;
+  clipId?: string;
+  segmentId?: string;
   srcTimestampSec: number;
   outTimestampSec: number;
   durationSec: number;
+  zoomScale?: number;
 }
 
 function createAbortError(message = 'Video export was canceled.'): Error {
@@ -91,26 +135,39 @@ export function throwIfAborted(signal?: AbortSignal): void {
 
 /**
  * Maps every frame on the continuous CFR output timeline (`0 .. editedDurationSec`)
- * to its exact monotonically increasing source timestamp inside `keptSegments`.
+ * to its exact source timestamp and `clipId` inside `keptSegments`.
  */
 export function buildTimelineFrameSchedule(
   keptSegments: RoughCutSegment[],
   fps: SupportedFcpxmlFps,
-  maxSourceSec?: number
+  maxSourceSec?: number,
+  maxSourceByClipId?: Record<string, number>,
+  fallbackClipId?: string
 ): { frames: TimelineFrameEntry[]; totalEditedSec: number } {
-  const ordered = [...(keptSegments || [])]
-    .filter((s) => s.enabled && Number.isFinite(s.startSec) && Number.isFinite(s.endSec) && s.endSec > s.startSec)
-    .sort((a, b) => a.startSec - b.startSec);
+  const isMultiClip = hasMultiClipSegments(keptSegments);
+  const ordered = (isMultiClip
+    ? [...(keptSegments || [])]
+    : [...(keptSegments || [])].sort((a, b) => a.startSec - b.startSec)
+  ).filter((s) => s.enabled && Number.isFinite(s.startSec) && Number.isFinite(s.endSec) && s.endSec > s.startSec);
 
   if (ordered.length === 0) {
     return { frames: [], totalEditedSec: 0 };
   }
 
-  const intervals: Array<{ startSec: number; endSec: number; outStart: number; outEnd: number }> = [];
+  const intervals: Array<{
+    segmentId: string;
+    clipId: string;
+    startSec: number;
+    endSec: number;
+    outStart: number;
+    outEnd: number;
+  }> = [];
   let cursor = 0;
   for (const seg of ordered) {
     const dur = seg.endSec - seg.startSec;
     intervals.push({
+      segmentId: seg.id,
+      clipId: seg.clipId || fallbackClipId || '__primary__',
       startSec: seg.startSec,
       endSec: seg.endSec,
       outStart: cursor,
@@ -122,14 +179,10 @@ export function buildTimelineFrameSchedule(
   const totalEditedSec = cursor;
   const frameDur = 1 / Math.max(1, fps);
   const totalFrames = Math.max(1, Math.round(totalEditedSec * fps));
-  const safeMaxSrc =
-    typeof maxSourceSec === 'number' && Number.isFinite(maxSourceSec) && maxSourceSec > 0.01
-      ? maxSourceSec - 0.002
-      : Number.POSITIVE_INFINITY;
 
   const frames: TimelineFrameEntry[] = [];
   let intervalIdx = 0;
-  let lastSrcTs = 0;
+  const lastSrcTsByClip: Record<string, number> = {};
 
   for (let i = 0; i < totalFrames; i += 1) {
     const outTimestampSec = i / fps;
@@ -140,13 +193,27 @@ export function buildTimelineFrameSchedule(
       intervalIdx += 1;
     }
     const active = intervals[intervalIdx];
+    const clipMax =
+      maxSourceByClipId?.[active.clipId] ??
+      maxSourceSec;
+    const safeMaxSrc =
+      typeof clipMax === 'number' && Number.isFinite(clipMax) && clipMax > 0.01
+        ? clipMax - 0.002
+        : Number.POSITIVE_INFINITY;
+
     const offsetInSeg = Math.max(0, outTimestampSec - active.outStart);
     const rawSrcTs = Math.min(active.endSec - 0.001, active.startSec + offsetInSeg);
-    const clampedSrc = Math.min(safeMaxSrc, Math.max(lastSrcTs, rawSrcTs));
-    lastSrcTs = clampedSrc;
+    const prevForClip = lastSrcTsByClip[active.clipId] ?? 0;
+    const clampedSrc = Math.min(
+      safeMaxSrc,
+      isMultiClip ? Math.max(active.startSec, rawSrcTs) : Math.max(prevForClip, rawSrcTs)
+    );
+    lastSrcTsByClip[active.clipId] = clampedSrc;
 
     frames.push({
       frameIndex: i,
+      clipId: active.clipId,
+      segmentId: active.segmentId,
       srcTimestampSec: clampedSrc,
       outTimestampSec,
       durationSec: frameDur,
@@ -167,9 +234,25 @@ function buildExportSlug(rawFileName: string): string {
 
 async function decodeFileAudioIfNeeded(
   videoFile: File,
-  existing?: AudioBuffer | null
-): Promise<AudioBuffer> {
-  if (existing) return existing;
+  keptSegments: RoughCutSegment[],
+  existing?: AudioBufferLike | null
+): Promise<AudioBufferLike> {
+  if (existing && existing.sampleRate >= 44_100) {
+    return existing;
+  }
+
+  try {
+    return await extractFullRateAudioViaStreaming(videoFile, keptSegments);
+  } catch {
+    if (existing) {
+      return existing;
+    }
+  }
+
+  if (videoFile.size > ARRAY_BUFFER_FALLBACK_MAX_BYTES) {
+    throw new Error('Could not stream full-rate audio track from this 4K file.');
+  }
+
   const AudioCtxCtor =
     typeof window !== 'undefined'
       ? window.AudioContext ||
@@ -193,7 +276,8 @@ async function decodeFileAudioIfNeeded(
 
 /**
  * Memory-safe, cancellable browser GPU video + mastered audio exporter powered by
- * WebCodecs + dynamically imported `mediabunny`.
+ * WebCodecs + dynamically imported `mediabunny`. Supports multi-clip timelines,
+ * muted B-roll cutaway overlays, auto-ducked music beds, punch-ins, and Creator DNA captions.
  */
 export async function exportRoughCutVideo(
   opts: ExportRoughCutVideoOptions
@@ -201,6 +285,11 @@ export async function exportRoughCutVideo(
   const {
     videoFile,
     decodedAudioBuffer,
+    clipFilesById,
+    clipAudioBuffersById,
+    primaryClipId = '__primary__',
+    brollOverlays,
+    musicMix,
     keptSegments,
     fps,
     resolution,
@@ -212,28 +301,59 @@ export async function exportRoughCutVideo(
 
   throwIfAborted(signal);
 
-  const enabledCount = (keptSegments || []).filter((s) => s.enabled && s.endSec > s.startSec).length;
-  if (enabledCount === 0) {
+  const enabledSegs = (keptSegments || []).filter((s) => s.enabled && s.endSec > s.startSec);
+  if (enabledSegs.length === 0) {
     throw new Error('Enable at least one timeline segment before exporting video.');
   }
 
-  // Phase 1 (0-20%): Offline Studio Audio Mastering (-14 LUFS, -1.5 dBTP, 12ms micro-crossfades)
+  // Phase 1 (0-20%): Offline Studio Audio Mastering (-14 LUFS, -1.5 dBTP, 12ms micro-crossfades + Auto-Ducked Music)
   onProgress?.({
     phase: 'audio',
     pct: 4,
     label: normalizeTo14Lufs
-      ? '1/3 Mastering voice to -14 LUFS...'
+      ? musicMix?.enabled
+        ? '1/3 Mixing music & mastering to -14 LUFS...'
+        : '1/3 Mastering voice to -14 LUFS...'
       : '1/3 Stitching voice & polishing cuts...',
   });
 
-  const srcAudioBuffer = await decodeFileAudioIfNeeded(videoFile, decodedAudioBuffer);
+  const srcAudioBuffer = await decodeFileAudioIfNeeded(
+    videoFile,
+    keptSegments,
+    decodedAudioBuffer
+  );
+  throwIfAborted(signal);
+
+  const sourceBuffersByClipId: Record<string, AudioBufferLike> = {
+    [primaryClipId]: srcAudioBuffer,
+  };
+  const referencedSpeechClipIds = Array.from(
+    new Set(
+      enabledSegs
+        .map((s) => s.clipId || primaryClipId)
+        .filter((id) => Boolean(id))
+    )
+  );
+  for (const cid of referencedSpeechClipIds) {
+    if (sourceBuffersByClipId[cid]) continue;
+    const cFile = clipFilesById?.[cid];
+    const cExisting = clipAudioBuffersById?.[cid];
+    if (cFile) {
+      const clipSegs = enabledSegs.filter((s) => s.clipId === cid);
+      sourceBuffersByClipId[cid] = await decodeFileAudioIfNeeded(cFile, clipSegs, cExisting);
+    } else if (cExisting) {
+      sourceBuffersByClipId[cid] = cExisting;
+    }
+  }
   throwIfAborted(signal);
 
   const mastered = await masterRoughCutAudio({
     sourceBuffer: srcAudioBuffer,
+    sourceBuffersByClipId,
     segments: keptSegments,
     voicePreset,
     normalizeTo14Lufs,
+    musicMix,
   });
   throwIfAborted(signal);
 
@@ -247,20 +367,50 @@ export async function exportRoughCutVideo(
   const mb = await import('mediabunny');
   throwIfAborted(signal);
 
-  const input = new mb.Input({
-    formats: mb.ALL_FORMATS,
-    source: new mb.BlobSource(videoFile),
-  });
+  const filesByClipId: Record<string, File> = {
+    [primaryClipId]: videoFile,
+    ...(clipFilesById || {}),
+  };
+
+  const enabledBroll = (brollOverlays || []).filter(
+    (b) => b.enabled && b.timelineEndSec > b.timelineStartSec && b.sourceEndSec > b.sourceStartSec
+  );
+
+  const neededVideoClipIds = Array.from(
+    new Set([
+      primaryClipId,
+      ...referencedSpeechClipIds,
+      ...enabledBroll.map((b) => b.clipId),
+    ])
+  ).filter((cid) => Boolean(filesByClipId[cid]));
+
+  const clipInputs = new Map<
+    string,
+    {
+      input: InstanceType<typeof mb.Input>;
+      width: number;
+      height: number;
+      duration: number;
+      videoTrack: NonNullable<Awaited<ReturnType<InstanceType<typeof mb.Input>['getPrimaryVideoTrack']>>>;
+    }
+  >();
 
   let output: InstanceType<typeof mb.Output> | null = null;
   let exportFinalized = false;
 
-  const abortHandler = () => {
-    try {
-      input.dispose();
-    } catch {
-      // ignore
+  const disposeAllInputs = () => {
+    for (const entry of clipInputs.values()) {
+      try {
+        entry.input.dispose();
+      } catch {
+        // ignore dispose errors
+      }
     }
+    clipInputs.clear();
+  };
+
+  const abortHandler = () => {
+    disposeAllInputs();
     if (output && !exportFinalized && output.state === 'started') {
       void output.cancel().catch(() => {});
     }
@@ -268,21 +418,37 @@ export async function exportRoughCutVideo(
   signal?.addEventListener('abort', abortHandler, { once: true });
 
   try {
-    const videoTrack = await input.getPrimaryVideoTrack();
-    if (!videoTrack) {
-      throw new Error('No video track found in the selected local file.');
+    for (const cid of neededVideoClipIds) {
+      throwIfAborted(signal);
+      const file = filesByClipId[cid];
+      const input = new mb.Input({
+        formats: mb.ALL_FORMATS,
+        source: new mb.BlobSource(file),
+      });
+      const videoTrack = await input.getPrimaryVideoTrack();
+      if (!videoTrack) {
+        input.dispose();
+        if (cid === primaryClipId) {
+          throw new Error('No video track found in the selected local file.');
+        }
+        continue;
+      }
+      const [width, height, duration] = await Promise.all([
+        videoTrack.getDisplayWidth(),
+        videoTrack.getDisplayHeight(),
+        videoTrack.computeDuration(),
+      ]);
+      clipInputs.set(cid, { input, width, height, duration, videoTrack });
     }
 
-    const [srcWidth, srcHeight, trackDuration] = await Promise.all([
-      videoTrack.getDisplayWidth(),
-      videoTrack.getDisplayHeight(),
-      videoTrack.computeDuration(),
-    ]);
-    throwIfAborted(signal);
+    const primaryMeta = clipInputs.get(primaryClipId) ?? clipInputs.values().next().value;
+    if (!primaryMeta) {
+      throw new Error('No video track found in the selected local files.');
+    }
 
     const caps = await detectExportCapabilities({
-      width: srcWidth,
-      height: srcHeight,
+      width: primaryMeta.width,
+      height: primaryMeta.height,
       fps,
       resolution,
     });
@@ -290,10 +456,49 @@ export async function exportRoughCutVideo(
       throw new Error(caps.reason || 'Browser does not support WebCodecs video export.');
     }
 
-    const { frames } = buildTimelineFrameSchedule(keptSegments, fps, trackDuration);
+    const maxSourceByClipId: Record<string, number> = {};
+    for (const [cid, meta] of clipInputs.entries()) {
+      maxSourceByClipId[cid] = meta.duration;
+    }
+
+    const { frames } = buildTimelineFrameSchedule(
+      keptSegments,
+      fps,
+      primaryMeta.duration,
+      maxSourceByClipId,
+      primaryClipId
+    );
     if (frames.length === 0) {
       throw new Error('No frames available in kept timeline segments.');
     }
+
+    const isMultiClip = hasMultiClipSegments(keptSegments);
+    const orderedAllSegments = isMultiClip
+      ? [...(keptSegments || [])]
+      : [...(keptSegments || [])].sort((a, b) => a.startSec - b.startSec);
+
+    const punchInEnabled = Boolean(opts.autoPunchIn?.enabled);
+    const punchMap = punchInEnabled
+      ? computeSegmentPunchInMap(orderedAllSegments, opts.autoPunchIn!)
+      : {};
+
+    const compositorCaptions: CompositorCaptionsConfig | null =
+      opts.captions && opts.captions.enabled && opts.captions.cues.length > 0
+        ? {
+            enabled: true,
+            stylePreset: opts.captions.stylePreset,
+            placement: opts.captions.placement,
+            theme: resolveCreatorDnaCaptionTheme(opts.captions.visualKit),
+            editedCues: remapCaptionCuesToEditedTimeline(opts.captions.cues, keptSegments),
+          }
+        : null;
+
+    const needsCanvasCompositing = Boolean(
+      punchInEnabled ||
+        enabledBroll.length > 0 ||
+        clipInputs.size > 1 ||
+        (compositorCaptions && compositorCaptions.editedCues.length > 0)
+    );
 
     const target = new mb.BufferTarget();
     const format =
@@ -327,76 +532,172 @@ export async function exportRoughCutVideo(
     await output.start();
     throwIfAborted(signal);
 
-    // Phase 2 (20-92%): Decode kept frames with rotation/scaling applied, remap gaplessly, encode & .close()
-    const canvasSink = new mb.CanvasSink(videoTrack, {
-      width: caps.width,
-      height: caps.height,
-      fit: 'contain',
-      poolSize: 4,
-    });
-
-    let fallbackCanvas: HTMLCanvasElement | OffscreenCanvas | null = null;
-    if (typeof OffscreenCanvas !== 'undefined') {
-      fallbackCanvas = new OffscreenCanvas(caps.width, caps.height);
-    } else if (typeof document !== 'undefined') {
-      const el = document.createElement('canvas');
-      el.width = caps.width;
-      el.height = caps.height;
-      fallbackCanvas = el;
+    // Create CanvasSink per active clip cleanly
+    const canvasSinks = new Map<string, InstanceType<typeof mb.CanvasSink>>();
+    for (const [cid, meta] of clipInputs.entries()) {
+      canvasSinks.set(
+        cid,
+        new mb.CanvasSink(meta.videoTrack, {
+          width: caps.width,
+          height: caps.height,
+          fit: 'contain',
+          poolSize: 3,
+        })
+      );
     }
 
-    const srcTimestamps = frames.map((f) => f.srcTimestampSec);
+    const createRenderCanvas = (): HTMLCanvasElement | OffscreenCanvas | null => {
+      if (typeof OffscreenCanvas !== 'undefined') {
+        return new OffscreenCanvas(caps.width, caps.height);
+      }
+      if (typeof document !== 'undefined') {
+        const el = document.createElement('canvas');
+        el.width = caps.width;
+        el.height = caps.height;
+        return el;
+      }
+      return null;
+    };
+
+    const fallbackCanvas = createRenderCanvas();
+    const compositorCanvas = needsCanvasCompositing ? createRenderCanvas() : null;
+    const compositorCtx = compositorCanvas
+      ? (compositorCanvas.getContext('2d') as
+          | CanvasRenderingContext2D
+          | OffscreenCanvasRenderingContext2D
+          | null)
+      : null;
+
+    // Resolve per-frame effective (clipId, srcTs, zoomScale) factoring in B-roll cutaways
+    interface ResolvedRenderTask {
+      frameMeta: TimelineFrameEntry;
+      effectiveClipId: string;
+      effectiveSrcTs: number;
+      zoomScale: number;
+    }
+
+    const renderTasks: ResolvedRenderTask[] = frames.map((frameMeta) => {
+      const brollMatch = findActiveBrollOverlayAtTime(enabledBroll, frameMeta.outTimestampSec);
+      if (brollMatch && canvasSinks.has(brollMatch.overlay.clipId)) {
+        const bMeta = clipInputs.get(brollMatch.overlay.clipId);
+        const safeBrollTs = Math.min(
+          Math.max(0, (bMeta?.duration ?? brollMatch.brollSourceTimeSec + 1) - 0.005),
+          brollMatch.brollSourceTimeSec
+        );
+        return {
+          frameMeta,
+          effectiveClipId: brollMatch.overlay.clipId,
+          effectiveSrcTs: safeBrollTs,
+          zoomScale: 1.0,
+        };
+      }
+
+      const clipId =
+        frameMeta.clipId && canvasSinks.has(frameMeta.clipId) ? frameMeta.clipId : primaryClipId;
+      const zoomScale =
+        punchInEnabled && frameMeta.segmentId ? punchMap[frameMeta.segmentId] ?? 1.0 : 1.0;
+
+      return {
+        frameMeta,
+        effectiveClipId: clipId,
+        effectiveSrcTs: frameMeta.srcTimestampSec,
+        zoomScale,
+      };
+    });
+
+    // Batch consecutive monotonically non-decreasing frames from the same clip into keyframe-efficient runs
+    const runs: Array<{ clipId: string; tasks: ResolvedRenderTask[] }> = [];
+    for (const task of renderTasks) {
+      const prevRun = runs[runs.length - 1];
+      const prevTask = prevRun?.tasks[prevRun.tasks.length - 1];
+      if (
+        prevRun &&
+        prevRun.clipId === task.effectiveClipId &&
+        (!prevTask || task.effectiveSrcTs >= prevTask.effectiveSrcTs - 0.001)
+      ) {
+        // Ensure strict non-decreasing timestamps for mediabunny canvasesAtTimestamps
+        if (prevTask && task.effectiveSrcTs < prevTask.effectiveSrcTs) {
+          task.effectiveSrcTs = prevTask.effectiveSrcTs;
+        }
+        prevRun.tasks.push(task);
+      } else {
+        runs.push({ clipId: task.effectiveClipId, tasks: [task] });
+      }
+    }
+
     let lastValidCanvas: HTMLCanvasElement | OffscreenCanvas | null = fallbackCanvas;
     let processedCount = 0;
 
-    for await (const wrapped of canvasSink.canvasesAtTimestamps(srcTimestamps)) {
+    for (const run of runs) {
       throwIfAborted(signal);
+      const sink = canvasSinks.get(run.clipId) ?? canvasSinks.values().next().value;
+      if (!sink) continue;
+      const tsList = run.tasks.map((t) => t.effectiveSrcTs);
+      let runIdx = 0;
 
-      const frameMeta = frames[processedCount];
-      if (!frameMeta) break;
+      for await (const wrapped of sink.canvasesAtTimestamps(tsList)) {
+        throwIfAborted(signal);
+        const task = run.tasks[runIdx];
+        runIdx += 1;
+        if (!task) break;
 
-      const drawSource = wrapped?.canvas ?? lastValidCanvas;
-      if (wrapped?.canvas) {
-        lastValidCanvas = wrapped.canvas;
-      }
+        const rawCanvas = wrapped?.canvas ?? lastValidCanvas;
+        if (wrapped?.canvas) {
+          lastValidCanvas = wrapped.canvas;
+        }
 
-      if (drawSource) {
-        if (typeof VideoFrame !== 'undefined') {
-          const vf = new VideoFrame(drawSource, {
-            timestamp: Math.round(frameMeta.outTimestampSec * 1_000_000),
-            duration: Math.round(frameMeta.durationSec * 1_000_000),
+        let drawSource: HTMLCanvasElement | OffscreenCanvas | null = rawCanvas;
+        if (rawCanvas && compositorCanvas && compositorCtx) {
+          renderCompositedExportFrame({
+            ctx: compositorCtx,
+            sourceCanvas: rawCanvas,
+            dstW: caps.width,
+            dstH: caps.height,
+            zoomScale: task.zoomScale,
+            outTimestampSec: task.frameMeta.outTimestampSec,
+            captions: compositorCaptions,
           });
-          const vs = new mb.VideoSample(vf);
-          try {
-            await videoSource.add(vs);
-          } finally {
-            vs.close();
-            vf.close();
-          }
-        } else {
-          const vs = new mb.VideoSample(drawSource, {
-            timestamp: frameMeta.outTimestampSec,
-            duration: frameMeta.durationSec,
-          });
-          try {
-            await videoSource.add(vs);
-          } finally {
-            vs.close();
+          drawSource = compositorCanvas;
+        }
+
+        if (drawSource) {
+          if (typeof VideoFrame !== 'undefined') {
+            const vf = new VideoFrame(drawSource, {
+              timestamp: Math.round(task.frameMeta.outTimestampSec * 1_000_000),
+              duration: Math.round(task.frameMeta.durationSec * 1_000_000),
+            });
+            const vs = new mb.VideoSample(vf);
+            try {
+              await videoSource.add(vs);
+            } finally {
+              vs.close();
+              vf.close();
+            }
+          } else {
+            const vs = new mb.VideoSample(drawSource, {
+              timestamp: task.frameMeta.outTimestampSec,
+              duration: task.frameMeta.durationSec,
+            });
+            try {
+              await videoSource.add(vs);
+            } finally {
+              vs.close();
+            }
           }
         }
-      }
 
-      processedCount += 1;
-      if (processedCount === frames.length || processedCount % 3 === 0) {
-        const videoPct = 20 + Math.round((processedCount / frames.length) * 72);
-        const relPct = Math.round((processedCount / frames.length) * 100);
-        onProgress?.({
-          phase: 'video',
-          pct: Math.min(92, videoPct),
-          label: `2/3 Encoding GPU video (${relPct}%)...`,
-          frameIndex: processedCount,
-          totalFrames: frames.length,
-        });
+        processedCount += 1;
+        if (processedCount === frames.length || processedCount % 3 === 0) {
+          const videoPct = 20 + Math.round((processedCount / frames.length) * 72);
+          const relPct = Math.round((processedCount / frames.length) * 100);
+          onProgress?.({
+            phase: 'video',
+            pct: Math.min(92, videoPct),
+            label: `2/3 Encoding GPU video (${relPct}%)...`,
+            frameIndex: processedCount,
+            totalFrames: frames.length,
+          });
+        }
       }
     }
 
@@ -486,10 +787,7 @@ export async function exportRoughCutVideo(
         // ignore cancel cleanup errors
       }
     }
-    try {
-      input.dispose();
-    } catch {
-      // ignore dispose errors
-    }
+    disposeAllInputs();
   }
 }
+

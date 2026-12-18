@@ -1,4 +1,10 @@
-import type { RoughCutSegment } from './audioSilenceAnalyzer';
+import { hasMultiClipSegments, type RoughCutSegment } from './audioSilenceAnalyzer';
+import {
+  applyDuckingEnvelopeToBuffer,
+  buildAutoDuckingEnvelope,
+  extractSpeechWindowsFromEditedSegments,
+  type DuckingEnvelopePoint,
+} from './autoDuckingEngine';
 import { VOICE_POLISH_PRESETS, type VoicePolishPreset } from './voicePolishChain';
 
 export const TARGET_INTEGRATED_LUFS = -14.0;
@@ -17,13 +23,25 @@ export interface AudioBufferLike {
   getChannelData(channel: number): Float32Array;
 }
 
+export interface MasterRoughCutMusicMixOptions {
+  buffer: AudioBufferLike;
+  enabled: boolean;
+  duckingEnabled: boolean;
+  baseVolumeDb: number;
+  duckedVolumeDb: number;
+  startOffsetSec?: number;
+  envelopePoints?: DuckingEnvelopePoint[];
+}
+
 export interface MasterRoughCutAudioOptions {
   sourceBuffer: AudioBufferLike;
+  sourceBuffersByClipId?: Record<string, AudioBufferLike>;
   segments: RoughCutSegment[];
   voicePreset: VoicePolishPreset;
   normalizeTo14Lufs?: boolean;
   crossfadeMs?: number;
   targetSampleRate?: number;
+  musicMix?: MasterRoughCutMusicMixOptions | null;
 }
 
 export interface MasterRoughCutAudioResult {
@@ -120,7 +138,8 @@ export function toNativeAudioBuffer(bufferLike: AudioBufferLike): AudioBuffer {
 export function stitchSegmentsWithMicroCrossfades(
   sourceBuffer: AudioBufferLike,
   segments: RoughCutSegment[],
-  crossfadeMs = DEFAULT_CROSSFADE_MS
+  crossfadeMs = DEFAULT_CROSSFADE_MS,
+  sourceBuffersByClipId?: Record<string, AudioBufferLike>
 ): {
   channels: Float32Array[];
   sampleRate: number;
@@ -130,23 +149,32 @@ export function stitchSegmentsWithMicroCrossfades(
 } {
   const sampleRate = Math.max(8000, Math.round(sourceBuffer.sampleRate || 48_000));
   const numSrcChannels = Math.max(1, sourceBuffer.numberOfChannels || 1);
-  const outChannelCount = numSrcChannels >= 2 ? 2 : 1;
+  const hasStereoAny =
+    numSrcChannels >= 2 ||
+    Object.values(sourceBuffersByClipId || {}).some((b) => (b?.numberOfChannels || 1) >= 2);
+  const outChannelCount = hasStereoAny ? 2 : 1;
   const safeCrossfadeMs = clamp(Number.isFinite(crossfadeMs) ? crossfadeMs : 12, 5, 25);
   const maxFadeSamples = Math.max(16, Math.round((safeCrossfadeMs / 1000) * sampleRate));
 
-  const kept = [...(segments || [])]
-    .filter((s) => s.enabled && Number.isFinite(s.startSec) && Number.isFinite(s.endSec) && s.endSec > s.startSec)
-    .sort((a, b) => a.startSec - b.startSec);
+  const isMultiClip = hasMultiClipSegments(segments);
+  const kept = (isMultiClip
+    ? [...(segments || [])]
+    : [...(segments || [])].sort((a, b) => a.startSec - b.startSec)
+  ).filter((s) => s.enabled && Number.isFinite(s.startSec) && Number.isFinite(s.endSec) && s.endSec > s.startSec);
 
-  const ranges: Array<{ startIdx: number; endIdx: number }> = [];
+  const ranges: Array<{ segBuffer: AudioBufferLike; startSec: number; endSec: number; outFrames: number }> = [];
   let totalSamples = 0;
 
   for (const seg of kept) {
-    const startIdx = clamp(Math.round(seg.startSec * sampleRate), 0, sourceBuffer.length);
-    const endIdx = clamp(Math.round(seg.endSec * sampleRate), startIdx, sourceBuffer.length);
-    if (endIdx > startIdx) {
-      ranges.push({ startIdx, endIdx });
-      totalSamples += endIdx - startIdx;
+    const segBuffer =
+      (seg.clipId && sourceBuffersByClipId?.[seg.clipId]) || sourceBuffer;
+    const clampedStart = clamp(seg.startSec, 0, segBuffer.duration);
+    const clampedEnd = clamp(seg.endSec, clampedStart, segBuffer.duration);
+    const durSec = clampedEnd - clampedStart;
+    const outFrames = Math.round(durSec * sampleRate);
+    if (outFrames > 0) {
+      ranges.push({ segBuffer, startSec: clampedStart, endSec: clampedEnd, outFrames });
+      totalSamples += outFrames;
     }
   }
 
@@ -168,36 +196,56 @@ export function stitchSegmentsWithMicroCrossfades(
 
   let writeCursor = 0;
   for (let r = 0; r < ranges.length; r += 1) {
-    const { startIdx, endIdx } = ranges[r];
-    const segLen = endIdx - startIdx;
-    const fadeLen = Math.min(maxFadeSamples, Math.floor(segLen / 2));
+    const { segBuffer, startSec, outFrames } = ranges[r];
+    const segRate = Math.max(8000, Math.round(segBuffer.sampleRate || sampleRate));
+    const segChCount = Math.max(1, segBuffer.numberOfChannels || 1);
+    const fadeLen = Math.min(maxFadeSamples, Math.floor(outFrames / 2));
 
     if (r > 0) {
       spliceOffsetsSamples.push(writeCursor);
     }
 
     for (let ch = 0; ch < outChannelCount; ch += 1) {
-      const srcData = sourceBuffer.getChannelData(Math.min(ch, numSrcChannels - 1));
+      const srcData = segBuffer.getChannelData(Math.min(ch, segChCount - 1));
       const dstData = outChannels[ch];
 
-      for (let i = 0; i < segLen; i += 1) {
-        let sample = srcData[startIdx + i];
-        // Smooth raised-cosine fade-in at segment start (eliminates cut-in clicks)
-        if (fadeLen > 0 && i < fadeLen) {
-          const phase = (i + 0.5) / fadeLen;
-          sample *= 0.5 * (1 - Math.cos(Math.PI * phase));
+      if (segRate === sampleRate) {
+        const startIdx = clamp(Math.round(startSec * sampleRate), 0, Math.max(0, srcData.length - 1));
+        for (let i = 0; i < outFrames; i += 1) {
+          let sample = srcData[Math.min(srcData.length - 1, startIdx + i)] ?? 0;
+          if (fadeLen > 0 && i < fadeLen) {
+            const phase = (i + 0.5) / fadeLen;
+            sample *= 0.5 * (1 - Math.cos(Math.PI * phase));
+          }
+          if (fadeLen > 0 && i >= outFrames - fadeLen) {
+            const rem = outFrames - 1 - i;
+            const phase = (rem + 0.5) / fadeLen;
+            sample *= 0.5 * (1 - Math.cos(Math.PI * phase));
+          }
+          dstData[writeCursor + i] = sample;
         }
-        // Smooth raised-cosine fade-out at segment end (eliminates cut-out clicks)
-        if (fadeLen > 0 && i >= segLen - fadeLen) {
-          const rem = segLen - 1 - i;
-          const phase = (rem + 0.5) / fadeLen;
-          sample *= 0.5 * (1 - Math.cos(Math.PI * phase));
+      } else {
+        for (let i = 0; i < outFrames; i += 1) {
+          const srcPos = (startSec + i / sampleRate) * segRate;
+          const idx0 = clamp(Math.floor(srcPos), 0, Math.max(0, srcData.length - 1));
+          const idx1 = clamp(idx0 + 1, 0, Math.max(0, srcData.length - 1));
+          const frac = srcPos - Math.floor(srcPos);
+          let sample = (srcData[idx0] ?? 0) * (1 - frac) + (srcData[idx1] ?? 0) * frac;
+          if (fadeLen > 0 && i < fadeLen) {
+            const phase = (i + 0.5) / fadeLen;
+            sample *= 0.5 * (1 - Math.cos(Math.PI * phase));
+          }
+          if (fadeLen > 0 && i >= outFrames - fadeLen) {
+            const rem = outFrames - 1 - i;
+            const phase = (rem + 0.5) / fadeLen;
+            sample *= 0.5 * (1 - Math.cos(Math.PI * phase));
+          }
+          dstData[writeCursor + i] = sample;
         }
-        dstData[writeCursor + i] = sample;
       }
     }
 
-    writeCursor += segLen;
+    writeCursor += outFrames;
   }
 
   return {
@@ -663,26 +711,78 @@ async function renderVoicePolishOffline(
   };
 }
 
+function renderTrimmedLoopedMusicChannels(
+  musicBuffer: AudioBufferLike,
+  targetFrames: number,
+  targetSampleRate: number,
+  startOffsetSec = 0
+): [Float32Array, Float32Array] {
+  const srcRate = Math.max(8000, Math.round(musicBuffer.sampleRate || targetSampleRate));
+  const srcFrames = Math.max(1, musicBuffer.length);
+  const srcChCount = Math.max(1, musicBuffer.numberOfChannels || 1);
+  const leftSrc = musicBuffer.getChannelData(0);
+  const rightSrc = musicBuffer.getChannelData(srcChCount > 1 ? 1 : 0);
+
+  const safeOffsetSec = Math.max(0, Number.isFinite(startOffsetSec) ? startOffsetSec : 0);
+  const startSrcSample = Math.floor(safeOffsetSec * srcRate) % srcFrames;
+  const ratio = srcRate / targetSampleRate;
+  const fadeOutSamples = Math.min(Math.round(0.25 * targetSampleRate), Math.floor(targetFrames / 4));
+
+  const outL = new Float32Array(targetFrames);
+  const outR = new Float32Array(targetFrames);
+
+  for (let i = 0; i < targetFrames; i += 1) {
+    const srcPos = (startSrcSample + i * ratio) % srcFrames;
+    const idx0 = Math.floor(srcPos) % srcFrames;
+    const idx1 = (idx0 + 1) % srcFrames;
+    const frac = srcPos - Math.floor(srcPos);
+
+    let sL = (leftSrc[idx0] ?? 0) * (1 - frac) + (leftSrc[idx1] ?? 0) * frac;
+    let sR = (rightSrc[idx0] ?? 0) * (1 - frac) + (rightSrc[idx1] ?? 0) * frac;
+
+    // Gentle 250ms tail fade so exported video/wav never cuts off music abruptly
+    if (fadeOutSamples > 0 && i >= targetFrames - fadeOutSamples) {
+      const rem = targetFrames - 1 - i;
+      const ramp = rem / fadeOutSamples;
+      sL *= ramp;
+      sR *= ramp;
+    }
+
+    outL[i] = sL;
+    outR[i] = sR;
+  }
+
+  return [outL, outR];
+}
+
 /**
  * Full offline Studio Audio Mastering pipeline:
- * 1. Gapless segment stitching with 12ms raised-cosine micro-crossfades
+ * 1. Gapless segment stitching with 12ms raised-cosine micro-crossfades (single or multi-clip)
  * 2. Offline Voice Polish DSP + gentle noise-floor downward expander
- * 3. ITU-R BS.1770 K-weighted -14.0 LUFS loudness normalization (gain clamped [-12, +18 dB])
- * 4. -1.5 dBTP (0.841 linear) lookahead brickwall peak limiter
+ * 3. Optional Auto-Ducked Music / SFX lane mixed cleanly underneath voice
+ * 4. ITU-R BS.1770 K-weighted -14.0 LUFS loudness normalization (gain clamped [-12, +18 dB])
+ * 5. -1.5 dBTP (0.841 linear) lookahead brickwall peak limiter
  */
 export async function masterRoughCutAudio(
   opts: MasterRoughCutAudioOptions
 ): Promise<MasterRoughCutAudioResult> {
   const {
     sourceBuffer,
+    sourceBuffersByClipId,
     segments,
     voicePreset,
     normalizeTo14Lufs = true,
     crossfadeMs = DEFAULT_CROSSFADE_MS,
     targetSampleRate = 48_000,
+    musicMix,
   } = opts;
 
-  const stitched = stitchSegmentsWithMicroCrossfades(sourceBuffer, segments, crossfadeMs);
+  const stitched = stitchSegmentsWithMicroCrossfades(
+    sourceBuffer,
+    segments,
+    crossfadeMs,
+    sourceBuffersByClipId
+  );
   if (stitched.length === 0) {
     throw new Error('Enable at least one timeline segment before mastering audio.');
   }
@@ -697,11 +797,47 @@ export async function masterRoughCutAudio(
     voicePreset
   );
 
-  const polishedBuffer = createAudioBufferLike(polished.channels, polished.sampleRate);
+  // Mix optional auto-ducked music / SFX bed cleanly under polished dialogue before final -14 LUFS & -1.5 dBTP
+  let preNormChannels = polished.channels;
+  if (musicMix && musicMix.enabled && musicMix.buffer && musicMix.buffer.length > 0) {
+    const outFrames = polished.channels[0]?.length ?? 0;
+    const outDurSec = outFrames / polished.sampleRate;
+    const envelope =
+      musicMix.envelopePoints && musicMix.envelopePoints.length > 0
+        ? musicMix.envelopePoints
+        : buildAutoDuckingEnvelope({
+            editedDurationSec: outDurSec,
+            speechWindows: extractSpeechWindowsFromEditedSegments(segments),
+            baseVolumeDb: musicMix.baseVolumeDb,
+            duckedVolumeDb: musicMix.duckedVolumeDb,
+            enabled: musicMix.duckingEnabled,
+          });
+
+    const [musicL, musicR] = renderTrimmedLoopedMusicChannels(
+      musicMix.buffer,
+      outFrames,
+      polished.sampleRate,
+      musicMix.startOffsetSec ?? 0
+    );
+    const duckedL = applyDuckingEnvelopeToBuffer(musicL, polished.sampleRate, envelope);
+    const duckedR = applyDuckingEnvelopeToBuffer(musicR, polished.sampleRate, envelope);
+
+    const mixedL = new Float32Array(outFrames);
+    const mixedR = new Float32Array(outFrames);
+    const voiceL = polished.channels[0];
+    const voiceR = polished.channels[1] ?? polished.channels[0];
+    for (let i = 0; i < outFrames; i += 1) {
+      mixedL[i] = (voiceL[i] ?? 0) + (duckedL[i] ?? 0);
+      mixedR[i] = (voiceR[i] ?? 0) + (duckedR[i] ?? 0);
+    }
+    preNormChannels = [mixedL, mixedR];
+  }
+
+  const polishedBuffer = createAudioBufferLike(preNormChannels, polished.sampleRate);
   const preNormLufs = measureIntegratedLufs(polishedBuffer);
 
   let appliedGainDb = 0;
-  let workingChannels = polished.channels;
+  let workingChannels = preNormChannels;
 
   if (normalizeTo14Lufs && preNormLufs > -65) {
     appliedGainDb = clamp(
