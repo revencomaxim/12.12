@@ -74,6 +74,8 @@ export interface MobileCommandHubProps {
   onClose: () => void;
   activeSurfaceKey: string;
   onSelectTool: (item: WorkspaceToolRegistryItem) => void;
+  advancedMode?: boolean;
+  onToggleAdvancedMode?: (next: boolean) => void;
   helperBrief?: PersonalHelperBrief | null;
   onOpenDailyBrief?: () => void;
   onAskHelper?: () => void;
@@ -85,14 +87,16 @@ export interface MobileCommandHubProps {
 
 /**
  * Full-parity Mobile OS Command Hub (replaces desktop FloatingNavDock on iPhone).
- * Driven 100% by the single-source `WORKSPACE_TOOL_REGISTRY` so every tool in
- * YouTuMax is reachable in 1-2 taps with zero drift.
+ * Driven 100% by the single-source `WORKSPACE_TOOL_REGISTRY` with Core Loop vs
+ * Advanced Studios gating so new creators stay focused without losing power tools.
  */
 export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
   open,
   onClose,
   activeSurfaceKey,
   onSelectTool,
+  advancedMode = false,
+  onToggleAdvancedMode,
   helperBrief,
   onOpenDailyBrief,
   onAskHelper,
@@ -105,21 +109,27 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
 
   const groupedTools = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const basePool = q
+      ? WORKSPACE_TOOL_REGISTRY
+      : advancedMode
+        ? WORKSPACE_TOOL_REGISTRY
+        : WORKSPACE_TOOL_REGISTRY.filter((item) => !item.advancedOnly);
+
     const filtered = q
-      ? WORKSPACE_TOOL_REGISTRY.filter(
+      ? basePool.filter(
           (item) =>
             item.label.toLowerCase().includes(q) ||
             item.description.toLowerCase().includes(q) ||
             item.keywords.some((k) => k.toLowerCase().includes(q))
         )
-      : WORKSPACE_TOOL_REGISTRY;
+      : basePool;
 
     return WORKSPACE_TOOL_GROUP_ORDER.map((group) => ({
       group,
       label: WORKSPACE_TOOL_GROUP_LABELS[group],
       items: filtered.filter((item) => item.group === group),
     })).filter((bucket) => bucket.items.length > 0);
-  }, [query]);
+  }, [query, advancedMode]);
 
   const handleClose = () => {
     setQuery('');
@@ -301,7 +311,42 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
           </div>
         </div>
 
-        {/* 3. Non-Autofocused Search Filter (>= 16px to prevent iOS Safari zoom) */}
+        {/* 3. Advanced Studios Mode Switch */}
+        {onToggleAdvancedMode && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={advancedMode}
+            data-testid="hub-advanced-mode-toggle"
+            onClick={() => onToggleAdvancedMode(!advancedMode)}
+            className="w-full flex items-center justify-between gap-3 min-h-[52px] px-3.5 py-2.5 rounded-xl bg-[#13181E] border border-white/[0.08] text-left cursor-pointer transition-colors hover:border-[#E89D3C]/40"
+          >
+            <div className="min-w-0">
+              <div className="text-[13px] font-semibold text-[#F3F5F7]">
+                Advanced Studios
+              </div>
+              <p className="text-[11.5px] text-[#8D99A6] truncate">
+                {advancedMode
+                  ? 'Showing all 21 studios including Board, Carousels & DM Inbox'
+                  : 'Focused Discover-to-Shoot loop · tap to show 11 extra studios'}
+              </p>
+            </div>
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                advancedMode ? 'bg-[#E89D3C]' : 'bg-[#222B35]'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-[#0B0E11] transition-transform ${
+                  advancedMode ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </span>
+          </button>
+        )}
+
+        {/* 4. Non-Autofocused Search Filter (>= 16px to prevent iOS Safari zoom) */}
         <div className="relative">
           <Search
             className="w-4 h-4 text-[#8D99A6] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -328,7 +373,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
           )}
         </div>
 
-        {/* 4. Categorized All-Tools Registry */}
+        {/* 5. Categorized Tools Registry */}
         {groupedTools.length === 0 ? (
           <div className="rounded-2xl bg-[#0B0E11]/70 border border-white/[0.06] px-4 py-6 text-center text-xs text-[#8D99A6]">
             No tools match &ldquo;{query}&rdquo;.
@@ -341,7 +386,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                 aria-label={`${bucket.label} tools`}
                 className="space-y-1.5"
               >
-                <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8D99A6] px-0.5">
+                <div className="text-[11px] font-semibold text-[#8D99A6] px-0.5">
                   {bucket.label}
                 </div>
                 <div className="space-y-1.5">
@@ -356,6 +401,9 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                         data-testid={`hub-tool-${item.id}`}
                         aria-current={isActive ? 'page' : undefined}
                         onClick={() => {
+                          if (item.advancedOnly && !advancedMode && onToggleAdvancedMode) {
+                            onToggleAdvancedMode(true);
+                          }
                           handleClose();
                           onSelectTool(item);
                         }}
@@ -375,13 +423,18 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                           <Icon className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             <span className="text-[13.5px] font-semibold tracking-tight truncate">
                               {item.label}
                             </span>
                             {isActive && (
-                              <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#E89D3C]/20 text-[#FBBF24] shrink-0">
-                                Active
+                              <span className="text-[11px] font-medium text-[#E89D3C] shrink-0">
+                                · Active
+                              </span>
+                            )}
+                            {!isActive && item.advancedOnly && !advancedMode && (
+                              <span className="text-[11px] text-[#8D99A6] shrink-0">
+                                · Advanced
                               </span>
                             )}
                           </div>

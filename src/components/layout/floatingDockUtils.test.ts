@@ -523,3 +523,51 @@ test('desktop sub-tab filtering cleanly de-mixes pills while keeping mobile tabs
     (globalThis as { window?: unknown }).window = prevWindow;
   }
 });
+
+test('Core Loop (advancedMode=false) hides secondary studios while keeping Discover-to-Shoot intact', async () => {
+  const nav = await import('./workspaceNavigation.ts');
+  const coreTools = nav.getVisibleToolsForMode(false).map((t) => t.id);
+  const allTools = nav.getVisibleToolsForMode(true).map((t) => t.id);
+
+  assert.ok(coreTools.includes('videoradar'));
+  assert.ok(coreTools.includes('sounds'));
+  assert.ok(coreTools.includes('sfx-vault'));
+  assert.ok(coreTools.includes('vault'));
+  assert.ok(coreTools.includes('notes'));
+  assert.ok(coreTools.includes('studio'));
+  assert.ok(coreTools.includes('pipeline'));
+  assert.ok(coreTools.includes('dna'));
+  assert.ok(!coreTools.includes('carousels'));
+  assert.ok(!coreTools.includes('aiboard'));
+  assert.ok(!coreTools.includes('dm-inbox'));
+  assert.ok(!coreTools.includes('storyboard'));
+  assert.ok(allTools.length > coreTools.length);
+
+  assert.equal(nav.isSurfaceAdvancedOnly('carousels'), true);
+  assert.equal(nav.isSurfaceAdvancedOnly('aiboard'), true);
+  assert.equal(nav.isSurfaceAdvancedOnly('videoradar'), false);
+  assert.equal(nav.isSurfaceAdvancedOnly('studio'), false);
+
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'studio',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, studio: 'scripts' },
+      advancedMode: false,
+    }),
+    []
+  );
+  assert.deepEqual(
+    getDesktopSubTabsForView({
+      activeSection: 'vault',
+      activeSubTabs: { ...DEFAULT_SUB_TABS, vault: 'saved-reels' },
+      advancedMode: false,
+    }).map((t) => t.id),
+    ['saved-reels', 'saved-sounds']
+  );
+  assert.deepEqual(getMobileSubTabsForSection('studio', false, false), []);
+  assert.deepEqual(
+    getMobileSubTabsForSection('discover', false, false).map((t) => t.id),
+    ['videoradar', 'sounds']
+  );
+});
+

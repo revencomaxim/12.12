@@ -129,6 +129,50 @@ export type FourHandsToolName = (typeof FOUR_HANDS_TOOL_NAMES)[number];
 
 export const FOUR_HANDS_TOOL_NAME_SET = new Set<string>(FOUR_HANDS_TOOL_NAMES);
 
+export const DISCOVERY_FOUR_HANDS_TOOL_NAMES: readonly FourHandsToolName[] = [
+  'radar_search_and_filter',
+  'reel_deep_inspect',
+  'hooks_rank_and_adapt',
+  'creator_intelligence_read',
+  'ui_pilot_command',
+] as const;
+
+export const ADVANCED_ONLY_FOUR_HANDS_TOOL_NAMES: readonly FourHandsToolName[] = [
+  'channels_manage',
+  'studio_multiformat_draft',
+  'board_manage',
+  'niche_and_onboarding_engine',
+] as const;
+
+const ADVANCED_ONLY_FOUR_HANDS_TOOL_SET = new Set<string>(ADVANCED_ONLY_FOUR_HANDS_TOOL_NAMES);
+const DISCOVERY_FOUR_HANDS_TOOL_SET = new Set<string>(DISCOVERY_FOUR_HANDS_TOOL_NAMES);
+
+export const CORE_LOOP_FOUR_HANDS_TOOL_NAMES: readonly FourHandsToolName[] =
+  FOUR_HANDS_TOOL_NAMES.filter((name) => !ADVANCED_ONLY_FOUR_HANDS_TOOL_SET.has(name));
+
+/**
+ * Returns the exact Four-Hands FunctionDeclaration subset for the active workspace mode:
+ * - Discovery mode: 5 read/pilot tools
+ * - Core Loop mode (`advancedMode === false`): 12 Discover -> Vault -> Script -> Shoot tools
+ * - Advanced Studios mode (`advancedMode === true`): all 16 tools
+ */
+export function getFourHandsToolDeclarations(options?: {
+  advancedMode?: boolean;
+  isDiscoveryMode?: boolean;
+}): FunctionDeclaration[] {
+  if (options?.isDiscoveryMode) {
+    return FOUR_HANDS_TOOL_DECLARATIONS.filter((t) =>
+      DISCOVERY_FOUR_HANDS_TOOL_SET.has(String(t.name || ''))
+    );
+  }
+  if (options?.advancedMode === false) {
+    return FOUR_HANDS_TOOL_DECLARATIONS.filter(
+      (t) => !ADVANCED_ONLY_FOUR_HANDS_TOOL_SET.has(String(t.name || ''))
+    );
+  }
+  return FOUR_HANDS_TOOL_DECLARATIONS;
+}
+
 export interface FourHandsActionReceipt {
   id: string;
   toolName: FourHandsToolName;

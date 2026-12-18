@@ -863,19 +863,16 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                     {vaultCategory && (
                       <span
                         data-testid={`vault-category-badge-${reel.shortcode}`}
-                        className="px-1.5 py-0.5 rounded bg-[#142A30] border border-[#1D4D57] font-mono text-[9.5px] text-[#CBE7EC] whitespace-nowrap shrink-0"
+                        className="font-mono text-[9.5px] uppercase tracking-[0.04em] text-[#9EDCE6] whitespace-nowrap truncate"
                       >
                         {vaultCategory}
                       </span>
                     )}
                   </div>
                   {vaultTags.length > 0 && (
-                    <div className="flex items-center gap-1 flex-wrap min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap min-w-0 font-mono text-[9.5px] text-[#8D99A6]">
                       {vaultTags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-1.5 py-0.5 rounded bg-[#0B0E11]/90 border border-white/[0.08] font-mono text-[9.5px] text-[#9EB1BC] whitespace-nowrap"
-                        >
+                        <span key={tag} className="whitespace-nowrap">
                           #{tag}
                         </span>
                       ))}

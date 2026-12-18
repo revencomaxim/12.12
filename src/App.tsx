@@ -41,6 +41,7 @@ import type { BriefReferenceReelInput, ScriptBriefMode } from './types/scriptBri
 import {
   DEFAULT_SUB_TABS,
   hasBlockedUrlSyncParams,
+  isSurfaceAdvancedOnly,
   mapLegacyTabToWorkspace,
   mapWorkspaceToLegacyTab,
   parseWorkspaceLocationFromUrl,
@@ -2603,10 +2604,49 @@ export default function App() {
     draftPrefill?: string;
     id: number;
   } | null>(null);
-  const handleToggleAdvancedMode = useCallback((next: boolean) => {
-    setAdvancedMode(next);
-    writeAdvancedModePreference(next);
-  }, []);
+  const handleToggleAdvancedMode = useCallback(
+    (next: boolean) => {
+      setAdvancedMode(next);
+      writeAdvancedModePreference(next);
+      if (!next) {
+        const currentSurface = resolveCanonicalSurfaceKey({
+          activeSection,
+          activeSubTabs,
+          discoverTrackedMode,
+          discoverSoundsMode,
+          studioScriptsMode,
+          pipelineMode,
+        });
+        if (isSurfaceAdvancedOnly(currentSurface)) {
+          if (activeSection === 'discover' || activeSection === 'video-analyzer') {
+            setDiscoverSoundsMode('library');
+            navigateWorkspace('discover', 'videoradar');
+          } else if (activeSection === 'pipeline' || activeSection === 'dm-inbox') {
+            navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' });
+          } else if (activeSection === 'vault') {
+            navigateWorkspace('vault', 'saved-reels');
+          } else {
+            navigateWorkspace('studio', 'scripts', { studioScriptsMode: 'scripts' });
+          }
+        }
+        showBoardImportToast(
+          'Focused Core Loop enabled — Advanced Studios tucked away (restore anytime in Dock or DNA).'
+        );
+      } else {
+        showBoardImportToast('Advanced Studios unlocked across navigation and AI Agent.');
+      }
+    },
+    [
+      activeSection,
+      activeSubTabs,
+      discoverTrackedMode,
+      discoverSoundsMode,
+      studioScriptsMode,
+      pipelineMode,
+      navigateWorkspace,
+      showBoardImportToast,
+    ]
+  );
   const handleOpenCopilotWithMode = useCallback(
     (mode: CopilotQuickModeId, autoPrompt?: string) => {
       if (activeSection === 'studio' && activeSubTabs.studio === 'ai-agent') {
@@ -2857,6 +2897,25 @@ export default function App() {
           const targetScriptId = cmd.entityId || activeScriptId || savedScripts[0]?.id || null;
           if (targetScriptId) setFilmingScriptId(targetScriptId);
         }
+        const targetSurfaceKey =
+          resolved.discoverTrackedMode === 'my-channel'
+            ? 'pulse'
+            : resolved.discoverTrackedMode === 'creators'
+              ? 'tracked'
+              : resolved.discoverSoundsMode === 'sound-lab'
+                ? 'sound-lab'
+                : resolved.studioScriptsMode === 'storyboard'
+                  ? 'storyboard'
+                  : resolved.studioScriptsMode === 'brainstorm'
+                    ? 'brainstorm'
+                    : resolved.subTab === 'ai-agent'
+                      ? 'aiboard'
+                      : resolved.subTab === 'visual-studio'
+                        ? 'visual-studio'
+                        : resolved.subTab;
+        if (!advancedMode && isSurfaceAdvancedOnly(targetSurfaceKey)) {
+          handleToggleAdvancedMode(true);
+        }
         navigateWorkspace(resolved.section, resolved.subTab, {
           discoverTrackedMode: resolved.discoverTrackedMode,
           discoverSoundsMode: resolved.discoverSoundsMode,
@@ -2934,6 +2993,8 @@ export default function App() {
     activeSubTabs.discover,
     activeScriptId,
     savedScripts,
+    advancedMode,
+    handleToggleAdvancedMode,
     navigateWorkspace,
     dismissBlockingMobileOverlays,
     showBoardImportToast,
@@ -14910,6 +14971,8 @@ export default function App() {
         studioScriptsMode={studioScriptsMode}
         pipelineMode={pipelineMode}
         isAdmin={isAdmin}
+        advancedMode={advancedMode}
+        onToggleAdvancedMode={handleToggleAdvancedMode}
         onOpenQuickNote={() => setQuickNoteOpen(true)}
         onOpenQuickIgStories={() => setQuickIgStoriesOpen(true)}
         onOpenImageNoteCapture={() => {
@@ -16491,6 +16554,8 @@ export default function App() {
               onRenameProfile={handleRenameCreatorProfile}
               onDeleteProfile={handleDeleteCreatorProfile}
               canViewSystemStatus={isAdmin}
+              advancedMode={advancedMode}
+              onToggleAdvancedMode={handleToggleAdvancedMode}
               onOpenSystemStatus={
                 isAdmin ? () => handleSelectWorkspaceSubTab('dna', 'system-status') : undefined
               }

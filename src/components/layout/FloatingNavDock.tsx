@@ -53,7 +53,9 @@ const CORE_DOCK_IDS: FloatingDockItemId[] = [
   'dna',
 ];
 
-const MORE_DOCK_IDS: FloatingDockItemId[] = [
+const CORE_MORE_DOCK_IDS: FloatingDockItemId[] = ['notes'];
+
+const ADVANCED_MORE_DOCK_IDS: FloatingDockItemId[] = [
   'video-analyzer',
   'brainstorm',
   'carousels',
@@ -61,22 +63,28 @@ const MORE_DOCK_IDS: FloatingDockItemId[] = [
   'content-studio',
   'dm-inbox',
   'pulse',
-  'notes',
   'calendar',
 ];
 
-const MORE_DOCK_ID_SET = new Set<FloatingDockItemId>(MORE_DOCK_IDS);
+const MORE_DOCK_ID_SET = new Set<FloatingDockItemId>([
+  ...CORE_MORE_DOCK_IDS,
+  ...ADVANCED_MORE_DOCK_IDS,
+]);
 
 export interface FloatingNavDockProps {
   activeDockId: FloatingDockItemId;
   onSelectDockItem: (id: FloatingDockItemId) => void;
   dueReminderCount?: number;
+  advancedMode?: boolean;
+  onToggleAdvancedMode?: (next: boolean) => void;
 }
 
 export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
   activeDockId,
   onSelectDockItem,
   dueReminderCount = 0,
+  advancedMode = false,
+  onToggleAdvancedMode,
 }) => {
   const [hoveredDockId, setHoveredDockId] = useState<FloatingDockItemId | 'more' | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -103,6 +111,9 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
   }, [moreOpen]);
 
   const isMoreActive = MORE_DOCK_ID_SET.has(activeDockId);
+  const visibleMoreIds = advancedMode
+    ? [...CORE_MORE_DOCK_IDS, ...ADVANCED_MORE_DOCK_IDS]
+    : CORE_MORE_DOCK_IDS;
 
   return (
     <nav
@@ -198,7 +209,7 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
               role="tooltip"
               className="pointer-events-none absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 z-[70] px-2.5 py-1.5 rounded-lg bg-[#0D1015] backdrop-blur-md border border-white/[0.14] text-xs font-medium text-[#F8FAFC] shadow-2xl whitespace-nowrap"
             >
-              More Tools
+              {advancedMode ? 'All Studios' : 'Notes & Advanced'}
             </div>
           )}
 
@@ -206,12 +217,18 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
             <div
               role="menu"
               data-testid="workspace-floating-dock-more-menu"
-              className="pointer-events-auto absolute left-[calc(100%+12px)] bottom-0 z-[80] w-52 rounded-2xl bg-[#111419]/95 backdrop-blur-xl border border-white/[0.12] p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.65)] flex flex-col gap-0.5"
+              className="pointer-events-auto absolute left-[calc(100%+12px)] bottom-0 z-[80] w-60 rounded-2xl bg-[#111419]/95 backdrop-blur-xl border border-white/[0.12] p-2 shadow-[0_18px_48px_rgba(0,0,0,0.65)] flex flex-col gap-1"
             >
-              <div className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
-                More Tools
+              <div className="px-2 py-1 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[#8D99A6]">
+                  Workspace Tools
+                </span>
+                <span className="font-mono text-[10px] text-[#64748B] tabular-nums">
+                  {advancedMode ? 'Full Suite' : 'Core Loop'}
+                </span>
               </div>
-              {MORE_DOCK_IDS.map((id) => {
+
+              {visibleMoreIds.map((id) => {
                 const item = DOCK_ITEM_META[id];
                 const Icon = item.icon;
                 const isActive = activeDockId === id;
@@ -237,6 +254,43 @@ export const FloatingNavDock: React.FC<FloatingNavDockProps> = ({
                   </button>
                 );
               })}
+
+              {onToggleAdvancedMode && (
+                <>
+                  <div className="h-px bg-white/[0.08] my-1" aria-hidden="true" />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={advancedMode}
+                    data-testid="floating-dock-advanced-toggle"
+                    onClick={() => onToggleAdvancedMode(!advancedMode)}
+                    className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-[#F3F5F7]">
+                        Advanced Studios
+                      </div>
+                      <div className="text-[11px] text-[#8D99A6] truncate">
+                        {advancedMode
+                          ? 'Board, Carousels, Visuals & DM on'
+                          : 'Unlock 11 extra power studios'}
+                      </div>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                        advancedMode ? 'bg-[#E89D3C]' : 'bg-[#222B35]'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#0B0E11] transition-transform ${
+                          advancedMode ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>

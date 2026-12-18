@@ -123,14 +123,16 @@ export interface DesktopSubTabContext {
   studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
   pipelineMode?: 'shoot-board' | 'timeline';
   isAdmin?: boolean;
+  /** When false (default public SaaS Core Loop), hides secondary Advanced studios from top sub-tabs */
+  advancedMode?: boolean;
 }
 
 /**
  * Returns the desktop-only (>= 768px) top floating glass sub-tab pills.
  * Enforces clean, de-mixed desktop architecture:
  * - Discover: VideoRadar | Sounds Library ONLY (My Channel Pulse hides pill)
- * - Vault: Saved Reels | Blueprints | Saved Sounds ONLY (Notes hides pill)
- * - Studio: AI Agent | Script Studio ONLY (Brainstorm, Carousels, Storyboard hide pill)
+ * - Vault: Saved Reels | Blueprints | Saved Sounds (Core Loop hides Blueprints archive)
+ * - Studio: Script Studio ONLY in Core Loop; adds Strategy Board | Visual Studio in Advanced Mode
  * - Repurpose / Pipeline / Calendar: standalone (no sub-tab pill)
  * - Creator DNA: Profile & Brand DNA | Plan & Usage (+ System Status ONLY when isAdmin === true)
  */
@@ -140,6 +142,7 @@ export function getDesktopSubTabsForView({
   discoverTrackedMode = 'creators',
   studioScriptsMode = 'scripts',
   isAdmin = false,
+  advancedMode = true,
 }: DesktopSubTabContext): SubTabDescriptor[] {
   if (activeSection === 'discover') {
     if (activeSubTabs.discover === 'tracked' && discoverTrackedMode === 'my-channel') {
@@ -152,6 +155,11 @@ export function getDesktopSubTabsForView({
     if (activeSubTabs.vault === 'quick-notes') {
       return [];
     }
+    if (!advancedMode) {
+      return SECTION_SUB_TABS.vault.filter(
+        (tab) => tab.id !== 'quick-notes' && tab.id !== 'blueprints'
+      );
+    }
     return SECTION_SUB_TABS.vault.filter((tab) => tab.id !== 'quick-notes');
   }
 
@@ -163,6 +171,9 @@ export function getDesktopSubTabsForView({
       activeSubTabs.studio === 'scripts' &&
       (studioScriptsMode === 'brainstorm' || studioScriptsMode === 'storyboard')
     ) {
+      return [];
+    }
+    if (!advancedMode) {
       return [];
     }
     return SECTION_SUB_TABS.studio.filter((tab) => tab.id !== 'carousels');
@@ -184,14 +195,29 @@ export function getDesktopSubTabsForView({
 
 /**
  * Returns mobile (< 768px) sub-tabs strictly preserving all existing mobile layouts
- * while still honoring admin-only visibility for System Status inside Creator DNA.
+ * while honoring admin-only visibility for System Status and Core Loop vs Advanced Mode gating.
  */
 export function getMobileSubTabsForSection(
   section: WorkspaceSection,
-  isAdmin = false
+  isAdmin = false,
+  advancedMode = true
 ): SubTabDescriptor[] {
-  if (section === 'dna' && !isAdmin) {
-    return SECTION_SUB_TABS.dna.filter((tab) => tab.id !== 'system-status');
+  if (section === 'dna') {
+    return isAdmin
+      ? SECTION_SUB_TABS.dna
+      : SECTION_SUB_TABS.dna.filter((tab) => tab.id !== 'system-status');
+  }
+  if (!advancedMode) {
+    if (section === 'discover') {
+      return SECTION_SUB_TABS.discover.filter((tab) => tab.id !== 'tracked');
+    }
+    if (section === 'vault') {
+      return SECTION_SUB_TABS.vault.filter((tab) => tab.id !== 'blueprints');
+    }
+    if (section === 'studio') {
+      // Single focused Script Studio in Core Loop — omit redundant 1-item sub-tab bar to preserve mobile viewport
+      return [];
+    }
   }
   return SECTION_SUB_TABS[section];
 }
@@ -653,6 +679,8 @@ export interface WorkspaceToolRegistryItem {
   group: WorkspaceToolGroup;
   surfaceKey: string;
   keywords: string[];
+  /** When true, tucked behind the Advanced Studios toggle by default for focused Discover-to-Shoot SaaS UX */
+  advancedOnly?: boolean;
   discoverTrackedMode?: 'creators' | 'my-channel';
   discoverSoundsMode?: 'library' | 'sfx-vault' | 'sound-lab';
   studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
@@ -722,6 +750,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     group: 'discover',
     surfaceKey: 'sound-lab',
     discoverSoundsMode: 'sound-lab',
+    advancedOnly: true,
     keywords: ['sound lab', 'ai music', 'generate audio', 'score'],
   },
   {
@@ -733,6 +762,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     icon: 'scan-eye',
     group: 'discover',
     surfaceKey: 'video-analyzer',
+    advancedOnly: true,
     keywords: ['analyze', 'breakdown', 'blueprint', 'hooks', 'pacing'],
   },
   {
@@ -745,6 +775,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     group: 'discover',
     surfaceKey: 'pulse',
     discoverTrackedMode: 'my-channel',
+    advancedOnly: true,
     keywords: ['pulse', 'analytics', 'channel', 'performance', 'outliers'],
   },
   {
@@ -757,6 +788,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     group: 'discover',
     surfaceKey: 'tracked',
     discoverTrackedMode: 'creators',
+    advancedOnly: true,
     keywords: ['tracked', 'creators', 'competitors', 'watchlist'],
   },
 
@@ -804,6 +836,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     icon: 'palette',
     group: 'create',
     surfaceKey: 'visual-studio',
+    advancedOnly: true,
     keywords: ['visual', 'design', 'graphics', 'stories', 'frames'],
   },
   {
@@ -815,6 +848,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     icon: 'layers',
     group: 'create',
     surfaceKey: 'carousels',
+    advancedOnly: true,
     keywords: ['carousel', 'slides', 'instagram', 'deck', 'photos'],
   },
   {
@@ -827,6 +861,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     group: 'create',
     surfaceKey: 'storyboard',
     studioScriptsMode: 'storyboard',
+    advancedOnly: true,
     keywords: ['storyboard', 'shots', 'scenes', 'b-roll', 'filming'],
   },
   {
@@ -838,6 +873,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     icon: 'repeat',
     group: 'create',
     surfaceKey: 'content-studio',
+    advancedOnly: true,
     keywords: ['repurpose', 'content studio', 'threads', 'linkedin', 'posts'],
   },
   {
@@ -850,6 +886,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     group: 'create',
     surfaceKey: 'brainstorm',
     studioScriptsMode: 'brainstorm',
+    advancedOnly: true,
     keywords: ['brainstorm', 'ideas', 'angles', 'hooks', 'sparks'],
   },
 
@@ -863,6 +900,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     icon: 'layout-grid',
     group: 'plan',
     surfaceKey: 'aiboard',
+    advancedOnly: true,
     keywords: ['board', 'strategy', 'canvas', 'agent', 'ai'],
   },
   {
@@ -909,6 +947,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     group: 'plan',
     surfaceKey: 'calendar',
     pipelineMode: 'timeline',
+    advancedOnly: true,
     keywords: ['calendar', 'timeline', 'schedule', 'dates', 'plan'],
   },
   {
@@ -920,6 +959,7 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     icon: 'message-square',
     group: 'plan',
     surfaceKey: 'dm-inbox',
+    advancedOnly: true,
     keywords: ['dm', 'inbox', 'messages', 'instagram', 'replies'],
   },
 
@@ -948,6 +988,20 @@ export const WORKSPACE_TOOL_REGISTRY: readonly WorkspaceToolRegistryItem[] = [
     actionType: 'open-settings',
   },
 ] as const;
+
+export const ADVANCED_SURFACE_KEY_SET: ReadonlySet<string> = new Set(
+  WORKSPACE_TOOL_REGISTRY.filter((item) => item.advancedOnly).map((item) => item.surfaceKey)
+);
+
+export function isSurfaceAdvancedOnly(surfaceKey: string): boolean {
+  return ADVANCED_SURFACE_KEY_SET.has(surfaceKey);
+}
+
+export function getVisibleToolsForMode(advancedMode: boolean): WorkspaceToolRegistryItem[] {
+  return advancedMode
+    ? [...WORKSPACE_TOOL_REGISTRY]
+    : WORKSPACE_TOOL_REGISTRY.filter((item) => !item.advancedOnly);
+}
 
 export interface WorkspaceRuntimeRouteState {
   activeSection: WorkspaceSection;

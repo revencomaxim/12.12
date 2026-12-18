@@ -35,8 +35,17 @@ const STUDY_EXAM_CLUSTER_RE =
 const PUBLISHING_GIFT_CLUSTER_RE =
   /\b(book|books|author|publishing|novel|fiction|reading|literature|writing|poetry|gift|gifting)\b/i;
 
+const CRYPTO_FOREX_CLUSTER_RE =
+  /\b(crypto|bitcoin|ethereum|web3|defi|forex|day\s+trading|options\s+trading|stock\s+trading|futures\s+trading|prop\s+firm)\b/i;
+
+const DROPSHIP_ECOM_CLUSTER_RE =
+  /\b(dropship|dropshipping|amazon\s+fba|tiktok\s+shop|shopify|ecommerce|e\s+commerce|print\s+on\s+demand)\b/i;
+
 const OFF_DOMAIN_BEAUTY_NAIL_RE =
-  /(?:\b(?:nail\s*art|nail\s*tech|nails?|manicure|pedicure|acrylics?|biab|gel\s*x|gel\s+polish|builder\s+gel|cuticle|press\s*on\s+nails?|nail\s+prep|nail\s+lifting|gel\s+lifting|nail\s+house|nail\s+studio|nail\s+salon|lash\s*tech|eyelash|lash\s+extensions?|brow\s+lamination|microblading|balayage|hair\s+salon|hairstylist|wigs?|lip\s+gloss|eyeshadow|foundation\s+shade|makeup\s+tutorial|sephora|skincare\s+routine|esthetician|facial\s+massage|crochet|knitting)\b|nailart|nailtech|nailhouse|nailsalon|lashtech|lashstudio)/i;
+  /(?:\b(?:nail\s*art|nail\s*tech|nails?|manicure|pedicure|acrylics?|biab|gel\s*x|gel\s+polish|builder\s+gel|cuticle|press\s*on\s+nails?|nail\s+prep|nail\s+lifting|gel\s+lifting|acrylic\s+lifting|lash\s+lift|brow\s+lift|nail\s+house|nail\s+studio|nail\s+salon|lash\s*tech|eyelash|lash\s+extensions?|brow\s+lamination|microblading|balayage|hair\s+salon|hairstylist|wigs?|lip\s+gloss|eyeshadow|foundation\s+shade|makeup\s+tutorial|sephora|skincare\s+routine|esthetician|facial\s+massage|crochet|knitting)\b|nailart|nailtech|nailhouse|nailsalon|lashtech|lashstudio)/i;
+
+const HARD_BEAUTY_LIFT_HOMONYM_RE =
+  /\b(?:nail\s+lifting|gel\s+lifting|acrylic\s+lifting|cuticle\s+prep|lash\s+lift|brow\s+lift|biab\s+nails?|gel\s*x\s+nails?)\b/i;
 
 const OFF_DOMAIN_REAL_ESTATE_RE =
   /(?:\b(?:sold\s+by|real\s*estate\s+agent|realtor|realty|mortgage\s+broker|mortgage\s+rates?|home\s+listing|open\s+house|escrow|closing\s+costs?|mls\s+listing|homes?\s+for\s+sale|house\s+for\s+sale|luxury\s+listings?|real\s+estate\s+broker|sales\s+broker|listing\s+agent|buyer\s+agent|first\s+time\s+home\s*buyer)\b|soldby|realtor|realtygroup|homelistings)/i;
@@ -46,6 +55,12 @@ const OFF_DOMAIN_STUDY_HUB_RE =
 
 const OFF_DOMAIN_PUBLISHING_PROMO_RE =
   /(?:\b(?:amazon\s*publishing|book\s+publishing|booktok|bookstagram|new\s+release\s+book|paperback\s+giveaway|kindle\s+unlimited|gift\s+guide\s+promo|sponsored\s+gift|giveaway\s+promo|win\s+a\s+free\s+copy|pre\s*order\s+my\s+book|gift\s+box\s+promo)\b|amazonpublishing|bookpublishing|booktok|bookstagram)/i;
+
+const OFF_DOMAIN_CRYPTO_FOREX_RE =
+  /(?:\b(?:forex\s+signals?|trading\s+signals?|vip\s+signals?|funded\s+account\s+challenge|prop\s+firm\s+payout|ict\s+concepts|smc\s+trading|xauusd|nas100|us30|memecoin|altcoin\s+pump|crypto\s+airdrop|100x\s+gem|telegram\s+signals?)\b|forexsignals|cryptosignals|fxsignals|vipforex)/i;
+
+const OFF_DOMAIN_DROPSHIP_CASHCOW_RE =
+  /(?:\b(?:tiktok\s+shop\s+affiliate\s+hack|dropshipping\s+winner|winning\s+product\s+alert|faceless\s+cashcow|aliexpress\s+winner|print\s+on\s+demand\s+autopilot|copy\s+paste\s+dropship)\b|dropshipwinner|cashcowchannel)/i;
 
 const STRONG_FITNESS_ANCHOR_RE =
   /\b(gym|workout|barbell|dumbbell|deadlift|squat|bench\s*press|hypertrophy|glutes|hamstrings|quads|biceps|triceps|calisthenics|cardio|marathon|treadmill|protein|macros|creatine|personal\s+trainer|physique|bodybuilding|powerlifting|crossfit|kettlebell|pull\s*ups?|push\s*ups?|pilates|yoga|mobility|fitness\s+coach|weightlifting)\b/i;
@@ -79,6 +94,16 @@ const OFF_DOMAIN_RULES: readonly OffDomainRule[] = [
     id: 'publishing_gift',
     clusterAllowsRe: PUBLISHING_GIFT_CLUSTER_RE,
     offDomainRe: OFF_DOMAIN_PUBLISHING_PROMO_RE,
+  },
+  {
+    id: 'crypto_forex',
+    clusterAllowsRe: CRYPTO_FOREX_CLUSTER_RE,
+    offDomainRe: OFF_DOMAIN_CRYPTO_FOREX_RE,
+  },
+  {
+    id: 'dropship_cashcow',
+    clusterAllowsRe: DROPSHIP_ECOM_CLUSTER_RE,
+    offDomainRe: OFF_DOMAIN_DROPSHIP_CASHCOW_RE,
   },
 ];
 
@@ -128,6 +153,11 @@ export function isDomainMismatchForClusters(
       (normalizedHandle && rule.offDomainRe.test(normalizedHandle)) ||
       (rawCompactHandle && rule.offDomainRe.test(rawCompactHandle));
     if (handleMatched) {
+      return true;
+    }
+
+    // Explicit beauty/nail homonyms ("gel lifting", "lash lift", "acrylic lifting") must never sneak into fitness
+    if (rule.id === 'beauty_nail' && HARD_BEAUTY_LIFT_HOMONYM_RE.test(normalizedHaystack)) {
       return true;
     }
 

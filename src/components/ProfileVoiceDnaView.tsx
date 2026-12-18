@@ -172,6 +172,8 @@ interface ProfileVoiceDnaViewProps {
   onDeleteProfile?: (profileId: string) => Promise<void>;
   canViewSystemStatus?: boolean;
   onOpenSystemStatus?: () => void;
+  advancedMode?: boolean;
+  onToggleAdvancedMode?: (next: boolean) => void;
   onApplyBrainPreferencesUpdate?: (
     profileId: string,
     updated: UpdatedBrainPreferencesPayload
@@ -210,6 +212,8 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
   onDeleteProfile,
   canViewSystemStatus = false,
   onOpenSystemStatus,
+  advancedMode = false,
+  onToggleAdvancedMode,
   onApplyBrainPreferencesUpdate,
 }) => {
   const { language, setLanguage, supportedLanguages } = useLanguage();
@@ -2707,13 +2711,52 @@ export const ProfileVoiceDnaView: React.FC<ProfileVoiceDnaViewProps> = ({
               </div>
               <div>
                 <h2 className="text-sm font-semibold text-[#F8FAFC]">
-                  AI Behavior, DM Auto-Pilot &amp; Desktop Workspace
+                  AI Behavior, Workspace Mode &amp; Automations
                 </h2>
                 <p className="text-xs text-[#94A3B8]">
-                  Controls default Instagram DM webhook synthesis, AI Agent coaching tone, and your desktop launch destination.
+                  Switch between the focused Discover-to-Shoot core loop and all Advanced Studios, and tune AI coaching defaults.
                 </p>
               </div>
             </div>
+
+            {onToggleAdvancedMode && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl bg-[#0B0E11] border border-white/[0.08] p-4">
+                <div className="space-y-1 min-w-0">
+                  <div className="text-sm font-semibold text-[#F3F5F7]">
+                    Advanced Studios
+                  </div>
+                  <p className="text-xs text-[#8D99A6]">
+                    {advancedMode
+                      ? 'All 21 studios are visible in navigation and AI Agent tools (Strategy Board, Carousels, Visual Studio, Storyboard, Repurpose, DM Inbox, Tracked Channels).'
+                      : 'Core Loop active — navigation and AI Agent stay focused on Discover, Vault, Script Studio, On-Set Filming, and Pipeline. Toggle ON anytime without losing data.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={advancedMode}
+                  data-testid="dna-advanced-mode-toggle"
+                  onClick={() => onToggleAdvancedMode(!advancedMode)}
+                  className="inline-flex items-center gap-2.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#13181E] border border-white/[0.10] hover:border-[#E89D3C]/50 cursor-pointer shrink-0"
+                >
+                  <span className="text-xs font-medium text-[#F3F5F7] whitespace-nowrap">
+                    {advancedMode ? 'Full Suite' : 'Core Loop'}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                      advancedMode ? 'bg-[#E89D3C]' : 'bg-[#222B35]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#0B0E11] transition-transform ${
+                        advancedMode ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                      }`}
+                    />
+                  </span>
+                </button>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* DM Auto-Pilot Mode */}

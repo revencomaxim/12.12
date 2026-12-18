@@ -503,6 +503,10 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
   const feedRequestIdRef = useRef<number>(0);
   const radarStatusRequestIdRef = useRef<number>(0);
   const lastRadarStatusReqRef = useRef<{ key: string; at: number } | null>(null);
+  const inFlightRadarStatusRef = useRef<{
+    key: string;
+    promise: Promise<UserRadarStatusPayload | null>;
+  } | null>(null);
   const searchAbortControllerRef = useRef<AbortController | null>(null);
   const searchRequestIdRef = useRef<number>(0);
   const activeScopeRef = useRef<VideoRadarScope>(radarScope);
@@ -961,28 +965,39 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     if (effectiveKey) qs.set('nicheKey', effectiveKey);
     if (activeNicheSignature) qs.set('nicheSignature', activeNicheSignature);
     const statusKey = qs.toString();
+    if (inFlightRadarStatusRef.current && inFlightRadarStatusRef.current.key === statusKey) {
+      return inFlightRadarStatusRef.current.promise;
+    }
     if (
       lastRadarStatusReqRef.current &&
       lastRadarStatusReqRef.current.key === statusKey &&
-      Date.now() - lastRadarStatusReqRef.current.at < 2000
+      Date.now() - lastRadarStatusReqRef.current.at < 8000
     ) {
       return null;
     }
     lastRadarStatusReqRef.current = { key: statusKey, at: Date.now() };
     const statusReqId = ++radarStatusRequestIdRef.current;
-    try {
-      const res = await aiFetch(`/api/radar/status?${statusKey}`);
-      if (!res.ok || radarStatusRequestIdRef.current !== statusReqId) return null;
-      const data = (await res.json().catch(() => null)) as UserRadarStatusPayload | null;
-      if (radarStatusRequestIdRef.current !== statusReqId) return null;
-      if (data && typeof data.radarStatus === 'string') {
-        setRadarStatus(data);
-        return data;
+    const reqPromise = (async (): Promise<UserRadarStatusPayload | null> => {
+      try {
+        const res = await aiFetch(`/api/radar/status?${statusKey}`);
+        if (!res.ok || radarStatusRequestIdRef.current !== statusReqId) return null;
+        const data = (await res.json().catch(() => null)) as UserRadarStatusPayload | null;
+        if (radarStatusRequestIdRef.current !== statusReqId) return null;
+        if (data && typeof data.radarStatus === 'string') {
+          setRadarStatus(data);
+          return data;
+        }
+        return null;
+      } catch {
+        return null;
+      } finally {
+        if (inFlightRadarStatusRef.current?.key === statusKey) {
+          inFlightRadarStatusRef.current = null;
+        }
       }
-      return null;
-    } catch {
-      return null;
-    }
+    })();
+    inFlightRadarStatusRef.current = { key: statusKey, promise: reqPromise };
+    return reqPromise;
   }, [activeTab, activeProfileId, activeNicheLabel, canonicalProfileNiche, activeNicheSignature]);
 
   const buildFeedQueryParams = useCallback(
@@ -5921,17 +5936,17 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             </form>
           )}
 
-          {/* Mobile Single-Line DNA Niche & Language Auto-Filter Context Pill (< md) */}
-          {activeTab !== 'vault' && (
+          {/* Mobile Single-Line DNA Niche & Language Context Line (< md, hidden while searching or filtering) */}
+          {activeTab !== 'vault' && !isSearchActive && !showFiltersPanel && (
             <div
               data-testid="videoradar-mobile-context-strip"
-              className="md:hidden flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] border border-white/[0.07] bg-[#10151C]/90 min-w-0 max-w-full overflow-hidden"
+              className="md:hidden flex items-center justify-between gap-2 px-1 py-0.5 min-w-0 max-w-full overflow-hidden"
             >
               <div className="flex items-center gap-1.5 min-w-0 flex-1">
                 <Sparkles className="w-3 h-3 text-[#E89D3C] shrink-0" />
                 <span
                   data-testid="videoradar-mobile-dna-niche-pill"
-                  className="font-mono text-[10.5px] text-[#CBD5E1] truncate min-w-0"
+                  className="font-mono text-[10px] text-[#A8B4C0] truncate min-w-0"
                 >
                   {radarScope === 'my_niche'
                     ? sanitizeForYouNicheSubtitle(activeNicheLabel || canonicalProfileNiche) ||
@@ -5939,13 +5954,13 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                     : 'Adjacent Craft'}
                 </span>
               </div>
-              <span className="h-3 w-px bg-white/[0.1] shrink-0" aria-hidden="true" />
+              <span className="h-2.5 w-px bg-white/[0.1] shrink-0" aria-hidden="true" />
               <div
                 data-testid="videoradar-mobile-language-pill"
-                className="inline-flex items-center gap-1 font-mono text-[10.5px] text-[#8D99A6] whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 font-mono text-[10px] text-[#8D99A6] whitespace-nowrap shrink-0"
               >
                 <Globe className="w-3 h-3 text-[#E89D3C] shrink-0" />
-                <span>{effectiveTargetLanguage} · Auto</span>
+                <span>{effectiveTargetLanguage}</span>
               </div>
             </div>
           )}

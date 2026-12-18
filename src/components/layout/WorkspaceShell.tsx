@@ -65,6 +65,8 @@ export interface WorkspaceShellProps {
   studioScriptsMode?: 'scripts' | 'brainstorm' | 'storyboard';
   pipelineMode?: 'shoot-board' | 'timeline';
   isAdmin?: boolean;
+  advancedMode?: boolean;
+  onToggleAdvancedMode?: (next: boolean) => void;
   onOpenQuickNote: () => void;
   onOpenQuickIgStories?: () => void;
   onOpenImageNoteCapture?: () => void;
@@ -140,6 +142,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   studioScriptsMode = 'scripts',
   pipelineMode = 'shoot-board',
   isAdmin: isAdminProp,
+  advancedMode = false,
+  onToggleAdvancedMode,
   onOpenQuickNote,
   onOpenQuickIgStories,
   onOpenImageNoteCapture,
@@ -218,8 +222,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   const linkedAssetsCount = useLinkedAgentAssets().length;
   const resolvedIsAdmin = isAdminProp ?? isAdminUser(userEmail);
   const currentSubTabs = useMemo(
-    () => getMobileSubTabsForSection(activeSection, resolvedIsAdmin),
-    [activeSection, resolvedIsAdmin]
+    () => getMobileSubTabsForSection(activeSection, resolvedIsAdmin, advancedMode),
+    [activeSection, resolvedIsAdmin, advancedMode]
   );
   const desktopSubTabs = useMemo(
     () =>
@@ -230,8 +234,17 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         studioScriptsMode,
         pipelineMode,
         isAdmin: resolvedIsAdmin,
+        advancedMode,
       }),
-    [activeSection, activeSubTabs, discoverTrackedMode, studioScriptsMode, pipelineMode, resolvedIsAdmin]
+    [
+      activeSection,
+      activeSubTabs,
+      discoverTrackedMode,
+      studioScriptsMode,
+      pipelineMode,
+      resolvedIsAdmin,
+      advancedMode,
+    ]
   );
   const desktopStandaloneMeta = useMemo(
     () =>
@@ -955,6 +968,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         activeDockId={activeDockId}
         onSelectDockItem={handleDockItemClick}
         dueReminderCount={dueReminderCount}
+        advancedMode={advancedMode}
+        onToggleAdvancedMode={onToggleAdvancedMode}
       />
 
       {/* =========================================================
@@ -1404,6 +1419,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         open={mobileHubOpen}
         onClose={() => setMobileHubOpen(false)}
         activeSurfaceKey={activeSurfaceKey}
+        advancedMode={advancedMode}
+        onToggleAdvancedMode={onToggleAdvancedMode}
         onSelectTool={(item) => {
           setMobileHubOpen(false);
           if (item.actionType === 'open-settings') {

@@ -28,6 +28,7 @@ import type {
 import { LAYER_CLASS } from '../utils/layerScale';
 import { OverlayPortal } from './OverlayPortal';
 import { aiFetch } from '../utils/aiClientUtils';
+import { emitEcosystemEvent } from '../utils/ecosystemBus';
 import {
   type FilmingShotStatus,
   extractBrollChecklist,
@@ -797,6 +798,14 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                   return;
                 }
                 onMarkShot(script);
+                emitEcosystemEvent('scripts:updated', {
+                  source: 'filming-mode',
+                  scriptId: script.id,
+                });
+                emitEcosystemEvent('timeline:updated', {
+                  source: 'filming-mode',
+                  scriptId: script.id,
+                });
                 onClose();
               }}
               className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-md transition-colors cursor-pointer whitespace-nowrap ml-auto sm:ml-0"
@@ -876,7 +885,17 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
                   // ignore storage errors
                 }
                 setConfirmingCompleteFilming(false);
-                if (script) onMarkShot(script);
+                if (script) {
+                  onMarkShot(script);
+                  emitEcosystemEvent('scripts:updated', {
+                    source: 'filming-mode',
+                    scriptId: script.id,
+                  });
+                  emitEcosystemEvent('timeline:updated', {
+                    source: 'filming-mode',
+                    scriptId: script.id,
+                  });
+                }
                 onClose();
               }}
               className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-[#070B0E] bg-[#34D399] hover:bg-[#4ADE80] rounded-md cursor-pointer"
@@ -1314,18 +1333,41 @@ export const FilmingModeModal: React.FC<FilmingModeModalProps> = ({
           Arrow keys step · Say &ldquo;Next beat&rdquo;, &ldquo;Take two&rdquo;, or &ldquo;Check my frame&rdquo;
         </span>
 
-        <button
-          type="button"
-          disabled={safeIndex >= beats.length - 1}
-          onClick={() => {
-            setBeatElapsedSec(0);
-            setBeatIndex((prev) => Math.min(beats.length - 1, prev + 1));
-          }}
-          className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[48px] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap"
-        >
-          Next Beat
-          <ChevronRight className="w-4 h-4" aria-hidden="true" />
-        </button>
+        {script && safeIndex >= beats.length - 1 ? (
+          <button
+            type="button"
+            data-testid="filming-footer-mark-shot-btn"
+            onClick={() => {
+              onMarkShot(script);
+              emitEcosystemEvent('scripts:updated', {
+                source: 'filming-mode',
+                scriptId: script.id,
+              });
+              emitEcosystemEvent('timeline:updated', {
+                source: 'filming-mode',
+                scriptId: script.id,
+              });
+              onClose();
+            }}
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[48px] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#34D399] hover:bg-[#4ADE80] rounded-lg cursor-pointer whitespace-nowrap"
+          >
+            <Check className="w-4 h-4" aria-hidden="true" />
+            {alreadyShot ? 'Done · Marked Shot ✓' : 'Done Filming → Move to Shot'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={safeIndex >= beats.length - 1}
+            onClick={() => {
+              setBeatElapsedSec(0);
+              setBeatIndex((prev) => Math.min(beats.length - 1, prev + 1));
+            }}
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[48px] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            Next Beat
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
       </footer>
     </div>
     </OverlayPortal>

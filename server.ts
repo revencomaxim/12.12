@@ -22,6 +22,7 @@ import {
 } from './src/routes/studioSyncRoutes.ts';
 import { createGuestAuthRouter } from './src/routes/guestAuthRoutes.ts';
 import { createOnboardingRouter } from './src/routes/onboardingRoutes.ts';
+import { createScriptFidelityRouter } from './src/routes/scriptFidelityRoutes.ts';
 import { createOnboardingWinnersRouter } from './server/onboardingWinners.ts';
 import { createOnboardingBrandRouter } from './server/onboardingBrandAnalysis.ts';
 import {
@@ -378,6 +379,7 @@ import {
   FOUR_HANDS_TOOL_NAME_SET,
   describeFourHandsToolStep,
   executeFourHandsToolCall,
+  getFourHandsToolDeclarations,
   shouldEscalateToHydrogenSynthesis,
   type FourHandsActionReceipt,
   type FourHandsToolName,
@@ -2551,6 +2553,37 @@ async function createServer() {
       formatErrorMessage,
       getTrackedModelUsed,
       defaultModel: TIER_2_CREATIVE_MODEL,
+    })
+  );
+
+  // Modular Voice DNA Script Fidelity Pass API (1-Tap "Sound More Like Me")
+  app.use(
+    createScriptFidelityRouter({
+      generateStructuredJson,
+      formatErrorMessage,
+      resolveBrainBlock: async (req, formatHint, goalHint) => {
+        const identity = resolveBrainRequestIdentity(req as AuthRequest);
+        const taxonomy = extractTaxonomySelectionFromBody(req.body);
+        const brainCtx = await buildBrainContext({
+          userId: identity.userId,
+          profileId: identity.profileId,
+          taskType: 'script_studio',
+          creatorDna: buildBrainDnaInputFromRequest(req as AuthRequest),
+          formatHint,
+          goalHint,
+          ...(taxonomy ? { taxonomySelection: taxonomy } : {}),
+        });
+        return {
+          brainBlock: compileBrainPromptBlock(brainCtx),
+          toneOfVoice: brainCtx.dna.toneOfVoice,
+          bannedWords: brainCtx.dna.tabooWords,
+          applyPolicy: <T,>(data: T) =>
+            applyBrainPolicyToJson(data, brainCtx, {
+              skipKeys: ['beatId', 'section', 'targetField'],
+              stripMarkdownHeadings: true,
+            }).data as T,
+        };
+      },
     })
   );
 
@@ -15341,13 +15374,12 @@ MANDATORY RESPONSE RULES:
         : [];
       const confirmedActionIdsSet = rawConfirmedIds.length > 0 ? new Set(rawConfirmedIds) : undefined;
 
-      const activeToolDeclarations = isDiscoveryMode
-        ? FOUR_HANDS_TOOL_DECLARATIONS.filter((t) =>
-            ['radar_search_and_filter', 'reel_deep_inspect', 'hooks_rank_and_adapt', 'creator_intelligence_read', 'ui_pilot_command'].includes(
-              String(t.name || '')
-            )
-          )
-        : FOUR_HANDS_TOOL_DECLARATIONS;
+      const copilotAdvancedMode =
+        (req.body as Record<string, unknown> | undefined)?.advancedMode !== false;
+      const activeToolDeclarations = getFourHandsToolDeclarations({
+        advancedMode: copilotAdvancedMode,
+        isDiscoveryMode,
+      });
 
       const twoTierResult = await runTwoTierFourHandsAgentTurn({
         task: copilotTask,
@@ -15638,7 +15670,7 @@ MANDATORY RESPONSE RULES:
         phaseAModel: twoTierResult.phaseAModel,
         escalatedToHydrogen: twoTierResult.escalatedToHydrogen,
         firstTokenLatencyMs: twoTierResult.firstTokenLatencyMs,
-        activeToolCount: FOUR_HANDS_TOOL_DECLARATIONS.length,
+        activeToolCount: activeToolDeclarations.length,
         providerUsed: routerCtx.provider || getActiveServerAiProvider(),
       };
 

@@ -2269,6 +2269,7 @@ export const AiBoardCopilotDrawer: React.FC<AiBoardCopilotDrawerProps> = ({
           message: promptText,
           contextScope,
           boardContextScope: effectiveBoardScope,
+          advancedMode: Boolean(advancedMode),
           profileId: activeProfileId || getLiveWorkspaceState().activeProfileId || 'default',
           selectedBoardCards: effectiveBoardScope === 'selected' ? selectedBoardCards.slice(0, 6) : [],
           // Brain V2: never ship full allBoardCards dump or 16 KB workspaceSummary on every turn —
