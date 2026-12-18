@@ -1,4 +1,5 @@
-import type { ScriptCreativeBrief } from './scriptBrief';
+import type { ScriptCreativeBrief, StructureContract } from './scriptBrief';
+import type { RoughCutEdl } from '../services/videoEditor/roughCutEdlStorage';
 
 import type {
   ScriptInitialBeatSnapshot,
@@ -198,6 +199,8 @@ export interface ScriptBlueprint {
   googleDocSyncedAt?: string;
   autoDocSync?: boolean;
   creativeBrief?: ScriptCreativeBrief;
+  roughCutEdl?: RoughCutEdl;
+  structureContract?: StructureContract | null;
   /** Self-Teaching Script Engine metadata stored transparently inside studio_records JSON */
   initialAiBeatsSnapshot?: ScriptInitialBeatSnapshot[];
   structureArchetype?: string;

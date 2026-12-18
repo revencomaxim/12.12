@@ -21,6 +21,22 @@ import {
   getScriptLearningContext,
   inferStructureArchetype,
 } from './scriptPlaybookService.ts';
+import {
+  listVerifiedPerformanceRules,
+  formatPerformanceRulesPromptBlock,
+} from '../src/services/brain/performanceLearningService.ts';
+import type { EpisodicMemoryRow } from '../src/services/brain/agentMemoryService.ts';
+import {
+  compileProvenBlueprintByIdContract,
+} from '../src/utils/provenStructureContract.ts';
+import {
+  getProvenScriptBlueprintById,
+  toPromptBlueprintStructure,
+} from '../src/data/provenScriptBlueprints.ts';
+import {
+  runCriticAndBoundedRevisionGate,
+  type ScriptCriticServiceDeps,
+} from './scriptCriticService.ts';
 import type { ScriptLearningContext } from '../src/types/scriptPlaybook.ts';
 import type {
   AgentScriptFormat,
@@ -32,6 +48,7 @@ import type {
   TimelineBeat,
 } from '../src/types/script.ts';
 import type {
+  BlueprintPromptStructure,
   BriefDnaSnapshot,
   BriefDurationSec,
   BriefDynamicQuestion,
@@ -49,8 +66,12 @@ import type {
   ReferenceVideoBlueprint,
   ScriptBriefMode,
   ScriptCreativeBrief,
+  ScriptQualityAudit,
   SelectedHookBankItem,
+  SlotSuggestionsRequest,
+  SlotSuggestionsResponse,
   StoryAngleKey,
+  StructureContract,
 } from '../src/types/scriptBrief.ts';
 
 export const ALLOWED_BRIEF_DURATIONS = [20, 35, 45, 60, 90] as const;
@@ -323,6 +344,7 @@ export interface GenerateBriefQuestionsParams {
   initialIdea?: string;
   avoidRecentAngles?: string[];
   existingBlueprint?: BriefReferenceBlueprint | null;
+  structureContract?: StructureContract | null;
   refreshSparksOnly?: boolean;
   creatorDna?: Record<string, unknown> | null;
 }
@@ -333,6 +355,9 @@ export interface GenerateScriptFromBriefParams {
   mode: ScriptBriefMode;
   referenceReel?: BriefReferenceReelInput | null;
   referenceBlueprint?: BriefReferenceBlueprint | null;
+  blueprintId?: string;
+  blueprintStructure?: BlueprintPromptStructure | null;
+  structureContract?: StructureContract | null;
   answers: Record<string, string | string[]>;
   hookSelectionMode?: HookSelectionMode;
   selectedHookBankItem?: SelectedHookBankItem | null;
@@ -362,6 +387,7 @@ export interface GenerateIdeaLockedBriefSparksParams {
   angleKey?: StoryAngleKey;
   excludeSuggestions?: string[];
   creatorDna?: Record<string, unknown> | null;
+  structureContract?: StructureContract | null;
 }
 
 export interface ResolvedHookSelection {
@@ -378,6 +404,8 @@ export interface GeneratedBriefScript extends ScriptBlueprint {
   episodeGoal: string;
   targetLengthSec: number;
   socialCaption: string;
+  structureContract?: StructureContract | null;
+  qualityAudit?: ScriptQualityAudit;
 }
 
 export interface GenerateScriptFromBriefResult {
@@ -409,7 +437,7 @@ export interface ScriptBriefServiceDeps {
   }) => Promise<CachedReferenceSignals>;
   fetchReferenceMediaFn?: (videoUrl: string) => Promise<StructuredAiMediaPart | null>;
   callStructuredAiFn?: (params: {
-    task: 'questions' | 'sparks' | 'script-generate' | 'video-analyze';
+    task: 'questions' | 'sparks' | 'slot-suggestions' | 'script-generate' | 'video-analyze';
     prompt: string;
     systemInstruction?: string;
     mediaParts?: StructuredAiMediaPart[];
@@ -418,6 +446,12 @@ export interface ScriptBriefServiceDeps {
     maxOutputTokens?: number;
     timeoutMs?: number;
   }) => Promise<Record<string, unknown>>;
+  listVerifiedPerformanceRulesFn?: (params: {
+    userId: string;
+    profileId: string;
+    limit?: number;
+  }) => Promise<EpisodicMemoryRow[]>;
+  criticDeps?: ScriptCriticServiceDeps;
   getScriptLearningContextFn?: (params: {
     userId: string;
     profileId: string;
@@ -1219,7 +1253,7 @@ async function defaultFetchReferenceMedia(
 }
 
 async function defaultCallStructuredAi(params: {
-  task: 'questions' | 'sparks' | 'script-generate' | 'video-analyze';
+  task: 'questions' | 'sparks' | 'slot-suggestions' | 'script-generate' | 'video-analyze';
   prompt: string;
   systemInstruction?: string;
   mediaParts?: StructuredAiMediaPart[];
@@ -2170,11 +2204,14 @@ export async function generateBriefQuestions(
   ]
 }`;
 
-  const briefArchetype = inferStructureArchetype({
-    topic: initialIdea,
-    title: params.referenceReel?.title,
-    category: brainCtx.dna.primaryNiche,
-  });
+  const activeStructureContract = params.structureContract || null;
+  const briefArchetype =
+    activeStructureContract?.structureArchetype ||
+    inferStructureArchetype({
+      topic: initialIdea,
+      title: params.referenceReel?.title,
+      category: brainCtx.dna.primaryNiche,
+    });
   const learningCtx = await (
     deps.getScriptLearningContextFn
       ? deps.getScriptLearningContextFn({
@@ -2192,6 +2229,16 @@ export async function generateBriefQuestions(
   ).catch(() => null);
   const playbookPromptSuffix = learningCtx?.promptBlock ? `\n${learningCtx.promptBlock}\n` : '';
 
+  const structureContractBlock = activeStructureContract
+    ? [
+        `ACTIVE STRUCTURE CONTRACT (${activeStructureContract.structureName} · archetype="${activeStructureContract.structureArchetype}"):`,
+        `- PREMISE RULE (MANDATORY FOR Q1 SUBJECT IDEA SPARKS): ${activeStructureContract.premiseRule}`,
+        `- PREMISE QUESTION PROMPT: ${activeStructureContract.premisePromptQuestion}`,
+        `- BEAT 1 HOOK RULE: ${activeStructureContract.beat1HookRule}`,
+        '- REQUIRED SLOTS ARE HANDLED IN DYNAMIC TAB 2 UI — DO NOT OUTPUT DUPLICATE additionalQuestions ("additionalQuestions": []).',
+      ].join('\n')
+    : '';
+
   const prompt = `You are a sharp Creative Director generating a fast, DNA-tailored Creative Brief in JSON.
 
 ${compactDnaBlock}
@@ -2204,6 +2251,7 @@ MODE: ${
         : 'NEW ORIGINAL SCRIPT FROM SCRATCH'
   }
 ${initialIdea ? `INITIAL CREATOR IDEA: "${initialIdea}"` : ''}
+${structureContractBlock}
 ${refBlock}
 ${blueprintSummaryForPrompt}
 ${avoidBlock}${playbookPromptSuffix}
@@ -2211,12 +2259,18 @@ ${avoidBlock}${playbookPromptSuffix}
 CRITICAL RULES:
 1. NEVER ask for niche, tone, gear, or language (already in ACTIVE CREATOR DNA).
 2. Write EVERY field strictly in "${brainCtx.dna.contentOutputLanguage}" deeply rooted in this creator's actual Niche (${brainCtx.dna.primaryNiche || 'their field'}), Tone (${brainCtx.dna.toneOfVoice || 'direct'}), Offers (${brainCtx.dna.coreOffers || 'their work'}), and Filming Style (${brainCtx.dna.gearFormat || 'their setup'}).
-3. Q1 ("subject") quickOptions (4–5 Idea Sparks) and Q4 ("hook_angle") quickOptions (4–5 hook angles) MUST fuse the creator's exact Creator DNA with the reference video's structural mechanic — concrete, niche-native, personal angles (story/turning point, contrarian take, behind-the-scenes moment, practical workflow fix). NEVER output generic beginner/productivity clichés ("Biggest beginner mistake to stop doing", "3-step workflow breakdown I use daily") and NEVER repeat anything in the Anti-Repetition Blacklist or copy the reference @handle.
+3. Q1 ("subject") quickOptions (4–5 Idea Sparks) and Q4 ("hook_angle") quickOptions (4–5 hook angles) MUST fuse the creator's exact Creator DNA with the reference video's structural mechanic — concrete, niche-native, personal angles (story/turning point, contrarian take, behind-the-scenes moment, practical workflow fix).${
+    activeStructureContract
+      ? ` EVERY Q1 subject Idea Spark MUST satisfy this Premise Rule: ${activeStructureContract.premiseRule}`
+      : ''
+  } NEVER output generic beginner/productivity clichés ("Biggest beginner mistake to stop doing", "3-step workflow breakdown I use daily") and NEVER repeat anything in the Anti-Repetition Blacklist or copy the reference @handle.
 4. ${
-    isAdaptMode && !refreshSparksOnly
-      ? `ADDITIONAL PERSONAL / MISSING-CONTEXT QUESTIONS ("additionalQuestions"):
+    activeStructureContract
+      ? 'STRUCTURE CONTRACT IS ACTIVE: Return "additionalQuestions": [] (do not duplicate requiredSlots in additionalQuestions).'
+      : isAdaptMode && !refreshSparksOnly
+        ? `ADDITIONAL PERSONAL / MISSING-CONTEXT QUESTIONS ("additionalQuestions"):
    Inspect the reference video's beats against Q1–Q5. Whenever the reference structure depends on personal background, past experiences, specific locations/gear, before/after contrast, client objections, or story details that Q1–Q5 do NOT cover, return 1 to 3 targeted items in "additionalQuestions" (each with id, label, question, whyNeeded, targetBeatIndex, targetBeatLabel, quickOptions). Return [] ONLY if Q1–Q5 genuinely cover every single beat cleanly.`
-      : 'Return "additionalQuestions": [].'
+        : 'Return "additionalQuestions": [].'
   }
 5. ZERO taboo words anywhere${
     brainCtx.dna.tabooWords.length > 0
@@ -2264,18 +2318,21 @@ ${jsonShapeExample}`;
     ? aiResult.additionalQuestions
     : aiResult.dynamicQuestions;
 
+  // When a dynamic StructureContract is active, Tab 2 renders its structured requiredSlots directly,
+  // so suppress duplicate generic additionalQuestions/dynamicQuestions.
   const additionalQuestions =
-    isAdaptMode && !refreshSparksOnly
-      ? sanitizeDynamicQuestions(
+    activeStructureContract || !isAdaptMode || refreshSparksOnly
+      ? []
+      : sanitizeDynamicQuestions(
           rawAdditionalQuestions,
           referenceBlueprint,
           brainCtx.dna.tabooWords
-        )
-      : [];
+        );
 
   return {
     ok: true,
     referenceBlueprint,
+    ...(activeStructureContract ? { structureContract: activeStructureContract } : {}),
     questions,
     additionalQuestions,
     dynamicQuestions: additionalQuestions,
@@ -2374,6 +2431,9 @@ export interface BuildScriptGenerationPromptParams {
   mode: ScriptBriefMode;
   referenceReel?: BriefReferenceReelInput | null;
   referenceBlueprint?: ReferenceVideoBlueprint | null;
+  blueprintId?: string;
+  blueprintStructure?: BlueprintPromptStructure | null;
+  structureContract?: StructureContract | null;
   answers: Record<string, string | string[]>;
   hookResolution: ResolvedHookSelection;
   dynamicQuestions?: BriefDynamicQuestion[];
@@ -2401,6 +2461,9 @@ export function buildScriptGenerationPrompt(
     mode,
     referenceReel,
     referenceBlueprint,
+    blueprintId,
+    blueprintStructure,
+    structureContract,
     answers,
     hookResolution,
     dynamicQuestions = [],
@@ -2434,13 +2497,54 @@ export function buildScriptGenerationPrompt(
   const cleanMustInclude = cleanText(mustIncludeLine, 400);
   const compiledBrainBlock = compileBrainPromptBlock(brainCtx);
 
+  const resolvedBlueprintStructure: BlueprintPromptStructure | null =
+    blueprintStructure ||
+    (blueprintId
+      ? (() => {
+          const bp = getProvenScriptBlueprintById(blueprintId);
+          return bp ? toPromptBlueprintStructure(bp) : null;
+        })()
+      : null);
+
   const normalizedBp =
     mode === 'adapt_reference' && referenceBlueprint
       ? normalizeReferenceVideoBlueprint(referenceBlueprint)
       : null;
 
+  const slotAnswerEntries = new Map<string, string>();
+  for (const [k, v] of Object.entries(answers || {})) {
+    if (k.startsWith('slot_')) {
+      const cleaned = cleanText(Array.isArray(v) ? v.join(', ') : v, 800);
+      if (cleaned) slotAnswerEntries.set(k.replace(/^slot_/, ''), cleaned);
+    }
+  }
+  for (const [k, v] of Object.entries(dynamicAnswers || {})) {
+    const cleaned = cleanText(v, 800);
+    if (cleaned) slotAnswerEntries.set(k.replace(/^slot_/, ''), cleaned);
+  }
+
   const dynamicSectionLines: string[] = [];
-  if (dynamicQuestions.length > 0) {
+  if (structureContract && structureContract.requiredSlots.length > 0) {
+    dynamicSectionLines.push(
+      'STRUCTURE CONTRACT CREATOR SLOTS (MAP EACH PROVIDED SLOT DIRECTLY TO ITS TARGET BEATS):'
+    );
+    for (const slot of structureContract.requiredSlots) {
+      const provided =
+        slotAnswerEntries.get(slot.slotId) ||
+        slotAnswerEntries.get(`slot_${slot.slotId}`) ||
+        (slot.isHookSlot && hookResolution.selectedHookText ? hookResolution.selectedHookText : '');
+      const beatList = slot.powersBeats.join(', ');
+      if (provided) {
+        dynamicSectionLines.push(
+          `- [Beats ${beatList}] ${slot.label} (${slot.slotId}): "${provided}" | Rule: ${slot.structuralRule}`
+        );
+      } else {
+        dynamicSectionLines.push(
+          `- [Beats ${beatList}] ${slot.label} (${slot.slotId}): (Synthesize authentically from Subject + Creator DNA while obeying rule: ${slot.structuralRule})`
+        );
+      }
+    }
+  } else if (dynamicQuestions.length > 0) {
     dynamicSectionLines.push(
       'DYNAMIC BEAT-SPECIFIC CREATOR CONTEXT (MAP EACH ANSWER DIRECTLY TO ITS TARGET BEAT):'
     );
@@ -2456,18 +2560,38 @@ export function buildScriptGenerationPrompt(
         );
       }
     }
-  } else {
-    // Support dynamicAnswers passed directly even without full metadata
-    const orphanEntries = Object.entries(dynamicAnswers)
-      .map(([k, v]) => [k, cleanText(v, 800)] as const)
-      .filter(([, v]) => Boolean(v));
-    if (orphanEntries.length > 0) {
-      dynamicSectionLines.push('ADDITIONAL CREATOR CONTEXT SLOTS:');
-      for (const [k, v] of orphanEntries) {
-        dynamicSectionLines.push(`- ${k}: "${v}"`);
-      }
+  } else if (slotAnswerEntries.size > 0) {
+    dynamicSectionLines.push('ADDITIONAL CREATOR CONTEXT SLOTS:');
+    for (const [k, v] of slotAnswerEntries.entries()) {
+      dynamicSectionLines.push(`- ${k}: "${v}"`);
     }
   }
+
+  const provenBlueprintBlock = resolvedBlueprintStructure
+    ? [
+        `PROVEN VIRAL SCRIPT BLUEPRINT ARCHITECTURE (${resolvedBlueprintStructure.name} — FOLLOW ALL ${resolvedBlueprintStructure.beats.length} exact sequential beats in exact order):`,
+        `- Ideal Format & Duration Target: ${resolvedBlueprintStructure.idealFormat} (~${resolvedBlueprintStructure.durationSec}s)`,
+        `- Retention Hook Mechanic: ${resolvedBlueprintStructure.retentionHookMechanic}`,
+        `- Why It Works: ${resolvedBlueprintStructure.whyItWorks}`,
+        ...resolvedBlueprintStructure.beats.map(
+          (b) =>
+            `  ${b.index}. "${b.label}" (${b.timeRange}) — Purpose: ${b.purpose} | Visual: ${b.visualDirection} | Audio: ${b.audioCue}`
+        ),
+      ].join('\n')
+    : '';
+
+  const structureContractBlock = structureContract
+    ? [
+        `ACTIVE STRUCTURE CONTRACT (${structureContract.structureName} · archetype="${structureContract.structureArchetype}" — 100% MANDATORY STRUCTURAL ADHERENCE):`,
+        `- Premise Rule: ${structureContract.premiseRule}`,
+        `- Beat 1 Hook Rule (MUST OBEY VERBATIM ON BEAT 1): ${structureContract.beat1HookRule}`,
+        `- Ordered Beat Plan (${structureContract.beatPlan.length} sequential beats in exact order):`,
+        ...structureContract.beatPlan.map((b) => {
+          const targetWords = Math.max(5, Math.round(b.targetWordShare * ((minWords + maxWords) / 2)));
+          return `  ${b.index}. "${b.label}" (${b.timeRange}, ~${targetWords} words) — Structural Job: ${b.structuralJob} | Transition To Next: ${b.transitionToNext} | FORBIDDEN DRIFT: ${b.forbiddenDrift}`;
+        }),
+      ].join('\n')
+    : '';
 
   const refBlueprintBlock = normalizedBp
     ? [
@@ -2541,9 +2665,13 @@ export function buildScriptGenerationPrompt(
       ? `POLISH, STORY ENGINE & FOOTAGE DIRECTIVES (STRICTLY HONOR EVERY ITEM BELOW):\n${polishDirectiveLines.join('\n')}`
       : '';
 
-  const beatCountDirective = normalizedBp
-    ? `Match the reference beatSkeleton BEAT-FOR-BEAT (${normalizedBp.beatSkeleton.length} sequential beats in exact order), preserving each beat's durationRatio, wordRatio, emotional shift, open loops, pattern interrupts, visual grammar rhythm, and CTA architecture. Set each beat's "referenceBeatLabel" to the EXACT corresponding reference beat label from beatSkeleton.`
-    : `Output 4 to 6 tightly paced sequential beats (each 3–10 seconds for <=60s or 8–18s for 90s; keep each beat concise <=24 spoken words when duration <=60s).`;
+  const beatCountDirective = structureContract
+    ? `Follow the ACTIVE STRUCTURE CONTRACT beatPlan (${structureContract.beatPlan.length} exact sequential beats in exact order), obeying beat1HookRule on Beat 1 and every beat's structuralJob & transitionToNext.`
+    : resolvedBlueprintStructure
+      ? `Follow the PROVEN VIRAL SCRIPT BLUEPRINT ARCHITECTURE (${resolvedBlueprintStructure.beats.length} exact sequential beats in exact order), matching every beat's label and purpose.`
+      : normalizedBp
+        ? `Match the reference beatSkeleton BEAT-FOR-BEAT (${normalizedBp.beatSkeleton.length} sequential beats in exact order), preserving each beat's durationRatio, wordRatio, emotional shift, open loops, pattern interrupts, visual grammar rhythm, and CTA architecture. Set each beat's "referenceBeatLabel" to the EXACT corresponding reference beat label from beatSkeleton.`
+        : `Output 4 to 6 tightly paced sequential beats (each 3–10 seconds for <=60s or 8–18s for 90s; keep each beat concise <=24 spoken words when duration <=60s).`;
 
   return `You are a sharp Short-Form Scriptwriter drafting an original, shoot-ready ${targetDurationSec}-second script tailored strictly to this creator's DNA, Creative Brief answers, and Reference Video Blueprint.
 
@@ -2562,6 +2690,10 @@ ${hookResolution.promptInstruction}
 ${polishDirectiveBlock}
 
 ${dynamicSectionLines.join('\n')}
+
+${provenBlueprintBlock}
+
+${structureContractBlock}
 
 ${refBlueprintBlock}
 
@@ -2997,36 +3129,53 @@ export async function generateScriptFromBrief(
   const resolvedFootageReality = normalizeFootageRealityKey(params.footageReality);
   const resolvedMustIncludeLine = cleanText(params.mustIncludeLine || '', 400) || undefined;
 
-  const resolvedArchetype = inferStructureArchetype({
-    topic: subject,
-    category: brainCtx.dna.primaryNiche,
-    format: mapShootStyleToFormats(shootStyle).productionFormat,
-    templateId: resolvedStoryAngleKey,
-  });
+  const activeStructureContract =
+    params.structureContract ||
+    (params.blueprintId ? compileProvenBlueprintByIdContract(params.blueprintId) : null) ||
+    null;
 
-  const learningCtx = await (
-    deps.getScriptLearningContextFn
-      ? deps.getScriptLearningContextFn({
-          userId,
-          profileId,
-          structureArchetype: resolvedArchetype,
-          format: mapShootStyleToFormats(shootStyle).productionFormat,
-          trackRetrieval: true,
-        })
-      : getScriptLearningContext({
-          userId,
-          profileId,
-          structureArchetype: resolvedArchetype,
-          format: mapShootStyleToFormats(shootStyle).productionFormat,
-          trackRetrieval: true,
-        })
-  ).catch(() => null);
+  const resolvedArchetype =
+    activeStructureContract?.structureArchetype ||
+    inferStructureArchetype({
+      topic: subject,
+      category: brainCtx.dna.primaryNiche,
+      format: mapShootStyleToFormats(shootStyle).productionFormat,
+      templateId: resolvedStoryAngleKey || params.blueprintId,
+    });
+
+  const [learningCtx, perfRules] = await Promise.all([
+    (
+      deps.getScriptLearningContextFn
+        ? deps.getScriptLearningContextFn({
+            userId,
+            profileId,
+            structureArchetype: resolvedArchetype,
+            format: mapShootStyleToFormats(shootStyle).productionFormat,
+            trackRetrieval: true,
+          })
+        : getScriptLearningContext({
+            userId,
+            profileId,
+            structureArchetype: resolvedArchetype,
+            format: mapShootStyleToFormats(shootStyle).productionFormat,
+            trackRetrieval: true,
+          })
+    ).catch(() => null),
+    (
+      deps.listVerifiedPerformanceRulesFn
+        ? deps.listVerifiedPerformanceRulesFn({ userId, profileId, limit: 5 })
+        : listVerifiedPerformanceRules({ userId, profileId, limit: 5 })
+    ).catch(() => [] as EpisodicMemoryRow[]),
+  ]);
 
   const staticBasePrompt = buildScriptGenerationPrompt({
     brainCtx,
     mode: params.mode,
     referenceReel: params.referenceReel,
     referenceBlueprint: normalizedBlueprint,
+    blueprintId: params.blueprintId,
+    blueprintStructure: params.blueprintStructure,
+    structureContract: activeStructureContract,
     answers: params.answers,
     hookResolution,
     dynamicQuestions: sanitizedDynamicQuestions,
@@ -3043,10 +3192,14 @@ export async function generateScriptFromBrief(
     mustIncludeLine: resolvedMustIncludeLine,
   });
 
-  // Strictly append dynamic AI Playbook AFTER the static prefix-cached prompt head
-  const basePrompt = learningCtx?.promptBlock
-    ? `${staticBasePrompt}\n\n${learningCtx.promptBlock}`
-    : staticBasePrompt;
+  const perfRulesBlock = formatPerformanceRulesPromptBlock(perfRules, 5);
+  // Strictly append Hand 4B performance rules & dynamic AI Playbook AFTER the static prefix-cached prompt head
+  const dynamicSuffixes = [perfRulesBlock, learningCtx?.promptBlock]
+    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0);
+  const basePrompt =
+    dynamicSuffixes.length > 0
+      ? `${staticBasePrompt}\n\n${dynamicSuffixes.join('\n\n')}`
+      : staticBasePrompt;
 
   const responseSchema: Record<string, unknown> = {
     type: Type.OBJECT,
@@ -3239,8 +3392,85 @@ ${JSON.stringify({
     }
   }
 
+  // Bounded Stage 2 -> max-1 Stage 3 surgical revision -> score-gate rollback
+  const criticOutcome = await runCriticAndBoundedRevisionGate(
+    {
+      stage1Script: candidateScript,
+      structureContract: activeStructureContract,
+      targetDurationSec,
+      tabooWords: brainCtx.dna.tabooWords,
+      toneOfVoice: brainCtx.dna.toneOfVoice,
+      creatorNiche: brainCtx.dna.primaryNiche,
+      remainingRouteBudgetMs: Math.max(0, routeDeadlineMs - Date.now()),
+      applySurgicalRevisionToScript: (rawRevisionAi, baseScript) => {
+        const revBeats = Array.isArray(rawRevisionAi.beats) ? rawRevisionAi.beats : [];
+        const updatedTimeline = baseScript.timeline.map((beat, idx) => {
+          const patch = asRecord(revBeats[idx]) || {};
+          const nextSpoken = cleanText(patch.spokenText, 1500) || beat.spokenScript;
+          const nextVisual = cleanText(patch.visualDirection, 400) || beat.visualCue;
+          return {
+            ...beat,
+            spokenScript: nextSpoken,
+            visualCue: nextVisual,
+          };
+        });
+        const updatedFullSpoken = updatedTimeline
+          .map((b) => b.spokenScript)
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+        const updatedSections: ScriptSectionItem[] = updatedTimeline.map((b) => ({
+          label: b.section,
+          timecode: b.timeSegment,
+          spoken_line: b.spokenScript,
+          visual_cue: b.visualCue,
+          delivery_note: b.deliveryNote,
+          ...(b.referenceBeatLabel ? { referenceBeatLabel: b.referenceBeatLabel } : {}),
+        }));
+        return {
+          ...baseScript,
+          timeline: updatedTimeline,
+          sections: updatedSections,
+          full_spoken_script: updatedFullSpoken,
+        };
+      },
+      validateRevisedScript: (candidate) =>
+        validateGeneratedScriptOutput({
+          script: candidate as unknown as Record<string, unknown>,
+          mode: params.mode,
+          referenceReel: params.referenceReel,
+          answers: params.answers,
+          tabooWords: brainCtx.dna.tabooWords,
+        }).valid,
+    },
+    deps.criticDeps
+  );
+
+  const finalCandidate: GeneratedBriefScript = {
+    ...criticOutcome.finalScript,
+    ...(activeStructureContract ? { structureContract: activeStructureContract } : {}),
+    structureArchetype: resolvedArchetype,
+    qualityAudit: criticOutcome.qualityAudit,
+    initialAiBeatsSnapshot: criticOutcome.finalScript.timeline.map((b, idx) => ({
+      id: b.id,
+      beatIndex: idx,
+      index: idx + 1,
+      label: b.section,
+      spokenScript: b.spokenScript,
+      onScreenText: b.onScreenText,
+      visualCue: b.visualCue,
+    })),
+    creativeBrief: {
+      ...criticOutcome.finalScript.creativeBrief,
+      ...(params.blueprintId ? { blueprintId: params.blueprintId } : {}),
+      ...(params.blueprintStructure ? { blueprintStructure: params.blueprintStructure } : {}),
+      ...(activeStructureContract ? { structureContract: activeStructureContract } : {}),
+      structureArchetype: resolvedArchetype,
+    },
+  };
+
   return {
-    script: candidateScript,
+    script: finalCandidate,
     validationPassed: true,
     retriedForValidation,
   };
@@ -3359,32 +3589,44 @@ export async function generateIdeaLockedBriefSparks(
   const compactDnaBlock = buildCompactBriefDnaBlock(brainCtx);
   const tabooWords = brainCtx.dna.tabooWords || [];
 
-  const sparksArchetype = inferStructureArchetype({
-    topic: idea,
-    category: brainCtx.dna.primaryNiche,
-    format: mapShootStyleToFormats(deliveryFormat).productionFormat,
-    templateId: angleKey,
-  });
-  const sparksLearningCtx = await (
-    deps.getScriptLearningContextFn
-      ? deps.getScriptLearningContextFn({
-          userId,
-          profileId,
-          structureArchetype: sparksArchetype,
-          format: mapShootStyleToFormats(deliveryFormat).productionFormat,
-          trackRetrieval: false,
-        })
-      : getScriptLearningContext({
-          userId,
-          profileId,
-          structureArchetype: sparksArchetype,
-          format: mapShootStyleToFormats(deliveryFormat).productionFormat,
-          trackRetrieval: false,
-        })
-  ).catch(() => null);
-  const sparksPlaybookSuffix = sparksLearningCtx?.promptBlock
-    ? `\n\n${sparksLearningCtx.promptBlock}`
-    : '';
+  const sparksArchetype =
+    params.structureContract?.structureArchetype ||
+    inferStructureArchetype({
+      topic: idea,
+      category: brainCtx.dna.primaryNiche,
+      format: mapShootStyleToFormats(deliveryFormat).productionFormat,
+      templateId: angleKey,
+    });
+  const [sparksLearningCtx, sparksPerfRules] = await Promise.all([
+    (
+      deps.getScriptLearningContextFn
+        ? deps.getScriptLearningContextFn({
+            userId,
+            profileId,
+            structureArchetype: sparksArchetype,
+            format: mapShootStyleToFormats(deliveryFormat).productionFormat,
+            trackRetrieval: false,
+          })
+        : getScriptLearningContext({
+            userId,
+            profileId,
+            structureArchetype: sparksArchetype,
+            format: mapShootStyleToFormats(deliveryFormat).productionFormat,
+            trackRetrieval: false,
+          })
+    ).catch(() => null),
+    (
+      deps.listVerifiedPerformanceRulesFn
+        ? deps.listVerifiedPerformanceRulesFn({ userId, profileId, limit: 5 })
+        : listVerifiedPerformanceRules({ userId, profileId, limit: 5 })
+    ).catch(() => [] as EpisodicMemoryRow[]),
+  ]);
+  const sparksPerfBlock = formatPerformanceRulesPromptBlock(sparksPerfRules, 5);
+  const sparksDynamicParts = [sparksPerfBlock, sparksLearningCtx?.promptBlock].filter(
+    (s): s is string => typeof s === 'string' && s.trim().length > 0
+  );
+  const sparksPlaybookSuffix =
+    sparksDynamicParts.length > 0 ? `\n\n${sparksDynamicParts.join('\n\n')}` : '';
 
   const prompt = `You are a sharp short-form story producer generating ultra-fast, IDEA-LOCKED suggestions for Tab 2 of a video brief.
 
@@ -3495,6 +3737,236 @@ ${tabooWords.length > 0 ? `4. NEVER use these taboo words: ${tabooWords.join(', 
       hooks: fallback.hooks,
       angleSuggestions: fallback.angleSuggestions,
       angleKey,
+      usedFallback: true,
+      latencyMs: Date.now() - startedAt,
+    };
+  }
+}
+
+function buildDeterministicSlotFallbackSuggestions(params: {
+  idea: string;
+  contract: StructureContract;
+  excludeBySlot?: Record<string, string[]>;
+}): Record<string, string[]> {
+  const shortIdea = params.idea.replace(/[.?!]+$/, '').trim().slice(0, 72) || 'this concept';
+  const out: Record<string, string[]> = {};
+
+  for (const slot of params.contract.requiredSlots) {
+    const excluded = new Set(
+      (params.excludeBySlot?.[slot.slotId] || []).map((s) => s.trim().toLowerCase())
+    );
+    const labelLower = slot.label.toLowerCase();
+    const candidates = slot.isHookSlot
+      ? [
+          `I tested "${shortIdea}" under one strict rule so you see what holds up.`,
+          `Most creators get "${shortIdea}" backwards in the first 3 seconds.`,
+          `Here is the exact bet I made on "${shortIdea}" before pressing record.`,
+        ]
+      : /dip|friction|mistake|fail|problem|risk/.test(labelLower)
+        ? [
+            `Halfway through "${shortIdea}", my first assumption broke completely on set.`,
+            `The real slowdown on "${shortIdea}" happened when lighting shifted mid-take.`,
+            `I almost scrapped "${shortIdea}" after two rough takes forced a pivot.`,
+          ]
+        : /verdict|payoff|takeaway|rule|result|fix/.test(labelLower)
+          ? [
+              `Keep "${shortIdea}" for controlled setups—skip it when speed matters most.`,
+              `One simple rule settled "${shortIdea}": cut setup clutter before pressing record.`,
+              `Looking back, "${shortIdea}" paid off only because I locked the constraint early.`,
+            ]
+          : [
+              `Concrete ${slot.label} moment captured directly during "${shortIdea}".`,
+              `Side-by-side detail from "${shortIdea}" proving "${slot.label}" on screen.`,
+              `Unfiltered note from "${shortIdea}" anchoring "${slot.label}" in real work.`,
+            ];
+    const filtered = candidates.filter((c) => !excluded.has(c.toLowerCase()));
+    out[slot.slotId] = (filtered.length >= 2 ? filtered : candidates).slice(0, 3);
+  }
+
+  return out;
+}
+
+export async function generateDynamicSlotSuggestions(
+  params: SlotSuggestionsRequest & { userId: string; profileId: string },
+  deps: ScriptBriefServiceDeps = {}
+): Promise<SlotSuggestionsResponse> {
+  const startedAt = Date.now();
+  const idea = cleanText(params.idea, 320);
+  if (!idea) {
+    throw new Error('idea is required to generate dynamic slot suggestions.');
+  }
+  const contract = params.structureContract;
+  if (!contract || !Array.isArray(contract.requiredSlots) || contract.requiredSlots.length === 0) {
+    return {
+      ok: true,
+      slotSuggestions: {},
+      usedFallback: true,
+      latencyMs: Date.now() - startedAt,
+    };
+  }
+
+  const userId = cleanText(params.userId || 'local-user', 128) || 'local-user';
+  const profileId = cleanText(params.profileId || 'default', 120) || 'default';
+  const targetLength =
+    normalizeBriefDurationSec(params.targetLength) ?? DEFAULT_BRIEF_DURATION_SEC;
+  const deliveryFormat = cleanText(params.deliveryFormat || '', 120) || 'Talking Head + B-Roll';
+  const videoGoal = cleanText(params.videoGoal || '', 120) || 'Attract / Reach';
+
+  const creatorDnaInput =
+    params.creatorDna && typeof params.creatorDna === 'object' && !Array.isArray(params.creatorDna)
+      ? params.creatorDna
+      : null;
+
+  const brainCtx = deps.buildBrainContextFn
+    ? await deps.buildBrainContextFn({
+        userId,
+        profileId,
+        topicHint: idea,
+        formatHint: deliveryFormat,
+        goalHint: videoGoal,
+        creatorDna: creatorDnaInput,
+      })
+    : await buildBrainContext({
+        userId,
+        profileId,
+        taskType: 'script_studio',
+        topicHint: idea,
+        formatHint: deliveryFormat,
+        goalHint: videoGoal,
+        creatorDna: creatorDnaInput,
+      });
+
+  const compactDnaBlock = buildCompactBriefDnaBlock(brainCtx);
+  const tabooWords = brainCtx.dna.tabooWords || [];
+
+  const [learningCtx, perfRules] = await Promise.all([
+    (
+      deps.getScriptLearningContextFn
+        ? deps.getScriptLearningContextFn({
+            userId,
+            profileId,
+            structureArchetype: contract.structureArchetype,
+            format: mapShootStyleToFormats(deliveryFormat).productionFormat,
+            trackRetrieval: false,
+          })
+        : getScriptLearningContext({
+            userId,
+            profileId,
+            structureArchetype: contract.structureArchetype,
+            format: mapShootStyleToFormats(deliveryFormat).productionFormat,
+            trackRetrieval: false,
+          })
+    ).catch(() => null),
+    (
+      deps.listVerifiedPerformanceRulesFn
+        ? deps.listVerifiedPerformanceRulesFn({ userId, profileId, limit: 5 })
+        : listVerifiedPerformanceRules({ userId, profileId, limit: 5 })
+    ).catch(() => [] as EpisodicMemoryRow[]),
+  ]);
+
+  const perfRulesBlock = formatPerformanceRulesPromptBlock(perfRules, 5);
+  const dynamicSuffix = [perfRulesBlock, learningCtx?.promptBlock]
+    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    .join('\n\n');
+
+  const slotsPromptLines = contract.requiredSlots
+    .map(
+      (s) =>
+        `- slotId="${s.slotId}" | Label: ${s.label} | Question: ${s.question} | Powers Beats: [${s.powersBeats.join(', ')}] | Rule: ${s.structuralRule}`
+    )
+    .join('\n');
+
+  const excludeEntries = Object.entries(params.excludeBySlot || {})
+    .filter(([, arr]) => Array.isArray(arr) && arr.length > 0)
+    .map(([slotId, arr]) => `  * ${slotId}: ${arr.slice(0, 8).join(' | ')}`)
+    .join('\n');
+
+  const prompt = `You are a sharp short-form Script Producer filling structure-locked Tab 2 creator slots in JSON.
+
+${compactDnaBlock}
+
+STRUCTURE CONTRACT: ${contract.structureName} (${contract.structureArchetype})
+BEAT 1 HOOK RULE: ${contract.beat1HookRule}
+LOCKED CREATOR IDEA: "${idea}"
+TARGET LENGTH: ${targetLength}s | FORMAT: ${deliveryFormat} | GOAL: ${videoGoal}
+
+SLOTS TO POPULATE (RETURN 3 CONCRETE SUGGESTIONS PER slotId):
+${slotsPromptLines}
+${excludeEntries ? `\nDO NOT REPEAT OR CLOSELY PARAPHRASE:\n${excludeEntries}` : ''}
+
+Return ONLY valid JSON:
+{
+  "slotSuggestions": {
+    "<slotId>": ["3 crisp concrete options <= 20 words each tailored strictly to the Locked Creator Idea and Creator DNA"]
+  }
+}
+${tabooWords.length > 0 ? `\nFORBIDDEN TABOO WORDS: ${tabooWords.join(', ')}` : ''}${dynamicSuffix ? `\n\n${dynamicSuffix}` : ''}`;
+
+  const callAi = deps.callStructuredAiFn || defaultCallStructuredAi;
+  const fallbackMap = buildDeterministicSlotFallbackSuggestions({
+    idea,
+    contract,
+    excludeBySlot: params.excludeBySlot,
+  });
+
+  try {
+    const raw = await callAi({
+      task: 'slot-suggestions',
+      prompt,
+      reasoningOverride: 'minimal',
+      maxOutputTokens: 1400,
+      timeoutMs: BRIEF_SPARKS_TIMEOUT_MS,
+    });
+
+    const rawSlots = asRecord(raw?.slotSuggestions) || {};
+    const slotSuggestions: Record<string, string[]> = {};
+    let anyFallback = false;
+
+    for (const slot of contract.requiredSlots) {
+      const excludedSet = new Set(
+        (params.excludeBySlot?.[slot.slotId] || []).map((s) => s.trim().toLowerCase())
+      );
+      const list = Array.isArray(rawSlots[slot.slotId]) ? (rawSlots[slot.slotId] as unknown[]) : [];
+      const cleaned: string[] = [];
+      const seen = new Set<string>();
+      for (const item of list) {
+        const text = cleanText(
+          tabooWords.length > 0
+            ? sanitizeTabooWordsDeterministic(String(item || ''), tabooWords).text
+            : String(item || ''),
+          180
+        );
+        if (!text || text.length < 8) continue;
+        if (PLACEHOLDER_BRACKET_REGEX.test(text)) continue;
+        const lower = text.toLowerCase();
+        if (seen.has(lower) || excludedSet.has(lower)) continue;
+        seen.add(lower);
+        cleaned.push(text);
+        if (cleaned.length >= 4) break;
+      }
+
+      if (cleaned.length > 0) {
+        slotSuggestions[slot.slotId] = cleaned;
+      } else {
+        slotSuggestions[slot.slotId] = fallbackMap[slot.slotId] || [];
+        anyFallback = true;
+      }
+    }
+
+    return {
+      ok: true,
+      slotSuggestions,
+      usedFallback: anyFallback,
+      latencyMs: Date.now() - startedAt,
+    };
+  } catch (err) {
+    console.warn(
+      `[scriptBriefService] generateDynamicSlotSuggestions fallback used after ${Date.now() - startedAt}ms:`,
+      err instanceof Error ? err.message : String(err)
+    );
+    return {
+      ok: true,
+      slotSuggestions: fallbackMap,
       usedFallback: true,
       latencyMs: Date.now() - startedAt,
     };

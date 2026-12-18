@@ -478,6 +478,7 @@ import {
 import { createStudioInspirationRouter } from './src/routes/studioInspirationRoutes.ts';
 import {
   generateBriefQuestions,
+  generateDynamicSlotSuggestions,
   generateIdeaLockedBriefSparks,
   generateScriptFromBrief,
   normalizeBriefDurationSec,
@@ -486,8 +487,13 @@ import {
   normalizeFootageRealityKey,
   normalizeStoryAngleKey,
 } from './server/scriptBriefService.ts';
+import { compileStructureContract } from './server/structureCompilerService.ts';
+import { previewBlueprintInCreatorDna } from './server/blueprintPreviewService.ts';
+import { analyzeRoughCutAudio } from './server/roughCutAnalyzeService.ts';
+import { assembleRoughCutClips } from './server/roughCutAssembleService.ts';
 import { rankHookBankForBrief } from './server/hookBankRankService.ts';
 import type {
+  BlueprintPromptStructure,
   BriefDynamicQuestion,
   BriefReferenceBlueprint,
   BriefReferenceReelInput,
@@ -497,6 +503,8 @@ import type {
   ScriptBriefMode,
   SelectedHookBankItem,
   StoryAngleKey,
+  StructureContract,
+  StructureContractSourceType,
 } from './src/types/scriptBrief.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -4787,6 +4795,12 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         !Array.isArray(body.existingBlueprint)
           ? (body.existingBlueprint as BriefReferenceBlueprint)
           : null;
+      const structureContract =
+        body.structureContract &&
+        typeof body.structureContract === 'object' &&
+        !Array.isArray(body.structureContract)
+          ? (body.structureContract as StructureContract)
+          : null;
       const refreshSparksOnly = body.refreshSparksOnly === true;
       const brainIdentity = resolveBrainRequestIdentity(req);
       const resolvedProfileId =
@@ -4803,6 +4817,7 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         initialIdea,
         avoidRecentAngles,
         existingBlueprint,
+        structureContract,
         refreshSparksOnly,
         creatorDna,
       });
@@ -5076,6 +5091,22 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         typeof body.mustIncludeLine === 'string'
           ? body.mustIncludeLine.trim().slice(0, 320)
           : undefined;
+      const blueprintId =
+        typeof body.blueprintId === 'string' && body.blueprintId.trim()
+          ? body.blueprintId.trim().slice(0, 120)
+          : undefined;
+      const blueprintStructure =
+        body.blueprintStructure &&
+        typeof body.blueprintStructure === 'object' &&
+        !Array.isArray(body.blueprintStructure)
+          ? (body.blueprintStructure as BlueprintPromptStructure)
+          : null;
+      const structureContract =
+        body.structureContract &&
+        typeof body.structureContract === 'object' &&
+        !Array.isArray(body.structureContract)
+          ? (body.structureContract as StructureContract)
+          : null;
 
       const brainIdentity = resolveBrainRequestIdentity(req);
       const resolvedProfileId =
@@ -5090,6 +5121,9 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
         mode: rawMode as ScriptBriefMode,
         referenceReel,
         referenceBlueprint,
+        blueprintId,
+        blueprintStructure,
+        structureContract,
         answers,
         hookSelectionMode,
         selectedHookBankItem,
@@ -5154,6 +5188,245 @@ STRICT COMPLETENESS & OUTPUT REQUIREMENTS (NON-NEGOTIABLE):
       }
       const { status, message, code } = formatErrorMessage(err);
       return res.status(status).json({ ok: false, error: message, code, retryable: true });
+    }
+  });
+
+  // 3-brief-compile-structure. Compile Proven Blueprint, Vault Reel, or Custom Reference into StructureContract
+  app.post('/api/scripts/compile-structure', requireVerifiedUserOrGuest, async (req: AuthRequest, res) => {
+    try {
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const brainIdentity = resolveBrainRequestIdentity(req);
+      const bodyProfileId =
+        typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+      const resolvedProfileId =
+        bodyProfileId && bodyProfileId !== 'default'
+          ? bodyProfileId
+          : brainIdentity.profileId || bodyProfileId || 'default';
+      const verifiedUserId =
+        String(
+          req.verifiedActor?.uid ||
+            req.verifiedActor?.id ||
+            req.user?.uid ||
+            brainIdentity.userId ||
+            ''
+        ).trim();
+      if (!verifiedUserId) {
+        return res.status(401).json({ ok: false, error: 'Verified user or guest session required.' });
+      }
+
+      const rawSourceType = typeof body.sourceType === 'string' ? body.sourceType.trim() : '';
+      if (
+        rawSourceType !== 'blueprint' &&
+        rawSourceType !== 'vault_reel' &&
+        rawSourceType !== 'custom_reference'
+      ) {
+        return res.status(400).json({
+          ok: false,
+          error: 'sourceType must be "blueprint", "vault_reel", or "custom_reference".',
+        });
+      }
+
+      const creatorDna = buildBrainDnaInputFromRequest(req);
+      const result = await compileStructureContract({
+        userId: verifiedUserId,
+        profileId: resolvedProfileId,
+        sourceType: rawSourceType as StructureContractSourceType,
+        blueprintId: typeof body.blueprintId === 'string' ? body.blueprintId.trim() : undefined,
+        referenceReel:
+          body.referenceReel && typeof body.referenceReel === 'object' && !Array.isArray(body.referenceReel)
+            ? (body.referenceReel as BriefReferenceReelInput)
+            : null,
+        referenceBlueprint:
+          body.referenceBlueprint &&
+          typeof body.referenceBlueprint === 'object' &&
+          !Array.isArray(body.referenceBlueprint)
+            ? (body.referenceBlueprint as BriefReferenceBlueprint)
+            : null,
+        customStructureText:
+          typeof body.customStructureText === 'string' ? body.customStructureText : undefined,
+        creatorDna,
+      });
+
+      return res.json(result);
+    } catch (err) {
+      const { status, message, code } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message, code, retryable: true });
+    }
+  });
+
+  // 3-brief-slot-suggestions. Generate structure-locked Tab 2 creator slot suggestions
+  app.post('/api/scripts/slot-suggestions', requireVerifiedUserOrGuest, async (req: AuthRequest, res) => {
+    try {
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const brainIdentity = resolveBrainRequestIdentity(req);
+      const bodyProfileId =
+        typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+      const resolvedProfileId =
+        bodyProfileId && bodyProfileId !== 'default'
+          ? bodyProfileId
+          : brainIdentity.profileId || bodyProfileId || 'default';
+      const verifiedUserId =
+        String(
+          req.verifiedActor?.uid ||
+            req.verifiedActor?.id ||
+            req.user?.uid ||
+            brainIdentity.userId ||
+            ''
+        ).trim();
+      if (!verifiedUserId) {
+        return res.status(401).json({ ok: false, error: 'Verified user or guest session required.' });
+      }
+
+      const idea = typeof body.idea === 'string' ? body.idea.trim().slice(0, 320) : '';
+      if (!idea) {
+        return res.status(400).json({ ok: false, error: 'idea is required.' });
+      }
+      const structureContract =
+        body.structureContract &&
+        typeof body.structureContract === 'object' &&
+        !Array.isArray(body.structureContract)
+          ? (body.structureContract as StructureContract)
+          : null;
+      if (!structureContract) {
+        return res.status(400).json({ ok: false, error: 'structureContract is required.' });
+      }
+
+      const creatorDna = buildBrainDnaInputFromRequest(req);
+      const result = await generateDynamicSlotSuggestions({
+        userId: verifiedUserId,
+        profileId: resolvedProfileId,
+        idea,
+        structureContract,
+        targetLength: normalizeBriefDurationSec(body.targetLength) ?? 35,
+        deliveryFormat:
+          typeof body.deliveryFormat === 'string' ? body.deliveryFormat.trim().slice(0, 120) : undefined,
+        videoGoal:
+          typeof body.videoGoal === 'string' ? body.videoGoal.trim().slice(0, 120) : undefined,
+        excludeBySlot:
+          body.excludeBySlot && typeof body.excludeBySlot === 'object' && !Array.isArray(body.excludeBySlot)
+            ? (body.excludeBySlot as Record<string, string[]>)
+            : undefined,
+        creatorDna,
+      });
+
+      return res.json(result);
+    } catch (err) {
+      const { status, message, code } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message, code, retryable: true });
+    }
+  });
+
+  // 3-blueprint-preview. Creator DNA translation preview for Proven Viral Blueprints Gallery
+  app.post('/api/scripts/blueprint-dna-preview', requireVerifiedUserOrGuest, async (req: AuthRequest, res) => {
+    try {
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const brainIdentity = resolveBrainRequestIdentity(req);
+      const bodyProfileId =
+        typeof body.profileId === 'string' ? body.profileId.trim().slice(0, 120) : '';
+      const resolvedProfileId =
+        bodyProfileId && bodyProfileId !== 'default'
+          ? bodyProfileId
+          : brainIdentity.profileId || bodyProfileId || 'default';
+      const verifiedUserId =
+        String(
+          req.verifiedActor?.uid ||
+            req.verifiedActor?.id ||
+            req.user?.uid ||
+            brainIdentity.userId ||
+            ''
+        ).trim();
+      if (!verifiedUserId) {
+        return res.status(401).json({ ok: false, error: 'Verified user or guest session required.' });
+      }
+
+      const blueprintId = typeof body.blueprintId === 'string' ? body.blueprintId.trim().slice(0, 120) : '';
+      if (!blueprintId) {
+        return res.status(400).json({ ok: false, error: 'blueprintId is required.' });
+      }
+
+      const creatorDna = buildBrainDnaInputFromRequest(req);
+      const result = await previewBlueprintInCreatorDna({
+        userId: verifiedUserId,
+        profileId: resolvedProfileId,
+        blueprintId,
+        creatorDna,
+      });
+      return res.json(result);
+    } catch (err) {
+      const { status, message, code } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message, code, retryable: true });
+    }
+  });
+
+  // 3-rough-cut-analyze. Align 16kHz/12kHz mono extracted audio to Script Studio beats via Vertex AI
+  app.post('/api/scripts/rough-cut-analyze', requireVerifiedUserOrGuest, async (req: AuthRequest, res) => {
+    try {
+      const { userId } = resolveBrainRequestIdentity(req);
+      if (!userId) {
+        return res.status(401).json({ ok: false, error: 'Verified user or guest session required.' });
+      }
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const result = await analyzeRoughCutAudio({
+        audioBase64: typeof body.audioBase64 === 'string' ? body.audioBase64 : '',
+        mimeType: typeof body.mimeType === 'string' ? body.mimeType : 'audio/wav',
+        durationSec: Number(body.durationSec) || 30,
+        scriptTitle: typeof body.scriptTitle === 'string' ? body.scriptTitle : 'Untitled Script',
+        beats: Array.isArray(body.beats) ? body.beats : [],
+        existingSilences: Array.isArray(body.existingSilences) ? body.existingSilences : [],
+      });
+      return res.json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err || '');
+      if (msg.startsWith('INVALID_AUDIO_PAYLOAD:')) {
+        return res.status(400).json({ ok: false, error: msg, fallbackToLocalSilence: true });
+      }
+      if (msg.startsWith('PAYLOAD_TOO_LARGE:')) {
+        return res.status(413).json({ ok: false, error: msg, fallbackToLocalSilence: true });
+      }
+      const { status, message, code } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message, code, fallbackToLocalSilence: true });
+    }
+  });
+
+  // 3-rough-cut-assemble. Multi-clip beat assembly & B-roll cutaway placement via Vertex AI
+  app.post('/api/scripts/rough-cut-assemble', requireVerifiedUserOrGuest, async (req: AuthRequest, res) => {
+    try {
+      const { userId } = resolveBrainRequestIdentity(req);
+      if (!userId) {
+        return res.status(401).json({ ok: false, error: 'Verified user or guest session required.' });
+      }
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as Record<string, unknown>)
+          : {};
+      const result = await assembleRoughCutClips({
+        scriptTitle: typeof body.scriptTitle === 'string' ? body.scriptTitle : 'Untitled Script',
+        beats: Array.isArray(body.beats) ? body.beats : [],
+        clips: Array.isArray(body.clips) ? body.clips : [],
+      });
+      return res.json(result);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err || '');
+      if (msg.startsWith('INVALID_CLIPS_PAYLOAD:')) {
+        return res.status(400).json({ ok: false, error: msg, fallbackToLocal: true });
+      }
+      if (msg.startsWith('PAYLOAD_TOO_LARGE:')) {
+        return res.status(413).json({ ok: false, error: msg, fallbackToLocal: true });
+      }
+      const { status, message, code } = formatErrorMessage(err);
+      return res.status(status).json({ ok: false, error: message, code, fallbackToLocal: true });
     }
   });
 

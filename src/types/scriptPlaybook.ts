@@ -11,7 +11,8 @@ export type GoldenExemplarSource = 'banger_result' | 'filmed_clean' | 'user_pinn
 
 export interface ScriptInitialBeatSnapshot {
   id?: string;
-  beatIndex: number;
+  beatIndex?: number;
+  index?: number;
   label: string;
   spokenScript: string;
   onScreenText?: string;
@@ -19,7 +20,19 @@ export interface ScriptInitialBeatSnapshot {
 }
 
 export interface ScriptQualityAuditSnapshot {
+  initialScore?: number;
   finalScore?: number;
+  revised?: boolean;
+  fixedViolations?: string[];
+  checkedAt?: string;
+  breakdown?: {
+    beat1HookFidelity: number;
+    beatJobAlignment: number;
+    transitionContinuity: number;
+    voiceAndAntiCliche: number;
+    runtimeWordBudget: number;
+  };
+  remainingViolations?: string[];
   verdict?: string;
   notes?: string[];
   auditedAt?: string;
