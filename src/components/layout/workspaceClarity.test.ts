@@ -59,7 +59,7 @@ test('WorkspaceShell, FloatingNavDock, and App preserve clarity invariants and U
   // Unified + New menu, docked compact Today's Plan, labeled Ask AI, no duplicate standalone IG Stories icon
   assert.match(shellSrc, /data-testid="desktop-quick-create-btn"/);
   assert.match(shellSrc, /<PersonalHelperPill \{\.\.\.mobileHelperProps\} compact \/>/);
-  assert.match(shellSrc, /<span>Ask AI<\/span>/);
+  assert.match(shellSrc, /<span className="hidden lg:inline">Ask <\/span>AI/);
   assert.doesNotMatch(shellSrc, /data-testid="global-quick-ig-stories-btn"/);
   assert.match(shellSrc, /All Tools/);
 

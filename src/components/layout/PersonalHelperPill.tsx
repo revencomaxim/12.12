@@ -666,7 +666,18 @@ export const PersonalHelperPill: React.FC<PersonalHelperPillProps> = (props) => 
           data-testid="desktop-personal-helper-name"
           className="text-[12px] font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap"
         >
-          {compact ? compactDisplayName : brief.helperName}
+          {compact ? (
+            compactDisplayName === "Today's Plan" ? (
+              <>
+                <span className="hidden lg:inline">Today&apos;s </span>
+                <span>Plan</span>
+              </>
+            ) : (
+              compactDisplayName
+            )
+          ) : (
+            brief.helperName
+          )}
         </span>
 
         {!compact && (

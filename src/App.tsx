@@ -7028,13 +7028,15 @@ export default function App() {
     setProductTourOpen(false);
     stampTourCompleted();
     const cleanedHook = prefillHook.trim();
-    setCurrentSession((prev) => ({
-      ...prev,
-      rawThought: cleanedHook || prev.rawThought,
-      niche: creatorProfile?.niche || prev.niche,
-      updatedAt: new Date().toISOString(),
-    }));
-    navigateTab('brainstorm');
+    if (cleanedHook) {
+      setCurrentSession((prev) => ({
+        ...prev,
+        rawThought: cleanedHook,
+        niche: creatorProfile?.niche || prev.niche,
+        updatedAt: new Date().toISOString(),
+      }));
+    }
+    navigateWorkspace('discover', 'videoradar');
   };
 
   const handleStartQuickAction = (action: RecommendedFirstAction) => {
@@ -14468,6 +14470,7 @@ export default function App() {
           handleSelectWorkspaceSubTab('studio', 'carousels');
         }
       }}
+      onStartTour={() => setProductTourOpen(true)}
     />
   );
 
@@ -15095,6 +15098,7 @@ export default function App() {
           };
         })()}
         banners={workspaceBanners}
+        onStartProductTour={() => setProductTourOpen(true)}
         videoRadarSlot={
           <>
             {discoverTopStrip}
@@ -16796,6 +16800,21 @@ export default function App() {
                 navigateTab('library', { libraryTab: 'vault' });
               } else {
                 navigateTab(tab);
+              }
+            }}
+            onNavigateSection={(section) => {
+              if (section === 'discover') {
+                navigateWorkspace('discover', 'videoradar');
+              } else if (section === 'vault') {
+                navigateWorkspace('vault', 'saved-reels');
+              } else if (section === 'studio') {
+                navigateWorkspace('studio', 'scripts');
+              } else if (section === 'video-editor') {
+                navigateWorkspace('video-editor', 'editor');
+              } else if (section === 'pipeline') {
+                navigateWorkspace('pipeline', 'board', { pipelineMode: 'shoot-board' });
+              } else {
+                handleSelectWorkspaceSection(section);
               }
             }}
             onSkipTour={handleSkipProductTour}

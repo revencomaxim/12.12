@@ -21,6 +21,7 @@ export interface WorkspaceTopStripProps {
   onTriggerStepPinReel: () => void;
   onTriggerStepDraftScript: () => void;
   onResumeTarget: (target: WorkspaceResumeTarget) => void;
+  onStartTour?: () => void;
 }
 
 /**
@@ -37,6 +38,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
   onTriggerStepPinReel,
   onTriggerStepDraftScript,
   onResumeTarget,
+  onStartTour,
 }) => {
   const [expanded, setExpanded] = useState(false);
   const showChecklist = !isFirstVideoChecklistDone(checklist);
@@ -272,6 +274,16 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {onStartTour && (
+                <button
+                  type="button"
+                  data-testid="desktop-first-video-tour-btn"
+                  onClick={onStartTour}
+                  className="hidden lg:inline-flex items-center gap-1 px-2.5 h-7 rounded-md border border-white/[0.10] bg-white/[0.03] hover:border-[#E89D3C]/45 hover:text-[#F5B153] text-[11px] font-medium text-[#CBD5E1] whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  <span>30s Tour</span>
+                </button>
+              )}
               <button
                 type="button"
                 data-testid="desktop-expand-first-video-strip-btn"
@@ -315,7 +327,7 @@ export const WorkspaceTopStrip: React.FC<WorkspaceTopStripProps> = ({
               <span className="font-mono text-[11px] font-semibold tabular-nums text-[#E4E4E7] shrink-0">
                 {completedCount}/3
               </span>
-              <div className="h-1.5 w-10 rounded-full bg-white/[0.08] overflow-hidden shrink-0">
+              <div className="hidden min-[400px]:block h-1.5 w-10 rounded-full bg-white/[0.08] overflow-hidden shrink-0">
                 <div
                   className="h-full rounded-full bg-[#F59E0B] transition-[width] duration-300"
                   style={{ width: `${progressPct}%` }}

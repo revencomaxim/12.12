@@ -4,8 +4,10 @@ import {
   Camera,
   Cloud,
   CloudOff,
+  Compass,
   Dna,
   FileText,
+  HelpCircle,
   Kanban,
   LayoutGrid,
   LogIn,
@@ -53,6 +55,15 @@ import { isAdminUser } from '../../utils/adminAccess';
 
 import { resolveDiscoverNavTapAction } from '../../utils/videoRadarScrollUtils';
 import { WorkspaceUsageCard } from '../WorkspaceUsageCard';
+import {
+  ToolHintWrapper,
+  WorkspaceTooltipGuidePopover,
+} from './WorkspaceTooltipGuide';
+import {
+  readToolHintsEnabled,
+  readTourCompletionStatus,
+  writeToolHintsEnabled,
+} from '../../utils/newcomerGuideModel';
 
 export interface WorkspaceShellProps {
   activeSection: WorkspaceSection;
@@ -102,6 +113,7 @@ export interface WorkspaceShellProps {
   onSignOut?: () => void;
   onExitGuest?: () => void;
   onOpenSettings?: () => void;
+  onStartProductTour?: () => void;
   dueReminderCount?: number;
   reminderSlot?: React.ReactNode;
   /** Desktop-only (>= 768px) centered Named Personal AI Helper floating pill + Daily Brief popover */
@@ -178,6 +190,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   onSignOut,
   onExitGuest,
   onOpenSettings,
+  onStartProductTour,
   dueReminderCount = 0,
   reminderSlot,
   desktopHelperSlot,
@@ -190,10 +203,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 }) => {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [quickCreateMenuOpen, setQuickCreateMenuOpen] = useState(false);
+  const [guidePopoverOpen, setGuidePopoverOpen] = useState(false);
+  const [mobileGuideOpen, setMobileGuideOpen] = useState(false);
   const [mobileHubOpen, setMobileHubOpen] = useState(false);
   const [mobileHelperSheetOpen, setMobileHelperSheetOpen] = useState(false);
   const [mobileQuickCreateOpen, setMobileQuickCreateOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
+  const [toolHintsEnabled, setToolHintsEnabled] = useState<boolean>(() => readToolHintsEnabled());
+  const [tourStatus, setTourStatus] = useState(() => readTourCompletionStatus());
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLDivElement | null>(null);
@@ -201,13 +218,30 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileAccountMenuRef = useRef<HTMLDivElement | null>(null);
   const quickCreateMenuRef = useRef<HTMLDivElement | null>(null);
+  const guideMenuRef = useRef<HTMLDivElement | null>(null);
   const lastHeaderHeightRef = useRef<number>(64);
+
+  const handleToggleToolHints = (next: boolean) => {
+    setToolHintsEnabled(next);
+    writeToolHintsEnabled(next);
+  };
+
+  const handleLaunchTour = () => {
+    setGuidePopoverOpen(false);
+    setMobileGuideOpen(false);
+    setMobileHubOpen(false);
+    setAccountMenuOpen(false);
+    setTourStatus('completed');
+    onStartProductTour?.();
+  };
 
   useEffect(() => {
     if (mobileSheetDismissNonce <= 0) return;
     setMobileHubOpen(false);
     setMobileHelperSheetOpen(false);
     setMobileQuickCreateOpen(false);
+    setMobileGuideOpen(false);
+    setGuidePopoverOpen(false);
     setAccountMenuOpen(false);
   }, [mobileSheetDismissNonce]);
 
@@ -454,6 +488,19 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     };
   }, [quickCreateMenuOpen]);
 
+  // Close desktop Page Guide popover cleanly on outside click
+  useEffect(() => {
+    if (!guidePopoverOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const targetNode = e.target as Node;
+      if (guideMenuRef.current && !guideMenuRef.current.contains(targetNode)) {
+        setGuidePopoverOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [guidePopoverOpen]);
+
   // Measure upper header height into a CSS variable so fullViewportContent sections sit cleanly
   // beneath the visible header and reclaim its full space when hidden — with zero React re-renders
   useEffect(() => {
@@ -600,6 +647,19 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           </button>
         )}
 
+        {onStartProductTour && (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="account-menu-tour-btn"
+            onClick={handleLaunchTour}
+            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/[0.06] hover:text-white cursor-pointer transition-colors"
+          >
+            <Compass className="w-3.5 h-3.5 text-[#E89D3C]" />
+            <span>Take 6-Step App Tour</span>
+          </button>
+        )}
+
         {isGuestSession || !userEmail ? (
           <>
             {onSignIn && (
@@ -652,15 +712,16 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   );
 
   const desktopHeaderBar = (
-    <header className="hidden md:flex relative items-center justify-between gap-3 h-16 w-full px-3.5 lg:px-5 pointer-events-none">
-      {/* Zone 1: Left Brand Pill */}
+    <header className="hidden md:flex relative items-center justify-between gap-2 lg:gap-3 h-16 w-full px-3 lg:px-5 pointer-events-none">
+      {/* Zone 1: Left Brand Pill (compact icon on 768px tablet, wordmark on lg+) */}
       <div className="shrink-0 z-20 pointer-events-auto">
         <button
           type="button"
           data-testid="desktop-brand-pill"
           onClick={triggerBrandLogoReset}
+          aria-label="YouTuMax — Jump to top and load fresh VideoRadar"
           title="Jump to top & load fresh VideoRadar"
-          className="youtumax-float-pill inline-flex items-center gap-2.5 h-10 px-3.5 rounded-full bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] hover:border-white/[0.22] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70"
+          className="youtumax-float-pill inline-flex items-center justify-center gap-2.5 h-10 w-10 lg:w-auto lg:px-3.5 rounded-full bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] hover:border-white/[0.22] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70"
         >
           <div className="flex h-6 w-6 items-center justify-center rounded-full border border-white/[0.12] bg-[#0B0D10]/90 shrink-0">
             <svg
@@ -680,7 +741,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               <circle cx="12" cy="12" r="2.2" fill="#E89D3C" stroke="none" />
             </svg>
           </div>
-          <span className="text-xs font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap">
+          <span className="hidden lg:inline text-xs font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap">
             YouTuMax
           </span>
         </button>
@@ -706,7 +767,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     aria-selected={isActive}
                     data-testid={`subtab-${activeSection}-${tab.id}`}
                     onClick={() => onSelectSubTab(activeSection, tab.id)}
-                    className={`px-3 lg:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
+                    className={`min-h-[34px] px-3 lg:px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-all duration-150 ${
                       isActive
                         ? 'bg-[#E89D3C] text-[#0B0D10] font-semibold shadow-sm'
                         : 'text-[#A1A1AA] hover:text-[#F8FAFC] hover:bg-white/[0.06]'
@@ -730,43 +791,96 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         </div>
       </div>
 
-      {/* Zone 3: Right Clear Action Cluster (Search, + New, Today's Plan, Ask AI, Account) */}
+      {/* Zone 3: Right Clear Action Cluster (Search, Guide, + New, Today's Plan, Ask AI, Account) */}
       <div className="shrink-0 z-20 pointer-events-auto">
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
           {onOpenQuickJump && (
-            <button
-              type="button"
-              data-testid="global-search-btn"
-              onClick={onOpenQuickJump}
-              aria-label="Search workspace (⌘K)"
-              title="Search everything (⌘K)"
-              className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] hover:border-white/[0.22] text-[#A1A1AA] hover:text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70"
+            <ToolHintWrapper
+              enabled={toolHintsEnabled}
+              label="Quick Search (⌘K)"
+              hint="Jump straight to any script, tool, or saved video."
             >
-              <Search className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                data-testid="global-search-btn"
+                onClick={onOpenQuickJump}
+                aria-label="Search workspace (⌘K)"
+                className="youtumax-float-pill w-10 h-10 rounded-full bg-[#111419]/75 backdrop-blur-xl border border-white/[0.10] hover:border-white/[0.22] text-[#A1A1AA] hover:text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            </ToolHintWrapper>
           )}
+
+          {/* Contextual Page Guide & 6-Step Tour Trigger */}
+          <div ref={guideMenuRef} className="relative">
+            <ToolHintWrapper
+              enabled={toolHintsEnabled && !guidePopoverOpen}
+              label="Page Guide & Tour"
+              hint="See how this page works or start the 6-step app tour."
+            >
+              <button
+                type="button"
+                data-testid="desktop-guide-btn"
+                onClick={() => {
+                  setQuickCreateMenuOpen(false);
+                  setAccountMenuOpen(false);
+                  setGuidePopoverOpen((open) => !open);
+                }}
+                aria-label="Page Guide and App Tour"
+                aria-expanded={guidePopoverOpen}
+                aria-haspopup="dialog"
+                className={`youtumax-float-pill relative w-10 h-10 rounded-full bg-[#111419]/75 backdrop-blur-xl border shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-center justify-center cursor-pointer transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
+                  guidePopoverOpen
+                    ? 'border-[#E89D3C]/70 text-[#F5B153] bg-[#E89D3C]/12'
+                    : tourStatus === 'pending'
+                      ? 'border-[#E89D3C]/45 text-[#F5B153] hover:border-[#E89D3C]/75'
+                      : 'border-white/[0.10] text-[#A1A1AA] hover:border-white/[0.22] hover:text-[#F8FAFC]'
+                }`}
+              >
+                <HelpCircle className="w-4 h-4" />
+              </button>
+            </ToolHintWrapper>
+
+            <WorkspaceTooltipGuidePopover
+              open={guidePopoverOpen}
+              onClose={() => setGuidePopoverOpen(false)}
+              surfaceKey={activeSurfaceKey}
+              tourCompleted={tourStatus === 'completed'}
+              toolHintsEnabled={toolHintsEnabled}
+              onToggleToolHints={handleToggleToolHints}
+              onStartTour={onStartProductTour ? handleLaunchTour : undefined}
+            />
+          </div>
 
           {/* Unified + New Quick Create Menu */}
           <div ref={quickCreateMenuRef} className="relative">
-            <button
-              type="button"
-              data-testid="desktop-quick-create-btn"
-              onClick={() => {
-                setAccountMenuOpen(false);
-                setQuickCreateMenuOpen((open) => !open);
-              }}
-              aria-label="Create new item"
-              aria-expanded={quickCreateMenuOpen}
-              aria-haspopup="menu"
-              className={`youtumax-float-pill inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full bg-[#111419]/80 backdrop-blur-xl border text-xs font-semibold text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
-                quickCreateMenuOpen
-                  ? 'border-[#E89D3C]/65 bg-[#E89D3C]/12'
-                  : 'border-white/[0.11] hover:border-[#E89D3C]/50'
-              }`}
+            <ToolHintWrapper
+              enabled={toolHintsEnabled && !quickCreateMenuOpen}
+              label="Quick Create"
+              hint="Start a guided script, quick note, photo note, or edit video."
             >
-              <Plus className="w-4 h-4 text-[#E89D3C] shrink-0" />
-              <span>New</span>
-            </button>
+              <button
+                type="button"
+                data-testid="desktop-quick-create-btn"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  setGuidePopoverOpen(false);
+                  setQuickCreateMenuOpen((open) => !open);
+                }}
+                aria-label="Create new item"
+                aria-expanded={quickCreateMenuOpen}
+                aria-haspopup="menu"
+                className={`youtumax-float-pill inline-flex items-center justify-center gap-1.5 h-10 w-10 lg:w-auto lg:px-3.5 rounded-full bg-[#111419]/80 backdrop-blur-xl border text-xs font-semibold text-[#F8FAFC] shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
+                  quickCreateMenuOpen
+                    ? 'border-[#E89D3C]/65 bg-[#E89D3C]/12'
+                    : 'border-white/[0.11] hover:border-[#E89D3C]/50'
+                }`}
+              >
+                <Plus className="w-4 h-4 text-[#E89D3C] shrink-0" />
+                <span className="hidden lg:inline">New</span>
+              </button>
+            </ToolHintWrapper>
 
             {quickCreateMenuOpen && (
               <div
@@ -882,32 +996,41 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           ) : null}
 
           {/* Single Clear Ask AI Entry */}
-          <button
-            type="button"
-            data-testid="global-ai-agent-btn"
-            onClick={onToggleAiAgent}
-            aria-label={aiAgentOpen ? 'Close Ask AI' : 'Open Ask AI'}
-            aria-pressed={aiAgentOpen}
-            className={`youtumax-float-pill relative inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full backdrop-blur-xl border text-xs font-semibold shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
-              aiAgentOpen
-                ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0D10] shadow-[0_0_20px_rgba(232,157,60,0.35)]'
-                : 'bg-[#111419]/80 border-[#E89D3C]/40 text-[#F5B153] hover:border-[#E89D3C]/70 hover:bg-[#E89D3C]/15'
-            }`}
+          <ToolHintWrapper
+            enabled={toolHintsEnabled}
+            label="Ask AI"
+            hint="Get hooks, script rewrites, or schedule changes on any page."
+            align="right"
           >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span>Ask AI</span>
-            {linkedAssetsCount > 0 && (
-              <span
-                className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full font-mono text-[10px] font-semibold tabular-nums ${
-                  aiAgentOpen
-                    ? 'bg-[#0B0D10] text-[#E89D3C]'
-                    : 'bg-[#E89D3C] text-[#0B0D10]'
-                }`}
-              >
-                {linkedAssetsCount}
+            <button
+              type="button"
+              data-testid="global-ai-agent-btn"
+              onClick={onToggleAiAgent}
+              aria-label={aiAgentOpen ? 'Close Ask AI' : 'Open Ask AI'}
+              aria-pressed={aiAgentOpen}
+              className={`youtumax-float-pill relative inline-flex items-center gap-1.5 h-10 px-3 lg:px-3.5 rounded-full backdrop-blur-xl border text-xs font-semibold shadow-[0_8px_24px_rgba(0,0,0,0.4)] cursor-pointer transition-colors duration-150 ease-out whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E89D3C]/70 ${
+                aiAgentOpen
+                  ? 'bg-[#E89D3C] border-[#E89D3C] text-[#0B0D10] shadow-[0_0_20px_rgba(232,157,60,0.35)]'
+                  : 'bg-[#111419]/80 border-[#E89D3C]/40 text-[#F5B153] hover:border-[#E89D3C]/70 hover:bg-[#E89D3C]/15'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                <span className="hidden lg:inline">Ask </span>AI
               </span>
-            )}
-          </button>
+              {linkedAssetsCount > 0 && (
+                <span
+                  className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full font-mono text-[10px] font-semibold tabular-nums ${
+                    aiAgentOpen
+                      ? 'bg-[#0B0D10] text-[#E89D3C]'
+                      : 'bg-[#E89D3C] text-[#0B0D10]'
+                  }`}
+                >
+                  {linkedAssetsCount}
+                </span>
+              )}
+            </button>
+          </ToolHintWrapper>
 
           {/* Account & Sync Avatar */}
           <div ref={accountMenuRef} className="relative">
@@ -916,6 +1039,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
               data-testid="global-account-menu-btn"
               onClick={() => {
                 setQuickCreateMenuOpen(false);
+                setGuidePopoverOpen(false);
                 setAccountMenuOpen((open) => !open);
               }}
               aria-label="Account and Cloud Sync"
@@ -1036,15 +1160,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
             {/* MOBILE 2-ROW TOP BAR (< 768px) */}
             <header className="md:hidden pt-[env(safe-area-inset-top,0px)]">
-              {/* Row 1: Clickable Brand Logo + Section Title | Personal Helper Chip, + Quick Create, AI Agent, Account */}
-              <div className="min-h-[54px] px-2.5 flex items-center justify-between gap-1.5 min-w-0">
+              {/* Row 1: Clickable Brand Logo + Section Title | Plan, +, AI, ? Guide, Account */}
+              <div className="min-h-[54px] px-2 min-[390px]:px-2.5 flex items-center justify-between gap-1 min-w-0">
                 <button
                   type="button"
                   data-testid="mobile-brand-pill"
                   onClick={triggerBrandLogoReset}
                   aria-label="YouTuMax — Jump to top and load fresh VideoRadar"
                   title="YouTuMax — Load fresh VideoRadar"
-                  className="flex items-center gap-2 min-w-0 min-h-[44px] pr-1 rounded-lg text-left hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
+                  className="flex items-center gap-1.5 min-[390px]:gap-2 min-w-0 min-h-[44px] pr-0.5 rounded-lg text-left hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/70"
                 >
                   <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.12] bg-[#0B0D10] shrink-0">
                     <svg
@@ -1064,7 +1188,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       <circle cx="12" cy="12" r="2.2" fill="#F59E0B" stroke="none" />
                     </svg>
                   </div>
-                  <span className="text-[13.5px] font-semibold tracking-tight text-[#F8FAFC] truncate">
+                  <span className="text-[13px] min-[390px]:text-[13.5px] font-semibold tracking-tight text-[#F8FAFC] whitespace-nowrap truncate">
                     {sectionMeta.label}
                   </span>
                 </button>
@@ -1080,10 +1204,11 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       onClick={() => {
                         setMobileHubOpen(false);
                         setMobileQuickCreateOpen(false);
+                        setMobileGuideOpen(false);
                         setAccountMenuOpen(false);
                         setMobileHelperSheetOpen(true);
                       }}
-                      className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 min-h-[44px] px-2 min-[390px]:px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                         mobileHelperSheetOpen
                           ? 'bg-[#E89D3C]/20 border-[#E89D3C]/60 text-[#FBBF24]'
                           : 'bg-[#11151B] border-white/[0.1] text-[#F3F5F7]'
@@ -1095,10 +1220,15 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                         )}
                         <span className="relative inline-flex h-2 w-2 rounded-full bg-[#E89D3C]" />
                       </span>
-                      <span className="max-w-[82px] truncate">
-                        {mobileHelperProps.brief.helperName === 'AI Helper'
-                          ? 'Daily Plan'
-                          : mobileHelperProps.brief.helperName}
+                      <span className="max-w-[78px] truncate">
+                        {mobileHelperProps.brief.helperName === 'AI Helper' ? (
+                          <>
+                            <span className="hidden min-[400px]:inline">Daily </span>
+                            <span>Plan</span>
+                          </>
+                        ) : (
+                          mobileHelperProps.brief.helperName
+                        )}
                       </span>
                       {mobileHelperProps.brief.badgeCount > 0 && (
                         <span className="inline-flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-full bg-[#E89D3C]/20 border border-[#E89D3C]/40 font-mono text-[10px] font-semibold text-[#FBBF24]">
@@ -1112,7 +1242,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       data-testid="mobile-search-btn"
                       onClick={onOpenQuickJump}
                       aria-label="Search workspace"
-                      className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border border-white/[0.1] bg-[#0B0D10] text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer"
+                      className="inline-flex items-center justify-center min-h-[44px] min-w-[40px] min-[390px]:min-w-[44px] rounded-xl border border-white/[0.1] bg-[#0B0D10] text-[#A1A1AA] hover:text-[#F8FAFC] cursor-pointer"
                     >
                       <Search className="w-4 h-4 shrink-0" />
                     </button>
@@ -1124,13 +1254,14 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     onClick={() => {
                       setMobileHubOpen(false);
                       setMobileHelperSheetOpen(false);
+                      setMobileGuideOpen(false);
                       setAccountMenuOpen(false);
                       setMobileQuickCreateOpen(true);
                     }}
                     aria-label="Quick Create"
                     aria-expanded={mobileQuickCreateOpen}
                     aria-haspopup="dialog"
-                    className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border transition-colors cursor-pointer ${
+                    className={`inline-flex items-center justify-center min-h-[44px] min-w-[40px] min-[390px]:min-w-[44px] rounded-xl border transition-colors cursor-pointer ${
                       mobileQuickCreateOpen
                         ? 'bg-[#E89D3C]/20 border-[#E89D3C]/55 text-[#FBBF24]'
                         : 'border-white/[0.1] bg-[#0B0D10] text-[#F8FAFC]'
@@ -1146,7 +1277,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                       onClick={onToggleAiAgent}
                       aria-label="Open AI Agent"
                       aria-pressed={aiAgentOpen}
-                      className={`inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                      className={`inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[40px] px-2 min-[390px]:px-2.5 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer ${
                         aiAgentOpen
                           ? 'bg-[#E89D3C] text-[#0B0E11]'
                           : 'border border-amber-500/40 bg-amber-500/15 text-amber-300'
@@ -1162,15 +1293,42 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
                     </button>
                   )}
 
+                  <button
+                    type="button"
+                    data-testid="mobile-guide-btn"
+                    onClick={() => {
+                      setMobileHubOpen(false);
+                      setMobileHelperSheetOpen(false);
+                      setMobileQuickCreateOpen(false);
+                      setAccountMenuOpen(false);
+                      setMobileGuideOpen(true);
+                    }}
+                    aria-label="Page Guide and App Tour"
+                    aria-expanded={mobileGuideOpen}
+                    aria-haspopup="dialog"
+                    className={`inline-flex items-center justify-center min-h-[44px] min-w-[38px] min-[390px]:min-w-[42px] rounded-xl border bg-[#0B0D10] transition-colors cursor-pointer ${
+                      mobileGuideOpen
+                        ? 'border-[#E89D3C]/65 text-[#F5B153] bg-[#E89D3C]/12'
+                        : tourStatus === 'pending'
+                          ? 'border-[#E89D3C]/40 text-[#F5B153]'
+                          : 'border-white/[0.1] text-[#A1A1AA]'
+                    }`}
+                  >
+                    <HelpCircle className="w-4 h-4 shrink-0" />
+                  </button>
+
                   <div ref={mobileAccountMenuRef} className="relative">
                     <button
                       type="button"
                       data-testid="mobile-account-menu-btn"
-                      onClick={() => setAccountMenuOpen((open) => !open)}
+                      onClick={() => {
+                        setMobileGuideOpen(false);
+                        setAccountMenuOpen((open) => !open);
+                      }}
                       aria-label="Account and Cloud Sync"
                       aria-expanded={accountMenuOpen}
                       aria-haspopup="menu"
-                      className={`relative inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl border bg-[#0B0D10] cursor-pointer ${
+                      className={`relative inline-flex items-center justify-center min-h-[44px] min-w-[38px] min-[390px]:min-w-[42px] rounded-xl border bg-[#0B0D10] cursor-pointer ${
                         accountMenuOpen
                           ? 'border-white/[0.28] text-[#F8FAFC]'
                           : 'border-white/[0.1] text-[#D4D4D8]'
@@ -1437,6 +1595,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         onQuickPhotoNote={onOpenImageNoteCapture}
         onQuickIgStories={onOpenQuickIgStories}
         onQuickGuidedScript={onOpenGuidedScript}
+        onStartTour={onStartProductTour ? handleLaunchTour : undefined}
       />
 
       {/* Mobile OS Full Daily Brief Sheet (strictly unmounted when closed) */}
@@ -1458,6 +1617,18 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         onOpenGuidedScript={onOpenGuidedScript}
         onOpenVideoEditor={onOpenVideoEditor}
         onCreateNewBoard={onCreateNewBoard}
+      />
+
+      {/* Mobile Page Guide & Guided Tour Sheet */}
+      <WorkspaceTooltipGuidePopover
+        open={mobileGuideOpen}
+        onClose={() => setMobileGuideOpen(false)}
+        surfaceKey={activeSurfaceKey}
+        tourCompleted={tourStatus === 'completed'}
+        toolHintsEnabled={toolHintsEnabled}
+        onToggleToolHints={handleToggleToolHints}
+        onStartTour={onStartProductTour ? handleLaunchTour : undefined}
+        mobileLayout
       />
     </div>
   );

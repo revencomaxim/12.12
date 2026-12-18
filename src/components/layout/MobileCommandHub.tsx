@@ -6,6 +6,7 @@ import {
   Bookmark,
   Calendar,
   Clapperboard,
+  Compass,
   Dna,
   FileText,
   Kanban,
@@ -77,6 +78,7 @@ export interface MobileCommandHubProps {
   onQuickPhotoNote?: () => void;
   onQuickIgStories?: () => void;
   onQuickGuidedScript?: () => void;
+  onStartTour?: () => void;
 }
 
 /**
@@ -93,6 +95,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
   helperBrief,
   onOpenDailyBrief,
   onAskHelper,
+  onStartTour,
 }) => {
   const [query, setQuery] = useState('');
 
@@ -144,13 +147,13 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
           )}
         </div>
 
-        {/* 2. Compact 1-Row Daily Plan + Ask AI Action Bar */}
-        {helperBrief && (onOpenDailyBrief || onAskHelper) && (
+        {/* 2. Compact 1-Row Daily Plan + Tour + Ask AI Action Bar */}
+        {(helperBrief && (onOpenDailyBrief || onAskHelper)) || onStartTour ? (
           <div
             data-testid="hub-helper-brief-card"
             className="flex items-center gap-2"
           >
-            {onOpenDailyBrief && (
+            {helperBrief && onOpenDailyBrief && (
               <button
                 type="button"
                 data-testid="hub-open-daily-brief-btn"
@@ -158,7 +161,7 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                   handleClose();
                   onOpenDailyBrief();
                 }}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl bg-[#161B22] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-semibold text-[#F8FAFC] cursor-pointer transition-colors"
+                className="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 rounded-xl bg-[#161B22] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-semibold text-[#F8FAFC] cursor-pointer transition-colors"
               >
                 <span className="h-2 w-2 rounded-full bg-[#E89D3C] shrink-0" />
                 <span className="truncate">Today&apos;s Plan</span>
@@ -169,7 +172,21 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                 )}
               </button>
             )}
-            {onAskHelper && (
+            {onStartTour && (
+              <button
+                type="button"
+                data-testid="hub-start-tour-btn"
+                onClick={() => {
+                  handleClose();
+                  onStartTour();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl bg-[#161B22] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-semibold text-[#E4E4E7] cursor-pointer transition-colors shrink-0"
+              >
+                <Compass className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                <span>Tour</span>
+              </button>
+            )}
+            {helperBrief && onAskHelper && (
               <button
                 type="button"
                 data-testid="hub-ask-helper-btn"
@@ -177,14 +194,14 @@ export const MobileCommandHub: React.FC<MobileCommandHubProps> = ({
                   handleClose();
                   onAskHelper();
                 }}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#E89D3C] hover:bg-[#F5B153] text-xs font-semibold text-[#0B0E11] cursor-pointer transition-colors shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-[#E89D3C] hover:bg-[#F5B153] text-xs font-semibold text-[#0B0E11] cursor-pointer transition-colors shrink-0"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>Ask AI</span>
               </button>
             )}
           </div>
-        )}
+        ) : null}
 
         {/* 3. Featured Standalone Video Editor Card */}
         {!query.trim() &&
