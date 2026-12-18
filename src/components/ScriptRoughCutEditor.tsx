@@ -5,6 +5,7 @@ import {
   Captions,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Download,
   Film,
@@ -119,6 +120,15 @@ import {
   applyRetentionWarningFix,
   type RetentionWarning,
 } from '../services/videoEditor/retentionHeatmapEngine';
+import {
+  VIDEO_EDITOR_TABS,
+  countActivePolishEnhancements,
+  formatExportDefaultSummary,
+  getAiAlignActionLabel,
+  shouldShowExportStudio,
+  shouldShowMediaPoolSection,
+  type VideoEditorTab,
+} from '../services/videoEditor/videoEditorUiModel';
 
 export const STANDALONE_ROUGH_CUT_PROJECT_ID = 'standalone-rough-cut';
 
@@ -287,7 +297,6 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
   const [captionStylePreset, setCaptionStylePreset] = useState<CaptionStylePreset>('dna_clean');
   const [captionPlacement, setCaptionPlacement] = useState<CaptionPlacement>('lower_third');
   const [captionCues, setCaptionCues] = useState<CaptionCue[]>([]);
-  const [mobileCaptionsSheetOpen, setMobileCaptionsSheetOpen] = useState(false);
 
   // Sounds Library & Auto-Ducking Music Lane state
   const [musicTrack, setMusicTrack] = useState<RoughCutMusicLaneConfig | null>(null);
@@ -295,7 +304,6 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
   const [isLoadingMusicAudio, setIsLoadingMusicAudio] = useState(false);
   const [musicError, setMusicError] = useState<string | null>(null);
   const [musicPanelExpanded, setMusicPanelExpanded] = useState(false);
-  const [mobileMusicSheetOpen, setMobileMusicSheetOpen] = useState(false);
   const [musicCatalogTab, setMusicCatalogTab] = useState<'library' | 'sfx'>('library');
   const [musicSearchQuery, setMusicSearchQuery] = useState('');
   const [libraryTracks, setLibraryTracks] = useState<SoundsLibraryTrackOption[]>([]);
@@ -334,6 +342,12 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
   const [copiedCutSheet, setCopiedCutSheet] = useState(false);
   const [exportFeedback, setExportFeedback] = useState<string | null>(null);
   const [mobileTuneSheetOpen, setMobileTuneSheetOpen] = useState(false);
+
+  // Simplified 3-tab mobile-first studio layout & progressive disclosure state
+  const [activeEditorTab, setActiveEditorTab] = useState<VideoEditorTab>('cut');
+  const [segmentsExpanded, setSegmentsExpanded] = useState(false);
+  const [tuneSlidersExpanded, setTuneSlidersExpanded] = useState(false);
+  const [proExportExpanded, setProExportExpanded] = useState(false);
 
   const exportAbortRef = useRef<AbortController | null>(null);
   const receiptUrlRef = useRef<string | null>(null);
@@ -1210,6 +1224,9 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
     setCurrentTimeSec(0);
     setEditedPlayheadSec(0);
     setSelectedWarningId(null);
+    setActiveEditorTab('cut');
+    setSegmentsExpanded(false);
+    setProExportExpanded(false);
     setIsPlaying(false);
   };
 
@@ -1485,7 +1502,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
 
   useEffect(() => {
     if (
-      (musicPanelExpanded || mobileMusicSheetOpen) &&
+      musicPanelExpanded &&
       libraryTracks.length === 0 &&
       sfxItems.length === 0 &&
       !isFetchingMusicCatalog
@@ -1496,7 +1513,6 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
     fetchMusicCatalog,
     isFetchingMusicCatalog,
     libraryTracks.length,
-    mobileMusicSheetOpen,
     musicPanelExpanded,
     sfxItems.length,
   ]);
@@ -2761,7 +2777,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
         </div>
       )}
 
-      {/* Empty / Dropzone State */}
+      {/* Empty / Dropzone State — Calm single-focus screen (Export Studio hidden until a clip is loaded) */}
       {!videoFile || !videoObjectUrl ? (
         <div
           data-testid="rough-cut-dropzone"
@@ -2778,25 +2794,23 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
               void handleSelectClipBatch(droppedFiles, 'replace');
             }
           }}
-          className={`rounded-xl border-2 border-dashed p-5 sm:p-10 text-center transition-colors ${
+          className={`rounded-2xl border-2 border-dashed px-5 py-10 sm:px-10 sm:py-14 text-center transition-colors ${
             isDragOver
               ? 'border-[#F28C28] bg-[#16120B]'
-              : 'border-white/[0.14] bg-[#090F13] hover:border-[#2BB3C0]/55'
+              : 'border-white/[0.14] bg-[#090F13] hover:border-[#E89D3C]/50'
           }`}
         >
-          <div className="mx-auto max-w-lg space-y-3.5 sm:space-y-4">
-            <div className="mx-auto w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#0D1418] border border-white/[0.1] flex items-center justify-center">
-              <Scissors className="w-5 h-5 text-[#F28C28]" aria-hidden="true" />
+          <div className="mx-auto max-w-md space-y-4">
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-[#0D1418] border border-white/[0.1] flex items-center justify-center">
+              <Scissors className="w-5 h-5 text-[#E89D3C]" aria-hidden="true" />
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] font-mono text-[#7DE3ED]">
-                <span>Rough Cut &amp; Voice Studio</span>
-                <span aria-hidden="true">·</span>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs font-mono text-[#7DE3ED]">
                 {script ? (
                   <>
-                    <span className="truncate max-w-[240px] sm:max-w-[260px]">
-                      Matched to: &ldquo;{script.title || 'Active Script'}&rdquo;
+                    <span className="truncate max-w-[240px] sm:max-w-[280px]">
+                      Linked: &ldquo;{script.title || 'Active Script'}&rdquo;
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">{scriptBeats.length} beats</span>
@@ -2808,16 +2822,12 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
                 )}
               </div>
 
-              <h3 className="text-lg sm:text-xl font-semibold text-[#F4F6F8] tracking-tight">
-                Drop one or multiple takes &amp; B-roll clips
-              </h3>
+              <h2 className="text-xl sm:text-2xl font-semibold text-[#F4F6F8] tracking-tight text-balance">
+                Drop a video to start cutting
+              </h2>
               <p className="text-xs sm:text-sm text-[#8CA0AB] leading-relaxed">
-                4K streaming audio demux runs 100% locally in your browser — zero uploads.
-                Assembles multi-clip takes onto script beats, cuts dead air, adds auto-ducked music
-                &amp; captions, masters to{' '}
-                <span className="font-mono text-[#F1F5F6]">-14 LUFS</span>, and exports GPU{' '}
-                <span className="font-mono text-[#F1F5F6]">MP4</span> or{' '}
-                <span className="font-mono text-[#F1F5F6]">.FCPXML</span>.
+                Runs 100% locally in your browser — auto-cuts dead air, polishes voice, adds
+                captions, and exports MP4.
               </p>
             </div>
 
@@ -2830,1477 +2840,1584 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
               </p>
             )}
 
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <div className="pt-1 flex flex-col items-center gap-2.5">
               <button
                 type="button"
                 data-testid="rough-cut-pick-video-btn"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer whitespace-normal sm:whitespace-nowrap text-center"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 text-sm font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Tap or Drop Takes &amp; B-Roll (.MP4, .MOV, .WEBM)</span>
+                <span>Select Video Clips</span>
               </button>
+              <span className="text-[11px] font-mono text-[#64748B]">
+                .MP4 · .MOV · .WEBM · Single or multi-clip takes &amp; B-roll
+              </span>
             </div>
           </div>
         </div>
       ) : (
-        <div className="space-y-4 min-w-0">
-          {/* Top Summary & Actions Strip */}
-          <div className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
-                <Film className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-                <span className="font-medium text-[#F1F5F6] truncate max-w-[200px] sm:max-w-[300px]">
-                  {clips.length > 1
-                    ? `${clips.length} Clips Loaded (${videoFile.name})`
-                    : videoFile.name}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-[11px] tabular-nums text-[#7DE3ED]">
-                  100% Local
-                </span>
-              </div>
-              <div
-                data-testid="rough-cut-savings-pill"
-                className="text-xs sm:text-[13px] font-mono tabular-nums text-[#F4F6F8]"
-              >
-                {formatTimeMMSS(timelineStats.originalSec)} &rarr;{' '}
-                <span className="text-[#34D399] font-semibold">
-                  {formatTimeMMSS(timelineStats.editedSec)}
-                </span>{' '}
-                <span className="text-[#8CA0AB]">
-                  · Cut {formatTimeMMSS(timelineStats.savedSec)} ({timelineStats.savedPct}% tighter
-                  · {timelineStats.cutCount} cuts)
-                </span>
-              </div>
-            </div>
+        (() => {
+          const hasLoadedVideo = Boolean(videoFile && videoObjectUrl);
+          const hasKeptSegments = timelineStats.keptRanges.length > 0;
+          const showMediaPool = shouldShowMediaPoolSection(clips.length, brollOverlays.length);
+          const activePolishCount = countActivePolishEnhancements({
+            voicePreset,
+            captionsEnabled,
+            captionCueCount: editedCaptionCues.length,
+            autoPunchInEnabled: autoPunchIn.enabled,
+            safeZoneOverlay,
+            musicEnabled: Boolean(musicTrack?.enabled),
+          });
+          const isWebmFallback = exportCapabilities?.container === 'webm';
+          const gpuBlockedByBrowser = Boolean(
+            exportCapabilities && !exportCapabilities.canExportVideo
+          );
+          const gpuButtonDisabled =
+            !hasLoadedVideo ||
+            !hasKeptSegments ||
+            isDecodingAudio ||
+            isExportingVideo ||
+            gpuBlockedByBrowser;
+          const secondaryDisabled = !hasLoadedVideo || !hasKeptSegments || isDecodingAudio;
+          const exportDefaultSummary = formatExportDefaultSummary({
+            resolution: exportResolution,
+            fps: exportFps,
+            normalizeTo14Lufs,
+            voicePreset,
+            containerLabel: exportCapabilities
+              ? exportCapabilities.container.toUpperCase()
+              : 'MP4',
+          });
+          const aiAlignLabel = getAiAlignActionLabel({
+            isAligning: isAligningAi,
+            stepLabel: aiStepLabel,
+            hasLinkedScript: Boolean(script),
+          });
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                data-testid="rough-cut-add-clips-btn"
-                onClick={() => addClipsInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-lg cursor-pointer whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Add Clips / B-Roll</span>
-              </button>
-              <button
-                type="button"
-                data-testid="rough-cut-replace-video-btn"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#CBD5E1] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.1] rounded-lg cursor-pointer whitespace-nowrap"
-              >
-                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Swap Video</span>
-              </button>
-              <button
-                type="button"
-                aria-label="Unload local video"
-                onClick={handleClearVideo}
-                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:w-8 text-[#94A3B8] hover:text-[#FCA5A5] bg-[#0D1418] border border-white/[0.1] rounded-lg cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          {/* Multi-Clip Media Pool & AI Beat Assembly Strip */}
-          {clips.length > 0 && (
-            <section
-              data-testid="rough-cut-media-pool"
-              className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3 sm:p-3.5 space-y-2.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs">
-                  <Layers className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
-                  <span className="font-mono uppercase tracking-wider text-[#F28C28]">
-                    Local Media Pool ({clips.length})
-                  </span>
-                </div>
-
-                {clips.length >= 2 && (
-                  <button
-                    type="button"
-                    data-testid="rough-cut-assemble-btn"
-                    disabled={isAssemblingMultiClip || isDecodingAudio}
-                    onClick={() => void handleAssembleMultiClip()}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg cursor-pointer whitespace-nowrap disabled:opacity-50"
-                  >
-                    {isAssemblingMultiClip ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>
-                      {isAssemblingMultiClip
-                        ? aiStepLabel || 'Assembling Takes...'
-                        : 'Assemble Takes & B-Roll'}
+          return (
+            <div className="space-y-3.5 min-w-0">
+              {/* Compact 1-Row Clip Summary & Quick Clip Actions */}
+              <div className="rounded-xl border border-white/[0.08] bg-[#090F13] px-3 py-2.5 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+                <div className="min-w-0 space-y-0.5 flex-1">
+                  <div className="flex items-center gap-1.5 text-xs text-[#94A3B8] min-w-0">
+                    <Film className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
+                    <span className="font-medium text-[#F1F5F6] truncate">
+                      {clips.length > 1
+                        ? `${clips.length} clips · ${videoFile.name}`
+                        : videoFile.name}
                     </span>
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {clips.map((clip) => (
-                  <div
-                    key={clip.clipId}
-                    data-testid={`media-pool-clip-${clip.clipId}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0D1418] px-2.5 py-2 min-w-0"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-medium text-[#F1F5F6] truncate">
-                        {clip.fileName}
-                      </div>
-                      <div className="text-[11px] font-mono tabular-nums text-[#7D939E]">
-                        {formatDetailedTime(clip.durationSec)} ·{' '}
-                        {clip.hasSpeech ? 'Speech' : 'Silent / Visual'}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        data-testid={`clip-role-toggle-${clip.clipId}`}
-                        onClick={() => handleToggleClipRole(clip.clipId)}
-                        className={`min-h-[44px] md:min-h-0 md:h-7 px-2 text-[11px] font-mono font-semibold rounded-md border cursor-pointer whitespace-nowrap ${
-                          clip.role === 'broll'
-                            ? 'bg-[#1D150A] border-[#F28C28]/50 text-[#FDE68A]'
-                            : 'bg-[#0F2429] border-[#2BB3C0]/50 text-[#7DE3ED]'
-                        }`}
-                      >
-                        {clip.role === 'broll' ? 'B-Roll' : 'A-Roll'}
-                      </button>
-
-                      {clips.length > 1 && (
-                        <button
-                          type="button"
-                          aria-label={`Remove ${clip.fileName}`}
-                          onClick={() => handleRemoveClip(clip.clipId)}
-                          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-7 md:w-7 text-[#94A3B8] hover:text-[#FCA5A5] bg-[#090F13] border border-white/[0.08] rounded-md cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
                   </div>
-                ))}
-              </div>
-
-              {brollOverlays.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/[0.06]">
-                  <span className="text-[11px] font-mono text-[#94A3B8] mr-1">
-                    B-Roll Cutaways:
-                  </span>
-                  {brollOverlays.map((ov) => {
-                    const bClip = clipsByIdMap.get(ov.clipId);
-                    return (
-                      <button
-                        key={ov.id}
-                        type="button"
-                        data-testid={`broll-overlay-toggle-${ov.id}`}
-                        aria-pressed={ov.enabled}
-                        onClick={() => handleToggleBrollOverlay(ov.id)}
-                        className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-[11px] font-mono rounded-md border cursor-pointer whitespace-nowrap ${
-                          ov.enabled
-                            ? 'bg-[#1C140A] border-[#F28C28]/50 text-[#FDE68A]'
-                            : 'bg-[#090F13] border-white/[0.08] text-[#64748B] line-through'
-                        }`}
-                      >
-                        {formatDetailedTime(ov.timelineStartSec)}–
-                        {formatDetailedTime(ov.timelineEndSec)} ·{' '}
-                        {bClip?.fileName.slice(0, 18) || ov.clipId}
-                      </button>
-                    );
-                  })}
+                  <div
+                    data-testid="rough-cut-savings-pill"
+                    className="text-xs font-mono tabular-nums text-[#CBD5E1] truncate"
+                  >
+                    {formatTimeMMSS(timelineStats.originalSec)} &rarr;{' '}
+                    <span className="text-[#34D399] font-semibold">
+                      {formatTimeMMSS(timelineStats.editedSec)}
+                    </span>{' '}
+                    <span className="sm:hidden text-[#8CA0AB]">
+                      · -{timelineStats.savedPct}% ({timelineStats.cutCount})
+                    </span>
+                    <span className="hidden sm:inline text-[#8CA0AB]">
+                      · {timelineStats.savedPct}% tighter ({timelineStats.cutCount} cuts)
+                    </span>
+                  </div>
                 </div>
-              )}
-            </section>
-          )}
 
-          {relinkNotice && (
-            <div
-              role="status"
-              data-testid="rough-cut-relink-restored"
-              className="rounded-lg border border-[#34D399]/35 bg-[#0A1F18] px-3.5 py-2 text-xs text-[#6EE7B7]"
-            >
-              {relinkNotice}
-            </div>
-          )}
-
-          {decodeError && (
-            <div
-              role="alert"
-              className="rounded-lg border border-[#EF4444]/40 bg-[#231013] px-3.5 py-2.5 text-xs text-[#FCA5A5]"
-            >
-              {decodeError}
-            </div>
-          )}
-
-          {/* Video Preview Stage + Live Voice Polish + Safe Zones + Kinetic Captions */}
-          <section className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3 sm:p-4 space-y-3">
-            <div className="relative flex justify-center bg-[#040709] rounded-lg border border-white/[0.06] overflow-hidden">
-              <div className="relative inline-flex justify-center max-w-full overflow-hidden">
-                <video
-                  ref={videoRef}
-                  src={stageVideoSrc}
-                  playsInline
-                  preload="metadata"
-                  onLoadedMetadata={(e) => {
-                    const vw = e.currentTarget.videoWidth;
-                    const vh = e.currentTarget.videoHeight;
-                    if (vw > 0 && vh > 0) {
-                      setVideoDimensions({ width: vw, height: vh });
-                    }
-                  }}
-                  onLoadedData={(e) => {
-                    const pending = pendingClipSeekRef.current;
-                    const curCid = activeVideoClipId || primaryClipId;
-                    if (pending && (!curCid || pending.clipId === curCid)) {
-                      pendingClipSeekRef.current = null;
-                      e.currentTarget.currentTime = pending.srcTimeSec;
-                      setCurrentTimeSec(pending.srcTimeSec);
-                      if (pending.autoPlay) {
-                        void e.currentTarget.play().catch(() => {});
-                      }
-                    }
-                  }}
-                  onClick={handleTogglePlayPause}
-                  style={{
-                    transform: `scale(${activeZoomScale})`,
-                    transformOrigin: '50% 35%',
-                  }}
-                  className="max-h-[340px] sm:max-h-[400px] w-auto max-w-full object-contain cursor-pointer transition-transform duration-100 ease-out"
-                />
-
-                {/* Muted B-Roll Cutaway Overlay Layer (audio continues cleanly underneath) */}
-                <video
-                  ref={brollVideoRef}
-                  data-testid="rough-cut-broll-overlay"
-                  muted
-                  playsInline
-                  preload="auto"
-                  onClick={handleTogglePlayPause}
-                  className={`absolute inset-0 w-full h-full object-contain bg-[#040709] cursor-pointer transition-opacity duration-150 ${
-                    activeBrollMatch && activeBrollClip
-                      ? 'opacity-100 pointer-events-auto'
-                      : 'opacity-0 pointer-events-none'
-                  }`}
-                />
-
-                {activeBrollMatch && activeBrollClip && (
-                  <div className="pointer-events-none absolute top-2 left-2 rounded-md bg-[#070B0E]/85 border border-[#F28C28]/60 px-2 py-0.5 text-[10px] font-mono text-[#FDE68A]">
-                    B-ROLL · {activeBrollClip.fileName}
-                  </div>
-                )}
-
-                {/* IG / TikTok 9:16 Safe-Zone Preview Overlay (pointer-events-none, NEVER exported) */}
-                {safeZoneOverlay && (
-                  <div
-                    data-testid="rough-cut-safe-zones-overlay"
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0"
-                  >
-                    {/* Top ~14% danger bar */}
-                    <div className="absolute top-0 left-0 right-0 h-[14%] bg-[#EF4444]/18 border-b border-dashed border-[#FCA5A5]/70 flex items-end justify-center pb-1">
-                      <span className="text-[9px] font-mono uppercase tracking-wider text-[#FECACA]">
-                        Top UI · 14%
-                      </span>
-                    </div>
-                    {/* Right ~18% IG/TikTok icon column */}
-                    <div className="absolute top-[14%] right-0 bottom-[26%] w-[18%] bg-[#F59E0B]/16 border-l border-dashed border-[#FDE68A]/70 flex items-center justify-center">
-                      <span className="text-[9px] font-mono uppercase tracking-wider text-[#FDE68A] [writing-mode:vertical-rl]">
-                        Icons · 18%
-                      </span>
-                    </div>
-                    {/* Bottom ~26% caption / handle bar */}
-                    <div className="absolute bottom-0 left-0 right-0 h-[26%] bg-[#EF4444]/18 border-t border-dashed border-[#FCA5A5]/70 flex items-start justify-center pt-1">
-                      <span className="text-[9px] font-mono uppercase tracking-wider text-[#FECACA]">
-                        Handle &amp; Caption Bar · 26%
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Live Creator DNA Kinetic Captions inside Safe Zone */}
-                {captionsEnabled && activePreviewCue && (
-                  <div
-                    data-testid="rough-cut-live-caption"
-                    aria-live="off"
-                    className={`pointer-events-none absolute left-1.5 right-[19%] flex justify-center px-1 ${
-                      captionPlacement === 'center'
-                        ? 'top-1/2 -translate-y-1/2'
-                        : 'bottom-[28%]'
-                    }`}
-                    style={{ fontFamily: dnaTheme.fontFamily }}
-                  >
-                    <div
-                      className={`text-center leading-tight px-2.5 py-1.5 rounded-lg max-w-full break-words ${
-                        captionStylePreset === 'high_contrast_pill'
-                          ? 'bg-[#070B0E]/90 border border-white/15 font-extrabold text-xs sm:text-base shadow-lg'
-                          : captionStylePreset === 'minimal_cinema'
-                            ? 'bg-[#070B0E]/65 font-semibold text-[11px] sm:text-sm tracking-wide'
-                            : 'font-extrabold text-xs sm:text-base drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]'
-                      }`}
-                    >
-                      {activePreviewCue.cue.text
-                        .trim()
-                        .split(/\s+/)
-                        .map((word, wi) => {
-                          const isCurrent = wi === activePreviewCue.activeWordIndex;
-                          if (captionStylePreset === 'high_contrast_pill' && isCurrent) {
-                            return (
-                              <span
-                                key={wi}
-                                className="inline-block px-1.5 py-0.5 mx-0.5 rounded text-[#070B0E]"
-                                style={{ backgroundColor: dnaTheme.accentHex }}
-                              >
-                                {word}
-                              </span>
-                            );
-                          }
-                          return (
-                            <span
-                              key={wi}
-                              className="mx-0.5"
-                              style={{
-                                color:
-                                  captionStylePreset === 'dna_clean' && isCurrent
-                                    ? dnaTheme.accentHex
-                                    : '#FFFFFF',
-                              }}
-                            >
-                              {word}
-                            </span>
-                          );
-                        })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Playback + Skip-Cut + Safe Zones + Auto Punch-In + Voice Polish Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-testid="rough-cut-play-btn"
-                  onClick={handleTogglePlayPause}
-                  aria-label={isPlaying ? 'Pause rough cut preview' : 'Play rough cut preview'}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-4 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg cursor-pointer whitespace-nowrap"
-                >
-                  {isPlaying ? (
-                    <>
-                      <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Pause</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Play</span>
-                    </>
-                  )}
-                </button>
-
-                <span className="font-mono text-xs tabular-nums text-[#CBD5E1] px-1">
-                  {formatDetailedTime(
-                    isMultiClipTimeline ? editedPlayheadSec : currentTimeSec
-                  )}{' '}
-                  /{' '}
-                  {formatDetailedTime(
-                    isMultiClipTimeline && sequenceLayout.totalEditedSec > 0
-                      ? sequenceLayout.totalEditedSec
-                      : durationSec
-                  )}
-                </span>
-
-                <button
-                  type="button"
-                  data-testid="rough-cut-preview-mode-toggle"
-                  aria-pressed={previewCutsEnabled}
-                  onClick={() => setPreviewCutsEnabled((prev) => !prev)}
-                  className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
-                    previewCutsEnabled
-                      ? 'bg-[#10242A] text-[#7DE3ED] border-[#2BB3C0]/55'
-                      : 'bg-[#0D1418] text-[#94A3B8] border-white/[0.1]'
-                  }`}
-                >
-                  <Scissors className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Preview Cuts: {previewCutsEnabled ? 'ON' : 'Raw'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="rough-cut-safe-zones-toggle"
-                  aria-pressed={safeZoneOverlay}
-                  onClick={() => setSafeZoneOverlay((prev) => !prev)}
-                  className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
-                    safeZoneOverlay
-                      ? 'bg-[#1C140A] text-[#FDE68A] border-[#F28C28]/55'
-                      : 'bg-[#0D1418] text-[#94A3B8] border-white/[0.1]'
-                  }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Safe Zones</span>
-                </button>
-
-                {/* Auto Punch-In Zoom Toggle + 108% / 112% / 116% Scale */}
-                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    data-testid="rough-cut-punch-in-toggle"
-                    aria-pressed={autoPunchIn.enabled}
-                    onClick={() =>
-                      setAutoPunchIn((prev) => ({ ...prev, enabled: !prev.enabled }))
-                    }
-                    className={`inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                      autoPunchIn.enabled
-                        ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
-                        : 'text-[#94A3B8] hover:text-[#F1F5F6] font-medium'
-                    }`}
+                    data-testid="rough-cut-add-clips-btn"
+                    onClick={() => addClipsInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 md:h-8 px-2.5 sm:px-3 text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] hover:bg-[#3CC8D6] rounded-lg cursor-pointer whitespace-nowrap"
                   >
-                    <Focus className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span>Punch-In</span>
+                    <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Clip</span>
                   </button>
-                  {autoPunchIn.enabled &&
-                    PUNCH_IN_SCALE_OPTIONS.map((pctOpt) => {
-                      const active = autoPunchIn.scalePct === pctOpt;
-                      return (
-                        <button
-                          key={pctOpt}
-                          type="button"
-                          data-testid={`punch-in-scale-${pctOpt}`}
-                          aria-pressed={active}
-                          onClick={() =>
-                            setAutoPunchIn((prev) => ({ ...prev, scalePct: pctOpt }))
-                          }
-                          className={`min-h-[44px] md:min-h-0 md:h-7 px-2 text-xs md:text-[11px] font-mono tabular-nums rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                            active
-                              ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
-                              : 'text-[#94A3B8] hover:text-[#F1F5F6]'
-                          }`}
-                        >
-                          {pctOpt}%
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-
-              {/* 3-Preset WebAudio Voice Polish Selector */}
-              <div
-                role="group"
-                aria-label="Studio voice polish presets"
-                className="flex flex-wrap items-center gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1"
-              >
-                <span className="inline-flex items-center gap-1 px-2 text-[11px] font-mono text-[#7D939E]">
-                  <Volume2 className="w-3 h-3 text-[#2BB3C0]" aria-hidden="true" />
-                  <span className="hidden sm:inline">Voice:</span>
-                </span>
-                {VOICE_POLISH_PRESETS.map((preset) => {
-                  const active = voicePreset === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      title={preset.description}
-                      aria-pressed={active}
-                      data-testid={`voice-polish-preset-${preset.id}`}
-                      onClick={() => setVoicePreset(preset.id)}
-                      className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                        active
-                          ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
-                          : 'text-[#94A3B8] hover:text-[#F1F5F6] font-medium'
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* Interactive Waveform Timeline + Retention Heatmap + Auto-Cut Controls */}
-          <section className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="space-y-0.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="text-xs font-mono uppercase tracking-wider text-[#F28C28]">
-                    Waveform &amp; Retention Heatmap
-                  </h4>
-                  <span
-                    data-testid="rough-cut-retention-badge"
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold border ${
-                      retentionAnalysis.retentionScore >= 80
-                        ? 'bg-[#0B2219] border-[#34D399]/45 text-[#6EE7B7]'
-                        : retentionAnalysis.retentionScore >= 55
-                          ? 'bg-[#211708] border-[#F59E0B]/45 text-[#FDE68A]'
-                          : 'bg-[#240F12] border-[#EF4444]/45 text-[#FCA5A5]'
-                    }`}
+                  <button
+                    type="button"
+                    data-testid="rough-cut-replace-video-btn"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 md:h-8 px-2.5 sm:px-3 text-xs font-medium text-[#CBD5E1] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.1] rounded-lg cursor-pointer whitespace-nowrap"
                   >
-                    {retentionAnalysis.retentionScore}/100 · {retentionAnalysis.grade}
-                  </span>
+                    <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="hidden sm:inline">Swap</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Unload local video"
+                    onClick={handleClearVideo}
+                    className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:w-8 text-[#94A3B8] hover:text-[#FCA5A5] bg-[#0D1418] border border-white/[0.1] rounded-lg cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
                 </div>
-                <p className="text-xs text-[#8CA0AB]">
-                  Teal = kept speech · Red = cut dead air · Amber = cut retake/filler
-                </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-testid="rough-cut-ai-align-btn"
-                  disabled={!decodedAudioBuffer || isDecodingAudio || isAligningAi}
-                  onClick={() => void handleRunAiScriptAlign()}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              {/* Multi-Clip Media Pool — shown only when 2+ clips or B-roll overlays exist */}
+              {showMediaPool && (
+                <section
+                  data-testid="rough-cut-media-pool"
+                  className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3 sm:p-3.5 space-y-2.5"
                 >
-                  {isAligningAi ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>
-                    {isAligningAi
-                      ? aiStepLabel || 'Aligning to Script...'
-                      : '✦ AI Script-Align & Remove Retakes'}
-                  </span>
-                </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs">
+                      <Layers className="w-3.5 h-3.5 text-[#E89D3C] shrink-0" aria-hidden="true" />
+                      <span className="font-semibold text-[#F1F5F6]">
+                        Media Pool ({clips.length})
+                      </span>
+                    </div>
 
-                <button
-                  type="button"
-                  onClick={() => setMobileTuneSheetOpen(true)}
-                  className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                  <span>Tune Silences</span>
-                </button>
+                    {clips.length >= 2 && (
+                      <button
+                        type="button"
+                        data-testid="rough-cut-assemble-btn"
+                        disabled={isAssemblingMultiClip || isDecodingAudio}
+                        onClick={() => void handleAssembleMultiClip()}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-lg cursor-pointer whitespace-nowrap disabled:opacity-50"
+                      >
+                        {isAssemblingMultiClip ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>
+                          {isAssemblingMultiClip
+                            ? aiStepLabel || 'Assembling Takes...'
+                            : 'Assemble Takes & B-Roll'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
 
-                <button
-                  type="button"
-                  data-testid="rough-cut-mobile-captions-btn"
-                  onClick={() => setMobileCaptionsSheetOpen(true)}
-                  className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
-                >
-                  <Subtitles className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
-                  <span>Captions ({editedCaptionCues.length})</span>
-                </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {clips.map((clip) => (
+                      <div
+                        key={clip.clipId}
+                        data-testid={`media-pool-clip-${clip.clipId}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#0D1418] px-2.5 py-2 min-w-0"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-medium text-[#F1F5F6] truncate">
+                            {clip.fileName}
+                          </div>
+                          <div className="text-[11px] font-mono tabular-nums text-[#7D939E]">
+                            {formatDetailedTime(clip.durationSec)} ·{' '}
+                            {clip.hasSpeech ? 'Speech' : 'Visual'}
+                          </div>
+                        </div>
 
-                <button
-                  type="button"
-                  data-testid="rough-cut-mobile-music-btn"
-                  onClick={() => setMobileMusicSheetOpen(true)}
-                  className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
-                >
-                  <Music2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
-                  <span>{musicTrack ? 'Music ON' : 'Music / SFX'}</span>
-                </button>
-              </div>
-            </div>
-
-            {isDecodingAudio ? (
-              <div className="h-24 rounded-lg bg-[#0D1418] border border-white/[0.06] flex items-center justify-center gap-2 text-xs text-[#94A3B8]">
-                <Loader2 className="w-4 h-4 animate-spin text-[#2BB3C0]" aria-hidden="true" />
-                <span>
-                  {clipDecodeProgress
-                    ? `Analyzing clip ${clipDecodeProgress.index} of ${clipDecodeProgress.total}: ${clipDecodeProgress.fileName}`
-                    : 'Streaming 4K audio track & analyzing waveform...'}
-                </span>
-              </div>
-            ) : (
-              <>
-                {/* Swipe-Risk & Retention Heatmap Strip directly above Waveform SVG */}
-                {retentionAnalysis.heatmapBuckets.length > 0 && (
-                  <div className="space-y-2">
-                    <div
-                      data-testid="rough-cut-retention-heatmap"
-                      className="relative w-full h-2.5 rounded-full bg-[#060A0D] border border-white/[0.08] overflow-visible flex"
-                    >
-                      {retentionAnalysis.heatmapBuckets.map((bucket) => {
-                        const bgClass =
-                          bucket.color === 'red'
-                            ? 'bg-[#EF4444]'
-                            : bucket.color === 'amber'
-                              ? 'bg-[#F59E0B]'
-                              : 'bg-[#34D399]/80';
-                        return (
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
-                            key={bucket.index}
                             type="button"
-                            title={bucket.label}
-                            onClick={() => handleSeekToEditedTime(bucket.startSec, false)}
-                            className={`flex-1 h-full first:rounded-l-full last:rounded-r-full transition-opacity hover:opacity-100 opacity-90 cursor-pointer ${bgClass}`}
-                            aria-label={bucket.label}
-                          />
-                        );
-                      })}
-
-                      {/* Tappable Warning Pins */}
-                      {retentionAnalysis.warnings.map((w) => {
-                        const leftPct = Math.max(
-                          2,
-                          Math.min(
-                            98,
-                            (w.timelineSec / Math.max(0.1, retentionAnalysis.editedDurationSec)) * 100
-                          )
-                        );
-                        return (
-                          <button
-                            key={w.id}
-                            type="button"
-                            data-testid={`retention-pin-${w.id}`}
-                            aria-label={`Jump to warning: ${w.title}`}
-                            title={w.title}
-                            onClick={() => {
-                              handleSeekToEditedTime(w.timelineSec, false);
-                              setSelectedWarningId((prev) => (prev === w.id ? null : w.id));
-                            }}
-                            style={{ left: `${leftPct}%` }}
-                            className={`absolute -top-1.5 -translate-x-1/2 w-5 h-5 rounded-full border-2 border-[#060A0D] flex items-center justify-center shadow cursor-pointer ${
-                              w.severity === 'red'
-                                ? 'bg-[#EF4444] text-white'
-                                : 'bg-[#F59E0B] text-[#070B0E]'
+                            data-testid={`clip-role-toggle-${clip.clipId}`}
+                            onClick={() => handleToggleClipRole(clip.clipId)}
+                            className={`min-h-[44px] md:min-h-0 md:h-7 px-2 text-[11px] font-mono font-semibold rounded-md border cursor-pointer whitespace-nowrap ${
+                              clip.role === 'broll'
+                                ? 'bg-[#1D150A] border-[#E89D3C]/50 text-[#FDE68A]'
+                                : 'bg-[#0F2429] border-[#2BB3C0]/50 text-[#7DE3ED]'
                             }`}
                           >
-                            <span className="text-[9px] font-bold">!</span>
+                            {clip.role === 'broll' ? 'B-Roll' : 'A-Roll'}
+                          </button>
+
+                          {clips.length > 1 && (
+                            <button
+                              type="button"
+                              aria-label={`Remove ${clip.fileName}`}
+                              onClick={() => handleRemoveClip(clip.clipId)}
+                              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-7 md:w-7 text-[#94A3B8] hover:text-[#FCA5A5] bg-[#090F13] border border-white/[0.08] rounded-md cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {brollOverlays.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/[0.06]">
+                      <span className="text-[11px] font-mono text-[#94A3B8] mr-1">
+                        B-Roll Cutaways:
+                      </span>
+                      {brollOverlays.map((ov) => {
+                        const bClip = clipsByIdMap.get(ov.clipId);
+                        return (
+                          <button
+                            key={ov.id}
+                            type="button"
+                            data-testid={`broll-overlay-toggle-${ov.id}`}
+                            aria-pressed={ov.enabled}
+                            onClick={() => handleToggleBrollOverlay(ov.id)}
+                            className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-[11px] font-mono rounded-md border cursor-pointer whitespace-nowrap ${
+                              ov.enabled
+                                ? 'bg-[#1C140A] border-[#E89D3C]/50 text-[#FDE68A]'
+                                : 'bg-[#090F13] border-white/[0.08] text-[#64748B] line-through'
+                            }`}
+                          >
+                            {formatDetailedTime(ov.timelineStartSec)}–
+                            {formatDetailedTime(ov.timelineEndSec)} ·{' '}
+                            {bClip?.fileName.slice(0, 18) || ov.clipId}
                           </button>
                         );
                       })}
                     </div>
+                  )}
+                </section>
+              )}
 
-                    {/* Quick Tappable Alert Chips for Zero-Friction Mobile & Desktop Access */}
-                    {retentionAnalysis.warnings.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {retentionAnalysis.warnings.map((w) => {
-                          const isSelected = selectedWarning?.id === w.id;
-                          return (
-                            <button
-                              key={w.id}
-                              type="button"
-                              data-testid={`retention-chip-${w.id}`}
-                              onClick={() => {
-                                handleSeekToEditedTime(w.timelineSec, false);
-                                setSelectedWarningId(w.id);
-                              }}
-                              className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-[11px] font-mono rounded-md border cursor-pointer whitespace-nowrap ${
-                                isSelected
-                                  ? 'bg-[#251315] border-[#EF4444] text-[#FEE2E2]'
-                                  : w.severity === 'red'
-                                    ? 'bg-[#1D1012] border-[#EF4444]/40 text-[#FCA5A5]'
-                                    : 'bg-[#1B1408] border-[#F59E0B]/40 text-[#FDE68A]'
-                              }`}
-                            >
-                              <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
-                              <span>
-                                {w.timeLabel} · {w.fixLabel || w.title}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
+              {relinkNotice && (
+                <div
+                  role="status"
+                  data-testid="rough-cut-relink-restored"
+                  className="rounded-lg border border-[#34D399]/35 bg-[#0A1F18] px-3.5 py-2 text-xs text-[#6EE7B7]"
+                >
+                  {relinkNotice}
+                </div>
+              )}
 
-                {/* SVG Waveform with color-coded cut zones & playhead */}
-                <div className="relative rounded-lg bg-[#060A0D] border border-white/[0.08] p-2 overflow-hidden">
-                  <svg
-                    ref={waveformSvgRef}
-                    data-testid="rough-cut-waveform-svg"
-                    viewBox="0 0 1000 100"
-                    preserveAspectRatio="none"
-                    onClick={handleWaveformClick}
-                    className="w-full h-24 sm:h-28 cursor-pointer select-none block"
-                    role="img"
-                    aria-label="Audio waveform with cut zones and playhead"
-                  >
-                    {!isMultiClipTimeline &&
-                      durationSec > 0 &&
-                      segments.map((seg) => {
-                        const x = (seg.startSec / durationSec) * 1000;
-                        const w = Math.max(1.5, ((seg.endSec - seg.startSec) / durationSec) * 1000);
-                        let fill = 'rgba(43, 179, 192, 0.12)';
-                        if (!seg.enabled) {
-                          fill =
-                            seg.kind === 'retake' || seg.kind === 'filler'
-                              ? 'rgba(245, 158, 11, 0.24)'
-                              : 'rgba(239, 68, 68, 0.22)';
-                        }
-                        return (
-                          <rect
-                            key={seg.id}
-                            x={x}
-                            y={0}
-                            width={w}
-                            height={100}
-                            fill={fill}
-                          />
-                        );
-                      })}
+              {decodeError && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-[#EF4444]/40 bg-[#231013] px-3.5 py-2.5 text-xs text-[#FCA5A5]"
+                >
+                  {decodeError}
+                </div>
+              )}
 
-                    {isMultiClipTimeline &&
-                      sequenceLayout.totalEditedSec > 0 &&
-                      sequenceLayout.slots.map((slot, sIdx) => {
-                        const x = (slot.timelineStartSec / sequenceLayout.totalEditedSec) * 1000;
-                        const w = Math.max(
-                          1.5,
-                          ((slot.timelineEndSec - slot.timelineStartSec) /
-                            sequenceLayout.totalEditedSec) *
-                            1000
-                        );
-                        return (
-                          <rect
-                            key={slot.segment.id}
-                            x={x}
-                            y={0}
-                            width={w}
-                            height={100}
-                            fill={
-                              sIdx % 2 === 0
-                                ? 'rgba(43, 179, 192, 0.12)'
-                                : 'rgba(242, 140, 40, 0.11)'
+              {/* Responsive 2-Column Studio Split on Desktop / Sticky Preview + 3-Tab Stack on Mobile */}
+              <div className="grid grid-cols-1 lg:grid-cols-[minmax(340px,430px)_minmax(0,1fr)] gap-4 items-start min-w-0">
+                {/* Sticky Video Preview Stage + Minimal 1-Row Transport Bar */}
+                <section
+                  data-testid="video-editor-sticky-preview"
+                  className="sticky top-0 lg:top-4 z-20 rounded-xl border border-white/[0.08] bg-[#090F13]/95 backdrop-blur-md p-2.5 sm:p-3.5 space-y-2.5 shadow-lg shadow-black/30 min-w-0"
+                >
+                  <div className="relative flex justify-center bg-[#040709] rounded-lg border border-white/[0.06] overflow-hidden">
+                    <div className="relative inline-flex justify-center max-w-full overflow-hidden">
+                      <video
+                        ref={videoRef}
+                        src={stageVideoSrc}
+                        playsInline
+                        preload="metadata"
+                        onLoadedMetadata={(e) => {
+                          const vw = e.currentTarget.videoWidth;
+                          const vh = e.currentTarget.videoHeight;
+                          if (vw > 0 && vh > 0) {
+                            setVideoDimensions({ width: vw, height: vh });
+                          }
+                        }}
+                        onLoadedData={(e) => {
+                          const pending = pendingClipSeekRef.current;
+                          const curCid = activeVideoClipId || primaryClipId;
+                          if (pending && (!curCid || pending.clipId === curCid)) {
+                            pendingClipSeekRef.current = null;
+                            e.currentTarget.currentTime = pending.srcTimeSec;
+                            setCurrentTimeSec(pending.srcTimeSec);
+                            if (pending.autoPlay) {
+                              void e.currentTarget.play().catch(() => {});
                             }
-                          />
-                        );
-                      })}
+                          }
+                        }}
+                        onClick={handleTogglePlayPause}
+                        style={{
+                          transform: `scale(${activeZoomScale})`,
+                          transformOrigin: '50% 35%',
+                        }}
+                        className="max-h-[175px] sm:max-h-[255px] lg:max-h-[460px] w-auto max-w-full object-contain cursor-pointer transition-transform duration-100 ease-out"
+                      />
 
-                    {displayWaveformPeaks.map((peak, idx) => {
-                      const barWidth = 1000 / Math.max(1, displayWaveformPeaks.length);
-                      const barSec =
-                        activeTimelineDurationSec > 0
-                          ? ((idx + 0.5) / displayWaveformPeaks.length) * activeTimelineDurationSec
-                          : 0;
-                      const seg = !isMultiClipTimeline
-                        ? segments.find((s) => barSec >= s.startSec && barSec <= s.endSec)
-                        : undefined;
-                      const h = Math.max(6, peak * 84);
-                      const y = (100 - h) / 2;
-                      let color = '#2BB3C0';
-                      if (seg && !seg.enabled) {
-                        color =
-                          seg.kind === 'retake' || seg.kind === 'filler'
-                            ? '#D97706'
-                            : '#64748B';
-                      }
-                      return (
-                        <rect
-                          key={idx}
-                          x={idx * barWidth + 0.4}
-                          y={y}
-                          width={Math.max(1, barWidth - 1)}
-                          height={h}
-                          rx={1}
-                          fill={color}
-                          opacity={seg && !seg.enabled ? 0.55 : 0.92}
-                        />
-                      );
-                    })}
-                  </svg>
+                      {/* Muted B-Roll Cutaway Overlay Layer */}
+                      <video
+                        ref={brollVideoRef}
+                        data-testid="rough-cut-broll-overlay"
+                        muted
+                        playsInline
+                        preload="auto"
+                        onClick={handleTogglePlayPause}
+                        className={`absolute inset-0 w-full h-full object-contain bg-[#040709] cursor-pointer transition-opacity duration-150 ${
+                          activeBrollMatch && activeBrollClip
+                            ? 'opacity-100 pointer-events-auto'
+                            : 'opacity-0 pointer-events-none'
+                        }`}
+                      />
 
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[#EF4444]"
-                    style={{ left: `${playheadPct}%` }}
-                  />
-                </div>
-
-                {/* Inline Retention Warning Fix Card */}
-                {selectedWarning && (
-                  <div
-                    data-testid="rough-cut-retention-fix-card"
-                    className="rounded-lg border border-[#F59E0B]/45 bg-[#161209] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                  >
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-[#FDE68A]">
-                        <AlertTriangle className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
-                        <span>
-                          {selectedWarning.timeLabel} · {selectedWarning.title}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-[#CBD5E1]">{selectedWarning.detail}</p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {selectedWarning.fixActionId && (
-                        <button
-                          type="button"
-                          data-testid="rough-cut-apply-fix-btn"
-                          onClick={() => handleApplyRetentionFix(selectedWarning)}
-                          className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg cursor-pointer whitespace-nowrap"
-                        >
-                          {selectedWarning.fixLabel || 'Apply Fix'}
-                        </button>
+                      {activeBrollMatch && activeBrollClip && (
+                        <div className="pointer-events-none absolute top-2 left-2 rounded-md bg-[#070B0E]/85 border border-[#E89D3C]/60 px-2 py-0.5 text-[10px] font-mono text-[#FDE68A]">
+                          B-ROLL · {activeBrollClip.fileName}
+                        </div>
                       )}
-                      <button
-                        type="button"
-                        aria-label="Dismiss retention tip"
-                        onClick={() => setSelectedWarningId(null)}
-                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:w-8 text-[#94A3B8] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] rounded-lg cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                )}
 
-                {/* Clickable Segment Strip */}
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleBulkToggle('cut_silences')}
-                    className="min-h-[44px] md:min-h-0 px-3 py-1.5 text-xs md:text-[11px] font-medium text-[#CBD5E1] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.1] rounded-md cursor-pointer whitespace-nowrap"
-                  >
-                    Cut All Silences
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleBulkToggle('cut_retakes')}
-                    className="min-h-[44px] md:min-h-0 px-3 py-1.5 text-xs md:text-[11px] font-medium text-[#FDE68A] bg-[#1A1308] hover:bg-[#23190B] border border-[#F28C28]/40 rounded-md cursor-pointer whitespace-nowrap"
-                  >
-                    Cut All Retakes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleBulkToggle('restore_all')}
-                    className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1 px-3 py-1.5 text-xs md:text-[11px] font-medium text-[#94A3B8] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] rounded-md cursor-pointer whitespace-nowrap"
-                  >
-                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                    <span>Restore All</span>
-                  </button>
-                </div>
+                      {/* IG / TikTok 9:16 Safe-Zone Preview Overlay (pointer-events-none, NEVER exported) */}
+                      {safeZoneOverlay && (
+                        <div
+                          data-testid="rough-cut-safe-zones-overlay"
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0"
+                        >
+                          <div className="absolute top-0 left-0 right-0 h-[14%] bg-[#EF4444]/18 border-b border-dashed border-[#FCA5A5]/70 flex items-end justify-center pb-1">
+                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#FECACA]">
+                              Top UI · 14%
+                            </span>
+                          </div>
+                          <div className="absolute top-[14%] right-0 bottom-[26%] w-[18%] bg-[#F59E0B]/16 border-l border-dashed border-[#FDE68A]/70 flex items-center justify-center">
+                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#FDE68A] [writing-mode:vertical-rl]">
+                              Icons · 18%
+                            </span>
+                          </div>
+                          <div className="absolute bottom-0 left-0 right-0 h-[26%] bg-[#EF4444]/18 border-t border-dashed border-[#FCA5A5]/70 flex items-start justify-center pt-1">
+                            <span className="text-[9px] font-mono uppercase tracking-wider text-[#FECACA]">
+                              Caption Bar · 26%
+                            </span>
+                          </div>
+                        </div>
+                      )}
 
-                {/* Desktop Inline Tuning Sliders */}
-                <div className="hidden md:grid grid-cols-3 gap-4 pt-2 border-t border-white/[0.06]">
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px]">
-                      <label htmlFor="rc-desk-db" className="text-[#94A3B8]">
-                        Silence Sensitivity
-                      </label>
-                      <span className="font-mono tabular-nums text-[#2BB3C0]">
-                        {silenceOptions.silenceThresholdDb} dB
-                      </span>
-                    </div>
-                    <input
-                      id="rc-desk-db"
-                      type="range"
-                      min={-50}
-                      max={-20}
-                      step={1}
-                      value={silenceOptions.silenceThresholdDb}
-                      onChange={(e) =>
-                        setSilenceOptions((prev) => ({
-                          ...prev,
-                          silenceThresholdDb: Number(e.target.value),
-                        }))
-                      }
-                      className="w-full accent-[#F28C28] cursor-pointer"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px]">
-                      <label htmlFor="rc-desk-pause" className="text-[#94A3B8]">
-                        Min Dead-Air Pause
-                      </label>
-                      <span className="font-mono tabular-nums text-[#2BB3C0]">
-                        {silenceOptions.minSilenceSec.toFixed(2)}s
-                      </span>
-                    </div>
-                    <input
-                      id="rc-desk-pause"
-                      type="range"
-                      min={0.2}
-                      max={1.2}
-                      step={0.05}
-                      value={silenceOptions.minSilenceSec}
-                      onChange={(e) =>
-                        setSilenceOptions((prev) => ({
-                          ...prev,
-                          minSilenceSec: Number(e.target.value),
-                        }))
-                      }
-                      className="w-full accent-[#F28C28] cursor-pointer"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[11px]">
-                      <label htmlFor="rc-desk-pad" className="text-[#94A3B8]">
-                        Breath Padding
-                      </label>
-                      <span className="font-mono tabular-nums text-[#2BB3C0]">
-                        {silenceOptions.paddingMs} ms
-                      </span>
-                    </div>
-                    <input
-                      id="rc-desk-pad"
-                      type="range"
-                      min={40}
-                      max={200}
-                      step={10}
-                      value={silenceOptions.paddingMs}
-                      onChange={(e) =>
-                        setSilenceOptions((prev) => ({
-                          ...prev,
-                          paddingMs: Number(e.target.value),
-                        }))
-                      }
-                      className="w-full accent-[#2BB3C0] cursor-pointer"
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
-            {aiSummary && (
-              <div
-                data-testid="rough-cut-ai-summary"
-                className="rounded-lg border border-[#2BB3C0]/35 bg-[#0C1D22] px-3.5 py-2.5 text-xs text-[#D7E2E7] flex items-start gap-2"
-              >
-                <Wand2 className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{aiSummary}</span>
-              </div>
-            )}
-
-            {aiError && (
-              <div
-                role="alert"
-                className="rounded-lg border border-[#F59E0B]/40 bg-[#1B1408] px-3.5 py-2.5 text-xs text-[#FDE68A]"
-              >
-                {aiError}
-              </div>
-            )}
-
-            {missingBeats.length > 0 && (
-              <div
-                data-testid="rough-cut-missing-beats"
-                className="rounded-lg border border-[#F28C28]/40 bg-[#161109] px-3.5 py-2.5 text-xs text-[#FDE68A] flex items-start gap-2"
-              >
-                <AlertTriangle className="w-3.5 h-3.5 text-[#F28C28] shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
-                  Missing in recording:{' '}
-                  {missingBeats
-                    .map((idx) => {
-                      const b = scriptBeats.find((sb) => sb.index === idx);
-                      return b ? `Beat ${String(idx).padStart(2, '0')} (${b.label})` : `Beat ${idx}`;
-                    })
-                    .join(', ')}
-                </span>
-              </div>
-            )}
-          </section>
-
-          {/* Desktop Music / SFX Auto-Ducking Panel */}
-          <section
-            data-testid="rough-cut-music-panel"
-            className="hidden md:block rounded-xl border border-white/[0.08] bg-[#090F13] p-4 space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <h4 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
-                  Music / SFX &amp; Auto-Ducking Lane
-                </h4>
-                <p className="text-xs text-[#8CA0AB]">
-                  {musicTrack
-                    ? `Active: ${musicTrack.title} · Auto-duck ${musicTrack.duckingEnabled ? `${musicTrack.duckedVolumeDb} dB` : 'OFF'}`
-                    : 'Add background music or SFX from Sounds Library — automatically dips under your voice.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                data-testid="rough-cut-music-expand-btn"
-                onClick={() => setMusicPanelExpanded((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap"
-              >
-                <Music2 className="w-3.5 h-3.5 text-[#F28C28]" aria-hidden="true" />
-                <span>{musicPanelExpanded ? 'Hide Music Picker' : musicTrack ? 'Adjust / Swap Music' : 'Browse Sounds & SFX'}</span>
-              </button>
-            </div>
-            {(musicPanelExpanded || Boolean(musicTrack)) && renderMusicBody()}
-          </section>
-
-          {/* Creator DNA Auto-Captions Inline Panel (visible across desktop & tablet cleanly) */}
-          <section
-            data-testid="rough-cut-captions-panel"
-            className="hidden md:block rounded-xl border border-white/[0.08] bg-[#090F13] p-4 space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <h4 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
-                  Creator DNA Auto-Captions ({editedCaptionCues.length})
-                </h4>
-                <p className="text-xs text-[#8CA0AB]">
-                  Styled from your Visual Kit font &amp; brand accent. Automatically synced to
-                  kept cuts.
-                </p>
-              </div>
-            </div>
-            {renderCaptionsBody()}
-          </section>
-
-          {/* Interactive Beat-Aligned Transcript */}
-          <section className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <h4 className="text-xs font-mono uppercase tracking-wider text-[#2BB3C0]">
-                  Beat-Aligned Timeline Segments ({segments.length})
-                </h4>
-                <p className="text-xs text-[#8CA0AB]">
-                  Tap any block to toggle keep vs cut, or jump playhead directly to that take.
-                </p>
-              </div>
-            </div>
-
-            {segments.length === 0 ? (
-              <p className="text-xs text-[#7D939E] py-4 text-center">
-                No segments analyzed yet.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {segments.map((seg) => {
-                  const matchedBeat = seg.matchedBeatIndex
-                    ? scriptBeats.find((b) => b.index === seg.matchedBeatIndex)
-                    : undefined;
-                  const segClip = seg.clipId ? clipsByIdMap.get(seg.clipId) : undefined;
-                  const isActivePlayhead =
-                    (!seg.clipId || seg.clipId === (activeVideoClipId || primaryClipId)) &&
-                    currentTimeSec >= seg.startSec &&
-                    currentTimeSec < seg.endSec;
-                  const segScale = punchInMap[seg.id] ?? 1.0;
-
-                  let kindLabel = 'Speech';
-                  if (seg.kind === 'retake') kindLabel = 'Retake';
-                  else if (seg.kind === 'filler') kindLabel = 'Filler';
-                  else if (seg.kind === 'silence') kindLabel = 'Silence';
-                  else if (matchedBeat) kindLabel = 'Best Take';
-
-                  return (
-                    <div
-                      key={seg.id}
-                      data-testid={`rough-cut-seg-${seg.id}`}
-                      className={`rounded-lg border p-3 transition-colors flex flex-col justify-between gap-2.5 ${
-                        seg.enabled
-                          ? isActivePlayhead
-                            ? 'bg-[#0E2026] border-[#2BB3C0]'
-                            : 'bg-[#0D1418] border-white/[0.08]'
-                          : 'bg-[#090C10] border-white/[0.05] opacity-75'
-                      }`}
-                    >
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono tabular-nums">
-                          <span className="text-[#94A3B8]">
-                            {formatDetailedTime(seg.startSec)} – {formatDetailedTime(seg.endSec)}
-                            {clips.length > 1 && segClip ? ` · ${segClip.fileName.slice(0, 14)}` : ''}
-                          </span>
-                          <span
-                            className={`font-semibold ${
-                              !seg.enabled
-                                ? seg.kind === 'retake' || seg.kind === 'filler'
-                                  ? 'text-[#F59E0B]'
-                                  : 'text-[#FCA5A5]'
-                                : 'text-[#34D399]'
+                      {/* Live Creator DNA Kinetic Captions inside Safe Zone */}
+                      {captionsEnabled && activePreviewCue && (
+                        <div
+                          data-testid="rough-cut-live-caption"
+                          aria-live="off"
+                          className={`pointer-events-none absolute left-1.5 right-[19%] flex justify-center px-1 ${
+                            captionPlacement === 'center'
+                              ? 'top-1/2 -translate-y-1/2'
+                              : 'bottom-[28%]'
+                          }`}
+                          style={{ fontFamily: dnaTheme.fontFamily }}
+                        >
+                          <div
+                            className={`text-center leading-tight px-2.5 py-1.5 rounded-lg max-w-full break-words ${
+                              captionStylePreset === 'high_contrast_pill'
+                                ? 'bg-[#070B0E]/90 border border-white/15 font-extrabold text-xs sm:text-base shadow-lg'
+                                : captionStylePreset === 'minimal_cinema'
+                                  ? 'bg-[#070B0E]/65 font-semibold text-[11px] sm:text-sm tracking-wide'
+                                  : 'font-extrabold text-xs sm:text-base drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]'
                             }`}
                           >
-                            {kindLabel} · {seg.enabled ? 'KEPT' : 'CUT'}
-                            {seg.enabled && autoPunchIn.enabled && segScale > 1.01
-                              ? ` · ${Math.round(segScale * 100)}%`
-                              : ''}
-                          </span>
+                            {activePreviewCue.cue.text
+                              .trim()
+                              .split(/\s+/)
+                              .map((word, wi) => {
+                                const isCurrent = wi === activePreviewCue.activeWordIndex;
+                                if (captionStylePreset === 'high_contrast_pill' && isCurrent) {
+                                  return (
+                                    <span
+                                      key={wi}
+                                      className="inline-block px-1.5 py-0.5 mx-0.5 rounded text-[#070B0E]"
+                                      style={{ backgroundColor: dnaTheme.accentHex }}
+                                    >
+                                      {word}
+                                    </span>
+                                  );
+                                }
+                                return (
+                                  <span
+                                    key={wi}
+                                    className="mx-0.5"
+                                    style={{
+                                      color:
+                                        captionStylePreset === 'dna_clean' && isCurrent
+                                          ? dnaTheme.accentHex
+                                          : '#FFFFFF',
+                                    }}
+                                  >
+                                    {word}
+                                  </span>
+                                );
+                              })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Minimal Single-Row Transport Bar (Play + Timecode + Preview Cuts) */}
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        data-testid="rough-cut-play-btn"
+                        onClick={handleTogglePlayPause}
+                        aria-label={isPlaying ? 'Pause rough cut preview' : 'Play rough cut preview'}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        {isPlaying ? (
+                          <>
+                            <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Pause</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Play</span>
+                          </>
+                        )}
+                      </button>
+
+                      <span className="font-mono text-xs tabular-nums text-[#CBD5E1] whitespace-nowrap">
+                        {formatDetailedTime(
+                          isMultiClipTimeline ? editedPlayheadSec : currentTimeSec
+                        )}{' '}
+                        /{' '}
+                        {formatDetailedTime(
+                          isMultiClipTimeline && sequenceLayout.totalEditedSec > 0
+                            ? sequenceLayout.totalEditedSec
+                            : durationSec
+                        )}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-testid="rough-cut-preview-mode-toggle"
+                      aria-pressed={previewCutsEnabled}
+                      onClick={() => setPreviewCutsEnabled((prev) => !prev)}
+                      className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        previewCutsEnabled
+                          ? 'bg-[#10242A] text-[#7DE3ED] border-[#2BB3C0]/55'
+                          : 'bg-[#0D1418] text-[#94A3B8] border-white/[0.1]'
+                      }`}
+                    >
+                      <Scissors className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Cuts: {previewCutsEnabled ? 'ON' : 'Raw'}</span>
+                    </button>
+                  </div>
+                </section>
+
+                {/* Right / Bottom Studio Column: 3 Clean Tabs (Cut | Polish | Export) */}
+                <div className="space-y-3.5 min-w-0">
+                  {/* Single-Row 3-Tab Switcher (zero wrap at 390px) */}
+                  <div
+                    role="tablist"
+                    aria-label="Video Editor workspace modes"
+                    data-testid="video-editor-mode-tablist"
+                    className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0D1418] border border-white/[0.08] flex-nowrap"
+                  >
+                    {VIDEO_EDITOR_TABS.map((tab) => {
+                      const active = activeEditorTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          data-testid={`video-editor-tab-${tab.id}`}
+                          onClick={() => setActiveEditorTab(tab.id)}
+                          className={`min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                            active
+                              ? 'bg-[#E89D3C] text-[#070B0E]'
+                              : 'text-[#94A3B8] hover:text-[#F1F5F6] hover:bg-white/[0.03]'
+                          }`}
+                        >
+                          <span>{tab.label}</span>
+                          {tab.id === 'polish' && activePolishCount > 0 && (
+                            <span
+                              className={`text-[11px] font-mono tabular-nums ${
+                                active ? 'text-[#070B0E]/80' : 'text-[#7DE3ED]'
+                              }`}
+                            >
+                              · {activePolishCount}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* TAB 1: CUT — Waveform, Retention Heatmap, AI Align, Silence Tuning & Collapsible Segments */}
+                  {activeEditorTab === 'cut' && (
+                    <div data-testid="video-editor-panel-cut" className="space-y-3.5 min-w-0">
+                      <section className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <h3 className="text-sm font-semibold text-[#F4F6F8]">
+                              Waveform &amp; Cuts
+                            </h3>
+                            <span aria-hidden="true" className="text-[#475569]">
+                              ·
+                            </span>
+                            <span
+                              data-testid="rough-cut-retention-badge"
+                              className={`text-xs font-mono tabular-nums font-semibold ${
+                                retentionAnalysis.retentionScore >= 80
+                                  ? 'text-[#34D399]'
+                                  : retentionAnalysis.retentionScore >= 55
+                                    ? 'text-[#FDE68A]'
+                                    : 'text-[#FCA5A5]'
+                              }`}
+                            >
+                              {retentionAnalysis.retentionScore}/100 {retentionAnalysis.grade}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 w-full sm:w-auto">
+                            <button
+                              type="button"
+                              data-testid="rough-cut-ai-align-btn"
+                              disabled={!decodedAudioBuffer || isDecodingAudio || isAligningAi}
+                              onClick={() => void handleRunAiScriptAlign()}
+                              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-lg transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            >
+                              {isAligningAi ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                              ) : (
+                                <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              )}
+                              <span>{aiAlignLabel}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              data-testid="rough-cut-tune-btn"
+                              onClick={() => {
+                                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                                  setMobileTuneSheetOpen(true);
+                                } else {
+                                  setTuneSlidersExpanded((prev) => !prev);
+                                }
+                              }}
+                              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+                            >
+                              <SlidersHorizontal className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                              <span>Tune</span>
+                            </button>
+                          </div>
                         </div>
 
-                        {matchedBeat && (
-                          <div className="text-[11px] font-medium text-[#7DE3ED]">
-                            Beat {String(matchedBeat.index).padStart(2, '0')} · {matchedBeat.label}
+                        {isDecodingAudio ? (
+                          <div className="h-24 rounded-lg bg-[#0D1418] border border-white/[0.06] flex items-center justify-center gap-2 text-xs text-[#94A3B8]">
+                            <Loader2 className="w-4 h-4 animate-spin text-[#2BB3C0]" aria-hidden="true" />
+                            <span>
+                              {clipDecodeProgress
+                                ? `Analyzing clip ${clipDecodeProgress.index} of ${clipDecodeProgress.total}: ${clipDecodeProgress.fileName}`
+                                : 'Streaming audio track & analyzing waveform...'}
+                            </span>
+                          </div>
+                        ) : (
+                          <>
+                            {/* Swipe-Risk & Retention Heatmap Strip */}
+                            {retentionAnalysis.heatmapBuckets.length > 0 && (
+                              <div className="space-y-2">
+                                <div
+                                  data-testid="rough-cut-retention-heatmap"
+                                  className="relative w-full h-2.5 rounded-full bg-[#060A0D] border border-white/[0.08] overflow-visible flex"
+                                >
+                                  {retentionAnalysis.heatmapBuckets.map((bucket) => {
+                                    const bgClass =
+                                      bucket.color === 'red'
+                                        ? 'bg-[#EF4444]'
+                                        : bucket.color === 'amber'
+                                          ? 'bg-[#F59E0B]'
+                                          : 'bg-[#34D399]/80';
+                                    return (
+                                      <button
+                                        key={bucket.index}
+                                        type="button"
+                                        title={bucket.label}
+                                        onClick={() => handleSeekToEditedTime(bucket.startSec, false)}
+                                        className={`flex-1 h-full first:rounded-l-full last:rounded-r-full transition-opacity hover:opacity-100 opacity-90 cursor-pointer ${bgClass}`}
+                                        aria-label={bucket.label}
+                                      />
+                                    );
+                                  })}
+
+                                  {retentionAnalysis.warnings.map((w) => {
+                                    const leftPct = Math.max(
+                                      2,
+                                      Math.min(
+                                        98,
+                                        (w.timelineSec /
+                                          Math.max(0.1, retentionAnalysis.editedDurationSec)) *
+                                          100
+                                      )
+                                    );
+                                    return (
+                                      <button
+                                        key={w.id}
+                                        type="button"
+                                        data-testid={`retention-pin-${w.id}`}
+                                        aria-label={`Jump to warning: ${w.title}`}
+                                        title={w.title}
+                                        onClick={() => {
+                                          handleSeekToEditedTime(w.timelineSec, false);
+                                          setSelectedWarningId((prev) =>
+                                            prev === w.id ? null : w.id
+                                          );
+                                        }}
+                                        style={{ left: `${leftPct}%` }}
+                                        className={`absolute -top-1.5 -translate-x-1/2 w-5 h-5 rounded-full border-2 border-[#060A0D] flex items-center justify-center shadow cursor-pointer ${
+                                          w.severity === 'red'
+                                            ? 'bg-[#EF4444] text-white'
+                                            : 'bg-[#F59E0B] text-[#070B0E]'
+                                        }`}
+                                      >
+                                        <span className="text-[9px] font-bold">!</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                {retentionAnalysis.warnings.length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {retentionAnalysis.warnings.map((w) => {
+                                      const isSelected = selectedWarning?.id === w.id;
+                                      return (
+                                        <button
+                                          key={w.id}
+                                          type="button"
+                                          data-testid={`retention-chip-${w.id}`}
+                                          onClick={() => {
+                                            handleSeekToEditedTime(w.timelineSec, false);
+                                            setSelectedWarningId(w.id);
+                                          }}
+                                          className={`inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-[11px] font-mono rounded-md border cursor-pointer whitespace-nowrap ${
+                                            isSelected
+                                              ? 'bg-[#251315] border-[#EF4444] text-[#FEE2E2]'
+                                              : w.severity === 'red'
+                                                ? 'bg-[#1D1012] border-[#EF4444]/40 text-[#FCA5A5]'
+                                                : 'bg-[#1B1408] border-[#F59E0B]/40 text-[#FDE68A]'
+                                          }`}
+                                        >
+                                          <AlertTriangle
+                                            className="w-3 h-3 shrink-0"
+                                            aria-hidden="true"
+                                          />
+                                          <span>
+                                            {w.timeLabel} · {w.fixLabel || w.title}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Interactive SVG Waveform */}
+                            <div className="relative rounded-lg bg-[#060A0D] border border-white/[0.08] p-2 overflow-hidden">
+                              <svg
+                                ref={waveformSvgRef}
+                                data-testid="rough-cut-waveform-svg"
+                                viewBox="0 0 1000 100"
+                                preserveAspectRatio="none"
+                                onClick={handleWaveformClick}
+                                className="w-full h-24 sm:h-28 cursor-pointer select-none block"
+                                role="img"
+                                aria-label="Audio waveform with cut zones and playhead"
+                              >
+                                {!isMultiClipTimeline &&
+                                  durationSec > 0 &&
+                                  segments.map((seg) => {
+                                    const x = (seg.startSec / durationSec) * 1000;
+                                    const w = Math.max(
+                                      1.5,
+                                      ((seg.endSec - seg.startSec) / durationSec) * 1000
+                                    );
+                                    let fill = 'rgba(43, 179, 192, 0.12)';
+                                    if (!seg.enabled) {
+                                      fill =
+                                        seg.kind === 'retake' || seg.kind === 'filler'
+                                          ? 'rgba(245, 158, 11, 0.24)'
+                                          : 'rgba(239, 68, 68, 0.22)';
+                                    }
+                                    return (
+                                      <rect
+                                        key={seg.id}
+                                        x={x}
+                                        y={0}
+                                        width={w}
+                                        height={100}
+                                        fill={fill}
+                                      />
+                                    );
+                                  })}
+
+                                {isMultiClipTimeline &&
+                                  sequenceLayout.totalEditedSec > 0 &&
+                                  sequenceLayout.slots.map((slot, sIdx) => {
+                                    const x =
+                                      (slot.timelineStartSec / sequenceLayout.totalEditedSec) *
+                                      1000;
+                                    const w = Math.max(
+                                      1.5,
+                                      ((slot.timelineEndSec - slot.timelineStartSec) /
+                                        sequenceLayout.totalEditedSec) *
+                                        1000
+                                    );
+                                    return (
+                                      <rect
+                                        key={slot.segment.id}
+                                        x={x}
+                                        y={0}
+                                        width={w}
+                                        height={100}
+                                        fill={
+                                          sIdx % 2 === 0
+                                            ? 'rgba(43, 179, 192, 0.12)'
+                                            : 'rgba(242, 140, 40, 0.11)'
+                                        }
+                                      />
+                                    );
+                                  })}
+
+                                {displayWaveformPeaks.map((peak, idx) => {
+                                  const barWidth = 1000 / Math.max(1, displayWaveformPeaks.length);
+                                  const barSec =
+                                    activeTimelineDurationSec > 0
+                                      ? ((idx + 0.5) / displayWaveformPeaks.length) *
+                                        activeTimelineDurationSec
+                                      : 0;
+                                  const seg = !isMultiClipTimeline
+                                    ? segments.find(
+                                        (s) => barSec >= s.startSec && barSec <= s.endSec
+                                      )
+                                    : undefined;
+                                  const h = Math.max(6, peak * 84);
+                                  const y = (100 - h) / 2;
+                                  let color = '#2BB3C0';
+                                  if (seg && !seg.enabled) {
+                                    color =
+                                      seg.kind === 'retake' || seg.kind === 'filler'
+                                        ? '#D97706'
+                                        : '#64748B';
+                                  }
+                                  return (
+                                    <rect
+                                      key={idx}
+                                      x={idx * barWidth + 0.4}
+                                      y={y}
+                                      width={Math.max(1, barWidth - 1)}
+                                      height={h}
+                                      rx={1}
+                                      fill={color}
+                                      opacity={seg && !seg.enabled ? 0.55 : 0.92}
+                                    />
+                                  );
+                                })}
+                              </svg>
+
+                              <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[#EF4444]"
+                                style={{ left: `${playheadPct}%` }}
+                              />
+                            </div>
+
+                            {/* Inline Retention Fix Card */}
+                            {selectedWarning && (
+                              <div
+                                data-testid="rough-cut-retention-fix-card"
+                                className="rounded-lg border border-[#F59E0B]/45 bg-[#161209] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                              >
+                                <div className="space-y-0.5 min-w-0">
+                                  <div className="flex items-center gap-2 text-xs font-semibold text-[#FDE68A]">
+                                    <AlertTriangle
+                                      className="w-3.5 h-3.5 text-[#E89D3C] shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span>
+                                      {selectedWarning.timeLabel} · {selectedWarning.title}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] text-[#CBD5E1]">
+                                    {selectedWarning.detail}
+                                  </p>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {selectedWarning.fixActionId && (
+                                    <button
+                                      type="button"
+                                      data-testid="rough-cut-apply-fix-btn"
+                                      onClick={() => handleApplyRetentionFix(selectedWarning)}
+                                      className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 md:h-8 px-3.5 text-xs font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-lg cursor-pointer whitespace-nowrap"
+                                    >
+                                      {selectedWarning.fixLabel || 'Apply Fix'}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    aria-label="Dismiss retention tip"
+                                    onClick={() => setSelectedWarningId(null)}
+                                    className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:w-8 text-[#94A3B8] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] rounded-lg cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Compact Bulk Actions Row */}
+                            <div className="grid grid-cols-3 gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleBulkToggle('cut_silences')}
+                                className="min-h-[44px] md:min-h-0 md:h-8 px-2 text-xs md:text-[11px] font-medium text-[#CBD5E1] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.1] rounded-lg cursor-pointer whitespace-nowrap truncate"
+                              >
+                                Cut Silences
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleBulkToggle('cut_retakes')}
+                                className="min-h-[44px] md:min-h-0 md:h-8 px-2 text-xs md:text-[11px] font-medium text-[#FDE68A] bg-[#1A1308] hover:bg-[#23190B] border border-[#E89D3C]/40 rounded-lg cursor-pointer whitespace-nowrap truncate"
+                              >
+                                Cut Retakes
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleBulkToggle('restore_all')}
+                                className="min-h-[44px] md:min-h-0 md:h-8 inline-flex items-center justify-center gap-1 px-2 text-xs md:text-[11px] font-medium text-[#94A3B8] hover:text-[#F1F5F6] bg-[#0D1418] border border-white/[0.1] rounded-lg cursor-pointer whitespace-nowrap"
+                              >
+                                <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span>Restore</span>
+                              </button>
+                            </div>
+
+                            {/* Desktop Inline Silence Sliders (disclosed via Tune button) */}
+                            {tuneSlidersExpanded && (
+                              <div className="hidden md:block pt-3 border-t border-white/[0.06]">
+                                {renderTuneSliders()}
+                              </div>
+                            )}
+                          </>
+                        )}
+
+                        {aiSummary && (
+                          <div
+                            data-testid="rough-cut-ai-summary"
+                            className="rounded-lg border border-[#2BB3C0]/35 bg-[#0C1D22] px-3.5 py-2.5 text-xs text-[#D7E2E7] flex items-start gap-2"
+                          >
+                            <Wand2
+                              className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                            <span>{aiSummary}</span>
                           </div>
                         )}
 
-                        <p
-                          className={`text-xs leading-relaxed ${
-                            seg.enabled ? 'text-[#F1F5F6]' : 'text-[#64748B] line-through'
-                          }`}
+                        {aiError && (
+                          <div
+                            role="alert"
+                            className="rounded-lg border border-[#F59E0B]/40 bg-[#1B1408] px-3.5 py-2.5 text-xs text-[#FDE68A]"
+                          >
+                            {aiError}
+                          </div>
+                        )}
+
+                        {missingBeats.length > 0 && (
+                          <div
+                            data-testid="rough-cut-missing-beats"
+                            className="rounded-lg border border-[#E89D3C]/40 bg-[#161109] px-3.5 py-2.5 text-xs text-[#FDE68A] flex items-start gap-2"
+                          >
+                            <AlertTriangle
+                              className="w-3.5 h-3.5 text-[#E89D3C] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              Missing in recording:{' '}
+                              {missingBeats
+                                .map((idx) => {
+                                  const b = scriptBeats.find((sb) => sb.index === idx);
+                                  return b
+                                    ? `Beat ${String(idx).padStart(2, '0')} (${b.label})`
+                                    : `Beat ${idx}`;
+                                })
+                                .join(', ')}
+                            </span>
+                          </div>
+                        )}
+                      </section>
+
+                      {/* Collapsible Beat-Aligned Timeline Segments */}
+                      <section className="rounded-xl border border-white/[0.08] bg-[#090F13] overflow-hidden">
+                        <button
+                          type="button"
+                          data-testid="rough-cut-segments-toggle"
+                          aria-expanded={segmentsExpanded}
+                          onClick={() => setSegmentsExpanded((prev) => !prev)}
+                          className="w-full min-h-[48px] px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-white/[0.02] transition-colors cursor-pointer"
                         >
-                          {seg.transcriptSnippet ||
-                            seg.reason ||
-                            (seg.kind === 'silence'
-                              ? 'Detected dead-air pause'
-                              : 'Detected spoken segment')}
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-[13px] font-semibold text-[#F1F5F6]">
+                              Timeline Segments ({segments.length})
+                            </div>
+                            <div className="text-[11px] font-mono tabular-nums text-[#8CA0AB]">
+                              {timelineStats.keptRanges.length} kept · {timelineStats.cutCount} cut
+                              · Tap to fine-tune individual takes
+                            </div>
+                          </div>
+                          <ChevronDown
+                            className={`w-4 h-4 text-[#94A3B8] shrink-0 transition-transform ${
+                              segmentsExpanded ? 'rotate-180' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+
+                        {segmentsExpanded && (
+                          <div className="px-3.5 sm:px-4 pb-4 pt-1 border-t border-white/[0.06]">
+                            {segments.length === 0 ? (
+                              <p className="text-xs text-[#7D939E] py-4 text-center">
+                                No segments analyzed yet.
+                              </p>
+                            ) : (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2.5">
+                                {segments.map((seg) => {
+                                  const matchedBeat = seg.matchedBeatIndex
+                                    ? scriptBeats.find((b) => b.index === seg.matchedBeatIndex)
+                                    : undefined;
+                                  const segClip = seg.clipId
+                                    ? clipsByIdMap.get(seg.clipId)
+                                    : undefined;
+                                  const isActivePlayhead =
+                                    (!seg.clipId ||
+                                      seg.clipId === (activeVideoClipId || primaryClipId)) &&
+                                    currentTimeSec >= seg.startSec &&
+                                    currentTimeSec < seg.endSec;
+                                  const segScale = punchInMap[seg.id] ?? 1.0;
+
+                                  let kindLabel = 'Speech';
+                                  if (seg.kind === 'retake') kindLabel = 'Retake';
+                                  else if (seg.kind === 'filler') kindLabel = 'Filler';
+                                  else if (seg.kind === 'silence') kindLabel = 'Silence';
+                                  else if (matchedBeat) kindLabel = 'Best Take';
+
+                                  return (
+                                    <div
+                                      key={seg.id}
+                                      data-testid={`rough-cut-seg-${seg.id}`}
+                                      className={`rounded-lg border p-3 transition-colors flex flex-col justify-between gap-2.5 ${
+                                        seg.enabled
+                                          ? isActivePlayhead
+                                            ? 'bg-[#0E2026] border-[#2BB3C0]'
+                                            : 'bg-[#0D1418] border-white/[0.08]'
+                                          : 'bg-[#090C10] border-white/[0.05] opacity-75'
+                                      }`}
+                                    >
+                                      <div className="space-y-1.5 min-w-0">
+                                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono tabular-nums">
+                                          <span className="text-[#94A3B8]">
+                                            {formatDetailedTime(seg.startSec)} –{' '}
+                                            {formatDetailedTime(seg.endSec)}
+                                            {clips.length > 1 && segClip
+                                              ? ` · ${segClip.fileName.slice(0, 14)}`
+                                              : ''}
+                                          </span>
+                                          <span
+                                            className={`font-semibold ${
+                                              !seg.enabled
+                                                ? seg.kind === 'retake' || seg.kind === 'filler'
+                                                  ? 'text-[#F59E0B]'
+                                                  : 'text-[#FCA5A5]'
+                                                : 'text-[#34D399]'
+                                            }`}
+                                          >
+                                            {kindLabel} · {seg.enabled ? 'KEPT' : 'CUT'}
+                                            {seg.enabled && autoPunchIn.enabled && segScale > 1.01
+                                              ? ` · ${Math.round(segScale * 100)}%`
+                                              : ''}
+                                          </span>
+                                        </div>
+
+                                        {matchedBeat && (
+                                          <div className="text-[11px] font-medium text-[#7DE3ED]">
+                                            Beat {String(matchedBeat.index).padStart(2, '0')} ·{' '}
+                                            {matchedBeat.label}
+                                          </div>
+                                        )}
+
+                                        <p
+                                          className={`text-xs leading-relaxed ${
+                                            seg.enabled
+                                              ? 'text-[#F1F5F6]'
+                                              : 'text-[#64748B] line-through'
+                                          }`}
+                                        >
+                                          {seg.transcriptSnippet ||
+                                            seg.reason ||
+                                            (seg.kind === 'silence'
+                                              ? 'Detected dead-air pause'
+                                              : 'Detected spoken segment')}
+                                        </p>
+                                      </div>
+
+                                      <div className="flex items-center gap-2 pt-1 border-t border-white/[0.06]">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleToggleSegmentEnabled(seg.id)}
+                                          className={`flex-1 min-h-[44px] md:min-h-0 md:h-8 px-2.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                                            seg.enabled
+                                              ? 'text-[#FCA5A5] bg-[#1C1013] border-[#EF4444]/35 hover:bg-[#271519]'
+                                              : 'text-[#34D399] bg-[#0B1F1B] border-[#34D399]/35 hover:bg-[#102C26]'
+                                          }`}
+                                        >
+                                          {seg.enabled ? 'Cut' : 'Restore'}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          aria-label={`Jump playhead to ${formatDetailedTime(seg.startSec)}`}
+                                          onClick={() =>
+                                            handleSeekAndPlay(seg.startSec, true, seg.clipId)
+                                          }
+                                          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:px-2.5 text-xs text-[#CBD5E1] bg-[#090F13] border border-white/[0.1] hover:border-[#2BB3C0] rounded-md cursor-pointer"
+                                        >
+                                          <Play className="w-3 h-3" aria-hidden="true" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    </div>
+                  )}
+
+                  {/* TAB 2: POLISH — Voice DSP, Auto Punch-In, Safe Zones, Creator DNA Captions, Music/SFX */}
+                  {activeEditorTab === 'polish' && (
+                    <div data-testid="video-editor-panel-polish" className="space-y-3.5 min-w-0">
+                      {/* Voice Polish & Visual Framing */}
+                      <section className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-4">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F6]">
+                              <Volume2 className="w-3.5 h-3.5 text-[#2BB3C0]" aria-hidden="true" />
+                              <span>Voice Polish</span>
+                            </span>
+                            <span className="text-[11px] font-mono text-[#8CA0AB]">
+                              Live preview &amp; export
+                            </span>
+                          </div>
+                          <div
+                            role="group"
+                            aria-label="Studio voice polish presets"
+                            className="grid grid-cols-3 gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1"
+                          >
+                            {VOICE_POLISH_PRESETS.map((preset) => {
+                              const active = voicePreset === preset.id;
+                              return (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  title={preset.description}
+                                  aria-pressed={active}
+                                  data-testid={`voice-polish-preset-${preset.id}`}
+                                  onClick={() => setVoicePreset(preset.id)}
+                                  className={`min-h-[44px] md:min-h-0 md:h-8 px-1.5 sm:px-2 text-[11px] sm:text-xs rounded-md transition-colors cursor-pointer whitespace-nowrap truncate ${
+                                    active
+                                      ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
+                                      : 'text-[#94A3B8] hover:text-[#F1F5F6] font-medium'
+                                  }`}
+                                >
+                                  {preset.id === 'broadcast' ? (
+                                    <>
+                                      <span className="sm:hidden">Broadcast</span>
+                                      <span className="hidden sm:inline">{preset.label}</span>
+                                    </>
+                                  ) : (
+                                    preset.label
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-white/[0.06] space-y-2.5">
+                          <div className="text-xs font-semibold text-[#F1F5F6]">
+                            Framing &amp; Guides
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[#0D1418] border border-white/[0.08] p-1">
+                              <button
+                                type="button"
+                                data-testid="rough-cut-punch-in-toggle"
+                                aria-pressed={autoPunchIn.enabled}
+                                onClick={() =>
+                                  setAutoPunchIn((prev) => ({ ...prev, enabled: !prev.enabled }))
+                                }
+                                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                                  autoPunchIn.enabled
+                                    ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
+                                    : 'text-[#94A3B8] hover:text-[#F1F5F6] font-medium'
+                                }`}
+                              >
+                                <Focus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>Auto Punch-In</span>
+                              </button>
+                              {autoPunchIn.enabled &&
+                                PUNCH_IN_SCALE_OPTIONS.map((pctOpt) => {
+                                  const active = autoPunchIn.scalePct === pctOpt;
+                                  return (
+                                    <button
+                                      key={pctOpt}
+                                      type="button"
+                                      data-testid={`punch-in-scale-${pctOpt}`}
+                                      aria-pressed={active}
+                                      onClick={() =>
+                                        setAutoPunchIn((prev) => ({ ...prev, scalePct: pctOpt }))
+                                      }
+                                      className={`min-h-[44px] md:min-h-0 md:h-8 px-2.5 text-xs font-mono tabular-nums rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                                        active
+                                          ? 'bg-[#E89D3C] text-[#070B0E] font-semibold'
+                                          : 'text-[#94A3B8] hover:text-[#F1F5F6]'
+                                      }`}
+                                    >
+                                      {pctOpt}%
+                                    </button>
+                                  );
+                                })}
+                            </div>
+
+                            <button
+                              type="button"
+                              data-testid="rough-cut-safe-zones-toggle"
+                              aria-pressed={safeZoneOverlay}
+                              onClick={() => setSafeZoneOverlay((prev) => !prev)}
+                              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-10 px-3.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+                                safeZoneOverlay
+                                  ? 'bg-[#1C140A] text-[#FDE68A] border-[#E89D3C]/55'
+                                  : 'bg-[#0D1418] text-[#94A3B8] border-white/[0.1]'
+                              }`}
+                            >
+                              <LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>IG Safe Zones</span>
+                            </button>
+                          </div>
+                        </div>
+                      </section>
+
+                      {/* Creator DNA Auto-Captions (unified mobile & desktop) */}
+                      <section
+                        data-testid="rough-cut-captions-panel"
+                        className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-3"
+                      >
+                        <div className="space-y-0.5">
+                          <h3 className="text-xs font-semibold text-[#F1F5F6]">
+                            Creator DNA Auto-Captions ({editedCaptionCues.length})
+                          </h3>
+                          <p className="text-xs text-[#8CA0AB]">
+                            Styled from your brand font &amp; accent, synced automatically to kept
+                            cuts.
+                          </p>
+                        </div>
+                        {renderCaptionsBody()}
+                      </section>
+
+                      {/* Music / SFX & Auto-Ducking (unified mobile & desktop) */}
+                      <section
+                        data-testid="rough-cut-music-panel"
+                        className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="space-y-0.5 min-w-0">
+                            <h3 className="text-xs font-semibold text-[#F1F5F6]">
+                              Music &amp; Auto-Ducking
+                            </h3>
+                            <p className="text-xs text-[#8CA0AB] truncate">
+                              {musicTrack
+                                ? `${musicTrack.title} · Auto-duck ${
+                                    musicTrack.duckingEnabled
+                                      ? `${musicTrack.duckedVolumeDb} dB`
+                                      : 'OFF'
+                                  }`
+                                : 'Add a track or SFX — dips automatically under your voice.'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            data-testid="rough-cut-music-expand-btn"
+                            onClick={() => setMusicPanelExpanded((prev) => !prev)}
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <Music2 className="w-3.5 h-3.5 text-[#E89D3C]" aria-hidden="true" />
+                            <span>
+                              {musicPanelExpanded
+                                ? 'Hide Picker'
+                                : musicTrack
+                                  ? 'Adjust / Swap'
+                                  : 'Add Music / SFX'}
+                            </span>
+                          </button>
+                        </div>
+                        {(musicPanelExpanded || Boolean(musicTrack)) && renderMusicBody()}
+                      </section>
+                    </div>
+                  )}
+
+                  {/* TAB 3: EXPORT — 1-Tap MP4 First, Pro Settings & NLE Formats in Collapsible Drawer */}
+                  {activeEditorTab === 'export' && shouldShowExportStudio(hasLoadedVideo) && (
+                    <section
+                      data-testid="rough-cut-export-studio"
+                      className="rounded-xl border border-white/[0.08] bg-[#090F13] p-4 sm:p-5 space-y-4"
+                    >
+                      <div className="space-y-1">
+                        <h3 className="text-sm sm:text-base font-semibold text-[#F4F6F8]">
+                          Ready to Export
+                        </h3>
+                        <p
+                          data-testid="rough-cut-export-summary"
+                          className="text-xs font-mono tabular-nums text-[#7DE3ED]"
+                        >
+                          {exportDefaultSummary}
+                          <span className="hidden sm:inline"> · 100% Local GPU</span>
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-1 border-t border-white/[0.06]">
+                      {/* Primary 1-Tap Export MP4 CTA */}
+                      <button
+                        type="button"
+                        data-testid="rough-cut-export-mp4-btn"
+                        disabled={gpuButtonDisabled}
+                        title={
+                          isWebmFallback
+                            ? 'AAC AudioEncoder is unavailable on this browser — exporting WebM (VP9 + Opus) locally via WebCodecs.'
+                            : gpuBlockedByBrowser
+                              ? exportCapabilities?.reason
+                              : 'Render hardware-accelerated video + -14 LUFS mastered voice locally via WebCodecs'
+                        }
+                        onClick={() => void handleExportVideo()}
+                        className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 text-sm font-semibold text-[#070B0E] bg-[#E89D3C] hover:bg-[#F2AD50] rounded-xl transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                      >
+                        {isExportingVideo ? (
+                          <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>
+                          {isExportingVideo
+                            ? 'Rendering Video...'
+                            : isWebmFallback
+                              ? 'Export WebM'
+                              : 'Export MP4'}
+                        </span>
+                      </button>
+
+                      {/* Live Export Progress Strip */}
+                      {isExportingVideo && exportProgress && (
+                        <div
+                          data-testid="rough-cut-export-progress"
+                          className="rounded-lg border border-[#2BB3C0]/40 bg-[#0B161B] p-3 space-y-2"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-xs text-[#E2F7FA] min-w-0">
+                              <Loader2
+                                className="w-3.5 h-3.5 animate-spin text-[#2BB3C0] shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">{exportProgress.label}</span>
+                            </div>
+
+                            <div className="flex items-center gap-2.5">
+                              <span className="font-mono text-xs tabular-nums text-[#7DE3ED]">
+                                {exportProgress.pct}%
+                              </span>
+                              <button
+                                type="button"
+                                data-testid="rough-cut-cancel-export-btn"
+                                onClick={handleCancelVideoExport}
+                                className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs font-medium text-[#FCA5A5] bg-[#1C1013] hover:bg-[#271519] border border-[#EF4444]/40 rounded-md cursor-pointer whitespace-nowrap"
+                              >
+                                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Cancel</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="h-1.5 w-full rounded-full bg-[#060A0D] overflow-hidden">
+                            <div
+                              className="h-full bg-[#E89D3C] transition-[width] duration-150"
+                              style={{
+                                width: `${Math.max(2, Math.min(100, exportProgress.pct))}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {gpuBlockedByBrowser && exportCapabilities?.reason && (
+                        <p
+                          data-testid="rough-cut-gpu-unsupported-note"
+                          className="text-xs text-[#FDE68A] bg-[#1B1408] border border-[#F59E0B]/35 rounded-lg px-3 py-2"
+                        >
+                          {exportCapabilities.reason}
+                        </p>
+                      )}
+
+                      {exportError && (
+                        <div
+                          role="alert"
+                          className="rounded-lg border border-[#EF4444]/40 bg-[#231013] px-3 py-2 text-xs text-[#FCA5A5]"
+                        >
+                          {exportError}
+                        </div>
+                      )}
+
+                      {exportFeedback && (
+                        <p role="status" className="text-xs text-[#34D399] font-mono tabular-nums">
+                          {exportFeedback}
+                        </p>
+                      )}
+
+                      {/* Export Ready Receipt */}
+                      {exportReceipt && (
+                        <div
+                          data-testid="rough-cut-export-receipt"
+                          className="rounded-lg border border-[#34D399]/40 bg-[#0A1E18] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#6EE7B7]">
+                              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              <span>Export Ready</span>
+                              <span aria-hidden="true" className="text-[#34D399]/60">
+                                ·
+                              </span>
+                              <span className="font-mono tabular-nums text-[#F1F5F6]">
+                                {exportReceipt.containerLabel} · {exportReceipt.width}×
+                                {exportReceipt.height} · {formatBytesCompact(exportReceipt.sizeBytes)}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-mono tabular-nums text-[#A7F3D0]">
+                              Audio: {exportReceipt.inputLufs.toFixed(1)} LUFS &rarr;{' '}
+                              {exportReceipt.outputLufs.toFixed(1)} LUFS (
+                              {exportReceipt.peakDbTp.toFixed(1)} dBTP)
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            data-testid="rough-cut-download-again-btn"
+                            onClick={() =>
+                              triggerBlobDownload(exportReceipt.url, exportReceipt.fileName)
+                            }
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#34D399] hover:bg-[#6EE7B7] rounded-md cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Download Again</span>
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Collapsible Pro Settings & NLE Formats Drawer */}
+                      <div className="rounded-xl border border-white/[0.08] bg-[#0D1418]/70 overflow-hidden">
                         <button
                           type="button"
-                          onClick={() => handleToggleSegmentEnabled(seg.id)}
-                          className={`flex-1 min-h-[44px] md:min-h-0 md:h-8 px-2.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
-                            seg.enabled
-                              ? 'text-[#FCA5A5] bg-[#1C1013] border-[#EF4444]/35 hover:bg-[#271519]'
-                              : 'text-[#34D399] bg-[#0B1F1B] border-[#34D399]/35 hover:bg-[#102C26]'
-                          }`}
+                          data-testid="rough-cut-pro-export-toggle"
+                          aria-expanded={proExportExpanded}
+                          onClick={() => setProExportExpanded((prev) => !prev)}
+                          className="w-full min-h-[48px] px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-white/[0.02] transition-colors cursor-pointer"
                         >
-                          {seg.enabled ? 'Cut Segment' : 'Restore Segment'}
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[#E2EBEE]">
+                              Pro Settings &amp; Formats
+                            </div>
+                            <div className="text-[11px] font-mono text-[#8CA0AB]">
+                              Resolution, FPS, -14 LUFS, .FCPXML, .SRT, .WAV &amp; Cut Sheet
+                            </div>
+                          </div>
+                          <ChevronDown
+                            className={`w-4 h-4 text-[#94A3B8] shrink-0 transition-transform ${
+                              proExportExpanded ? 'rotate-180' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
                         </button>
-                        <button
-                          type="button"
-                          aria-label={`Jump playhead to ${formatDetailedTime(seg.startSec)}`}
-                          onClick={() => handleSeekAndPlay(seg.startSec, true, seg.clipId)}
-                          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-8 md:px-2.5 text-xs text-[#CBD5E1] bg-[#090F13] border border-white/[0.1] hover:border-[#2BB3C0] rounded-md cursor-pointer"
-                        >
-                          <Play className="w-3 h-3" aria-hidden="true" />
-                        </button>
+
+                        {proExportExpanded && (
+                          <div
+                            data-testid="rough-cut-pro-export-drawer"
+                            className="px-3.5 pb-4 pt-3 border-t border-white/[0.06] space-y-3.5"
+                          >
+                            {/* Resolution + FPS + -14 LUFS */}
+                            <div className="space-y-2.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div
+                                  role="group"
+                                  aria-label="Export resolution"
+                                  className="inline-flex flex-wrap items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-1 max-w-full"
+                                >
+                                  {(
+                                    [
+                                      { id: '1080p', label: '1080p' },
+                                      { id: '720p', label: '720p (Fast)' },
+                                    ] as const
+                                  ).map((opt) => {
+                                    const active = exportResolution === opt.id;
+                                    return (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        data-testid={`export-resolution-${opt.id}`}
+                                        aria-pressed={active}
+                                        disabled={isExportingVideo}
+                                        onClick={() => setExportResolution(opt.id)}
+                                        className={`min-h-[44px] md:min-h-0 md:h-7 px-3 text-xs md:text-[11px] font-mono rounded-md transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                                          active
+                                            ? 'bg-[#E89D3C] text-[#070B0E] font-semibold'
+                                            : 'text-[#94A3B8] hover:text-[#F1F5F6]'
+                                        }`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                <div
+                                  role="group"
+                                  aria-label="Timeline frame rate"
+                                  className="inline-flex flex-wrap items-center rounded-lg bg-[#090F13] border border-white/[0.08] p-1 max-w-full"
+                                >
+                                  {SUPPORTED_FPS_OPTIONS.map((fpsOpt) => {
+                                    const active = exportFps === fpsOpt;
+                                    return (
+                                      <button
+                                        key={fpsOpt}
+                                        type="button"
+                                        data-testid={`export-fps-${fpsOpt}`}
+                                        aria-pressed={active}
+                                        disabled={isExportingVideo}
+                                        onClick={() => setExportFps(fpsOpt)}
+                                        className={`min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-7 px-2.5 text-xs md:text-[11px] font-mono tabular-nums rounded-md transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                                          active
+                                            ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
+                                            : 'text-[#94A3B8] hover:text-[#F1F5F6]'
+                                        }`}
+                                      >
+                                        {fpsOpt} fps
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={normalizeTo14Lufs}
+                                data-testid="export-lufs-toggle"
+                                disabled={isExportingVideo}
+                                onClick={() => setNormalizeTo14Lufs((prev) => !prev)}
+                                className={`w-full sm:w-auto inline-flex items-center justify-between gap-3 min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-lg border text-xs transition-colors cursor-pointer disabled:opacity-60 ${
+                                  normalizeTo14Lufs
+                                    ? 'bg-[#10242A] border-[#2BB3C0]/55 text-[#E2F7FA]'
+                                    : 'bg-[#090F13] border-white/[0.1] text-[#94A3B8]'
+                                }`}
+                              >
+                                <span className="font-mono tabular-nums truncate">
+                                  Master to -14 LUFS (-1.5 dBTP)
+                                </span>
+                                <span
+                                  aria-hidden="true"
+                                  className={`inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded shrink-0 ${
+                                    normalizeTo14Lufs
+                                      ? 'bg-[#2BB3C0] text-[#070B0E]'
+                                      : 'bg-[#1E293B] text-[#94A3B8]'
+                                  }`}
+                                >
+                                  {normalizeTo14Lufs ? 'ON' : 'OFF'}
+                                </span>
+                              </button>
+                            </div>
+
+                            {/* Pro NLE Output Buttons */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-white/[0.06]">
+                              <button
+                                type="button"
+                                data-testid="rough-cut-export-fcpxml-btn"
+                                disabled={secondaryDisabled}
+                                onClick={handleExportFcpxml}
+                                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium text-[#E2EBEE] bg-[#090F13] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                              >
+                                <Download
+                                  className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>Export .FCPXML</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                data-testid="rough-cut-export-srt-btn"
+                                disabled={editedCaptionCues.length === 0}
+                                onClick={handleExportSrt}
+                                title={
+                                  editedCaptionCues.length === 0
+                                    ? 'Generate or align captions in the Polish tab to unlock .SRT download'
+                                    : 'Download SubRip .SRT captions synced to your kept cuts'
+                                }
+                                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium text-[#E2EBEE] bg-[#090F13] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                              >
+                                <Subtitles
+                                  className="w-3.5 h-3.5 text-[#E89D3C] shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>Export .SRT</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                data-testid="rough-cut-export-wav-btn"
+                                disabled={
+                                  secondaryDisabled ||
+                                  !decodedAudioBuffer ||
+                                  isExportingWav ||
+                                  isExportingVideo
+                                }
+                                onClick={() => void handleExportMasteredWav()}
+                                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium text-[#E2EBEE] bg-[#090F13] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                              >
+                                {isExportingWav ? (
+                                  <Loader2
+                                    className="w-3.5 h-3.5 animate-spin text-[#2BB3C0] shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <AudioLines
+                                    className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span>Export Mastered .WAV</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                data-testid="rough-cut-copy-sheet-btn"
+                                disabled={secondaryDisabled}
+                                onClick={() => void handleCopyCutSheet()}
+                                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-9 px-3 text-xs font-medium text-[#CBD5E1] bg-[#090F13] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                              >
+                                {copiedCutSheet ? (
+                                  <>
+                                    <Check
+                                      className="w-3.5 h-3.5 text-[#34D399]"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Copied Cut Sheet</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>Copy Cut Sheet</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  );
-                })}
+                    </section>
+                  )}
+                </div>
               </div>
-            )}
-          </section>
-        </div>
+            </div>
+          );
+        })()
       )}
-
-      {/* Export Studio Panel */}
-      {(() => {
-        const hasLoadedVideo = Boolean(videoFile && videoObjectUrl);
-        const hasKeptSegments = timelineStats.keptRanges.length > 0;
-        const activeVoiceLabel =
-          VOICE_POLISH_PRESETS.find((p) => p.id === voicePreset)?.label ?? 'Clean Voice';
-        const isWebmFallback = exportCapabilities?.container === 'webm';
-        const gpuBlockedByBrowser = Boolean(
-          exportCapabilities && !exportCapabilities.canExportVideo
-        );
-        const gpuButtonDisabled =
-          !hasLoadedVideo ||
-          !hasKeptSegments ||
-          isDecodingAudio ||
-          isExportingVideo ||
-          gpuBlockedByBrowser;
-        const secondaryDisabled = !hasLoadedVideo || !hasKeptSegments || isDecodingAudio;
-
-        return (
-          <section
-            data-testid="rough-cut-export-studio"
-            className="rounded-xl border border-white/[0.08] bg-[#090F13] p-3.5 sm:p-4 space-y-3.5"
-          >
-            {/* Header row */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <h4 className="text-xs font-mono uppercase tracking-wider text-[#F28C28]">
-                  Export Studio
-                </h4>
-                <span aria-hidden="true" className="text-[#475569]">
-                  ·
-                </span>
-                <span className="text-[11px] font-mono tabular-nums text-[#7DE3ED]">
-                  {exportCapabilities
-                    ? `${exportCapabilities.width}×${exportCapabilities.height} · ${exportCapabilities.container.toUpperCase()} (${exportCapabilities.videoCodec.toUpperCase()} + ${exportCapabilities.audioCodec.toUpperCase()})`
-                    : '100% Local GPU · Zero Upload'}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#94A3B8]">
-                <AudioLines className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-                <span>Voice DSP:</span>
-                <span className="text-[#F1F5F6] font-medium">{activeVoiceLabel}</span>
-              </div>
-            </div>
-
-            {/* Settings Controls Row: Resolution + FPS + -14 LUFS Toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                {/* Resolution Segmented Control */}
-                <div
-                  role="group"
-                  aria-label="Export resolution"
-                  className="inline-flex flex-wrap items-center rounded-lg bg-[#0D1418] border border-white/[0.08] p-1 max-w-full"
-                >
-                  {(
-                    [
-                      { id: '1080p', label: '1080p (IG Ready)' },
-                      { id: '720p', label: '720p (Fast)' },
-                    ] as const
-                  ).map((opt) => {
-                    const active = exportResolution === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        data-testid={`export-resolution-${opt.id}`}
-                        aria-pressed={active}
-                        disabled={isExportingVideo}
-                        onClick={() => setExportResolution(opt.id)}
-                        className={`min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs md:text-[11px] font-mono rounded-md transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap ${
-                          active
-                            ? 'bg-[#F28C28] text-[#070B0E] font-semibold'
-                            : 'text-[#94A3B8] hover:text-[#F1F5F6]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* FPS Segmented Control */}
-                <div
-                  role="group"
-                  aria-label="Timeline frame rate"
-                  className="inline-flex flex-wrap items-center rounded-lg bg-[#0D1418] border border-white/[0.08] p-1 max-w-full"
-                >
-                  {SUPPORTED_FPS_OPTIONS.map((fpsOpt) => {
-                    const active = exportFps === fpsOpt;
-                    return (
-                      <button
-                        key={fpsOpt}
-                        type="button"
-                        data-testid={`export-fps-${fpsOpt}`}
-                        aria-pressed={active}
-                        disabled={isExportingVideo}
-                        onClick={() => setExportFps(fpsOpt)}
-                        className={`min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 md:h-7 px-2.5 text-xs md:text-[11px] font-mono tabular-nums rounded-md transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap ${
-                          active
-                            ? 'bg-[#2BB3C0] text-[#070B0E] font-semibold'
-                            : 'text-[#94A3B8] hover:text-[#F1F5F6]'
-                        }`}
-                      >
-                        {fpsOpt} fps
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* -14 LUFS Normalization Toggle */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={normalizeTo14Lufs}
-                data-testid="export-lufs-toggle"
-                disabled={isExportingVideo}
-                onClick={() => setNormalizeTo14Lufs((prev) => !prev)}
-                className={`inline-flex items-center justify-between sm:justify-start gap-2.5 min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-lg border text-xs transition-colors cursor-pointer disabled:opacity-60 max-w-full shrink-0 ${
-                  normalizeTo14Lufs
-                    ? 'bg-[#10242A] border-[#2BB3C0]/55 text-[#E2F7FA]'
-                    : 'bg-[#0D1418] border-white/[0.1] text-[#94A3B8]'
-                }`}
-              >
-                <span className="font-mono tabular-nums truncate">
-                  Master to -14 LUFS (-1.5 dBTP)
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded shrink-0 ${
-                    normalizeTo14Lufs
-                      ? 'bg-[#2BB3C0] text-[#070B0E]'
-                      : 'bg-[#1E293B] text-[#94A3B8]'
-                  }`}
-                >
-                  {normalizeTo14Lufs ? 'ON' : 'OFF'}
-                </span>
-              </button>
-            </div>
-
-            {/* Live Export Progress Strip */}
-            {isExportingVideo && exportProgress && (
-              <div
-                data-testid="rough-cut-export-progress"
-                className="rounded-lg border border-[#2BB3C0]/40 bg-[#0B161B] p-3 space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs text-[#E2F7FA] min-w-0">
-                    <Loader2
-                      className="w-3.5 h-3.5 animate-spin text-[#2BB3C0] shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{exportProgress.label}</span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-xs tabular-nums text-[#7DE3ED]">
-                      {exportProgress.pct}%
-                    </span>
-                    <button
-                      type="button"
-                      data-testid="rough-cut-cancel-export-btn"
-                      onClick={handleCancelVideoExport}
-                      className="inline-flex items-center justify-center gap-1 min-h-[44px] md:min-h-0 md:h-7 px-2.5 text-xs font-medium text-[#FCA5A5] bg-[#1C1013] hover:bg-[#271519] border border-[#EF4444]/40 rounded-md cursor-pointer whitespace-nowrap"
-                    >
-                      <X className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Cancel</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="h-1.5 w-full rounded-full bg-[#060A0D] overflow-hidden">
-                  <div
-                    className="h-full bg-[#F28C28] transition-[width] duration-150"
-                    style={{ width: `${Math.max(2, Math.min(100, exportProgress.pct))}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Legacy / Unsupported WebCodecs Notice */}
-            {gpuBlockedByBrowser && exportCapabilities?.reason && (
-              <p
-                data-testid="rough-cut-gpu-unsupported-note"
-                className="text-xs text-[#FDE68A] bg-[#1B1408] border border-[#F59E0B]/35 rounded-lg px-3 py-2"
-              >
-                {exportCapabilities.reason}
-              </p>
-            )}
-
-            {exportError && (
-              <div
-                role="alert"
-                className="rounded-lg border border-[#EF4444]/40 bg-[#231013] px-3 py-2 text-xs text-[#FCA5A5]"
-              >
-                {exportError}
-              </div>
-            )}
-
-            {exportFeedback && (
-              <p role="status" className="text-xs text-[#34D399] font-mono tabular-nums">
-                {exportFeedback}
-              </p>
-            )}
-
-            {/* Export Ready Receipt */}
-            {exportReceipt && (
-              <div
-                data-testid="rough-cut-export-receipt"
-                className="rounded-lg border border-[#34D399]/40 bg-[#0A1E18] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#6EE7B7]">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Export Ready</span>
-                    <span aria-hidden="true" className="text-[#34D399]/60">
-                      ·
-                    </span>
-                    <span className="font-mono tabular-nums text-[#F1F5F6]">
-                      {exportReceipt.containerLabel} · {exportReceipt.width}×{exportReceipt.height} ·{' '}
-                      {formatBytesCompact(exportReceipt.sizeBytes)}
-                    </span>
-                  </div>
-                  <div className="text-[11px] font-mono tabular-nums text-[#A7F3D0]">
-                    Audio: {exportReceipt.inputLufs.toFixed(1)} LUFS &rarr;{' '}
-                    {exportReceipt.outputLufs.toFixed(1)} LUFS ({exportReceipt.peakDbTp.toFixed(1)}{' '}
-                    dBTP)
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  data-testid="rough-cut-download-again-btn"
-                  onClick={() => triggerBlobDownload(exportReceipt.url, exportReceipt.fileName)}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-8 px-3 text-xs font-semibold text-[#070B0E] bg-[#34D399] hover:bg-[#6EE7B7] rounded-md cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Download Again</span>
-                </button>
-              </div>
-            )}
-
-            {/* Primary GPU CTA + Pro NLE Secondary Actions + Export .SRT */}
-            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 pt-0.5">
-              <button
-                type="button"
-                data-testid="rough-cut-export-mp4-btn"
-                disabled={gpuButtonDisabled}
-                title={
-                  isWebmFallback
-                    ? 'AAC AudioEncoder is unavailable on this browser — exporting WebM (VP9 + Opus) locally via WebCodecs.'
-                    : gpuBlockedByBrowser
-                      ? exportCapabilities?.reason
-                      : 'Render hardware-accelerated video + -14 LUFS mastered voice locally via WebCodecs'
-                }
-                onClick={() => void handleExportVideo()}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 md:h-10 px-4 text-xs font-semibold text-[#070B0E] bg-[#F28C28] hover:bg-[#FF9E3D] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                {isExportingVideo ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-                ) : (
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                )}
-                <span>
-                  {isExportingVideo
-                    ? 'Rendering GPU Video...'
-                    : isWebmFallback
-                      ? 'Export WebM (GPU)'
-                      : 'Export MP4 (GPU)'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="rough-cut-export-fcpxml-btn"
-                disabled={secondaryDisabled}
-                onClick={handleExportFcpxml}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-10 px-3.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                <Download className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-                <span>Export .FCPXML</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="rough-cut-export-srt-btn"
-                disabled={editedCaptionCues.length === 0}
-                onClick={handleExportSrt}
-                title={
-                  editedCaptionCues.length === 0
-                    ? 'Generate or align captions above to unlock .SRT download'
-                    : 'Download SubRip .SRT captions synced to your kept cuts'
-                }
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-10 px-3.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                <Subtitles className="w-3.5 h-3.5 text-[#F28C28] shrink-0" aria-hidden="true" />
-                <span>Export .SRT</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="rough-cut-export-wav-btn"
-                disabled={secondaryDisabled || !decodedAudioBuffer || isExportingWav || isExportingVideo}
-                onClick={() => void handleExportMasteredWav()}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-10 px-3.5 text-xs font-medium text-[#E2EBEE] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                {isExportingWav ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2BB3C0] shrink-0" aria-hidden="true" />
-                ) : (
-                  <AudioLines className="w-3.5 h-3.5 text-[#2BB3C0] shrink-0" aria-hidden="true" />
-                )}
-                <span>Export Mastered .WAV</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="rough-cut-copy-sheet-btn"
-                disabled={secondaryDisabled}
-                onClick={() => void handleCopyCutSheet()}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 md:h-10 px-3.5 text-xs font-medium text-[#CBD5E1] bg-[#0D1418] hover:bg-[#131D24] border border-white/[0.12] rounded-lg transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                {copiedCutSheet ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-                    <span>Copied Cut Sheet</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Copy Cut Sheet</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            {!hasLoadedVideo && (
-              <p className="text-[11px] text-[#7D939E]">
-                Load a local raw video above to unlock 100% in-browser GPU MP4, Mastered .WAV,
-                .FCPXML, and .SRT exports.
-              </p>
-            )}
-          </section>
-        );
-      })()}
 
       {/* Mobile Sheet for Silence Tuning Sliders (<768px) */}
       {mobileTuneSheetOpen && (
@@ -4317,53 +4434,7 @@ export const ScriptRoughCutEditor: React.FC<ScriptRoughCutEditorProps> = ({
             <button
               type="button"
               onClick={() => setMobileTuneSheetOpen(false)}
-              className="w-full min-h-[44px] text-xs font-semibold text-[#070B0E] bg-[#F28C28] rounded-lg cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
-        </MobileSheet>
-      )}
-
-      {/* Mobile Sheet for Music / SFX & Auto-Ducking (<768px) */}
-      {mobileMusicSheetOpen && (
-        <MobileSheet
-          open={mobileMusicSheetOpen}
-          onClose={() => setMobileMusicSheetOpen(false)}
-          overlayId="rough-cut-music-sheet"
-          testId="rough-cut-music-sheet"
-          title="Music / SFX & Auto-Ducking"
-          heightMode="auto"
-        >
-          <div className="p-4 space-y-4">
-            {renderMusicBody()}
-            <button
-              type="button"
-              onClick={() => setMobileMusicSheetOpen(false)}
-              className="w-full min-h-[44px] text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] rounded-lg cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
-        </MobileSheet>
-      )}
-
-      {/* Mobile Sheet for Creator DNA Auto-Captions (<768px) */}
-      {mobileCaptionsSheetOpen && (
-        <MobileSheet
-          open={mobileCaptionsSheetOpen}
-          onClose={() => setMobileCaptionsSheetOpen(false)}
-          overlayId="rough-cut-captions-sheet"
-          testId="rough-cut-captions-sheet"
-          title="Creator DNA Auto-Captions"
-          heightMode="auto"
-        >
-          <div className="p-4 space-y-4">
-            {renderCaptionsBody()}
-            <button
-              type="button"
-              onClick={() => setMobileCaptionsSheetOpen(false)}
-              className="w-full min-h-[44px] text-xs font-semibold text-[#070B0E] bg-[#2BB3C0] rounded-lg cursor-pointer"
+              className="w-full min-h-[44px] text-xs font-semibold text-[#070B0E] bg-[#E89D3C] rounded-lg cursor-pointer"
             >
               Done
             </button>

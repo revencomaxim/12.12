@@ -319,12 +319,11 @@ test('1. Hybrid Sourcing Rule: never returns creators-only, caps creator_match <
   }
 });
 
-test('2. Background Replenishment Trigger: >= 25 skips cold & bg scout; < 25 serves from DB & triggers bg scout; < 6 runs Wave 1 cold scout', async () => {
-  // 2a: 30 unseen reels (15 creator_match + 15 open_discovery) -> buffer after 10 served = 20 (< 25)
-  // Wait: to keep buffer >= 25 AFTER 10 served AND >= 10 per channel left, provide 40 reels (18 creator_match + 22 open_discovery)
+test('2. Background Replenishment Trigger: >= 35 skips cold & bg scout; < 35 serves from DB & triggers bg scout; < 6 runs Wave 1 cold scout', async () => {
+  // Healthy pool: 50 reels (24 creator_match + 26 open_discovery) -> remaining after 10 served = 40 (>= 35 LOW_WATERMARK_UNSEEN) and >= 10 per channel
   const healthyPool: RadarScoutReelRow[] = [
-    ...Array.from({ length: 18 }, (_, i) => makeMockReelRow({ idx: i, channel: 'creator_match' })),
-    ...Array.from({ length: 22 }, (_, i) => makeMockReelRow({ idx: 200 + i, channel: 'open_discovery' })),
+    ...Array.from({ length: 24 }, (_, i) => makeMockReelRow({ idx: i, channel: 'creator_match' })),
+    ...Array.from({ length: 26 }, (_, i) => makeMockReelRow({ idx: 200 + i, channel: 'open_discovery' })),
   ];
   const healthyDb = createInMemoryRadarSupabase(healthyPool);
   let bgTriggerCount = 0;

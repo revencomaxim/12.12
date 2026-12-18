@@ -43,6 +43,7 @@ import {
   VIDEO_RADAR_FOOTER_CLASS,
   VideoRadarCard,
 } from './VideoRadarCard';
+import { preloadUpcomingRadarThumbnails } from '../utils/videoRadarThumbCache';
 import {
   normalizeExcludeVideoIds,
   readClientSeenVideoIds,
@@ -1497,7 +1498,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             dnaKeywords:
               ctx.canonicalProfileKeywords.length > 0 ? ctx.canonicalProfileKeywords : undefined,
             page,
-            batchSize: 10,
+            batchSize: 12,
             sort: ctx.sortBy,
             minViews: parseNumericMinViews(ctx.minViews),
             postedWithinDays:
@@ -1728,7 +1729,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
                 sort: sortBy,
                 language: effectiveTargetLanguage,
                 page: 1,
-                batchSize: 10,
+                batchSize: 12,
                 excludeIds,
                 sessionSeed,
                 deferSeenTracking: true,
@@ -2313,7 +2314,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
         targetAudience: normalizedTargetAudience || undefined,
         dnaKeywords:
           canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
-        batchSize: 10,
+        batchSize: 12,
         sort: sortBy,
         minViews: parseNumericMinViews(minViews),
         postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
@@ -2952,7 +2953,7 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
             canonicalProfileKeywords.length > 0 ? canonicalProfileKeywords : undefined,
           channels: selectedChannels.length > 0 ? selectedChannels : undefined,
           page: requestPage,
-          batchSize: 10,
+          batchSize: 12,
           sort: sortBy,
           minViews: effectiveDiscoveryMinViews,
           postedWithinDays: postedWithinDays !== '' ? Number(postedWithinDays) : undefined,
@@ -4007,6 +4008,12 @@ export const ReelsResearchFeedView: React.FC<ReelsResearchFeedViewProps> = ({
     [filteredReels, slidingWindow.startIndex, slidingWindow.endIndex]
   );
   const hasMoreWindowed = false;
+
+  // Preload next 4 thumbnails ahead of the sliding window for instant zero-flicker scrolling
+  useEffect(() => {
+    if (!isActiveTab || filteredReels.length === 0) return;
+    preloadUpcomingRadarThumbnails(filteredReels, slidingWindow.endIndex, 4);
+  }, [isActiveTab, filteredReels, slidingWindow.endIndex]);
 
   useEffect(() => {
     return () => {

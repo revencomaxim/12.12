@@ -76,6 +76,7 @@ import {
 import type { BlueprintReferenceClipExample } from '../types/scriptBrief.ts';
 import {
   buildDnaRadarPlan,
+  enqueueValidatedThumbBufferForR2Persist,
   getRadarTasteProfile,
   normalizeTasteProfileId,
   normalizeVideoRadarScope,
@@ -84,6 +85,7 @@ import {
   resetRadarTasteProfile,
   serveVideoRadarV2Feed,
   triggerBackgroundRadarScout,
+  V2_DEFAULT_BATCH_SIZE,
   type RadarFeedbackSignal,
   type ReelTasteMetadataInput,
   type VideoRadarScope,
@@ -1082,7 +1084,9 @@ export function createReelsFeedRouter(routerOpts?: {
             keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
             sortBy: parseSortBy(body.sort ?? body.sortBy),
             page: parseOptionalNumber(body.page, { min: 1, max: 11 }) ?? 1,
-            batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 10,
+            batchSize:
+              parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ??
+              V2_DEFAULT_BATCH_SIZE,
             excludeIds,
             excludeHandles,
             freshPull: isFreshPull,
@@ -1761,7 +1765,9 @@ export function createReelsFeedRouter(routerOpts?: {
               keyword: typeof body.keyword === 'string' ? body.keyword.slice(0, 120) : undefined,
               sortBy: parseSortBy(body.sort ?? body.sortBy),
               page: Math.max(1, Math.min(11, page)),
-              batchSize: parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ?? 10,
+              batchSize:
+                parseOptionalNumber(body.batchSize ?? body.limit, { min: 6, max: 24 }) ??
+                V2_DEFAULT_BATCH_SIZE,
               excludeIds,
               excludeHandles,
               freshPull: isFreshPull,
@@ -3330,8 +3336,26 @@ export function createReelsFeedRouter(routerOpts?: {
         return res.redirect(302, outcome.url);
       }
 
+      // Opportunistically backfill verified proxied thumbnail buffers (> 1KB) to persistent R2
+      if (!routerOpts?.fetchThumbUpstreamImpl && outcome.buffer.byteLength > 1_024) {
+        enqueueValidatedThumbBufferForR2Persist({
+          shortcode,
+          buffer: outcome.buffer,
+          contentType: outcome.contentType,
+          onMirrored: (r2Url) => {
+            setBoundedMapEntry(
+              resolvedThumbR2Cache,
+              shortcode,
+              { url: r2Url, expiresAt: Date.now() + THUMB_R2_MEM_CACHE_TTL_MS },
+              THUMB_R2_MEM_CACHE_MAX
+            );
+          },
+        });
+      }
+
       res.setHeader('ETag', outcome.etag);
       res.setHeader('Cache-Control', THUMB_CACHE_CONTROL_STREAM);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       const ifNoneMatch = String(req.headers['if-none-match'] || '').trim();
       if (ifNoneMatch && ifNoneMatch === outcome.etag) {
         return res.status(304).end();

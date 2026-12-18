@@ -37,8 +37,9 @@ import {
   recordUserSeenVideoIds,
 } from './radarSeenService.ts';
 import {
-  enqueueThumbnailsForBackgroundR2Mirror,
   executeHybridRadarScout,
+  LOW_WATERMARK_UNSEEN,
+  TARGET_RESERVOIR_UNSEEN,
   triggerBackgroundRadarScout,
   type RadarScoutChannel,
   type RadarScoutDependencies,
@@ -46,6 +47,11 @@ import {
   type RadarScoutResult,
   type TriggerBackgroundScoutResponse,
 } from './radarScoutWorker.ts';
+import {
+  enqueueRadarThumbnailsForR2Mirror,
+  hasVerifiedR2ThumbUrl,
+  RADAR_THUMB_MIRROR_CONCURRENCY,
+} from './thumbnailMirrorService.ts';
 import {
   deriveFallbackClustersFromPlan,
   isDomainMismatchForClusters,
@@ -71,10 +77,12 @@ import type { RadarFeedTasteDiagnostics } from '../../types/reelsFeed.ts';
 
 export { isDomainMismatchForClusters } from './radarDomainGuard.ts';
 
-export const V2_DEFAULT_BATCH_SIZE = 10;
+export const V2_DEFAULT_BATCH_SIZE = 12;
 export const V2_DB_FETCH_LIMIT = 350;
 export const V2_COLD_START_MIN_POOL = 6;
-export const V2_REPLENISH_BUFFER_THRESHOLD = 25;
+export const V2_REPLENISH_BUFFER_THRESHOLD = LOW_WATERMARK_UNSEEN; // 35
+export const V2_TARGET_RESERVOIR_UNSEEN = TARGET_RESERVOIR_UNSEEN; // 80
+export const V2_R2_VERIFIED_THUMB_BOOST = 6;
 export const V2_CHANNEL_LOW_THRESHOLD = 10;
 export const V2_LOW_POOL_UNIQUE_CREATORS_THRESHOLD = 12;
 export const V2_MAX_CREATOR_MATCH_RATIO = 0.45; // Max 40–45% creator_match -> min 55–60% open_discovery
@@ -725,6 +733,11 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
     // Prioritize AI-Vision verified reels when a specific format filter is active
     const aiVisionPriorityBoost = formatFilter !== 'all' && isAiVisionFormat ? 32 : 0;
 
+    // Gentle boost for reels with verified persistent R2 thumbnails for instant zero-flicker scroll
+    const verifiedR2ThumbBoost = hasVerifiedR2ThumbUrl(reel.thumb_r2_url)
+      ? V2_R2_VERIFIED_THUMB_BOOST
+      : 0;
+
     // Small controlled jitter so refreshes feel fresh without chaos
     const jitter = deterministicUnitJitter(sessionSeed, reel.shortcode) * 5.5;
 
@@ -732,7 +745,8 @@ export function rankAndComposeHybridBatch<T extends RadarScoutReelRow>(params: {
       dnaClusterOverlapBoost +
       outlierBoost +
       recencyScore +
-      aiVisionPriorityBoost -
+      aiVisionPriorityBoost +
+      verifiedR2ThumbBoost -
       globalExposurePenalty -
       recentCreatorPenalty +
       jitter;
@@ -1535,10 +1549,14 @@ async function executeServeVideoRadarV2Feed(
     Boolean(params.postedWithinDays && params.postedWithinDays > 0) ||
     Boolean(params.keyword && params.keyword.trim());
 
+  const isAuthenticatedUser = Boolean(userId && userId !== 'guest');
   const coldWaveMinCreators = Math.min(V2_COLD_START_MIN_POOL, batchSize);
   const needsManualFreshScout =
-    Boolean(params.manualTrigger || params.forceFresh) && unseenCandidates.length === 0;
+    isAuthenticatedUser &&
+    Boolean(params.manualTrigger || params.forceFresh) &&
+    unseenCandidates.length === 0;
   const needsColdWave =
+    isAuthenticatedUser &&
     !params.backgroundPrefetch &&
     (params.freshPull ||
       Boolean(params.forceFresh) ||
@@ -1751,13 +1769,21 @@ async function executeServeVideoRadarV2Feed(
     }
     void incrementServeCountersAsync(supabase, strictlyVerifiedSelected).catch(() => undefined);
     if (!deps?.skipR2Mirror) {
-      const missingThumbRows = strictlyVerifiedSelected.filter((r) => !r.thumb_r2_url);
+      const missingThumbRows = strictlyVerifiedSelected.filter(
+        (r) => !hasVerifiedR2ThumbUrl(r.thumb_r2_url)
+      );
       if (missingThumbRows.length > 0) {
-        enqueueThumbnailsForBackgroundR2Mirror(missingThumbRows, {
-          supabase,
-          env: deps?.scoutDeps?.env,
-          maxItems: Math.min(16, missingThumbRows.length),
-        });
+        enqueueRadarThumbnailsForR2Mirror(
+          missingThumbRows.map((r) => ({
+            shortcode: r.shortcode,
+            thumb_r2_url: r.thumb_r2_url,
+            thumb_source_url: r.thumb_source_url,
+          })),
+          {
+            supabase,
+            concurrency: RADAR_THUMB_MIRROR_CONCURRENCY,
+          }
+        );
       }
       enqueueReelsForBackgroundR2Mirror(selectedReels, {
         maxItems: Math.min(12, selectedReels.length),
@@ -1835,6 +1861,7 @@ async function executeServeVideoRadarV2Feed(
     (ranked.remainingCreatorMatchCount < V2_CHANNEL_LOW_THRESHOLD ||
       ranked.remainingOpenDiscoveryCount < V2_CHANNEL_LOW_THRESHOLD);
   const shouldTriggerBackground =
+    isAuthenticatedUser &&
     !manualScoutExhausted &&
     !keysExhausted &&
     !rateLimited &&
@@ -1848,6 +1875,7 @@ async function executeServeVideoRadarV2Feed(
       formatFilter: params.formatFilter,
       forceBypassCooldown: Boolean(params.bypassSearchCooldown),
       lowPool: isLowPool,
+      unseenRemaining: remainingUnseenBuffer,
       tasteProfile,
       deps: {
         ...deps?.scoutDeps,

@@ -23,19 +23,23 @@ import {
   formatEngagementPercent,
   formatOutlierMultiplier,
   formatRelativeReelAge,
-  getSafeR2MediaUrl,
-  getSafeStreamProxyUrl,
   getVideoRadarOutlierBadgeState,
   type GlobalReelItem,
 } from '../types/reelsFeed';
 import { normalizeVaultAnalysisStatus } from '../utils/vaultAnalysisUtils';
 import { releaseMediaElement } from '../utils/mediaCleanupUtils';
-import { getProxiedImageUrl } from '../utils/mediaProxy';
 import { getCompactAdaptLabel } from '../utils/videoRadarStateUtils';
 import {
   classifyReelVideoFormat,
   getVideoRadarFormatMeta,
 } from '../utils/videoRadarFormats';
+import {
+  computeThumbErrorTransition,
+  extractFallbackHookExcerpt,
+  recordLoadedRadarThumbUrl,
+  resolveInitialCardThumbState,
+  resolveVideoRadarThumbPlan,
+} from '../utils/videoRadarThumbCache';
 import { releasePrewarmForReel } from '../utils/videoPrewarmer';
 import {
   computeRemainingColdDeadlineMs,
@@ -154,24 +158,35 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
     onShowToast,
   }) => {
     const isPriorityCard = typeof cardIndex === 'number' && cardIndex < 6;
-    const directR2Thumb = getSafeR2MediaUrl(reel.thumb_r2_url);
-    const proxyThumbUrl =
-      getSafeStreamProxyUrl(reel.thumb_proxy_url) ||
-      `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`;
-    const primaryThumbUrl =
-      directR2Thumb ||
-      proxyThumbUrl ||
-      getProxiedImageUrl(reel.thumb_r2_url) ||
-      `/api/reels/${encodeURIComponent(reel.shortcode)}/thumb`;
+    const thumbPlan = useMemo(
+      () =>
+        resolveVideoRadarThumbPlan({
+          shortcode: reel.shortcode,
+          thumb_r2_url: reel.thumb_r2_url,
+          thumb_proxy_url: reel.thumb_proxy_url,
+        }),
+      [reel.shortcode, reel.thumb_r2_url, reel.thumb_proxy_url]
+    );
+    const { primaryThumbUrl, fallbackThumbUrl } = thumbPlan;
 
-    const [thumbLoaded, setThumbLoaded] = useState(false);
-    const [usedProxyFallback, setUsedProxyFallback] = useState(false);
-    const [thumbFailed, setThumbFailed] = useState(false);
+    const initialThumbState = useMemo(
+      () =>
+        resolveInitialCardThumbState({
+          shortcode: reel.shortcode,
+          primaryThumbUrl,
+          fallbackThumbUrl,
+          thumbRetryVersion,
+        }),
+      [reel.shortcode, primaryThumbUrl, fallbackThumbUrl, thumbRetryVersion]
+    );
+
+    const [thumbLoaded, setThumbLoaded] = useState(initialThumbState.thumbLoaded);
+    const [usedProxyFallback, setUsedProxyFallback] = useState(initialThumbState.usedProxyFallback);
+    const [thumbFailed, setThumbFailed] = useState(initialThumbState.thumbFailed);
     const activeThumbUrl =
-      usedProxyFallback && directR2Thumb && proxyThumbUrl !== directR2Thumb
-        ? proxyThumbUrl
-        : primaryThumbUrl;
+      usedProxyFallback && fallbackThumbUrl ? fallbackThumbUrl : primaryThumbUrl;
 
+    const thumbImgRef = useRef<HTMLImageElement | null>(null);
     const videoElRef = useRef<HTMLVideoElement | null>(null);
     const progressBarRef = useRef<HTMLDivElement | null>(null);
     const isMutedRef = useRef<boolean>(isMuted);
@@ -203,12 +218,28 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
       };
     }, []);
 
-    // Reset thumbnail state only when the primary image source or cover-repair counter changes
+    // Hydrate from persistent thumb cache on sliding-window remount; only reset on real source/retry changes
     useEffect(() => {
-      setThumbLoaded(false);
-      setUsedProxyFallback(false);
-      setThumbFailed(false);
-    }, [primaryThumbUrl, thumbRetryVersion]);
+      const next = resolveInitialCardThumbState({
+        shortcode: reel.shortcode,
+        primaryThumbUrl,
+        fallbackThumbUrl,
+        thumbRetryVersion,
+      });
+      setThumbLoaded(next.thumbLoaded);
+      setUsedProxyFallback(next.usedProxyFallback);
+      setThumbFailed(next.thumbFailed);
+    }, [reel.shortcode, primaryThumbUrl, fallbackThumbUrl, thumbRetryVersion]);
+
+    // Guard against cached Safari/Chrome image completion race where onLoad fires before hydration
+    useEffect(() => {
+      const img = thumbImgRef.current;
+      if (img && img.complete && img.naturalWidth > 0 && activeThumbUrl) {
+        recordLoadedRadarThumbUrl(reel.shortcode, activeThumbUrl);
+        setThumbLoaded(true);
+        setThumbFailed(false);
+      }
+    }, [reel.shortcode, activeThumbUrl, isPlayingInline]);
 
     // Imperatively keep `video.muted` synced with React `isMuted` state
     useEffect(() => {
@@ -534,44 +565,74 @@ export const VideoRadarCard: React.FC<VideoRadarCardProps> = React.memo(
                     <div className="absolute inset-0 z-[1] shimmer-skeleton" aria-hidden="true" />
                   )}
                   <img
+                    ref={thumbImgRef}
                     src={safeThumb}
                     alt={reel.title}
                     loading={isPriorityCard ? 'eager' : 'lazy'}
                     fetchPriority={isPriorityCard ? 'high' : 'auto'}
                     decoding="async"
                     referrerPolicy="no-referrer"
-                    onLoad={() => setThumbLoaded(true)}
+                    onLoad={() => {
+                      recordLoadedRadarThumbUrl(reel.shortcode, safeThumb);
+                      setThumbLoaded(true);
+                    }}
                     onError={() => {
-                      if (
-                        !usedProxyFallback &&
-                        directR2Thumb &&
-                        proxyThumbUrl &&
-                        proxyThumbUrl !== directR2Thumb
-                      ) {
+                      const next = computeThumbErrorTransition({
+                        usedProxyFallback,
+                        fallbackThumbUrl,
+                        primaryThumbUrl,
+                      });
+                      if (next.nextUsedProxyFallback && !usedProxyFallback) {
                         setUsedProxyFallback(true);
-                        setThumbLoaded(false);
-                        return;
                       }
-                      setThumbFailed(true);
-                      onThumbFailed?.(reel.shortcode);
+                      setThumbLoaded(next.nextThumbLoaded);
+                      if (next.nextThumbFailed) {
+                        setThumbFailed(true);
+                        onThumbFailed?.(reel.shortcode);
+                      }
                     }}
                     className={`${VIDEO_RADAR_MEDIA_OBJECT_CLASS} transition-opacity duration-200 ${
                       thumbLoaded ? 'opacity-100' : 'opacity-0'
                     } md:transition-[opacity,transform] md:duration-200 md:group-hover:scale-[1.01]`}
                   />
                 </>
-              ) : (
-                <div className="relative z-10 flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-[#161D26] via-[#10151C] to-[#07090C] px-4 text-center">
-                  <div className="mt-24 flex flex-col items-center gap-1">
-                    <span className="font-mono text-[11px] font-medium text-[#D4D4D8] max-w-[220px] truncate">
-                      @{reel.creator_handle}
-                    </span>
-                    <span className="text-[11px] leading-snug text-[#8D99A6] max-w-[220px]">
-                      Preview unavailable · Tap Details or Instagram
-                    </span>
+              ) : (() => {
+                const fmtId = reel.video_format || classifyReelVideoFormat(reel).primaryFormat;
+                const fmtMeta = getVideoRadarFormatMeta(fmtId);
+                const hookExcerpt = extractFallbackHookExcerpt(reel);
+                return (
+                  <div
+                    data-testid={`videoradar-topic-fallback-${reel.shortcode}`}
+                    className="relative z-10 flex h-full w-full flex-col justify-between bg-[radial-gradient(ellipse_at_top,rgba(232,157,60,0.14)_0%,rgba(19,24,30,0.98)_55%,#0B0E11_100%)] px-5 pt-14 pb-16 text-left"
+                  >
+                    <div className="flex flex-col gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-[11px] font-medium text-[#E89D3C] truncate max-w-[180px]">
+                          @{reel.creator_handle}
+                        </span>
+                        {fmtMeta && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-[5px] border font-mono text-[9.5px] font-semibold leading-none whitespace-nowrap ${fmtMeta.badgeClass}`}
+                          >
+                            {fmtMeta.shortLabel}
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-body text-[15px] leading-[1.35] font-semibold text-[#F3F5F7] line-clamp-4">
+                        {hookExcerpt}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/[0.08]">
+                      <span className="text-[11px] text-[#8D99A6]">
+                        Preview unavailable
+                      </span>
+                      <span className="font-mono text-[11px] text-[#CBD5E1] tabular-nums">
+                        {formatCompactMetric(reel.views)} views
+                      </span>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Centered Inline Play Button (crisp dark fill, zero backdrop-blur for smooth iOS scrolling) */}
               <button

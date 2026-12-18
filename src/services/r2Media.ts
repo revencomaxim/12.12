@@ -554,6 +554,97 @@ export interface R2MirrorOptions {
   dnsLookup?: DnsLookupFn;
   alreadyCached?: boolean;
   skipExistenceCheck?: boolean;
+  /** Optional override for upstream download & upload timeout in ms */
+  timeoutMs?: number;
+  /** Optional minimum valid byte length (rejects tiny error stubs when > 0) */
+  minBytes?: number;
+  /** When true, rejects upstream responses whose Content-Type does not start with `image/` */
+  strictImageContentType?: boolean;
+}
+
+export function isValidImageMagicBytes(buf: Buffer | Uint8Array | null | undefined): boolean {
+  if (!buf || buf.byteLength < 12) return false;
+  return (
+    (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) || // JPEG
+    (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) || // PNG
+    (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) || // RIFF/WEBP
+    (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) || // GIF
+    (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) // AVIF/HEIC
+  );
+}
+
+/**
+ * Directly uploads a pre-validated thumbnail image Buffer to Cloudflare R2 (via Worker bridge first,
+ * falling back to S3Client PutObject) with 1-year immutable Cache-Control. Returns null instead of throwing.
+ */
+export async function uploadValidatedThumbBufferToR2(params: {
+  key: string;
+  buffer: Buffer;
+  contentType: string;
+  cacheControl?: string;
+  timeoutMs?: number;
+  client?: S3Client | null;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}): Promise<string | null> {
+  const env = params.env ?? process.env;
+  const cfg = getR2Config(env);
+  const safeKey = sanitizeR2Key(params.key);
+  const publicUrl = buildR2PublicUrl(safeKey, env);
+  const realContentType = resolveSafeImageContentType(params.contentType);
+  const cacheControl = params.cacheControl || IMMUTABLE_CACHE_CONTROL;
+  const timeoutMs = params.timeoutMs ?? IMAGE_FETCH_TIMEOUT_MS;
+
+  if (!params.buffer || params.buffer.byteLength === 0) return null;
+
+  if (cfg.workerConfigured) {
+    const workerRes = await uploadBufferViaR2Worker({
+      workerBaseUrl: cfg.uploadWorkerUrl,
+      uploadSecret: cfg.uploadSecret,
+      key: safeKey,
+      body: params.buffer,
+      contentType: realContentType,
+      cacheControl,
+      fetchImpl: params.fetchImpl,
+      timeoutMs,
+      allowDopplerFallback: !params.env || params.env === process.env,
+    });
+    if (!workerRes.ok) {
+      console.warn(`[R2Mirror] Worker image buffer PUT failed for ${safeKey}:`, workerRes.error);
+      return null;
+    }
+    return publicUrl;
+  }
+
+  const client = params.client !== undefined ? params.client : getR2S3Client(env);
+  if (!client || !cfg.s3Configured) return null;
+  if (getR2TlsCircuitStatus(cfg.endpoint, env).tripped) return null;
+
+  try {
+    await client.send(
+      new PutObjectCommand({
+        Bucket: cfg.bucketName,
+        Key: safeKey,
+        Body: params.buffer,
+        ContentType: realContentType,
+        CacheControl: cacheControl,
+      })
+    );
+    return publicUrl;
+  } catch (err) {
+    const details = formatR2ErrorDetails(err, cfg.bucketName);
+    if (isR2TlsHandshakeError(err)) {
+      tripR2TlsCircuit(cfg.endpoint, err);
+    } else {
+      console.warn(`[R2Mirror] Image buffer PutObject failed for ${safeKey}:`, {
+        name: details.name,
+        message: details.message,
+        bucket: details.bucket,
+        httpStatus: details.httpStatus,
+      });
+    }
+    return null;
+  }
 }
 
 export async function objectExistsInR2(
@@ -681,19 +772,37 @@ export async function mirrorImageToR2(
   const cleanSource = typeof sourceUrl === 'string' ? sourceUrl.trim() : '';
   if (!cleanSource) return null;
 
+  const fetchTimeoutMs = options?.timeoutMs ?? IMAGE_FETCH_TIMEOUT_MS;
+  const minBytes = Math.max(0, options?.minBytes ?? 0);
+
   // Primary Path: Cloudflare Worker R2 Bridge (`R2_UPLOAD_WORKER_URL` + `R2_UPLOAD_SECRET`)
   // Bypasses S3Client and never touches the S3 TLS circuit breaker.
   if (cfg.workerConfigured) {
     const downloaded = await fetchExternalMediaBuffer({
       sourceUrl: cleanSource,
-      accept: '*/*',
+      accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
       maxBytes: MAX_IMAGE_BYTES,
-      timeoutMs: IMAGE_FETCH_TIMEOUT_MS,
+      timeoutMs: fetchTimeoutMs,
       fetchImpl: options?.fetchImpl,
       dnsLookup: options?.dnsLookup,
     });
     if (downloaded.error || downloaded.buffer.byteLength === 0) {
       console.warn(`[R2Mirror] Image download skipped for ${safeKey}:`, downloaded.error || 'empty');
+      return null;
+    }
+    if (minBytes > 0 && downloaded.buffer.byteLength <= minBytes) {
+      console.warn(
+        `[R2Mirror] Rejected tiny image payload (${downloaded.buffer.byteLength}B <= ${minBytes}B) for ${safeKey}`
+      );
+      return null;
+    }
+    if (
+      options?.strictImageContentType &&
+      (!downloaded.contentType.startsWith('image/') || !isValidImageMagicBytes(downloaded.buffer))
+    ) {
+      console.warn(
+        `[R2Mirror] Rejected non-image payload (${downloaded.contentType || 'unknown'}) for ${safeKey}`
+      );
       return null;
     }
 
@@ -706,7 +815,7 @@ export async function mirrorImageToR2(
       contentType: realContentType,
       cacheControl: IMMUTABLE_CACHE_CONTROL,
       fetchImpl: options?.fetchImpl,
-      timeoutMs: IMAGE_FETCH_TIMEOUT_MS,
+      timeoutMs: fetchTimeoutMs,
       allowDopplerFallback: !options?.env || options.env === process.env,
     });
     if (!workerRes.ok) {
@@ -738,14 +847,29 @@ export async function mirrorImageToR2(
 
   const downloaded = await fetchExternalMediaBuffer({
     sourceUrl: cleanSource,
-    accept: '*/*',
+    accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
     maxBytes: MAX_IMAGE_BYTES,
-    timeoutMs: IMAGE_FETCH_TIMEOUT_MS,
+    timeoutMs: fetchTimeoutMs,
     fetchImpl: options?.fetchImpl,
     dnsLookup: options?.dnsLookup,
   });
   if (downloaded.error || downloaded.buffer.byteLength === 0) {
     console.warn(`[R2Mirror] Image download skipped for ${safeKey}:`, downloaded.error || 'empty');
+    return null;
+  }
+  if (minBytes > 0 && downloaded.buffer.byteLength <= minBytes) {
+    console.warn(
+      `[R2Mirror] Rejected tiny image payload (${downloaded.buffer.byteLength}B <= ${minBytes}B) for ${safeKey}`
+    );
+    return null;
+  }
+  if (
+    options?.strictImageContentType &&
+    (!downloaded.contentType.startsWith('image/') || !isValidImageMagicBytes(downloaded.buffer))
+  ) {
+    console.warn(
+      `[R2Mirror] Rejected non-image payload (${downloaded.contentType || 'unknown'}) for ${safeKey}`
+    );
     return null;
   }
 

@@ -39,8 +39,8 @@ export type CanonicalVerifiedNiche = (typeof CANONICAL_VERIFIED_NICHES)[number];
 
 const CANONICAL_NICHE_SET = new Set<string>(CANONICAL_VERIFIED_NICHES);
 
-export const NICHE_CLASSIFIER_BATCH_MAX = 25;
-export const NICHE_CLASSIFIER_TIMEOUT_MS = 10_000;
+export const NICHE_CLASSIFIER_BATCH_MAX = 50;
+export const NICHE_CLASSIFIER_TIMEOUT_MS = 12_000;
 export const NICHE_VERIFIED_MIN_CONFIDENCE = 0.65;
 export const NICHE_OVERWRITE_CLUSTERS_MIN_CONFIDENCE = 0.7;
 export const NICHE_BACKFILL_COOLDOWN_MS = 2 * 60_000;
@@ -64,6 +64,9 @@ export interface NicheClassificationItem {
   verified_niche: CanonicalVerifiedNiche;
   confidence: number;
   is_shock_or_graphic: boolean;
+  is_low_craft?: boolean;
+  language?: string | null;
+  video_format?: string | null;
   fits_clusters: string[];
   source: 'ai_batch' | 'deterministic_fallback';
 }
@@ -821,9 +824,10 @@ function buildBatchNicheClassifierPrompt(reels: NicheClassifiableReel[]): string
     '- College/university holiday greetings, tattoo sessions, mom/parenting vlogs -> "entertainment_lifestyle" or "other".',
     '- Private jets/aviation/cars -> "automotive".',
     '- Podiatry, toenails, ingrown nails, pimple popping, earwax, dermatology extractions, gore, or medical shock-bait -> MUST set verified_niche="medical_shock" AND is_shock_or_graphic=true.',
+    '- is_low_craft: true ONLY for repost spam, text-only meme dumps, giveaway bait, or off-topic junk with zero creator craft; otherwise false.',
     '- fits_clusters: 1-2 lowercase hyphenated cluster slugs matching the TRUE niche (e.g. ["solo-filmmaking", "cinematic-storytelling"] for filmmaking, ["fitness-performance"] for fitness, ["interior-home"] for interior_home, ["medical-shock"] for medical_shock).',
     '',
-    'Return ONLY a JSON object: { "items": [{ "shortcode": string, "verified_niche": string, "confidence": number, "is_shock_or_graphic": boolean, "fits_clusters": string[] }] }.',
+    'Return ONLY a JSON object: { "items": [{ "shortcode": string, "verified_niche": string, "confidence": number, "is_shock_or_graphic": boolean, "is_low_craft": boolean, "fits_clusters": string[] }] }.',
     '',
     `Reels to classify (${compactItems.length}):`,
     JSON.stringify(compactItems),
@@ -921,11 +925,24 @@ function parseBatchNicheResponse(
       )
     ).slice(0, 4);
 
+    const isLowCraft = typeof entry.is_low_craft === 'boolean' ? entry.is_low_craft : undefined;
+    const rawLang =
+      typeof entry.language === 'string' && entry.language.trim()
+        ? entry.language.trim().toLowerCase().slice(0, 8)
+        : undefined;
+    const rawFormat =
+      typeof entry.video_format === 'string' && entry.video_format.trim()
+        ? entry.video_format.trim().toLowerCase().slice(0, 40)
+        : undefined;
+
     out.set(shortcode, {
       shortcode,
       verified_niche: verifiedNiche,
       confidence,
       is_shock_or_graphic: isShock,
+      ...(isLowCraft !== undefined ? { is_low_craft: isLowCraft } : {}),
+      ...(rawLang ? { language: rawLang } : {}),
+      ...(rawFormat ? { video_format: rawFormat } : {}),
       fits_clusters:
         cleanFits.length > 0 && !isShock
           ? cleanFits
@@ -1160,7 +1177,7 @@ export async function classifyReelsNicheBatch(
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             config: {
               temperature: 0.1,
-              maxOutputTokens: 2048,
+              maxOutputTokens: 4096,
               responseMimeType: 'application/json',
               responseSchema: {
                 type: Type.OBJECT,
@@ -1174,6 +1191,7 @@ export async function classifyReelsNicheBatch(
                         verified_niche: { type: Type.STRING },
                         confidence: { type: Type.NUMBER },
                         is_shock_or_graphic: { type: Type.BOOLEAN },
+                        is_low_craft: { type: Type.BOOLEAN },
                         fits_clusters: {
                           type: Type.ARRAY,
                           items: { type: Type.STRING },

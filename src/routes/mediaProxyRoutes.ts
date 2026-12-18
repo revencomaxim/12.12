@@ -8,10 +8,13 @@ import {
   readResponseBufferWithLimit,
   readResponseTextWithLimit,
   safeFetchPublicUrl,
+  type DnsLookupFn,
 } from '../utils/ssrfGuard.ts';
 import { type AiRouterTask } from '../services/aiRouter.ts';
 
 export const MAX_PROXIED_VIDEO_BYTES = 80 * 1024 * 1024; // 80 MB stream cap
+export const IMAGE_PROXY_UPSTREAM_TIMEOUT_MS = 6_000;
+export const IMAGE_PROXY_CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
 
 export function isAllowedImageCdnHost(host: string): boolean {
   const lower = String(host || '').toLowerCase();
@@ -79,6 +82,8 @@ export interface MediaProxyRouterDeps {
   };
   getTrackedModelUsed: (value: unknown, fallback?: string) => string;
   defaultModel: string;
+  fetchImpl?: typeof fetch;
+  dnsLookup?: DnsLookupFn;
 }
 
 export function createMediaProxyRouter(deps: MediaProxyRouterDeps): express.Router {
@@ -197,8 +202,10 @@ Return JSON with:
       const { response: imgResp } = await safeFetchPublicUrl(raw, {
         allowedProtocols: ['https:'],
         allowedHostCheck: isStrictInstagramImageHost,
-        timeoutMs: 6000,
+        timeoutMs: IMAGE_PROXY_UPSTREAM_TIMEOUT_MS,
         maxRedirects: 3,
+        fetchImpl: deps.fetchImpl,
+        dnsLookup: deps.dnsLookup,
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
@@ -207,16 +214,20 @@ Return JSON with:
       });
       if (!imgResp.ok) {
         await imgResp.body?.cancel().catch(() => {});
-        return res.status(502).end();
+        const fastNotFound = imgResp.status === 403 || imgResp.status === 404 || imgResp.status === 410;
+        return res.status(fastNotFound ? 404 : 502).end();
       }
       const ct = (imgResp.headers.get('content-type') || '').toLowerCase();
       if (!ct.startsWith('image/')) {
         await imgResp.body?.cancel().catch(() => {});
-        return res.status(415).end();
+        return res.status(404).end();
       }
       const buf = await readResponseBufferWithLimit(imgResp, DEFAULT_MAX_IMAGE_BYTES);
+      if (!buf || buf.byteLength === 0) {
+        return res.status(404).end();
+      }
       res.setHeader('Content-Type', ct.split(';')[0] || 'image/jpeg');
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cache-Control', IMAGE_PROXY_CACHE_CONTROL);
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       return res.send(buf);
@@ -238,19 +249,34 @@ Return JSON with:
       const { response: imgResp } = await safeFetchPublicUrl(raw, {
         allowedProtocols: ['https:'],
         allowedHostCheck: isAllowedImageCdnHost,
-        timeoutMs: 7000,
+        timeoutMs: IMAGE_PROXY_UPSTREAM_TIMEOUT_MS,
         maxRedirects: 3,
+        fetchImpl: deps.fetchImpl,
+        dnsLookup: deps.dnsLookup,
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
         },
       });
-      if (!imgResp.ok) return res.status(502).end();
-      const ct = imgResp.headers.get('content-type') || 'image/jpeg';
-      if (!ct.startsWith('image/')) return res.status(415).end();
+      if (!imgResp.ok) {
+        await imgResp.body?.cancel().catch(() => {});
+        const fastNotFound = imgResp.status === 403 || imgResp.status === 404 || imgResp.status === 410;
+        return res.status(fastNotFound ? 404 : 502).end();
+      }
+      const ct = (imgResp.headers.get('content-type') || '').toLowerCase();
+      if (!ct.startsWith('image/')) {
+        await imgResp.body?.cancel().catch(() => {});
+        return res.status(404).end();
+      }
       const buf = await readResponseBufferWithLimit(imgResp, DEFAULT_MAX_IMAGE_BYTES);
-      res.setHeader('Content-Type', ct);
-      res.setHeader('Cache-Control', 'public, max-age=3600');
+      if (!buf || buf.byteLength === 0) {
+        return res.status(404).end();
+      }
+      res.setHeader('Content-Type', ct.split(';')[0] || 'image/jpeg');
+      res.setHeader('Cache-Control', IMAGE_PROXY_CACHE_CONTROL);
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       return res.send(buf);
     } catch (err) {
       if (err instanceof SsrfGuardError) {
